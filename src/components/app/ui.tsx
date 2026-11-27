@@ -65,7 +65,7 @@ export function Result({ status, error, empty, children }: { status: TaskStatus;
   );
 }
 
-const MAX_MB = 500;
+const MAX_MB = 50;
 /** 16:9 upload + preview. Video is shown letterboxed (object-contain) — never cropped or converted. */
 export function VideoUpload({ file, onChange, videoRef }: { file: File | null; onChange: (f: File | null) => void; videoRef?: React.RefObject<HTMLVideoElement | null> }) {
   const [url, setUrl] = useState<string | null>(null);
