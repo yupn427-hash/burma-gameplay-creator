@@ -13,23 +13,11 @@ export const integrations = {
 
 export async function analyzeGameplay(file: File | null) {
   need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
-  await wait();
-  return {
-    game: "PUBG Mobile (နမူနာ)",
-    duration: "12:34",
-    scores: [
-      { label: "အက်ရှင် ပြင်းထန်မှု", value: 82 },
-      { label: "ဂိမ်းကစားပုံ ရှင်းလင်းမှု", value: 74 },
-      { label: "အသံ အရည်အသွေး", value: 66 },
-      { label: "ကြည့်ရှုသူ ဆွဲဆောင်မှု", value: 78 },
-    ],
-    notes: [
-      "ပထမ ၃ မိနစ်မှာ တိုက်ပွဲနည်းပါတယ် — ဖြတ်တောက်ရန် စဉ်းစားပါ",
-      "07:40 ဝန်းကျင်က squad wipe က အကောင်းဆုံး အခန်းဖြစ်နိုင်ပါတယ်",
-      "ဂိမ်းအသံထက် mic အသံ နည်းနည်း ကျယ်နေပါတယ်",
-    ],
-  };
+  throw new Error(
+    "AI Gameplay Analysis ကို ချိတ်ဆက်ရန် လိုအပ်နေသေးသည်။ နမူနာရလဒ်ကို မပြသပါ။"
+  );
 }
+
 
 export type Highlight = { start: string; end: string; title: string; score: number };
 export async function findHighlights(file: File | null): Promise<Highlight[]> {
