@@ -10,33 +10,180 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AnalyzerRouteImport } from './routes/analyzer'
+import { Route as CaptionsRouteImport } from './routes/captions'
+import { Route as EditingRouteImport } from './routes/editing'
+import { Route as GrowthRouteImport } from './routes/growth'
+import { Route as HighlightsRouteImport } from './routes/highlights'
+import { Route as IdeasRouteImport } from './routes/ideas'
+import { Route as ManualHighlightsRouteImport } from './routes/manual-highlights'
+import { Route as PlannerRouteImport } from './routes/planner'
+import { Route as ReviewRouteImport } from './routes/review'
+import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TiktokAnalyzerRouteImport } from './routes/tiktok-analyzer'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AnalyzerRoute = AnalyzerRouteImport.update({
+  id: '/analyzer',
+  path: '/analyzer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CaptionsRoute = CaptionsRouteImport.update({
+  id: '/captions',
+  path: '/captions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EditingRoute = EditingRouteImport.update({
+  id: '/editing',
+  path: '/editing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GrowthRoute = GrowthRouteImport.update({
+  id: '/growth',
+  path: '/growth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HighlightsRoute = HighlightsRouteImport.update({
+  id: '/highlights',
+  path: '/highlights',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IdeasRoute = IdeasRouteImport.update({
+  id: '/ideas',
+  path: '/ideas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManualHighlightsRoute = ManualHighlightsRouteImport.update({
+  id: '/manual-highlights',
+  path: '/manual-highlights',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlannerRoute = PlannerRouteImport.update({
+  id: '/planner',
+  path: '/planner',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewRoute = ReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TiktokAnalyzerRoute = TiktokAnalyzerRouteImport.update({
+  id: '/tiktok-analyzer',
+  path: '/tiktok-analyzer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/analyzer': typeof AnalyzerRoute
+  '/captions': typeof CaptionsRoute
+  '/editing': typeof EditingRoute
+  '/growth': typeof GrowthRoute
+  '/highlights': typeof HighlightsRoute
+  '/ideas': typeof IdeasRoute
+  '/manual-highlights': typeof ManualHighlightsRoute
+  '/planner': typeof PlannerRoute
+  '/review': typeof ReviewRoute
+  '/settings': typeof SettingsRoute
+  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/analyzer': typeof AnalyzerRoute
+  '/captions': typeof CaptionsRoute
+  '/editing': typeof EditingRoute
+  '/growth': typeof GrowthRoute
+  '/highlights': typeof HighlightsRoute
+  '/ideas': typeof IdeasRoute
+  '/manual-highlights': typeof ManualHighlightsRoute
+  '/planner': typeof PlannerRoute
+  '/review': typeof ReviewRoute
+  '/settings': typeof SettingsRoute
+  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/analyzer': typeof AnalyzerRoute
+  '/captions': typeof CaptionsRoute
+  '/editing': typeof EditingRoute
+  '/growth': typeof GrowthRoute
+  '/highlights': typeof HighlightsRoute
+  '/ideas': typeof IdeasRoute
+  '/manual-highlights': typeof ManualHighlightsRoute
+  '/planner': typeof PlannerRoute
+  '/review': typeof ReviewRoute
+  '/settings': typeof SettingsRoute
+  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/analyzer'
+    | '/captions'
+    | '/editing'
+    | '/growth'
+    | '/highlights'
+    | '/ideas'
+    | '/manual-highlights'
+    | '/planner'
+    | '/review'
+    | '/settings'
+    | '/tiktok-analyzer'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/analyzer'
+    | '/captions'
+    | '/editing'
+    | '/growth'
+    | '/highlights'
+    | '/ideas'
+    | '/manual-highlights'
+    | '/planner'
+    | '/review'
+    | '/settings'
+    | '/tiktok-analyzer'
+  id:
+    | '__root__'
+    | '/'
+    | '/analyzer'
+    | '/captions'
+    | '/editing'
+    | '/growth'
+    | '/highlights'
+    | '/ideas'
+    | '/manual-highlights'
+    | '/planner'
+    | '/review'
+    | '/settings'
+    | '/tiktok-analyzer'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AnalyzerRoute: typeof AnalyzerRoute
+  CaptionsRoute: typeof CaptionsRoute
+  EditingRoute: typeof EditingRoute
+  GrowthRoute: typeof GrowthRoute
+  HighlightsRoute: typeof HighlightsRoute
+  IdeasRoute: typeof IdeasRoute
+  ManualHighlightsRoute: typeof ManualHighlightsRoute
+  PlannerRoute: typeof PlannerRoute
+  ReviewRoute: typeof ReviewRoute
+  SettingsRoute: typeof SettingsRoute
+  TiktokAnalyzerRoute: typeof TiktokAnalyzerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +195,99 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/analyzer': {
+      id: '/analyzer'
+      path: '/analyzer'
+      fullPath: '/analyzer'
+      preLoaderRoute: typeof AnalyzerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/captions': {
+      id: '/captions'
+      path: '/captions'
+      fullPath: '/captions'
+      preLoaderRoute: typeof CaptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/editing': {
+      id: '/editing'
+      path: '/editing'
+      fullPath: '/editing'
+      preLoaderRoute: typeof EditingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/growth': {
+      id: '/growth'
+      path: '/growth'
+      fullPath: '/growth'
+      preLoaderRoute: typeof GrowthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/highlights': {
+      id: '/highlights'
+      path: '/highlights'
+      fullPath: '/highlights'
+      preLoaderRoute: typeof HighlightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ideas': {
+      id: '/ideas'
+      path: '/ideas'
+      fullPath: '/ideas'
+      preLoaderRoute: typeof IdeasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manual-highlights': {
+      id: '/manual-highlights'
+      path: '/manual-highlights'
+      fullPath: '/manual-highlights'
+      preLoaderRoute: typeof ManualHighlightsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/planner': {
+      id: '/planner'
+      path: '/planner'
+      fullPath: '/planner'
+      preLoaderRoute: typeof PlannerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/review': {
+      id: '/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof ReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tiktok-analyzer': {
+      id: '/tiktok-analyzer'
+      path: '/tiktok-analyzer'
+      fullPath: '/tiktok-analyzer'
+      preLoaderRoute: typeof TiktokAnalyzerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AnalyzerRoute: AnalyzerRoute,
+  CaptionsRoute: CaptionsRoute,
+  EditingRoute: EditingRoute,
+  GrowthRoute: GrowthRoute,
+  HighlightsRoute: HighlightsRoute,
+  IdeasRoute: IdeasRoute,
+  ManualHighlightsRoute: ManualHighlightsRoute,
+  PlannerRoute: PlannerRoute,
+  ReviewRoute: ReviewRoute,
+  SettingsRoute: SettingsRoute,
+  TiktokAnalyzerRoute: TiktokAnalyzerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

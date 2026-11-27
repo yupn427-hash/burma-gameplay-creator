@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
+import type { TaskStatus } from "@/lib/use-task";
+
+export function PageHeader({ title, desc }: { title: string; desc: string }) {
+  return (
+    <div className="mb-6">
+      <h1 className="font-display text-2xl font-bold md:text-3xl">{title}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{desc}</p>
+    </div>
+  );
+}
+
+export function DemoNotice({ children }: { children?: ReactNode }) {
+  return (
+    <div className="mb-5 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
+      <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{children ?? "စမ်းသပ်ဗားရှင်း — ရလဒ်များသည် နမူနာ ဒေတာသာ ဖြစ်ပါသည်။ AI ခွဲခြမ်းစိတ်ဖြာမှု မချိတ်ဆက်ရသေးပါ။"}</span>
+    </div>
+  );
+}
+
+export function Steps({ items }: { items: string[] }) {
+  return (
+    <ol className="mb-5 grid gap-2 sm:grid-cols-3">
+      {items.map((s, i) => (
+        <li key={i} className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>{s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function RunButton({ status, onClick, label, disabled }: { status: TaskStatus; onClick: () => void; label: string; disabled?: boolean }) {
+  return (
+    <button className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
+      {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />လုပ်ဆောင်နေသည်...</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />ထပ်လုပ်ရန်</> : label}
+    </button>
+  );
+}
+
+export function Result({ status, error, empty, children }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode }) {
+  if (status === "loading") return (
+    <div className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ...
+    </div>
+  );
+  if (status === "error") return (
+    <div className="panel flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
+      <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
+      <div><p className="font-semibold text-destructive">မအောင်မြင်ပါ</p><p>{error}</p></div>
+    </div>
+  );
+  if (status === "success") return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" />အောင်မြင်ပါသည် (နမူနာ ရလဒ်)</div>
+      {children}
+    </div>
+  );
+  return (
+    <div className="panel flex flex-col items-center gap-2 border-dashed py-10 text-center text-sm text-muted-foreground">
+      <Inbox className="h-8 w-8" />{empty}
+    </div>
+  );
+}
+
+const MAX_MB = 500;
+/** 16:9 upload + preview. Video is shown letterboxed (object-contain) — never cropped or converted. */
+export function VideoUpload({ file, onChange, videoRef }: { file: File | null; onChange: (f: File | null) => void; videoRef?: React.RefObject<HTMLVideoElement | null> }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!file) { setUrl(null); return; }
+    const u = URL.createObjectURL(file); setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const pick = (f?: File) => {
+    if (!f) return;
+    if (!f.type.startsWith("video/")) { setErr("ဗီဒီယိုဖိုင်သာ တင်နိုင်ပါသည် (MP4, MOV, WEBM)"); return; }
+    if (f.size > MAX_MB * 1024 * 1024) { setErr(`ဖိုင်အရွယ် ${MAX_MB}MB ထက် မကျော်ရပါ`); return; }
+    setErr(null); onChange(f);
+  };
+  return (
+    <div className="space-y-2">
+      <div
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
+        className={`relative aspect-video w-full overflow-hidden rounded-xl border-2 border-dashed bg-background ${drag ? "border-primary" : "border-border"}`}>
+        {url ? (
+          <video ref={videoRef} src={url} controls className="h-full w-full object-contain" />
+        ) : (
+          <button type="button" onClick={() => input.current?.click()} className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground hover:text-foreground">
+            <Upload className="h-10 w-10 text-primary" />
+            <span className="font-semibold text-foreground">ဗီဒီယို ဤနေရာသို့ ဆွဲထည့်ပါ သို့မဟုတ် နှိပ်၍ ရွေးပါ</span>
+            <span>16:9 Landscape ပုံစံ • MP4 / MOV / WEBM • {MAX_MB}MB အထိ</span>
+          </button>
+        )}
+        <span className="absolute left-2 top-2 rounded bg-background/80 px-2 py-0.5 text-xs font-bold text-primary">16:9</span>
+      </div>
+      <input ref={input} type="file" accept="video/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      {err && <p className="flex items-center gap-1 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />{err}</p>}
+      {file && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="flex items-center gap-2 text-success"><Film className="h-4 w-4" />{file.name} ({(file.size / 1048576).toFixed(1)}MB) — တင်ပြီးပါပြီ</span>
+          <button className="btn btn-ghost px-3 py-1 text-xs" onClick={() => onChange(null)}>ဖယ်ရှားရန်</button>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">ဗီဒီယိုကို 9:16 သို့ အလိုအလျောက် ဖြတ်ခြင်း/ပြောင်းခြင်း မပြုပါ — 16:9 အတိုင်း ထိန်းထားပါသည်။</p>
+    </div>
+  );
+}
+
+export function seo(title: string, description: string) {
+  const t = `${title} | MY GAMING AI AGENT`;
+  return { meta: [
+    { title: t }, { name: "description", content: description },
+    { property: "og:title", content: t }, { property: "og:description", content: description },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] };
+}

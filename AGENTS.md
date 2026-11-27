@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- All feature data goes through `src/lib/services.ts` (currently demo-only); replace bodies with server functions later so pages stay unchanged.
+- Video previews are always 16:9 (`aspect-video` + `object-contain`); never crop or convert to 9:16.
