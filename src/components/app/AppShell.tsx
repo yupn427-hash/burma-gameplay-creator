@@ -1,10 +1,12 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Menu, X, Gamepad2 } from "lucide-react";
+import { Menu, X, Gamepad2, UserCircle } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 import { nav } from "./nav";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const { user } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const side = (
     <nav className="flex flex-col gap-1 p-3">
@@ -18,6 +20,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         );
       })}
+      <Link to={user ? "/account" : "/auth"} onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-lg border border-sidebar-border px-3 py-2 text-sm text-accent hover:bg-sidebar-accent/60">
+        <UserCircle className="h-4 w-4" />{user ? "ကျွန်ုပ်၏ အကောင့်" : "အကောင့်ဝင်ရန်"}
+      </Link>
     </nav>
   );
   const brand = (

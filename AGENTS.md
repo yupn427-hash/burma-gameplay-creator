@@ -31,3 +31,5 @@ use the editor.
 
 - All feature data goes through `src/lib/services.ts` (currently demo-only); replace bodies with server functions later so pages stay unchanged.
 - Video previews are always 16:9 (`aspect-video` + `object-contain`); never crop or convert to 9:16.
+- User data lives in Supabase tables (profiles, gameplay_analyses, saved_highlights, content_ideas) with owner-only RLS; videos go to private bucket `gameplay-videos` under `<user_id>/` folders.
+- Signed-in-only pages live under `src/routes/_authenticated/` (client-only gate); demo feature pages stay public.

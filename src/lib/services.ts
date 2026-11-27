@@ -141,3 +141,14 @@ export const demoDashboard = {
     { name: "freefire_squad.mp4", status: "စောင့်ဆိုင်းဆဲ" },
   ],
 };
+
+/** Uploads a video to the private bucket under the signed-in user's own folder. Keeps original 16:9 file untouched. */
+export async function uploadGameplayVideo(file: File) {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("ဗီဒီယို သိမ်းရန် အကောင့်ဝင်ပါ");
+  const path = `${u.user.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+  const { error } = await supabase.storage.from("gameplay-videos").upload(path, file, { contentType: file.type });
+  if (error) throw new Error("ဗီဒီယို တင်၍ မရပါ: " + error.message);
+  return path;
+}
