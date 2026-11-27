@@ -14,7 +14,184 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      content_ideas: {
+        Row: {
+          created_at: string
+          game: string | null
+          id: string
+          idea: string
+          is_used: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          game?: string | null
+          id?: string
+          idea: string
+          is_used?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          game?: string | null
+          id?: string
+          idea?: string
+          is_used?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_ideas_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      gameplay_analyses: {
+        Row: {
+          aspect_ratio: string
+          created_at: string
+          error: string | null
+          game: string | null
+          id: string
+          kind: string
+          result: Json | null
+          status: string
+          updated_at: string
+          user_id: string
+          video_name: string | null
+          video_path: string | null
+        }
+        Insert: {
+          aspect_ratio?: string
+          created_at?: string
+          error?: string | null
+          game?: string | null
+          id?: string
+          kind?: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id: string
+          video_name?: string | null
+          video_path?: string | null
+        }
+        Update: {
+          aspect_ratio?: string
+          created_at?: string
+          error?: string | null
+          game?: string | null
+          id?: string
+          kind?: string
+          result?: Json | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+          video_name?: string | null
+          video_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "gameplay_analyses_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          channel_name: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          channel_name?: string | null
+          created_at?: string
+          display_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          channel_name?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      saved_highlights: {
+        Row: {
+          analysis_id: string | null
+          aspect_ratio: string
+          created_at: string
+          end_seconds: number
+          id: string
+          score: number | null
+          source: string
+          start_seconds: number
+          title: string
+          updated_at: string
+          user_id: string
+          video_path: string | null
+        }
+        Insert: {
+          analysis_id?: string | null
+          aspect_ratio?: string
+          created_at?: string
+          end_seconds: number
+          id?: string
+          score?: number | null
+          source?: string
+          start_seconds: number
+          title?: string
+          updated_at?: string
+          user_id: string
+          video_path?: string | null
+        }
+        Update: {
+          analysis_id?: string | null
+          aspect_ratio?: string
+          created_at?: string
+          end_seconds?: number
+          id?: string
+          score?: number | null
+          source?: string
+          start_seconds?: number
+          title?: string
+          updated_at?: string
+          user_id?: string
+          video_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_highlights_analysis_id_fkey"
+            columns: ["analysis_id"]
+            isOneToOne: false
+            referencedRelation: "gameplay_analyses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "saved_highlights_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
