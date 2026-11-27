@@ -1,14 +1,78 @@
-# Welcome to your Lovable project
+# Burma Gameplay Creator
+
+Build a web application named MY GAMING AI AGENT.
+
+Create a professional, modern dark gaming dashboard with Burmese as the primary language.
+
+The user is a beginner and needs a simple, easy-to-use interface.
+
+Core sections:
+
+Home Dashboard
+
+Gameplay Video Analyzer
+
+Automatic Highlight Finder
+
+Manual Highlight Timestamp Selector
+
+Final Edited Video Reviewer
+
+Gaming Content Ideas
+
+Burmese Caption and Hashtag Generator
+
+Editing Assistant
+
+TikTok Account Analyzer
+
+TikTok Growth Advisor
+
+Daily Posting Planner
+
+Settings
+
+IMPORTANT VIDEO REQUIREMENT:
+
+Use 16:9 landscape format everywhere.
+
+Keep uploaded videos and preview players at 16:9.
+
+Never automatically crop or convert videos to 9:16.
+
+Highlight recommendations must preserve the 16:9 format.
+
+FINAL VIDEO REVIEW: Allow users to upload an already-edited video and review its opening hook, pacing, cuts, transitions, effects, gameplay clarity, audio, captions, framing and likely audience-retention issues. Give an explanation and prioritized improvements, plus a publish-readiness verdict.
+
+TIKTOK ACCOUNT ANALYZER: Allow users to enter their public TikTok profile URL or username and manually enter performance statistics. Design the interface for future authorized TikTok API integration. Do not pretend live account data is available unless a real integration is configured.
+
+DESIGN:
+
+Dark gaming theme.
+
+Clean dashboard with sidebar navigation.
+
+Burmese labels and clear instructions.
+
+Responsive on mobile and desktop.
+
+Easy upload and preview experience.
+
+BUILD IN STAGES: First create the complete frontend dashboard, navigation, upload screens and sample/demo data. Make all buttons and forms clearly show their status. Do not invent working AI analysis or TikTok integrations. Prepare the architecture for secure backend integration later.
+
+Add loading, empty, success and error states for every major feature.
 
 This project was built with [Lovable](https://lovable.dev).
 
+**Live app**: https://burma-gameplay-creator.lovable.app
+
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b9eb493f-8af4-5aec-84fd-68d7f130c6c8).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +84,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
