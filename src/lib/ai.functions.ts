@@ -51,7 +51,7 @@ FACT AND CONTEXT RULES:
 - If the topic is vague, keep the caption general instead of filling gaps with invented gameplay.
 - Avoid misleading promises, fake urgency, spam, repetitive engagement bait, or claims that a video will go viral.
 - Keep captions short enough to read quickly on a phone. Make the three options meaningfully different, not paraphrases.
-- Return exactly 8 relevant hashtags, a sensible mix of Burmese and English. No unrelated trending tags, duplicate tags, or unsupported game tags.
+- Return exactly 8 relevant hashtags appropriate to the selected language. Do not mix languages in hashtags except for standard game and hero names. No unrelated trending tags, duplicate tags, or unsupported game tags.
 
 LANGUAGE AND WRITING:
 - Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Write every caption and explanation in this language only. Do not provide a second-language translation or mix full sentences from another language.
