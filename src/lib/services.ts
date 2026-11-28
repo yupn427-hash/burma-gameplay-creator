@@ -11,7 +11,8 @@ export const integrations = {
   tiktokApi: false,
 };
 
-export async function analyzeGameplay(file: File | null) {
+export type GameplayAnalysis = { game: string; duration: string; scores: { label: string; value: number }[]; notes: string[] };
+export async function analyzeGameplay(file: File | null): Promise<GameplayAnalysis> {
   need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
   throw new Error(
     "AI Gameplay Analysis ကို ချိတ်ဆက်ရန် လိုအပ်နေသေးသည်။ နမူနာရလဒ်ကို မပြသပါ။"
