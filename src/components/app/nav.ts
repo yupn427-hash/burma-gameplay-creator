@@ -1,8 +1,6 @@
-import { Home, ScanSearch, Sparkles, Scissors, Clapperboard, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Settings } from "lucide-react";
+import { Home, Scissors, Clapperboard, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Settings } from "lucide-react";
 export const nav = [
   { to: "/", label: "ပင်မ Dashboard", icon: Home },
-  { to: "/analyzer", label: "ဂိမ်းဗီဒီယို ခွဲခြမ်းစိတ်ဖြာ", icon: ScanSearch },
-  { to: "/highlights", label: "Highlight အလိုအလျောက်ရှာ", icon: Sparkles },
   { to: "/manual-highlights", label: "Highlight ကိုယ်တိုင်ရွေး", icon: Scissors },
   { to: "/review", label: "ပြီးဆုံးဗီဒီယို စစ်ဆေး", icon: Clapperboard },
   { to: "/ideas", label: "Content အိုင်ဒီယာ", icon: Lightbulb },
