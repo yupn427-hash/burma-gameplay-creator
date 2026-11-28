@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { integrations } from "@/lib/services";
+import { getTikTokSetupStatus } from "@/lib/tiktok.functions";
 import { PageHeader, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/settings")({
@@ -13,13 +14,14 @@ export const Route = createFileRoute("/settings")({
 function Page() {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const [tiktokStatus, setTiktokStatus] = useState<{ clientKey: boolean; clientSecret: boolean; redirectUri: boolean } | null>(null);
+  useEffect(() => { getTikTokSetupStatus().then(setTiktokStatus).catch(() => setTiktokStatus(null)); }, []);
   const save = async () => {
     setSaving(true); await new Promise((r) => setTimeout(r, 700)); setSaving(false);
     toast.success("ဆက်တင် သိမ်းပြီးပါပြီ");
   };
   const rows = [
     { l: "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
-    { l: "AI ဗီဒီယို ခွဲခြမ်းစိတ်ဖြာမှု", on: integrations.aiAnalysis },
     { l: "TikTok API (ခွင့်ပြုချက်ရ)", on: integrations.tiktokApi },
   ];
   return (
@@ -39,7 +41,7 @@ function Page() {
             <span className={r.on ? "text-success" : "text-muted-foreground"}>{r.on ? "ချိတ်ဆက်ပြီး" : "မချိတ်ဆက်ရသေး"}</span>
           </div>
         ))}
-        <button className="btn btn-ghost mt-3" disabled>ချိတ်ဆက်ရန် (မကြာမီ)</button>
+        <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-3 text-sm"><h3 className="font-semibold">TikTok API ပြင်ဆင်မှု</h3><p className="mt-1 text-xs leading-6 text-muted-foreground">Client Key, Client Secret နှင့် Redirect URI ကို Cloudflare Worker Secrets ထဲတွင် ထည့်ရန် လိုအပ်ပါသည်။ ဤနေရာတွင် Secret တန်ဖိုးများကို မဖော်ပြပါ။</p><ul className="mt-2 space-y-1 text-xs"><li>Client Key: {tiktokStatus ? (tiktokStatus.clientKey ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li><li>Client Secret: {tiktokStatus ? (tiktokStatus.clientSecret ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li><li>Redirect URI: {tiktokStatus ? (tiktokStatus.redirectUri ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li></ul><p className="mt-2 text-xs text-muted-foreground">ဤအခြေအနေသည် API ချိတ်ဆက်ပြီးကြောင်း မဆိုလိုပါ။ OAuth callback နှင့် TikTok ခွင့်ပြုချက်များကို ထပ်မံတည်ဆောက်ရန် လိုအပ်ပါသည်။</p></div><a className="btn btn-ghost mt-3 inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">TikTok for Developers ဖွင့်ရန်</a>
       </div>
     </div>
   );
