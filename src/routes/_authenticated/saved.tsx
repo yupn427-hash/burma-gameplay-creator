@@ -1,0 +1,82 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Trash2, RefreshCw } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { PageHeader, seo } from "@/components/app/ui";
+
+type SavedIdea = { id: string; game: string; idea: string; created_at?: string };
+
+export const Route = createFileRoute("/_authenticated/saved")({
+  head: () => seo("သိမ်းထားသော မှတ်တမ်းများ", "သင့်အကောင့်တွင် သိမ်းထားသော Content အိုင်ဒီယာများကို ပြန်ကြည့်ပါ"),
+  component: Page,
+});
+
+function Page() {
+  const [items, setItems] = useState<SavedIdea[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("content_ideas")
+      .select("id, game, idea, created_at")
+      .order("created_at", { ascending: false });
+    if (error) {
+      toast.error("သိမ်းထားသော အိုင်ဒီယာများကို ဖတ်၍ မရပါ: " + error.message);
+      setItems([]);
+    } else {
+      setItems((data ?? []) as SavedIdea[]);
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase();
+    if (!q) return items;
+    return items.filter((item) => item.game.toLocaleLowerCase().includes(q) || item.idea.toLocaleLowerCase().includes(q));
+  }, [items, query]);
+
+  const remove = async (id: string) => {
+    setDeleting(id);
+    const { error } = await supabase.from("content_ideas").delete().eq("id", id);
+    if (error) {
+      toast.error("ဖျက်၍ မရပါ: " + error.message);
+    } else {
+      setItems((current) => current.filter((item) => item.id !== id));
+      toast.success("မှတ်တမ်းကို ဖျက်ပြီးပါပြီ");
+    }
+    setDeleting(null);
+  };
+
+  return (
+    <div className="space-y-5">
+      <PageHeader title="သိမ်းထားသော မှတ်တမ်းများ" desc="သင့်အကောင့်ထဲ သိမ်းထားသော Content အိုင်ဒီယာများကို ပြန်ကြည့်ပြီး မလိုတော့ပါက ဖျက်နိုင်ပါသည်။" />
+      <div className="panel flex flex-col gap-3 sm:flex-row">
+        <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ဂိမ်းအမည် သို့မဟုတ် အိုင်ဒီယာဖြင့် ရှာရန်..." />
+        <button className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> ပြန်ဖတ်ရန်</button>
+      </div>
+      {loading ? <div className="panel py-10 text-center text-sm text-muted-foreground">မှတ်တမ်းများ ဖတ်နေသည်...</div>
+        : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။" : "သိမ်းထားသော အိုင်ဒီယာ မရှိသေးပါ။ Content အိုင်ဒီယာ စာမျက်နှာမှ သိမ်းနိုင်ပါသည်။"}</div>
+        : <div className="grid gap-3 md:grid-cols-2">
+          {filtered.map((item) => (
+            <article key={item.id} className="panel space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-primary">{item.game}</p>
+                  {item.created_at && <p className="mt-1 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>}
+                </div>
+                <button className="btn btn-ghost p-2 text-muted-foreground hover:text-destructive" aria-label="မှတ်တမ်းဖျက်ရန်" title="ဖျက်ရန်" disabled={deleting === item.id} onClick={() => void remove(item.id)}><Trash2 className="h-4 w-4" /></button>
+              </div>
+              <p className="whitespace-pre-wrap text-sm leading-7">{item.idea}</p>
+            </article>
+          ))}
+        </div>}
+      <p className="text-xs text-muted-foreground">လက်ရှိတွင် အကောင့် Database ထဲ အမှန်တကယ်သိမ်းထားသော Content အိုင်ဒီယာများကို ပြသထားပါသည်။ အခြား AI ရလဒ်အမျိုးအစားများအတွက် Database schema ချဲ့ထွင်ရန် လိုအပ်ပါသည်။</p>
+    </div>
+  );
+}
