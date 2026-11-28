@@ -24,6 +24,29 @@ export function BilingualText({ value, language, className = "" }: { value: stri
   return <span className={className}>{localizeBilingual(value, language)}</span>;
 }
 
+export function ReadableAnswer({ value, language }: { value: string; language: ResultLanguage }) {
+  const content = localizeBilingual(value, language);
+  const lines = content.split(/\r?\n/);
+  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, index) =>
+    part.startsWith("**") && part.endsWith("**")
+      ? <strong key={index} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
+      : part
+  );
+  return (
+    <div className="space-y-2 text-sm leading-7">
+      {lines.map((raw, index) => {
+        const line = raw.trim();
+        if (!line) return <div key={index} className="h-1" />;
+        if (/^#{1,3}\s/.test(line)) return <h3 key={index} className="pt-2 font-semibold text-primary">{inline(line.replace(/^#{1,3}\s*/, ""))}</h3>;
+        if (/^\d+[.)]\s/.test(line)) return <p key={index} className="pl-2">{inline(line)}</p>;
+        if (/^[-•]\s/.test(line)) return <p key={index} className="pl-4 before:mr-2 before:text-primary before:content-['•']">{inline(line.replace(/^[-•]\s*/, ""))}</p>;
+        if (/^(အဖြေတို|အဆင့်လိုက်လုပ်နည်း|ဥပမာ|သတိပြုရန်|စစ်ဆေးရန်|Short answer|Steps|Example|Notes)\s*[:：]?$/i.test(line)) return <h3 key={index} className="pt-2 font-semibold text-primary">{line}</h3>;
+        return <p key={index}>{inline(line)}</p>;
+      })}
+    </div>
+  );
+}
+
 export function PageHeader({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="mb-6">
