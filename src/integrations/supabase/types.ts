@@ -105,6 +105,36 @@ export type Database = {
           },
         ]
       }
+      posting_plans: {
+        Row: {
+          content_title: string | null
+          created_at: string | null
+          game_name: string | null
+          id: string
+          planned_date: string
+          status: string | null
+          user_id: string
+        }
+        Insert: {
+          content_title?: string | null
+          created_at?: string | null
+          game_name?: string | null
+          id?: string
+          planned_date: string
+          status?: string | null
+          user_id: string
+        }
+        Update: {
+          content_title?: string | null
+          created_at?: string | null
+          game_name?: string | null
+          id?: string
+          planned_date?: string
+          status?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -191,6 +221,101 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      tiktok_accounts: {
+        Row: {
+          created_at: string | null
+          id: string
+          profile_url: string | null
+          user_id: string
+          username: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          profile_url?: string | null
+          user_id: string
+          username: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          profile_url?: string | null
+          user_id?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      tiktok_video_stats: {
+        Row: {
+          account_id: string | null
+          comments: number | null
+          id: string
+          likes: number | null
+          recorded_at: string | null
+          shares: number | null
+          user_id: string
+          video_url: string | null
+          views: number | null
+        }
+        Insert: {
+          account_id?: string | null
+          comments?: number | null
+          id?: string
+          likes?: number | null
+          recorded_at?: string | null
+          shares?: number | null
+          user_id: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Update: {
+          account_id?: string | null
+          comments?: number | null
+          id?: string
+          likes?: number | null
+          recorded_at?: string | null
+          shares?: number | null
+          user_id?: string
+          video_url?: string | null
+          views?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tiktok_video_stats_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "tiktok_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_reviews: {
+        Row: {
+          created_at: string | null
+          id: string
+          review_result: Json | null
+          review_status: string | null
+          user_id: string
+          video_path: string
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          review_result?: Json | null
+          review_status?: string | null
+          user_id: string
+          video_path: string
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          review_result?: Json | null
+          review_status?: string | null
+          user_id?: string
+          video_path?: string
+        }
+        Relationships: []
       }
     }
     Views: {
