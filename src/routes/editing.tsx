@@ -82,7 +82,7 @@ function Page() {
       <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="မေးခွန်းတွေကို အဆက်မပြတ်မေးနိုင်ပြီး ယခင်မေး/ဖြေတွေကို မှတ်သားကာ နောက်မေးခွန်းကို ပိုကိုက်ညီအောင် ဖြေပါမယ်။" />
       <div className="mb-3 flex flex-wrap gap-2">{quick.map((x) => <button key={x} className="btn btn-ghost text-xs" onClick={() => setQ(x)}>{x}</button>)}</div>
       <div className="panel mb-5 space-y-3">
-        <LanguageSwitch value={language} onChange={setLanguage} />
+        <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); setAnswer(null); setError(null); setStatus("idle"); }} />
         <textarea className="field" rows={3} placeholder="မေးခွန်း ရေးပါ... (ဥပမာ - အရင်ပြောတဲ့ Hook ကို CapCut မှာ ဘယ်လိုလုပ်ရမလဲ?)" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex flex-wrap items-center gap-3">
           <RunButton status={status} label="မေးရန်" onClick={submit} />
