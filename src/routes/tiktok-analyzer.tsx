@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PlugZap } from "lucide-react";
-import { analyzeTikTok, integrations, type TikTokStats } from "@/lib/services";
+import { analyzeTikTok, type TikTokStats } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { DemoNotice, PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/tiktok-analyzer")({
-  head: () => seo("TikTok အကောင့် စစ်ဆေး", "TikTok username နှင့် စာရင်းအင်းများ ထည့်၍ အကောင့်ကို စစ်ဆေးပါ"),
+  head: () => seo("TikTok အကောင့် စစ်ဆေး", "TikTok စာရင်းအင်းများကို Gemini AI ဖြင့် ခွဲခြမ်းစိတ်ဖြာပါ"),
   component: Page,
 });
 
@@ -21,15 +21,14 @@ function Page() {
   const t = useTask(analyzeTikTok);
   return (
     <div>
-      <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="Username ထည့်ပြီး TikTok Studio ထဲက ကိန်းဂဏန်းများကို ကိုယ်တိုင် ရိုက်ထည့်ပါ။" />
+      <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="TikTok Studio မှ စာရင်းအင်းများ ထည့်ပြီး Gemini AI ဖြင့် အသေးစိတ် ခွဲခြမ်းစိတ်ဖြာပါ။" />
       <div className="panel mb-5 flex items-start gap-3">
         <PlugZap className="h-5 w-5 shrink-0 text-muted-foreground" />
         <div className="text-sm">
-          <p className="font-semibold">TikTok API: {integrations.tiktokApi ? <span className="text-success">ချိတ်ဆက်ပြီး</span> : <span className="text-muted-foreground">မချိတ်ဆက်ရသေးပါ</span>}</p>
-          <p className="text-muted-foreground">တိုက်ရိုက် အကောင့်ဒေတာ မရယူနိုင်သေးပါ။ ခွင့်ပြုချက်ရ API ကို နောက်ပိုင်း <Link to="/settings" className="text-accent underline">ဆက်တင်</Link> တွင် ချိတ်ဆက်နိုင်ပါမည်။</p>
+          <p className="font-semibold">Gemini AI Analysis: <span className="text-success">အသုံးပြုနိုင်သည်</span></p>
+          <p className="text-muted-foreground">TikTok ကိန်းဂဏန်းများကို ကိုယ်တိုင်ထည့်ပါ။ Gemini က ရလဒ်များကို ခွဲခြမ်းစိတ်ဖြာပေးမည်။ TikTok အကောင့်မှ ဒေတာကို အလိုအလျောက် မဖတ်ယူပါ။</p>
         </div>
       </div>
-      <DemoNotice>ရလဒ်များကို သင်ထည့်သော ကိန်းဂဏန်းများဖြင့်သာ တွက်ချက်ပါသည်။</DemoNotice>
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="panel space-y-3">
           <label className="block text-sm">TikTok Username သို့မဟုတ် Profile URL
