@@ -9,9 +9,8 @@ export const aiIdeas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ game: s(100) }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
-မြန်မာ gaming creator အတွက် အရည်အသွေးမြင့် gameplay video idea ၆ ခု ဖန်တီးပါ။
-Idea တစ်ခုစီကို ၂-၄ စာကြောင်းဖြင့် ရေးပြီး (၁) ပထမ ၁-၂ စက္ကန့်အတွင်း တိကျသော Hook စာသား၊ (၂) ရိုက်ကူး/ရွေးချယ်ရမည့် gameplay moment၊ (၃) အဆုံး payoff သို့မဟုတ် twist၊ (၄) editing သို့မဟုတ် on-screen text အကြံပြုချက် ပါဝင်စေပါ။
-၆ ခုလုံး concept မတူရပါ (ဥပမာ skill showcase၊ funny fail၊ challenge၊ tutorial၊ clutch၊ audience choice)။ ဂိမ်းအကြောင်း မသေချာသည့် feature မဖန်တီးပါနှင့်။ Beginner လည်း လက်တွေ့လုပ်နိုင်စေပါ။`,
+Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must include a specific 1-2 second hook, the gameplay moment to record, an ending payoff/twist, and a practical editing or on-screen text suggestion. Make all six concepts distinct (skill showcase, funny moment, challenge, tutorial, clutch, audience choice). Do not invent unverified game mechanics, modes, characters, or features. Keep ideas realistic for beginner creators.
+Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
     "ideas",
     schemas.list
   )).items);
@@ -21,12 +20,8 @@ export const aiCaption = createServerFn({ method: "POST" })
   .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
     `Video အကြောင်းအရာ: "${data.topic}"
 လိုချင်သော tone: ${data.tone}
-မြန်မာ gaming audience အတွက် caption ၃ မျိုးရေးပါ။
-၁။ Scroll ရပ်စေမည့် သဘာဝကျသော Hook။
-၂။ ဂိမ်းအကြောင်းနှင့် ကိုက်ညီသော ဟာသ/ပေါ့ပေါ့ပါးပါးပုံစံ။
-၃။ Comment ရေးချင်စေသည့် သီးခြားမေးခွန်း သို့မဟုတ် CTA။
-Caption တစ်ခုစီတိုတို၊ ဖတ်ရလွယ်ပြီး အချင်းချင်း မတူရပါ။ အကြောင်းအရာထဲ မပါသည့် kill၊ rank၊ win စသည်တို့ကို မဖန်တီးပါနှင့်။ Emoji ကို အနည်းငယ်သာသုံးပါ။
-သက်ဆိုင်ရာ hashtag ၈ ခုသာပေးပါ။ Burmese/English ကို သဘာဝကျစွာရောစပ်ပြီး # ဖြင့်စပါ။ Generic tag များကို များများမသုံးပါနှင့်။`,
+Create exactly 3 distinct captions: (1) a natural scroll-stopping hook, (2) a funny/lighthearted caption matching the supplied gameplay, and (3) a specific question or CTA that encourages genuine comments. Keep them concise and suitable for the requested tone. Never invent kills, wins, ranks, characters, or events absent from the topic. Use few relevant emojis. Provide exactly 8 relevant Burmese/English hashtags beginning with #. For every caption, include a complete English version followed by an equivalent Burmese version. Hashtags are shared and need not be translated.
+Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
     "caption",
     schemas.caption
   ));
@@ -44,8 +39,8 @@ export const aiEditing = createServerFn({ method: "POST" })
 ယခင်မေး/ဖြေမှတ်တမ်း (မရှိပါက []): ${JSON.stringify(context)}
 ယခုမေးခွန်း: "${data.q}"
 
-ယခင်အကြောင်းအရာကို ဆက်စပ်အသုံးပြုပြီး ယခုမေးခွန်းကို အဓိကထားဖြေပါ။ "အဲဒါကို ဘယ်လိုလုပ်မလဲ"၊ "နောက်တစ်ဆင့်?"၊ "ပိုကောင်းအောင်ပြင်ပေး" ကဲ့သို့ follow-up ဖြစ်ပါက ရှေ့ context ကို အသုံးပြုပါ။ မေးခွန်းအသစ်ဖြစ်ပါက မသက်ဆိုင်သော history ကို မဆွဲထည့်ပါနှင့်။ User က ယခင်အဖြေမှား/မပြည့်စုံကြောင်းပြောပါက ခုခံမနေဘဲ ပြင်ဆင်ပါ။ ယခင်အဖြေကို အလွတ်ထပ်မပေးပါနှင့်။
-အဖြေစည်းမျဉ်း: ပထမစာကြောင်းတွင် တိုက်ရိုက်အဖြေ။ လိုအပ်ပါက app ထဲလုပ်ရမည့်အဆင့်များကို နံပါတ်စဉ်ဖြင့်ရေးပါ။ သင့်တော်သည့် setting၊ duration၊ transition၊ sound၊ text သို့မဟုတ် effect ကို ဥပမာဖြင့်ရှင်းပြပါ။ ဘာကြောင့်ရွေးသင့်သည်ကို အတိုချုံးဖော်ပြပါ။ App version အလိုက် menu ကွဲနိုင်ကြောင်း သတိပေးပြီး မသေချာသော button/menu မဖန်တီးပါနှင့်။ Beginner နားလည်နိုင်သော မြန်မာလို ရှင်းလင်းစွာရေးပါ။ 16:9 landscape ကို ထိန်းသိမ်းပါ။`,
+Use relevant prior context for follow-up questions; ignore unrelated history for a new topic. Correct earlier mistakes without defensiveness. Answer the exact question first. When useful, give numbered beginner-friendly steps with accurate settings, durations, transitions, sounds, text, and effects. Explain why recommendations help. Do not invent app menus or settings; note when details vary by version. Ask only for essential missing information. Preserve 16:9 landscape; never crop or convert to 9:16. Write a complete English section first and an equally complete, semantically equivalent မြန်မာဘာသာ section second. Use natural language, not literal translation. Keep app names, menu labels, and technical terms standard.
+Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
       "answer",
       schemas.answer
     )).answer;
@@ -55,8 +50,8 @@ export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200) }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `မြန်မာနိုင်ငံရှိ gaming creator ၏ လက်ရှိပန်းတိုင်: "${data.goal}"
-အကောင်အထည်ဖော်နိုင်သော growth experiment ၆ ခု ရေးပါ။ တစ်ခုစီတွင် (၁) လုပ်ရမည့် action၊ (၂) ဘာကြောင့် အကျိုးရှိနိုင်သလဲ၊ (၃) ၁-၂ ပတ်အတွင်း ဘယ် metric ကို နှိုင်းယှဉ်မလဲ ပါဝင်ရမည်။
-Hook၊ retention၊ series format၊ comment/community၊ posting consistency၊ content analytics တို့ထဲမှ ပန်းတိုင်နှင့် အကိုက်ညီဆုံးကို ရွေးပါ။ တစ်ပုံစံတည်းသော အကြံပြုချက်များ မပေးပါနှင့်။ အချက်အလက်မရှိဘဲ account ကို အောင်မြင်/မအောင်မြင်ဟု မဆုံးဖြတ်ပါနှင့်။ Views/followers ကို အာမမခံပါနှင့်။ Bot၊ fake engagement၊ spam မညွှန်ကြားပါနှင့်။`,
+Create exactly 6 distinct, actionable growth experiments. Each must include a concrete action, why it may help, and a metric to compare over 1-2 weeks. Choose relevant approaches from hooks, retention, recurring series, community, consistency, and analytics. Do not repeat advice, judge the account without evidence, guarantee views/followers, or recommend bots, fake engagement, or spam. Every item must provide a complete English explanation followed by an equivalent Burmese explanation.
+Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
     "growth",
     schemas.list
   )).items);
