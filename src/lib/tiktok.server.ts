@@ -1,3 +1,5 @@
+type TikTokMode = "production" | "sandbox";
+
 type TikTokToken = {
   access_token: string;
   refresh_token: string;
@@ -7,6 +9,7 @@ type TikTokToken = {
   refresh_expires_at: number;
   display_name?: string;
   avatar_url?: string;
+  mode?: TikTokMode;
 };
 
 type KVNamespaceLike = {
@@ -19,6 +22,9 @@ type TikTokEnv = {
   TIKTOK_CLIENT_KEY?: string;
   TIKTOK_CLIENT_SECRET?: string;
   TIKTOK_REDIRECT_URI?: string;
+  TIKTOK_SANDBOX_CLIENT_KEY?: string;
+  TIKTOK_SANDBOX_CLIENT_SECRET?: string;
+  TIKTOK_SANDBOX_REDIRECT_URI?: string;
   TIKTOK_SESSIONS?: KVNamespaceLike;
 };
 
@@ -36,6 +42,22 @@ export function tiktokEnv(request: Request): TikTokEnv {
   const env = (request as NitroCloudflareRequest).runtime?.cloudflare?.env;
   if (!env) throw new Error("Cloudflare runtime bindings မရရှိပါ။ Worker deployment ကိုစစ်ဆေးပါ။");
   return env;
+}
+
+export function getTikTokCredentials(env: TikTokEnv, mode: TikTokMode = "production") {
+  if (mode === "sandbox") {
+    return {
+      clientKey: env.TIKTOK_SANDBOX_CLIENT_KEY,
+      clientSecret: env.TIKTOK_SANDBOX_CLIENT_SECRET,
+      // Sandbox may use the same registered callback URL as Production when cloned.
+      redirectUri: env.TIKTOK_SANDBOX_REDIRECT_URI || env.TIKTOK_REDIRECT_URI,
+    };
+  }
+  return {
+    clientKey: env.TIKTOK_CLIENT_KEY,
+    clientSecret: env.TIKTOK_CLIENT_SECRET,
+    redirectUri: env.TIKTOK_REDIRECT_URI,
+  };
 }
 
 export function cookieValue(request: Request, name: string): string | null {
@@ -83,12 +105,12 @@ export async function saveSession(id: string, token: TikTokToken, env: TikTokEnv
 
 export async function validAccessToken(id: string, token: TikTokToken, env: TikTokEnv): Promise<TikTokToken> {
   if (token.expires_at > Date.now() + 5 * 60_000) return token;
-  const { TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET } = env;
-  if (!TIKTOK_CLIENT_KEY || !TIKTOK_CLIENT_SECRET) throw new Error("TikTok API credentials မပြည့်စုံပါ");
+  const { clientKey, clientSecret } = getTikTokCredentials(env, token.mode ?? "production");
+  if (!clientKey || !clientSecret) throw new Error("TikTok API credentials မပြည့်စုံပါ");
   if (token.refresh_expires_at <= Date.now()) throw new Error("TikTok ချိတ်ဆက်မှု သက်တမ်းကုန်ပါပြီ။ ပြန်ချိတ်ဆက်ပါ။");
   const form = new URLSearchParams({
-    client_key: TIKTOK_CLIENT_KEY,
-    client_secret: TIKTOK_CLIENT_SECRET,
+    client_key: clientKey,
+    client_secret: clientSecret,
     grant_type: "refresh_token",
     refresh_token: token.refresh_token,
   });
@@ -114,4 +136,4 @@ export async function validAccessToken(id: string, token: TikTokToken, env: TikT
   return updated;
 }
 
-export type { TikTokToken };
+export type { TikTokToken, TikTokMode, TikTokEnv };
