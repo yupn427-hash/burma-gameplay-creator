@@ -30,7 +30,7 @@ config.kv_namespaces = [
 ];
 
 config.previews = config.previews ?? {};
-await writeFile(configPath, `${JSON.stringify(config, null, 2)}\\n`);
+await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
 if (verified.name !== "burma-gameplay-creator") {
