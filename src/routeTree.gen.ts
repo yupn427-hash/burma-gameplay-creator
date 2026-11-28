@@ -20,7 +20,6 @@ import { Route as HighlightsRouteImport } from './routes/highlights'
 import { Route as IdeasRouteImport } from './routes/ideas'
 import { Route as ManualHighlightsRouteImport } from './routes/manual-highlights'
 import { Route as PlannerRouteImport } from './routes/planner'
-import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TiktokAnalyzerRouteImport } from './routes/tiktok-analyzer'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
@@ -79,11 +78,6 @@ const PlannerRoute = PlannerRouteImport.update({
   path: '/planner',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ReviewRoute = ReviewRouteImport.update({
-  id: '/review',
-  path: '/review',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -111,7 +105,6 @@ export interface FileRoutesByFullPath {
   '/ideas': typeof IdeasRoute
   '/manual-highlights': typeof ManualHighlightsRoute
   '/planner': typeof PlannerRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/tiktok-analyzer': typeof TiktokAnalyzerRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -127,7 +120,6 @@ export interface FileRoutesByTo {
   '/ideas': typeof IdeasRoute
   '/manual-highlights': typeof ManualHighlightsRoute
   '/planner': typeof PlannerRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/tiktok-analyzer': typeof TiktokAnalyzerRoute
   '/account': typeof AuthenticatedAccountRoute
@@ -145,7 +137,6 @@ export interface FileRoutesById {
   '/ideas': typeof IdeasRoute
   '/manual-highlights': typeof ManualHighlightsRoute
   '/planner': typeof PlannerRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/tiktok-analyzer': typeof TiktokAnalyzerRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
@@ -163,7 +154,6 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/manual-highlights'
     | '/planner'
-    | '/review'
     | '/settings'
     | '/tiktok-analyzer'
     | '/account'
@@ -179,7 +169,6 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/manual-highlights'
     | '/planner'
-    | '/review'
     | '/settings'
     | '/tiktok-analyzer'
     | '/account'
@@ -196,7 +185,6 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/manual-highlights'
     | '/planner'
-    | '/review'
     | '/settings'
     | '/tiktok-analyzer'
     | '/_authenticated/account'
@@ -214,7 +202,6 @@ export interface RootRouteChildren {
   IdeasRoute: typeof IdeasRoute
   ManualHighlightsRoute: typeof ManualHighlightsRoute
   PlannerRoute: typeof PlannerRoute
-  ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   TiktokAnalyzerRoute: typeof TiktokAnalyzerRoute
 }
@@ -298,13 +285,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlannerRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/review': {
-      id: '/review'
-      path: '/review'
-      fullPath: '/review'
-      preLoaderRoute: typeof ReviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -352,7 +332,6 @@ const rootRouteChildren: RootRouteChildren = {
   IdeasRoute: IdeasRoute,
   ManualHighlightsRoute: ManualHighlightsRoute,
   PlannerRoute: PlannerRoute,
-  ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   TiktokAnalyzerRoute: TiktokAnalyzerRoute,
 }
