@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { PlugZap } from "lucide-react";
 import { analyzeTikTok, type TikTokStats } from "@/lib/services";
