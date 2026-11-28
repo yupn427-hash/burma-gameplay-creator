@@ -72,30 +72,6 @@ Calculate engagement rate as likes/views * 100 and reach ratio as views/follower
 
 const videoInput = (d: unknown) => z.object({ videoUrl: z.string().url().max(4096) }).parse(d);
 
-export const aiGameplay = createServerFn({ method: "POST" })
-  .inputValidator(videoInput)
-  .handler(async ({ data }) => analyzeVideoWithGemini<{
-    game: string; duration: string; scores: { label: string; value: number }[]; notes: string[];
-  }>(data.videoUrl,
-    "Analyze this gameplay video. Identify only what is visibly supported. Estimate game title and duration when possible; otherwise say Unknown. Score gameplay clarity, pacing, visual quality, audio, and engagement from 0-100. Give concise bilingual notes. Do not infer player identity or claim unseen events.",
-    { type: "object", properties: {
-      game: { type: "string" }, duration: { type: "string" },
-      scores: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "integer" } }, required: ["label", "value"], additionalProperties: false } },
-      notes: { type: "array", items: { type: "string" } }
-    }, required: ["game", "duration", "scores", "notes"], additionalProperties: false }
-  ));
-
-export const aiHighlights = createServerFn({ method: "POST" })
-  .inputValidator(videoInput)
-  .handler(async ({ data }) => (await analyzeVideoWithGemini<{
-    highlights: { start: string; end: string; title: string; score: number }[];
-  }>(data.videoUrl,
-    "Find up to 8 genuinely interesting highlight moments in this gameplay video. Return timestamps as MM:SS or HH:MM:SS, with start before end, a short bilingual title, and an excitement score 0-100. Only select moments actually visible in the video. If no clear highlights exist, return an empty array.",
-    { type: "object", properties: { highlights: { type: "array", items: { type: "object", properties: {
-      start: { type: "string" }, end: { type: "string" }, title: { type: "string" }, score: { type: "integer" }
-    }, required: ["start", "end", "title", "score"], additionalProperties: false } } }, required: ["highlights"], additionalProperties: false }
-  )).highlights);
-
 export const aiFinalReview = createServerFn({ method: "POST" })
   .inputValidator(videoInput)
   .handler(async ({ data }) => analyzeVideoWithGemini<{
