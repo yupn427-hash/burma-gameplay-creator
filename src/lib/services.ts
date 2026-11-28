@@ -21,9 +21,9 @@ export async function generateCaption(topic: string, tone: string) {
 }
 
 export type EditingExchange = { question: string; answer: string };
-export async function askEditing(q: string, history: EditingExchange[] = []) {
+export async function askEditing(q: string, history: EditingExchange[] = [], language: "my" | "en" = "my") {
   need(q.trim(), "မေးခွန်း ရေးပါ");
-  return aiEditing({ data: { q, history: history.slice(-10) } });
+  return aiEditing({ data: { q, history: history.slice(-10), language } });
 }
 
 export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
