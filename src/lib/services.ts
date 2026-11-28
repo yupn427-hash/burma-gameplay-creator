@@ -68,6 +68,22 @@ export async function saveIdeas(game: string, ideas: string[]) {
   return ideas.length;
 }
 
+/**
+ * Stores other generated AI outputs in the existing content_ideas table.
+ * This intentionally avoids requiring a new database table or migration.
+ */
+export async function saveGeneratedResult(source: string, title: string, content: string) {
+  need(source.trim() && title.trim() && content.trim(), "သိမ်းရန် ရလဒ် မရှိပါ");
+  const { supabase, uid } = await currentUserId();
+  const game = `AI_RESULT|${source.trim()}|${title.trim()}`;
+  const { error } = await supabase.from("content_ideas").insert({
+    user_id: uid,
+    game,
+    idea: content.trim(),
+  });
+  if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
+  return true;
+}
 
 export type ConnectedTikTokAnalysis = {
   profile: { displayName: string; avatarUrl: string | null; verified: boolean };
