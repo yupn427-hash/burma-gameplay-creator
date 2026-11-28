@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import { generateCaption } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { BilingualText, LanguageSwitch, localizeBilingual, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/captions")({
   head: () => seo("မြန်မာ Caption နှင့် Hashtag", "ဂိမ်းဗီဒီယိုအတွက် မြန်မာ Caption နှင့် Hashtag ဖန်တီးပါ"),
@@ -18,6 +18,7 @@ const copy = async (s: string) => {
 function Page() {
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("hype");
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const t = useTask(generateCaption);
   return (
     <div>
@@ -36,9 +37,12 @@ function Page() {
       <Result status={t.status} error={t.error} empty="Caption မရှိသေးပါ။">
         {t.data && (
           <>
-            {t.data.captions.map((c) => (
-              <div key={c} className="panel flex items-start justify-between gap-3 text-sm"><span>{c}</span>
-                <button aria-label="ကူးရန်" className="btn btn-ghost p-2" onClick={() => copy(c)}><Copy className="h-4 w-4" /></button></div>
+            <LanguageSwitch value={language} onChange={setLanguage} />
+            {t.data.captions.map((caption, index) => (
+              <div key={index} className="panel flex items-start justify-between gap-3 text-sm">
+                <BilingualText value={caption} language={language} />
+                <button aria-label="ကူးရန်" className="btn btn-ghost p-2" onClick={() => copy(localizeBilingual(caption, language))}><Copy className="h-4 w-4" /></button>
+              </div>
             ))}
             <div className="panel flex flex-wrap items-center gap-2">
               {t.data.hashtags.map((h) => <span key={h} className="rounded-full bg-secondary px-3 py-1 text-sm text-accent">{h}</span>)}
