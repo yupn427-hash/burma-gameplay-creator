@@ -46,6 +46,29 @@ Every user-facing string must contain a complete English version first and a com
     )).answer;
   });
 
+export const aiTikTok = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    handle: s(100),
+    followers: z.number().int().min(1).max(1000000000),
+    avgViews: z.number().int().min(1).max(1000000000),
+    avgLikes: z.number().int().min(0).max(1000000000),
+    posts: z.number().int().min(0).max(10000000),
+    avgWatch: z.number().min(0).max(100),
+  }).parse(d))
+  .handler(async ({ data }) => (await askJson<{ engagement: string; reach: string; tips: string[] }>(
+    `TikTok creator stats (user-entered; do not claim to have fetched account data):
+Username: ${data.handle}
+Followers: ${data.followers}
+Average views: ${data.avgViews}
+Average likes: ${data.avgLikes}
+Total posts: ${data.posts}
+Average watch percentage: ${data.avgWatch}
+Calculate engagement rate as likes/views * 100 and reach ratio as views/followers * 100. Return both as one-decimal or whole-number percentage strings. Give exactly 5 specific, practical tips based on these numbers. Explain uncertainty and avoid claiming causal certainty or guaranteeing growth. Each tip must be bilingual English then Burmese.
+`,
+    "tiktok_analysis",
+    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: strList }, required: ["engagement", "reach", "tips"], additionalProperties: false }
+  )));
+
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200) }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
