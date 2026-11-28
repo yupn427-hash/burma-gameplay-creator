@@ -3,7 +3,7 @@
  * Later: replace each body with a call to a secure server function (createServerFn)
  * that talks to AI / TikTok APIs. Pages import only from this file, so UI stays unchanged.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok } from "./ai.functions";
 const wait = (ms = 1400) => new Promise((r) => setTimeout(r, ms));
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
@@ -79,17 +79,7 @@ export type TikTokStats = { followers: number; avgViews: number; avgLikes: numbe
 export async function analyzeTikTok(handle: string, s: TikTokStats) {
   need(handle.trim(), "TikTok username သို့မဟုတ် URL ထည့်ပါ");
   need(s.followers > 0 && s.avgViews > 0, "Followers နဲ့ ပျမ်းမျှ Views ကို ထည့်ပါ");
-  await wait();
-  const engagement = s.avgViews ? (s.avgLikes / s.avgViews) * 100 : 0;
-  return {
-    engagement: engagement.toFixed(1),
-    reach: ((s.avgViews / s.followers) * 100).toFixed(0),
-    tips: [
-      engagement < 5 ? "Like rate နည်းနေပါတယ် — ဗီဒီယိုအဆုံးမှာ ခေါ်ဆိုချက် ထည့်ပါ" : "Like rate ကောင်းပါတယ် 👍",
-      s.avgWatch < 40 ? "ကြည့်ချိန် ရာခိုင်နှုန်း နည်းပါတယ် — Hook ကို ပိုကောင်းအောင်လုပ်ပါ" : "ကြည့်ချိန် ကောင်းပါတယ်",
-      s.posts < 20 ? "ပို့စ် အရေအတွက် နည်းသေးပါတယ် — ပုံမှန် တင်ပါ" : "ပို့စ် အရေအတွက် လုံလောက်ပါတယ်",
-    ],
-  };
+  return aiTikTok({ data: { handle, ...s } });
 }
 
 export async function growthAdvice(goal: string) {
