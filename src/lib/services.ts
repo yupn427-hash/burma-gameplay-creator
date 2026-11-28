@@ -108,6 +108,7 @@ export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Prom
     following: stats.following,
     likes: stats.likes,
     videos: stats.videos,
+    language,
   } });
   return { ...result, analysis };
 }
