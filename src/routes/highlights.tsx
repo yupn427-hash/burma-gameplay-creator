@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { findHighlights } from "@/lib/services";
+import { findHighlights, saveHighlights } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
 import { PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
 
@@ -31,7 +31,15 @@ function Page() {
                 <p className="font-semibold">{h.title}</p>
                 <p className="text-sm text-muted-foreground">{h.start} – {h.end} • ရမှတ် {h.score}</p>
               </div>
-              <button className="btn btn-ghost text-xs" onClick={() => toast.success("Highlight သိမ်းပြီးပါပြီ (နမူနာ)")}>သိမ်းရန်</button>
+              <button className="btn btn-ghost text-xs" onClick={async () => {
+                try {
+                  const toSeconds = (time: string) => time.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+                  await saveHighlights([{ start: toSeconds(h.start), end: toSeconds(h.end), label: h.title }]);
+                  toast.success("Highlight သိမ်းပြီးပါပြီ");
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : "သိမ်း၍ မရပါ");
+                }
+              }}>သိမ်းရန်</button>
             </div>
           ))}
           <p className="text-xs text-muted-foreground">Highlight အားလုံး မူလ 16:9 ဘောင်အတိုင်း ထိန်းထားပါသည်။</p>
