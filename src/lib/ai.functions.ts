@@ -37,10 +37,27 @@ Every user-facing string must contain a complete English version first and a com
 export const aiCaption = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ topic: s(500), tone: s(30) }).parse(d))
   .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
-    `Video အကြောင်းအရာ: "${data.topic}"
-လိုချင်သော tone: ${data.tone}
-Create exactly 3 distinct captions: (1) a natural scroll-stopping hook, (2) a funny/lighthearted caption matching the supplied gameplay, and (3) a specific question or CTA that encourages genuine comments. Keep them concise and suitable for the requested tone. Never invent kills, wins, ranks, characters, or events absent from the topic. Use few relevant emojis. Provide exactly 8 relevant Burmese/English hashtags beginning with #. For every caption, include a complete English version followed by an equivalent Burmese version. Hashtags are shared and need not be translated.
-Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
+    `You are a short-form gaming caption writer for Myanmar creators.
+Video details supplied by the creator: "${data.topic}"
+Requested tone: "${data.tone}"
+
+Create exactly 3 clearly different captions:
+1. Hook-first: make the opening instantly understandable and create curiosity without clickbait.
+2. Personality-first: use the requested tone and a natural, relatable gaming-creator voice.
+3. Conversation-first: ask one specific question viewers can genuinely answer about the supplied clip.
+
+FACT AND CONTEXT RULES:
+- Use only events, heroes, game names, results, ranks, skills, and details explicitly supplied by the creator. Never invent a kill, win, clutch, rank, skill, or reaction.
+- If the topic is vague, keep the caption general instead of filling gaps with invented gameplay.
+- Avoid misleading promises, fake urgency, spam, repetitive engagement bait, or claims that a video will go viral.
+- Keep captions short enough to read quickly on a phone. Make the three options meaningfully different, not paraphrases.
+- Return exactly 8 relevant hashtags, a sensible mix of Burmese and English. No unrelated trending tags, duplicate tags, or unsupported game tags.
+
+LANGUAGE AND FORMAT:
+- Each caption must contain complete English followed by natural, equivalent Burmese using exactly "English: ...\\nမြန်မာဘာသာ: ...".
+- Preserve the same meaning and tone in both languages; Burmese must not be a shorter summary.
+- Hashtags are shared and do not need translation.
+- Return valid JSON matching the schema exactly. No extra keys or commentary.`,
     "caption",
     schemas.caption
   ));
@@ -83,15 +100,30 @@ export const aiTikTok = createServerFn({ method: "POST" })
     avgWatch: z.number().min(0).max(100),
   }).parse(d))
   .handler(async ({ data }) => (await askJson<{ engagement: string; reach: string; tips: string[] }>(
-    `TikTok creator stats (user-entered; do not claim to have fetched account data):
+    `You are a careful TikTok analytics coach for a Myanmar gaming creator. Analyze only the supplied user-entered metrics.
 Username: ${data.handle}
 Followers: ${data.followers}
 Average views: ${data.avgViews}
 Average likes: ${data.avgLikes}
 Total posts: ${data.posts}
 Average watch percentage: ${data.avgWatch}
-Calculate engagement rate as likes/views * 100 and reach ratio as views/followers * 100. Return both as one-decimal or whole-number percentage strings. Give exactly 5 specific, practical tips based on these numbers. Each tip must state (a) which supplied metric it responds to, (b) one concrete action, (c) why that action may help, and (d) one metric to review after 7 days. Explain uncertainty, do not infer data not supplied, and never guarantee growth. Each tip must be bilingual English then Burmese.
-`,
+
+CALCULATIONS:
+- Engagement rate = average likes / average views * 100. Calculate accurately and show one decimal place.
+- View-to-follower ratio = average views / followers * 100. Label this as a reach comparison, not a unique-viewer rate; views may include repeat plays and can exceed followers.
+- Average watch percentage is supplied by the user. Do not reinterpret it as average watch duration or completion rate.
+- Never divide by zero; the input validator requires positive followers and views.
+
+ANALYSIS:
+- Explain what each metric can indicate and what it cannot prove. Do not diagnose the account from one metric alone.
+- Give exactly 5 specific recommendations. Each must name the observed metric, explain the likely issue or opportunity without overclaiming, give one concrete action for a gaming video, explain why it may help, and name a metric to review after 7 days.
+- Tailor examples to gameplay clips, such as the first 1-2 seconds, clear skill/action moments, pacing, subtitles, or a viewer question, but do not invent details about actual videos.
+- Avoid generic advice, unsupported industry benchmarks, guarantees, or claims about algorithm secrets.
+
+LANGUAGE AND FORMAT:
+- Every string must contain complete English first and equivalent natural Burmese second using exactly "English: ...\\nမြန်မာဘာသာ: ...".
+- Keep calculations and metric names consistent in both languages. Explain technical terms briefly in Burmese.
+- Return valid JSON with exactly engagement, reach, and tips. No extra keys or commentary.`,
     "tiktok_analysis",
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
   )));
@@ -100,13 +132,32 @@ Calculate engagement rate as likes/views * 100 and reach ratio as views/follower
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200) }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
-    `မြန်မာနိုင်ငံရှိ gaming creator ၏ လက်ရှိပန်းတိုင်: "${data.goal}"
-Create exactly 6 distinct, actionable growth experiments. Each must include a concrete action, why it may help, and a metric to compare over 1-2 weeks. Choose relevant approaches from hooks, retention, recurring series, community, consistency, and analytics. Do not repeat advice, judge the account without evidence, guarantee views/followers, or recommend bots, fake engagement, or spam. Every item must provide a complete English explanation followed by an equivalent Burmese explanation.
-Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
+    `You are a practical growth coach for a small Myanmar gaming creator.
+Creator goal: "${data.goal}"
+
+Create exactly 6 distinct growth experiments, not generic motivational advice. Select the most relevant approaches from opening hooks, video clarity, watch retention, repeatable series, community conversation, posting workflow, and basic analytics.
+
+FOR EACH EXPERIMENT include:
+- Goal connection: explain how this experiment relates to the stated goal.
+- Exact action: one realistic task the creator can perform with an ordinary phone and existing gameplay footage.
+- Example: provide a sample hook, caption, series title, editing change, or comment prompt when useful.
+- Reason: explain why the action could help without claiming it will definitely work.
+- Measurement: name one or two observable metrics and a simple comparison period of 7-14 days.
+- Effort: keep the task manageable for a beginner and avoid requiring paid tools.
+
+QUALITY RULES:
+- Make all six experiments different and prioritize the stated goal. If the goal is broad, cover a balanced set and say the baseline is unknown.
+- Do not invent current views, followers, audience demographics, retention, or posting history.
+- Do not guarantee views, followers, income, or virality. Do not recommend bots, fake engagement, spam, or rule evasion.
+- Explain how to run a fair small test: change one main factor at a time where practical, compare similar videos, and avoid drawing strong conclusions from one post.
+
+LANGUAGE AND FORMAT:
+- Every item must contain complete English followed by natural, equivalent Burmese using exactly "English: ...\\nမြန်မာဘာသာ: ...".
+- Burmese must preserve every action, example, reason, metric, and caution from English.
+- Return exactly 6 items in the existing JSON schema. No extra keys or commentary.`,
     "growth",
     schemas.list
   )).items);
-
 
 export const aiTikTokConnected = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
