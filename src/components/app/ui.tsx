@@ -5,7 +5,7 @@ import type { TaskStatus } from "@/lib/use-task";
 export type ResultLanguage = "my" | "en";
 
 export function localizeBilingual(value: string, language: ResultLanguage) {
-  const match = value.match(/English:\s*([\\s\\S]*?)\\s*မြန်မာဘာသာ:\s*([\\s\\S]*)/i);
+  const match = value.match(/English:\s*([\s\S]*?)\s*မြန်မာဘာသာ:\s*([\s\S]*)/i);
   if (!match) return value;
   return (language === "my" ? match[2] : match[1]).trim();
 }
