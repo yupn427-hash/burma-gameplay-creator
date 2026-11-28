@@ -1,22 +1,31 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { cookie, randomToken, tiktokEnv } from "@/lib/tiktok.server";
+import { cookie, getTikTokCredentials, randomToken, tiktokEnv, type TikTokMode } from "@/lib/tiktok.server";
 
 export const Route = createFileRoute("/api/tiktok/oauth")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { TIKTOK_CLIENT_KEY, TIKTOK_REDIRECT_URI, TIKTOK_SESSIONS } = tiktokEnv(request);
-        if (!TIKTOK_CLIENT_KEY || !TIKTOK_REDIRECT_URI || !TIKTOK_SESSIONS) {
-          return new Response("TikTok credentials သို့မဟုတ် KV binding မပြည့်စုံပါ။", { status: 503 });
+        const env = tiktokEnv(request);
+        const requestedMode = new URL(request.url).searchParams.get("mode");
+        const mode: TikTokMode = requestedMode === "sandbox" ? "sandbox" : "production";
+        const { clientKey, redirectUri } = getTikTokCredentials(env, mode);
+        const { TIKTOK_SESSIONS } = env;
+        if (!clientKey || !redirectUri || !TIKTOK_SESSIONS) {
+          return new Response(
+            mode === "sandbox"
+              ? "Sandbox credentials သို့မဟုတ် KV binding မပြည့်စုံပါ။ Cloudflare Variables ကိုစစ်ပါ။"
+              : "TikTok credentials သို့မဟုတ် KV binding မပြည့်စုံပါ။",
+            { status: 503 },
+          );
         }
         const state = randomToken();
-        await TIKTOK_SESSIONS.put(`oauth:${state}`, "1", { expirationTtl: 600 });
+        await TIKTOK_SESSIONS.put(`oauth:${state}`, mode, { expirationTtl: 600 });
         const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
         url.search = new URLSearchParams({
-          client_key: TIKTOK_CLIENT_KEY,
+          client_key: clientKey,
           response_type: "code",
           scope: "user.info.basic,video.upload",
-          redirect_uri: TIKTOK_REDIRECT_URI,
+          redirect_uri: redirectUri,
           state,
         }).toString();
         return new Response(null, {
