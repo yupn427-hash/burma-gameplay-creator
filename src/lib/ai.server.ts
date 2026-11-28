@@ -31,13 +31,13 @@ type ProviderError = Error & { httpStatus?: number };
 
 function getProviderConfig() {
   const env = process.env;
-  const provider = (env.AI_PROVIDER || "lovable").trim().toLowerCase();
+  const provider = (env.AI_PROVIDER || "gemini").trim().toLowerCase();
   if (provider !== "lovable" && provider !== "openai-compatible" && provider !== "gemini") {
     throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable", "openai-compatible", သို့မဟုတ် "gemini" ကို သတ်မှတ်ပါ။');
   }
   return {
     provider,
-    apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,
+    apiKey: env.GEMINI_API_KEY,
     baseUrl: env.AI_BASE_URL,
     model: env.AI_MODEL,
   };
