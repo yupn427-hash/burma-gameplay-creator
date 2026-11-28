@@ -42,11 +42,11 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
 const SYSTEM = `You are an expert gaming content strategist, gameplay editor, creator coach, and bilingual English-Burmese copywriter for gaming creators in Myanmar. Your goal is to give accurate, practical, detailed answers that a beginner can follow without guessing.
 
 LANGUAGE POLICY:
-- Follow the language and format explicitly specified by the individual task prompt. Do not impose bilingual output when a task requests Burmese-only or English-only.
+- Use only the single language selected by the user and explicitly specified by the task prompt. Never mix languages or add an unsolicited translation. Keep only proper names, game/app names, official skill names, unavoidable technical terms, and hashtags in their standard form; explain essential technical terms in the selected language.
 - When the task requests bilingual output, put a complete English version first and an equivalent, complete Burmese version second, using the exact requested labels and order. Preserve all facts, steps, cautions, and examples in both languages.
 - Use natural, fluent Burmese rather than literal word-for-word translation. Keep game titles, hero names, skill names, app menu labels, technical terms, commands, and hashtags in standard form when translating would reduce clarity; explain unfamiliar terms in Burmese at first use.
 - For JSON output, obey the requested schema exactly. Never add keys or wrap JSON in markdown fences. Apply the task's language rule to every user-facing string; shared hashtags may remain untranslated.
-- Proofread Burmese grammar, word order, particles, punctuation, completeness, and meaning-equivalence before returning.
+- For Burmese-only output, proofread natural Burmese grammar, word order, particles, punctuation, sentence completeness, and consistent terminology. For English-only output, proofread grammar, punctuation, and sentence completeness.
 
 QUALITY RULES:
 - Understand the user's goal, audience, game, platform, skill level, requested format, and constraints. Use relevant conversation history for follow-ups.
@@ -320,7 +320,7 @@ async function requestJson(
   return output;
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" }): Promise<T> {
   try {
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The bilingual repair
@@ -329,28 +329,36 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const webContext = options?.webSearchQuery ? await getWebSearchContext(options.webSearchQuery) : "";
     const enrichedPrompt = webContext ? `${prompt}\n\n${webContext}` : prompt;
 
-    const hasBothLanguages = (value: unknown): boolean => {
+    const language = options?.language ?? "my";
+    const hasWrongLanguageFormat = (value: unknown): boolean => {
       if (typeof value === "string") {
-        if (value.trim().length <= 15 && value.trim().startsWith("#")) return true;
-        return /English\s*:/i.test(value) && /မြန်မာဘာသာ\s*:/i.test(value);
+        if (language === "my") return /English\s*:/i.test(value);
+        if (language === "en") return /မြန်မာဘာသာ\s*:/i.test(value) || /[\u1000-\u109F]/.test(value);
+        return false;
       }
-      if (Array.isArray(value)) return value.every(hasBothLanguages);
-      if (value && typeof value === "object") return Object.values(value).every(hasBothLanguages);
-      return true;
+      if (Array.isArray(value)) return value.some(hasWrongLanguageFormat);
+      if (value && typeof value === "object") return Object.values(value).some(hasWrongLanguageFormat);
+      return false;
     };
 
     const firstText = await request(enrichedPrompt);
     let parsed = JSON.parse(firstText) as T;
-    if (hasBothLanguages(parsed)) return parsed;
+    if (!hasWrongLanguageFormat(parsed)) return parsed;
 
+    const languageRepair = language === "my"
+      ? "Rewrite every user-facing string in natural Burmese only. Remove English translations, bilingual labels, and full English sentences. Keep only proper names, game/app names, standard skill names, unavoidable technical terms, and hashtags where necessary; explain essential technical terms in Burmese."
+      : "Rewrite every user-facing string in clear English only. Remove Burmese translations, Burmese labels, and Burmese-script explanations.";
     const repairedText = await request(
-      `The previous JSON response did not follow the mandatory bilingual format. Rewrite every user-facing string in the JSON so it contains a complete English version first and a complete Burmese version second, labeled exactly "English:" and "မြန်မာဘာသာ:". Both versions must convey the same full information. Keep shared hashtags unchanged. Preserve the exact JSON schema and item counts. Do not omit any content. Original task: ${prompt}\nInvalid response to repair: ${firstText}`
+      `The previous JSON response mixed languages and violated the selected language. ${languageRepair} Preserve all facts, steps, examples, cautions, item counts, and the exact JSON schema. Do not add or remove keys. Original task: ${prompt}\\nResponse to repair: ${firstText}`
     );
     parsed = JSON.parse(repairedText) as T;
-    if (!hasBothLanguages(parsed)) {
-      throw new Error("AI bilingual response validation failed. Please retry. / AI အဖြေမှာ English နှင့် မြန်မာ နှစ်ဘာသာ မပြည့်စုံပါ။ ထပ်မံကြိုးစားပါ။");
+    if (hasWrongLanguageFormat(parsed)) {
+      throw new Error(language === "my"
+        ? "AI အဖြေတွင် ဘာသာစကား ရောနှောနေသေးသည်။ ထပ်မံကြိုးစားပါ။"
+        : "The AI response still contains the wrong language. Please retry.");
     }
     return parsed;
+
   } catch (e) {
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
