@@ -16,13 +16,14 @@ export const Route = createFileRoute("/api/tiktok/status")({
       },
       DELETE: async ({ request }) => {
         const session = await readSession(request);
-        const kv = tiktokEnv().TIKTOK_SESSIONS;
+        const env = tiktokEnv(request);
+        const kv = env.TIKTOK_SESSIONS;
         if (session && kv) {
           try {
             await fetch("https://open.tiktokapis.com/v2/oauth/revoke/", {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({ client_key: tiktokEnv().TIKTOK_CLIENT_KEY ?? "", client_secret: tiktokEnv().TIKTOK_CLIENT_SECRET ?? "", token: session.token.access_token }),
+              body: new URLSearchParams({ client_key: env.TIKTOK_CLIENT_KEY ?? "", client_secret: env.TIKTOK_CLIENT_SECRET ?? "", token: session.token.access_token }),
             });
           } catch { /* Local disconnect still clears the session. */ }
           await kv.delete(`session:${session.id}`);
