@@ -24,7 +24,7 @@ export const Route = createFileRoute("/api/tiktok/oauth")({
         url.search = new URLSearchParams({
           client_key: clientKey,
           response_type: "code",
-          scope: "user.info.profile,user.info.stats,video.upload",
+          scope: "user.info.basic,user.info.profile,user.info.stats,video.upload",
           redirect_uri: redirectUri,
           state,
         }).toString();
