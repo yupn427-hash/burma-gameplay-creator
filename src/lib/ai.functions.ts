@@ -12,7 +12,8 @@ export const aiIdeas = createServerFn({ method: "POST" })
 Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must include a specific 1-2 second hook, the gameplay moment to record, an ending payoff/twist, and a practical editing or on-screen text suggestion. Make all six concepts distinct (skill showcase, funny moment, challenge, tutorial, clutch, audience choice). Do not invent unverified game mechanics, modes, characters, or features. Keep ideas realistic for beginner creators.
 Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
     "ideas",
-    schemas.list
+    schemas.list,
+    { webSearchQuery: `${data.game} official game website heroes characters gameplay mechanics latest patch notes` }
   )).items);
 
 export const aiCaption = createServerFn({ method: "POST" })
@@ -47,7 +48,10 @@ export const aiEditing = createServerFn({ method: "POST" })
 ဘာသာစကားစည်းမျဉ်း: ${languageInstruction}
 အဖြေကို ပြည့်စုံ၊ အဆင့်လိုက်၊ စတင်လေ့လာသူ နားလည်လွယ်အောင် ရေးပါ။ မလိုအပ်သော နိဒါန်းနှင့် အဆုံးသတ်စကား မထည့်ပါနှင့်။`,
       "answer",
-      schemas.answer
+      schemas.answer,
+      /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
+        ? { webSearchQuery: `${data.q} game character hero official source` }
+        : undefined
     )).answer;
   });
 
