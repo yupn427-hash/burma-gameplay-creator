@@ -314,8 +314,8 @@ export async function analyzeVideoWithGemini<T>(
       providerMessage = detail;
     }
     const safeDetail = providerMessage
-      .replace(/https?:\\/\\/[^\\s"]+/g, "[upstream URL]")
-      .replace(/(key|token|authorization)\\s*[:=]\\s*[^\\s,;"]+/gi, "$1=[hidden]")
+      .replace(/https?:\/\/\S+/g, "[upstream URL]")
+      .replace(/\b(key|token|authorization)\b\s*[:=]\s*[^\s,;"]+/gi, "$1=[hidden]")
       .slice(0, 300);
     throw new Error(`Gemini video analysis မအောင်မြင်ပါ (HTTP ${result.status})။ ${safeDetail}`);
   }
