@@ -6,10 +6,10 @@ const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
 
 export const aiIdeas = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ game: s(100) }).parse(d))
+  .inputValidator((d) => z.object({ game: s(100), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
-Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
+Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.\nSelected language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Never add a translation or mix full sentences from another language.
 
 MANDATORY FACT-CHECKING:
 - Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. In particular, never mix Honor of Kings with Mobile Legends: Bang Bang.
@@ -28,14 +28,14 @@ FOR EACH OF THE 6 IDEAS, include all of these labeled parts in BOTH languages:
 
 Make all six concepts genuinely different: skill showcase, funny moment, challenge, beginner tutorial, team-fight/clutch decision, and audience-choice format. Give concrete recording instructions and explain the reasoning so a beginner can follow them. Do not use generic filler. Keep every idea detailed but concise enough to use directly.
 
-Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must carry the same facts, steps, cautions, and source links. Do not shorten the Burmese explanation. Keep official hero/skill names in their standard form and explain them naturally in Burmese. Return exactly 6 items and no extra keys.`,
+Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep only proper game/hero/skill names and source URLs in standard form. Use natural complete sentences and correct punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
+    { language: data.language, webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
   )).items);
 
 export const aiCaption = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ topic: s(500), tone: s(30) }).parse(d))
+  .inputValidator((d) => z.object({ topic: s(500), tone: s(30), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
     `You are a short-form gaming caption writer for Myanmar creators.
 Video details supplied by the creator: "${data.topic}"
@@ -53,14 +53,11 @@ FACT AND CONTEXT RULES:
 - Keep captions short enough to read quickly on a phone. Make the three options meaningfully different, not paraphrases.
 - Return exactly 8 relevant hashtags, a sensible mix of Burmese and English. No unrelated trending tags, duplicate tags, or unsupported game tags.
 
-LANGUAGE AND FORMAT:
-- Each caption must contain complete English followed by natural, equivalent Burmese using exactly "English: ...\\nမြန်မာဘာသာ: ...".
-- Preserve the same meaning and tone in both languages; Burmese must not be a shorter summary.
-- Hashtags are shared and do not need translation.
+LANGUAGE AND WRITING:\n- Selected language: ${data.language === "my" ? "Burmese only" : "English only"}. Write all captions and explanations in this language only; never provide a second-language translation.\n- Use complete, natural sentences and correct punctuation. Avoid fragments and awkward literal translation.\n- Hashtags may retain standard game names and commonly used tags.
 - Return valid JSON matching the schema exactly. No extra keys or commentary.`,
     "caption",
-    schemas.caption
-  ));
+    schemas.caption,
+      { language: data.language }\n  ));
 
 export const aiEditing = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ q: s(), history: historySchema, language: z.enum(["my", "en"]).default("my") }).parse(d))
@@ -92,14 +89,13 @@ export const aiEditing = createServerFn({ method: "POST" })
       "answer",
       schemas.answer,
       /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
-        ? { webSearchQuery: `${data.q} game character hero official source` }
-        : undefined
+        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language }\n        : { language: data.language }
     )).answer;
   });
 
 export const aiTikTok = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
-    handle: s(100),
+    handle: s(100),\n    language: z.enum(["my", "en"]).default("my"),
     followers: z.number().int().min(1).max(1000000000),
     avgViews: z.number().int().min(1).max(1000000000),
     avgLikes: z.number().int().min(0).max(1000000000),
@@ -127,48 +123,15 @@ ANALYSIS:
 - Tailor examples to gameplay clips, such as the first 1-2 seconds, clear skill/action moments, pacing, subtitles, or a viewer question, but do not invent details about actual videos.
 - Avoid generic advice, unsupported industry benchmarks, guarantees, or claims about algorithm secrets.
 
-LANGUAGE AND FORMAT:
-- Every string must contain complete English first and equivalent natural Burmese second using exactly "English: ...\\nမြန်မာဘာသာ: ...".
-- Keep calculations and metric names consistent in both languages. Explain technical terms briefly in Burmese.
-- Return valid JSON with exactly engagement, reach, and tips. No extra keys or commentary.`,
-    "tiktok_analysis",
-    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
-  )));
-
-
-export const aiGrowth = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ goal: s(200) }).parse(d))
-  .handler(async ({ data }) => (await askJson<{ items: string[] }>(
-    `You are a practical growth coach for a small Myanmar gaming creator.
-Creator goal: "${data.goal}"
-
-Create exactly 6 distinct growth experiments, not generic motivational advice. Select the most relevant approaches from opening hooks, video clarity, watch retention, repeatable series, community conversation, posting workflow, and basic analytics.
-
-FOR EACH EXPERIMENT include:
-- Goal connection: explain how this experiment relates to the stated goal.
-- Exact action: one realistic task the creator can perform with an ordinary phone and existing gameplay footage.
-- Example: provide a sample hook, caption, series title, editing change, or comment prompt when useful.
-- Reason: explain why the action could help without claiming it will definitely work.
-- Measurement: name one or two observable metrics and a simple comparison period of 7-14 days.
-- Effort: keep the task manageable for a beginner and avoid requiring paid tools.
-
-QUALITY RULES:
-- Make all six experiments different and prioritize the stated goal. If the goal is broad, cover a balanced set and say the baseline is unknown.
-- Do not invent current views, followers, audience demographics, retention, or posting history.
-- Do not guarantee views, followers, income, or virality. Do not recommend bots, fake engagement, spam, or rule evasion.
-- Explain how to run a fair small test: change one main factor at a time where practical, compare similar videos, and avoid drawing strong conclusions from one post.
-
-LANGUAGE AND FORMAT:
-- Every item must contain complete English followed by natural, equivalent Burmese using exactly "English: ...\\nမြန်မာဘာသာ: ...".
-- Burmese must preserve every action, example, reason, metric, and caution from English.
+LANGUAGE AND FORMAT:\n- Write all six items in the selected response language only. Do not mix languages or add translations. Keep standard game/platform names and essential technical terms; explain technical terms in the selected language.
 - Return exactly 6 items in the existing JSON schema. No extra keys or commentary.`,
     "growth",
-    schemas.list
-  )).items);
+    schemas.list,
+      { language: data.language }\n  )).items);
 
 export const aiTikTokConnected = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
-    displayName: s(100),
+    displayName: s(100),\n    language: z.enum(["my", "en"]).default("my"),
     verified: z.boolean(),
     followers: z.number().int().min(0).max(1000000000),
     following: z.number().int().min(0).max(1000000000),
@@ -186,8 +149,7 @@ Published video count: ${data.videos}
 Explain what these totals can and cannot reveal. Do not invent views, per-video likes, comments, shares, saves, watch time, retention, demographics, posting frequency, traffic sources, or historical growth.
 Do not calculate engagement rate. Lifetime likes divided by video count is only a rough lifetime likes-per-published-video indicator, not a recent average or engagement rate; label its limitations if mentioned. Do not divide by zero. Do not assume a high/low following-to-follower ratio is inherently bad. Avoid unsupported benchmarks.
 Return a useful account snapshot, then exactly 5 practical recommendations specifically for a gaming creator. Each recommendation must state: the metric-based observation (or clearly label it as a hypothesis), one concrete action, why it may help, and what the creator can manually measure over the next 7 days (for example posts published, comments received, or follower change). Include a realistic 7-day starter plan with one short action per day inside the overview or tips. Avoid generic advice, unsupported conclusions, and guaranteed growth.
-LANGUAGE AND WRITING QUALITY ARE CRITICAL:
-- Every string must be bilingual English first, then a complete and equivalent Burmese explanation, using exactly "English: ...\\nမြန်မာဘာသာ: ...".
+LANGUAGE AND WRITING QUALITY ARE CRITICAL:\n- Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use that language exclusively for every explanation, recommendation, and plan. Do not add translations or mix full sentences from another language.
 - Write Burmese in natural, clear, everyday Myanmar language that a beginner gaming creator can understand. Prefer familiar words; when an English technical term is necessary, keep the term and explain its meaning briefly in Burmese the first time.
 - Use complete sentences with a clear subject and action. Do not output fragments, unfinished phrases, abrupt cut-offs, shorthand, awkward literal translations, or isolated keywords.
 - Keep each sentence focused on one idea. Use correct Burmese word order, particles, postpositions, and natural connectors such as "ဒါကြောင့်", "ဥပမာ", and "အဲဒီအတွက်" only where they fit.
@@ -195,7 +157,8 @@ LANGUAGE AND WRITING QUALITY ARE CRITICAL:
 - The Burmese version must preserve all useful details, steps, conditions, and cautions from the English version; do not shorten it into a vague summary.
 - Give concrete examples relevant to gameplay videos when useful. Explain what to do, how to do it, and what result to observe. Avoid vague advice such as "content ကောင်းအောင်လုပ်ပါ" without explaining the action.
 - Before returning, silently proofread every English and Burmese string for grammar, clarity, completeness, punctuation, and matching meaning. Rewrite any awkward or incomplete phrase.
-Every string must follow the required bilingual format exactly.`,
+Every string must follow the selected single-language rule exactly. Use complete sentences, natural wording, and correct punctuation.`,
     "tiktok_connected_analysis",
-    { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false }
+    { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
+    { language: data.language }
   ));
