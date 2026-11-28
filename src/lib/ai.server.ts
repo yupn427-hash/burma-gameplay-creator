@@ -66,6 +66,26 @@ QUALITY RULES:
 
 type ProviderError = Error & { httpStatus?: number };
 
+const AI_REQUEST_TIMEOUT_MS = 30_000;
+
+async function withAiTimeout<T>(operation: Promise<T>): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_, reject) => {
+        timeoutId = setTimeout(() => {
+          const error = new Error("AI provider response timed out after 30 seconds.") as ProviderError;
+          error.httpStatus = 524;
+          reject(error);
+        }, AI_REQUEST_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
+  }
+}
+
 function getProviderConfig() {
   const env = getAiRuntimeEnv();
   const provider = (env.AI_PROVIDER || "gemini").trim().toLowerCase();
@@ -199,7 +219,10 @@ async function requestJson(
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>): Promise<T> {
   try {
-    const request = (input: string) => requestJson(input, name, schema);
+    // Bound each upstream call so slow AI responses cannot hold the Worker request
+    // open long enough for Cloudflare's 524 origin timeout. The bilingual repair
+    // request, when needed, receives the same bounded window.
+    const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
 
     const hasBothLanguages = (value: unknown): boolean => {
       if (typeof value === "string") {
@@ -235,6 +258,9 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Server Secrets ထဲရှိ API Key ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
     if (status === 404) throw new Error("AI model သို့မဟုတ် API endpoint ကို မတွေ့ပါ။ AI_MODEL နှင့် AI_BASE_URL ကို စစ်ဆေးပါ။");
     if (status === 400) throw new Error("AI Provider က request ကို လက်မခံပါ။ Model ၏ JSON response support ကို စစ်ဆေးပါ။");
+    if (status === 524) {
+      throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
+    }
     if (status === 500 || status === 502 || status === 503 || status === 504) {
       throw new Error("AI ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
