@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { analyzeGameplay } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { DemoNotice, PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
+import { PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/analyzer")({
   head: () => seo("ဂိမ်းဗီဒီယို ခွဲခြမ်းစိတ်ဖြာ", "16:9 ဂိမ်းဗီဒီယိုကို တင်ပြီး အရည်အသွေး ခွဲခြမ်းစိတ်ဖြာပါ"),
@@ -15,7 +15,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="ဂိမ်းဗီဒီယို ခွဲခြမ်းစိတ်ဖြာ" desc="ဂိမ်းကစားထားသော ဗီဒီယိုကို တင်ပြီး အားသာချက်/အားနည်းချက်များ ကြည့်ပါ။" />
-      <DemoNotice />
+      <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">Gemini AI က တင်ထားသော ဗီဒီယိုကို တိုက်ရိုက်ခွဲခြမ်းစိတ်ဖြာပေးပါမည်။</div>
       <Steps items={["ဗီဒီယို တင်ပါ", "ခွဲခြမ်းရန် နှိပ်ပါ", "ရလဒ် ဖတ်ပါ"]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-3">
