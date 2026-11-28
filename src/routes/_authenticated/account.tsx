@@ -52,7 +52,7 @@ function Page() {
         </div>
       </div>
       <div className="grid grid-cols-3 gap-3">
-        {[["gameplay_analyses", "ခွဲခြမ်းမှု မှတ်တမ်း"], ["saved_highlights", "Highlight"], ["content_ideas", "အိုင်ဒီယာ"]].map(([k, l]) => (
+        {[["gameplay_analyses", "ခွဲခြမ်းမှု မှတ်တမ်း"], ["saved_highlights", "Highlight"], ["content_ideas", "သိမ်းထားသော ရလဒ်"]].map(([k, l]) => (
           <div key={k} className="panel"><p className="text-xs text-muted-foreground">{l}</p><p className="font-display text-2xl font-bold text-primary">{counts[k!] ?? 0}</p></div>
         ))}
       </div>
