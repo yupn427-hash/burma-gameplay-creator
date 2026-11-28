@@ -25,11 +25,12 @@ export const Route = createFileRoute("/api/tiktok/upload")({
             return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
           }
 
-          const totalChunks = Math.ceil(file.size / CHUNK_BYTES);
+          const chunkSize = file.size < 10 * 1024 * 1024 ? file.size : CHUNK_BYTES;
+          const totalChunks = Math.max(1, Math.floor(file.size / chunkSize));
           const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", {
             method: "POST",
             headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
-            body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: CHUNK_BYTES, total_chunk_count: totalChunks } }),
+            body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: chunkSize, total_chunk_count: totalChunks } }),
           });
           const init = await initResponse.json() as { data?: { publish_id?: string; upload_url?: string }; error?: { code?: string; message?: string } };
           if (!initResponse.ok || init.error?.code !== "ok" || !init.data?.upload_url || !init.data.publish_id) {
@@ -38,8 +39,8 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           }
 
           for (let index = 0; index < totalChunks; index++) {
-            const start = index * CHUNK_BYTES;
-            const endExclusive = Math.min(start + CHUNK_BYTES, file.size);
+            const start = index * chunkSize;
+            const endExclusive = index === totalChunks - 1 ? file.size : start + chunkSize;
             const chunk = await file.slice(start, endExclusive).arrayBuffer();
             const uploadResponse = await fetch(init.data.upload_url, {
               method: "PUT",
