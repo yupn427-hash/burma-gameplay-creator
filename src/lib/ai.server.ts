@@ -115,7 +115,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const hasBothLanguages = (value: unknown): boolean => {
       if (typeof value === "string") {
         if (value.trim().length <= 15 && value.trim().startsWith("#")) return true;
-        return /English\\s*:/i.test(value) && /မြန်မာဘာသာ\\s*:/i.test(value);
+        return /English\s*:/i.test(value) && /မြန်မာဘာသာ\s*:/i.test(value);
       }
       if (Array.isArray(value)) return value.every(hasBothLanguages);
       if (value && typeof value === "object") return Object.values(value).every(hasBothLanguages);
@@ -153,9 +153,9 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
 
     const rawMessage = typeof err?.message === "string" ? err.message : "";
     const safeMessage = rawMessage
-      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [hidden]")
-      .replace(/(api[_-]?key|token|authorization)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[hidden]")
-      .replace(/https?:\\/\\/[^\\s]+/g, "[upstream URL]")
+      .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
+      .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[hidden]")
+      .replace(/https?:\/\/[^\s]+/g, "[upstream URL]")
       .slice(0, 220);
 
     throw new Error(status
