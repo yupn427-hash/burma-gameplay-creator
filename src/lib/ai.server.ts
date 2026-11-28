@@ -323,7 +323,7 @@ async function requestJson(
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" }): Promise<T> {
   try {
     // Bound each upstream call so slow AI responses cannot hold the Worker request
-    // open long enough for Cloudflare's 524 origin timeout. The bilingual repair
+    // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
     const webContext = options?.webSearchQuery ? await getWebSearchContext(options.webSearchQuery) : "";
