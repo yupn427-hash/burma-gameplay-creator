@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { askEditing } from "@/lib/services";
-import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
   head: () => seo("တည်းဖြတ်ရေး အကူ", "ဂိမ်းဗီဒီယို တည်းဖြတ်ခြင်းဆိုင်ရာ မေးခွန်းများ မေးပါ"),
@@ -15,6 +15,7 @@ const quick = ["Hook ကောင်းကောင်း ဘယ်လိုလ�
 function Page() {
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -73,7 +74,7 @@ function Page() {
         <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ browser ထဲမှာသာ သိမ်းထားပြီး နောက်မေးခွန်းတွင် context အဖြစ် အသုံးပြုပါမည်။ အများဆုံး ၁၀ ခုသာ သိမ်းသည်။ “မှတ်တမ်းရှင်းရန်” ဖြင့် ဖျက်နိုင်သည်။</p>
       </div>
       <Result status={status} error={error} empty="အဖြေ မရှိသေးပါ။">
-        {answer && <div className="panel whitespace-pre-wrap text-sm">{answer}</div>}
+        {answer && <><LanguageSwitch value={language} onChange={setLanguage} /><div className="panel whitespace-pre-wrap text-sm leading-7"><BilingualText value={answer} language={language} /></div></>}
       </Result>
       {history.length > 0 && (
         <section className="mt-6 space-y-3">
@@ -81,7 +82,7 @@ function Page() {
           {history.slice().reverse().map((item, index) => (
             <div key={history.length - index} className="panel space-y-2 text-sm">
               <p className="font-medium">မေးခွန်း: {item.question}</p>
-              <p className="whitespace-pre-wrap text-muted-foreground">{item.answer}</p>
+              <p className="whitespace-pre-wrap text-muted-foreground leading-7">{item.answer.replace(/English:\s*([\\s\\S]*?)\\s*မြန်မာဘာသာ:\s*([\\s\\S]*)/i, language === "my" ? "$2" : "$1")}</p>
             </div>
           ))}
         </section>
