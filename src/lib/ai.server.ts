@@ -24,18 +24,45 @@ QUALITY RULES:
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>): Promise<T> {
   try {
-    const res = await generateResponse({
-      model: "openai/gpt-6-astra",
-      instructions: SYSTEM,
-      input: prompt,
-      reasoning: { effort: "low" },
-      text: { format: { type: "json_schema", name, schema, strict: true } },
-    });
-    let text = "";
-    for (const item of res.output ?? []) {
-      if (item.type === "message") for (const c of item.content) if (c.type === "output_text") text += c.text;
+    const request = async (input: string) => {
+      const res = await generateResponse({
+        model: "openai/gpt-6-astra",
+        instructions: SYSTEM,
+        input,
+        reasoning: { effort: "low" },
+        text: { format: { type: "json_schema", name, schema, strict: true } },
+      });
+      let output = "";
+      for (const item of res.output ?? []) {
+        if (item.type === "message") for (const part of item.content) if (part.type === "output_text") output += part.text;
+      }
+      return output;
+    };
+
+    const hasBothLanguages = (value: unknown): boolean => {
+      if (typeof value === "string") {
+        // Short hashtag-only values are intentionally shared between languages.
+        if (value.trim().length <= 15 && value.trim().startsWith("#")) return true;
+        return /English\\s*:/i.test(value) && /မြန်မာဘာသာ\\s*:/i.test(value);
+      }
+      if (Array.isArray(value)) return value.every(hasBothLanguages);
+      if (value && typeof value === "object") return Object.values(value).every(hasBothLanguages);
+      return true;
+    };
+
+    const firstText = await request(prompt);
+    let parsed = JSON.parse(firstText) as T;
+    if (hasBothLanguages(parsed)) return parsed;
+
+    // One automatic repair pass prevents a single-language response reaching the UI.
+    const repairedText = await request(
+      `The previous JSON response did not follow the mandatory bilingual format. Rewrite every user-facing string in the JSON so it contains a complete English version first and a complete Burmese version second, labeled exactly "English:" and "မြန်မာဘာသာ:". Both versions must convey the same full information. Keep shared hashtags unchanged. Preserve the exact JSON schema and item counts. Do not omit any content. Original task: ${prompt}\\nInvalid response to repair: ${firstText}`
+    );
+    parsed = JSON.parse(repairedText) as T;
+    if (!hasBothLanguages(parsed)) {
+      throw new Error("AI bilingual response validation failed. Please retry. / AI အဖြေမှာ English နှင့် မြန်မာ နှစ်ဘာသာ မပြည့်စုံပါ။ ထပ်မံကြိုးစားပါ။");
     }
-    return JSON.parse(text) as T;
+    return parsed;
   } catch (e) {
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
