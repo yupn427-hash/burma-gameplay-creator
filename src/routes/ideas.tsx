@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { generateIdeas, saveIdeas } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { BilingualText, LanguageSwitch, localizeBilingual, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/ideas")({
   head: () => seo("Gaming Content အိုင်ဒီယာ", "သင့်ဂိမ်းအတွက် TikTok ဗီဒီယို အိုင်ဒီယာများ ရယူပါ"),
@@ -12,11 +12,16 @@ export const Route = createFileRoute("/ideas")({
 
 function Page() {
   const [game, setGame] = useState("");
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const t = useTask(generateIdeas);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     setSaving(true);
-    try { const n = await saveIdeas(game, t.data ?? []); toast.success(`အိုင်ဒီယာ ${n} ခု သိမ်းပြီးပါပြီ`); }
+    try {
+      const ideas = (t.data ?? []).map((idea) => localizeBilingual(idea, language));
+      const n = await saveIdeas(game, ideas);
+      toast.success(`အိုင်ဒီယာ ${n} ခု သိမ်းပြီးပါပြီ`);
+    }
     catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
     finally { setSaving(false); }
   };
@@ -28,7 +33,13 @@ function Page() {
         <RunButton status={t.status} label="အိုင်ဒီယာ ယူရန်" onClick={() => t.run(game)} />
       </div>
       <Result status={t.status} error={t.error} empty="အိုင်ဒီယာ မရှိသေးပါ။ ဂိမ်းအမည် ထည့်ပါ။">
-        <div className="grid gap-3 md:grid-cols-2">{t.data?.map((i) => <div key={i} className="panel text-sm">💡 {i}</div>)}</div>
+        <LanguageSwitch value={language} onChange={setLanguage} />
+        <div className="grid gap-3 md:grid-cols-2">{t.data?.map((idea, index) => (
+          <div key={index} className="panel text-sm leading-7">
+            <span className="mb-1 block text-xs font-semibold text-primary">💡 Idea {index + 1}</span>
+            <BilingualText value={idea} language={language} />
+          </div>
+        ))}</div>
         <button className="btn btn-primary mt-4" disabled={saving} onClick={save}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
       </Result>
     </div>
