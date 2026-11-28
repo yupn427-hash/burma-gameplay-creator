@@ -18,7 +18,7 @@ MANDATORY FACT-CHECKING:
 - Do not invent exact damage values, cooldowns, durations, guaranteed kills, triple kills, or match outcomes. Present outcomes such as a multi-kill as a possible payoff, never a promise.
 - If search results do not support a specific hero or skill, keep the idea general and explicitly say which in-game detail needs checking. Never pretend a source was found.
 
-FOR EACH OF THE 6 IDEAS, include all of these labeled parts in BOTH languages:
+FOR EACH OF THE 6 IDEAS, include all of these labeled parts in the selected language:
 1. Idea title and the correct game/hero (if verified).
 2. Hook (a spoken/on-screen opening that fits the first 1-2 seconds; avoid false claims).
 3. Gameplay sequence (step-by-step skill or action order; explain what each action does and why the order works; distinguish confirmed effects from situational advice).
@@ -59,7 +59,8 @@ LANGUAGE AND WRITING:
 - Hashtags may retain standard game names and commonly used tags.
 - Return valid JSON matching the schema exactly. No extra keys or commentary.`,
     "caption",
-    schemas.caption
+    schemas.caption,
+    { language: data.language }
   ));
 
 export const aiEditing = createServerFn({ method: "POST" })
@@ -93,13 +94,14 @@ export const aiEditing = createServerFn({ method: "POST" })
       schemas.answer,
       /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
         ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language }
-        : undefined
+        : { language: data.language }
     )).answer;
   });
 
 export const aiTikTok = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
-    handle: s(100),\n    language: z.enum(["my", "en"]).default("my"),
+    handle: s(100),
+    language: z.enum(["my", "en"]).default("my"),
     followers: z.number().int().min(1).max(1000000000),
     avgViews: z.number().int().min(1).max(1000000000),
     avgLikes: z.number().int().min(0).max(1000000000),
@@ -129,11 +131,12 @@ ANALYSIS:
 
 LANGUAGE AND FORMAT:
 - Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every explanation and recommendation. Do not add a second-language translation or mix full sentences from another language.
-- Keep standard platform metric names only when useful; explain each essential technical term in the selected language.
-- Use complete sentences and correct punctuation.
+- Keep standard platform metric names only when useful; explain essential technical terms in the selected language.
+- Use complete, natural sentences and correct punctuation.
 - Return valid JSON with exactly engagement, reach, and tips. No extra keys or commentary.`,
     "tiktok_analysis",
-    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
+    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false },
+    { language: data.language }
   )));
 
 
@@ -165,12 +168,14 @@ LANGUAGE AND FORMAT:
 - Use complete, natural sentences and correct punctuation.
 - Return exactly 6 items in the existing JSON schema. No extra keys or commentary.`,
     "growth",
-    schemas.list
+    schemas.list,
+    { language: data.language }
   )).items);
 
 export const aiTikTokConnected = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
-    displayName: s(100),\n    language: z.enum(["my", "en"]).default("my"),
+    displayName: s(100),
+    language: z.enum(["my", "en"]).default("my"),
     verified: z.boolean(),
     followers: z.number().int().min(0).max(1000000000),
     following: z.number().int().min(0).max(1000000000),
@@ -196,5 +201,6 @@ LANGUAGE AND WRITING QUALITY ARE CRITICAL:
 - Silently proofread every sentence for grammar, clarity, completeness, punctuation, and consistent language before returning.
 Every string must follow the selected single-language rule exactly.`,
     "tiktok_connected_analysis",
-    { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false }
+    { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
+    { language: data.language }
   ));
