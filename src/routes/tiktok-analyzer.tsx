@@ -3,7 +3,7 @@ import { useState } from "react";
 import { PlugZap } from "lucide-react";
 import { analyzeTikTok, type TikTokStats } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/tiktok-analyzer")({
   head: () => seo("TikTok အကောင့် စစ်ဆေး", "TikTok စာရင်းအင်းများကို Gemini AI ဖြင့် ခွဲခြမ်းစိတ်ဖြာပါ"),
@@ -17,6 +17,7 @@ const fields: { k: keyof TikTokStats; l: string }[] = [
 
 function Page() {
   const [handle, setHandle] = useState("");
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [s, setS] = useState<TikTokStats>({ followers: 0, avgViews: 0, avgLikes: 0, posts: 0, avgWatch: 0 });
   const t = useTask(analyzeTikTok);
   return (
@@ -50,7 +51,7 @@ function Page() {
                 <div className="panel"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="font-display text-2xl font-bold text-primary">{t.data.engagement}%</p></div>
                 <div className="panel"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="font-display text-2xl font-bold text-accent">{t.data.reach}%</p></div>
               </div>
-              <ul className="panel list-disc space-y-1 pl-8 text-sm">{t.data.tips.map((x) => <li key={x}>{x}</li>)}</ul>
+              <div className="space-y-3"><LanguageSwitch value={language} onChange={setLanguage} />{t.data.tips.map((x, index) => <div key={index} className="panel flex gap-3 text-sm leading-7"><span className="font-display font-bold text-primary">{index + 1}</span><BilingualText value={x} language={language} /></div>)}</div>
             </>
           )}
         </Result>
