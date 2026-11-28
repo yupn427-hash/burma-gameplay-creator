@@ -2,7 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
@@ -66,4 +66,32 @@ export async function saveIdeas(game: string, ideas: string[]) {
   const { error } = await supabase.from("content_ideas").insert(ideas.map((idea) => ({ user_id: uid, game, idea })));
   if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
   return ideas.length;
+}
+
+
+export type ConnectedTikTokAnalysis = {
+  profile: { displayName: string; avatarUrl: string | null; verified: boolean };
+  stats: { followers: number | null; following: number | null; likes: number | null; videos: number | null };
+  source: string;
+  fetchedAt: string;
+  analysis: { overview: string; tips: string[] };
+};
+
+export async function analyzeConnectedTikTok(): Promise<ConnectedTikTokAnalysis> {
+  const response = await fetch("/api/tiktok/analyzer", { cache: "no-store" });
+  const result = await response.json() as Omit<ConnectedTikTokAnalysis, "analysis"> & { error?: string };
+  if (!response.ok) throw new Error(result.error ?? "TikTok အချက်အလက် ရယူ၍ မရပါ။");
+  const { profile, stats } = result;
+  if (stats.followers === null || stats.following === null || stats.likes === null || stats.videos === null) {
+    throw new Error("TikTok မှ လိုအပ်သော Profile Statistics အားလုံး မရရှိပါ။");
+  }
+  const analysis = await aiTikTokConnected({ data: {
+    displayName: profile.displayName,
+    verified: profile.verified,
+    followers: stats.followers,
+    following: stats.following,
+    likes: stats.likes,
+    videos: stats.videos,
+  } });
+  return { ...result, analysis };
 }
