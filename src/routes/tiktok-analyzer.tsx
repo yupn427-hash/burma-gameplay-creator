@@ -73,7 +73,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="ကိုယ့် TikTok အကောင့်ကို Login ဝင်ချိတ်ဆက်ပြီး ရရှိနိုင်သော Profile Statistics များကို AI ဖြင့် သုံးသပ်ပါ။" />
-      <div className="mb-3"><LanguageSwitch value={language} onChange={setLanguage} /></div>\n      <div className="panel mb-5 flex items-start gap-3">
+      <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} /></div>\n      <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
         <div className="text-sm">
           <p className="font-semibold">Account-owner authorization</p>
