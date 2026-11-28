@@ -3,10 +3,9 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Link2, Upload, Unplug } from "lucide-react";
 import { integrations } from "@/lib/services";
-import { getTikTokSetupStatus } from "@/lib/tiktok.functions";
 import { PageHeader, seo } from "@/components/app/ui";
 
-type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[] };
+type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
 
 export const Route = createFileRoute("/settings")({
   head: () => seo("ဆက်တင်", "ဘာသာစကား၊ ဗီဒီယိုပုံစံ နှင့် ချိတ်ဆက်မှု ဆက်တင်များ"),
@@ -16,16 +15,19 @@ export const Route = createFileRoute("/settings")({
 function Page() {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [tiktokStatus, setTiktokStatus] = useState<{ clientKey: boolean; clientSecret: boolean; redirectUri: boolean } | null>(null);
+  const [tiktokStatus, setTiktokStatus] = useState<{ productionConfigured: boolean; sandboxConfigured: boolean } | null>(null);
   const [account, setAccount] = useState<TikTokStatus | null>(null);
   const [video, setVideo] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const refreshTikTok = async () => {
     try {
-      const [setup, response] = await Promise.all([getTikTokSetupStatus(), fetch("/api/tiktok/status", { cache: "no-store" })]);
-      setTiktokStatus(setup);
-      if (response.ok) setAccount(await response.json() as TikTokStatus);
+      const response = await fetch("/api/tiktok/status", { cache: "no-store" });
+      if (response.ok) {
+        const result = await response.json() as TikTokStatus;
+        setTiktokStatus(result.configuration ?? null);
+        setAccount(result);
+      }
     } catch {
       setAccount({ connected: false });
     }
@@ -93,7 +95,7 @@ function Page() {
             <div className="mt-3 space-y-3">
               <div className="flex items-center gap-3">
                 {account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full" />}
-                <div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit ချိတ်ဆက်မှု အောင်မြင်ပါသည်</p></div>
+                <div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit ချိတ်ဆက်မှု အောင်မြင်ပါသည် · {account.mode === "sandbox" ? "Sandbox စမ်းသပ်မှု" : "Production"}</p></div>
               </div>
               <p className="text-xs text-muted-foreground">ခွင့်ပြုချက်များ: {(account.scopes ?? []).join(", ") || "မသိရှိပါ"}</p>
               <div className="space-y-2 border-t border-border pt-3">
@@ -110,19 +112,22 @@ function Page() {
             </div>
           ) : (
             <div className="mt-2 space-y-3">
-              <p className="text-xs leading-6 text-muted-foreground">TikTok အကောင့်ကို ချိတ်ဆက်ပြီး ခွင့်ပြုချက်ပေးမှသာ သင့်အကောင့်သို့ Draft Video ပို့နိုင်ပါမည်။</p>
-              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth"><Link2 className="h-4 w-4" />TikTok ဖြင့် ချိတ်ဆက်ရန်</a>
+              <p className="text-xs leading-6 text-muted-foreground">စမ်းသပ်ရန် Sandbox ကိုရွေးပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ အသုံးပြုပါ။</p>
+              <div className="flex flex-wrap gap-2">
+                <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={(e) => { if (!tiktokStatus?.sandboxConfigured) e.preventDefault(); }}><Link2 className="h-4 w-4" />Sandbox ဖြင့် ချိတ်ဆက်ရန်</a>
+                <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={(e) => { if (!tiktokStatus?.productionConfigured) e.preventDefault(); }}>Production ဖြင့် ချိတ်ဆက်ရန်</a>
+              </div>
+              {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">Sandbox Credentials ကို Cloudflare Variables ထဲ မထည့်ရသေးပါ။</p>}
             </div>
           )}
           <div className="mt-4 border-t border-border pt-3">
             <h3 className="font-semibold">Server Configuration</h3>
             <ul className="mt-2 space-y-1 text-xs">
-              <li>Client Key: {tiktokStatus ? (tiktokStatus.clientKey ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li>
-              <li>Client Secret: {tiktokStatus ? (tiktokStatus.clientSecret ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li>
-              <li>Redirect URI: {tiktokStatus ? (tiktokStatus.redirectUri ? "ထည့်ပြီး" : "မထည့်ရသေး") : "စစ်ဆေးနေသည်..."}</li>
+              <li>Production Credentials: {tiktokStatus ? (tiktokStatus.productionConfigured ? "ပြည့်စုံ" : "မပြည့်စုံ") : "စစ်ဆေးနေသည်..."}</li>
+              <li>Sandbox Credentials: {tiktokStatus ? (tiktokStatus.sandboxConfigured ? "ပြည့်စုံ" : "မပြည့်စုံ") : "စစ်ဆေးနေသည်..."}</li>
               <li>KV Storage: {account === null ? "စစ်ဆေးနေသည်..." : "အခြေအနေကို API မှ စစ်ဆေးထားသည်"}</li>
             </ul>
-            <p className="mt-2 text-xs text-muted-foreground">Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။ ချိတ်ဆက်မှုအတွက် Cloudflare Worker Variables နှင့် KV binding လိုအပ်ပါသည်။</p>
+            <p className="mt-2 text-xs text-muted-foreground">Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။ Sandbox နှင့် Production Credentials ကို Cloudflare Worker Variables တွင် သီးခြားထည့်ပါ။</p>
           </div>
         </div>
         <a className="btn btn-ghost mt-3 inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">TikTok for Developers ဖွင့်ရန်</a>
