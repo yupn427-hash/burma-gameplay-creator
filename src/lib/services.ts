@@ -3,60 +3,41 @@
  * Later: replace each body with a call to a secure server function (createServerFn)
  * that talks to AI / TikTok APIs. Pages import only from this file, so UI stays unchanged.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiGameplay, aiHighlights, aiFinalReview } from "./ai.functions";
 const wait = (ms = 1400) => new Promise((r) => setTimeout(r, ms));
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
-  aiAnalysis: false,
+  aiAnalysis: true,
   aiText: true,
   tiktokApi: false,
 };
 
 export type GameplayAnalysis = { game: string; duration: string; scores: { label: string; value: number }[]; notes: string[] };
-export async function analyzeGameplay(file: File | null): Promise<GameplayAnalysis> {
+
+async function getGeminiVideoUrl(file: File | null) {
   need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
-  throw new Error(
-    "AI Gameplay Analysis ကို ချိတ်ဆက်ရန် လိုအပ်နေသေးသည်။ နမူနာရလဒ်ကို မပြသပါ။"
-  );
+  const path = await uploadGameplayVideo(file);
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data, error } = await supabase.storage.from("gameplay-videos").createSignedUrl(path, 300);
+  if (error || !data?.signedUrl) throw new Error("AI ခွဲခြမ်းစိတ်ဖြာရန် လုံခြုံသော ဗီဒီယိုလင့်ခ် မရရှိပါ။");
+  return data.signedUrl;
 }
 
+export async function analyzeGameplay(file: File | null): Promise<GameplayAnalysis> {
+  const videoUrl = await getGeminiVideoUrl(file);
+  return aiGameplay({ data: { videoUrl } });
+}
 
 export type Highlight = { start: string; end: string; title: string; score: number };
 export async function findHighlights(file: File | null): Promise<Highlight[]> {
-  need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
-  await wait(1800);
-  return [
-    { start: "02:15", end: "02:42", title: "Headshot ၃ ချက်ဆက်", score: 92 },
-    { start: "07:38", end: "08:10", title: "Squad wipe — ၄ ယောက်ရှင်း", score: 96 },
-    { start: "10:02", end: "10:25", title: "နောက်ဆုံး စက်ဝိုင်း clutch", score: 88 },
-  ];
+  const videoUrl = await getGeminiVideoUrl(file);
+  return aiHighlights({ data: { videoUrl } });
 }
 
 export async function reviewFinalVideo(file: File | null) {
-  need(file, "တည်းဖြတ်ပြီး ဗီဒီယို အရင်တင်ပါ");
-  await wait(2000);
-  return {
-    verdict: "minor" as "ready" | "minor" | "major",
-    items: [
-      { area: "အဖွင့် Hook (ပထမ ၃ စက္ကန့်)", score: 6, note: "စတင်ချိန်မှာ menu screen ပြနေပါတယ် — အက်ရှင်နဲ့ တိုက်ရိုက်စပါ" },
-      { area: "အရှိန် (Pacing)", score: 7, note: "အလယ်ပိုင်း ၁၀ စက္ကန့်ခန့် နှေးနေပါတယ်" },
-      { area: "ဖြတ်တောက်မှု (Cuts)", score: 8, note: "ဖြတ်တောက်မှု သဘာဝကျပါတယ်" },
-      { area: "Transition များ", score: 7, note: "Transition အမျိုးအစား များလွန်းပါတယ် — ၁-၂ မျိုးသာ သုံးပါ" },
-      { area: "Effect များ", score: 6, note: "Zoom effect များလွန်းလို့ ဂိမ်းကစားပုံ မမြင်ရပါ" },
-      { area: "ဂိမ်းကစားပုံ ရှင်းလင်းမှု", score: 8, note: "16:9 ဘောင်အပြည့် ရှင်းလင်းပါတယ်" },
-      { area: "အသံ", score: 5, note: "နောက်ခံ သီချင်းက voice ကို ဖုံးနေပါတယ်" },
-      { area: "စာတန်း (Captions)", score: 7, note: "စာလုံးသေးနေပါတယ် — ဖုန်းမှာ ဖတ်ရခက်နိုင်ပါတယ်" },
-      { area: "ဘောင်ချမှု (Framing)", score: 9, note: "16:9 ပုံစံ မှန်ကန်ပါတယ်" },
-    ],
-    priorities: [
-      "ပထမ ၃ စက္ကန့်ကို အကောင်းဆုံး kill အခန်းနဲ့ အစားထိုးပါ",
-      "နောက်ခံ သီချင်းအသံကို -6dB ခန့် လျှော့ပါ",
-      "အလယ်ပိုင်း နှေးတဲ့နေရာ ၁၀ စက္ကန့်ကို ဖြတ်ပါ",
-      "စာတန်း အရွယ်အစား ကြီးပါ",
-    ],
-    retention: "၈-၁၂ စက္ကန့် ကြားမှာ ကြည့်သူ ထွက်သွားနိုင်ခြေ မြင့်ပါတယ်",
-  };
+  const videoUrl = await getGeminiVideoUrl(file);
+  return aiFinalReview({ data: { videoUrl } });
 }
 
 export async function generateIdeas(game: string) {
