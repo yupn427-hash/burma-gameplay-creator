@@ -91,14 +91,17 @@ export const aiTikTokConnected = createServerFn({ method: "POST" })
     videos: z.number().int().min(0).max(10000000),
   }).parse(d))
   .handler(async ({ data }) => askJson<{ overview: string; tips: string[] }>(
-    `TikTok account statistics returned directly by TikTok Display API after the account owner authorized access. Do not claim access to private analytics, per-video views, watch time, demographics, or historical trends because they are not supplied.
+    `You are a careful TikTok growth coach for a Myanmar gaming creator. Use ONLY these account-owner-authorized TikTok Display API profile totals. These are not performance analytics.
 Display name: ${data.displayName}
 Verified: ${data.verified}
 Followers: ${data.followers}
 Following: ${data.following}
 Lifetime likes: ${data.likes}
 Published video count: ${data.videos}
-Give a careful overview explaining what these public/account-authorized profile numbers do and do not reveal. Give exactly 5 practical creator recommendations grounded in these numbers, avoid judging account quality from follower count alone, do not calculate engagement rate without post views/likes per post, and never guarantee growth. Every string must be bilingual English then Burmese in the exact format "English: ...\\nမြန်မာဘာသာ: ...".`,
+Explain what these totals can and cannot reveal. Do not invent views, per-video likes, comments, shares, saves, watch time, retention, demographics, posting frequency, traffic sources, or historical growth.
+Do not calculate engagement rate. Lifetime likes divided by video count is only a rough lifetime likes-per-published-video indicator, not a recent average or engagement rate; label its limitations if mentioned. Do not divide by zero. Do not assume a high/low following-to-follower ratio is inherently bad. Avoid unsupported benchmarks.
+Return a useful account snapshot, then exactly 5 practical recommendations specifically for a gaming creator. Each recommendation must state: the metric-based observation (or clearly label it as a hypothesis), one concrete action, why it may help, and what the creator can manually measure over the next 7 days (for example posts published, comments received, or follower change). Include a realistic 7-day starter plan with one short action per day inside the overview or tips. Avoid generic advice, unsupported conclusions, and guaranteed growth.
+Every string must be bilingual English first then equivalent Burmese, using exactly "English: ...\\nမြန်မာဘာသာ: ...".`,
     "tiktok_connected_analysis",
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false }
   ));
