@@ -149,6 +149,9 @@ async function requestJson(
           generationConfig: {
             responseMimeType: "application/json",
             responseJsonSchema: schema,
+            // Gemini 3.8 Flash defaults to medium thinking. Low is sufficient
+            // for these structured creator tasks and helps reduce latency.
+            thinkingConfig: { thinkingLevel: "low" },
             temperature: 0.7,
           },
         }),
