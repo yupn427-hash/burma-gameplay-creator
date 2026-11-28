@@ -98,6 +98,7 @@ function Page() {
                 <div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit ချိတ်ဆက်မှု အောင်မြင်ပါသည် · {account.mode === "sandbox" ? "Sandbox စမ်းသပ်မှု" : "Production"}</p></div>
               </div>
               <p className="text-xs text-muted-foreground">ခွင့်ပြုချက်များ: {(account.scopes ?? []).join(", ") || "မသိရှိပါ"}</p>
+              <p className="text-xs leading-5 text-muted-foreground">TikTok Analyzer အတွက် user.info.profile နှင့် user.info.stats ခွင့်ပြုချက်များ လိုအပ်ပါသည်။ ခွင့်ပြုချက်အသစ်ရယူရန် အကောင့်ကို ဖြုတ်ပြီး ပြန်ချိတ်ဆက်ပါ။ TikTok Developer Portal တွင် Scope များဖွင့်ထားပြီး App Review အတည်ပြုထားရန်လည်း လိုအပ်နိုင်ပါသည်။</p>
               <div className="space-y-2 border-t border-border pt-3">
                 <label className="block text-sm">TikTok သို့ Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)
                   <input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
