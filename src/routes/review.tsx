@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { reviewFinalVideo } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { DemoNotice, PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
+import { PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/review")({
   head: () => seo("ပြီးဆုံးဗီဒီယို စစ်ဆေး", "တည်းဖြတ်ပြီး ဗီဒီယို၏ Hook၊ Pacing၊ အသံ နှင့် တင်ရန် အဆင်သင့်ဖြစ်မှုကို စစ်ဆေးပါ"),
@@ -21,7 +21,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="ပြီးဆုံးဗီဒီယို စစ်ဆေး" desc="တည်းဖြတ်ပြီးသား ဗီဒီယိုကို တင်ပြီး မတင်ခင် အရည်အသွေး စစ်ဆေးပါ။" />
-      <DemoNotice />
+      <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">Gemini AI က တည်းဖြတ်ပြီးဗီဒီယိုကို ကြည့်ရှုပြီး အရည်အသွေးအကြံပြုချက်များ ပေးပါမည်။</div>
       <Steps items={["ပြီးဆုံးဗီဒီယို တင်ပါ", "စစ်ဆေးရန် နှိပ်ပါ", "အကြံပြုချက်အတိုင်း ပြင်ပါ"]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-3">
