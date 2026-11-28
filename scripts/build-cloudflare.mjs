@@ -1,5 +1,16 @@
 import { spawnSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
+
+// Cloudflare Workers Builds may restore a previous build-output cache. Remove
+// generated Nitro/Vite output first so the SSR bundle is always built from the
+// checked-out source tree (not a stale bundle containing old Worker-only imports).
+await Promise.all([
+  rm(".output", { recursive: true, force: true }),
+  rm("node_modules/.nitro", { recursive: true, force: true }),
+  rm("node_modules/.vite", { recursive: true, force: true }),
+]);
+
+console.log("Cleared cached Cloudflare/Vite build artifacts; building from current source.");
 
 const build = spawnSync("bun", ["x", "vite", "build"], {
   stdio: "inherit",
