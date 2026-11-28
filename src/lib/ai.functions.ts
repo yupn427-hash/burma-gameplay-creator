@@ -101,7 +101,16 @@ Published video count: ${data.videos}
 Explain what these totals can and cannot reveal. Do not invent views, per-video likes, comments, shares, saves, watch time, retention, demographics, posting frequency, traffic sources, or historical growth.
 Do not calculate engagement rate. Lifetime likes divided by video count is only a rough lifetime likes-per-published-video indicator, not a recent average or engagement rate; label its limitations if mentioned. Do not divide by zero. Do not assume a high/low following-to-follower ratio is inherently bad. Avoid unsupported benchmarks.
 Return a useful account snapshot, then exactly 5 practical recommendations specifically for a gaming creator. Each recommendation must state: the metric-based observation (or clearly label it as a hypothesis), one concrete action, why it may help, and what the creator can manually measure over the next 7 days (for example posts published, comments received, or follower change). Include a realistic 7-day starter plan with one short action per day inside the overview or tips. Avoid generic advice, unsupported conclusions, and guaranteed growth.
-Every string must be bilingual English first then equivalent Burmese, using exactly "English: ...\\nမြန်မာဘာသာ: ...".`,
+LANGUAGE AND WRITING QUALITY ARE CRITICAL:
+- Every string must be bilingual English first, then a complete and equivalent Burmese explanation, using exactly "English: ...\\nမြန်မာဘာသာ: ...".
+- Write Burmese in natural, clear, everyday Myanmar language that a beginner gaming creator can understand. Prefer familiar words; when an English technical term is necessary, keep the term and explain its meaning briefly in Burmese the first time.
+- Use complete sentences with a clear subject and action. Do not output fragments, unfinished phrases, abrupt cut-offs, shorthand, awkward literal translations, or isolated keywords.
+- Keep each sentence focused on one idea. Use correct Burmese word order, particles, postpositions, and natural connectors such as "ဒါကြောင့်", "ဥပမာ", and "အဲဒီအတွက်" only where they fit.
+- Use Burmese punctuation consistently. End complete sentences with appropriate Burmese punctuation (။) and separate list items clearly. Do not leave a sentence ending mid-thought.
+- The Burmese version must preserve all useful details, steps, conditions, and cautions from the English version; do not shorten it into a vague summary.
+- Give concrete examples relevant to gameplay videos when useful. Explain what to do, how to do it, and what result to observe. Avoid vague advice such as "content ကောင်းအောင်လုပ်ပါ" without explaining the action.
+- Before returning, silently proofread every English and Burmese string for grammar, clarity, completeness, punctuation, and matching meaning. Rewrite any awkward or incomplete phrase.
+Every string must follow the required bilingual format exactly.`,
     "tiktok_connected_analysis",
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false }
   ));
