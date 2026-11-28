@@ -140,3 +140,30 @@ export async function uploadGameplayVideo(file: File) {
   if (error) throw new Error("ဗီဒီယို တင်၍ မရပါ: " + error.message);
   return path;
 }
+
+async function currentUserId() {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("သိမ်းရန် အကောင့်ဝင်ပါ");
+  return { supabase, uid: data.user.id };
+}
+
+/** Saves manual highlight timestamps to the signed-in user's account (16:9 kept). */
+export async function saveHighlights(clips: { start: number; end: number; label: string }[]) {
+  need(clips.length, "သိမ်းရန် Highlight မရှိပါ");
+  const { supabase, uid } = await currentUserId();
+  const { error } = await supabase.from("saved_highlights").insert(
+    clips.map((c) => ({ user_id: uid, start_seconds: c.start, end_seconds: c.end, title: c.label, source: "manual", aspect_ratio: "16:9" })),
+  );
+  if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
+  return clips.length;
+}
+
+/** Saves content ideas to the signed-in user's account. */
+export async function saveIdeas(game: string, ideas: string[]) {
+  need(ideas.length, "သိမ်းရန် အိုင်ဒီယာ မရှိပါ");
+  const { supabase, uid } = await currentUserId();
+  const { error } = await supabase.from("content_ideas").insert(ideas.map((idea) => ({ user_id: uid, game, idea })));
+  if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
+  return ideas.length;
+}

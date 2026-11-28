@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, Play } from "lucide-react";
+import { saveHighlights } from "@/lib/services";
 import { DemoNotice, PageHeader, Steps, VideoUpload, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/manual-highlights")({
@@ -17,6 +18,7 @@ function Page() {
   const v = useRef<HTMLVideoElement>(null);
   const [start, setStart] = useState<number | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
+  const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const now = () => v.current?.currentTime ?? 0;
   const markEnd = () => {
@@ -29,7 +31,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="Highlight ကိုယ်တိုင်ရွေး" desc="ဗီဒီယိုကို ဖွင့်ကြည့်ပြီး ကြိုက်တဲ့နေရာမှာ 'အစ' နှင့် 'အဆုံး' ခလုတ်ကို နှိပ်ပါ။" />
-      <DemoNotice>အချိန်မှတ်များကို ဤစက်ပေါ်တွင်သာ ယာယီ သိမ်းထားပါသည်။ ဗီဒီယို ဖြတ်တောက်ခြင်း မပြုလုပ်သေးပါ။</DemoNotice>
+      <DemoNotice>အချိန်မှတ်များကို "အကောင့်ထဲ သိမ်းရန်" နှိပ်မှ သင့်အကောင့်တွင် သိမ်းပါမည်။ ဗီဒီယို ဖြတ်တောက်ခြင်း မပြုလုပ်သေးပါ။</DemoNotice>
       <Steps items={["ဗီဒီယို တင်ပါ", "အစ / အဆုံး မှတ်ပါ", "စာရင်း စစ်ပါ"]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-3">
@@ -43,7 +45,15 @@ function Page() {
           {err && <p className="text-sm text-destructive">{err}</p>}
         </div>
         <div className="panel">
-          <h2 className="mb-3 font-semibold">Highlight စာရင်း ({clips.length})</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-semibold">Highlight စာရင်း ({clips.length})</h2>
+            <button className="btn btn-primary" disabled={!clips.length || saving} onClick={async () => {
+              setSaving(true);
+              try { const n = await saveHighlights(clips); toast.success(`Highlight ${n} ခု အကောင့်ထဲ သိမ်းပြီးပါပြီ`); }
+              catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+              finally { setSaving(false); }
+            }}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
+          </div>
           {clips.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Highlight မရှိသေးပါ</p> : (
             <ul className="space-y-2">
               {clips.map((c, i) => (
