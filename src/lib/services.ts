@@ -1,10 +1,8 @@
 /**
- * Service layer. Every function here returns SAMPLE (demo) data only.
- * Later: replace each body with a call to a secure server function (createServerFn)
- * that talks to AI / TikTok APIs. Pages import only from this file, so UI stays unchanged.
+ * Service layer: AI requests use secure server functions. Account analytics that
+ * require official third-party APIs remain explicitly marked as unavailable.
  */
 import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiGameplay, aiHighlights, aiFinalReview } from "./ai.functions";
-const wait = (ms = 1400) => new Promise((r) => setTimeout(r, ms));
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
