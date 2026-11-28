@@ -95,3 +95,42 @@ export async function analyzeConnectedTikTok(): Promise<ConnectedTikTokAnalysis>
   } });
   return { ...result, analysis };
 }
+
+export type SavedResultSource = "captions" | "editing" | "growth" | "tiktok_analyzer" | "planner";
+export type SavedResult = {
+  id: string;
+  source: SavedResultSource | "ideas";
+  title: string;
+  content: unknown;
+  created_at: string;
+};
+
+/** Saves a generated result to the signed-in user's private saved-results table. */
+export async function saveGeneratedResult(source: SavedResultSource, title: string, content: unknown) {
+  const { supabase, uid } = await currentUserId();
+  const { error } = await supabase.from("saved_ai_results").insert({
+    user_id: uid,
+    source,
+    title,
+    content,
+  });
+  if (error) throw new Error("မှတ်တမ်း သိမ်း၍ မရပါ: " + error.message);
+}
+
+/** Lists only the current user's saved generated results. RLS is enforced by Supabase. */
+export async function getSavedResults(): Promise<SavedResult[]> {
+  const { supabase } = await currentUserId();
+  const { data, error } = await supabase
+    .from("saved_ai_results")
+    .select("id, source, title, content, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error("မှတ်တမ်း ဖတ်၍ မရပါ: " + error.message);
+  return (data ?? []) as SavedResult[];
+}
+
+/** Deletes one saved result belonging to the current user. */
+export async function deleteSavedResult(id: string) {
+  const { supabase } = await currentUserId();
+  const { error } = await supabase.from("saved_ai_results").delete().eq("id", id);
+  if (error) throw new Error("မှတ်တမ်း ဖျက်၍ မရပါ: " + error.message);
+}
