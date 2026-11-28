@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { askJson, schemas } from "./ai.server";
+import { askJson, analyzeVideoWithGemini, schemas } from "./ai.server";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
@@ -68,6 +68,52 @@ Calculate engagement rate as likes/views * 100 and reach ratio as views/follower
     "tiktok_analysis",
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
   )));
+
+
+const videoInput = (d: unknown) => z.object({ videoUrl: z.string().url().max(4096) }).parse(d);
+
+export const aiGameplay = createServerFn({ method: "POST" })
+  .inputValidator(videoInput)
+  .handler(async ({ data }) => analyzeVideoWithGemini<{
+    game: string; duration: string; scores: { label: string; value: number }[]; notes: string[];
+  }>(data.videoUrl,
+    "Analyze this gameplay video. Identify only what is visibly supported. Estimate game title and duration when possible; otherwise say Unknown. Score gameplay clarity, pacing, visual quality, audio, and engagement from 0-100. Give concise bilingual notes. Do not infer player identity or claim unseen events.",
+    { type: "object", properties: {
+      game: { type: "string" }, duration: { type: "string" },
+      scores: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "integer" } }, required: ["label", "value"], additionalProperties: false } },
+      notes: { type: "array", items: { type: "string" } }
+    }, required: ["game", "duration", "scores", "notes"], additionalProperties: false }
+  ));
+
+export const aiHighlights = createServerFn({ method: "POST" })
+  .inputValidator(videoInput)
+  .handler(async ({ data }) => analyzeVideoWithGemini<{
+    start: string; end: string; title: string; score: number;
+  }[]>(data.videoUrl,
+    "Find up to 8 genuinely interesting highlight moments in this gameplay video. Return timestamps as MM:SS or HH:MM:SS, with start before end, a short bilingual title, and an excitement score 0-100. Only select moments actually visible in the video. If no clear highlights exist, return an empty array.",
+    { type: "array", items: { type: "object", properties: {
+      start: { type: "string" }, end: { type: "string" }, title: { type: "string" }, score: { type: "integer" }
+    }, required: ["start", "end", "title", "score"], additionalProperties: false } }
+  ));
+
+export const aiFinalReview = createServerFn({ method: "POST" })
+  .inputValidator(videoInput)
+  .handler(async ({ data }) => analyzeVideoWithGemini<{
+    verdict: "ready" | "minor" | "major";
+    items: { area: string; score: number; note: string }[];
+    priorities: string[];
+    retention: string;
+  }>(data.videoUrl,
+    "Review this edited gaming video before publishing. Evaluate hook, pacing, cuts, transitions, effects, gameplay visibility, audio balance, captions readability, and 16:9 framing. Score each area 1-10 based only on what is observable. Provide 3-5 prioritized actionable fixes. Estimate retention risks cautiously; do not claim access to audience analytics. Verdict ready/minor/major should reflect the observed edit quality. Every user-facing string must be bilingual English then Burmese.",
+    { type: "object", properties: {
+      verdict: { type: "string", enum: ["ready", "minor", "major"] },
+      items: { type: "array", items: { type: "object", properties: {
+        area: { type: "string" }, score: { type: "integer" }, note: { type: "string" }
+      }, required: ["area", "score", "note"], additionalProperties: false } },
+      priorities: { type: "array", items: { type: "string" } },
+      retention: { type: "string" }
+    }, required: ["verdict", "items", "priorities", "retention"], additionalProperties: false }
+  ));
 
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200) }).parse(d))
