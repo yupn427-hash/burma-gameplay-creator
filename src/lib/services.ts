@@ -10,14 +10,14 @@ export const integrations = {
   tiktokApi: false,
 };
 
-export async function generateIdeas(game: string) {
+export async function generateIdeas(game: string, language: "my" | "en" = "my") {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
-  return aiIdeas({ data: { game } });
+  return aiIdeas({ data: { game, language } });
 }
 
-export async function generateCaption(topic: string, tone: string) {
+export async function generateCaption(topic: string, tone: string, language: "my" | "en" = "my") {
   need(topic.trim(), "ဗီဒီယို အကြောင်းအရာ ရေးပါ");
-  return aiCaption({ data: { topic, tone } });
+  return aiCaption({ data: { topic, tone, language } });
 }
 
 export type EditingExchange = { question: string; answer: string };
@@ -27,15 +27,15 @@ export async function askEditing(q: string, history: EditingExchange[] = [], lan
 }
 
 export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
-export async function analyzeTikTok(handle: string, s: TikTokStats) {
+export async function analyzeTikTok(handle: string, s: TikTokStats, language: "my" | "en" = "my") {
   need(handle.trim(), "TikTok username သို့မဟုတ် URL ထည့်ပါ");
   need(s.followers > 0 && s.avgViews > 0, "Followers နဲ့ ပျမ်းမျှ Views ကို ထည့်ပါ");
-  return aiTikTok({ data: { handle, ...s } });
+  return aiTikTok({ data: { handle, ...s, language } });
 }
 
-export async function growthAdvice(goal: string) {
+export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
   need(goal, "ပန်းတိုင် ရွေးပါ");
-  return aiGrowth({ data: { goal } });
+  return aiGrowth({ data: { goal, language } });
 }
 
 export const demoDashboard = {
@@ -93,7 +93,7 @@ export type ConnectedTikTokAnalysis = {
   analysis: { overview: string; tips: string[] };
 };
 
-export async function analyzeConnectedTikTok(): Promise<ConnectedTikTokAnalysis> {
+export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Promise<ConnectedTikTokAnalysis> {
   const response = await fetch("/api/tiktok/analyzer", { cache: "no-store" });
   const result = await response.json() as Omit<ConnectedTikTokAnalysis, "analysis"> & { error?: string };
   if (!response.ok) throw new Error(result.error ?? "TikTok အချက်အလက် ရယူ၍ မရပါ။");
