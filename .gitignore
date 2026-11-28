@@ -18,8 +18,7 @@ dist-ssr
 
 # Wrangler / Cloudflare
 .wrangler/
-.dev.vars
-
+.dev.vars*
 # Local environment files (keep only the documented example)
 .env
 .env.*
