@@ -22,26 +22,98 @@ QUALITY RULES:
 - For captions, match the supplied content; do not invent kills, wins, ranks, or events. Make list items distinct and useful; make plans actionable and measurable.
 - Return valid output matching the requested JSON schema exactly, without markdown fences or extra commentary.`;
 
+type ProviderError = Error & { httpStatus?: number };
+
+function getProviderConfig() {
+  const env = process.env;
+  const provider = (env.AI_PROVIDER || "lovable").trim().toLowerCase();
+  if (provider !== "lovable" && provider !== "openai-compatible") {
+    throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable" သို့မဟုတ် "openai-compatible" ကို သတ်မှတ်ပါ။');
+  }
+  return {
+    provider,
+    apiKey: env.AI_API_KEY,
+    baseUrl: env.AI_BASE_URL,
+    model: env.AI_MODEL,
+  };
+}
+
+async function requestJson(
+  input: string,
+  name: string,
+  schema: Record<string, unknown>,
+): Promise<string> {
+  const config = getProviderConfig();
+
+  if (config.provider === "lovable") {
+    const res = await generateResponse({
+      model: config.model || "openai/gpt-6-astra",
+      instructions: SYSTEM,
+      input,
+      reasoning: { effort: "low" },
+      text: { format: { type: "json_schema", name, schema, strict: true } },
+    });
+    let output = "";
+    for (const item of res.output ?? []) {
+      if (item.type === "message") {
+        for (const part of item.content) {
+          if (part.type === "output_text") output += part.text;
+        }
+      }
+    }
+    return output;
+  }
+
+  if (!config.apiKey || !config.baseUrl || !config.model) {
+    throw new Error("External AI Provider အတွက် AI_API_KEY, AI_BASE_URL နှင့် AI_MODEL Secrets သုံးခုလုံး သတ်မှတ်ရန် လိုအပ်ပါသည်။");
+  }
+
+  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
+  const endpoint = baseUrl.endsWith("/chat/completions")
+    ? baseUrl
+    : `${baseUrl}/chat/completions`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: config.model,
+      messages: [
+        {
+          role: "system",
+          content: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
+        },
+        { role: "user", content: input },
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.7,
+    }),
+  });
+
+  if (!response.ok) {
+    const error = new Error(`External AI Provider request failed (HTTP ${response.status}).`) as ProviderError;
+    error.httpStatus = response.status;
+    throw error;
+  }
+
+  const payload = await response.json() as {
+    choices?: Array<{ message?: { content?: string | null } }>;
+  };
+  const output = payload.choices?.[0]?.message?.content;
+  if (typeof output !== "string" || !output.trim()) {
+    throw new Error("External AI Provider မှ JSON အဖြေမရရှိပါ။ Model နှင့် API endpoint ကို စစ်ဆေးပါ။");
+  }
+  return output;
+}
+
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>): Promise<T> {
   try {
-    const request = async (input: string) => {
-      const res = await generateResponse({
-        model: "openai/gpt-6-astra",
-        instructions: SYSTEM,
-        input,
-        reasoning: { effort: "low" },
-        text: { format: { type: "json_schema", name, schema, strict: true } },
-      });
-      let output = "";
-      for (const item of res.output ?? []) {
-        if (item.type === "message") for (const part of item.content) if (part.type === "output_text") output += part.text;
-      }
-      return output;
-    };
+    const request = (input: string) => requestJson(input, name, schema);
 
     const hasBothLanguages = (value: unknown): boolean => {
       if (typeof value === "string") {
-        // Short hashtag-only values are intentionally shared between languages.
         if (value.trim().length <= 15 && value.trim().startsWith("#")) return true;
         return /English\\s*:/i.test(value) && /မြန်မာဘာသာ\\s*:/i.test(value);
       }
@@ -54,9 +126,8 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     let parsed = JSON.parse(firstText) as T;
     if (hasBothLanguages(parsed)) return parsed;
 
-    // One automatic repair pass prevents a single-language response reaching the UI.
     const repairedText = await request(
-      `The previous JSON response did not follow the mandatory bilingual format. Rewrite every user-facing string in the JSON so it contains a complete English version first and a complete Burmese version second, labeled exactly "English:" and "မြန်မာဘာသာ:". Both versions must convey the same full information. Keep shared hashtags unchanged. Preserve the exact JSON schema and item counts. Do not omit any content. Original task: ${prompt}\\nInvalid response to repair: ${firstText}`
+      `The previous JSON response did not follow the mandatory bilingual format. Rewrite every user-facing string in the JSON so it contains a complete English version first and a complete Burmese version second, labeled exactly "English:" and "မြန်မာဘာသာ:". Both versions must convey the same full information. Keep shared hashtags unchanged. Preserve the exact JSON schema and item counts. Do not omit any content. Original task: ${prompt}\nInvalid response to repair: ${firstText}`
     );
     parsed = JSON.parse(repairedText) as T;
     if (!hasBothLanguages(parsed)) {
@@ -71,26 +142,24 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       : (err?.httpStatus ?? err?.status ?? err?.statusCode);
 
     if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။");
-    if (status === 402) throw new Error("AI credit မလုံလောက်ပါ။ AI Gateway billing/credits ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
-    if (status === 401 || status === 403) throw new Error("AI Gateway ချိတ်ဆက်ခွင့် မရပါ။ Server ရှိ AI Gateway credential ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
-    if (status === 404) throw new Error("AI model ကို မတွေ့ပါ။ Server ရှိ model အမည် သို့မဟုတ် Gateway မှ ရရှိနိုင်မှုကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
-    if (status === 400) throw new Error("AI ထံပို့သော request ကို လက်မခံပါ။ Prompt သို့မဟုတ် output format ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 402) throw new Error("AI credit မလုံလောက်ပါ။ ရွေးချယ်ထားသော AI Provider ၏ usage/credits ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Server Secrets ထဲရှိ API Key ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 404) throw new Error("AI model သို့မဟုတ် API endpoint ကို မတွေ့ပါ။ AI_MODEL နှင့် AI_BASE_URL ကို စစ်ဆေးပါ။");
+    if (status === 400) throw new Error("AI Provider က request ကို လက်မခံပါ။ Model ၏ JSON response support ကို စစ်ဆေးပါ။");
     if (status === 500 || status === 502 || status === 503 || status === 504) {
       throw new Error("AI ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
     if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
 
-    // Preserve a safe, useful upstream message when the SDK error has no HTTP status.
-    // Never return request headers, credentials, or raw response bodies to the browser.
     const rawMessage = typeof err?.message === "string" ? err.message : "";
     const safeMessage = rawMessage
-      .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
-      .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[hidden]")
-      .replace(/https?:\/\/[^\s]+/g, "[upstream URL]")
+      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [hidden]")
+      .replace(/(api[_-]?key|token|authorization)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[hidden]")
+      .replace(/https?:\\/\\/[^\\s]+/g, "[upstream URL]")
       .slice(0, 220);
 
     throw new Error(status
-      ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ ${safeMessage || "Gateway error"}`
+      ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ ${safeMessage || "Provider error"}`
       : safeMessage
         ? `AI ချိတ်ဆက်မှု မအောင်မြင်ပါ: ${safeMessage}`
         : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
