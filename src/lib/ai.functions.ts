@@ -9,11 +9,29 @@ export const aiIdeas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ game: s(100) }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
-Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must include a specific 1-2 second hook, the gameplay moment to record, an ending payoff/twist, and a practical editing or on-screen text suggestion. Make all six concepts distinct (skill showcase, funny moment, challenge, tutorial, clutch, audience choice). Do not invent unverified game mechanics, modes, characters, or features. Keep ideas realistic for beginner creators.
-Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
+Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
+
+MANDATORY FACT-CHECKING:
+- Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. In particular, never mix Honor of Kings with Mobile Legends: Bang Bang.
+- Before naming a hero or describing a skill, verify that the hero belongs to the selected game and that the skill name, order, effect, crowd-control type, damage type, shield/immunity, and combo sequence are supported by the supplied web-search sources.
+- Use official game/publisher sources first. If a detail is not verified, do not invent it. Either choose a better-supported hero/concept or clearly label the uncertain part as something the creator must confirm in-game.
+- Do not invent exact damage values, cooldowns, durations, guaranteed kills, triple kills, or match outcomes. Present outcomes such as a multi-kill as a possible payoff, never a promise.
+- If search results do not support a specific hero or skill, keep the idea general and explicitly say which in-game detail needs checking. Never pretend a source was found.
+
+FOR EACH OF THE 6 IDEAS, include all of these labeled parts in BOTH languages:
+1. Idea title and the correct game/hero (if verified).
+2. Hook (a spoken/on-screen opening that fits the first 1-2 seconds; avoid false claims).
+3. Gameplay sequence (step-by-step skill or action order; explain what each action does and why the order works; distinguish confirmed effects from situational advice).
+4. Payoff / ending (a plausible moment viewers should watch for; state clearly that kills or wins depend on match conditions).
+5. Editing and on-screen text (specific zoom, replay, skill-button highlight, timing, subtitles, or sound cue suggestions).
+6. Fact-check note and sources (name the relevant source and include its exact URL for every game-specific mechanic; if no reliable source is available, say so and identify what to verify in the game).
+
+Make all six concepts genuinely different: skill showcase, funny moment, challenge, beginner tutorial, team-fight/clutch decision, and audience-choice format. Give concrete recording instructions and explain the reasoning so a beginner can follow them. Do not use generic filler. Keep every idea detailed but concise enough to use directly.
+
+Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must carry the same facts, steps, cautions, and source links. Do not shorten the Burmese explanation. Keep official hero/skill names in their standard form and explain them naturally in Burmese. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { webSearchQuery: `${data.game} official game website heroes characters gameplay mechanics latest patch notes` }
+    { webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
   )).items);
 
 export const aiCaption = createServerFn({ method: "POST" })
