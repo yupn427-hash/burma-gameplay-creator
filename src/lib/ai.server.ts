@@ -68,7 +68,7 @@ async function requestJson(
     if (!config.apiKey) {
       throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
     }
-    const model = config.model || "gemini-2.5-flash";
+    const model = config.model || "gemini-3.8-flash";
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
@@ -293,7 +293,7 @@ export async function analyzeVideoWithGemini<T>(
   if (state !== "ACTIVE") throw new Error("ဗီဒီယို process လုပ်ချိန် ကျော်လွန်သွားပါသည်။ ပိုတိုသော ဗီဒီယိုဖြင့် ထပ်ကြိုးစားပါ။");
 
   const result = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model || "gemini-2.5-flash")}:generateContent`,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model || "gemini-3.8-flash")}:generateContent`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey },
