@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/tiktok/analyzer")({
           if (!session) return Response.json({ error: "TikTok အကောင့်ကို အရင် Login ဝင်ပြီး ချိတ်ဆက်ပါ။" }, { status: 401 });
           const token = await validAccessToken(session.id, session.token, env);
           const scopes = token.scope.split(",").map((scope) => scope.trim());
-          const missing = ["user.info.profile", "user.info.stats"].filter((scope) => !scopes.includes(scope));
+          const missing = ["user.info.basic", "user.info.profile", "user.info.stats"].filter((scope) => !scopes.includes(scope));
           if (missing.length) {
             return Response.json({
               error: "Profile နှင့် Statistics ကြည့်ရှုခွင့် မရသေးပါ။ TikTok အကောင့်ကို ပြန်ချိတ်ဆက်ပြီး ခွင့်ပြုချက်များ ပေးပါ။",
