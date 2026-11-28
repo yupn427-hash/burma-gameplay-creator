@@ -44,9 +44,21 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       throw new Error("AI ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
     if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
+
+    // Preserve a safe, useful upstream message when the SDK error has no HTTP status.
+    // Never return request headers, credentials, or raw response bodies to the browser.
+    const rawMessage = typeof err?.message === "string" ? err.message : "";
+    const safeMessage = rawMessage
+      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [hidden]")
+      .replace(/(api[_-]?key|token|authorization)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[hidden]")
+      .replace(/https?:\\/\\/[^\\s]+/g, "[upstream URL]")
+      .slice(0, 220);
+
     throw new Error(status
-      ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ Error ကို စစ်ဆေးရန် လိုအပ်ပါသည်။`
-      : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+      ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ ${safeMessage || "Gateway error"}`
+      : safeMessage
+        ? `AI ချိတ်ဆက်မှု မအောင်မြင်ပါ: ${safeMessage}`
+        : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
   }
 }
 
