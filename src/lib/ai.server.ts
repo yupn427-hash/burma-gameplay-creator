@@ -332,7 +332,13 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const language = options?.language ?? "my";
     const hasWrongLanguageFormat = (value: unknown): boolean => {
       if (typeof value === "string") {
-        if (language === "my") {\n          if (/English\\s*:/i.test(value)) return true;\n          const prose = value.replace(/https?:\\/\\/\\S+/g, "").replace(/#[A-Za-z0-9_-]+/g, "").trim();\n          const myCharacters = (prose.match(/[\\u1000-\\u109F]/g) ?? []).length;\n          const longEnglishWords = (prose.match(/[A-Za-z]{3,}/g) ?? []).length;\n          return prose.length > 45 && myCharacters < 5 && longEnglishWords >= 5;\n        }
+        if (language === "my") {
+          if (/English\s*:/i.test(value)) return true;
+          const prose = value.replace(/https?:\/\/\S+/g, "").replace(/#[A-Za-z0-9_-]+/g, "").trim();
+          const myCharacters = (prose.match(/[\u1000-\u109F]/g) ?? []).length;
+          const longEnglishWords = (prose.match(/[A-Za-z]{3,}/g) ?? []).length;
+          return prose.length > 45 && myCharacters < 5 && longEnglishWords >= 5;
+        }
         if (language === "en") return /မြန်မာဘာသာ\s*:/i.test(value) || /[\u1000-\u109F]/.test(value);
         return false;
       }
@@ -340,7 +346,6 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       if (value && typeof value === "object") return Object.values(value).some(hasWrongLanguageFormat);
       return false;
     };
-
     const firstText = await request(enrichedPrompt);
     let parsed = JSON.parse(firstText) as T;
     if (!hasWrongLanguageFormat(parsed)) return parsed;
