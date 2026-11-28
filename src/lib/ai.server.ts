@@ -332,7 +332,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const language = options?.language ?? "my";
     const hasWrongLanguageFormat = (value: unknown): boolean => {
       if (typeof value === "string") {
-        if (language === "my") return /English\s*:/i.test(value);
+        if (language === "my") {\n          if (/English\\s*:/i.test(value)) return true;\n          const prose = value.replace(/https?:\\/\\/\\S+/g, "").replace(/#[A-Za-z0-9_-]+/g, "").trim();\n          const myCharacters = (prose.match(/[\\u1000-\\u109F]/g) ?? []).length;\n          const longEnglishWords = (prose.match(/[A-Za-z]{3,}/g) ?? []).length;\n          return prose.length > 45 && myCharacters < 5 && longEnglishWords >= 5;\n        }
         if (language === "en") return /မြန်မာဘာသာ\s*:/i.test(value) || /[\u1000-\u109F]/.test(value);
         return false;
       }
