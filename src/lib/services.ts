@@ -2,7 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiGameplay, aiHighlights, aiFinalReview } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiFinalReview } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
@@ -11,8 +11,6 @@ export const integrations = {
   tiktokApi: false,
 };
 
-export type GameplayAnalysis = { game: string; duration: string; scores: { label: string; value: number }[]; notes: string[] };
-
 async function getGeminiVideoUrl(file: File | null) {
   need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
   const path = await uploadGameplayVideo(file);
@@ -20,17 +18,6 @@ async function getGeminiVideoUrl(file: File | null) {
   const { data, error } = await supabase.storage.from("gameplay-videos").createSignedUrl(path, 300);
   if (error || !data?.signedUrl) throw new Error("AI ခွဲခြမ်းစိတ်ဖြာရန် လုံခြုံသော ဗီဒီယိုလင့်ခ် မရရှိပါ။");
   return data.signedUrl;
-}
-
-export async function analyzeGameplay(file: File | null): Promise<GameplayAnalysis> {
-  const videoUrl = await getGeminiVideoUrl(file);
-  return aiGameplay({ data: { videoUrl } });
-}
-
-export type Highlight = { start: string; end: string; title: string; score: number };
-export async function findHighlights(file: File | null): Promise<Highlight[]> {
-  const videoUrl = await getGeminiVideoUrl(file);
-  return aiHighlights({ data: { videoUrl } });
 }
 
 export async function reviewFinalVideo(file: File | null) {
@@ -69,7 +56,7 @@ export async function growthAdvice(goal: string) {
 export const demoDashboard = {
   stats: [
     { label: "စုစုပေါင်း ဗီဒီယို", value: "24" },
-    { label: "တွေ့ရှိ Highlight", value: "67" },
+    { label: "Content အိုင်ဒီယာ", value: "6" },
     { label: "ဒီအပတ် ပို့စ်", value: "5 / 7" },
     { label: "ပျမ်းမျှ Views", value: "3.2K" },
   ],
