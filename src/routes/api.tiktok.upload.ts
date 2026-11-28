@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readSession, saveSession, validAccessToken } from "@/lib/tiktok.server";
+import { readSession, saveSession, tiktokEnv, validAccessToken } from "@/lib/tiktok.server";
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const CHUNK_BYTES = 10 * 1024 * 1024;
@@ -9,6 +9,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
     handlers: {
       POST: async ({ request }) => {
         try {
+          const env = tiktokEnv(request);
           const session = await readSession(request);
           if (!session) return Response.json({ error: "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။" }, { status: 401 });
           const form = await request.formData();
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           if (file.size < 1 || file.size > MAX_VIDEO_BYTES) {
             return Response.json({ error: "Video ဖိုင်သည် 50 MB အောက် ဖြစ်ရပါမည်။" }, { status: 400 });
           }
-          let token = await validAccessToken(session.id, session.token);
+          const token = await validAccessToken(session.id, session.token, env);
           if (!token.scope.split(",").includes("video.upload")) {
             return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
           }
@@ -56,8 +57,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
               return Response.json({ error: "TikTok သို့ Video ပို့ရာတွင် မအောင်မြင်ပါ။ ပြန်စမ်းပါ။" }, { status: 502 });
             }
           }
-          token = session.token;
-          await saveSession(session.id, token);
+          await saveSession(session.id, token, env);
           return Response.json({
             success: true,
             publishId: init.data.publish_id,
