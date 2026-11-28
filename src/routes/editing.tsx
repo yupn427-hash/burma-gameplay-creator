@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
-import { BilingualText, LanguageSwitch, localizeBilingual, ReadableAnswer, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
+import { LanguageSwitch, localizeBilingual, ReadableAnswer, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
   head: () => seo("တည်းဖြတ်ရေး အကူ", "ဂိမ်းဗီဒီယို တည်းဖြတ်ခြင်းဆိုင်ရာ မေးခွန်းများ မေးပါ"),
@@ -43,7 +43,7 @@ function Page() {
     setError(null);
     setAnswer(null);
     try {
-      const result = await askEditing(q.trim(), history);
+      const result = await askEditing(q.trim(), history, language);
       const next = [...history, { question: q.trim(), answer: result }].slice(-10);
       setHistory(next);
       setAnswer(result);
@@ -82,6 +82,7 @@ function Page() {
       <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="မေးခွန်းတွေကို အဆက်မပြတ်မေးနိုင်ပြီး ယခင်မေး/ဖြေတွေကို မှတ်သားကာ နောက်မေးခွန်းကို ပိုကိုက်ညီအောင် ဖြေပါမယ်။" />
       <div className="mb-3 flex flex-wrap gap-2">{quick.map((x) => <button key={x} className="btn btn-ghost text-xs" onClick={() => setQ(x)}>{x}</button>)}</div>
       <div className="panel mb-5 space-y-3">
+        <LanguageSwitch value={language} onChange={setLanguage} />
         <textarea className="field" rows={3} placeholder="မေးခွန်း ရေးပါ... (ဥပမာ - အရင်ပြောတဲ့ Hook ကို CapCut မှာ ဘယ်လိုလုပ်ရမလဲ?)" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex flex-wrap items-center gap-3">
           <RunButton status={status} label="မေးရန်" onClick={submit} />
@@ -91,7 +92,7 @@ function Page() {
         <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ browser ထဲမှာသာ အလိုအလျောက် သိမ်းထားသည်။ လိုအပ်သော အဖြေကို အကောင့်ထဲတွင် သီးခြားသိမ်းနိုင်သည်။</p>
       </div>
       <Result status={status} error={error} empty="အဖြေ မရှိသေးပါ။">
-        {answer && <><LanguageSwitch value={language} onChange={setLanguage} /><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
+        {answer && <><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
       {history.length > 0 && (
         <section className="mt-6 space-y-3">
