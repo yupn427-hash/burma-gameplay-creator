@@ -30,7 +30,7 @@ In Cloudflare Dashboard > Workers & Pages > burma-gameplay-creator:
    - `TIKTOK_REDIRECT_URI` — exact callback URI shown above.
 5. Redeploy the Worker after saving the binding and variables.
 
-Do not commit credentials or paste secrets/tokens into chat. The KV namespace stores OAuth state and per-browser encrypted-by-access-control session records; its contents are accessed only by Worker server routes.
+Do not commit credentials or paste secrets/tokens into chat. The KV namespace stores OAuth state and per-browser session records; its contents are accessed only by Worker server routes.
 
 ## App endpoints
 
