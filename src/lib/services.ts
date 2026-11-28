@@ -2,7 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiFinalReview } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
@@ -10,20 +10,6 @@ export const integrations = {
   aiText: true,
   tiktokApi: false,
 };
-
-async function getGeminiVideoUrl(file: File | null) {
-  need(file, "ဗီဒီယိုဖိုင် အရင်တင်ပါ");
-  const path = await uploadGameplayVideo(file);
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data, error } = await supabase.storage.from("gameplay-videos").createSignedUrl(path, 300);
-  if (error || !data?.signedUrl) throw new Error("AI ခွဲခြမ်းစိတ်ဖြာရန် လုံခြုံသော ဗီဒီယိုလင့်ခ် မရရှိပါ။");
-  return data.signedUrl;
-}
-
-export async function reviewFinalVideo(file: File | null) {
-  const videoUrl = await getGeminiVideoUrl(file);
-  return aiFinalReview({ data: { videoUrl } });
-}
 
 export async function generateIdeas(game: string) {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
