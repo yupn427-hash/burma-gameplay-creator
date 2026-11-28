@@ -33,3 +33,4 @@ use the editor.
 - Video previews are always 16:9 (`aspect-video` + `object-contain`); never crop or convert to 9:16.
 - User data lives in Supabase tables (profiles, gameplay_analyses, saved_highlights, content_ideas) with owner-only RLS; videos go to private bucket `gameplay-videos` under `<user_id>/` folders.
 - Signed-in-only pages live under `src/routes/_authenticated/` (client-only gate); demo feature pages stay public.
+- AI text features call the Lovable AI Gateway via server functions in src/lib/ai.functions.ts (helper ai.server.ts); keys stay server-side.

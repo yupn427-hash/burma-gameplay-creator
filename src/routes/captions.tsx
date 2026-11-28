@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import { generateCaption } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { DemoNotice, PageHeader, Result, RunButton, seo } from "@/components/app/ui";
+import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/captions")({
   head: () => seo("မြန်မာ Caption နှင့် Hashtag", "ဂိမ်းဗီဒီယိုအတွက် မြန်မာ Caption နှင့် Hashtag ဖန်တီးပါ"),
@@ -22,7 +22,6 @@ function Page() {
   return (
     <div>
       <PageHeader title="မြန်မာ Caption နှင့် Hashtag" desc="ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။" />
-      <DemoNotice />
       <div className="panel mb-5 space-y-3">
         <label className="block text-sm">ဗီဒီယို အကြောင်းအရာ
           <textarea className="field mt-1" rows={3} placeholder="ဥပမာ - Squad wipe 4 kills" value={topic} onChange={(e) => setTopic(e.target.value)} />

@@ -18,7 +18,8 @@ function Page() {
     toast.success("ဆက်တင် သိမ်းပြီးပါပြီ");
   };
   const rows = [
-    { l: "AI ခွဲခြမ်းစိတ်ဖြာမှု", on: integrations.aiAnalysis },
+    { l: "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
+    { l: "AI ဗီဒီယို ခွဲခြမ်းစိတ်ဖြာမှု", on: integrations.aiAnalysis },
     { l: "TikTok API (ခွင့်ပြုချက်ရ)", on: integrations.tiktokApi },
   ];
   return (

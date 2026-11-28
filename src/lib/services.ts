@@ -3,11 +3,13 @@
  * Later: replace each body with a call to a secure server function (createServerFn)
  * that talks to AI / TikTok APIs. Pages import only from this file, so UI stays unchanged.
  */
+import { aiIdeas, aiCaption, aiEditing, aiGrowth } from "./ai.functions";
 const wait = (ms = 1400) => new Promise((r) => setTimeout(r, ms));
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export const integrations = {
   aiAnalysis: false,
+  aiText: true,
   tiktokApi: false,
 };
 
@@ -59,33 +61,17 @@ export async function reviewFinalVideo(file: File | null) {
 
 export async function generateIdeas(game: string) {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
-  await wait();
-  return [
-    `${game} — လူတိုင်း မသိသေးတဲ့ လျှို့ဝှက်နည်း ၅ ခု`,
-    `${game} — Noob vs Pro ကွာခြားချက်`,
-    `${game} — ၁ မိနစ်အတွင်း rank တက်နည်း`,
-    `${game} — အရယ်ရဆုံး fail အခန်းများ`,
-    `${game} — Viewer challenge ကို လက်ခံကစားခြင်း`,
-  ];
+  return aiIdeas({ data: { game } });
 }
 
 export async function generateCaption(topic: string, tone: string) {
   need(topic.trim(), "ဗီဒီယို အကြောင်းအရာ ရေးပါ");
-  await wait();
-  return {
-    captions: [
-      `${topic} 🔥 ဒီလို ကစားနိုင်မလား? Comment မှာ ပြောခဲ့ 👇`,
-      `${topic} — နောက်ဆုံး စက္ကန့်အထိ ကြည့်ပါ 😱`,
-      `${tone === "funny" ? "ရယ်ရလွန်းလို့ 😂" : "Pro move 💪"} ${topic}`,
-    ],
-    hashtags: ["#gamingmyanmar", "#မြန်မာဂိမ်းမာ", "#pubgmobile", "#fyp", "#tiktokgaming", "#gaming"],
-  };
+  return aiCaption({ data: { topic, tone } });
 }
 
 export async function askEditing(q: string) {
   need(q.trim(), "မေးခွန်း ရေးပါ");
-  await wait();
-  return "နမူနာ အဖြေ — ဂိမ်းဗီဒီယိုအတွက် ပထမ ၃ စက္ကန့်မှာ အက်ရှင်အပြင်းဆုံး အခန်းကို ထားပါ။ 16:9 ဘောင်ကို မပြောင်းဘဲ ထိန်းထားပြီး စာတန်းကို အောက်ခြေ အလယ်မှာ ထားပါ။ Transition ကို ရိုးရှင်းစွာ သုံးပါ။";
+  return aiEditing({ data: { q } });
 }
 
 export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
@@ -107,14 +93,7 @@ export async function analyzeTikTok(handle: string, s: TikTokStats) {
 
 export async function growthAdvice(goal: string) {
   need(goal, "ပန်းတိုင် ရွေးပါ");
-  await wait();
-  return [
-    "တစ်နေ့ ၁-၂ ပုဒ် ပုံမှန်တင်ပါ (ည ၇-၉ နာရီ)",
-    "ဗီဒီယိုတိုင်း ပထမ ၂ စက္ကန့်မှာ Hook ထည့်ပါ",
-    "Comment တွေကို ၁ နာရီအတွင်း ပြန်ဖြေပါ",
-    "Trending sound ကို ဂိမ်းအခန်းနဲ့ တွဲသုံးပါ",
-    "အပတ်တိုင်း LIVE တစ်ကြိမ် လုပ်ပါ",
-  ];
+  return aiGrowth({ data: { goal } });
 }
 
 export const demoDashboard = {
