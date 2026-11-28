@@ -304,7 +304,21 @@ export async function analyzeVideoWithGemini<T>(
       }),
     },
   );
-  if (!result.ok) throw new Error(`Gemini video analysis မအောင်မြင်ပါ (HTTP ${result.status})။`);
+  if (!result.ok) {
+    const detail = await result.text().catch(() => "");
+    let providerMessage = "";
+    try {
+      const parsed = JSON.parse(detail) as { error?: { message?: string; status?: string } };
+      providerMessage = parsed.error?.message || parsed.error?.status || "";
+    } catch {
+      providerMessage = detail;
+    }
+    const safeDetail = providerMessage
+      .replace(/https?:\\/\\/[^\\s"]+/g, "[upstream URL]")
+      .replace(/(key|token|authorization)\\s*[:=]\\s*[^\\s,;"]+/gi, "$1=[hidden]")
+      .slice(0, 300);
+    throw new Error(`Gemini video analysis မအောင်မြင်ပါ (HTTP ${result.status})။ ${safeDetail}`);
+  }
   const payload = await result.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
   const output = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (!output) throw new Error("Gemini မှ ဗီဒီယိုခွဲခြမ်းစိတ်ဖြာမှု ရလဒ် မရရှိပါ။");
