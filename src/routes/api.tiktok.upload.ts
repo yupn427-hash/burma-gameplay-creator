@@ -1,0 +1,72 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { readSession, saveSession, validAccessToken } from "@/lib/tiktok.server";
+
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const CHUNK_BYTES = 10 * 1024 * 1024;
+
+export const Route = createFileRoute("/api/tiktok/upload")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        try {
+          const session = await readSession(request);
+          if (!session) return Response.json({ error: "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။" }, { status: 401 });
+          const form = await request.formData();
+          const file = form.get("video");
+          if (!(file instanceof File)) return Response.json({ error: "Video ဖိုင် မတွေ့ပါ။" }, { status: 400 });
+          if (!["video/mp4", "video/quicktime", "video/webm"].includes(file.type)) {
+            return Response.json({ error: "MP4, MOV သို့မဟုတ် WEBM ဖိုင်သာ တင်နိုင်ပါသည်။" }, { status: 400 });
+          }
+          if (file.size < 1 || file.size > MAX_VIDEO_BYTES) {
+            return Response.json({ error: "Video ဖိုင်သည် 50 MB အောက် ဖြစ်ရပါမည်။" }, { status: 400 });
+          }
+          let token = await validAccessToken(session.id, session.token);
+          if (!token.scope.split(",").includes("video.upload")) {
+            return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
+          }
+
+          const totalChunks = Math.ceil(file.size / CHUNK_BYTES);
+          const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
+            body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: CHUNK_BYTES, total_chunk_count: totalChunks } }),
+          });
+          const init = await initResponse.json() as { data?: { publish_id?: string; upload_url?: string }; error?: { code?: string; message?: string } };
+          if (!initResponse.ok || init.error?.code !== "ok" || !init.data?.upload_url || !init.data.publish_id) {
+            console.error("TikTok upload init failed", init.error?.code);
+            return Response.json({ error: init.error?.message ?? "TikTok Upload စတင်၍ မရပါ။" }, { status: 502 });
+          }
+
+          for (let index = 0; index < totalChunks; index++) {
+            const start = index * CHUNK_BYTES;
+            const endExclusive = Math.min(start + CHUNK_BYTES, file.size);
+            const chunk = await file.slice(start, endExclusive).arrayBuffer();
+            const uploadResponse = await fetch(init.data.upload_url, {
+              method: "PUT",
+              headers: {
+                "Content-Type": file.type,
+                "Content-Length": String(endExclusive - start),
+                "Content-Range": `bytes ${start}-${endExclusive - 1}/${file.size}`,
+              },
+              body: chunk,
+            });
+            if (!uploadResponse.ok) {
+              console.error("TikTok chunk upload failed", uploadResponse.status);
+              return Response.json({ error: "TikTok သို့ Video ပို့ရာတွင် မအောင်မြင်ပါ။ ပြန်စမ်းပါ။" }, { status: 502 });
+            }
+          }
+          token = session.token;
+          await saveSession(session.id, token);
+          return Response.json({
+            success: true,
+            publishId: init.data.publish_id,
+            message: "Video ကို TikTok Inbox သို့ Draft အဖြစ် ပို့ပြီးပါပြီ။ TikTok App ရှိ Inbox အသိပေးချက်မှ ဝင်ပြီး Edit လုပ်ကာ ကိုယ်တိုင် Post တင်ပါ။",
+          });
+        } catch (error) {
+          console.error("TikTok upload error", error);
+          return Response.json({ error: error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ။" }, { status: 500 });
+        }
+      },
+    },
+  },
+});
