@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus } from "lucide-react";
-import { analyzeConnectedTikTok } from "@/lib/services";
+import { analyzeConnectedTikTok, saveGeneratedResult } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -16,6 +17,7 @@ function Page() {
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
+  const [saving, setSaving] = useState(false);
   const task = useTask(analyzeConnectedTikTok);
 
   const refreshConnection = async () => {
@@ -41,6 +43,32 @@ function Page() {
     { label: "စုစုပေါင်း Likes", value: stats.likes, icon: Heart },
     { label: "ဗီဒီယိုအရေအတွက်", value: stats.videos, icon: Video },
   ] : [];
+
+  const save = async () => {
+    if (!result) return;
+    setSaving(true);
+    try {
+      const content = [
+        `Profile: ${result.profile.displayName}`,
+        `Followers: ${result.stats.followers?.toLocaleString()}`,
+        `Following: ${result.stats.following?.toLocaleString()}`,
+        `Likes: ${result.stats.likes?.toLocaleString()}`,
+        `Videos: ${result.stats.videos?.toLocaleString()}`,
+        "",
+        "AI Overview:",
+        result.analysis.overview,
+        "",
+        "AI Recommendations:",
+        ...result.analysis.tips.map((tip, index) => `${index + 1}. ${tip}`),
+      ].join("\n");
+      await saveGeneratedResult("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
+      toast.success("TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div>
@@ -98,6 +126,7 @@ function Page() {
                 </div>
               ))}
             </div>
+            <button className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
             <p className="text-xs text-muted-foreground">မှတ်ချက် — TikTok API မှ ခွင့်ပြုထားသော Followers, Following, Likes နှင့် Video Count ကိုသာ ပြထားသည်။ Per-video Views, Watch Time နှင့် ပရိသတ်အသေးစိတ်စာရင်းများ မပါဝင်ပါ။</p>
             <button className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />ပြန်လည်စစ်ဆေးရန်</button>
           </div>
