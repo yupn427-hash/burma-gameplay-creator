@@ -49,12 +49,12 @@ function Page() {
         <label className="block text-sm">ဗီဒီယို အကြောင်းအရာ
           <textarea className="field mt-1" rows={3} placeholder="ဥပမာ - Squad wipe 4 kills" value={topic} onChange={(e) => setTopic(e.target.value)} />
         </label>
-        <label className="block text-sm">လေသံ
+        <LanguageSwitch value={language} onChange={setLanguage} />\n        <label className="block text-sm">လေသံ
           <select className="field mt-1" value={tone} onChange={(e) => setTone(e.target.value)}>
             <option value="hype">တက်ကြွ (Hype)</option><option value="funny">ဟာသ</option><option value="pro">ကျွမ်းကျင်</option>
           </select>
         </label>
-        <RunButton status={t.status} label="Caption ဖန်တီးရန်" onClick={() => t.run(topic, tone)} />
+        <RunButton status={t.status} label="Caption ဖန်တီးရန်" onClick={() => t.run(topic, tone, language)} />
       </div>
       <Result status={t.status} error={t.error} empty="Caption မရှိသေးပါ။">
         {t.data && (
