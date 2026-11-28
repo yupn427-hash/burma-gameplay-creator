@@ -9,7 +9,8 @@ export const aiIdeas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ game: s(100), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
-Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.\nSelected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Do not add translations or mix full sentences from another language.
+Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
+Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Do not add translations or mix full sentences from another language.
 
 MANDATORY FACT-CHECKING:
 - Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. In particular, never mix Honor of Kings with Mobile Legends: Bang Bang.
@@ -144,7 +145,8 @@ export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `You are a practical growth coach for a small Myanmar gaming creator.
-Creator goal: "${data.goal}"\nSelected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language only for every user-facing string. Do not add translations or mix full sentences from another language.
+Creator goal: "${data.goal}"
+Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language only for every user-facing string. Do not add translations or mix full sentences from another language.
 
 Create exactly 6 distinct growth experiments, not generic motivational advice. Select the most relevant approaches from opening hooks, video clarity, watch retention, repeatable series, community conversation, posting workflow, and basic analytics.
 
