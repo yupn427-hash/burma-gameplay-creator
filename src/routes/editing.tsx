@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { askEditing } from "@/lib/services";
+import { toast } from "sonner";
+import { askEditing, saveGeneratedResult } from "@/lib/services";
 import { BilingualText, LanguageSwitch, localizeBilingual, ReadableAnswer, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
@@ -19,6 +20,8 @@ function Page() {
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
+  const [answerQuestion, setAnswerQuestion] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     try {
@@ -44,12 +47,26 @@ function Page() {
       const next = [...history, { question: q.trim(), answer: result }].slice(-10);
       setHistory(next);
       setAnswer(result);
+      setAnswerQuestion(q.trim());
       setQ("");
       setStatus("success");
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
+    }
+  };
+
+  const saveAnswer = async () => {
+    if (!answer) return;
+    setSaving(true);
+    try {
+      await saveGeneratedResult("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `မေးခွန်း:\n${answerQuestion}\n\nအဖြေ:\n${answer}`);
+      toast.success("တည်းဖြတ်ရေး အဖြေကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -71,10 +88,10 @@ function Page() {
           <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
           <button className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>မှတ်တမ်းရှင်းရန်</button>
         </div>
-        <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ browser ထဲမှာသာ သိမ်းထားပြီး နောက်မေးခွန်းတွင် context အဖြစ် အသုံးပြုပါမည်။ အများဆုံး ၁၀ ခုသာ သိမ်းသည်။ “မှတ်တမ်းရှင်းရန်” ဖြင့် ဖျက်နိုင်သည်။</p>
+        <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ browser ထဲမှာသာ အလိုအလျောက် သိမ်းထားသည်။ လိုအပ်သော အဖြေကို အကောင့်ထဲတွင် သီးခြားသိမ်းနိုင်သည်။</p>
       </div>
       <Result status={status} error={error} empty="အဖြေ မရှိသေးပါ။">
-        {answer && <><LanguageSwitch value={language} onChange={setLanguage} /><div className="panel"><ReadableAnswer value={answer} language={language} /></div></>}
+        {answer && <><LanguageSwitch value={language} onChange={setLanguage} /><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
       {history.length > 0 && (
         <section className="mt-6 space-y-3">
