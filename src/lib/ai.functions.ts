@@ -66,7 +66,7 @@ Average watch percentage: ${data.avgWatch}
 Calculate engagement rate as likes/views * 100 and reach ratio as views/followers * 100. Return both as one-decimal or whole-number percentage strings. Give exactly 5 specific, practical tips based on these numbers. Explain uncertainty and avoid claiming causal certainty or guaranteeing growth. Each tip must be bilingual English then Burmese.
 `,
     "tiktok_analysis",
-    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: strList }, required: ["engagement", "reach", "tips"], additionalProperties: false }
+    { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
   )));
 
 export const aiGrowth = createServerFn({ method: "POST" })
