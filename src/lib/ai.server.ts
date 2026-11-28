@@ -27,12 +27,12 @@ type ProviderError = Error & { httpStatus?: number };
 function getProviderConfig() {
   const env = process.env;
   const provider = (env.AI_PROVIDER || "lovable").trim().toLowerCase();
-  if (provider !== "lovable" && provider !== "openai-compatible") {
-    throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable" သို့မဟုတ် "openai-compatible" ကို သတ်မှတ်ပါ။');
+  if (provider !== "lovable" && provider !== "openai-compatible" && provider !== "gemini") {
+    throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable", "openai-compatible", သို့မဟုတ် "gemini" ကို သတ်မှတ်ပါ။');
   }
   return {
     provider,
-    apiKey: env.AI_API_KEY,
+    apiKey: env.GEMINI_API_KEY || env.AI_API_KEY,
     baseUrl: env.AI_BASE_URL,
     model: env.AI_MODEL,
   };
@@ -60,6 +60,53 @@ async function requestJson(
           if (part.type === "output_text") output += part.text;
         }
       }
+    }
+    return output;
+  }
+
+  if (config.provider === "gemini") {
+    if (!config.apiKey) {
+      throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
+    }
+    const model = config.model || "gemini-2.5-flash";
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": config.apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
+            }],
+          },
+          contents: [{ role: "user", parts: [{ text: input }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseJsonSchema: schema,
+            temperature: 0.7,
+          },
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
+      error.httpStatus = response.status;
+      throw error;
+    }
+
+    const payload = await response.json() as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const output = payload.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || "")
+      .join("");
+    if (!output?.trim()) {
+      throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
     }
     return output;
   }
