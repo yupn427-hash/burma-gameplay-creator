@@ -1,4 +1,41 @@
 import { generateResponse, GatewayError } from "@lovable.dev/ai-gateway";
+import { getRequest } from "@tanstack/react-start/server";
+
+type AiRuntimeEnv = {
+  AI_PROVIDER?: string;
+  AI_API_KEY?: string;
+  AI_BASE_URL?: string;
+  AI_MODEL?: string;
+  GEMINI_API_KEY?: string;
+};
+
+type RuntimeRequest = Request & {
+  runtime?: {
+    cloudflare?: {
+      env?: AiRuntimeEnv;
+    };
+  };
+};
+
+function getAiRuntimeEnv(): AiRuntimeEnv {
+  // Cloudflare bindings are attached to the active Nitro request. Prefer these
+  // over process.env so deployed Workers can read dashboard Secrets reliably.
+  let runtimeEnv: AiRuntimeEnv | undefined;
+  try {
+    runtimeEnv = (getRequest() as RuntimeRequest).runtime?.cloudflare?.env;
+  } catch {
+    // There may be no active request during local tooling; use process.env below.
+  }
+
+  const localEnv = typeof process !== "undefined" ? process.env : {};
+  return {
+    AI_PROVIDER: runtimeEnv?.AI_PROVIDER ?? localEnv.AI_PROVIDER,
+    AI_API_KEY: runtimeEnv?.AI_API_KEY ?? localEnv.AI_API_KEY,
+    AI_BASE_URL: runtimeEnv?.AI_BASE_URL ?? localEnv.AI_BASE_URL,
+    AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
+    GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
+  };
+}
 
 const SYSTEM = `You are an expert gaming content strategist, gameplay editor, creator coach, and bilingual English-Burmese copywriter for gaming creators in Myanmar. Your goal is to give accurate, practical, detailed answers that a beginner can follow without guessing.
 
@@ -30,14 +67,14 @@ QUALITY RULES:
 type ProviderError = Error & { httpStatus?: number };
 
 function getProviderConfig() {
-  const env = process.env;
+  const env = getAiRuntimeEnv();
   const provider = (env.AI_PROVIDER || "gemini").trim().toLowerCase();
   if (provider !== "lovable" && provider !== "openai-compatible" && provider !== "gemini") {
     throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable", "openai-compatible", သို့မဟုတ် "gemini" ကို သတ်မှတ်ပါ။');
   }
   return {
     provider,
-    apiKey: env.GEMINI_API_KEY,
+    apiKey: provider === "gemini" ? env.GEMINI_API_KEY : env.AI_API_KEY,
     baseUrl: env.AI_BASE_URL,
     model: env.AI_MODEL,
   };
