@@ -28,9 +28,12 @@ In Cloudflare Dashboard > Workers & Pages > burma-gameplay-creator:
    - `TIKTOK_CLIENT_KEY` — TikTok app Client Key.
    - `TIKTOK_CLIENT_SECRET` — add as an encrypted Secret, never as a plain variable.
    - `TIKTOK_REDIRECT_URI` — exact callback URI shown above.
+   - `TIKTOK_SANDBOX_CLIENT_KEY` — Sandbox Client Key.
+   - `TIKTOK_SANDBOX_CLIENT_SECRET` — Sandbox Client Secret; add as an encrypted Secret.
+   - `TIKTOK_SANDBOX_REDIRECT_URI` — optional. If omitted, Sandbox uses `TIKTOK_REDIRECT_URI`; ensure that exact URI is also registered in the Sandbox Login Kit Web settings.
 5. Redeploy the Worker after saving the binding and variables.
 
-Do not commit credentials or paste secrets/tokens into chat. The KV namespace stores OAuth state and per-browser session records; its contents are accessed only by Worker server routes.
+Do not commit credentials or paste secrets/tokens into chat. Keep Production and Sandbox keys/secrets separate; never put Sandbox credentials into the Production variables. The KV namespace stores OAuth state and per-browser session records; its contents are accessed only by Worker server routes.
 
 ## App endpoints
 
@@ -45,13 +48,13 @@ Access and refresh tokens remain in Cloudflare KV and are never returned to brow
 ## Test checklist
 
 1. Confirm the Worker deployment includes the new routes and KV binding.
-2. Open Settings and choose Connect with TikTok.
-3. Approve `user.info.basic` and `video.upload`.
+2. In Settings, choose Sandbox to test, or Production only after app approval.
+3. Approve `user.info.basic` and `video.upload` using an account added as a Sandbox target user.
 4. Confirm the connected TikTok display name appears in Settings.
 5. Select a permitted test video and send it as a draft.
 6. Open TikTok Inbox, review the draft, and complete posting manually.
 
-A successful OAuth redirect or build does not prove that TikTok has approved the app or that posting is available in production. Test using TikTok's permitted Sandbox environment until the app is approved.
+A successful OAuth redirect or build does not prove that TikTok has approved the app or that posting is available in production. Sandbox is restricted and does not support public-video posting; use it for permitted integration tests until the Production app is approved.
 
 ## Official references
 
