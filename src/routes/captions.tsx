@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
-import { generateCaption } from "@/lib/services";
+import { generateCaption, saveGeneratedResult } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, localizeBilingual, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -19,7 +19,29 @@ function Page() {
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("hype");
   const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [saving, setSaving] = useState(false);
   const t = useTask(generateCaption);
+
+  const save = async () => {
+    if (!t.data) return;
+    setSaving(true);
+    try {
+      const content = [
+        "Caption များ:",
+        ...t.data.captions.map((caption, index) => `${index + 1}. ${localizeBilingual(caption, language)}`),
+        "",
+        "Hashtags:",
+        t.data.hashtags.join(" "),
+      ].join("\n");
+      await saveGeneratedResult("captions", topic, content);
+      toast.success("Caption နှင့် Hashtag များကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader title="မြန်မာ Caption နှင့် Hashtag" desc="ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။" />
@@ -48,6 +70,7 @@ function Page() {
               {t.data.hashtags.map((h) => <span key={h} className="rounded-full bg-secondary px-3 py-1 text-sm text-accent">{h}</span>)}
               <button className="btn btn-ghost ml-auto text-xs" onClick={() => copy(t.data!.hashtags.join(" "))}>Hashtag အားလုံး ကူးရန်</button>
             </div>
+            <button className="btn btn-primary mt-3" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
           </>
         )}
       </Result>
