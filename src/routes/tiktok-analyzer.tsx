@@ -73,7 +73,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="ကိုယ့် TikTok အကောင့်ကို Login ဝင်ချိတ်ဆက်ပြီး ရရှိနိုင်သော Profile Statistics များကို AI ဖြင့် သုံးသပ်ပါ။" />
-      <div className="panel mb-5 flex items-start gap-3">
+      <div className="mb-3"><LanguageSwitch value={language} onChange={setLanguage} /></div>\n      <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
         <div className="text-sm">
           <p className="font-semibold">Account-owner authorization</p>
@@ -95,7 +95,7 @@ function Page() {
             {connection.avatarUrl ? <img src={connection.avatarUrl} alt="" className="h-12 w-12 rounded-full" /> : <UserRound className="h-10 w-10 text-muted-foreground" />}
             <div><p className="font-semibold">{connection.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-success">TikTok Login ချိတ်ဆက်ထားသည်</p></div>
           </div>
-          <RunButton status={task.status} label="Statistics ရှာဖွေပြီး သုံးသပ်ရန်" onClick={() => task.run()} />
+          <RunButton status={task.status} label="Statistics ရှာဖွေပြီး သုံးသပ်ရန်" onClick={() => task.run(language)} />
         </div>
       )}
 
