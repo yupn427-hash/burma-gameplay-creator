@@ -87,14 +87,14 @@ export const aiGameplay = createServerFn({ method: "POST" })
 
 export const aiHighlights = createServerFn({ method: "POST" })
   .inputValidator(videoInput)
-  .handler(async ({ data }) => analyzeVideoWithGemini<{
-    start: string; end: string; title: string; score: number;
-  }[]>(data.videoUrl,
+  .handler(async ({ data }) => (await analyzeVideoWithGemini<{
+    highlights: { start: string; end: string; title: string; score: number }[];
+  }>(data.videoUrl,
     "Find up to 8 genuinely interesting highlight moments in this gameplay video. Return timestamps as MM:SS or HH:MM:SS, with start before end, a short bilingual title, and an excitement score 0-100. Only select moments actually visible in the video. If no clear highlights exist, return an empty array.",
-    { type: "array", items: { type: "object", properties: {
+    { type: "object", properties: { highlights: { type: "array", items: { type: "object", properties: {
       start: { type: "string" }, end: { type: "string" }, title: { type: "string" }, score: { type: "integer" }
-    }, required: ["start", "end", "title", "score"], additionalProperties: false } }
-  ));
+    }, required: ["start", "end", "title", "score"], additionalProperties: false } } }, required: ["highlights"], additionalProperties: false }
+  )).highlights);
 
 export const aiFinalReview = createServerFn({ method: "POST" })
   .inputValidator(videoInput)
