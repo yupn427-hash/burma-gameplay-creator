@@ -213,6 +213,104 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
   }
 }
 
+
+export async function analyzeVideoWithGemini<T>(
+  signedUrl: string,
+  task: string,
+  schema: Record<string, unknown>,
+): Promise<T> {
+  const config = getProviderConfig();
+  if (config.provider !== "gemini" || !config.apiKey) {
+    throw new Error("ဗီဒီယို AI ခွဲခြမ်းစိတ်ဖြာမှုအတွက် Gemini Provider နှင့် GEMINI_API_KEY လိုအပ်ပါသည်။");
+  }
+
+  const source = new URL(signedUrl);
+  if (
+    source.protocol !== "https:" ||
+    source.hostname !== "aalstdbkwwvgqzbtshjd.supabase.co" ||
+    !source.pathname.startsWith("/storage/v1/object/sign/gameplay-videos/")
+  ) {
+    throw new Error("ခွင့်မပြုထားသော ဗီဒီယိုလိပ်စာ ဖြစ်နေပါသည်။");
+  }
+
+  const videoResponse = await fetch(source, { signal: AbortSignal.timeout(90000) });
+  if (!videoResponse.ok) throw new Error("သိမ်းထားသော ဗီဒီယိုကို ဖတ်၍မရပါ။ ထပ်တင်ပြီး ကြိုးစားပါ။");
+  const declaredLength = Number(videoResponse.headers.get("content-length") || 0);
+  if (declaredLength > 50 * 1024 * 1024) throw new Error("ဗီဒီယိုဖိုင်သည် 50MB ထက်ကြီးနေပါသည်။");
+  const mimeType = (videoResponse.headers.get("content-type") || "video/mp4").split(";")[0];
+  if (!["video/mp4", "video/quicktime", "video/webm"].includes(mimeType)) {
+    throw new Error("MP4, MOV သို့မဟုတ် WEBM ဗီဒီယိုသာ အသုံးပြုနိုင်ပါသည်။");
+  }
+  const bytes = await videoResponse.arrayBuffer();
+  if (bytes.byteLength > 50 * 1024 * 1024) throw new Error("ဗီဒီယိုဖိုင်သည် 50MB ထက်ကြီးနေပါသည်။");
+
+  const startUpload = await fetch(
+    "https://generativelanguage.googleapis.com/upload/v1beta/files",
+    {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": config.apiKey,
+        "X-Goog-Upload-Protocol": "resumable",
+        "X-Goog-Upload-Command": "start",
+        "X-Goog-Upload-Header-Content-Length": String(bytes.byteLength),
+        "X-Goog-Upload-Header-Content-Type": mimeType,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ file: { display_name: "gameplay-review" } }),
+    },
+  );
+  if (!startUpload.ok) throw new Error(`Gemini video upload စတင်၍မရပါ (HTTP ${startUpload.status})။`);
+  const uploadUrl = startUpload.headers.get("x-goog-upload-url");
+  if (!uploadUrl) throw new Error("Gemini upload URL မရရှိပါ။");
+
+  const finishUpload = await fetch(uploadUrl, {
+    method: "POST",
+    headers: {
+      "x-goog-upload-offset": "0",
+      "x-goog-upload-command": "upload, finalize",
+      "Content-Length": String(bytes.byteLength),
+    },
+    body: bytes,
+  });
+  if (!finishUpload.ok) throw new Error(`Gemini သို့ ဗီဒီယိုတင်၍မရပါ (HTTP ${finishUpload.status})။`);
+  const uploaded = await finishUpload.json() as { file?: { name?: string; uri?: string; state?: string } };
+  const fileName = uploaded.file?.name;
+  const fileUri = uploaded.file?.uri;
+  if (!fileName || !fileUri) throw new Error("Gemini မှ ဗီဒီယိုဖိုင်အချက်အလက် မရရှိပါ။");
+
+  let state = uploaded.file?.state;
+  for (let attempt = 0; state === "PROCESSING" && attempt < 24; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    const statusResponse = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/${fileName}`,
+      { headers: { "x-goog-api-key": config.apiKey } },
+    );
+    if (!statusResponse.ok) throw new Error("Gemini video processing အခြေအနေကို စစ်၍မရပါ။");
+    const statusPayload = await statusResponse.json() as { state?: string; error?: { message?: string } };
+    state = statusPayload.state;
+    if (state === "FAILED") throw new Error(statusPayload.error?.message || "Gemini က ဗီဒီယိုကို process မလုပ်နိုင်ပါ။");
+  }
+  if (state !== "ACTIVE") throw new Error("ဗီဒီယို process လုပ်ချိန် ကျော်လွန်သွားပါသည်။ ပိုတိုသော ဗီဒီယိုဖြင့် ထပ်ကြိုးစားပါ။");
+
+  const result = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model || "gemini-2.5-flash")}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: `${SYSTEM}\\n\\nReturn only valid JSON matching this exact JSON Schema: ${JSON.stringify(schema)}` }] },
+        contents: [{ role: "user", parts: [{ fileData: { mimeType, fileUri } }, { text: task }] }],
+        generationConfig: { responseMimeType: "application/json", responseJsonSchema: schema, temperature: 0.3 },
+      }),
+    },
+  );
+  if (!result.ok) throw new Error(`Gemini video analysis မအောင်မြင်ပါ (HTTP ${result.status})။`);
+  const payload = await result.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+  const output = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
+  if (!output) throw new Error("Gemini မှ ဗီဒီယိုခွဲခြမ်းစိတ်ဖြာမှု ရလဒ် မရရှိပါ။");
+  return JSON.parse(output) as T;
+}
+
 const strList = { type: "array", items: { type: "string" } };
 export const schemas = {
   list: { type: "object", properties: { items: strList }, required: ["items"], additionalProperties: false },
