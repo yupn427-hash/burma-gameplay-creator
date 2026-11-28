@@ -3,7 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { findHighlights } from "@/lib/services";
 import { useTask } from "@/lib/use-task";
-import { DemoNotice, PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
+import { PageHeader, Result, RunButton, Steps, VideoUpload, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/highlights")({
   head: () => seo("Highlight အလိုအလျောက်ရှာ", "ဂိမ်းဗီဒီယိုမှ အကောင်းဆုံး အခန်းများကို 16:9 ပုံစံဖြင့် ရှာဖွေပါ"),
@@ -16,7 +16,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="Highlight အလိုအလျောက်ရှာ" desc="ဗီဒီယိုထဲက စိတ်လှုပ်ရှားစရာ အခန်းများကို အချိန်မှတ်ဖြင့် အကြံပြုပေးပါမည်။" />
-      <DemoNotice />
+      <div className="mb-5 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">Gemini AI က ဗီဒီယိုထဲတွင် တကယ်ပါဝင်သော Highlight အချိန်များကို ရှာဖွေပေးပါမည်။</div>
       <Steps items={["ဗီဒီယို တင်ပါ", "Highlight ရှာရန် နှိပ်ပါ", "သိမ်းဆည်းပါ"]} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="space-y-3">
