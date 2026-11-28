@@ -16,12 +16,34 @@ if (!config || typeof config !== "object" || Array.isArray(config)) {
   throw new Error(`Invalid Wrangler configuration at ${configPath}`);
 }
 
+// The Lovable/Workers Builds pipeline deploys this generated config directly.
+// Apply the canonical Worker name and the existing KV namespace here so they
+// are present in the exact file passed to "wrangler deploy".
+config.name = "burma-gameplay-creator";
+const kvNamespaces = Array.isArray(config.kv_namespaces) ? config.kv_namespaces : [];
+config.kv_namespaces = [
+  ...kvNamespaces.filter((namespace) => namespace?.binding !== "TIKTOK_SESSIONS"),
+  {
+    binding: "TIKTOK_SESSIONS",
+    id: "7a62cbe5ecb84bb296978cf3c7772394",
+  },
+];
+
 config.previews = config.previews ?? {};
-await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+await writeFile(configPath, `${JSON.stringify(config, null, 2)}\\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
+if (verified.name !== "burma-gameplay-creator") {
+  throw new Error("Failed to set the canonical Cloudflare Worker name.");
+}
+if (!verified.kv_namespaces?.some(
+  (namespace) => namespace.binding === "TIKTOK_SESSIONS" &&
+    namespace.id === "7a62cbe5ecb84bb296978cf3c7772394",
+)) {
+  throw new Error("Failed to attach the existing TIKTOK_SESSIONS KV namespace.");
+}
 if (!verified.previews || typeof verified.previews !== "object") {
   throw new Error("Failed to add the required Wrangler previews configuration.");
 }
 
-console.log("Verified Wrangler Preview configuration in .output/server/wrangler.json");
+console.log("Verified Wrangler Worker name, TIKTOK_SESSIONS KV binding, and Preview configuration.");
