@@ -2,6 +2,28 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import type { TaskStatus } from "@/lib/use-task";
 
+export type ResultLanguage = "my" | "en";
+
+export function localizeBilingual(value: string, language: ResultLanguage) {
+  const match = value.match(/English:\s*([\\s\\S]*?)\\s*မြန်မာဘာသာ:\s*([\\s\\S]*)/i);
+  if (!match) return value;
+  return (language === "my" ? match[2] : match[1]).trim();
+}
+
+export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onChange: (language: ResultLanguage) => void }) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="ရလဒ်ဘာသာစကား">
+      <span className="text-xs text-muted-foreground">ဖတ်ရှုမည့်ဘာသာ:</span>
+      <button type="button" aria-pressed={value === "my"} onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+    </div>
+  );
+}
+
+export function BilingualText({ value, language, className = "" }: { value: string; language: ResultLanguage; className?: string }) {
+  return <span className={className}>{localizeBilingual(value, language)}</span>;
+}
+
 export function PageHeader({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="mb-6">
@@ -54,7 +76,7 @@ export function Result({ status, error, empty, children }: { status: TaskStatus;
   );
   if (status === "success") return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" />အောင်မြင်ပါသည် (နမူနာ ရလဒ်)</div>
+      <div className="flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" />အောင်မြင်ပါသည်</div>
       {children}
     </div>
   );
