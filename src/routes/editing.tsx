@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { askEditing } from "@/lib/services";
-import { useTask } from "@/lib/use-task";
 import { PageHeader, Result, RunButton, seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
@@ -9,20 +8,84 @@ export const Route = createFileRoute("/editing")({
   component: Page,
 });
 
+type Exchange = { question: string; answer: string };
+const STORAGE_KEY = "burma-gameplay-editing-history-v1";
 const quick = ["Hook ကောင်းကောင်း ဘယ်လိုလုပ်မလဲ?", "16:9 ဗီဒီယိုကို TikTok မှာ ဘယ်လိုတင်မလဲ?", "Transition ဘယ်လိုသုံးရမလဲ?"];
 
 function Page() {
   const [q, setQ] = useState("");
-  const t = useTask(askEditing);
+  const [history, setHistory] = useState<Exchange[]>([]);
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setHistory(parsed.filter((x): x is Exchange =>
+          x && typeof x.question === "string" && typeof x.answer === "string"
+        ).slice(-10));
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  }, []);
+
+  const submit = async () => {
+    if (!q.trim() || status === "loading") return;
+    setStatus("loading");
+    setError(null);
+    setAnswer(null);
+    try {
+      const result = await askEditing(q.trim(), history);
+      const next = [...history, { question: q.trim(), answer: result }].slice(-10);
+      setHistory(next);
+      setAnswer(result);
+      setQ("");
+      setStatus("success");
+      try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+      setStatus("error");
+    }
+  };
+
+  const clearHistory = () => {
+    setHistory([]);
+    setAnswer(null);
+    setStatus("idle");
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage may be unavailable */ }
+  };
+
   return (
     <div>
-      <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="ဗီဒီယို တည်းဖြတ်ရာမှာ သိချင်တာ မေးပါ။" />
+      <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="မေးခွန်းတွေကို အဆက်မပြတ်မေးနိုင်ပြီး ယခင်မေး/ဖြေတွေကို မှတ်သားကာ နောက်မေးခွန်းကို ပိုကိုက်ညီအောင် ဖြေပါမယ်။" />
       <div className="mb-3 flex flex-wrap gap-2">{quick.map((x) => <button key={x} className="btn btn-ghost text-xs" onClick={() => setQ(x)}>{x}</button>)}</div>
       <div className="panel mb-5 space-y-3">
-        <textarea className="field" rows={3} placeholder="မေးခွန်း ရေးပါ..." value={q} onChange={(e) => setQ(e.target.value)} />
-        <RunButton status={t.status} label="မေးရန်" onClick={() => t.run(q)} />
+        <textarea className="field" rows={3} placeholder="မေးခွန်း ရေးပါ... (ဥပမာ - အရင်ပြောတဲ့ Hook ကို CapCut မှာ ဘယ်လိုလုပ်ရမလဲ?)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex flex-wrap items-center gap-3">
+          <RunButton status={status} label="မေးရန်" onClick={submit} />
+          <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
+          <button className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>မှတ်တမ်းရှင်းရန်</button>
+        </div>
+        <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ browser ထဲမှာသာ သိမ်းထားပြီး နောက်မေးခွန်းတွင် context အဖြစ် အသုံးပြုပါမည်။ အများဆုံး ၁၀ ခုသာ သိမ်းသည်။ “မှတ်တမ်းရှင်းရန်” ဖြင့် ဖျက်နိုင်သည်။</p>
       </div>
-      <Result status={t.status} error={t.error} empty="အဖြေ မရှိသေးပါ။"><div className="panel text-sm">{t.data}</div></Result>
+      <Result status={status} error={error} empty="အဖြေ မရှိသေးပါ။">
+        {answer && <div className="panel whitespace-pre-wrap text-sm">{answer}</div>}
+      </Result>
+      {history.length > 0 && (
+        <section className="mt-6 space-y-3">
+          <h2 className="font-semibold">ယခင် မေး/ဖြေမှတ်တမ်း</h2>
+          {history.slice().reverse().map((item, index) => (
+            <div key={history.length - index} className="panel space-y-2 text-sm">
+              <p className="font-medium">မေးခွန်း: {item.question}</p>
+              <p className="whitespace-pre-wrap text-muted-foreground">{item.answer}</p>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
