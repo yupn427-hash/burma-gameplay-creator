@@ -1,11 +1,16 @@
 import { defineConfig } from "nitro";
 
-// Cloudflare Workers Preview deployments require a previews block.
-// Keep it empty for now; add preview-only bindings and variables here
-// when dedicated staging resources are available.
 export default defineConfig({
   cloudflare: {
     wrangler: {
+      name: "burma-gameplay-creator",
+      // Keep the existing production KV namespace attached on every Wrangler deploy.
+      kv_namespaces: [
+        {
+          binding: "TIKTOK_SESSIONS",
+          id: "7a62cbe5ecb84bb296978cf3c7772394",
+        },
+      ],
       previews: {},
     },
   },
