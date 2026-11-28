@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { askJson, analyzeVideoWithGemini, schemas } from "./ai.server";
+import { askJson, schemas } from "./ai.server";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
@@ -39,7 +39,7 @@ export const aiEditing = createServerFn({ method: "POST" })
 ယခင်မေး/ဖြေမှတ်တမ်း (မရှိပါက []): ${JSON.stringify(context)}
 ယခုမေးခွန်း: "${data.q}"
 
-Use relevant prior context for follow-up questions; ignore unrelated history for a new topic. Correct earlier mistakes without defensiveness. Answer the exact question first. When useful, give numbered beginner-friendly steps with accurate settings, durations, transitions, sounds, text, and effects. Explain why recommendations help. Do not invent app menus or settings; note when details vary by version. Ask only for essential missing information. Preserve 16:9 landscape; never crop or convert to 9:16. Write a complete English section first and an equally complete, semantically equivalent မြန်မာဘာသာ section second. Use natural language, not literal translation. Keep app names, menu labels, and technical terms standard.
+Use relevant prior context for follow-up questions; ignore unrelated history for a new topic. Correct earlier mistakes without defensiveness. Answer the exact question first in 1-2 sentences. Then provide enough detail for a beginner to perform it. Structure longer answers with short headings such as အဖြေတို, အဆင့်လိုက်လုပ်နည်း, ဥပမာ, and သတိပြုရန်. For each step explain what to do, where to find it, how to do it, and why it helps. Use numbered steps, short paragraphs, and practical examples. Include exact app settings, durations, transitions, sound levels, text placement, or export values only when verified; if app versions differ, say so. When useful, include a small before/after example and one way to check the result. Do not invent app menus or settings. Ask only for essential missing information. Preserve 16:9 landscape; never crop or convert to 9:16. Write a complete English section first and an equally complete, semantically equivalent မြန်မာဘာသာ section second. Use natural language, not literal translation. Keep app names, menu labels, and technical terms standard.
 Every user-facing string must contain a complete English version first and a complete Burmese version second, using exactly this pattern: "English: ...\\nမြန်မာဘာသာ: ...". Both versions must have the same meaning and useful detail. Keep game names, app menu labels, technical terms, and hashtags in their standard form. Never omit either language.`,
       "answer",
       schemas.answer
@@ -63,33 +63,12 @@ Average views: ${data.avgViews}
 Average likes: ${data.avgLikes}
 Total posts: ${data.posts}
 Average watch percentage: ${data.avgWatch}
-Calculate engagement rate as likes/views * 100 and reach ratio as views/followers * 100. Return both as one-decimal or whole-number percentage strings. Give exactly 5 specific, practical tips based on these numbers. Explain uncertainty and avoid claiming causal certainty or guaranteeing growth. Each tip must be bilingual English then Burmese.
+Calculate engagement rate as likes/views * 100 and reach ratio as views/followers * 100. Return both as one-decimal or whole-number percentage strings. Give exactly 5 specific, practical tips based on these numbers. Each tip must state (a) which supplied metric it responds to, (b) one concrete action, (c) why that action may help, and (d) one metric to review after 7 days. Explain uncertainty, do not infer data not supplied, and never guarantee growth. Each tip must be bilingual English then Burmese.
 `,
     "tiktok_analysis",
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false }
   )));
 
-
-const videoInput = (d: unknown) => z.object({ videoUrl: z.string().url().max(4096) }).parse(d);
-
-export const aiFinalReview = createServerFn({ method: "POST" })
-  .inputValidator(videoInput)
-  .handler(async ({ data }) => analyzeVideoWithGemini<{
-    verdict: "ready" | "minor" | "major";
-    items: { area: string; score: number; note: string }[];
-    priorities: string[];
-    retention: string;
-  }>(data.videoUrl,
-    "Review this edited gaming video before publishing. Evaluate hook, pacing, cuts, transitions, effects, gameplay visibility, audio balance, captions readability, and 16:9 framing. Score each area 1-10 based only on what is observable. Provide 3-5 prioritized actionable fixes. Estimate retention risks cautiously; do not claim access to audience analytics. Verdict ready/minor/major should reflect the observed edit quality. Every user-facing string must be bilingual English then Burmese.",
-    { type: "object", properties: {
-      verdict: { type: "string", enum: ["ready", "minor", "major"] },
-      items: { type: "array", items: { type: "object", properties: {
-        area: { type: "string" }, score: { type: "integer" }, note: { type: "string" }
-      }, required: ["area", "score", "note"], additionalProperties: false } },
-      priorities: { type: "array", items: { type: "string" } },
-      retention: { type: "string" }
-    }, required: ["verdict", "items", "priorities", "retention"], additionalProperties: false }
-  ));
 
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200) }).parse(d))

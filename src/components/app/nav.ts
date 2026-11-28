@@ -1,7 +1,6 @@
-import { Home, Clapperboard, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Settings } from "lucide-react";
+import { Home, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Settings } from "lucide-react";
 export const nav = [
   { to: "/", label: "ပင်မ Dashboard", icon: Home },
-  { to: "/review", label: "ပြီးဆုံးဗီဒီယို စစ်ဆေး", icon: Clapperboard },
   { to: "/ideas", label: "Content အိုင်ဒီယာ", icon: Lightbulb },
   { to: "/captions", label: "Caption နှင့် Hashtag", icon: Hash },
   { to: "/editing", label: "တည်းဖြတ်ရေး အကူ", icon: Wand2 },
