@@ -106,6 +106,15 @@ async function requestJson(
   schema: Record<string, unknown>,
 ): Promise<string> {
   const config = getProviderConfig();
+  const modelForLog = config.model || (config.provider === "gemini" ? "gemini-3.8-flash" : "provider-default");
+  const requestStartedAt = Date.now();
+  // Log only non-sensitive request metadata; never log prompts, keys, or headers.
+  console.info("AI provider request started", {
+    provider: config.provider,
+    model: modelForLog,
+    task: name,
+    inputChars: input.length,
+  });
 
   if (config.provider === "lovable") {
     const res = await generateResponse({
@@ -131,15 +140,17 @@ async function requestJson(
       throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
     }
     const model = config.model || "gemini-3.8-flash";
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": config.apiKey,
-        },
-        body: JSON.stringify({
+    let response: Response;
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": config.apiKey,
+          },
+          body: JSON.stringify({
           systemInstruction: {
             parts: [{
               text: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
@@ -154,9 +165,26 @@ async function requestJson(
             thinkingConfig: { thinkingLevel: "low" },
             temperature: 0.7,
           },
-        }),
-      },
-    );
+          }),
+        },
+      );
+    } catch (error) {
+      console.error("AI provider fetch failed", {
+        provider: "gemini",
+        model,
+        task: name,
+        elapsedMs: Date.now() - requestStartedAt,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      throw error;
+    }
+    console.info("AI provider response received", {
+      provider: "gemini",
+      model,
+      task: name,
+      status: response.status,
+      elapsedMs: Date.now() - requestStartedAt,
+    });
 
     if (!response.ok) {
       const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
