@@ -1,5 +1,3 @@
-import { env } from "cloudflare:workers";
-
 type TikTokToken = {
   access_token: string;
   refresh_token: string;
@@ -24,8 +22,20 @@ type TikTokEnv = {
   TIKTOK_SESSIONS?: KVNamespaceLike;
 };
 
-export function tiktokEnv(): TikTokEnv {
-  return env as unknown as TikTokEnv;
+type NitroCloudflareRequest = Request & {
+  runtime?: {
+    cloudflare?: {
+      env?: TikTokEnv;
+    };
+  };
+};
+
+export function tiktokEnv(request: Request): TikTokEnv {
+  // Nitro exposes Cloudflare bindings on the incoming request runtime.
+  // This avoids importing the Workers-only "cloudflare:workers" module into Vite's SSR bundle.
+  const env = (request as NitroCloudflareRequest).runtime?.cloudflare?.env;
+  if (!env) throw new Error("Cloudflare runtime bindings မရရှိပါ။ Worker deployment ကိုစစ်ဆေးပါ။");
+  return env;
 }
 
 export function cookieValue(request: Request, name: string): string | null {
@@ -52,7 +62,7 @@ export function randomToken(bytes = 32): string {
 
 export async function readSession(request: Request): Promise<{ id: string; token: TikTokToken } | null> {
   const id = cookieValue(request, "tiktok_session");
-  const kv = tiktokEnv().TIKTOK_SESSIONS;
+  const kv = tiktokEnv(request).TIKTOK_SESSIONS;
   if (!id || !kv) return null;
   const raw = await kv.get(`session:${id}`);
   if (!raw) return null;
@@ -64,16 +74,16 @@ export async function readSession(request: Request): Promise<{ id: string; token
   }
 }
 
-export async function saveSession(id: string, token: TikTokToken): Promise<void> {
-  const kv = tiktokEnv().TIKTOK_SESSIONS;
+export async function saveSession(id: string, token: TikTokToken, env: TikTokEnv): Promise<void> {
+  const kv = env.TIKTOK_SESSIONS;
   if (!kv) throw new Error("Cloudflare KV binding TIKTOK_SESSIONS မရှိသေးပါ");
   const ttl = Math.max(60, Math.floor((token.refresh_expires_at - Date.now()) / 1000));
   await kv.put(`session:${id}`, JSON.stringify(token), { expirationTtl: ttl });
 }
 
-export async function validAccessToken(id: string, token: TikTokToken): Promise<TikTokToken> {
+export async function validAccessToken(id: string, token: TikTokToken, env: TikTokEnv): Promise<TikTokToken> {
   if (token.expires_at > Date.now() + 5 * 60_000) return token;
-  const { TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET } = tiktokEnv();
+  const { TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET } = env;
   if (!TIKTOK_CLIENT_KEY || !TIKTOK_CLIENT_SECRET) throw new Error("TikTok API credentials မပြည့်စုံပါ");
   if (token.refresh_expires_at <= Date.now()) throw new Error("TikTok ချိတ်ဆက်မှု သက်တမ်းကုန်ပါပြီ။ ပြန်ချိတ်ဆက်ပါ။");
   const form = new URLSearchParams({
@@ -100,7 +110,7 @@ export async function validAccessToken(id: string, token: TikTokToken): Promise<
     scope: String(result.scope ?? token.scope),
     open_id: String(result.open_id ?? token.open_id),
   };
-  await saveSession(id, updated);
+  await saveSession(id, updated, env);
   return updated;
 }
 
