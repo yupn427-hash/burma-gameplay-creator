@@ -9,7 +9,8 @@ export const Route = createFileRoute("/api/tiktok/callback")({
         const state = url.searchParams.get("state");
         const code = url.searchParams.get("code");
         const error = url.searchParams.get("error_description") ?? url.searchParams.get("error");
-        const { TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REDIRECT_URI, TIKTOK_SESSIONS } = tiktokEnv();
+        const env = tiktokEnv(request);
+        const { TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REDIRECT_URI, TIKTOK_SESSIONS } = env;
         const stateCookie = cookieValue(request, "tiktok_oauth_state");
         const fail = (message: string, status = 400) => new Response(message, {
           status,
@@ -58,7 +59,7 @@ export const Route = createFileRoute("/api/tiktok/callback")({
           token.avatar_url = profile.data?.user?.avatar_url;
         }
         const sessionId = randomToken();
-        await saveSession(sessionId, token);
+        await saveSession(sessionId, token, env);
         return new Response(null, {
           status: 302,
           headers: [
