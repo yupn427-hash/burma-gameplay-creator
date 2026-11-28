@@ -49,9 +49,9 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // Never return request headers, credentials, or raw response bodies to the browser.
     const rawMessage = typeof err?.message === "string" ? err.message : "";
     const safeMessage = rawMessage
-      .replace(/Bearer\\s+[^\\s]+/gi, "Bearer [hidden]")
-      .replace(/(api[_-]?key|token|authorization)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[hidden]")
-      .replace(/https?:\\/\\/[^\\s]+/g, "[upstream URL]")
+      .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
+      .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[hidden]")
+      .replace(/https?:\/\/[^\s]+/g, "[upstream URL]")
       .slice(0, 220);
 
     throw new Error(status
