@@ -52,7 +52,7 @@ export const Route = createFileRoute("/api/tiktok/callback")({
           refresh_expires_at: Date.now() + Number(result.refresh_expires_in ?? 0) * 1000,
           mode,
         };
-        const profileResponse = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url", {
+        const profileResponse = await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,avatar_url,is_verified,follower_count,following_count,likes_count,video_count", {
           headers: { Authorization: `Bearer ${token.access_token}` },
         });
         if (profileResponse.ok) {
