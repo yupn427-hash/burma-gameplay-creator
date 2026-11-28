@@ -1,37 +1,61 @@
-# TikTok API integration preparation
+# TikTok API integration
 
-This app currently does not perform TikTok OAuth, read account analytics, or publish videos. The Settings page only checks whether the required environment variables exist; it never returns credential values to the browser.
+The app now includes a server-side TikTok Login Kit OAuth flow and Content Posting API inbox-draft upload endpoint. These endpoints are not ready to use until the Cloudflare bindings and secrets below are configured and the exact callback URI is registered in TikTok Developer Portal.
 
-## Required Cloudflare Worker variables
+## TikTok Developer Portal
 
-Add these in Cloudflare Workers > burma-gameplay-creator > Settings > Variables and Secrets:
+Add these products and scopes:
+- Login Kit (Web)
+- Content Posting API with Upload to TikTok enabled
+- `user.info.basic`
+- `video.upload`
 
-- `TIKTOK_CLIENT_KEY` — TikTok Developer app client key.
-- `TIKTOK_CLIENT_SECRET` — store as a Secret.
-- `TIKTOK_REDIRECT_URI` — exact HTTPS callback URI registered in the TikTok Developer app.
+Keep Direct Post disabled. This app uses the inbox upload flow: users receive a draft in TikTok and must review/edit/publish it themselves.
 
-Do not commit credentials or paste them into chat. A callback route must be implemented and deployed before configuring a production redirect URI; registering a URL does not create the endpoint.
+Register this exact Web Redirect URI in Login Kit:
+`https://burma-gameplay-creator.yupn427.workers.dev/api/tiktok/callback`
 
-## Products and scopes
+The Website URL property should remain the verified app URL. The redirect URI is a separate setting.
 
-For profile and public video data, the planned integration uses Login Kit and Display API. Request only approved scopes needed by the features, such as `user.info.basic`, `user.info.stats` (if approved), and `video.list`. TikTok requires app-level approval and each account owner must explicitly authorize access.
+## Cloudflare Worker configuration
 
-For publishing, add Content Posting API and request `video.publish` approval separately. Direct Post requires creator consent and compliance with TikTok's posting UX requirements. Unaudited clients are restricted to private-only visibility until TikTok completes the required audit.
+In Cloudflare Dashboard > Workers & Pages > burma-gameplay-creator:
 
-## Implementation sequence
+1. Create a KV namespace (for example, `burma-gameplay-creator-tiktok-sessions`).
+2. Open Settings > Bindings > Add > KV namespace.
+3. Set the binding variable name to `TIKTOK_SESSIONS` and select the namespace.
+4. Under Settings > Variables and Secrets, add:
+   - `TIKTOK_CLIENT_KEY` — TikTok app Client Key.
+   - `TIKTOK_CLIENT_SECRET` — add as an encrypted Secret, never as a plain variable.
+   - `TIKTOK_REDIRECT_URI` — exact callback URI shown above.
+5. Redeploy the Worker after saving the binding and variables.
 
-1. Register the app and enable Login Kit and the required API products.
-2. Register the exact HTTPS redirect URI after the callback endpoint is implemented.
-3. Implement OAuth state/CSRF validation and server-side authorization-code exchange.
-4. Store access and refresh tokens securely per signed-in app user; never expose tokens to the browser.
-5. Implement token refresh, disconnect/revoke, and account ownership checks.
-6. Add Display API profile/video reads; add Content Posting only after explicit user consent and approval.
-7. Test with an approved developer app before enabling the UI.
+Do not commit credentials or paste secrets/tokens into chat. The KV namespace stores OAuth state and per-browser encrypted-by-access-control session records; its contents are accessed only by Worker server routes.
+
+## App endpoints
+
+- `GET /api/tiktok/oauth` — starts Login Kit authorization with a one-time state token.
+- `GET /api/tiktok/callback` — validates state, exchanges the authorization code server-side, fetches the basic profile, and stores tokens in KV.
+- `GET /api/tiktok/status` — returns connection status and non-sensitive profile details only.
+- `DELETE /api/tiktok/status` — revokes the token and clears the local session.
+- `POST /api/tiktok/upload` — accepts MP4, MOV, or WebM up to 50 MB and sends it to TikTok as an inbox draft.
+
+Access and refresh tokens remain in Cloudflare KV and are never returned to browser JavaScript. Access tokens are refreshed server-side and rotated refresh tokens replace the previous value.
+
+## Test checklist
+
+1. Confirm the Worker deployment includes the new routes and KV binding.
+2. Open Settings and choose Connect with TikTok.
+3. Approve `user.info.basic` and `video.upload`.
+4. Confirm the connected TikTok display name appears in Settings.
+5. Select a permitted test video and send it as a draft.
+6. Open TikTok Inbox, review the draft, and complete posting manually.
+
+A successful OAuth redirect or build does not prove that TikTok has approved the app or that posting is available in production. Test using TikTok's permitted Sandbox environment until the app is approved.
 
 ## Official references
 
 - Login Kit Web: https://developers.tiktok.com/docs/en/login-kit-web
-- Login Kit overview: https://developers.tiktok.com/docs/en/login-kit-overview
-- Display API getting started: https://developers.tiktok.com/docs/en/display-api-get-started
-- Scope reference: https://developers.tiktok.com/docs/en/tiktok-api-scopes
-- Content Posting API: https://developers.tiktok.com/docs/en/content-posting-api-get-started
+- User access tokens: https://developers.tiktok.com/docs/en/oauth-user-access-token-management
+- Content Posting API upload: https://developers.tiktok.com/docs/en/content-posting-api-reference-upload-video
+- Media transfer guide: https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide
