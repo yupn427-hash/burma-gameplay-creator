@@ -5,14 +5,22 @@ export const Route = createFileRoute("/api/tiktok/status")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const env = tiktokEnv(request);
+        const production = getTikTokCredentials(env, "production");
+        const sandbox = getTikTokCredentials(env, "sandbox");
+        const configuration = {
+          productionConfigured: Boolean(production.clientKey && production.clientSecret && production.redirectUri && env.TIKTOK_SESSIONS),
+          sandboxConfigured: Boolean(sandbox.clientKey && sandbox.clientSecret && sandbox.redirectUri && env.TIKTOK_SESSIONS),
+        };
         const session = await readSession(request);
-        if (!session) return Response.json({ connected: false }, { headers: { "Cache-Control": "no-store" } });
+        if (!session) return Response.json({ connected: false, configuration }, { headers: { "Cache-Control": "no-store" } });
         return Response.json({
           connected: true,
           displayName: session.token.display_name ?? null,
           avatarUrl: session.token.avatar_url ?? null,
           scopes: session.token.scope.split(",").filter(Boolean),
           mode: session.token.mode ?? "production",
+          configuration,
         }, { headers: { "Cache-Control": "no-store" } });
       },
       DELETE: async ({ request }) => {
