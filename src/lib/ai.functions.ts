@@ -79,3 +79,26 @@ Every user-facing string must contain a complete English version first and a com
     "growth",
     schemas.list
   )).items);
+
+
+export const aiTikTokConnected = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    displayName: s(100),
+    verified: z.boolean(),
+    followers: z.number().int().min(0).max(1000000000),
+    following: z.number().int().min(0).max(1000000000),
+    likes: z.number().int().min(0).max(100000000000),
+    videos: z.number().int().min(0).max(10000000),
+  }).parse(d))
+  .handler(async ({ data }) => askJson<{ overview: string; tips: string[] }>(
+    `TikTok account statistics returned directly by TikTok Display API after the account owner authorized access. Do not claim access to private analytics, per-video views, watch time, demographics, or historical trends because they are not supplied.
+Display name: ${data.displayName}
+Verified: ${data.verified}
+Followers: ${data.followers}
+Following: ${data.following}
+Lifetime likes: ${data.likes}
+Published video count: ${data.videos}
+Give a careful overview explaining what these public/account-authorized profile numbers do and do not reveal. Give exactly 5 practical creator recommendations grounded in these numbers, avoid judging account quality from follower count alone, do not calculate engagement rate without post views/likes per post, and never guarantee growth. Every string must be bilingual English then Burmese in the exact format "English: ...\\nမြန်မာဘာသာ: ...".`,
+    "tiktok_connected_analysis",
+    { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false }
+  ));
