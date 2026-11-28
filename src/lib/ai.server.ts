@@ -106,7 +106,7 @@ async function requestJson(
   schema: Record<string, unknown>,
 ): Promise<string> {
   const config = getProviderConfig();
-  const modelForLog = config.model || (config.provider === "gemini" ? "gemini-3.8-flash" : "provider-default");
+  const modelForLog = config.model || (config.provider === "gemini" ? "gemini-3.5-flash-lite" : "provider-default");
   const requestStartedAt = Date.now();
   // Log only non-sensitive request metadata; never log prompts, keys, or headers.
   console.info("AI provider request started", {
@@ -139,7 +139,7 @@ async function requestJson(
     if (!config.apiKey) {
       throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
     }
-    const model = config.model || "gemini-3.8-flash";
+    const model = config.model || "gemini-3.5-flash-lite";
     let response: Response;
     try {
       response = await fetch(
@@ -160,10 +160,9 @@ async function requestJson(
           generationConfig: {
             responseMimeType: "application/json",
             responseJsonSchema: schema,
-            // Gemini 3.8 Flash defaults to medium thinking. Low is sufficient
-            // for these structured creator tasks and helps reduce latency.
+            // Flash-Lite is optimized for latency-sensitive, lightweight tasks.
+            // Low thinking keeps structured creator responses fast.
             thinkingConfig: { thinkingLevel: "low" },
-            temperature: 0.7,
           },
           }),
         },
