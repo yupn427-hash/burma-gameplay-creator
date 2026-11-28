@@ -10,6 +10,7 @@ type SavedIdea = { id: string; game: string | null; idea: string; created_at?: s
 const sourceLabels: Record<string, string> = {
   captions: "Caption နှင့် Hashtag",
   growth: "TikTok တိုးတက်ရေး",
+  editing: "တည်းဖြတ်ရေး အကူ",
   "tiktok-analyzer": "TikTok အကောင့် သုံးသပ်ချက်",
 };
 
