@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { askEditing } from "@/lib/services";
-import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
+import { BilingualText, LanguageSwitch, localizeBilingual, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
   head: () => seo("တည်းဖြတ်ရေး အကူ", "ဂိမ်းဗီဒီယို တည်းဖြတ်ခြင်းဆိုင်ရာ မေးခွန်းများ မေးပါ"),
@@ -82,7 +82,7 @@ function Page() {
           {history.slice().reverse().map((item, index) => (
             <div key={history.length - index} className="panel space-y-2 text-sm">
               <p className="font-medium">မေးခွန်း: {item.question}</p>
-              <p className="whitespace-pre-wrap text-muted-foreground leading-7">{item.answer.replace(/English:\s*([\\s\\S]*?)\\s*မြန်မာဘာသာ:\s*([\\s\\S]*)/i, language === "my" ? "$2" : "$1")}</p>
+              <p className="whitespace-pre-wrap text-muted-foreground leading-7">{localizeBilingual(item.answer, language)}</p>
             </div>
           ))}
         </section>
