@@ -5,7 +5,19 @@ import { Trash2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
 
-type SavedIdea = { id: string; game: string; idea: string; created_at?: string };
+type SavedIdea = { id: string; game: string | null; idea: string; created_at?: string };
+
+const sourceLabels: Record<string, string> = {
+  captions: "Caption နှင့် Hashtag",
+  growth: "TikTok တိုးတက်ရေး",
+  "tiktok-analyzer": "TikTok အကောင့် သုံးသပ်ချက်",
+};
+
+function getDisplayTitle(game: string | null) {
+  if (!game?.startsWith("AI_RESULT|")) return game || "Content အိုင်ဒီယာ";
+  const [, source, ...title] = game.split("|");
+  return `${sourceLabels[source] ?? "AI ရလဒ်"} · ${title.join("|")}`;
+}
 
 export const Route = createFileRoute("/_authenticated/saved")({
   head: () => seo("သိမ်းထားသော မှတ်တမ်းများ", "သင့်အကောင့်တွင် သိမ်းထားသော Content အိုင်ဒီယာများကို ပြန်ကြည့်ပါ"),
@@ -38,7 +50,7 @@ function Page() {
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     if (!q) return items;
-    return items.filter((item) => item.game.toLocaleLowerCase().includes(q) || item.idea.toLocaleLowerCase().includes(q));
+    return items.filter((item) => (item.game ?? "").toLocaleLowerCase().includes(q) || item.idea.toLocaleLowerCase().includes(q));
   }, [items, query]);
 
   const remove = async (id: string) => {
@@ -55,7 +67,7 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="သိမ်းထားသော မှတ်တမ်းများ" desc="သင့်အကောင့်ထဲ သိမ်းထားသော Content အိုင်ဒီယာများကို ပြန်ကြည့်ပြီး မလိုတော့ပါက ဖျက်နိုင်ပါသည်။" />
+      <PageHeader title="သိမ်းထားသော မှတ်တမ်းများ" desc="သင့်အကောင့်ထဲ သိမ်းထားသော Content အိုင်ဒီယာ၊ Caption၊ Hashtag နှင့် TikTok သုံးသပ်ချက်များကို ပြန်ကြည့်ပြီး မလိုတော့ပါက ဖျက်နိုင်ပါသည်။" />
       <div className="panel flex flex-col gap-3 sm:flex-row">
         <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ဂိမ်းအမည် သို့မဟုတ် အိုင်ဒီယာဖြင့် ရှာရန်..." />
         <button className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> ပြန်ဖတ်ရန်</button>
@@ -67,7 +79,7 @@ function Page() {
             <article key={item.id} className="panel space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-primary">{item.game}</p>
+                  <p className="text-xs font-semibold text-primary">{getDisplayTitle(item.game)}</p>
                   {item.created_at && <p className="mt-1 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>}
                 </div>
                 <button className="btn btn-ghost p-2 text-muted-foreground hover:text-destructive" aria-label="မှတ်တမ်းဖျက်ရန်" title="ဖျက်ရန်" disabled={deleting === item.id} onClick={() => void remove(item.id)}><Trash2 className="h-4 w-4" /></button>
@@ -76,7 +88,7 @@ function Page() {
             </article>
           ))}
         </div>}
-      <p className="text-xs text-muted-foreground">လက်ရှိတွင် အကောင့် Database ထဲ အမှန်တကယ်သိမ်းထားသော Content အိုင်ဒီယာများကို ပြသထားပါသည်။ အခြား AI ရလဒ်အမျိုးအစားများအတွက် Database schema ချဲ့ထွင်ရန် လိုအပ်ပါသည်။</p>
+      <p className="text-xs text-muted-foreground">ဤစာမျက်နှာတွင် အကောင့် Database ထဲ သိမ်းထားသော AI ရလဒ်များကို ပြသထားပါသည်။ သင့်အကောင့်နှင့် သက်ဆိုင်သော မှတ်တမ်းများကိုသာ ဖတ်ရှု၊ ဖျက်နိုင်ပါသည်။</p>
     </div>
   );
 }
