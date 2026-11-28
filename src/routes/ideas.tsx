@@ -30,7 +30,7 @@ function Page() {
       <PageHeader title="Gaming Content အိုင်ဒီယာ" desc="ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။" />
       <div className="panel mb-5 flex flex-col gap-3 sm:flex-row">
         <input className="field" placeholder="ဥပမာ - Mobile Legends" value={game} onChange={(e) => setGame(e.target.value)} />
-        <LanguageSwitch value={language} onChange={setLanguage} />
+        <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />
         <RunButton status={t.status} label="အိုင်ဒီယာ ယူရန်" onClick={() => t.run(game, language)} />
       </div>
       <Result status={t.status} error={t.error} empty="အိုင်ဒီယာ မရှိသေးပါ။ ဂိမ်းအမည် ထည့်ပါ။">
