@@ -278,19 +278,38 @@ export async function analyzeVideoWithGemini<T>(
   const fileUri = uploaded.file?.uri;
   if (!fileName || !fileUri) throw new Error("Gemini မှ ဗီဒီယိုဖိုင်အချက်အလက် မရရှိပါ။");
 
+  // Gemini Files API may return PROCESSING immediately after upload. Poll the
+  // file resource until it becomes ACTIVE, FAILED, or the bounded wait expires.
   let state = uploaded.file?.state;
-  for (let attempt = 0; state === "PROCESSING" && attempt < 24; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 5000));
+  const maxProcessingChecks = 48; // up to 4 minutes, checking every 5 seconds
+  for (let attempt = 0; attempt < maxProcessingChecks && state !== "ACTIVE" && state !== "FAILED"; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 5000));
     const statusResponse = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/${fileName}`,
-      { headers: { "x-goog-api-key": config.apiKey } },
+      {
+        headers: { "x-goog-api-key": config.apiKey },
+        signal: AbortSignal.timeout(15000),
+      },
     );
-    if (!statusResponse.ok) throw new Error("Gemini video processing အခြေအနေကို စစ်၍မရပါ။");
-    const statusPayload = await statusResponse.json() as { state?: string; error?: { message?: string } };
+    if (!statusResponse.ok) {
+      const statusDetail = await statusResponse.text().catch(() => "");
+      throw new Error(`Gemini video processing status စစ်ဆေးမှု မအောင်မြင်ပါ (HTTP ${statusResponse.status})။ ${statusDetail.slice(0, 180)}`);
+    }
+    const statusPayload = await statusResponse.json() as {
+      state?: string;
+      error?: { message?: string };
+    };
     state = statusPayload.state;
-    if (state === "FAILED") throw new Error(statusPayload.error?.message || "Gemini က ဗီဒီယိုကို process မလုပ်နိုင်ပါ။");
+    if (state === "FAILED") {
+      throw new Error(statusPayload.error?.message || "Gemini က ဗီဒီယိုကို process မလုပ်နိုင်ပါ။");
+    }
+    if (state !== "ACTIVE" && state !== "PROCESSING") {
+      throw new Error(`Gemini video file state မသိရှိသော အခြေအနေ ဖြစ်နေပါသည်: ${state || "UNKNOWN"}`);
+    }
   }
-  if (state !== "ACTIVE") throw new Error("ဗီဒီယို process လုပ်ချိန် ကျော်လွန်သွားပါသည်။ ပိုတိုသော ဗီဒီယိုဖြင့် ထပ်ကြိုးစားပါ။");
+  if (state !== "ACTIVE") {
+    throw new Error("Gemini က ဗီဒီယိုကို ၄ မိနစ်အတွင်း ACTIVE မဖြစ်သေးပါ။ ခဏစောင့်ပြီး ထပ်ကြိုးစားပါ။");
+  }
 
   const result = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model || "gemini-3.8-flash")}:generateContent`,
