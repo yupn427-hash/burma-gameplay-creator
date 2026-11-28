@@ -29,10 +29,24 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     }
     return JSON.parse(text) as T;
   } catch (e) {
-    console.error("AI error", e);
-    if (e instanceof GatewayError && e.httpStatus === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
-    if (e instanceof GatewayError && e.httpStatus === 402) throw new Error("AI credit ကုန်နေပါသည်။");
-    throw new Error("AI မှ အဖြေ မရပါ။ ပြန်ကြိုးစားပါ။");
+    console.error("AI request failed", e);
+    const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
+    const status = e instanceof GatewayError
+      ? e.httpStatus
+      : (err?.httpStatus ?? err?.status ?? err?.statusCode);
+
+    if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။");
+    if (status === 402) throw new Error("AI credit မလုံလောက်ပါ။ AI Gateway billing/credits ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 401 || status === 403) throw new Error("AI Gateway ချိတ်ဆက်ခွင့် မရပါ။ Server ရှိ AI Gateway credential ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 404) throw new Error("AI model ကို မတွေ့ပါ။ Server ရှိ model အမည် သို့မဟုတ် Gateway မှ ရရှိနိုင်မှုကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 400) throw new Error("AI ထံပို့သော request ကို လက်မခံပါ။ Prompt သို့မဟုတ် output format ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 500 || status === 502 || status === 503 || status === 504) {
+      throw new Error("AI ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
+    }
+    if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
+    throw new Error(status
+      ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ Error ကို စစ်ဆေးရန် လိုအပ်ပါသည်။`
+      : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
   }
 }
 
