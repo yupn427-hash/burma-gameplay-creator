@@ -70,11 +70,11 @@ function Page() {
     <div className="space-y-5">
       <PageHeader title="သိမ်းထားသော မှတ်တမ်းများ" desc="သင့်အကောင့်ထဲ သိမ်းထားသော Content အိုင်ဒီယာ၊ Caption၊ Hashtag နှင့် TikTok သုံးသပ်ချက်များကို ပြန်ကြည့်ပြီး မလိုတော့ပါက ဖျက်နိုင်ပါသည်။" />
       <div className="panel flex flex-col gap-3 sm:flex-row">
-        <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ဂိမ်းအမည် သို့မဟုတ် အိုင်ဒီယာဖြင့် ရှာရန်..." />
+        <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="အမျိုးအစား၊ ခေါင်းစဉ် သို့မဟုတ် အကြောင်းအရာဖြင့် ရှာရန်..." />
         <button className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> ပြန်ဖတ်ရန်</button>
       </div>
       {loading ? <div className="panel py-10 text-center text-sm text-muted-foreground">မှတ်တမ်းများ ဖတ်နေသည်...</div>
-        : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။" : "သိမ်းထားသော အိုင်ဒီယာ မရှိသေးပါ။ Content အိုင်ဒီယာ စာမျက်နှာမှ သိမ်းနိုင်ပါသည်။"}</div>
+        : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။" : "သိမ်းထားသော ရလဒ် မရှိသေးပါ။ AI ရလဒ်တစ်ခုချင်းစီအောက်ရှိ သိမ်းရန် ခလုတ်ကို အသုံးပြုပါ။"}</div>
         : <div className="grid gap-3 md:grid-cols-2">
           {filtered.map((item) => (
             <article key={item.id} className="panel space-y-3">
