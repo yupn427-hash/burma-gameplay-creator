@@ -4,8 +4,8 @@ import { cookie, randomToken, tiktokEnv } from "@/lib/tiktok.server";
 export const Route = createFileRoute("/api/tiktok/oauth")({
   server: {
     handlers: {
-      GET: async () => {
-        const { TIKTOK_CLIENT_KEY, TIKTOK_REDIRECT_URI, TIKTOK_SESSIONS } = tiktokEnv();
+      GET: async ({ request }) => {
+        const { TIKTOK_CLIENT_KEY, TIKTOK_REDIRECT_URI, TIKTOK_SESSIONS } = tiktokEnv(request);
         if (!TIKTOK_CLIENT_KEY || !TIKTOK_REDIRECT_URI || !TIKTOK_SESSIONS) {
           return new Response("TikTok credentials သို့မဟုတ် KV binding မပြည့်စုံပါ။", { status: 503 });
         }
