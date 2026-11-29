@@ -22,6 +22,17 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates[0]).toEqual({ provider: "anthropic", model: "claude-creative" });
   });
 
+  it("routes to Cloudflare Workers AI when its binding is available without an API key", () => {
+    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      AI_PROVIDER: "cloudflare",
+      AI: {},
+    });
+    expect(route.candidates[0]).toEqual({
+      provider: "cloudflare",
+      model: "@cf/meta/llama-3.1-8b-instruct",
+    });
+  });
+
   it("uses Gemini as the backwards-compatible default", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-base",
