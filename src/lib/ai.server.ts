@@ -253,7 +253,7 @@ async function enforceAiRequestLimits(): Promise<void> {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) return;
 
-  const base = env.SUPABASE_URL.replace(/\\/$/, "");
+  const base = env.SUPABASE_URL.replace(/\/$/, "");
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const authResponse = await fetch(`${base}/auth/v1/user`, {
     headers: { apikey: serviceKey, Authorization: authorization },
@@ -305,7 +305,7 @@ async function enforceAiRequestLimits(): Promise<void> {
     if (!response.ok) {
       throw new Error("AI အသုံးပြုမှု Limit ကို စစ်ဆေးမရပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။");
     }
-    const total = response.headers.get("content-range")?.match(/\\/(\\d+)$/)?.[1];
+    const total = response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1];
     if (total === undefined) {
       throw new Error("AI အသုံးပြုမှု မှတ်တမ်းကို ဖတ်မရပါ။");
     }
