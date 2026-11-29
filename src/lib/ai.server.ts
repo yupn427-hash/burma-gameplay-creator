@@ -181,7 +181,7 @@ async function requestJson(
   }
   const model = config.model || "gemini-3.5-flash-lite";
   let response: Response;
-    try {
+  try {
     response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
@@ -193,7 +193,7 @@ async function requestJson(
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: `${SYSTEM}\\n\\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\\n${JSON.stringify(schema)}`,
+              text: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
             }],
           },
           contents: [{ role: "user", parts: [{ text: input }] }],
@@ -207,7 +207,7 @@ async function requestJson(
         }),
       },
     );
-    } catch (error) {
+  } catch (error) {
     console.error("AI provider fetch failed", {
       provider: "gemini",
       model,
@@ -225,18 +225,18 @@ async function requestJson(
     elapsedMs: Date.now() - requestStartedAt,
   });
 
-    if (!response.ok) {
+  if (!response.ok) {
     const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
     error.httpStatus = response.status;
     throw error;
   }
 
-    const payload = await response.json() as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
+  const payload = await response.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
   const output = payload.candidates?.[0]?.content?.parts
-      ?.map((part) => part.text || "")
-      .join("");
+    ?.map((part) => part.text || "")
+    .join("");
   if (!output?.trim()) {
     throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
   }
@@ -277,7 +277,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       ? "Rewrite every user-facing string in natural Burmese only. Remove English translations, bilingual labels, and full English sentences. Keep only proper names, game/app names, standard skill names, unavoidable technical terms, and hashtags where necessary; explain essential technical terms in Burmese."
       : "Rewrite every user-facing string in clear English only. Remove Burmese translations, Burmese labels, and Burmese-script explanations.";
     const repairedText = await request(
-      `The previous JSON response mixed languages and violated the selected language. ${languageRepair} Preserve all facts, steps, examples, cautions, item counts, and the exact JSON schema. Do not add or remove keys. Original task: ${prompt}\\nResponse to repair: ${firstText}`
+      `The previous JSON response mixed languages and violated the selected language. ${languageRepair} Preserve all facts, steps, examples, cautions, item counts, and the exact JSON schema. Do not add or remove keys. Original task: ${prompt}\nResponse to repair: ${firstText}`
     );
     parsed = JSON.parse(repairedText) as T;
     if (hasWrongLanguageFormat(parsed)) {
