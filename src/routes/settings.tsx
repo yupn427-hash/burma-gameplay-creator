@@ -5,6 +5,7 @@ import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Database, Sh
 import { integrations } from "@/lib/services";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
+import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
 
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
 type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; theme: "dark" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };
@@ -54,6 +55,7 @@ function Page() {
     const initialPreferences = readPreferences();
     setPrefs(initialPreferences);
     applyAppearance(initialPreferences);
+    void applySavedGlobalBackground();
     const load = async () => {
       const { data } = await supabase.auth.getUser();
       const user = data.user;
@@ -198,12 +200,16 @@ function Page() {
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Appearance" : "အသွင်အပြင်"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">{en ? "Theme" : "Theme"}<select className="field mt-1" value={prefs.theme} onChange={e=>updatePref("theme",e.target.value as Preferences["theme"])}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
-          <label className="text-sm">{en ? "Accent Color" : "Accent Color"}<select className="field mt-1" value={prefs.accent} onChange={e=>updatePref("accent",e.target.value as Preferences["accent"])}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
-          <label className="text-sm">{en ? "Layout Density" : "Layout Density"}<select className="field mt-1" value={prefs.density} onChange={e=>updatePref("density",e.target.value as Preferences["density"])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">{en ? "Enable animations" : "Animation ဖွင့်ရန်"}<input type="checkbox" checked={prefs.motion} onChange={e=>updatePref("motion",e.target.checked)}/></label>
+          <label className="text-sm">{en ? "Theme" : "Theme"}<select className="field mt-1" value={prefs.theme} onChange={e=>setPrefs(p=>({...p,theme:e.target.value as Preferences["theme"]}))}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
+          <label className="text-sm">{en ? "Accent Color" : "Accent Color"}<select className="field mt-1" value={prefs.accent} onChange={e=>setPrefs(p=>({...p,accent:e.target.value as Preferences["accent"]}))}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
+          <label className="text-sm">{en ? "Layout Density" : "Layout Density"}<select className="field mt-1" value={prefs.density} onChange={e=>setPrefs(p=>({...p,density:e.target.value as Preferences["density"]}))}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">{en ? "Enable animations" : "Animation ဖွင့်ရန်"}<input type="checkbox" checked={prefs.motion} onChange={e=>setPrefs(p=>({...p,motion:e.target.checked}))}/></label>
         </div>
-        <button className="btn btn-ghost" onClick={()=>savePreferences(defaults)}><RotateCcw className="h-4 w-4"/> {en ? "Reset to defaults" : "ပုံသေပြန်ထားရန်"}</button>
+        <GlobalBackgroundSettings language={prefs.language} />
+        <div className="flex flex-wrap gap-2">
+          <button className="btn btn-primary" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/> {en ? "Save Appearance" : "အသွင်အပြင် သိမ်းရန်"}</button>
+          <button className="btn btn-ghost" onClick={()=>setPrefs(p=>({...p,...defaults}))}><RotateCcw className="h-4 w-4"/> {en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
+        </div>
       </section>
 
             <section className="panel space-y-3">
