@@ -20,7 +20,7 @@ type HelpItem = {
   answerEn: string;
   steps: string[];
   stepsEn: string[];
-  route?: "/ideas" | "/encyclopedia" | "/editing" | "/growth" | "/tiktok-analyzer" | "/planner" | "/settings";
+  route?: "/ideas" | "/encyclopedia" | "/editing" | "/tiktok-analyzer" | "/planner" | "/settings";
   routeLabel?: string;
   routeLabelEn?: string;
 };
