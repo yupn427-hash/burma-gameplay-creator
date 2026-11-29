@@ -7,7 +7,9 @@ type PromptEnv = {
 
 type GeminiResult = { text: string; usage?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number; thoughtsTokenCount?: number } };
 
-const MAX_TASKS_PER_RUN = 1;
+// Process up to six distinct, recently active feature tasks on each daily Cron run.
+// Each task remains independently gated by feedback volume and reviewer diversity.
+const MAX_TASKS_PER_RUN = 6;
 const IMPROVEMENT_WINDOW_DAYS = 14;
 const MAX_OVERLAY_CHARS = 2400;
 const MIN_FEEDBACK_ROWS = 5;
