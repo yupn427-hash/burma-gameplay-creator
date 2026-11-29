@@ -115,6 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell flex min-h-screen w-full">
+      <a href="#main-content" className="skip-link">{language === "en" ? "Skip to main content" : "အဓိကအကြောင်းအရာသို့ ကျော်ရန်"}</a>
       <aside className="app-sidebar sticky top-0 hidden h-screen w-[286px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
         {brand}
         <div className="mx-5 h-px bg-gradient-to-r from-primary/30 via-sidebar-border to-transparent" />
@@ -123,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <button type="button" aria-label={language === "en" ? "Close navigation menu" : "Navigation မီနူးပိတ်ရန်"} className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <button type="button" aria-label={language === "en" ? "Close navigation menu" : "Navigation မီနူးပိတ်ရန်"} className="absolute inset-0 cursor-default border-0 bg-black/75 p-0 backdrop-blur-sm" onClick={() => setOpen(false)} />
           <aside id="mobile-navigation-drawer" aria-label={language === "en" ? "Navigation menu" : "Navigation မီနူး"} className="app-sidebar absolute inset-y-0 left-0 h-[100dvh] max-h-[100dvh] w-[min(86vw,320px)] touch-pan-y overflow-y-auto overscroll-contain border-r border-sidebar-border">
             <div className="flex items-center justify-between pr-3">{brand}
               <button aria-label={language === "en" ? "Close" : "ပိတ်ရန်"} className="btn btn-ghost p-2" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
@@ -147,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
           </div>
         </header>
-        <main className="app-main mx-auto w-full flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
+        <main id="main-content" tabIndex={-1} className="app-main mx-auto w-full flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
           {children}
         </main>
       </div>
