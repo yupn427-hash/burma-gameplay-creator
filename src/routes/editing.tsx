@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { LanguageSwitch, localizeBilingual, ReadableAnswer, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/editing")({
@@ -16,7 +17,7 @@ const quick = ["Hook ကောင်းကောင်း ဘယ်လိုလ�
 function Page() {
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
