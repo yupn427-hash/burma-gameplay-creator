@@ -1,86 +1,144 @@
 import { useEffect, useState } from "react";
-import { ImagePlus, RotateCcw, Sparkles } from "lucide-react";
-import { getCreatorPreferences, CREATOR_PREFERENCES_KEY } from "@/lib/creator-preferences";
+import { ImagePlus, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { CREATOR_PREFERENCES_KEY } from "@/lib/creator-preferences";
 
-type BackgroundPrefs = {
-  backgroundPreset?: string;
-  backgroundImage?: string;
-  backgroundDim?: number;
-};
+type BackgroundPrefs = { backgroundPreset: string; backgroundDim: number; hasBackgroundImage: boolean };
+type StoredImage = { blob: Blob; name: string };
+const DB_NAME = "bgc-appearance-assets";
+const STORE = "backgrounds";
+const DB_VERSION = 1;
 const presets = [
-  { id: "aurora", label: "Aurora", image: "radial-gradient(ellipse at 15% 10%, rgba(22,120,130,.42), transparent 42%), radial-gradient(ellipse at 85% 15%, rgba(92,55,160,.34), transparent 45%), linear-gradient(145deg,#071321,#101b31 55%,#101b27)" },
-  { id: "violet", label: "Cyber Violet", image: "radial-gradient(ellipse at 80% 10%, rgba(130,70,220,.42), transparent 45%), radial-gradient(ellipse at 10% 90%, rgba(20,90,150,.3), transparent 45%), linear-gradient(145deg,#100b20,#17152e 55%,#081522)" },
-  { id: "ember", label: "Ember", image: "radial-gradient(ellipse at 80% 0%, rgba(200,90,35,.3), transparent 45%), radial-gradient(ellipse at 0% 90%, rgba(120,45,65,.3), transparent 45%), linear-gradient(145deg,#171018,#241820 55%,#101723)" },
-  { id: "minimal", label: "Midnight", image: "linear-gradient(145deg,#080d16,#111827 55%,#0b1420)" },
+  { id: "arena", label: "Neon Arena", css: "radial-gradient(ellipse 55% 45% at 12% 12%,rgba(0,230,190,.25),transparent 72%),radial-gradient(ellipse 55% 55% at 90% 8%,rgba(90,65,255,.32),transparent 70%),radial-gradient(ellipse 45% 50% at 72% 92%,rgba(0,125,220,.22),transparent 70%),linear-gradient(135deg,#050b18 0%,#10172b 48%,#071522 100%)" },
+  { id: "nebula", label: "Deep Nebula", css: "radial-gradient(ellipse at 20% 20%,rgba(132,50,220,.42),transparent 42%),radial-gradient(ellipse at 80% 35%,rgba(20,105,190,.34),transparent 46%),radial-gradient(ellipse at 50% 100%,rgba(210,60,145,.16),transparent 48%),linear-gradient(135deg,#090817,#11152b 55%,#090f20)" },
+  { id: "matrix", label: "Cyber Matrix", css: "repeating-linear-gradient(115deg,rgba(30,220,150,.045) 0 1px,transparent 1px 44px),radial-gradient(ellipse at 75% 15%,rgba(0,190,130,.28),transparent 48%),radial-gradient(ellipse at 15% 85%,rgba(0,110,160,.25),transparent 48%),linear-gradient(140deg,#04130f,#071d20 55%,#07121d)" },
+  { id: "ember", label: "Crimson Rift", css: "radial-gradient(ellipse at 82% 12%,rgba(245,85,65,.35),transparent 46%),radial-gradient(ellipse at 10% 80%,rgba(145,35,85,.34),transparent 50%),radial-gradient(ellipse at 50% 50%,rgba(110,45,135,.13),transparent 65%),linear-gradient(135deg,#160b18,#24121f 54%,#0d1424)" },
+  { id: "ice", label: "Arctic Pulse", css: "radial-gradient(ellipse at 15% 10%,rgba(40,190,255,.32),transparent 46%),radial-gradient(ellipse at 88% 80%,rgba(75,90,230,.3),transparent 48%),repeating-linear-gradient(35deg,rgba(180,230,255,.025) 0 1px,transparent 1px 38px),linear-gradient(135deg,#061321,#10243a 55%,#0a1428)" },
+  { id: "stealth", label: "Stealth Black", css: "radial-gradient(ellipse at 50% -10%,rgba(150,170,190,.18),transparent 50%),radial-gradient(ellipse at 100% 100%,rgba(65,90,120,.2),transparent 48%),linear-gradient(145deg,#080b11,#151a23 55%,#080d15)" },
 ];
-const KEY = CREATOR_PREFERENCES_KEY;
-function readBg(): BackgroundPrefs {
-  try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as BackgroundPrefs; } catch { return {}; }
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
 }
-function applyBg(p: BackgroundPrefs) {
-  const root = document.documentElement;
-  const preset = presets.find((item) => item.id === p.backgroundPreset) ?? presets[0];
-  const image = p.backgroundImage ? `url("${p.backgroundImage}")` : preset.image;
-  const dim = Math.max(0, Math.min(0.8, p.backgroundDim ?? 0.38));
-  document.body.style.backgroundImage = `linear-gradient(rgba(5,10,20,${dim}), rgba(5,10,20,${dim})), ${image}`;
+async function storeImage(file: Blob | null) {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    if (file) store.put({ blob: file, name: file instanceof File ? file.name : "background" } satisfies StoredImage, "custom");
+    else store.delete("custom");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+async function readImage(): Promise<Blob | null> {
+  const db = await openDb();
+  const result = await new Promise<StoredImage | undefined>((resolve, reject) => {
+    const request = db.transaction(STORE, "readonly").objectStore(STORE).get("custom");
+    request.onsuccess = () => resolve(request.result as StoredImage | undefined);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  return result?.blob ?? null;
+}
+export async function applySavedGlobalBackground() {
+  const prefs = (() => { try { return JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}") as Partial<BackgroundPrefs>; } catch { return {}; } })();
+  const preset = presets.find((item) => item.id === prefs.backgroundPreset) ?? presets[0];
+  const dim = Math.max(0, Math.min(0.8, prefs.backgroundDim ?? 0.3));
+  let imageUrl = "";
+  if (prefs.hasBackgroundImage) {
+    try { const blob = await readImage(); if (blob) imageUrl = URL.createObjectURL(blob); } catch { /* Fall back to preset if storage is unavailable. */ }
+  }
+  const background = imageUrl ? `url("${imageUrl}") center / cover no-repeat fixed` : preset.css;
+  document.body.style.backgroundImage = `linear-gradient(rgba(4,8,18,${dim}),rgba(4,8,18,${dim})), ${background}`;
   document.body.style.backgroundAttachment = "fixed";
-  document.body.style.backgroundSize = "cover";
+  document.body.style.backgroundSize = imageUrl ? "cover" : "cover";
   document.body.style.backgroundPosition = "center";
-  root.dataset.customBackground = p.backgroundImage ? "image" : preset.id;
 }
-export function GlobalBackgroundSettings() {
-  const [prefs, setPrefs] = useState<BackgroundPrefs>({ backgroundPreset: "aurora", backgroundImage: "", backgroundDim: 0.38 });
-  const [language, setLanguage] = useState<"my" | "en">("my");
-  useEffect(() => {
-    const full = getCreatorPreferences();
-    const stored = readBg();
-    setLanguage(full.language);
-    setPrefs({ backgroundPreset: stored.backgroundPreset ?? "aurora", backgroundImage: stored.backgroundImage ?? "", backgroundDim: stored.backgroundDim ?? 0.38 });
-    applyBg(stored);
-    const sync = () => { const storedNow = readBg(); setLanguage(getCreatorPreferences().language); setPrefs({ backgroundPreset: storedNow.backgroundPreset ?? "aurora", backgroundImage: storedNow.backgroundImage ?? "", backgroundDim: storedNow.backgroundDim ?? 0.38 }); applyBg(storedNow); };
-    window.addEventListener("bgc:preferences-updated", sync);
-    return () => window.removeEventListener("bgc:preferences-updated", sync);
-  }, []);
+function readPrefs(): BackgroundPrefs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}");
+    return { backgroundPreset: raw.backgroundPreset ?? "arena", backgroundDim: raw.backgroundDim ?? 0.3, hasBackgroundImage: Boolean(raw.hasBackgroundImage) };
+  } catch { return { backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false }; }
+}
+export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" | "en" }) {
+  const [draft, setDraft] = useState<BackgroundPrefs>({ backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false });
+  const [file, setFile] = useState<File | null>(null);
+  const [removeImage, setRemoveImage] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [fileName, setFileName] = useState("");
   const en = language === "en";
-  const save = (next: BackgroundPrefs) => {
-    const current = getCreatorPreferences();
-    const merged = { ...current, ...readBg(), ...next };
-    localStorage.setItem(KEY, JSON.stringify(merged));
-    setPrefs({ backgroundPreset: merged.backgroundPreset ?? "aurora", backgroundImage: merged.backgroundImage ?? "", backgroundDim: merged.backgroundDim ?? 0.38 });
-    applyBg(merged);
-    window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: merged }));
+  useEffect(() => {
+    setDraft(readPrefs());
+    void readImage().then((blob) => { if (blob) setFileName("Custom background image"); }).catch(() => undefined);
+  }, []);
+  const chooseFile = (next?: File) => {
+    if (!next) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(next.type)) {
+      toast.error(en ? "Choose a JPG, PNG, WEBP, or AVIF image." : "JPG, PNG, WEBP သို့မဟုတ် AVIF ပုံကို ရွေးပါ။");
+      return;
+    }
+    if (next.size > 15 * 1024 * 1024) {
+      toast.error(en ? "Image must be 15 MB or smaller." : "ပုံဖိုင်သည် 15 MB ထက် မကြီးရပါ။");
+      return;
+    }
+    setFile(next); setFileName(next.name); setRemoveImage(false);
+    setDraft((current) => ({ ...current, hasBackgroundImage: true }));
   };
-  const upload = (file?: File) => {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type)) { window.alert(en ? "Choose a JPG, PNG, WEBP, or AVIF image." : "JPG, PNG, WEBP သို့မဟုတ် AVIF ပုံကို ရွေးပါ။"); return; }
-    if (file.size > 1_200_000) { window.alert(en ? "Please use an image smaller than 1.2 MB." : "1.2 MB အောက်ရှိသော ပုံကို အသုံးပြုပါ။"); return; }
-    const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === "string") save({ backgroundImage: reader.result }); };
-    reader.readAsDataURL(file);
+  const save = async () => {
+    setSaving(true);
+    try {
+      if (file) await storeImage(file);
+      else if (removeImage) await storeImage(null);
+      const current = JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}");
+      const next = { ...current, ...draft, hasBackgroundImage: file ? true : removeImage ? false : draft.hasBackgroundImage };
+      localStorage.setItem(CREATOR_PREFERENCES_KEY, JSON.stringify(next));
+      setDraft({ backgroundPreset: next.backgroundPreset, backgroundDim: next.backgroundDim, hasBackgroundImage: next.hasBackgroundImage });
+      setFile(null); setRemoveImage(false);
+      await applySavedGlobalBackground();
+      window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
+      toast.success(en ? "Appearance saved." : "အသွင်အပြင်ကို သိမ်းဆည်းပြီးပါပြီ။");
+    } catch {
+      toast.error(en ? "Could not save. Check browser storage space and try again." : "သိမ်းဆည်း၍ မရပါ။ Browser Storage နေရာလွတ်ကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။");
+    } finally { setSaving(false); }
   };
-  const reset = () => save({ backgroundPreset: "aurora", backgroundImage: "", backgroundDim: 0.38 });
+  const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false }); setFile(null); setRemoveImage(true); setFileName(""); };
   return (
-    <section className="panel space-y-4">
-      <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Website Background" : "Website နောက်ခံပုံ"}</h2></div>
-      <p className="text-sm text-muted-foreground">{en ? "Choose a background for every page. Your choice is saved in this browser." : "Website စာမျက်နှာအားလုံးအတွက် နောက်ခံကို ရွေးချယ်ပါ။ ဤ Browser ထဲတွင် အလိုအလျောက် သိမ်းဆည်းပါမည်။"}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div className="space-y-4 border-t border-border pt-4">
+      <div>
+        <h3 className="font-semibold">{en ? "Website background" : "Website နောက်ခံပုံ"}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{en ? "Applies across every page. Changes take effect after Save Changes." : "Website စာမျက်နှာအားလုံးတွင် သက်ရောက်ပါမည်။ Save Changes နှိပ်ပြီးမှ ပြောင်းလဲပါမည်။"}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {presets.map((item) => (
-          <button key={item.id} type="button" onClick={() => save({ backgroundPreset: item.id, backgroundImage: "" })} className={`overflow-hidden rounded-xl border-2 text-left transition ${!prefs.backgroundImage && prefs.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
-            <span className="block h-16 w-full" style={{ backgroundImage: item.image }} />
+          <button key={item.id} type="button" onClick={() => { setDraft((p) => ({ ...p, backgroundPreset: item.id, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }} className={`overflow-hidden rounded-xl border-2 text-left transition ${!draft.hasBackgroundImage && draft.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
+            <span className="block h-20" style={{ backgroundImage: item.css }} />
             <span className="block px-2 py-2 text-xs font-semibold">{item.label}</span>
           </button>
         ))}
       </div>
-      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-3 text-sm font-semibold hover:bg-primary/10">
-        <ImagePlus className="h-4 w-4 text-primary" />{en ? "Upload custom image (JPG, PNG, WEBP · max 1.2 MB)" : "ကိုယ်ပိုင်ပုံ Upload လုပ်ရန် (JPG, PNG, WEBP · 1.2 MB အထိ)"}
-        <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => upload(e.target.files?.[0])} />
-      </label>
-      {prefs.backgroundImage && <p className="text-xs text-success">{en ? "Custom image is active." : "ကိုယ်ပိုင်နောက်ခံပုံကို အသုံးပြုနေပါသည်။"}</p>}
+      <div className="space-y-2">
+        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-4 text-sm font-semibold hover:bg-primary/10">
+          <ImagePlus className="h-4 w-4 text-primary" />{en ? "Choose custom image · up to 15 MB" : "ကိုယ်ပိုင်ပုံ ရွေးရန် · 15 MB အထိ"}
+          <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => chooseFile(e.target.files?.[0])} />
+        </label>
+        {fileName && <p className="text-xs text-muted-foreground">{en ? "Selected:" : "ရွေးထားသောဖိုင်:"} {fileName}</p>}
+        <p className="text-xs text-muted-foreground">{en ? "Supported: JPG, PNG, WEBP, AVIF. Stored in this browser using IndexedDB." : "JPG, PNG, WEBP, AVIF ဖိုင်များကို လက်ခံပြီး ဤ Browser ၏ IndexedDB ထဲတွင် သိမ်းဆည်းပါမည်။"}</p>
+      </div>
       <label className="block space-y-2 text-sm">
-        <span className="flex justify-between"><span>{en ? "Dark overlay" : "အမှောင် Overlay"}</span><span className="text-muted-foreground">{Math.round((prefs.backgroundDim ?? 0.38) * 100)}%</span></span>
-        <input className="w-full accent-[var(--primary)]" type="range" min="0" max="80" step="5" value={Math.round((prefs.backgroundDim ?? 0.38) * 100)} onChange={(e) => save({ backgroundDim: Number(e.target.value) / 100 })} />
+        <span className="flex justify-between"><span>{en ? "Dark overlay" : "အမှောင် Overlay"}</span><span className="text-muted-foreground">{Math.round(draft.backgroundDim * 100)}%</span></span>
+        <input className="w-full accent-[var(--primary)]" type="range" min="0" max="80" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
       </label>
-      <button type="button" className="btn btn-ghost" onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset background" : "နောက်ခံပုံ မူလအတိုင်းပြန်ထားရန်"}</button>
-    </section>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? <span className="animate-spin">◌</span> : <Save className="h-4 w-4" />}{en ? "Save Changes" : "ပြင်ဆင်မှုများ သိမ်းရန်"}</button>
+        <button type="button" className="btn btn-ghost" disabled={saving} onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
+        {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
+      </div>
+    </div>
   );
 }
