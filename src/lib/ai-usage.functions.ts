@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { env as cloudflareEnv } from "cloudflare:workers";
 import { z } from "zod";
 
 type UsageEnv = {
@@ -15,14 +14,14 @@ type UsageEnv = {
 function env(): UsageEnv {
   const local = typeof process !== "undefined" ? process.env : {};
   return {
-    SUPABASE_URL: cloudflareEnv.SUPABASE_URL ?? local.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: cloudflareEnv.SUPABASE_SERVICE_ROLE_KEY ?? local.SUPABASE_SERVICE_ROLE_KEY,
-    SUPABASE_PUBLISHABLE_KEY: cloudflareEnv.SUPABASE_PUBLISHABLE_KEY ?? local.SUPABASE_PUBLISHABLE_KEY,
-    AI_USAGE_ADMIN_EMAILS: cloudflareEnv.AI_USAGE_ADMIN_EMAILS ?? local.AI_USAGE_ADMIN_EMAILS,
-    AI_DAILY_REQUEST_LIMIT: cloudflareEnv.AI_DAILY_REQUEST_LIMIT ?? local.AI_DAILY_REQUEST_LIMIT,
-    AI_MONTHLY_REQUEST_LIMIT: cloudflareEnv.AI_MONTHLY_REQUEST_LIMIT ?? local.AI_MONTHLY_REQUEST_LIMIT,
-    GEMINI_INPUT_USD_PER_MILLION: cloudflareEnv.GEMINI_INPUT_USD_PER_MILLION ?? local.GEMINI_INPUT_USD_PER_MILLION,
-    GEMINI_OUTPUT_USD_PER_MILLION: cloudflareEnv.GEMINI_OUTPUT_USD_PER_MILLION ?? local.GEMINI_OUTPUT_USD_PER_MILLION,
+    SUPABASE_URL: local.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: local.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: local.SUPABASE_PUBLISHABLE_KEY,
+    AI_USAGE_ADMIN_EMAILS: local.AI_USAGE_ADMIN_EMAILS,
+    AI_DAILY_REQUEST_LIMIT: local.AI_DAILY_REQUEST_LIMIT,
+    AI_MONTHLY_REQUEST_LIMIT: local.AI_MONTHLY_REQUEST_LIMIT,
+    GEMINI_INPUT_USD_PER_MILLION: local.GEMINI_INPUT_USD_PER_MILLION,
+    GEMINI_OUTPUT_USD_PER_MILLION: local.GEMINI_OUTPUT_USD_PER_MILLION,
   };
 }
 type Event = { user_id: string | null; user_email: string | null; model: string; task: string; status: string; prompt_tokens: number; output_tokens: number; total_tokens: number; thinking_tokens: number; duration_ms: number; created_at: string };
