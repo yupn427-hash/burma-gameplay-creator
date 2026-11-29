@@ -50,7 +50,7 @@ function Page() {
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
           <RunButton status={task.status} label="ရှာဖွေမယ်" onClick={run} />
         </div>
-        <p className="text-xs leading-6 text-muted-foreground">အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို Web Search ရလဒ်များဖြင့် စစ်ဆေးပြီး မသေချာသောအချက်များကို ခန့်မှန်းမဖော်ပြပါ။</p>
+        <p className="text-xs leading-6 text-muted-foreground">အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။</p>
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
