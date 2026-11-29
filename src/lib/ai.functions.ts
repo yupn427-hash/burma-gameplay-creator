@@ -9,11 +9,11 @@ const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).
 export const aiHomeGameSpotlight = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => askJson<{ items: { game: string; genre: string; hero: string; description: string }[] }>(
-    `Select exactly 8 playable MOBA heroes for the gaming creator homepage, with exactly 2 heroes from EACH of these four games:
-- Mobile Legends: Bang Bang: Nana, Floryn
-- Dota 2: Crystal Maiden, Puck
-- Honor of Kings: Angela, Daji
-- League of Legends: Seraphine, Sona
+    `Select exactly 16 playable MOBA heroes for the gaming creator homepage, with exactly 4 heroes from EACH of these four games:
+- Mobile Legends: Bang Bang: Nana, Floryn, Layla, Miya
+- Dota 2: Crystal Maiden, Puck, Lina, Juggernaut
+- Honor of Kings: Angela, Daji, Luban No.7, Marco Polo
+- League of Legends: Seraphine, Sona, Ahri, Lux
 Do not include any other game or genre. Do not substitute heroes or move a hero between games.
 Response language: ${data.language === "my" ? "Burmese only" : "English only"}.
 Each item must include:
@@ -21,10 +21,10 @@ Each item must include:
 - genre: MOBA.
 - hero: exact hero name as listed above.
 - description: one concise, accurate sentence introducing that hero in that game's own universe. Do not invent abilities, stats, patch details or current meta.
-Return exactly 8 items and no extra keys. Every explanatory sentence must use the selected language; keep official names unchanged.`,
+Return exactly 16 items and no extra keys. Every explanatory sentence must use the selected language; keep official names unchanged.`,
     "home-game-spotlight",
     schemas.homeGameSpotlight,
-    { language: data.language, cacheKey: `home-spotlight:v2:${data.language}`, cacheTtlSeconds: 86400 }
+    { language: data.language, cacheKey: `home-spotlight:v3:${data.language}`, cacheTtlSeconds: 86400 }
   ));
 
 export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
