@@ -384,3 +384,37 @@ select.field { color-scheme: dark; }
   line-height: 1.1;
 }
 .settings-action-btn svg { width: .9rem; height: .9rem; }
+
+
+/* Consistent compact actions across the Settings workspace */
+button.btn.settings-action-btn {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.15rem !important;
+  padding: .38rem .72rem !important;
+  gap: .42rem;
+  border-radius: .65rem;
+  font-size: .82rem !important;
+  line-height: 1.35 !important;
+  font-weight: 650;
+  white-space: normal;
+  box-shadow: none;
+}
+button.btn.settings-action-btn svg {
+  width: .95rem !important;
+  height: .95rem !important;
+  flex: 0 0 auto;
+}
+button.btn.settings-action-btn.btn-primary {
+  box-shadow: 0 3px 12px color-mix(in oklab, var(--primary) 13%, transparent);
+}
+.settings-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem;
+}
+@media (max-width: 420px) {
+  button.btn.settings-action-btn { padding: .38rem .62rem !important; font-size: .8rem !important; }
+}
