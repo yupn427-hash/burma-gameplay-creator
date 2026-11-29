@@ -81,6 +81,110 @@ Use the selected language only throughout every title, hook, instruction, fact-c
     { language: data.language }
   )).items);
 
+/** Creates an end-to-end, platform-aware short-form gaming content package. */
+export const aiContentPackage = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    game: s(100),
+    topic: s(240),
+    audience: s(160),
+    platform: z.enum(["both", "tiktok", "facebook"]).default("both"),
+    duration: z.enum(["15", "30", "60", "90"]).default("30"),
+    tone: z.enum(["funny", "competitive", "professional", "friendly"]).default("competitive"),
+    language: z.enum(["my", "en"]).default("my"),
+  }).parse(d))
+  .handler(async ({ data }) => askJson<{
+    items: {
+      title: string;
+      concept: string;
+      hook: string;
+      audienceFit: string;
+      format: string;
+      sequence: string[];
+      payoff: string;
+      editing: string;
+      script: string;
+      caption: string;
+      hashtags: string[];
+      cta: string;
+      tiktokVersion: string;
+      facebookVersion: string;
+      accuracyNote: string;
+    }[];
+  }>(
+    `Create exactly 5 complete, ready-to-record gaming short-video content packages.
+Game: ${data.game}
+Topic / creator direction: ${data.topic}
+Target audience: ${data.audience}
+Platforms requested: ${data.platform === "both" ? "TikTok and Facebook Reels" : data.platform === "tiktok" ? "TikTok only" : "Facebook Reels only"}
+Target duration: ${data.duration} seconds
+Tone: ${data.tone}
+Response language: ${data.language === "my" ? "Burmese only" : "English only"}.
+
+For each of the five packages return:
+- title: concise, distinctive video title.
+- concept: one clear content angle and why it suits the supplied audience.
+- hook: truthful spoken/on-screen opening for the first 1-2 seconds; no misleading clickbait.
+- audienceFit: explain who may find it useful or entertaining.
+- format: suitable short-form format (tutorial, story, challenge, highlight, comparison, community question, etc.).
+- sequence: 3-5 practical recording/story beats in order.
+- payoff: realistic ending or reveal; never promise a win, kill, or viral result.
+- editing: practical pacing, subtitles, cuts, zoom/replay suggestions. Preserve the source gameplay aspect ratio; do not automatically crop 16:9 footage to 9:16.
+- script: complete voice-over / spoken script sized for approximately the requested duration.
+- caption: one polished platform-ready caption matching only the supplied facts.
+- hashtags: exactly 8 relevant, non-duplicate hashtags; avoid unrelated trending tags.
+- cta: one natural call to action or genuine viewer question.
+- tiktokVersion: adapt hook, caption framing and pacing for TikTok; if TikTok was not requested, return an empty string.
+- facebookVersion: adapt hook, context and shareability for Facebook Reels; if Facebook was not requested, return an empty string.
+- accuracyNote: note any game-specific detail that the creator should verify in-game; never invent facts.
+
+QUALITY AND ACCURACY:
+- Make all five concepts materially different, not paraphrases. Use a mix of entertaining, educational, challenge, and community formats where appropriate.
+- Treat the named game as the only game universe. Never mix characters, skills, maps, items, mechanics, terminology, or facts from other games.
+- Do not invent kills, wins, ranks, match outcomes, player reactions, patch details, current trends, or audience demographics. If the topic lacks specific footage details, write a general concept and say what the creator should capture.
+- Do not claim that a format is trending or will go viral. Do not promise views, followers, income, or guaranteed performance.
+- Make the script and caption consistent with the concept and supplied facts. Hashtags must match the game/topic and selected language.
+- The package should be complete without a separate caption or hashtag generator. Every item contains its own script, caption, hashtags, CTA and platform adaptation.
+- Do not generate unsafe challenges or encourage dangerous real-world stunts.
+
+Return only valid JSON matching the schema exactly. Use complete, natural sentences and the selected language only for every user-facing sentence. Keep game names, proper nouns and standard hashtags as appropriate.`,
+    "content-package",
+    {
+      type: "object",
+      properties: {
+        items: {
+          type: "array",
+          minItems: 5,
+          maxItems: 5,
+          items: {
+            type: "object",
+            properties: {
+              title: { type: "string" },
+              concept: { type: "string" },
+              hook: { type: "string" },
+              audienceFit: { type: "string" },
+              format: { type: "string" },
+              sequence: { type: "array", items: { type: "string" } },
+              payoff: { type: "string" },
+              editing: { type: "string" },
+              script: { type: "string" },
+              caption: { type: "string" },
+              hashtags: { type: "array", minItems: 8, maxItems: 8, items: { type: "string" } },
+              cta: { type: "string" },
+              tiktokVersion: { type: "string" },
+              facebookVersion: { type: "string" },
+              accuracyNote: { type: "string" },
+            },
+            required: ["title", "concept", "hook", "audienceFit", "format", "sequence", "payoff", "editing", "script", "caption", "hashtags", "cta", "tiktokVersion", "facebookVersion", "accuracyNote"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["items"],
+      additionalProperties: false,
+    },
+    { language: data.language }
+  ));
+
 export const aiCaption = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ topic: s(500), tone: s(30), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
@@ -128,13 +232,6 @@ export const aiEditing = createServerFn({ method: "POST" })
 
 အဖြေကို မေးခွန်းနှင့် တိုက်ရိုက်သက်ဆိုင်အောင် ရေးပါ။ ပထမဆုံး အဖြေတို ၁-၂ ကြောင်းပေးပြီး၊ ထို့နောက် စတင်လေ့လာသူ လိုက်လုပ်နိုင်မည့် အဆင့်များကို ရှင်းပြပါ။ လိုအပ်ပါက "အဖြေတို", "အဆင့်လိုက်လုပ်နည်း", "ဥပမာ", "သတိပြုရန်" ခေါင်းစဉ်တိုများ သုံးပါ။ အဆင့်တိုင်းတွင် ဘာလုပ်ရမည်၊ ဘယ်နေရာတွင် ရှာရမည်၊ ဘယ်လိုလုပ်ရမည်နှင့် ဘာကြောင့်အသုံးဝင်သည်ကို ရှင်းပြပါ။ App version အလိုက် ကွာခြားနိုင်သည့် menu များကို အတည်မပြုဘဲ မဖန်တီးပါနှင့်။ Setting တန်ဖိုး၊ ကြာချိန်၊ transition၊ အသံပမာဏနှင့် export တန်ဖိုးများကို သေချာသိမှသာ ဖော်ပြပါ။ မသေချာပါက version အလိုက် ကွာနိုင်ကြောင်း ပြောပါ။ 16:9 landscape ပုံစံကို ထိန်းထားရန် ဦးစားပေးပြီး 9:16 သို့ ဖြတ်တောက်ရန် မညွှန်ကြားပါနှင့်။
 ယခင်မေးခွန်းနှင့် ဆက်စပ်သည့် follow-up ဖြစ်ပါက မှတ်တမ်းကို အသုံးပြုပါ။ ခေါင်းစဉ်အသစ်ဖြစ်ပါက မသက်ဆိုင်သော မှတ်တမ်းကို လျစ်လျူရှုပါ။ ယခင်အဖြေမှားနေပါက ရှင်းလင်းစွာ ပြင်ဆင်ပါ။
-အဖြေတိကျမှု စည်းမျဉ်းများ:
-- မေးခွန်းအမျိုးအစားကို အရင်ခွဲခြားပါ။ Editing လုပ်နည်းမေးခြင်း၊ App feature ရှင်းပြခိုင်းခြင်း၊ Gameplay/hero/skill အချက်အလက်မေးခြင်းတို့ကို မရောထွေးပါနှင့်။
-- မေးခွန်းက တိုက်ရိုက်ရှင်းပြချက်ကိုသာ လိုချင်ပါက မလိုအပ်သော tutorial အဆင့်များ မထည့်ပါနှင့်။ လုပ်နည်းတောင်းပါက လိုက်လုပ်နိုင်သော အဆင့်များပေးပါ။
-- Gameplay အကြောင်းမေးပါက ရွေးချယ်ထားသော Game ထဲက Hero နှင့် Skill များကိုသာ ဖော်ပြပါ။ တခြားဂိမ်း၏ အချက်အလက်ကို မကူးယူပါနှင့်။ မသေချာသော Skill effect၊ combo၊ cooldown၊ patch သို့မဟုတ် rank ကို အမှန်ဟု မရေးပါနှင့်။
-- Editing အကြောင်းမေးပါက အသုံးပြုမည့် App အမည်/Version မသိလျှင် version-specific menu path သို့မဟုတ် setting တန်ဖိုးကို မဖန်တီးပါနှင့်။ ယေဘုယျနည်းလမ်းနှင့် version ကွာခြားနိုင်သည့်အချက်ကို ရှင်းပြပါ။
-- အဆင့်တစ်ခုစီတွင် လုပ်ဆောင်ချက်တစ်ခုကိုသာ ဦးစားပေးပါ။ ခလုတ်/မီနူးအမည်၊ လုပ်ဆောင်ရသည့်အကြောင်းရင်း၊ မျှော်လင့်ရမည့်ရလဒ်တို့ကို သိရှိသလောက် တိတိကျကျဖော်ပြပါ။
-- အဖြေမပြီးမီ မေးခွန်းနှင့် တိုက်ရိုက်သက်ဆိုင်မှု၊ အချက်အလက်မှန်ကန်မှု၊ အဆင့်အစဉ်၊ ဘာသာစကားသဘာဝကျမှုတို့ကို ပြန်စစ်ပါ။ မေးခွန်းမမေးထားသော အကြံပြုချက်များကို မလိုအပ်ဘဲ မထည့်ပါနှင့်။
 ဘာသာစကားစည်းမျဉ်း: ${languageInstruction}
 အဖြေကို ပြည့်စုံ၊ အဆင့်လိုက်၊ စတင်လေ့လာသူ နားလည်လွယ်အောင် ရေးပါ။ မလိုအပ်သော နိဒါန်းနှင့် အဆုံးသတ်စကား မထည့်ပါနှင့်။`,
       "answer",
@@ -183,7 +280,6 @@ LANGUAGE AND FORMAT:
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false },
     { language: data.language }
   )));
-
 
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200), language: z.enum(["my", "en"]).default("my") }).parse(d))
