@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles } from "lucide-react";
+import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles, Image as ImageIcon } from "lucide-react";
 import { searchHeroEncyclopedia } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
@@ -60,8 +60,10 @@ function Page() {
         <div className="space-y-4">
           <div className="panel space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
-            <h2 className="font-display text-2xl font-bold">{entry.hero}</h2>
-            <p className="text-sm leading-7 text-muted-foreground">{entry.overview}</p>
+            <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
+              {entry.heroImageUrl ? <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full max-w-[220px] rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <div className="flex aspect-square max-w-[220px] items-center justify-center rounded-xl bg-muted text-muted-foreground"><ImageIcon className="h-10 w-10"/></div>}
+              <div><h2 className="font-display text-2xl font-bold">{entry.hero}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{entry.overview}</p></div>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Role / Class</div><div className="mt-1 text-sm font-semibold">{entry.role}</div></div>
               <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Difficulty</div><div className="mt-1 text-sm font-semibold">{entry.difficulty}</div></div>
@@ -77,7 +79,7 @@ function Page() {
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
             <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{skill.name}</h4><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl ? <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }}/> : <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted"><Swords className="h-5 w-5 text-muted-foreground"/></div>}<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
                 <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>အသုံးပြုပုံ - </strong>{skill.usage}</p>
               </div>)}
@@ -86,7 +88,7 @@ function Page() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {section("Combo / Play Patterns", entry.combos)}
-            {section("Build / Loadout / Equipment", entry.build)}
+            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">Build / Equipment</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item,i)=><div key={i} className="rounded-lg border border-border p-3">{item.imageUrl ? <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/> : <div className="mx-auto mb-2 flex h-16 w-16 items-center justify-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">{i+1}</div>}<p className="text-sm font-semibold">{i+1}. {item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", entry.build)}
             {section("အားသာချက်ရှိသော Matchups", entry.counters)}
             {section("သတိထားရမည့် Counter / Threats", entry.threats)}
             {section("အားသာချက်များ", entry.strengths)}
