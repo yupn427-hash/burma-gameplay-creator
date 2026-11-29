@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app/AppShell";
 import { Toaster } from "../components/ui/sonner";
+import { getCreatorPreferences } from "../lib/creator-preferences";
 
 function NotFoundComponent() {
   return (
@@ -118,6 +119,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    const p = getCreatorPreferences();
+    const root = document.documentElement;
+    root.dataset.theme = p.theme;
+    root.dataset.accent = p.accent;
+    root.dataset.density = p.density;
+    root.dataset.motion = p.motion ? "on" : "off";
+    root.style.colorScheme = p.theme;
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
