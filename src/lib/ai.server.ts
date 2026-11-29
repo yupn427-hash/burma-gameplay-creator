@@ -384,6 +384,10 @@ async function requestJson(
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; accessToken: string }): Promise<T> {
   try {
+    const quota = await consumeAiUsage(options?.accessToken ?? "");
+    if (!quota.allowed) {
+      throw new Error(`ဒီနေ့ AI အသုံးပြုခွင့် ${quota.dailyLimit} ကြိမ် ပြည့်သွားပါပြီ။ UTC နေ့သစ်စတင်ချိန်တွင် ပြန်လည်အသုံးပြုနိုင်ပါမည်။`);
+    }
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
