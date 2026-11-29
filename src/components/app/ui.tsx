@@ -6,9 +6,10 @@ import { getCreatorPreferences } from "@/lib/creator-preferences";
 export type ResultLanguage = "my" | "en";
 
 export function useUiLanguage(): ResultLanguage {
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   useEffect(() => {
     const sync = () => setLanguage(getCreatorPreferences().language);
+    sync();
     window.addEventListener("bgc-language-change", sync);
     window.addEventListener("bgc:preferences-updated", sync);
     return () => {
