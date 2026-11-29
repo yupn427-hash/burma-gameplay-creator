@@ -78,7 +78,8 @@ function Page() {
 
   const savePreferences = (next: Preferences) => {
     setPrefs(next);
-    localStorage.setItem(KEY, JSON.stringify(next));
+    const existing = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
+    localStorage.setItem(KEY, JSON.stringify({ ...existing, ...next }));
     applyAppearance(next);
     window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
     window.dispatchEvent(new Event("bgc-language-change"));
