@@ -196,7 +196,7 @@ function Page() {
         </div>
         <form
           className="grid gap-2 rounded-xl border border-border bg-background/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
-          onSubmit={event => { event.preventDefault(); setActiveHero(heroInput.trim().replace(/\\s+/g, " ").slice(0, 50)); }}
+          onSubmit={event => { event.preventDefault(); setActiveHero(heroInput.trim().replace(/\s+/g, " ").slice(0, 50)); }}
         >
           <label className="min-w-0 space-y-1.5 text-xs font-medium" htmlFor="moba-hero-search">
             <span className="flex items-center gap-2"><Search className="h-3.5 w-3.5 text-primary" />{en ? "Search by hero" : "Hero အလိုက် ရှာရန်"}</span>
