@@ -11,7 +11,9 @@ export const Route = createFileRoute("/encyclopedia")({
   component: Page,
 });
 
-function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);\n
+function Page() {
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);
+
   const [game, setGame] = useState("");
   const [hero, setHero] = useState("");
   const [language, setLanguage] = useState<ResultLanguage>("my");
