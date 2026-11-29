@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
+import { Lightbulb, Wand2, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
@@ -13,7 +13,7 @@ const mainFeatures = [
   { icon: Lightbulb, tag: "IDEA LAB", title: "Content အိုင်ဒီယာ", description: "သင့်ဂိမ်းနဲ့ကိုက်ညီတဲ့ ထူးခြားတဲ့ Gameplay Video အိုင်ဒီယာတွေ ဖန်တီးပါ။", to: "/ideas", action: "အိုင်ဒီယာ ရယူရန်", number: "01" },
   { icon: BookOpen, tag: "HERO INTEL", title: "Hero Encyclopedia", description: "ဂိမ်းအမျိုးအစားစုံက Hero တွေရဲ့ အချက်အလက်တွေကို လေ့လာပါ။", to: "/encyclopedia", action: "Hero ရှာဖွေရန်", number: "02" },
   { icon: Wand2, tag: "EDIT SUITE", title: "တည်းဖြတ်ရေး အကူ", description: "Editing flow၊ Hook နဲ့ Video storytelling အတွက် အကြံဉာဏ်ရယူပါ။", to: "/editing", action: "အကူအညီ ရယူရန်", number: "03" },
-  { icon: TrendingUp, tag: "GROWTH OPS", title: "TikTok တိုးတက်ရေး", description: "Content Strategy နဲ့ လုပ်ဆောင်ရမယ့် အစီအစဉ်တွေ ရယူပါ။", to: "/growth", action: "အစီအစဉ် ရယူရန်", number: "04" },
+  { icon: UserSearch, tag: "TIKTOK CREATOR", title: "TikTok Creator Hub", description: "အကောင့်စစ်ဆေးခြင်း၊ Analytics သုံးသပ်ခြင်းနဲ့ Growth Strategy၊ ၇ ရက်စာ Plan တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။", to: "/tiktok-analyzer", action: "TikTok ကိရိယာများ ဖွင့်ရန်", number: "04" },
 ];
 
 
@@ -24,7 +24,7 @@ function Home() {
     "/encyclopedia": { title: "Hero Encyclopedia", description: "Explore heroes and characters across different games.", action: "Find a hero" },
     "/captions": { title: "Captions & Hashtags", description: "Create engaging captions and relevant hashtags.", action: "Create captions" },
     "/editing": { title: "Editing Assistant", description: "Get advice on editing flow, hooks, and video storytelling.", action: "Get help" },
-    "/growth": { title: "TikTok Growth", description: "Get content strategy ideas and practical next steps.", action: "Get a plan" },
+    "/tiktok-analyzer": { title: "TikTok Creator Hub", description: "Analyze your account, review analytics, and create growth strategies and plans in one place.", action: "Open TikTok tools" },
   } : {};
   const [routeUsage, setRouteUsage] = useState<Record<string, number>>({});
   useEffect(() => {
