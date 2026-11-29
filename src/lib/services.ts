@@ -81,7 +81,7 @@ export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
 export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my") {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(goal.trim(), "တိုးတက်ရေး ပန်းတိုင် ရွေးပါ");
-  return (await aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } })).items;
+  return await aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } });
 }
 
 export const demoDashboard = {
