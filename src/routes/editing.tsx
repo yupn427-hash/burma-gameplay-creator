@@ -14,7 +14,9 @@ type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
 const quick = ["Hook ကောင်းကောင်း ဘယ်လိုလုပ်မလဲ?", "16:9 ဗီဒီယိုကို TikTok မှာ ဘယ်လိုတင်မလဲ?", "Transition ဘယ်လိုသုံးရမလဲ?"];
 
-function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);\n
+function Page() {
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
+
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
@@ -62,7 +64,11 @@ function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLan
     if (!answer) return;
     setSaving(true);
     try {
-      await saveGeneratedResult("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `မေးခွန်း:\n${answerQuestion}\n\nအဖြေ:\n${answer}`);
+      await saveGeneratedResult("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `မေးခွန်း:
+${answerQuestion}
+
+အဖြေ:
+${answer}`);
       toast.success("တည်းဖြတ်ရေး အဖြေကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
