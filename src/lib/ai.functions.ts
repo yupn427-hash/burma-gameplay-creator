@@ -245,3 +245,19 @@ Every string must follow the selected single-language rule exactly.`,
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
     { language: data.language }
   ));
+
+/** Generates a practical seven-day gaming content plan without assuming game mechanics. */
+export const aiGamingGrowthPlan = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    game: s(100), goal: s(200),
+    style: z.enum(["highlights", "tutorials", "funny", "mixed"]).default("mixed"),
+    language: z.enum(["my", "en"]).default("my"),
+  }).parse(d))
+  .handler(async ({ data }) => (await askJson<{ items: string[] }>(
+    `You are a practical TikTok content strategist for a Myanmar gaming creator.
+Game: "${data.game}" ; Goal: "${data.goal}" ; Style: "${data.style}".
+Selected language: ${data.language === "my" ? "Burmese only" : "English only"}.
+Create exactly 7 distinct daily content briefs. Each includes: day/title; truthful first 1-2 second hook; gameplay recording idea using the creator's own footage; short caption and one genuine viewer question; editing suggestion that preserves original 16:9 landscape footage and does not automatically crop to 9:16; one measurable result to record (views, watch time/retention if available, likes, comments, shares, or follower change).
+Vary the seven days and tailor to the game, style, and goal. Never invent game mechanics, skills, ranks, match outcomes, patch details, or audience demographics; use general gameplay ideas if uncertain and ask creator to verify specifics in-game. Do not promise virality or guaranteed growth. Do not recommend bots, fake engagement, spam, or rule evasion. Keep each brief beginner-friendly and feasible with a phone and existing footage. Use complete natural sentences in the selected language only. Return exactly 7 strings in the existing items schema, no extra keys.`,
+    "gaming-growth-plan", schemas.list, { language: data.language }
+  )).items);
