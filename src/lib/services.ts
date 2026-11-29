@@ -2,7 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 
@@ -51,6 +51,12 @@ export async function analyzeTikTok(handle: string, s: TikTokStats, language: "m
 export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
   need(goal, "ပန်းတိုင် ရွေးပါ");
   return aiGrowth({ data: { goal, language } });
+}
+
+export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my") {
+  need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
+  need(goal.trim(), "တိုးတက်ရေး ပန်းတိုင် ရွေးပါ");
+  return aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } }).then((result) => result.items);
 }
 
 export const demoDashboard = {
