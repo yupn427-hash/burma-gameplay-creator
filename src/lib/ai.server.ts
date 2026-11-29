@@ -4,6 +4,7 @@ type AiRuntimeEnv = {
   AI_MODEL?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
+  WEB_SEARCH_ENABLED?: string;
 };
 
 type RuntimeRequest = Request & {
@@ -29,6 +30,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
+    WEB_SEARCH_ENABLED: runtimeEnv?.WEB_SEARCH_ENABLED ?? localEnv.WEB_SEARCH_ENABLED,
   };
 }
 
@@ -249,7 +251,12 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
-    const webContext = options?.webSearchQuery ? await getWebSearchContext(options.webSearchQuery) : "";
+    // Web search is opt-in and stays OFF unless explicitly enabled in the server environment.
+    // This keeps Tavily from consuming credits on the Free-plan default.
+    const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true";
+    const webContext = webSearchEnabled && options?.webSearchQuery
+      ? await getWebSearchContext(options.webSearchQuery)
+      : "";
     const enrichedPrompt = webContext ? `${prompt}\n\n${webContext}` : prompt;
 
     const language = options?.language ?? "my";
