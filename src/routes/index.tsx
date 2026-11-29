@@ -1,24 +1,64 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Wand2, UserSearch, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
+import { Lightbulb, Wand2, UserSearch, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck, Sparkles, RefreshCw } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
+import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({
   head: () => seo("ပင်မ Dashboard", "Gaming Content နှင့် TikTok တိုးတက်ရေး Dashboard"),
   component: Home,
 });
 
-const mainFeatures = [
-  { icon: Lightbulb, tag: "IDEA LAB", title: "Content အိုင်ဒီယာ", description: "သင့်ဂိမ်းနဲ့ကိုက်ညီတဲ့ ထူးခြားတဲ့ Gameplay Video အိုင်ဒီယာတွေ ဖန်တီးပါ။", to: "/ideas", action: "အိုင်ဒီယာ ရယူရန်", number: "01" },
-  { icon: BookOpen, tag: "HERO INTEL", title: "Hero Encyclopedia", description: "ဂိမ်းအမျိုးအစားစုံက Hero တွေရဲ့ အချက်အလက်တွေကို လေ့လာပါ။", to: "/encyclopedia", action: "Hero ရှာဖွေရန်", number: "02" },
-  { icon: Wand2, tag: "EDIT SUITE", title: "တည်းဖြတ်ရေး အကူ", description: "Editing flow၊ Hook နဲ့ Video storytelling အတွက် အကြံဉာဏ်ရယူပါ။", to: "/editing", action: "အကူအညီ ရယူရန်", number: "03" },
-  { icon: UserSearch, tag: "TIKTOK CREATOR", title: "TikTok Creator Hub", description: "အကောင့်စစ်ဆေးခြင်း၊ Analytics သုံးသပ်ခြင်းနဲ့ Growth Strategy၊ ၇ ရက်စာ Plan တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။", to: "/tiktok-analyzer", action: "TikTok ကိရိယာများ ဖွင့်ရန်", number: "04" },
-];
-
 
 function Home() {
   const en = useUiLanguage() === "en";
+  const [spotlightItems, setSpotlightItems] = useState<HomeGameSpotlightItem[]>([]);
+  const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
+  const [spotlightLoading, setSpotlightLoading] = useState(true);
+  const [spotlightFallback, setSpotlightFallback] = useState(false);
+  const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
+    const shuffled = [...items].sort(() => Math.random() - 0.5);
+    setSpotlightShown(shuffled.slice(0, 4));
+  };
+  useEffect(() => {
+    let active = true;
+    const fallback: HomeGameSpotlightItem[] = [
+      { game: "Mobile Legends: Bang Bang", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Miya", description: en ? "A familiar marksman hero from a widely played mobile MOBA." : "လူသိများတဲ့ Mobile MOBA ဂိမ်းထဲက Marksman Hero တစ်ဦးပါ။" },
+      { game: "PUBG Mobile", genre: en ? "Battle Royale" : "Battle Royale ရှင်သန်တိုက်ပွဲ", hero: "Victor", description: en ? "A recognizable character from the mobile battle royale game." : "Mobile Battle Royale ဂိမ်းထဲက လူသိများတဲ့ Character တစ်ဦးပါ။" },
+      { game: "Valorant", genre: en ? "Tactical Shooter" : "နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်း", hero: "Jett", description: en ? "A popular agile Agent in the tactical team shooter." : "အဖွဲ့လိုက် နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်းထဲက Agent တစ်ဦးပါ။" },
+      { game: "Genshin Impact", genre: en ? "Action RPG" : "Action RPG", hero: "Raiden Shogun", description: en ? "A well-known playable character in the open-world action RPG." : "Open-world Action RPG ထဲက လူသိများတဲ့ ကစားနိုင်သော Character တစ်ဦးပါ။" },
+      { game: "Free Fire", genre: en ? "Battle Royale" : "Battle Royale ရှင်သန်တိုက်ပွဲ", hero: "Kelly", description: en ? "A recognizable character from the fast-paced battle royale game." : "လျင်မြန်တဲ့ Battle Royale ဂိမ်းထဲက လူသိများတဲ့ Character တစ်ဦးပါ။" },
+      { game: "Honor of Kings", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Angela", description: en ? "A familiar mage hero from the mobile MOBA." : "Mobile MOBA ဂိမ်းထဲက Mage Hero တစ်ဦးပါ။" },
+    ];
+    const load = async () => {
+      try {
+        const key = `bgc:home-game-spotlight:v1:${en ? "en" : "my"}`;
+        const cached = sessionStorage.getItem(key);
+        if (cached) {
+          const parsed = JSON.parse(cached) as { savedAt: number; items: HomeGameSpotlightItem[] };
+          if (Date.now() - parsed.savedAt < 86400000 && Array.isArray(parsed.items) && parsed.items.length >= 4) {
+            if (active) { setSpotlightItems(parsed.items); pickSpotlight(parsed.items); setSpotlightLoading(false); }
+            return;
+          }
+        }
+        const items = await getHomeGameSpotlight(en ? "en" : "my");
+        if (!active) return;
+        sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items }));
+        setSpotlightItems(items);
+        pickSpotlight(items);
+      } catch {
+        if (!active) return;
+        setSpotlightItems(fallback);
+        pickSpotlight(fallback);
+        setSpotlightFallback(true);
+      } finally {
+        if (active) setSpotlightLoading(false);
+      }
+    };
+    void load();
+    return () => { active = false; };
+  }, [en]);
   const featureText: Record<string, { title: string; description: string; action: string }> = en ? {
     "/ideas": { title: "Content Ideas", description: "Create distinctive gameplay video ideas for your game.", action: "Generate ideas" },
     "/encyclopedia": { title: "Hero Encyclopedia", description: "Explore heroes and characters across different games.", action: "Find a hero" },
@@ -82,23 +122,37 @@ function Home() {
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><div className="esports-kicker">YOUR LOADOUT</div><h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">CREATOR TOOLKIT</h2><p className="mt-1 text-sm text-muted-foreground">{en ? "Choose the tools you need to create content." : "ဖန်တီးမှုအတွက် လိုအပ်တဲ့ Tools တွေကို ရွေးချယ်ပါ။"}</p></div>
-          <span className="rounded-md border border-border bg-white/[.025] px-3 py-1.5 font-display text-[10px] font-bold tracking-widest text-muted-foreground">04 CORE TOOLS</span>
+          <div>
+            <div className="esports-kicker">AI GAME SPOTLIGHT</div>
+            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "POPULAR GAMES & HEROES" : "လူကြိုက်များသော GAME နှင့် HERO များ"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{en ? "A rotating AI-curated mix of familiar games, genres, and characters." : "AI က ရွေးချယ်ပေးထားတဲ့ လူသိများသော Game၊ အမျိုးအစားနဲ့ Hero တွေကို အလှည့်ကျ ကြည့်ရှုနိုင်ပါတယ်။"}</p>
+          </div>
+          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 4} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+            <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Show another mix" : "နောက်ထပ် အတွဲပြောင်းကြည့်မယ်"}
+          </button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {mainFeatures.map((feature) => (
-            <article key={feature.to} className="esports-panel group flex min-h-[220px] flex-col p-5">
-              <div className="flex items-start justify-between">
-                <div className="esports-icon"><feature.icon className="h-5 w-5" /></div>
-                <span className="font-display text-2xl font-black text-white/10">{feature.number}</span>
-              </div>
-              <p className="mt-5 font-display text-[9px] font-bold tracking-[.2em] text-primary/80">{feature.tag}</p>
-              <h3 className="mt-1 text-base font-bold text-foreground">{featureText[feature.to]?.title ?? feature.title}</h3>
-              <p className="mt-2 flex-1 text-xs leading-6 text-muted-foreground">{featureText[feature.to]?.description ?? feature.description}</p>
-              <Link to={feature.to} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-primary transition-all group-hover:gap-3">{featureText[feature.to]?.action ?? feature.action}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
-            </article>
-          ))}
-        </div>
+        {spotlightLoading ? (
+          <div className="esports-panel flex min-h-36 items-center justify-center gap-3 p-6 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse text-primary" />{en ? "AI is selecting games and heroes..." : "AI က Game နဲ့ Hero တွေကို ရွေးချယ်နေပါတယ်..."}</div>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {spotlightShown.map((item) => (
+              <article key={item.game + item.hero} className="esports-panel flex min-h-[205px] flex-col p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="rounded-md border border-primary/20 bg-primary/[.07] px-2 py-1 text-[10px] font-bold tracking-wide text-primary">{item.genre}</span>
+                  <Gamepad2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </div>
+                <h3 className="mt-4 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
+                <div className="mt-3 rounded-lg border border-border bg-white/[.025] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{en ? "Featured hero" : "ဖော်ပြထားသော Hero"}</p>
+                  <p className="mt-1 font-display text-base font-bold text-primary">{item.hero}</p>
+                </div>
+                <p className="mt-3 flex-1 text-xs leading-6 text-muted-foreground">{item.description}</p>
+                <Link to="/encyclopedia" className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Explore hero" : "Hero အကြောင်း လေ့လာရန်"}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+              </article>
+            ))}
+          </div>
+        )}
+        {spotlightFallback && <p className="text-[10px] text-muted-foreground">{en ? "Showing a built-in selection because AI is temporarily unavailable." : "AI ယာယီမရနိုင်သဖြင့် ကြိုတင်ထည့်သွင်းထားသော လူသိများသည့် Game များကို ပြသထားပါသည်။"}</p>}
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
