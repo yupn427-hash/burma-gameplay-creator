@@ -17,20 +17,36 @@ const HERO_ARTWORK_SLIDES = [
   "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
 ];
 
-const HERO_ARTWORK_BY_NAME: Record<string, string> = {
-  ahri: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-  seraphine: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
-  sona: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
+const HERO_ARTWORK_BY_GAME_HERO: Record<string, string> = {
+  "mobile legends: bang bang|nana": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
+  "mobile legends: bang bang|floryn": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Floryn/The%20Budding%20Hope.png",
+  "dota 2|crystal maiden": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
+  "dota 2|puck": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png",
+  "honor of kings|angela": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
+  "honor of kings|daji": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/109/109-bigskin-1.jpg",
+  "league of legends|seraphine": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
+  "league of legends|sona": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
 };
 const CURATED_ARTWORK_SPOTLIGHT: HomeGameSpotlightItem[] = [
-  { game: "League of Legends", genre: "MOBA", hero: "Ahri", description: "Runeterra ကမ္ဘာမှ လူသိများသော Mage/Assassin Champion တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Seraphine", description: "ဂီတနှင့် မှော်စွမ်းအားကို ပေါင်းစပ်ထားသော Support/Mage Champion တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Sona", description: "ဂီတမှတစ်ဆင့် အသင်းဖော်များကို ကူညီပံ့ပိုးပေးသော Support Champion တစ်ဦး။" },
+  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Nana", description: "MLBB ရဲ့ မှော်စွမ်းအားအသုံးပြုတဲ့ ကစားနိုင်သော Hero တစ်ဦး။" },
+  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Floryn", description: "အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ MLBB Support Hero တစ်ဦး။" },
+  { game: "Dota 2", genre: "MOBA", hero: "Crystal Maiden", description: "ရေခဲမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ Dota 2 Hero တစ်ဦး။" },
+  { game: "Dota 2", genre: "MOBA", hero: "Puck", description: "လျင်မြန်တဲ့ လှုပ်ရှားမှုနဲ့ မှော်စွမ်းအားကို အသုံးပြုတဲ့ Dota 2 Hero တစ်ဦး။" },
+  { game: "Honor of Kings", genre: "MOBA", hero: "Angela", description: "မှော်စွမ်းအားကို အသုံးပြုတဲ့ Honor of Kings Mage Hero တစ်ဦး။" },
+  { game: "Honor of Kings", genre: "MOBA", hero: "Daji", description: "Honor of Kings ထဲက လူသိများတဲ့ Mage Hero တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Seraphine", description: "ဂီတမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Sona", description: "ဂီတမှတစ်ဆင့် အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
 ];
+const normalizeGame = (game: string) => {
+  const value = game.trim().toLowerCase();
+  if (value.includes("mobile legends")) return "mobile legends: bang bang";
+  if (value === "dota" || value.includes("dota 2")) return "dota 2";
+  if (value.includes("honor of kings")) return "honor of kings";
+  if (value.includes("league of legends") || value === "lol") return "league of legends";
+  return value;
+};
 const getHeroArtwork = (item: HomeGameSpotlightItem) =>
-  item.game.toLowerCase().includes("league of legends")
-    ? HERO_ARTWORK_BY_NAME[item.hero.trim().toLowerCase()] ?? null
-    : null;
+  HERO_ARTWORK_BY_GAME_HERO[`${normalizeGame(item.game)}|${item.hero.trim().toLowerCase()}`] ?? null;
 
 function CrossfadeHeroArtwork() {
   const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0], HERO_ARTWORK_SLIDES[1]]);
@@ -70,51 +86,50 @@ function Home() {
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
-    const unique = [...items, ...CURATED_ARTWORK_SPOTLIGHT].filter((item, index, all) =>
-      all.findIndex((candidate) => candidate.game === item.game && candidate.hero.toLowerCase() === item.hero.toLowerCase()) === index
-    );
-    const artworkItems = unique.filter((item) => getHeroArtwork(item));
-    const otherItems = unique.filter((item) => !getHeroArtwork(item));
-    const shuffle = (list: HomeGameSpotlightItem[]) => {
-      const result = [...list];
-      for (let i = result.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [result[i], result[j]] = [result[j], result[i]];
+    const shuffled = [...CURATED_ARTWORK_SPOTLIGHT];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const byGame = new Map<string, HomeGameSpotlightItem>();
+    for (const item of shuffled) {
+      const game = normalizeGame(item.game);
+      if (!byGame.has(game)) {
+        const aiMatch = items.find((candidate) =>
+          normalizeGame(candidate.game) === game &&
+          candidate.hero.trim().toLowerCase() === item.hero.toLowerCase()
+        );
+        byGame.set(game, aiMatch ? { ...item, description: aiMatch.description || item.description } : item);
       }
-      return result;
-    };
-    setSpotlightShown([...shuffle(artworkItems).slice(0, 2), ...shuffle(otherItems).slice(0, 2)]);
+    }
+    setSpotlightShown([...byGame.values()]);
   };
   useEffect(() => {
     let active = true;
-    const fallback: HomeGameSpotlightItem[] = [
-      { game: "Mobile Legends: Bang Bang", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Miya", description: en ? "A familiar marksman hero from a widely played mobile MOBA." : "လူသိများတဲ့ Mobile MOBA ဂိမ်းထဲက Marksman Hero တစ်ဦးပါ။" },
-      { game: "League of Legends", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Ahri", description: en ? "A well-known mage character from the long-running PC MOBA." : "လူသိများတဲ့ PC MOBA ဂိမ်းထဲက Mage Character တစ်ဦးပါ။" },
-      { game: "Valorant", genre: en ? "Tactical Shooter" : "နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်း", hero: "Jett", description: en ? "A popular agile Agent in the tactical team shooter." : "အဖွဲ့လိုက် နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်းထဲက Agent တစ်ဦးပါ။" },
-      { game: "Genshin Impact", genre: en ? "Action RPG" : "Action RPG", hero: "Raiden Shogun", description: en ? "A well-known playable character in the open-world action RPG." : "Open-world Action RPG ထဲက လူသိများတဲ့ ကစားနိုင်သော Character တစ်ဦးပါ။" },
-      { game: "Free Fire", genre: en ? "Battle Royale" : "Battle Royale ရှင်သန်တိုက်ပွဲ", hero: "Kelly", description: en ? "A recognizable character from the fast-paced battle royale game." : "လျင်မြန်တဲ့ Battle Royale ဂိမ်းထဲက လူသိများတဲ့ Character တစ်ဦးပါ။" },
-      { game: "Honor of Kings", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Angela", description: en ? "A familiar mage hero from the mobile MOBA." : "Mobile MOBA ဂိမ်းထဲက Mage Hero တစ်ဦးပါ။" },
-    ];
+    const fallback: HomeGameSpotlightItem[] = CURATED_ARTWORK_SPOTLIGHT.map((item) => ({
+      ...item,
+      genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ",
+    }));
     const load = async () => {
       try {
-        const key = `bgc:home-game-spotlight:v1:${en ? "en" : "my"}`;
+        const key = `bgc:home-game-spotlight:v2:${en ? "en" : "my"}`;
         const cached = sessionStorage.getItem(key);
         if (cached) {
           const parsed = JSON.parse(cached) as { savedAt: number; items: HomeGameSpotlightItem[] };
           if (Date.now() - parsed.savedAt < 86400000 && Array.isArray(parsed.items) && parsed.items.length >= 4) {
-            if (active) { const combined = [...parsed.items, ...CURATED_ARTWORK_SPOTLIGHT]; setSpotlightItems(combined); pickSpotlight(combined); setSpotlightLoading(false); }
+            if (active) { const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...parsed.items]; setSpotlightItems(combined); pickSpotlight(combined); setSpotlightLoading(false); }
             return;
           }
         }
         const items = await getHomeGameSpotlight(en ? "en" : "my");
         if (!active) return;
         sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items }));
-        const combined = [...items, ...CURATED_ARTWORK_SPOTLIGHT];
+        const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...items];
         setSpotlightItems(combined);
         pickSpotlight(combined);
       } catch {
         if (!active) return;
-        const combined = [...fallback, ...CURATED_ARTWORK_SPOTLIGHT];
+        const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...fallback];
         setSpotlightItems(combined);
         pickSpotlight(combined);
         setSpotlightFallback(true);
