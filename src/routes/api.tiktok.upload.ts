@@ -26,8 +26,11 @@ export const Route = createFileRoute("/api/tiktok/upload")({
             return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
           }
 
-          const chunkSize = file.size < 10 * 1024 * 1024 ? file.size : CHUNK_BYTES;
-          const totalChunks = Math.max(1, Math.floor(file.size / chunkSize));
+          // The declared chunk size must match the actual slices sent below.
+          // floor() dropped the final chunk for files whose size was not an exact
+          // multiple of 10 MiB, causing incomplete uploads for e.g. 11–19 MiB files.
+          const chunkSize = file.size < CHUNK_BYTES ? file.size : CHUNK_BYTES;
+          const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
           const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", {
             method: "POST",
             headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
