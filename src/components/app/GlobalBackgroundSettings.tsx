@@ -54,7 +54,7 @@ export async function applySavedGlobalBackground() {
   if (prefs.hasBackgroundImage) {
     try { const blob = await readImage(); if (blob) imageUrl = URL.createObjectURL(blob); } catch { /* Fall back to preset if storage is unavailable. */ }
   }
-  const background = imageUrl ? `url("${imageUrl}") center / cover no-repeat fixed` : preset.css;
+  const background = imageUrl ? `url("${imageUrl}")` : preset.css;
   document.body.style.backgroundImage = `linear-gradient(rgba(4,8,18,${dim}),rgba(4,8,18,${dim})), ${background}`;
   document.body.style.backgroundAttachment = "fixed";
   document.body.style.backgroundSize = imageUrl ? "cover" : "cover";
