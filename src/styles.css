@@ -265,7 +265,7 @@
   will-change: opacity, transform;
 }
 .hero-artwork-layer.is-active {
-  opacity: .42;
+  opacity: .78;
   transform: scale(1.055);
 }
 @media (prefers-reduced-motion: reduce) {
