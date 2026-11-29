@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -23,7 +24,31 @@ function Home() {
     "/editing": { title: "Editing Assistant", description: "Get advice on editing flow, hooks, and video storytelling.", action: "Get help" },
     "/growth": { title: "TikTok Growth", description: "Get content strategy ideas and practical next steps.", action: "Get a plan" },
   } : {};
-  const quickLabels: Record<string, string> = en ? { "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings" } : {};
+  const [routeUsage, setRouteUsage] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const loadUsage = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem("bgc:route-usage:v1") ?? "{}") as Record<string, number>;
+        setRouteUsage(stored);
+      } catch {
+        setRouteUsage({});
+      }
+    };
+    loadUsage();
+    window.addEventListener("bgc:route-usage-updated", loadUsage);
+    window.addEventListener("storage", loadUsage);
+    return () => {
+      window.removeEventListener("bgc:route-usage-updated", loadUsage);
+      window.removeEventListener("storage", loadUsage);
+    };
+  }, []);
+  const quickAccessItems = useMemo(() => nav
+    .filter((item) => item.to !== "/" && item.to !== "/about")
+    .map((item) => ({ ...item, visits: Math.max(0, Number(routeUsage[item.to]) || 0) }))
+    .filter((item) => item.visits > 0)
+    .sort((a, b) => b.visits - a.visits || nav.findIndex((n) => n.to === a.to) - nav.findIndex((n) => n.to === b.to))
+    .slice(0, 4), [routeUsage]);
+
   return (
     <div className="space-y-8">
       <section className="esports-hero p-6 sm:p-9 lg:p-11">
@@ -90,10 +115,22 @@ function Home() {
           <h2 className="mt-2 text-lg font-bold">{en ? "Your Workspace" : "သင့် Workspace"}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{en ? "Quickly open your frequently used tools." : "နေ့စဉ်အသုံးများတဲ့ နေရာတွေကို အမြန်ဖွင့်ပါ။"}</p>
           <div className="mt-5 grid flex-1 grid-cols-2 gap-2">
-            {nav.filter((item) => ["/tiktok-analyzer", "/planner", "/saved", "/settings"].includes(item.to)).map((item) => (
-              <Link key={item.to} to={item.to} className="esports-outline flex items-center gap-2 p-3 text-xs font-semibold text-foreground"><item.icon className="h-4 w-4 shrink-0 text-primary" />{quickLabels[item.to] ?? item.label}</Link>
-            ))}
+            {quickAccessItems.length > 0 ? quickAccessItems.map((item) => (
+              <Link key={item.to} to={item.to} className="esports-outline flex min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
+                <item.icon className="h-4 w-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate">{en ? ({
+                  "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant",
+                  "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings",
+                } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
+                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">{item.visits}</span>
+              </Link>
+            )) : (
+              <p className="col-span-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs leading-5 text-muted-foreground">
+                {en ? "No usage history yet. Open a tool from the menu and it will appear here automatically." : "အသုံးပြုမှုမှတ်တမ်း မရှိသေးပါ။ Menu ထဲက Tool တွေကို ဝင်သုံးပြီးနောက် ဒီနေရာမှာ အလိုအလျောက် ပေါ်လာပါမယ်။"}
+              </p>
+            )}
           </div>
+          <p className="mt-3 text-[10px] text-muted-foreground">{en ? "Ranked by visits on this browser · Top 4" : "ဒီ Browser မှာ ဝင်ရောက်အသုံးပြုမှုအလိုက် စီထားသည် · ထိပ်ဆုံး ၄ ခု"}</p>
         </div>
       </section>
 
