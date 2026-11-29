@@ -32,6 +32,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
     WEB_SEARCH_ENABLED: runtimeEnv?.WEB_SEARCH_ENABLED ?? localEnv.WEB_SEARCH_ENABLED,
+    TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
   };
 }
 
