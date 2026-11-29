@@ -2,8 +2,22 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiUsage as fetchAiUsage } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
+
+async function getAiAccessToken() {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session?.access_token) {
+    throw new Error("AI လုပ်ဆောင်ချက်များကို အသုံးပြုရန် အကောင့်ဝင်ပါ။");
+  }
+  return data.session.access_token;
+}
+
+export async function getAiUsage() {
+  const accessToken = await getAiAccessToken();
+  return fetchAiUsage({ data: { accessToken } });
+}
 
 export const integrations = {
   aiText: true,
@@ -12,30 +26,35 @@ export const integrations = {
 
 export async function generateIdeas(game: string, language: "my" | "en" = "my") {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
-  return aiIdeas({ data: { game, language } });
+  const accessToken = await getAiAccessToken();
+  return aiIdeas({ data: { game, language, accessToken } });
 }
 
 export async function generateCaption(topic: string, tone: string, language: "my" | "en" = "my") {
   need(topic.trim(), "ဗီဒီယို အကြောင်းအရာ ရေးပါ");
-  return aiCaption({ data: { topic, tone, language } });
+  const accessToken = await getAiAccessToken();
+  return aiCaption({ data: { topic, tone, language, accessToken } });
 }
 
 export type EditingExchange = { question: string; answer: string };
 export async function askEditing(q: string, history: EditingExchange[] = [], language: "my" | "en" = "my") {
   need(q.trim(), "မေးခွန်း ရေးပါ");
-  return aiEditing({ data: { q, history: history.slice(-10), language } });
+  const accessToken = await getAiAccessToken();
+  return aiEditing({ data: { q, history: history.slice(-10), language, accessToken } });
 }
 
 export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
 export async function analyzeTikTok(handle: string, s: TikTokStats, language: "my" | "en" = "my") {
   need(handle.trim(), "TikTok username သို့မဟုတ် URL ထည့်ပါ");
   need(s.followers > 0 && s.avgViews > 0, "Followers နဲ့ ပျမ်းမျှ Views ကို ထည့်ပါ");
-  return aiTikTok({ data: { handle, ...s, language } });
+  const accessToken = await getAiAccessToken();
+  return aiTikTok({ data: { handle, ...s, language, accessToken } });
 }
 
 export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
   need(goal, "ပန်းတိုင် ရွေးပါ");
-  return aiGrowth({ data: { goal, language } });
+  const accessToken = await getAiAccessToken();
+  return aiGrowth({ data: { goal, language, accessToken } });
 }
 
 export const demoDashboard = {
@@ -94,6 +113,7 @@ export type ConnectedTikTokAnalysis = {
 };
 
 export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Promise<ConnectedTikTokAnalysis> {
+  const accessToken = await getAiAccessToken();
   const response = await fetch("/api/tiktok/analyzer", { cache: "no-store" });
   const result = await response.json() as Omit<ConnectedTikTokAnalysis, "analysis"> & { error?: string };
   if (!response.ok) throw new Error(result.error ?? "TikTok အချက်အလက် ရယူ၍ မရပါ။");
@@ -109,6 +129,7 @@ export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Prom
     likes: stats.likes,
     videos: stats.videos,
     language,
+    accessToken,
   } });
   return { ...result, analysis };
 }
