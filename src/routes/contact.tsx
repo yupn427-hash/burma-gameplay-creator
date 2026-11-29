@@ -31,7 +31,8 @@ const faqEnglish: Record<string, { category: string; question: string; answer: s
   "ဘာသာစကားနဲ့ Theme ကို ဘယ်လိုပြောင်းမလဲ။": { category: "Settings", question: "How do I change the language and theme?", answer: "Open Settings, choose Language, Theme, Accent, or Appearance, then select Save Changes." },
   "AI အဖြေတွေ အမြဲမှန်ပါသလား။": { category: "AI", question: "Are AI answers always accurate?", answer: "No. AI can make mistakes or provide outdated information. Verify game patches, platform policies, and important details with official sources." },
 };
-\nfunction ContactPage() {
+
+function ContactPage() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [search, setSearch] = useState("");
   const [question, setQuestion] = useState("");
