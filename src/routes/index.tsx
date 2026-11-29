@@ -11,13 +11,50 @@ export const Route = createFileRoute("/")({
 });
 
 
+const HERO_ARTWORK_SLIDES = [
+  "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAzNKAIOFfAABh6JUjhZQ7610008",
+  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
+  "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
+  "https://genshin.jmp.blue/characters/raiden-shogun/gacha-splash",
+];
+
+function CrossfadeHeroArtwork() {
+  const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0], HERO_ARTWORK_SLIDES[1]]);
+  const [activeLayer, setActiveLayer] = useState(0);
+  useEffect(() => {
+    let nextSlide = 2;
+    let activeSlot = 0;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const nextUrl = HERO_ARTWORK_SLIDES[nextSlide % HERO_ARTWORK_SLIDES.length];
+      const preload = new Image();
+      preload.onload = () => {
+        const nextSlot = 1 - activeSlot;
+        setLayers((current) => { const updated: [string, string] = [...current]; updated[nextSlot] = nextUrl; return updated; });
+        window.requestAnimationFrame(() => setActiveLayer(nextSlot));
+        activeSlot = nextSlot;
+        nextSlide += 1;
+      };
+      preload.onerror = () => { nextSlide += 1; };
+      preload.src = nextUrl;
+    }, 8500);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[68%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_42%)]">
+      {layers.map((src, index) => (
+        <img key={index} src={src} alt="" className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-center " + (activeLayer === index ? "is-active" : "")} />
+      ))}
+      <div className="absolute inset-0 bg-gradient-to-l from-slate-950/10 via-slate-950/25 to-transparent" />
+    </div>
+  );
+}
 function Home() {
   const en = useUiLanguage() === "en";
   const [spotlightItems, setSpotlightItems] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
-  const [artworkIndex, setArtworkIndex] = useState(0);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -96,27 +133,18 @@ function Home() {
     .sort((a, b) => b.visits - a.visits || nav.findIndex((n) => n.to === a.to) - nav.findIndex((n) => n.to === b.to))
     .slice(0, 4), [routeUsage]);
 
-  const spotlightArtwork = [
-    "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=85",
-    "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=1200&q=85",
-    "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1200&q=85",
-    "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=1200&q=85",
-    "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1200&q=85",
-    "https://images.unsplash.com/photo-1493711662062-fa541a0f069f?auto=format&fit=crop&w=1200&q=85",
-  ];
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        setArtworkIndex((current) => (current + 1) % spotlightArtwork.length);
-      }
-    }, 6500);
-    return () => window.clearInterval(timer);
-  }, []);
+  const heroArtworkByName: Record<string, string> = {
+    miya: "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAzNKAIOFfAABh6JUjhZQ7610008",
+    ahri: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
+    jett: "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
+    "raiden shogun": "https://genshin.jmp.blue/characters/raiden-shogun/gacha-splash",
+  };
+  const getHeroArtwork = (hero: string) => heroArtworkByName[hero.trim().toLowerCase()] ?? null;
 
   return (
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
-        <img key={artworkIndex} src={spotlightArtwork[artworkIndex]} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[62%] animate-[heroArtworkFade_900ms_ease] object-cover object-center opacity-40 [mask-image:linear-gradient(to_right,transparent,black_48%)]" />
+        <CrossfadeHeroArtwork />
         <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
@@ -160,11 +188,17 @@ function Home() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
-                <div className="relative h-32 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  <img key={`${item.game}-${artworkIndex}`} src={spotlightArtwork[(spotlightShown.indexOf(item) + artworkIndex) % spotlightArtwork.length]} alt={`${item.game} gaming artwork`} loading="lazy" className="h-full w-full object-cover opacity-75 transition duration-700 group-hover:scale-105 group-hover:opacity-95" onError={(event) => { event.currentTarget.style.display = "none"; }} />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/15 to-transparent" />
+                <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
+                  {getHeroArtwork(item.hero) ? (
+                    <img src={getHeroArtwork(item.hero)!} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  ) : (
+                    <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]">
+                      <span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span>
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/10 to-transparent" />
                   <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
-                  <Gamepad2 className="absolute right-3 top-3 h-5 w-5 text-white drop-shadow" />
+                  <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-[10px] font-semibold text-white/90">{item.game}</span>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-2">
