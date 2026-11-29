@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus } from "lucide-react";
-import { analyzeConnectedTikTok, saveGeneratedResult } from "@/lib/services";
+import { analyzeConnectedTikTok, analyzeTikTok, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
@@ -22,6 +22,14 @@ function Page() {
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
   const task = useTask(analyzeConnectedTikTok);
+  const manualTask = useTask(analyzeTikTok);
+  const [manual, setManual] = useState({ handle: "", followers: "", avgViews: "", avgLikes: "", posts: "", avgWatch: "" });
+  const manualReady = Boolean(manual.handle.trim() && Number(manual.followers) > 0 && Number(manual.avgViews) > 0 &&
+    ["followers", "avgViews", "avgLikes", "posts", "avgWatch"].every((key) => manual[key as keyof typeof manual] !== ""));
+  const runManual = () => {
+    if (!manualReady) { toast.error("Username၊ Followers၊ Average Views နှင့် ကျန်အချက်အလက်များ ဖြည့်ပါ"); return; }
+    void manualTask.run(manual.handle.trim(), { followers: Number(manual.followers), avgViews: Number(manual.avgViews), avgLikes: Number(manual.avgLikes), posts: Number(manual.posts), avgWatch: Number(manual.avgWatch) }, language);
+  };
 
   const refreshConnection = async () => {
     setChecking(true);
@@ -84,6 +92,25 @@ function Page() {
           <p className="text-muted-foreground">အကောင့်ပိုင်ရှင်ကိုယ်တိုင် TikTok မှာ Login ဝင်ပြီး Profile နှင့် Statistics ခွင့်ပြုချက်ပေးမှသာ ဒေတာကို ရယူပါမယ်။ Password ကို ဒီ Website မှာ မထည့်ရပါ။</p>
         </div>
       </div>
+
+      <section className="panel mb-5 space-y-4">
+        <div><h2 className="font-semibold">Manual Account Audit</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">TikTok အကောင့် မချိတ်ဆက်ထားလည်း ကိုယ်တိုင်သိထားသော Analytics အချက်အလက်များ ဖြည့်ပြီး AI သုံးသပ်ချက် ရယူနိုင်ပါသည်။ Username သို့မဟုတ် Profile Link သည် မှတ်တမ်းအမည်အဖြစ်သာ အသုံးပြုမည်ဖြစ်ပြီး Link ကို အလိုအလျောက် scrape မလုပ်ပါ။</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([["handle","TikTok Username / Profile Link","ဥပမာ @gamecreator"],["followers","Followers","ဥပမာ 1200"],["avgViews","ပျမ်းမျှ Views","ဥပမာ 3500"],["avgLikes","ပျမ်းမျှ Likes","ဥပမာ 240"],["posts","စုစုပေါင်း Posts","ဥပမာ 85"],["avgWatch","ပျမ်းမျှ Watch (%)","ဥပမာ 42"]] as const).map(([key,label,placeholder]) => (
+            <label key={key} className="block space-y-1.5 text-sm"><span className="font-medium">{label}</span><input className="input w-full" type={key==="handle"?"text":"number"} min={key==="avgLikes"||key==="posts"||key==="avgWatch"?0:1} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} /></label>
+          ))}
+        </div>
+        <p className="text-xs leading-5 text-muted-foreground">Engagement Rate ကို Average Likes ÷ Average Views × 100 ဖြင့် တွက်ချက်ပါမည်။ Watch % သည် ကိုယ်တိုင်ထည့်သွင်းသောတန်ဖိုးဖြစ်ပြီး TikTok မှ တိုက်ရိုက်စစ်ဆေးထားခြင်း မဟုတ်ပါ။</p>
+        <RunButton status={manualTask.status} label="Manual Audit ပြုလုပ်ရန်" onClick={runManual} />
+        <Result status={manualTask.status} error={manualTask.error} empty="အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။">
+          {manualTask.data && <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
+            {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
+            <button className="btn btn-secondary" onClick={()=>void saveGeneratedResult("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ"))}>Manual Audit သိမ်းရန်</button>
+          </div>}
+        </Result>
+      </section>
+      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border"/>TikTok Official Connection<span className="h-px flex-1 bg-border"/></div>
 
       {checking ? (
         <div className="panel text-sm text-muted-foreground">TikTok ချိတ်ဆက်မှု စစ်ဆေးနေသည်...</div>
