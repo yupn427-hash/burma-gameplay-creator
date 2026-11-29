@@ -21,7 +21,7 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   // Official square hero portrait from the Honor of Kings global hero page (Xiao Qiao, ID 106).
   // Always prefer this verified portrait over an AI-supplied URL for this known hero.
   if (/honor of kings/i.test(game) && /xiao\s*qiao/i.test(hero)) {
-    result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/en//image/20230228/16775747628309.png";
+    result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/en//image/20230217/16766165191362.jpg";
     result.sources = result.sources.filter((source) => source.url !== "https://world.honorofkings.com/zlkdatasys/ip/hero/en/106.html");
     result.sources.unshift({ title: "Honor of Kings Official — Xiao Qiao", url: "https://world.honorofkings.com/zlkdatasys/ip/hero/en/106.html" });
     if (!result.buildItems.length) {
