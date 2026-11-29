@@ -33,9 +33,9 @@ function Home() {
           </div>
         </div>
         <div className="relative z-10 mt-8 flex flex-wrap gap-2 border-t border-white/10 pt-5 sm:mt-10">
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">AI POWERED WORKSPACE</span>
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">GAMING FIRST</span>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-primary">BUILT FOR CREATORS</span>
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">AI IDEA GENERATOR</span>
+          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">HERO ENCYCLOPEDIA</span>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-primary">TIKTOK GROWTH TOOLS</span>
         </div>
       </section>
 
