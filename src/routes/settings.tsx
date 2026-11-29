@@ -206,7 +206,7 @@ function Page() {
             <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder={en ? "e.g. MM Gamer" : "ဥပမာ - MM Gamer"} /></label>
             <label className="text-sm sm:col-span-2">{en ? "Profile Image URL" : "Profile ပုံ URL"}<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
           </div>
-          <button className="btn btn-primary settings-action-btn" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save Profile" : "Profile သိမ်းရန်"}</button>
+          <button className="btn btn-primary settings-action-btn" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
         </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
       </section>
 
@@ -260,7 +260,7 @@ function Page() {
         </div>
         <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-secondary/30 p-4"><span><span className="block text-sm font-semibold">{en?"Interface animations":"Interface Animation"}</span><span className="mt-1 block text-xs text-muted-foreground">{en?"Turn off motion for a calmer experience":"လှုပ်ရှားမှုများကို ပိတ်ပြီး ပိုငြိမ်သက်စွာ အသုံးပြုနိုင်ပါတယ်။"}</span></span><input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--primary)]" checked={prefs.motion} onChange={e=>updateAppearanceDraft({motion:e.target.checked})}/></label>
         <GlobalBackgroundSettings language={prefs.language}/>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="btn btn-primary settings-action-btn" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save appearance":"အသွင်အပြင် သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="btn btn-primary settings-action-btn" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save":"သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
       </section>
 
       <section className="panel space-y-3">
