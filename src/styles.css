@@ -242,3 +242,17 @@
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 
 
+
+
+/* Mobile PWA safe-area and bottom navigation */
+.mobile-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  min-height: calc(4.15rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .mobile-bottom-nav { display: none; }
+}
+@media (max-width: 1023px) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  button, a { -webkit-tap-highlight-color: transparent; }
+}
