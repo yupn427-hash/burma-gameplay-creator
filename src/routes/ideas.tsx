@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { generateIdeas, saveIdeas } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -11,9 +11,9 @@ export const Route = createFileRoute("/ideas")({
   component: Page,
 });
 
-function Page() {
-  const [game, setGame] = useState(() => getCreatorPreferences().game);
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);\n
+  const [game, setGame] = useState("");
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const t = useTask(generateIdeas);
   const [saving, setSaving] = useState(false);
   const save = async () => {
