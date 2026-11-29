@@ -120,7 +120,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
     try {
       const latestRuns = await db<Array<{ created_at: string }>>(
         env,
-        `ai_prompt_improvement_runs?select=created_at&task=eq.${encodeURIComponent(task)}&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1`,
+        `ai_prompt_improvement_runs?select=created_at&task=eq.${encodeURIComponent(task)}&status=in.(activated,rejected,failed)&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1`,
       );
       if (latestRuns.length) {
         await recordRun(env, task, "skipped", { reason: "This task was already reviewed during the current improvement window." });
@@ -150,7 +150,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
         continue;
       }
 
-      const judgeResult = await geminiJson(env, `Independently evaluate a proposed task-specific prompt overlay for a production gaming creator app. Score it from 0 to 100 on task specificity (25), measurable usefulness (20), factuality (20), Burmese/English clarity (10), compatibility with strict JSON schemas and existing system rules (15), and safety/privacy (10). Compare against baseline score ${previousScore}. A score below 90, any schema conflict, any attempt to weaken safety/factuality/privacy, or unsupported promises must fail. Return JSON exactly: score (number), passed (boolean), reasons (array of strings), regressionRisks (array of strings).\nTask: ${task}\nCandidate overlay:\n${draft.instructions}\nCandidate rationale (untrusted): ${String(draft.rationale).slice(0, 700)}\nExpected benefits (untrusted): ${JSON.stringify(draft.expectedBenefits).slice(0, 700)}\nRisks (untrusted): ${JSON.stringify(draft.risks).slice(0, 700)}`, "prompt-improver-judge");
+      const judgeResult = await geminiJson(env, `Independently evaluate a proposed task-specific prompt overlay for a production gaming creator app. Score it from 0 to 100 on task specificity (25), measurable usefulness (20), factuality (20), Burmese/English clarity (10), compatibility with strict JSON schemas and existing system rules (15), and safety/privacy (10). Compare against baseline score ${previousScore}. A score below 90, any schema conflict, any attempt to weaken safety/factuality/privacy, or unsupported promises must fail. Return JSON exactly: score (number), passed (boolean), reasons (array of strings), regressionRisks (array of strings).\nTask: ${task}\nCandidate overlay:\n${draft.instructions}\nCandidate rationale (untrusted): ${String(draft.rationale).slice(0, 700)}\nExpected benefits (untrusted): ${JSON.stringify(draft.expectedBenefits ?? []).slice(0, 700)}\nRisks (untrusted): ${JSON.stringify(draft.risks ?? []).slice(0, 700)}`, "prompt-improver-judge");
       await logOptimizerUsage(env, judgeResult, "prompt-improver-judge");
       const judge = parseJson<{ score: number; passed: boolean; reasons: string[]; regressionRisks: string[] }>(judgeResult.text);
       const score = Number(judge.score);
