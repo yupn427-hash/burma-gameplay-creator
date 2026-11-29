@@ -204,3 +204,39 @@
 @media (prefers-reduced-motion: reduce) {
   .esports-panel, .app-nav-link, .esports-action { transition: none; }
 }
+
+
+/* User-selectable settings themes and layout preferences */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: oklch(0.97 0.008 250);
+  --foreground: oklch(0.2 0.025 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.025 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.025 255);
+  --secondary: oklch(0.93 0.012 250);
+  --secondary-foreground: oklch(0.23 0.02 255);
+  --muted: oklch(0.93 0.012 250);
+  --muted-foreground: oklch(0.48 0.025 255);
+  --border: oklch(0.86 0.018 250);
+  --input: oklch(0.86 0.018 250);
+  --sidebar: oklch(0.94 0.012 250);
+  --sidebar-foreground: oklch(0.22 0.025 255);
+  --sidebar-accent: oklch(0.89 0.025 190);
+  --sidebar-border: oklch(0.84 0.02 250);
+}
+:root[data-theme="light"] body {
+  background-image: radial-gradient(ellipse at 78% -12%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 38%), linear-gradient(180deg,#f6f8fb,#edf2f7);
+}
+:root[data-theme="light"] .app-sidebar { background: linear-gradient(180deg,#f8fafc,#eaf0f6); box-shadow: 12px 0 32px rgba(20,40,60,.07); }
+:root[data-theme="light"] .app-topbar { background: rgba(248,250,252,.88); border-color: rgba(30,50,70,.12); }
+:root[data-theme="light"] .esports-hero { background: linear-gradient(112deg,#172637,#203d4b 65%,#244b52); }
+:root[data-theme="light"] .esports-panel { background: linear-gradient(145deg,#fff,#f4f7fa); border-color: rgba(30,50,70,.14); }
+:root[data-theme="light"] .esports-outline { color: var(--foreground); background: rgba(255,255,255,.72); border-color: rgba(30,50,70,.2); }
+:root[data-accent="cyan"] { --primary: oklch(0.78 0.15 205); --primary-foreground: oklch(0.16 0.03 235); --ring: oklch(0.78 0.15 205); --success: oklch(0.72 0.15 185); }
+:root[data-accent="violet"] { --primary: oklch(0.75 0.17 295); --primary-foreground: oklch(0.98 0.01 295); --ring: oklch(0.75 0.17 295); --success: oklch(0.72 0.15 155); }
+:root[data-accent="lime"] { --primary: oklch(0.82 0.18 155); --primary-foreground: oklch(0.18 0.03 150); --ring: oklch(0.82 0.18 155); }
+:root[data-density="compact"] .panel { padding: .85rem; }
+:root[data-density="compact"] .esports-panel { padding: .9rem; }
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
