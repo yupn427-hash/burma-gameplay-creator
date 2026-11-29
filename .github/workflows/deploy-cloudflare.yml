@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-production
+  group: cloudflare-deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -38,4 +38,11 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bunx wrangler@4 deploy --config .output/server/wrangler.json
+        run: >-
+          bunx wrangler@4 deploy
+          --config .output/server/wrangler.json
+          --var AI_PROVIDER:${{ vars.AI_PROVIDER || 'cloudflare' }}
+          --var AI_PROVIDER_FAST:${{ vars.AI_PROVIDER_FAST || 'cloudflare' }}
+          --var AI_PROVIDER_REASONING:${{ vars.AI_PROVIDER_REASONING || 'cloudflare' }}
+          --var AI_PROVIDER_CREATIVE:${{ vars.AI_PROVIDER_CREATIVE || 'cloudflare' }}
+          --var AI_FALLBACK_PROVIDERS:${{ vars.AI_FALLBACK_PROVIDERS || 'gemini' }}
