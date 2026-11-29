@@ -114,7 +114,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
     env,
     `ai_usage_events?select=task,created_at&status=eq.success&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=150`,
   );
-  const tasks = [...new Set(usage.map((row) => row.task).filter((task) => /^[a-z0-9][a-z0-9-]{0,79}$/i.test(task)))].slice(0, MAX_TASKS_PER_RUN);
+  const tasks = [...new Set(usage.map((row) => row.task).filter((task) => /^[a-z0-9][a-z0-9-]{0,79}$/i.test(task) && !task.startsWith("prompt-improver")))].slice(0, MAX_TASKS_PER_RUN);
 
   for (const task of tasks) {
     try {
