@@ -39,7 +39,7 @@ function providerModel(provider: AiProvider, kind: AiRouteKind, env: AiRouterEnv
   if (provider === "openrouter") {
     const configured = kind === "fast" ? env.OPENROUTER_MODEL_FAST :
       kind === "reasoning" ? env.OPENROUTER_MODEL_REASONING : env.OPENROUTER_MODEL_CREATIVE;
-    return configured?.trim() || env.OPENROUTER_MODEL?.trim();
+    return configured?.trim() || env.OPENROUTER_MODEL?.trim() || "openrouter/free";
   }
   if (provider === "openai") {
     const configured = kind === "fast" ? env.OPENAI_MODEL_FAST :
