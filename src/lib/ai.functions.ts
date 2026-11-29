@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { askJson, getAiUsage, schemas } from "./ai.server";
+import { askJson, schemas } from "./ai.server";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
 
 export const aiIdeas = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ game: s(100), accessToken: s(4096), language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .inputValidator((d) => z.object({ game: s(100), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
 Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
@@ -32,11 +32,11 @@ Make all six concepts genuinely different: skill showcase, funny moment, challen
 Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep proper game, hero, and skill names and source URLs in their standard form. Write complete, natural sentences with correct grammar and punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { language: data.language, accessToken: data.accessToken, webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
+    { language: data.language, webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
   )).items);
 
 export const aiCaption = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ topic: s(500), tone: s(30), accessToken: s(4096), language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .inputValidator((d) => z.object({ topic: s(500), tone: s(30), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
     `You are a short-form gaming caption writer for Myanmar creators.
 Video details supplied by the creator: "${data.topic}"
@@ -61,11 +61,11 @@ LANGUAGE AND WRITING:
 - Return valid JSON matching the schema exactly. No extra keys or commentary.`,
     "caption",
     schemas.caption,
-    { language: data.language, accessToken: data.accessToken }
+    { language: data.language }
   ));
 
 export const aiEditing = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ q: s(), history: historySchema, accessToken: s(4096), language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .inputValidator((d) => z.object({ q: s(), history: historySchema, language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => {
     const context = (data.history ?? []).slice(-10).map((item, index) => ({
       turn: index + 1,
@@ -94,15 +94,14 @@ export const aiEditing = createServerFn({ method: "POST" })
       "answer",
       schemas.answer,
       /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
-        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language, accessToken: data.accessToken }
-        : { language: data.language, accessToken: data.accessToken }
+        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language }
+        : { language: data.language }
     )).answer;
   });
 
 export const aiTikTok = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     handle: s(100),
-    accessToken: s(4096),
     language: z.enum(["my", "en"]).default("my"),
     followers: z.number().int().min(1).max(1000000000),
     avgViews: z.number().int().min(1).max(1000000000),
@@ -138,12 +137,12 @@ LANGUAGE AND FORMAT:
 - Return valid JSON with exactly engagement, reach, and tips. No extra keys or commentary.`,
     "tiktok_analysis",
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false },
-    { language: data.language, accessToken: data.accessToken }
+    { language: data.language }
   )));
 
 
 export const aiGrowth = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ goal: s(200), accessToken: s(4096), language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .inputValidator((d) => z.object({ goal: s(200), language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => (await askJson<{ items: string[] }>(
     `You are a practical growth coach for a small Myanmar gaming creator.
 Creator goal: "${data.goal}"
@@ -172,13 +171,12 @@ LANGUAGE AND FORMAT:
 - Return exactly 6 items in the existing JSON schema. No extra keys or commentary.`,
     "growth",
     schemas.list,
-    { language: data.language, accessToken: data.accessToken }
+    { language: data.language }
   )).items);
 
 export const aiTikTokConnected = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     displayName: s(100),
-    accessToken: s(4096),
     language: z.enum(["my", "en"]).default("my"),
     verified: z.boolean(),
     followers: z.number().int().min(0).max(1000000000),
@@ -206,10 +204,5 @@ LANGUAGE AND WRITING QUALITY ARE CRITICAL:
 Every string must follow the selected single-language rule exactly.`,
     "tiktok_connected_analysis",
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
-    { language: data.language, accessToken: data.accessToken }
+    { language: data.language }
   ));
-
-
-export const aiUsage = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ accessToken: s(4096) }).parse(d))
-  .handler(async ({ data }) => getAiUsage(data.accessToken));
