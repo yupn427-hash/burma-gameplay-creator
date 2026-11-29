@@ -373,10 +373,13 @@
     "id": 148,
     "name": "Jiang Ziya",
     "aliases": [
-      "Jiang Ziya"
+      "Jiang Ziya",
+      "Ziya"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/148.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "ZIYA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 149,
@@ -468,7 +471,9 @@
       "Nakoruru"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/162.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "NAKORURU",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 163,
@@ -477,7 +482,9 @@
       "Ukyo Tachibana"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/163.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "UKYO TACHIBANA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 166,
@@ -486,7 +493,9 @@
       "Arthur"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/166.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "ARTHUR",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 167,
@@ -507,7 +516,9 @@
       "Lumburr"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/168.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-mismatch",
+    "officialPageName": "LAPULAPU",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 169,
@@ -528,7 +539,9 @@
       "Liu Bei"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/170.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "LIU BEI",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 171,
@@ -537,7 +550,9 @@
       "Zhang Fei"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/171.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "ZHANG FEI",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 173,
@@ -546,7 +561,9 @@
       "Fang"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/173.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "FANG",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 174,
@@ -555,7 +572,9 @@
       "Consort Yu"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/174.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "CONSORT YU",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 175,
@@ -564,7 +583,9 @@
       "Kui"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/175.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "KUI",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 176,
@@ -573,7 +594,9 @@
       "Yuhuan"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/176.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "YUHUAN",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 177,
@@ -582,7 +605,9 @@
       "Chano"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/177.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "CHANO",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 178,
@@ -591,7 +616,9 @@
       "Yang Jian"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/178.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "YANG JIAN",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 179,
@@ -600,7 +627,9 @@
       "Nuwa"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/179.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "NUWA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 180,
@@ -609,7 +638,9 @@
       "Nezha"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/180.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "NEZHA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 182,
@@ -630,7 +661,9 @@
       "Athena"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/183.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "ATHENA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 184,
@@ -639,7 +672,9 @@
       "Cai Yan"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/184.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "CAI YAN",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 185,
@@ -677,7 +712,9 @@
       "Guiguzi"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/189.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "GUIGUZI",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 190,
@@ -686,7 +723,9 @@
       "Kongming"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/190.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "KONGMING",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 191,
@@ -695,7 +734,9 @@
       "Da Qiao"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/191.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "DA QIAO",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 192,
@@ -704,7 +745,9 @@
       "Huang Zhong"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/192.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "HUANG ZHONG",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 193,
@@ -713,7 +756,9 @@
       "Kaizer"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/193.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "KAIZER",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 194,
@@ -731,7 +776,9 @@
       "Xuance"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/195.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "XUANCE",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 196,
@@ -740,7 +787,9 @@
       "Shouyue"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/196.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "SHOUYUE",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 197,
@@ -749,7 +798,9 @@
       "Yixing"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/197.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "YIXING",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 198,
@@ -758,7 +809,9 @@
       "Menki"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/198.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "MENKI",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 199,
@@ -894,7 +947,9 @@
       "Erin"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/517.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-mismatch",
+    "officialPageName": "AUGRAN",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 518,
@@ -912,7 +967,9 @@
       "Yao"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/522.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "YAO",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 523,
@@ -930,7 +987,9 @@
       "Meng Ya"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/524.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "MENG YA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 525,
@@ -957,7 +1016,9 @@
       "Lam"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/528.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "LAM",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 529,
@@ -975,7 +1036,9 @@
       "Jing"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/531.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "JING",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 533,
@@ -984,7 +1047,9 @@
       "Agudo"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/533.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "AGUDO",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 534,
@@ -993,7 +1058,9 @@
       "Sakeer"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/534.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "SAKEER",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 536,
@@ -1002,7 +1069,9 @@
       "Charlotte"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/536.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "CHARLOTTE",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 537,
@@ -1011,7 +1080,9 @@
       "Devara"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/537.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "DEVARA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 538,
@@ -1020,7 +1091,9 @@
       "Ying"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/538.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "YING",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 540,
@@ -1038,7 +1111,9 @@
       "Feyd"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/542.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "FEYD",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 544,
@@ -1075,7 +1150,9 @@
       "Heino"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/563.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "HEINO",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 564,
@@ -1084,7 +1161,9 @@
       "Dolia"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/564.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-mismatch",
+    "officialPageName": "MAYENE",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 567,
@@ -1111,7 +1190,9 @@
       "Augran"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/577.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-mismatch",
+    "officialPageName": "DYADIA",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 581,
@@ -1120,7 +1201,9 @@
       "Flowborn"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/581.html",
-    "verification": "id-name-provided-page-not-individually-verified"
+    "verification": "official-page-name-checked",
+    "officialPageName": "FLOWBORN",
+    "verifiedOn": "2026-11-29"
   },
   {
     "id": 582,
