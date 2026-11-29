@@ -23,7 +23,7 @@ const applyAppearance = (p: Preferences) => {
 };
 
 export const Route = createFileRoute("/settings")({
-  head: () => seo("ဆက်တင်", "Creator Profile, AI Preferences, Appearance, Notifications, Data နှင့် Account Settings"),
+  head: () => seo("ဆက်တင်", "Website language, creator profile, AI preferences, appearance, account data, and connections."),
   component: Page,
 });
 
