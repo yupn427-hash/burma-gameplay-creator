@@ -61,7 +61,8 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8" },
       });
     }
-  },  async scheduled(_controller: unknown, env: unknown) {
+  },
+  async scheduled(_controller: unknown, env: unknown) {
     await runPromptImprovement(env);
   },
 };
