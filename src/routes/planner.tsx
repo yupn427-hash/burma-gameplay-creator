@@ -165,8 +165,19 @@ function Page() {
         if (!post.reminder_minutes || post.status === "posted" || post.status === "skipped" || notified.current.has(post.id)) return;
         const due = new Date(`${post.planned_date}T${post.planned_time}:00`).getTime() - post.reminder_minutes * 60_000;
         if (due <= now && due > now - 60_000) {
-          new Notification("Content Planner", { body: `${post.title} — ${post.planned_time}` });
           notified.current.add(post.id);
+          const options = { body: `${post.title} — ${post.planned_time}` };
+          if ("serviceWorker" in navigator) {
+            void navigator.serviceWorker.getRegistration().then(async (registration) => {
+              if (registration) {
+                await registration.showNotification("Content Planner", options);
+              } else if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                new Notification("Content Planner", options);
+              }
+            }).catch(() => undefined);
+          } else if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            try { new Notification("Content Planner", options); } catch { /* Mobile browsers require service-worker notifications. */ }
+          }
         }
       });
     };
