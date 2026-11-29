@@ -7,6 +7,7 @@ const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export type HeroEncyclopediaEntry = {
   game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
+    loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
   skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
   combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
   strengths: string[]; weaknesses: string[]; patchNote: string;
