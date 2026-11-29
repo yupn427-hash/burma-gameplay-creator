@@ -274,20 +274,33 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const enrichedPrompt = webContext ? `${prompt}\n\n${webContext}` : prompt;
 
     const language = options?.language ?? "my";
-    const hasWrongLanguageFormat = (value: unknown): boolean => {
+    const hasWrongLanguageFormat = (value: unknown, field = ""): boolean => {
       if (typeof value === "string") {
+        // Names, official labels, and source metadata are allowed to retain their
+        // original spelling; only validate substantial user-facing prose.
+        if (/^(game|hero|name|type|url|title)$/i.test(field)) return false;
         if (language === "my") {
-          if (/English\s*:/i.test(value)) return true;
-          const prose = value.replace(/https?:\/\/\S+/g, "").replace(/#[A-Za-z0-9_-]+/g, "").trim();
-          const myCharacters = (prose.match(/[\u1000-\u109F]/g) ?? []).length;
-          const longEnglishWords = (prose.match(/[A-Za-z]{3,}/g) ?? []).length;
-          return prose.length > 45 && myCharacters < 5 && longEnglishWords >= 5;
+          if (/English\\s*:/i.test(value)) return true;
+          const prose = value
+            .replace(/https?:\\/\\/\\S+/g, "")
+            .replace(/#[A-Za-z0-9_-]+/g, "")
+            .trim();
+          const myCharacters = (prose.match(/[\\u1000-\\u109F]/g) ?? []).length;
+          const latinLetters = (prose.match(/[A-Za-z]/g) ?? []).length;
+          // Do not mistake official game/skill terminology or a few English
+          // loanwords inside Burmese sentences for a language-mixing failure.
+          return prose.length > 70
+            && myCharacters < 12
+            && latinLetters > 45
+            && latinLetters / (latinLetters + myCharacters) > 0.72;
         }
-        if (language === "en") return /မြန်မာဘာသာ\s*:/i.test(value) || /[\u1000-\u109F]/.test(value);
+        if (language === "en") return /မြန်မာဘာသာ\\s*:/i.test(value) || /[\\u1000-\\u109F]/.test(value);
         return false;
       }
-      if (Array.isArray(value)) return value.some(hasWrongLanguageFormat);
-      if (value && typeof value === "object") return Object.values(value).some(hasWrongLanguageFormat);
+      if (Array.isArray(value)) return value.some((item) => hasWrongLanguageFormat(item, field));
+      if (value && typeof value === "object") {
+        return Object.entries(value).some(([key, item]) => hasWrongLanguageFormat(item, key));
+      }
       return false;
     };
     const firstText = await request(enrichedPrompt);
