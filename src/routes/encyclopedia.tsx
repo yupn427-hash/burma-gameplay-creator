@@ -177,7 +177,7 @@ function Page() {
             ) : (
               <p className="text-sm text-muted-foreground">{language === "en" ? "No official lore portal is configured for this game yet." : "ဒီဂိမ်းအတွက် Official Lore Link ကို မထည့်ရသေးပါ။"}</p>
             )}
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These are curated official links built into the website. The page does not run a web search to create them." : "ဒီ Link တွေကို Website ထဲမှာ ကြိုတင်သတ်မှတ်ထားတာဖြစ်ပြီး Link ရှာဖို့ Website က Web Search မလုပ်ပါ။"}</p>
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These official links are checked and curated. Some games provide a direct lore page; where an exact lore URL cannot be confirmed, the link opens the official hero directory instead." : "ဒီ Official Link တွေကို စစ်ဆေးပြီး ရွေးချယ်ထားပါတယ်။ ဂိမ်းအချို့မှာ Lore တိုက်ရိုက်စာမျက်နှာ ရှိပေမယ့် URL အတိအကျ မအတည်ပြုနိုင်တဲ့အခါ Official Hero Directory ကိုသာ ဖွင့်ပေးပါတယ်။"}</p>
           </section>
 
           <section className="panel">
