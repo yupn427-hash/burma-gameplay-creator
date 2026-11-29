@@ -96,24 +96,24 @@ function Page() {
 
       <section className="panel space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Editing Project အချက်အလက်</h2>
-          <span className="text-xs text-muted-foreground">အကြံပြုချက် ပိုကိုက်ညီစေရန်</span>
+          <h2 className="font-semibold">{language === "en" ? "Editing Project Details" : "Editing Project အချက်အလက်"}</h2>
+          <span className="text-xs text-muted-foreground">{language === "en" ? "For more relevant recommendations" : "အကြံပြုချက် ပိုကိုက်ညီစေရန်"}</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label htmlFor="editing-app" className="mb-1 block text-sm font-medium">အသုံးပြုမည့် App</label><select id="editing-app" className="field" value={app} onChange={(e) => setApp(e.target.value)}><option>CapCut</option><option>VN Video Editor</option><option>Adobe Premiere Pro</option><option>DaVinci Resolve</option><option>အခြား / မသတ်မှတ်ရသေး</option></select></div>
-          <div><label htmlFor="editing-destination" className="mb-1 block text-sm font-medium">တင်မည့် Platform</label><select id="editing-destination" className="field" value={destination} onChange={(e) => setDestination(e.target.value)}><option>TikTok</option><option>YouTube Shorts</option><option>YouTube Gaming</option><option>Facebook Reels</option><option>အခြား</option></select></div>
-          <div><label htmlFor="editing-style" className="mb-1 block text-sm font-medium">Video ပုံစံ</label><select id="editing-style" className="field" value={style} onChange={(e) => setStyle(e.target.value)}><option>Gameplay Highlight</option><option>Funny Moments</option><option>Tutorial / Tips</option><option>Match Recap</option><option>Live Stream Clip</option><option>Montage</option></select></div>
-          <div><label htmlFor="editing-footage" className="mb-1 block text-sm font-medium">မူရင်းဗီဒီယို အချိုး</label><select id="editing-footage" className="field" value={footage} onChange={(e) => setFootage(e.target.value)}><option>16:9 Landscape</option><option>9:16 Portrait</option><option>1:1 Square</option><option>မသိ / မသတ်မှတ်ရသေး</option></select></div>
-          <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">လိုချင်သည့် Video ကြာချိန်</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
+          <div><label htmlFor="editing-app" className="mb-1 block text-sm font-medium">{language === "en" ? "Editing App" : "အသုံးပြုမည့် App"}</label><select id="editing-app" className="field" value={app} onChange={(e) => setApp(e.target.value)}><option>CapCut</option><option>VN Video Editor</option><option>Adobe Premiere Pro</option><option>DaVinci Resolve</option><option>အခြား / မသတ်မှတ်ရသေး</option></select></div>
+          <div><label htmlFor="editing-destination" className="mb-1 block text-sm font-medium">{language === "en" ? "Publishing Platform" : "တင်မည့် Platform"}</label><select id="editing-destination" className="field" value={destination} onChange={(e) => setDestination(e.target.value)}><option>TikTok</option><option>YouTube Shorts</option><option>YouTube Gaming</option><option>Facebook Reels</option><option>အခြား</option></select></div>
+          <div><label htmlFor="editing-style" className="mb-1 block text-sm font-medium">{language === "en" ? "Video Style" : "Video ပုံစံ"}</label><select id="editing-style" className="field" value={style} onChange={(e) => setStyle(e.target.value)}><option>Gameplay Highlight</option><option>Funny Moments</option><option>Tutorial / Tips</option><option>Match Recap</option><option>Live Stream Clip</option><option>Montage</option></select></div>
+          <div><label htmlFor="editing-footage" className="mb-1 block text-sm font-medium">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><select id="editing-footage" className="field" value={footage} onChange={(e) => setFootage(e.target.value)}><option>16:9 Landscape</option><option>9:16 Portrait</option><option>1:1 Square</option><option>မသိ / မသတ်မှတ်ရသေး</option></select></div>
+          <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">{language === "en" ? "Target Video Duration" : "လိုချင်သည့် Video ကြာချိန်"}</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
         </div>
         <p className="text-xs text-muted-foreground">မူရင်း 16:9 Gameplay ကို မဖြတ်တောက်ဘဲ ထိန်းသိမ်းရန် ဦးစားပေးထားသည်။ Platform အတွက် အခြားအချိုးလိုအပ်ပါက မူရင်းဖိုင်ကို မပြောင်းဘဲ သီးခြား Copy ဖြင့် ပြင်ဆင်ရန် အကြံပြုပါမည်။</p>
       </section>
 
       <section className="panel space-y-3">
-        <h2 className="font-semibold">အမြန်စတင်ရန်</h2>
+        <h2 className="font-semibold">{language === "en" ? "Quick Start" : "အမြန်စတင်ရန်"}</h2>
         <div className="flex flex-wrap gap-2">{quick.map((item) => <button type="button" key={item} className="btn btn-ghost text-xs" onClick={() => setQ(item)}>{item}</button>)}</div>
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); setAnswer(null); setError(null); setStatus("idle"); }} />
-        <label htmlFor="editing-question" className="block text-sm font-medium">ဘာကို တည်းဖြတ်ချင်ပါသလဲ?</label>
+        <label htmlFor="editing-question" className="block text-sm font-medium">{language === "en" ? "What would you like to edit?" : "ဘာကို တည်းဖြတ်ချင်ပါသလဲ?"}</label>
         <textarea id="editing-question" className="field" rows={4} maxLength={3000} placeholder="ဥပမာ - PUBG clutch gameplay ကို စစချင်း Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex flex-wrap items-center gap-3">
           <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} />
@@ -123,7 +123,7 @@ function Page() {
         <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ အဖြေကို အကောင့်ထဲ သီးခြားသိမ်းနိုင်သည်။</p>
       </section>
 
-      <Result status={status} error={error} empty="အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။">
+      <Result status={status} error={error} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
         {answer && <><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
 
