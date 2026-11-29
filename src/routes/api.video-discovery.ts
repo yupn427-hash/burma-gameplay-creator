@@ -1,6 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-type Game = "mlbb" | "hok";
+type Game = "mlbb" | "hok" | "aov" | "wildrift" | "pokemonunite" | "lol" | "dota2";
+const GAMES: Record<Game, string> = {
+  mlbb: "Mobile Legends Bang Bang",
+  hok: "Honor of Kings",
+  aov: "Arena of Valor",
+  wildrift: "League of Legends Wild Rift",
+  pokemonunite: "Pokemon Unite",
+  lol: "League of Legends",
+  dota2: "Dota 2",
+};
 type Category = "highlight" | "ranked" | "comeback" | "guide" | "teamfight";
 type DiscoveryVideo = {
   id: string;
@@ -94,8 +103,8 @@ async function writeCache(env: WorkerEnv, cacheKey: string, videos: DiscoveryVid
   if (!response.ok) console.error("MOBA video cache write failed", response.status);
 }
 
-async function discoverVideos(apiKey: string, game: "mlbb" | "hok"): Promise<DiscoveryVideo[]> {
-  const gameLabel = game === "mlbb" ? "Mobile Legends: Bang Bang" : "Honor of Kings";
+async function discoverVideos(apiKey: string, game: Game): Promise<DiscoveryVideo[]> {
+  const gameLabel = GAMES[game];
   const search = new URL("https://www.googleapis.com/youtube/v3/search");
   search.searchParams.set("part", "snippet");
   search.searchParams.set("type", "video");
@@ -166,12 +175,13 @@ export const Route = createFileRoute("/api/video-discovery")({
       GET: async ({ request }) => {
         const url = new URL(request.url);
         const requestedGame = url.searchParams.get("game") ?? "all";
-        if (!["all", "mlbb", "hok"].includes(requestedGame)) {
+        const validGames = Object.keys(GAMES) as Game[];
+        if (requestedGame !== "all" && !validGames.includes(requestedGame as Game)) {
           return Response.json({ error: "Invalid game filter" }, { status: 400 });
         }
         const env = envFrom(request);
-        const games: Array<"mlbb" | "hok"> = requestedGame === "all" ? ["mlbb", "hok"] : [requestedGame as "mlbb" | "hok"];
-        const cacheKey = `youtube-moba-v2-${games.join("-")}`;
+        const games: Game[] = requestedGame === "all" ? validGames : [requestedGame as Game];
+        const cacheKey = `youtube-moba-v3-${games.join("-")}`;
         const cached = await readCache(env, cacheKey);
         if (cached) return Response.json({ videos: cached, source: "youtube-data-api", cached: true, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         if (!env.YOUTUBE_API_KEY) {
@@ -182,7 +192,7 @@ export const Route = createFileRoute("/api/video-discovery")({
         }
         try {
           const batches = await Promise.all(games.map(game => discoverVideos(env.YOUTUBE_API_KEY!, game)));
-          const videos = batches.flat().sort((a, b) => b.views - a.views).slice(0, 40);
+          const videos = batches.flat().sort((a, b) => b.viralScore - a.viralScore).slice(0, 60);
           await writeCache(env, cacheKey, videos);
           return Response.json({ videos, source: "youtube-data-api", cached: false, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         } catch (error) {
