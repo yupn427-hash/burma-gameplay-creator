@@ -5,6 +5,7 @@ type AiRuntimeEnv = {
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
   WEB_SEARCH_ENABLED?: string;
+  TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
 };
 
 type RuntimeRequest = Request & {
@@ -256,12 +257,25 @@ async function requestJson(
   return output;
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   try {
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
+    const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v1:${encodeURIComponent(options.cacheKey).slice(0, 400)}` : undefined;
+    if (cache && cacheKey) {
+      try {
+        const cached = await cache.get(cacheKey);
+        if (cached) {
+          console.info("AI encyclopedia cache hit");
+          return JSON.parse(cached) as T;
+        }
+      } catch (error) {
+        console.warn("AI encyclopedia cache read failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+      }
+    }
     // Web search is opt-in and stays OFF unless explicitly enabled in the server environment.
     // This keeps Tavily from consuming credits on the Free-plan default.
     const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
@@ -305,7 +319,13 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     };
     const firstText = await request(enrichedPrompt);
     let parsed = JSON.parse(firstText) as T;
-    if (!hasWrongLanguageFormat(parsed)) return parsed;
+    if (!hasWrongLanguageFormat(parsed)) {
+      if (cache && cacheKey) {
+        try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
+        catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
+      }
+      return parsed;
+    }
 
     const languageRepair = language === "my"
       ? "Rewrite every user-facing string in natural Burmese only. Remove English translations, bilingual labels, and full English sentences. Keep only proper names, game/app names, standard skill names, unavoidable technical terms, and hashtags where necessary; explain essential technical terms in Burmese."
@@ -318,6 +338,10 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       throw new Error(language === "my"
         ? "AI အဖြေတွင် ဘာသာစကား ရောနှောနေသေးသည်။ ထပ်မံကြိုးစားပါ။"
         : "The AI response still contains the wrong language. Please retry.");
+    }
+    if (cache && cacheKey) {
+      try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
+      catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
     }
     return parsed;
 
