@@ -921,7 +921,7 @@ Return only the exact review JSON.`;
   // Store only the review findings and prompt-level lessons, not raw user prompts or answers.
   const memoryEnv = getAiRuntimeEnv();
   if (memoryEnv.SUPABASE_URL && memoryEnv.SUPABASE_SERVICE_ROLE_KEY) {
-    const base = memoryEnv.SUPABASE_URL.replace(/\\/$/, "");
+    const base = memoryEnv.SUPABASE_URL.replace(/\/$/, "");
     const key = memoryEnv.SUPABASE_SERVICE_ROLE_KEY;
     for (const item of reviews) {
       const score = item.review.verdict === "pass" ? 5 : item.review.verdict === "revise" ? 3 : 2;
