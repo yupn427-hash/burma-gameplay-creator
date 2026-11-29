@@ -42,11 +42,10 @@ function Page() {
     const total = Number(likes || 0) + Number(comments || 0) + Number(shares || 0);
     return views.trim() && Number.isFinite(v) && v > 0 ? { total, rate: total / v * 100 } : null;
   })();
-  const manualReady = Boolean(manual.handle.trim() && Number(manual.followers) > 0 && Number(manual.avgViews) > 0 &&
-    ["followers", "avgViews", "avgLikes", "posts", "avgWatch"].every((key) => manual[key as keyof typeof manual] !== ""));
+  const manualReady = Boolean(manual.handle.trim() && Number(manual.followers) > 0 && Number(manual.avgViews) > 0);
   const runManual = () => {
-    if (!manualReady) { toast.error("Username၊ Followers၊ Average Views နှင့် ကျန်အချက်အလက်များ ဖြည့်ပါ"); return; }
-    void manualTask.run(manual.handle.trim(), { followers: Number(manual.followers), avgViews: Number(manual.avgViews), avgLikes: Number(manual.avgLikes), posts: Number(manual.posts), avgWatch: Number(manual.avgWatch) }, language);
+    if (!manualReady) { toast.error(language === "en" ? "Enter your TikTok username, followers and average views." : "TikTok Username၊ Followers နဲ့ Average Views ကို မဖြစ်မနေ ဖြည့်ပါ။"); return; }
+    void manualTask.run(manual.handle.trim(), { followers: Number(manual.followers), avgViews: Number(manual.avgViews), avgLikes: Number(manual.avgLikes || 0), posts: Number(manual.posts || 0), avgWatch: Number(manual.avgWatch || 0) }, language);
   };
 
   const refreshConnection = async () => {
@@ -132,12 +131,27 @@ function Page() {
 
       <section className="panel mb-5 space-y-4">
         <div><h2 className="font-semibold">Manual Account Audit</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{language === "en" ? "You can enter analytics you already know to receive an AI review without connecting TikTok. Your username or profile link is used only as a record label; the link is not scraped." : "TikTok အကောင့် မချိတ်ဆက်ထားလည်း ကိုယ်တိုင်သိထားသော Analytics အချက်အလက်များ ဖြည့်ပြီး AI သုံးသပ်ချက် ရယူနိုင်ပါသည်။ Username သို့မဟုတ် Profile Link သည် မှတ်တမ်းအမည်အဖြစ်သာ အသုံးပြုမည်ဖြစ်ပြီး Link ကို အလိုအလျောက် scrape မလုပ်ပါ။"}</p></div>
+        <div className="mb-1 rounded-lg border border-border bg-secondary/40 p-3 text-sm">
+          <p className="font-semibold">{language === "en" ? "Where do I find these numbers?" : "ဒီနံပါတ်တွေကို ဘယ်ကယူရမလဲ?"}</p>
+          <p className="mt-1 text-muted-foreground">{language === "en" ? "Find followers and total videos on your TikTok profile. For average views and likes, use your latest 10 videos and divide each total by 10. Enter numbers only; no commas needed." : "Followers နဲ့ Video စုစုပေါင်းကို TikTok Profile မှာ ကြည့်ပါ။ Views နဲ့ Likes ပျမ်းမျှအတွက် နောက်ဆုံး Video ၁၀ ခုကိုပေါင်းပြီး ၁၀ နဲ့စားပါ။ နံပါတ်ပဲထည့်ပါ၊ ကော်မာထည့်စရာမလိုပါ။"}</p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {([["handle","TikTok Username / Profile Link","ဥပမာ @gamecreator"],["followers","Followers","ဥပမာ 1200"],["avgViews",language === "en" ? "Average Views" : "ပျမ်းမျှ Views","e.g. 3500"],["avgLikes",language === "en" ? "Average Likes" : "ပျမ်းမျှ Likes","e.g. 240"],["posts",language === "en" ? "Total Posts" : "စုစုပေါင်း Posts","e.g. 85"],["avgWatch",language === "en" ? "Average Watch (%)" : "ပျမ်းမျှ Watch (%)","e.g. 42"]] as const).map(([key,label,placeholder]) => (
-            <label key={key} className="block space-y-1.5 text-sm"><span className="font-medium">{label}</span><input className="input w-full" type={key==="handle"?"text":"number"} min={key==="avgLikes"||key==="posts"||key==="avgWatch"?0:1} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} /></label>
+          {([
+            ["handle", language === "en" ? "TikTok Username / Profile Link" : "TikTok Username / Profile Link", "@username", language === "en" ? "Your profile name or link. Used only to label this report." : "Report မှာ အကောင့်အမည်အဖြစ်သာ အသုံးပြုပါမယ်။", true],
+            ["followers", "Followers", "e.g. 12500", language === "en" ? "Current follower count shown on your profile." : "Profile မှာ လက်ရှိပြထားတဲ့ Followers စုစုပေါင်း။", true],
+            ["avgViews", language === "en" ? "Average Views (last 10 videos)" : "ပျမ်းမျှ Views (နောက်ဆုံး Video ၁၀ ခု)", "e.g. 3200", language === "en" ? "Add views from your latest 10 videos, then divide by 10." : "နောက်ဆုံး Video ၁၀ ခုရဲ့ Views ကိုပေါင်းပြီး ၁၀ နဲ့စားပါ။", true],
+            ["avgLikes", language === "en" ? "Average Likes (last 10 videos)" : "ပျမ်းမျှ Likes (နောက်ဆုံး Video ၁၀ ခု)", "e.g. 250", language === "en" ? "Use the same 10 videos. Optional if unknown." : "အဲဒီ Video ၁၀ ခုရဲ့ Likes ပျမ်းမျှ။ မသိရင် အလွတ်ထားနိုင်ပါတယ်။", false],
+            ["posts", language === "en" ? "Total Videos Posted" : "တင်ထားတဲ့ Video စုစုပေါင်း", "e.g. 85", language === "en" ? "Total public videos on your profile." : "Profile မှာ တင်ထားတဲ့ Video အရေအတွက် စုစုပေါင်း။", false],
+            ["avgWatch", language === "en" ? "Average Watch (%) — optional" : "ပျမ်းမျှ ကြည့်ရှုမှု (%) — မဖြည့်လည်းရ", "e.g. 42", language === "en" ? "Enter 0–100 from video analytics, or leave blank if unavailable." : "Video Analytics မှာ ရှာတွေ့မှ ၀ မှ ၁၀၀ ကြားထည့်ပါ။ မသိရင် အလွတ်ထားပါ။", false],
+          ] as const).map(([key,label,placeholder,help,required]) => (
+            <label key={key} className="block space-y-1.5 text-sm">
+              <span className="flex flex-wrap items-center gap-2 font-medium">{label}{required ? <span className="text-destructive">*</span> : <span className="text-xs font-normal text-muted-foreground">{language === "en" ? "Optional" : "မဖြစ်မနေ မဟုတ်ပါ"}</span>}</span>
+              <input className="input w-full" type={key==="handle"?"text":"number"} inputMode={key==="handle"?"text":"decimal"} min={0} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} />
+              <span className="block text-xs leading-5 text-muted-foreground">{help}</span>
+            </label>
           ))}
         </div>
-        <p className="text-xs leading-5 text-muted-foreground">{language === "en" ? "Engagement Rate is calculated as Average Likes ÷ Average Views × 100. Watch % is entered manually and is not verified directly by TikTok." : "Engagement Rate ကို Average Likes ÷ Average Views × 100 ဖြင့် တွက်ချက်ပါမည်။ Watch % သည် ကိုယ်တိုင်ထည့်သွင်းသောတန်ဖိုးဖြစ်ပြီး TikTok မှ တိုက်ရိုက်စစ်ဆေးထားခြင်း မဟုတ်ပါ။"}</p>
+        <p className="text-xs leading-5 text-muted-foreground">{language === "en" ? "* Required: username, followers and average views. Likes, total videos and watch percentage can be left blank. Engagement Rate = Average Likes ÷ Average Views × 100." : "* မဖြစ်မနေလိုအပ်သည်မှာ Username၊ Followers နဲ့ Average Views သုံးခုပဲ ဖြစ်ပါတယ်။ Likes၊ Video အရေအတွက်နဲ့ Watch % ကို မသိရင် အလွတ်ထားနိုင်ပါတယ်။ Engagement Rate = Average Likes ÷ Average Views × 100။"}</p>
         <RunButton status={manualTask.status} label={language === "en" ? "Run Manual Audit" : "Manual Audit ပြုလုပ်ရန်"} onClick={runManual} />
         <Result status={manualTask.status} error={manualTask.error} empty={language === "en" ? "Enter your account metrics and run the audit." : "အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။"}>
           {manualTask.data && <div className="space-y-3">
