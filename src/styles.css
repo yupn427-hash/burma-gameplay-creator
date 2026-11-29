@@ -256,3 +256,9 @@
   body { padding-bottom: env(safe-area-inset-bottom); }
   button, a { -webkit-tap-highlight-color: transparent; }
 }
+
+
+@keyframes heroArtworkFade {
+  from { opacity: 0; transform: scale(1.025); }
+  to { opacity: .4; transform: scale(1); }
+}
