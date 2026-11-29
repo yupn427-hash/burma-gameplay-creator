@@ -63,8 +63,7 @@ function Page() {
         "",
         "AI Recommendations:",
         ...result.analysis.tips.map((tip, index) => `${index + 1}. ${tip}`),
-      ].join("
-");
+      ].join("\n");
       await saveGeneratedResult("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
       toast.success("TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
