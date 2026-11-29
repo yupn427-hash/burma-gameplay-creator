@@ -29,7 +29,7 @@ describe("Multi-AI provider routing", () => {
     });
     expect(route.candidates[0]).toEqual({
       provider: "cloudflare",
-      model: "@cf/meta/llama-3.1-8b-instruct",
+      model: "@cf/zai-org/glm-4.7-flash",
     });
   });
 
