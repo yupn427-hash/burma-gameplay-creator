@@ -13,5 +13,5 @@ export function selectFairTasks(
   const cursorIndex = lastTask ? unique.indexOf(lastTask) : -1;
   const start = cursorIndex >= 0 ? (cursorIndex + 1) % unique.length : 0;
   const count = Math.min(limit, unique.length);
-  return Array.from({ length: count }, (_, index) => unique[(start + index) % unique.length]);
+  return Array.from({ length: count }, (_, index) => unique[(start + index) % unique.length]!);
 }
