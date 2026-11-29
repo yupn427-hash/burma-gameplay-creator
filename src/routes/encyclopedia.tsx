@@ -25,10 +25,10 @@ function Page() {
   };
 
   const entry = task.data;
-  const section = (title: string, items: string[]) => (
+  const section = (title: string, englishTitle: string, items: string[]) => (
     <section className="panel">
-      <h3 className="mb-3 font-display text-base font-bold">{title}</h3>
-      {items.length ? <ul className="space-y-2 text-sm leading-7">{items.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">အတည်ပြုနိုင်သော အချက်အလက် မရှိသေးပါ။</p>}
+      <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
+      {items.length ? <ul className="space-y-2 text-sm leading-7">{items.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified information available yet." : "အတည်ပြုနိုင်သော အချက်အလက် မရှိသေးပါ။"}</p>}
     </section>
   );
 
@@ -81,28 +81,28 @@ function Page() {
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl && <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
-                <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>အသုံးပြုပုံ - </strong>{skill.usage}</p>
+                <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>
               </div>)}
             </div>
           </section>
 
           <div className="grid gap-3 md:grid-cols-2">
-            {section("Combo / Play Patterns", entry.combos)}
+            {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos)}
             {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">Build / Equipment</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item)=><div key={item.name} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", entry.build)}
-            {section("အားသာချက်ရှိသော Matchups", entry.counters)}
-            {section("သတိထားရမည့် Counter / Threats", entry.threats)}
-            {section("အားသာချက်များ", entry.strengths)}
-            {section("အားနည်းချက်များ", entry.weaknesses)}
+            {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters)}
+            {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats)}
+            {section("အားသာချက်များ", "Strengths", entry.strengths)}
+            {section("အားနည်းချက်များ", "Weaknesses", entry.weaknesses)}
           </div>
 
           <section className="panel">
-            <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><ShieldCheck className="h-4 w-4 text-primary" /> Patch နှင့် အချက်အလက်စစ်ဆေးမှု</h3>
+            <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><ShieldCheck className="h-4 w-4 text-primary" /> {language === "en" ? "Patch & Information Check" : "Patch နှင့် အချက်အလက်စစ်ဆေးမှု"}</h3>
             <p className="text-sm leading-7">{entry.patchNote}</p>
           </section>
 
           <section className="panel">
-            <h3 className="mb-3 font-display font-bold">ကိုးကားရင်းမြစ်များ</h3>
-            {entry.sources.length ? <ul className="space-y-2 text-sm">{entry.sources.map((source, i) => <li key={i}><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul> : <p className="text-sm text-muted-foreground">အတည်ပြုနိုင်သော ရင်းမြစ် မတွေ့ပါ။</p>}
+            <h3 className="mb-3 font-display font-bold">{language === "en" ? "Sources" : "ကိုးကားရင်းမြစ်များ"}</h3>
+            {entry.sources.length ? <ul className="space-y-2 text-sm">{entry.sources.map((source, i) => <li key={i}><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified sources found." : "အတည်ပြုနိုင်သော ရင်းမြစ် မတွေ့ပါ။"}</p>}
           </section>
         </div>
       )}
