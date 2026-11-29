@@ -1,14 +1,248 @@
 [
   {
+    "id": 105,
+    "name": "Lian Po",
+    "aliases": [
+      "Lian Po"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/105.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 106,
+    "name": "Xiao Qiao",
+    "aliases": [
+      "Xiao Qiao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/106.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 107,
+    "name": "Zilong",
+    "aliases": [
+      "Zilong"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/107.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 108,
+    "name": "Mozi",
+    "aliases": [
+      "Mozi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/108.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 109,
+    "name": "Daji",
+    "aliases": [
+      "Daji"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/109.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 110,
+    "name": "Ying Zheng",
+    "aliases": [
+      "Ying Zheng"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/110.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 111,
+    "name": "Lady Sun",
+    "aliases": [
+      "Lady Sun"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/111.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 112,
+    "name": "Luban No.7",
+    "aliases": [
+      "Luban No.7"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/112.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 113,
+    "name": "Zhuangzi",
+    "aliases": [
+      "Zhuangzi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/113.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 114,
+    "name": "Liu Shan",
+    "aliases": [
+      "Liu Shan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/114.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 115,
+    "name": "Gao",
+    "aliases": [
+      "Gao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/115.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 116,
+    "name": "Arke",
+    "aliases": [
+      "Arke"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/116.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
     "id": 117,
     "name": "Wuyan",
     "aliases": [
-      "Wuyan",
-      "Zhong Wuyan"
+      "Zhong Wuyan",
+      "Wuyan"
     ],
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/117.html",
     "verifiedOn": "2026-11-29",
     "verification": "official-page-checked"
+  },
+  {
+    "id": 118,
+    "name": "Sun Bin",
+    "aliases": [
+      "Sun Bin"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/118.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 119,
+    "name": "Bian Que",
+    "aliases": [
+      "Bian Que"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/119.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 120,
+    "name": "Bai Qi",
+    "aliases": [
+      "Bai Qi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/120.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 121,
+    "name": "Mi Yue",
+    "aliases": [
+      "Mi Yue"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/121.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 123,
+    "name": "Lu Bu",
+    "aliases": [
+      "Lu Bu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/123.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 124,
+    "name": "Zhou Yu",
+    "aliases": [
+      "Zhou Yu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/124.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 126,
+    "name": "Dun",
+    "aliases": [
+      "Dun"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/126.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 127,
+    "name": "Lady Zhen",
+    "aliases": [
+      "Lady Zhen"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/127.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 128,
+    "name": "Cao Cao",
+    "aliases": [
+      "Cao Cao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/128.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 129,
+    "name": "Dian Wei",
+    "aliases": [
+      "Dian Wei"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/129.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 130,
+    "name": "Musashi",
+    "aliases": [
+      "Musashi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/130.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 131,
+    "name": "Li Bai",
+    "aliases": [
+      "Li Bai"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/131.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 132,
+    "name": "Marco Polo",
+    "aliases": [
+      "Marco Polo"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/132.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 133,
+    "name": "Di Renjie",
+    "aliases": [
+      "Di Renjie"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/133.html",
+    "verification": "id-name-provided-page-not-individually-verified"
   },
   {
     "id": 134,
@@ -21,6 +255,114 @@
     "verification": "official-page-checked"
   },
   {
+    "id": 135,
+    "name": "Xiang Yu",
+    "aliases": [
+      "Xiang Yu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/135.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 136,
+    "name": "Wu Zetian",
+    "aliases": [
+      "Wu Zetian"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/136.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 137,
+    "name": "Sima Yi",
+    "aliases": [
+      "Sima Yi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/137.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 139,
+    "name": "Fuzi",
+    "aliases": [
+      "Fuzi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/139.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 140,
+    "name": "Guan Yu",
+    "aliases": [
+      "Guan Yu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/140.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 141,
+    "name": "Diaochan",
+    "aliases": [
+      "Diaochan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/141.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 142,
+    "name": "Angela",
+    "aliases": [
+      "Angela"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/142.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 144,
+    "name": "Ata",
+    "aliases": [
+      "Ata"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/144.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 146,
+    "name": "Luna",
+    "aliases": [
+      "Luna"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/146.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 148,
+    "name": "Jiang Ziya",
+    "aliases": [
+      "Jiang Ziya"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/148.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 149,
+    "name": "Liu Bang",
+    "aliases": [
+      "Liu Bang"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/149.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 150,
+    "name": "Han Xin",
+    "aliases": [
+      "Han Xin"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/150.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
     "id": 152,
     "name": "Wang Zhaojun",
     "aliases": [
@@ -30,6 +372,78 @@
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/152.html",
     "verifiedOn": "2026-11-29",
     "verification": "official-page-checked"
+  },
+  {
+    "id": 153,
+    "name": "Prince of Lanling",
+    "aliases": [
+      "Prince of Lanling"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/153.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 154,
+    "name": "Mulan",
+    "aliases": [
+      "Mulan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/154.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 155,
+    "name": "Butterfly",
+    "aliases": [
+      "Butterfly"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/155.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 156,
+    "name": "Liang",
+    "aliases": [
+      "Liang"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/156.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 157,
+    "name": "Mai Shiranui",
+    "aliases": [
+      "Mai Shiranui"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/157.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 162,
+    "name": "Nakoruru",
+    "aliases": [
+      "Nakoruru"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/162.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 163,
+    "name": "Ukyo Tachibana",
+    "aliases": [
+      "Ukyo Tachibana"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/163.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 166,
+    "name": "Arthur",
+    "aliases": [
+      "Arthur"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/166.html",
+    "verification": "id-name-provided-page-not-individually-verified"
   },
   {
     "id": 167,
@@ -44,6 +458,15 @@
     "verification": "official-page-checked"
   },
   {
+    "id": 168,
+    "name": "Lumburr",
+    "aliases": [
+      "Lumburr"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/168.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
     "id": 169,
     "name": "Hou Yi",
     "aliases": [
@@ -54,6 +477,96 @@
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/169.html",
     "verifiedOn": "2026-11-29",
     "verification": "official-page-checked"
+  },
+  {
+    "id": 170,
+    "name": "Liu Bei",
+    "aliases": [
+      "Liu Bei"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/170.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 171,
+    "name": "Zhang Fei",
+    "aliases": [
+      "Zhang Fei"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/171.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 173,
+    "name": "Fang",
+    "aliases": [
+      "Fang"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/173.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 174,
+    "name": "Consort Yu",
+    "aliases": [
+      "Consort Yu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/174.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 175,
+    "name": "Kui",
+    "aliases": [
+      "Kui"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/175.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 176,
+    "name": "Yuhuan",
+    "aliases": [
+      "Yuhuan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/176.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 177,
+    "name": "Chano",
+    "aliases": [
+      "Chano"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/177.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 178,
+    "name": "Yang Jian",
+    "aliases": [
+      "Yang Jian"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/178.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 179,
+    "name": "Nuwa",
+    "aliases": [
+      "Nuwa"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/179.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 180,
+    "name": "Nezha",
+    "aliases": [
+      "Nezha"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/180.html",
+    "verification": "id-name-provided-page-not-individually-verified"
   },
   {
     "id": 182,
@@ -68,6 +581,42 @@
     "verification": "official-page-checked"
   },
   {
+    "id": 183,
+    "name": "Athena",
+    "aliases": [
+      "Athena"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/183.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 184,
+    "name": "Cai Yan",
+    "aliases": [
+      "Cai Yan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/184.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 185,
+    "name": "Allain",
+    "aliases": [
+      "Allain"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/185.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 186,
+    "name": "Taiyi Zhenren",
+    "aliases": [
+      "Taiyi Zhenren"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/186.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
     "id": 187,
     "name": "Donghuang",
     "aliases": [
@@ -79,6 +628,384 @@
     "verification": "official-page-checked"
   },
   {
+    "id": 189,
+    "name": "Guiguzi",
+    "aliases": [
+      "Guiguzi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/189.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 190,
+    "name": "Kongming",
+    "aliases": [
+      "Kongming"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/190.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 191,
+    "name": "Da Qiao",
+    "aliases": [
+      "Da Qiao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/191.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 192,
+    "name": "Huang Zhong",
+    "aliases": [
+      "Huang Zhong"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/192.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 193,
+    "name": "Kaizer",
+    "aliases": [
+      "Kaizer"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/193.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 194,
+    "name": "Su Lie",
+    "aliases": [
+      "Su Lie"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/194.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 195,
+    "name": "Xuance",
+    "aliases": [
+      "Xuance"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/195.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 196,
+    "name": "Shouyue",
+    "aliases": [
+      "Shouyue"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/196.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 197,
+    "name": "Yixing",
+    "aliases": [
+      "Yixing"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/197.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 198,
+    "name": "Menki",
+    "aliases": [
+      "Menki"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/198.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 199,
+    "name": "Arli",
+    "aliases": [
+      "Arli"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/199.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 501,
+    "name": "Ming",
+    "aliases": [
+      "Ming"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/501.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 502,
+    "name": "Pei",
+    "aliases": [
+      "Pei"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/502.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 503,
+    "name": "Biron",
+    "aliases": [
+      "Biron"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/503.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 504,
+    "name": "Milady",
+    "aliases": [
+      "Milady"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/504.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 505,
+    "name": "Yaria",
+    "aliases": [
+      "Yaria"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/505.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 506,
+    "name": "Cirrus",
+    "aliases": [
+      "Cirrus"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/506.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 507,
+    "name": "Li Xin",
+    "aliases": [
+      "Li Xin"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/507.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 508,
+    "name": "Garo",
+    "aliases": [
+      "Garo"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/508.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 509,
+    "name": "Dunshan",
+    "aliases": [
+      "Dunshan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/509.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 510,
+    "name": "Sun Ce",
+    "aliases": [
+      "Sun Ce"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/510.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 511,
+    "name": "Zhu Bajie",
+    "aliases": [
+      "Zhu Bajie"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/511.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 513,
+    "name": "Shangguan",
+    "aliases": [
+      "Shangguan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/513.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 515,
+    "name": "Chang'e",
+    "aliases": [
+      "Chang'e"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/515.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 517,
+    "name": "Erin",
+    "aliases": [
+      "Erin"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/517.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 518,
+    "name": "Ma Chao",
+    "aliases": [
+      "Ma Chao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/518.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 522,
+    "name": "Yao",
+    "aliases": [
+      "Yao"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/522.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 523,
+    "name": "Xi Shi",
+    "aliases": [
+      "Xi Shi"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/523.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 524,
+    "name": "Meng Ya",
+    "aliases": [
+      "Meng Ya"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/524.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 525,
+    "name": "Lu Ban Master",
+    "aliases": [
+      "Lu Ban Master"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/525.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 527,
+    "name": "Meng Tian",
+    "aliases": [
+      "Meng Tian"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/527.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 528,
+    "name": "Lam",
+    "aliases": [
+      "Lam"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/528.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 529,
+    "name": "Pan Gu",
+    "aliases": [
+      "Pan Gu"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/529.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 531,
+    "name": "Jing",
+    "aliases": [
+      "Jing"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/531.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 533,
+    "name": "Agudo",
+    "aliases": [
+      "Agudo"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/533.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 534,
+    "name": "Sakeer",
+    "aliases": [
+      "Sakeer"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/534.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 536,
+    "name": "Charlotte",
+    "aliases": [
+      "Charlotte"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/536.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 537,
+    "name": "Devara",
+    "aliases": [
+      "Devara"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/537.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 538,
+    "name": "Ying",
+    "aliases": [
+      "Ying"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/538.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 540,
+    "name": "Jin Chan",
+    "aliases": [
+      "Jin Chan"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/540.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 542,
+    "name": "Feyd",
+    "aliases": [
+      "Feyd"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/542.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 544,
+    "name": "Zhao Huaizhen",
+    "aliases": [
+      "Zhao Huaizhen"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/544.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
     "id": 545,
     "name": "Alessio",
     "aliases": [
@@ -87,5 +1014,95 @@
     "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/545.html",
     "verifiedOn": "2026-11-29",
     "verification": "official-page-checked"
+  },
+  {
+    "id": 548,
+    "name": "Mayene",
+    "aliases": [
+      "Mayene"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/548.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 563,
+    "name": "Heino",
+    "aliases": [
+      "Heino"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/563.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 564,
+    "name": "Dolia",
+    "aliases": [
+      "Dolia"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/564.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 567,
+    "name": "Luara",
+    "aliases": [
+      "Luara"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/567.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 568,
+    "name": "Fatih",
+    "aliases": [
+      "Fatih"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/568.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 577,
+    "name": "Augran",
+    "aliases": [
+      "Augran"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/577.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 581,
+    "name": "Flowborn",
+    "aliases": [
+      "Flowborn"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/581.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 582,
+    "name": "Dyadia",
+    "aliases": [
+      "Dyadia"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/582.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 584,
+    "name": "Shadow",
+    "aliases": [
+      "Shadow"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/584.html",
+    "verification": "id-name-provided-page-not-individually-verified"
+  },
+  {
+    "id": 585,
+    "name": "Umbrosa",
+    "aliases": [
+      "Umbrosa"
+    ],
+    "url": "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/585.html",
+    "verification": "id-name-provided-page-not-individually-verified"
   }
 ]
