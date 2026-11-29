@@ -85,7 +85,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `v2:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v3:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 2592000,
     }
   ));
