@@ -9,7 +9,7 @@ import { PageHeader, seo } from "@/components/app/ui";
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
 type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; answerLength: "concise" | "detailed"; theme: "dark" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };
 const KEY = "bgc.creator.preferences.v1";
-const defaults: Preferences = { language: "my", game: "", tone: "competitive", answerLength: "detailed", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
+const defaults: Preferences = { language: "my", game: "", tone: "competitive", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
 const readPreferences = (): Preferences => {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return defaults; }
 };
