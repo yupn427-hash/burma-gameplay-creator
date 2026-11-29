@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Wand2, UserSearch, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck, Sparkles, RefreshCw } from "lucide-react";
+import { Lightbulb, Wand2, UserSearch, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck, Sparkles, RefreshCw, TrendingUp } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
