@@ -845,6 +845,7 @@ async function requestWithConsensus(
     ? reviewers.filter((candidate) => `${candidate.provider}:${candidate.model}` !== lastReviewer)
     : reviewers;
   const reviewer = (pool.length ? pool : reviewers)[0];
+  if (!reviewer) return original;
 
   console.info("Multi-AI workflow started", {
     task: name,
