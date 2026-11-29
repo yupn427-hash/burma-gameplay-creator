@@ -1,12 +1,11 @@
-import { Home, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, Settings, Info, BookOpen } from "lucide-react";
+import { Home, Lightbulb, Hash, Wand2, UserSearch, CalendarDays, Bookmark, Settings, Info, BookOpen } from "lucide-react";
 export const nav = [
   { to: "/", label: "ပင်မ Dashboard", icon: Home },
   { to: "/ideas", label: "Content အိုင်ဒီယာ", icon: Lightbulb },
   { to: "/encyclopedia", label: "Hero Encyclopedia", icon: BookOpen },
   { to: "/captions", label: "Caption နှင့် Hashtag", icon: Hash },
   { to: "/editing", label: "တည်းဖြတ်ရေး အကူ", icon: Wand2 },
-  { to: "/tiktok-analyzer", label: "TikTok အကောင့် စစ်ဆေး", icon: UserSearch },
-  { to: "/growth", label: "TikTok တိုးတက်ရေး", icon: TrendingUp },
+  { to: "/tiktok-analyzer", label: "TikTok Creator Hub", icon: UserSearch },
   { to: "/planner", label: "နေ့စဉ် တင်ရန် အစီအစဉ်", icon: CalendarDays },
   { to: "/saved", label: "သိမ်းထားသော မှတ်တမ်းများ", icon: Bookmark },
   { to: "/settings", label: "ဆက်တင်", icon: Settings },
