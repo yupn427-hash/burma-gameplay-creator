@@ -14,7 +14,7 @@ export const Route = createFileRoute("/tiktok-discovery")({
   component: Page,
 });
 
-type Game = "mlbb" | "hok";
+type Game = "mlbb" | "hok" | "aov" | "wildrift" | "pokemonunite" | "lol" | "dota2";
 type Category = "highlight" | "ranked" | "comeback" | "guide" | "teamfight";
 type DiscoveryVideo = {
   id: string;
@@ -157,8 +157,17 @@ function Page() {
           <label className="space-y-1 text-xs font-medium">{en ? "Game" : "ဂိမ်း"}
             <select className="field" value={game} onChange={event => setGame(event.target.value)}>
               <option value="all">{en ? "All games" : "ဂိမ်းအားလုံး"}</option>
-              <option value="mlbb">Mobile Legends: Bang Bang</option>
-              <option value="hok">Honor of Kings</option>
+              <optgroup label={en ? "Mobile MOBA" : "မိုဘိုင်း MOBA"}>
+                <option value="mlbb">Mobile Legends: Bang Bang</option>
+                <option value="hok">Honor of Kings</option>
+                <option value="aov">Arena of Valor (RoV)</option>
+                <option value="wildrift">League of Legends: Wild Rift</option>
+                <option value="pokemonunite">Pokémon UNITE</option>
+              </optgroup>
+              <optgroup label={en ? "PC MOBA" : "PC MOBA"}>
+                <option value="lol">League of Legends (PC)</option>
+                <option value="dota2">Dota 2</option>
+              </optgroup>
             </select>
           </label>
           <label className="space-y-1 text-xs font-medium">{en ? "Video type" : "Video အမျိုးအစား"}
