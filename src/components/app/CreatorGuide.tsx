@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUpRight, HelpCircle, X } from "lucide-react";
 
@@ -13,9 +13,10 @@ const guides: Record<string, { title: string; steps: string[] }> = {
   "/about": { title: "About", steps: ["ဒီစာမျက်နှာမှာ Website လုပ်ဆောင်ချက်တွေကို ဖတ်နိုင်ပါတယ်။", "AI အဖြေတွေကို အကြံပြုချက်အဖြစ်သာ သုံးပြီး အရေးကြီးတဲ့အချက်တွေကို ထပ်စစ်ပါ။"] },
 };
 function MiniMascot() {
+  const id = useId().replace(/:/g, "");
   return <svg viewBox="0 0 100 100" className="h-14 w-14" role="img" aria-label="Creator guide mascot">
-    <defs><linearGradient id="creator-guide-body" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#61dcff"/><stop offset=".55" stopColor="#7286ff"/><stop offset="1" stopColor="#ae75ff"/></linearGradient></defs>
-    <g className="mascot-float"><path d="M25 29 18 13l19 10M75 29l7-16-19 10" fill="#8292ff" stroke="#c4d3ff" strokeWidth="3" strokeLinecap="round"/><rect x="20" y="22" width="60" height="57" rx="21" fill="url(#creator-guide-body)" stroke="#d1ddff" strokeWidth="2"/><rect x="29" y="35" width="42" height="21" rx="10" fill="#101b42"/><ellipse cx="41" cy="45" rx="3.5" ry="5" fill="#8ff5ff" className="mascot-eye"/><ellipse cx="59" cy="45" rx="3.5" ry="5" fill="#d4a7ff" className="mascot-eye mascot-eye-delay"/><path d="M44 52q6 5 12 0" fill="none" stroke="#9af0ff" strokeWidth="2" strokeLinecap="round"/><path d="M21 63 11 71m68-8 10 8" stroke="#93a8ff" strokeWidth="8" strokeLinecap="round"/><path d="M37 78v8m26-8v8" stroke="#7185ff" strokeWidth="9" strokeLinecap="round"/></g>
+    <defs><linearGradient id={`${id}-body`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#61dcff"/><stop offset=".55" stopColor="#7286ff"/><stop offset="1" stopColor="#ae75ff"/></linearGradient></defs>
+    <g className="mascot-float"><path d="M25 29 18 13l19 10M75 29l7-16-19 10" fill="#8292ff" stroke="#c4d3ff" strokeWidth="3" strokeLinecap="round"/><rect x="20" y="22" width="60" height="57" rx="21" fill={`url(#${id}-body)`} stroke="#d1ddff" strokeWidth="2"/><rect x="29" y="35" width="42" height="21" rx="10" fill="#101b42"/><ellipse cx="41" cy="45" rx="3.5" ry="5" fill="#8ff5ff" className="mascot-eye"/><ellipse cx="59" cy="45" rx="3.5" ry="5" fill="#d4a7ff" className="mascot-eye mascot-eye-delay"/><path d="M44 52q6 5 12 0" fill="none" stroke="#9af0ff" strokeWidth="2" strokeLinecap="round"/><path d="M21 63 11 71m68-8 10 8" stroke="#93a8ff" strokeWidth="8" strokeLinecap="round"/><path d="M37 78v8m26-8v8" stroke="#7185ff" strokeWidth="9" strokeLinecap="round"/></g>
   </svg>;
 }
 export function CreatorGuide() {
