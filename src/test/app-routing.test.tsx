@@ -14,4 +14,28 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
+
+  it.each([
+    "/about",
+    "/ai-usage",
+    "/auth",
+    "/captions",
+    "/contact",
+    "/editing",
+    "/encyclopedia",
+    "/growth",
+    "/ideas",
+    "/planner",
+    "/privacy",
+    "/settings",
+    "/terms",
+    "/tiktok-analyzer",
+    "/tiktok-discovery",
+    "/account",
+    "/saved",
+  ])("matches the existing page route %s", (path) => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+    const matches = router.matchRoutes(path);
+    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  });
 });
