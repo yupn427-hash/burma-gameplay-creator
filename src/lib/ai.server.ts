@@ -470,37 +470,44 @@ async function requestJson(
     },
   );
 
-  let response: Response;
+  let response: Response | undefined;
+  let specialistError: unknown;
   try {
     response = await sendToGemini(model);
-    if (!response.ok && route.fallbackModel) {
-      console.warn("Specialist Gemini model failed; retrying with the base model", {
-        task: name,
-        route: route.kind,
-        status: response.status,
-      });
-      model = route.fallbackModel;
-      response = await sendToGemini(model);
-    }
   } catch (error) {
-    if (!route.fallbackModel) {
-      console.error("AI provider fetch failed", {
-        provider: "gemini",
-        model,
-        task: name,
-        elapsedMs: Date.now() - requestStartedAt,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      throw error;
-    }
-    console.warn("Specialist Gemini model request errored; retrying with the base model", {
+    specialistError = error;
+  }
+
+  if ((specialistError || !response?.ok) && route.fallbackModel) {
+    console.warn("Specialist Gemini model unavailable; retrying with the base model", {
       task: name,
       route: route.kind,
-      errorName: error instanceof Error ? error.name : "UnknownError",
+      status: response?.status,
+      errorName: specialistError instanceof Error ? specialistError.name : undefined,
     });
     model = route.fallbackModel;
-    response = await sendToGemini(model);
+    try {
+      response = await sendToGemini(model);
+    } catch (fallbackError) {
+      console.error("Base Gemini fallback request failed", {
+        task: name,
+        elapsedMs: Date.now() - requestStartedAt,
+        errorName: fallbackError instanceof Error ? fallbackError.name : "UnknownError",
+      });
+      throw fallbackError;
+    }
+  } else if (specialistError) {
+    console.error("AI provider fetch failed", {
+      provider: "gemini",
+      model,
+      task: name,
+      elapsedMs: Date.now() - requestStartedAt,
+      errorName: specialistError instanceof Error ? specialistError.name : "UnknownError",
+    });
+    throw specialistError;
   }
+
+  if (!response) throw new Error("Gemini did not return a response.");
   console.info("AI provider response received", {
     provider: "gemini",
     model,
