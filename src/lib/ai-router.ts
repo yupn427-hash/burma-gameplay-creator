@@ -18,7 +18,7 @@ const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 const PROVIDERS: AiProvider[] = ["gemini", "openai", "anthropic", "cloudflare"];
 function isProvider(value: string | undefined): value is AiProvider {
-  return value === "gemini" || value === "openai" || value === "anthropic";
+  return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
   if (provider === "gemini") return env.GEMINI_API_KEY;
