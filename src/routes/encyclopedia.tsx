@@ -34,27 +34,27 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Hero Encyclopedia" desc="ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။" />
+      <PageHeader title="Hero Encyclopedia" desc={language === "en" ? "Find a hero or character by game and explore its details." : "ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။"} />
       <div className="panel space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">
-            <span>ဂိမ်းအမည်</span>
-            <input className="field w-full" value={game} onChange={(e) => setGame(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder="ဥပမာ - Mobile Legends, PUBG, Valorant, Genshin Impact" />
+            <span>{language === "en" ? "Game name" : "ဂိမ်းအမည်"}</span>
+            <input className="field w-full" value={game} onChange={(e) => setGame(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Mobile Legends, PUBG, Valorant, Genshin Impact" : "ဥပမာ - Mobile Legends, PUBG, Valorant, Genshin Impact"} />
           </label>
           <label className="space-y-1 text-sm font-medium">
-            <span>Hero / Character အမည်</span>
-            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder="ဥပမာ - Layla, Jett, Raiden Shogun" />
+            <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
+            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Layla, Jett, Raiden Shogun" : "ဥပမာ - Layla, Jett, Raiden Shogun"} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
-          <RunButton status={task.status} label="ရှာဖွေမယ်" onClick={run} />
+          <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} />
         </div>
-        <p className="text-xs leading-6 text-muted-foreground">အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။</p>
+        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Search across many game genres. Entries are based on available knowledge; patch-dependent details are identified separately. Uncertain images are omitted rather than replaced with unrelated artwork." : "အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။"}</p>
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
-      {task.status === "loading" && <div className="panel flex items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်...</div>}
+      {task.status === "loading" && <div className="panel flex items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်..."}</div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4">
@@ -65,8 +65,8 @@ function Page() {
               <div><h2 className="font-display text-2xl font-bold">{entry.hero}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{entry.overview}</p></div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Role / Class</div><div className="mt-1 text-sm font-semibold">{entry.role}</div></div>
-              <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Difficulty</div><div className="mt-1 text-sm font-semibold">{entry.difficulty}</div></div>
+              <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">{language === "en" ? "Role / Class" : "Role / Class"}</div><div className="mt-1 text-sm font-semibold">{entry.role}</div></div>
+              <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">{language === "en" ? "Difficulty" : "အခက်အခဲအဆင့်"}</div><div className="mt-1 text-sm font-semibold">{entry.difficulty}</div></div>
             </div>
           </div>
 
@@ -88,7 +88,7 @@ function Page() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos)}
-            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">Build / Equipment</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item)=><div key={item.name} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
+            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">{language === "en" ? "Build / Equipment" : "Build / ပစ္စည်းများ"}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item)=><div key={item.name} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
             {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters)}
             {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats)}
             {section("အားသာချက်များ", "Strengths", entry.strengths)}
