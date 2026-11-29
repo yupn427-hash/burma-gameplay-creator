@@ -924,7 +924,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         repaired = true;
         break;
       }
-      repairInput = repairText;
+      repairInput = repairResponse.output;
     }
     if (!repaired) {
       throw new Error(language === "my"
