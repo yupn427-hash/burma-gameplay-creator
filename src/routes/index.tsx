@@ -17,6 +17,7 @@ function Home() {
   const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
+  const [artworkIndex, setArtworkIndex] = useState(0);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -96,16 +97,26 @@ function Home() {
     .slice(0, 4), [routeUsage]);
 
   const spotlightArtwork = [
-    "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=85",
-    "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=900&q=85",
-    "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=900&q=85",
-    "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=900&q=85",
+    "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=85",
+    "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=1200&q=85",
+    "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=1200&q=85",
+    "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=1200&q=85",
+    "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1200&q=85",
+    "https://images.unsplash.com/photo-1493711662062-fa541a0f069f?auto=format&fit=crop&w=1200&q=85",
   ];
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        setArtworkIndex((current) => (current + 1) % spotlightArtwork.length);
+      }
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, []);
 
   return (
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
-        <img src="https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=90" alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[62%] object-cover object-center opacity-35 [mask-image:linear-gradient(to_right,transparent,black_48%)]" />
+        <img key={artworkIndex} src={spotlightArtwork[artworkIndex]} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[62%] animate-[heroArtworkFade_900ms_ease] object-cover object-center opacity-40 [mask-image:linear-gradient(to_right,transparent,black_48%)]" />
         <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
@@ -150,7 +161,7 @@ function Home() {
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
                 <div className="relative h-32 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  <img src={spotlightArtwork[spotlightShown.indexOf(item) % spotlightArtwork.length]} alt={`${item.game} gaming artwork`} loading="lazy" className="h-full w-full object-cover opacity-75 transition duration-500 group-hover:scale-105 group-hover:opacity-95" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  <img key={`${item.game}-${artworkIndex}`} src={spotlightArtwork[(spotlightShown.indexOf(item) + artworkIndex) % spotlightArtwork.length]} alt={`${item.game} gaming artwork`} loading="lazy" className="h-full w-full object-cover opacity-75 transition duration-700 group-hover:scale-105 group-hover:opacity-95" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/15 to-transparent" />
                   <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
                   <Gamepad2 className="absolute right-3 top-3 h-5 w-5 text-white drop-shadow" />
