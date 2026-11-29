@@ -19,8 +19,19 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
   const result = await aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
   // Official Honor of Kings global hero artwork for Xiao Qiao (hero ID 106).
-  if (/honor of kings/i.test(game) && /xiao\\s*qiao/i.test(hero) && !result.heroImageUrl) {
+  if (/honor of kings/i.test(game) && /xiao\s*qiao/i.test(hero) && !result.heroImageUrl) {
     result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/image/20240506/17149669583824.jpg";
+    result.sources.unshift({ title: "Honor of Kings Official — Xiao Qiao", url: "https://world.honorofkings.com/zlkdatasys/ip/hero/en/106.html" });
+    if (!result.buildItems.length) {
+      result.buildItems = [
+        { name: "Boots of the Arcane", imageUrl: "", reason: "အစောပိုင်း Mana နှင့် Magic penetration အတွက် အခြေခံဖိနပ်။" },
+        { name: "Scepter of Reverberation", imageUrl: "", reason: "Burst damage တိုးစေသော အဓိက Magic item။" },
+        { name: "Insatiable Tome", imageUrl: "", reason: "Magic damage နှင့် sustain အတွက်။" },
+        { name: "Void Staff", imageUrl: "", reason: "Magic defense မြင့်သော ရန်သူများကို တုံ့ပြန်ရန်။" },
+        { name: "Splendor", imageUrl: "", reason: "Assassin သို့မဟုတ် dive ဝင်လာသူများရှိလျှင် ကာကွယ်ရေးအတွက် ထည့်စဉ်းစားရန်။" },
+        { name: "Sage's Tome", imageUrl: "", reason: "နောက်ဆုံးပိုင်း Magic damage တိုးမြှင့်ရန်။" },
+      ];
+    }
   }
   return result;
 }
