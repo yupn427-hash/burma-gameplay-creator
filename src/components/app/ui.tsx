@@ -5,6 +5,20 @@ import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-prefe
 
 export type ResultLanguage = "my" | "en";
 
+export function useUiLanguage(): ResultLanguage {
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  useEffect(() => {
+    const sync = () => setLanguage(getCreatorPreferences().language);
+    window.addEventListener("bgc-language-change", sync);
+    window.addEventListener("bgc:preferences-updated", sync);
+    return () => {
+      window.removeEventListener("bgc-language-change", sync);
+      window.removeEventListener("bgc:preferences-updated", sync);
+    };
+  }, []);
+  return language;
+}
+
 export function localizeBilingual(value: string, language: ResultLanguage) {
   const match = value.match(/English:\s*([\s\S]*?)\s*မြန်မာဘာသာ:\s*([\s\S]*)/i);
   if (!match) return value;
@@ -49,12 +63,12 @@ export function ReadableAnswer({ value, language }: { value: string; language: R
 }
 
 export function PageHeader({ title, desc }: { title: string; desc: string }) {
-  const en = getCreatorPreferences().language === "en";
+  const en = useUiLanguage() === "en";
   const titles: Record<string, string> = {
     "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
     "မြန်မာ Caption နှင့် Hashtag": "Captions & Hashtags", "Gaming Content အိုင်ဒီယာ": "Gaming Content Ideas",
     "သိမ်းထားသော မှတ်တမ်းများ": "Saved Results", "About — အကြောင်းအရာ": "About",
-    "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Creator Control Center",
+    "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
   };
   const descriptions: Record<string, string> = {
     "ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။": "Enter a game name to generate video ideas.",
@@ -95,28 +109,30 @@ export function Steps({ items }: { items: string[] }) {
 }
 
 export function RunButton({ status, onClick, label, disabled }: { status: TaskStatus; onClick: () => void; label: string; disabled?: boolean }) {
+  const en = useUiLanguage() === "en";
   return (
     <button className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
-      {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />{getCreatorPreferences().language === "en" ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{getCreatorPreferences().language === "en" ? "Run again" : "ထပ်လုပ်ရန်"}</> : getCreatorPreferences().language === "en" ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
+      {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />{en ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
     </button>
   );
 }
 
 export function Result({ status, error, empty, children }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode }) {
+  const en = useUiLanguage() === "en";
   if (status === "loading") return (
     <div className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />{getCreatorPreferences().language === "en" ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."}
+      <Loader2 className="h-8 w-8 animate-spin text-primary" />{en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."}
     </div>
   );
   if (status === "error") return (
     <div className="panel flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
       <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
-      <div><p className="font-semibold text-destructive">{getCreatorPreferences().language === "en" ? "Something went wrong" : "မအောင်မြင်ပါ"}</p><p>{error}</p></div>
+      <div><p className="font-semibold text-destructive">{en ? "Something went wrong" : "မအောင်မြင်ပါ"}</p><p>{error}</p></div>
     </div>
   );
   if (status === "success") return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" />{getCreatorPreferences().language === "en" ? "Completed" : "အောင်မြင်ပါသည်"}</div>
+      <div className="flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" />{en ? "Completed" : "အောင်မြင်ပါသည်"}</div>
       {children}
     </div>
   );
