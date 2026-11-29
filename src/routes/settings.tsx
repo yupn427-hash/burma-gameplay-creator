@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Bell, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
+import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
 import { integrations } from "@/lib/services";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
@@ -79,7 +79,8 @@ function Page() {
     localStorage.setItem(KEY, JSON.stringify(next));
     applyAppearance(next);
     window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
-    toast.success("Preferences သိမ်းပြီးပါပြီ");
+    window.dispatchEvent(new Event("bgc-language-change"));
+    toast.success(next.language === "en" ? "Settings saved." : "ဆက်တင်များ သိမ်းပြီးပါပြီ");
   };
   const updatePref = <K extends keyof Preferences>(key: K, value: Preferences[K]) => savePreferences({ ...prefs, [key]: value });
 
@@ -161,6 +162,7 @@ function Page() {
     else { setSignedIn(false); toast.success("အကောင့်မှ ထွက်ပြီးပါပြီ"); window.location.assign("/auth"); }
   };
 
+  const en = prefs.language === "en";
   const rows = useMemo(() => [
     { l: "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
     { l: "TikTok API", on: Boolean(account?.connected) },
@@ -171,65 +173,58 @@ function Page() {
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
 
       <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">Creator Profile</h2></div>
+        <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
         {signedIn ? <>
           <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">Creator Name<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder="သင့်အမည်" /></label>
-            <label className="text-sm">Channel Name<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder="ဥပမာ - MM Gamer" /></label>
-            <label className="text-sm sm:col-span-2">Profile Image URL<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
+            <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder="သင့်အမည်" /></label>
+            <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder="ဥပမာ - MM Gamer" /></label>
+            <label className="text-sm sm:col-span-2">{en ? "Profile Image URL" : "Profile ပုံ URL"}<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
           </div>
-          <button className="btn btn-primary" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} Profile သိမ်းရန်</button>
+          <button className="btn btn-primary" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save Profile" : "Profile သိမ်းရန်"}</button>
         </> : <p className="text-sm text-muted-foreground">Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။ <a className="text-primary underline" href="/auth">အကောင့်ဝင်ရန်</a></p>}
       </section>
 
       <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">AI Preferences</h2></div>
+        <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Website & AI Preferences" : "Website နှင့် AI ဆက်တင်များ"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">AI အဖြေဘာသာစကား<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာ</option><option value="en">English</option></select></label>
+          <label className="text-sm font-medium">{en ? "Website Language" : "Website ဘာသာစကား"}<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာဘာသာ</option><option value="en">English</option></select></label>
           <label className="text-sm">အဓိကကစားသည့် Game<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder="ဥပမာ - Mobile Legends"/></label>
           <label className="text-sm">Content Tone<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
         </div>
-        <p className="text-xs text-muted-foreground">ဘာသာစကားကို AI Tools များတွင် ပုံသေရွေးချယ်မှုအဖြစ် သုံးပြီး Game နှင့် Tone ကို သက်ဆိုင်ရာ Tools များတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။</p>
+        <p className="text-xs text-muted-foreground">{en ? "This language applies across the website interface and is also used as the default response language for AI tools. Your game and tone preferences are reused where relevant." : "ဤဘာသာစကားကို Website တစ်ခုလုံးရှိ ခေါင်းစဉ်၊ Menu နှင့် စာသားများတွင် အသုံးပြုမည်ဖြစ်ပြီး AI Tools များ၏ ပုံသေဖြေဆိုဘာသာစကားလည်း ဖြစ်ပါသည်။ Game နှင့် Tone ကို သက်ဆိုင်ရာနေရာများတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။"}</p>
       </section>
 
       <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">Appearance</h2></div>
+        <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Appearance" : "အသွင်အပြင်"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Theme<select className="field mt-1" value={prefs.theme} onChange={e=>updatePref("theme",e.target.value as Preferences["theme"])}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
           <label className="text-sm">Accent Color<select className="field mt-1" value={prefs.accent} onChange={e=>updatePref("accent",e.target.value as Preferences["accent"])}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
           <label className="text-sm">Layout Density<select className="field mt-1" value={prefs.density} onChange={e=>updatePref("density",e.target.value as Preferences["density"])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
           <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">Animation ဖွင့်ရန်<input type="checkbox" checked={prefs.motion} onChange={e=>updatePref("motion",e.target.checked)}/></label>
         </div>
-        <button className="btn btn-ghost" onClick={()=>savePreferences(defaults)}><RotateCcw className="h-4 w-4"/> ပုံသေပြန်ထားရန်</button>
+        <button className="btn btn-ghost" onClick={()=>savePreferences(defaults)}><RotateCcw className="h-4 w-4"/> {en ? "Reset to defaults" : "ပုံသေပြန်ထားရန်"}</button>
       </section>
 
-      <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><Bell className="h-5 w-5 text-primary"/><h2 className="font-semibold">Notifications</h2></div>
-        <label className="flex items-center justify-between gap-3 text-sm">Content Planner Reminder (Browser ထဲတွင်သာ သိမ်းမည်)<input type="checkbox" checked={prefs.reminders} onChange={e=>updatePref("reminders",e.target.checked)}/></label>
-        <label className="flex items-center justify-between gap-3 text-sm">AI Usage သတိပေးချက်<input type="checkbox" checked={prefs.usageAlerts} onChange={e=>updatePref("usageAlerts",e.target.checked)}/></label>
-        <p className="text-xs text-muted-foreground">Notification ခလုတ်များသည် လက်ရှိတွင် preference ကို သိမ်းထားခြင်းသာ ဖြစ်ပြီး Push Notification မပို့သေးပါ။</p>
-      </section>
-
-      <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">Data & Privacy</h2></div>
+            <section className="panel space-y-3">
+        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Data & Privacy" : "ဒေတာနှင့် ကိုယ်ရေးလုံခြုံမှု"}</h2></div>
         <p className="text-sm text-muted-foreground">သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။</p>
-        <button className="btn btn-primary" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} ဒေတာ Export လုပ်ရန်</button>
+        <button className="btn btn-primary" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
       </section>
 
       <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">AI Usage & Account</h2></div>
+        <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account Overview" : "အကောင့်အချက်အလက်"}</h2></div>
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Saved Content</p><p className="text-xl font-bold">{counts.ideas ?? "—"}</p></div>
           <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Planner</p><p className="text-xl font-bold">{counts.plans ?? "—"}</p></div>
           <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Highlights</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
         </div>
         <p className="text-xs text-muted-foreground">ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။</p>
-        {signedIn && <button className="btn btn-ghost" onClick={signOut}><LogOut className="h-4 w-4"/> အကောင့်မှ ထွက်ရန်</button>}
+        {signedIn && <button className="btn btn-ghost" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
       </section>
 
       <section className="panel space-y-3">
-        <h2 className="font-semibold">ချိတ်ဆက်မှုများ</h2>
+        <h2 className="font-semibold">{en ? "Connections" : "ချိတ်ဆက်မှုများ"}</h2>
         {rows.map(r=><div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"><span>{r.l}</span><span className={r.on?"text-success":"text-muted-foreground"}>{r.on?"အသုံးပြုနိုင်":"မချိတ်ဆက်ရသေး"}</span></div>)}
         <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
           <h3 className="font-semibold">TikTok အကောင့်</h3>
