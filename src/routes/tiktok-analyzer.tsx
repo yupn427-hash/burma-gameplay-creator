@@ -14,8 +14,8 @@ export const Route = createFileRoute("/tiktok-analyzer")({
   component: Page,
 });
 
-function Page() {
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);\n
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
