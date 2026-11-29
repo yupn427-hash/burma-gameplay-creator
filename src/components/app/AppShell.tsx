@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Content Ideas", "/encyclopedia": "Hero Encyclopedia", "/captions": "Captions & Hashtags", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings", "/about": "About",
+    "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings", "/about": "About",
   } : {};
   const path = useRouterState({ select: (s) => s.location.pathname });
   const side = (
