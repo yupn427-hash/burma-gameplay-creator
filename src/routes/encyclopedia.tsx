@@ -33,35 +33,6 @@ const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: str
   },
 ];
 
-const HONOR_OF_KINGS_HERO_PATHS: Record<string, string> = {
-  daji: "en/109.html",
-  "lady sun": "en/111.html",
-  "sun shangxiang": "en/111.html",
-  "lu bu": "en/123.html",
-  lubu: "en/123.html",
-  "dian wei": "en/129.html",
-  dianwei: "en/129.html",
-  "li bai": "en/131.html",
-  libai: "en/131.html",
-  "di renjie": "ingame/en/133.html",
-  direnjie: "ingame/en/133.html",
-  "diao chan": "en/141.html",
-  diaochan: "en/141.html",
-  "han xin": "en/150.html",
-  hanxin: "en/150.html",
-  mulan: "en/154.html",
-  erin: "en/155.html",
-  houyi: "en/169.html",
-  "hou yi": "en/169.html",
-  "zhang fei": "en/171.html",
-  zhangfei: "en/171.html",
-  "cai yan": "en/184.html",
-  caiyan: "en/184.html",
-  kongming: "en/190.html",
-  "zhuge liang": "en/190.html",
-  lam: "m/en/528.html",
-};
-
 function getOfficialLoreLinks(gameName: string, heroName: string) {
   const normalized = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const hero = heroName.trim();
@@ -86,11 +57,11 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   }
 
   if (normalized.includes("honor of king") || normalized === "hok") {
-    const heroPath = HONOR_OF_KINGS_HERO_PATHS[heroKey];
-    return [
-      ...(heroPath ? [{ title: `Honor of Kings — ${hero} Official Hero Profile & Story`, url: `https://world.honorofkings.com/zlkdatasys/ip/hero/${heroPath}`, note: "Direct official hero profile with biography and linked story content." }] : []),
-      ...game.links,
-    ];
+    return [{
+      title: "Honor of Kings — Official All Heroes & Lore Directory",
+      url: "https://world.honorofkings.com/ipworld/en/relationship.html",
+      note: "Official World of Honor of Kings portal. Browse and search heroes, open biographies, and explore character relationships and story information."
+    }];
   }
 
   return game.links;
