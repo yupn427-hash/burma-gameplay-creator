@@ -32,7 +32,7 @@ function Home() {
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
-            {en ? "An AI command center for gameplay creators. Manage complete content packages, editing, and creator growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ အိုင်ဒီယာရှာဖွေခြင်းကနေ Caption၊ Editing နဲ့ TikTok Growth အထိ တစ်နေရာတည်းမှာ စီမံလိုက်ပါ။"}
+            {en ? "An AI command center for gameplay creators. Manage complete content packages, editing, and creator growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform အလိုက် Content များကို တစ်နေရာတည်းမှာ ဖန်တီးစီမံလိုက်ပါ။"}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link to="/ideas" className="esports-action"> <Zap className="h-4 w-4" /> {en ? "Start creating" : "စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4" /></Link>
