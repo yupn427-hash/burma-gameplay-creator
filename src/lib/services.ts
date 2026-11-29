@@ -2,8 +2,23 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected } from "./ai.functions";
+import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
+
+
+export type HeroEncyclopediaEntry = {
+  game: string; hero: string; overview: string; role: string; difficulty: string; lore: string;
+  skills: { name: string; type: string; effect: string; usage: string }[];
+  combos: string[]; build: string[]; counters: string[]; threats: string[];
+  strengths: string[]; weaknesses: string[]; patchNote: string;
+  sources: { title: string; url: string }[];
+};
+
+export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my"): Promise<HeroEncyclopediaEntry> {
+  need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
+  need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
+  return aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
+}
 
 export const integrations = {
   aiText: true,
