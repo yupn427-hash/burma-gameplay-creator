@@ -389,13 +389,15 @@ export const schemas = {
     properties: {
       game: { type: "string" },
       hero: { type: "string" },
+      heroImageUrl: { type: "string" },
       overview: { type: "string" },
       role: { type: "string" },
       difficulty: { type: "string" },
       lore: { type: "string" },
-      skills: { type: "array", items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, effect: { type: "string" }, usage: { type: "string" } }, required: ["name", "type", "effect", "usage"], additionalProperties: false } },
+      skills: { type: "array", items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, effect: { type: "string" }, usage: { type: "string" }, imageUrl: { type: "string" } }, required: ["name", "type", "effect", "usage", "imageUrl"], additionalProperties: false } },
       combos: strList,
       build: strList,
+      buildItems: { type: "array", items: { type: "object", properties: { name: { type: "string" }, imageUrl: { type: "string" }, reason: { type: "string" } }, required: ["name", "imageUrl", "reason"], additionalProperties: false } },
       counters: strList,
       threats: strList,
       strengths: strList,
@@ -403,7 +405,7 @@ export const schemas = {
       patchNote: { type: "string" },
       sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"], additionalProperties: false } }
     },
-    required: ["game", "hero", "overview", "role", "difficulty", "lore", "skills", "combos", "build", "counters", "threats", "strengths", "weaknesses", "patchNote", "sources"],
+    required: ["game", "hero", "heroImageUrl", "overview", "role", "difficulty", "lore", "skills", "combos", "build", "buildItems", "counters", "threats", "strengths", "weaknesses", "patchNote", "sources"],
     additionalProperties: false
   },
 };
