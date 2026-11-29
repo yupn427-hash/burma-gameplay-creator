@@ -5,7 +5,7 @@ import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
-const mobileNavPaths = ["/", "/ideas", "/editing", "/tiktok-analyzer", "/planner"];
+const mobileNavPaths = ["/", "/ideas", "/editing", "/tiktok-analyzer", "/tiktok-discovery", "/planner"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/settings": "Settings", "/about": "About", "/contact": "Contact Us · AI Help",
+    "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/tiktok-discovery": "TikTok MOBA Discovery", "/planner": "Content Planner", "/settings": "Settings", "/about": "About", "/contact": "Contact Us · AI Help",
   } : {};
   const path = useRouterState({ select: (s) => s.location.pathname });
 
