@@ -464,7 +464,7 @@ async function requestJson(
         generationConfig: {
           responseMimeType: "application/json",
           responseJsonSchema: schema,
-          thinkingConfig: { thinkingLevel: "low" },
+          thinkingConfig: { thinkingLevel: route.kind === "reasoning" ? "high" : route.kind === "creative" ? "medium" : "low" },
         },
       }),
     },
