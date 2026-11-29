@@ -151,7 +151,7 @@ QUALITY RULES:
 - For captions, match the supplied content; do not invent kills, wins, ranks, or events. Make list items distinct and useful; make plans actionable and measurable.
 - For text fields intended for display, use readable line breaks and short section labels where the schema allows. Do not put markdown fences around JSON. Return valid output matching the requested JSON schema exactly, without extra keys or commentary.`;
 
-type ProviderError = Error & { httpStatus?: number };
+type ProviderError = Error & { httpStatus?: number; provider?: string };
 
 const AI_REQUEST_TIMEOUT_MS = 30_000;
 
@@ -462,6 +462,40 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
   }
 }
 
+type ProviderResult = {
+  output: string;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  thinkingTokens?: number;
+};
+
+function providerApiKey(provider: "gemini" | "openai" | "anthropic", config: ReturnType<typeof getProviderConfig>) {
+  if (provider === "gemini") return config.GEMINI_API_KEY;
+  if (provider === "openai") return config.OPENAI_API_KEY;
+  return config.ANTHROPIC_API_KEY;
+}
+
+function anthropicCompatibleSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(anthropicCompatibleSchema);
+  if (!value || typeof value !== "object") return value;
+  const source = value as Record<string, unknown>;
+  const result: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(source)) {
+    if (["minItems", "maxItems", "minimum", "maximum", "multipleOf", "minLength", "maxLength", "pattern"].includes(key)) continue;
+    result[key] = anthropicCompatibleSchema(child);
+  }
+  if (result.type === "object") result.additionalProperties = false;
+  return result;
+}
+
+async function readProviderError(response: Response, provider: string): Promise<ProviderError> {
+  const error = new Error(`${provider} API request failed (HTTP ${response.status}).`) as ProviderError;
+  error.httpStatus = response.status;
+  error.provider = provider;
+  return error;
+}
+
 async function requestJson(
   input: string,
   name: string,
@@ -470,129 +504,165 @@ async function requestJson(
 ): Promise<string> {
   await enforceAiRequestLimits();
   const config = getProviderConfig();
-  const route = resolveAiModelRoute(name, input, {
-    AI_MODEL: config.model,
-    AI_MODEL_FAST: config.fastModel,
-    AI_MODEL_REASONING: config.reasoningModel,
-    AI_MODEL_CREATIVE: config.creativeModel,
-  });
-  let model = route.model;
-  const modelForLog = model;
+  const route = resolveAiModelRoute(name, input, config);
+  const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
   const requestStartedAt = Date.now();
-  // Log only non-sensitive request metadata; never log prompts, keys, or headers.
-  console.info("AI provider request started", {
-    provider: "gemini",
-    model: modelForLog,
+  console.info("Multi-AI request started", {
     route: route.kind,
+    providers: route.candidates.map((candidate) => candidate.provider),
     task: name,
     inputChars: input.length,
   });
 
-  if (!config.apiKey) {
-    throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
-  }
-
-  const sendToGemini = (modelName: string) => fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": config.apiKey!,
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{
-            text: `${SYSTEM}${taskInstructions ? `\\n\\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\\n${taskInstructions}` : ""}\\n\\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\\n${JSON.stringify(schema)}`,
-          }],
-        },
-        contents: [{ role: "user", parts: [{ text: input }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseJsonSchema: schema,
-          thinkingConfig: { thinkingLevel: route.kind === "reasoning" ? "high" : route.kind === "creative" ? "medium" : "low" },
-        },
-      }),
-    },
-  );
-
-  let response: Response | undefined;
-  let specialistError: unknown;
-  try {
-    response = await sendToGemini(model);
-  } catch (error) {
-    specialistError = error;
-  }
-
-  if ((specialistError || !response?.ok) && route.fallbackModel) {
-    console.warn("Specialist Gemini model unavailable; retrying with the base model", {
-      task: name,
-      route: route.kind,
-      status: response?.status,
-      errorName: specialistError instanceof Error ? specialistError.name : undefined,
-    });
-    model = route.fallbackModel;
+  let lastError: unknown;
+  for (const candidate of route.candidates) {
+    const apiKey = providerApiKey(candidate.provider, config);
+    if (!apiKey) continue;
+    console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
-      response = await sendToGemini(model);
-    } catch (fallbackError) {
-      console.error("Base Gemini fallback request failed", {
+      let response: Response;
+      let output = "";
+      let usage: ProviderResult = { output: "", promptTokens: 0, outputTokens: 0, totalTokens: 0 };
+
+      if (candidate.provider === "gemini") {
+        response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate.model)}:generateContent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: "user", parts: [{ text: input }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                responseJsonSchema: schema,
+                thinkingConfig: { thinkingLevel: route.kind === "reasoning" ? "high" : route.kind === "creative" ? "medium" : "low" },
+              },
+            }),
+          },
+        );
+        if (!response.ok) throw await readProviderError(response, "Gemini");
+        const payload = await response.json() as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number; thoughtsTokenCount?: number };
+        };
+        output = payload.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("") || "";
+        usage = {
+          output,
+          promptTokens: payload.usageMetadata?.promptTokenCount ?? 0,
+          outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
+          totalTokens: payload.usageMetadata?.totalTokenCount ?? 0,
+          thinkingTokens: payload.usageMetadata?.thoughtsTokenCount ?? 0,
+        };
+      } else if (candidate.provider === "openai") {
+        response = await fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: candidate.model,
+            input: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: input },
+            ],
+            text: {
+              format: {
+                type: "json_schema",
+                name: "burma_gameplay_result",
+                strict: true,
+                schema,
+              },
+            },
+          }),
+        });
+        if (!response.ok) throw await readProviderError(response, "OpenAI");
+        const payload = await response.json() as {
+          status?: string;
+          output_text?: string;
+          output?: Array<{ content?: Array<{ type?: string; text?: string; refusal?: string }> }>;
+          usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
+        };
+        output = payload.output_text || payload.output?.flatMap((item) => item.content ?? [])
+          .filter((block) => block.type === "output_text" && typeof block.text === "string")
+          .map((block) => block.text || "").join("") || "";
+        if (payload.status === "incomplete") throw new Error("OpenAI returned an incomplete response.");
+        usage = {
+          output,
+          promptTokens: payload.usage?.input_tokens ?? 0,
+          outputTokens: payload.usage?.output_tokens ?? 0,
+          totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0)),
+        };
+      } else {
+        response = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+          },
+          body: JSON.stringify({
+            model: candidate.model,
+            max_tokens: 8192,
+            system: systemPrompt,
+            messages: [{ role: "user", content: input }],
+            output_config: {
+              format: { type: "json_schema", schema: anthropicCompatibleSchema(schema) },
+              effort: route.kind === "reasoning" ? "high" : route.kind === "creative" ? "medium" : "low",
+            },
+          }),
+        });
+        if (!response.ok) throw await readProviderError(response, "Anthropic");
+        const payload = await response.json() as {
+          stop_reason?: string;
+          content?: Array<{ type?: string; text?: string }>;
+          usage?: { input_tokens?: number; output_tokens?: number };
+        };
+        if (payload.stop_reason === "max_tokens") throw new Error("Anthropic response reached the output token limit.");
+        output = payload.content?.filter((block) => block.type === "text").map((block) => block.text || "").join("") || "";
+        usage = {
+          output,
+          promptTokens: payload.usage?.input_tokens ?? 0,
+          outputTokens: payload.usage?.output_tokens ?? 0,
+          totalTokens: (payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0),
+        };
+      }
+
+      if (!output.trim()) throw new Error(`${candidate.provider} returned an empty or non-text response.`);
+      await recordAiUsage({
+        provider: candidate.provider,
+        model: candidate.model,
+        task: name,
+        promptTokens: usage.promptTokens,
+        outputTokens: usage.outputTokens,
+        totalTokens: usage.totalTokens,
+        thinkingTokens: usage.thinkingTokens,
+        durationMs: Date.now() - requestStartedAt,
+      });
+      console.info("Multi-AI request succeeded", {
+        provider: candidate.provider,
+        model: candidate.model,
         task: name,
         elapsedMs: Date.now() - requestStartedAt,
-        errorName: fallbackError instanceof Error ? fallbackError.name : "UnknownError",
+        totalTokens: usage.totalTokens,
       });
-      throw fallbackError;
+      return output;
+    } catch (error) {
+      lastError = error;
+      const providerError = error as ProviderError;
+      console.warn("AI provider attempt failed; checking fallback", {
+        provider: candidate.provider,
+        model: candidate.model,
+        task: name,
+        status: providerError.httpStatus,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
     }
-  } else if (specialistError) {
-    console.error("AI provider fetch failed", {
-      provider: "gemini",
-      model,
-      task: name,
-      elapsedMs: Date.now() - requestStartedAt,
-      errorName: specialistError instanceof Error ? specialistError.name : "UnknownError",
-    });
-    throw specialistError;
   }
 
-  if (!response) throw new Error("Gemini did not return a response.");
-  console.info("AI provider response received", {
-    provider: "gemini",
-    model,
-    task: name,
-    status: response.status,
-    elapsedMs: Date.now() - requestStartedAt,
-  });
-
-  if (!response.ok) {
-    const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
-    error.httpStatus = response.status;
-    throw error;
-  }
-
-  const payload = await response.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    usageMetadata?: {
-      promptTokenCount?: number; candidatesTokenCount?: number;
-      totalTokenCount?: number; thoughtsTokenCount?: number;
-    };
-  };
-  const output = payload.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text || "")
-    .join("");
-  const usage = payload.usageMetadata;
-  if (usage) {
-    await recordGeminiUsage({
-      model, task: name,
-      promptTokens: usage.promptTokenCount ?? 0,
-      outputTokens: usage.candidatesTokenCount ?? 0,
-      totalTokens: usage.totalTokenCount ?? 0,
-      thinkingTokens: usage.thoughtsTokenCount ?? 0,
-      durationMs: Date.now() - requestStartedAt,
-    });
-  }
-  if (!output?.trim()) {
-    throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
-  }
-  return output;
+  if (lastError instanceof Error) throw lastError;
+  const missing = route.candidates[0]?.provider || "Gemini";
+  const error = new Error(`AI Provider ချိတ်ဆက်ရန် သက်ဆိုင်ရာ API Secret နှင့် Model ကို သတ်မှတ်ရန် လိုအပ်ပါသည်။ ပထမ Provider: ${missing}`) as ProviderError;
+  error.httpStatus = 503;
+  throw error;
 }
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
