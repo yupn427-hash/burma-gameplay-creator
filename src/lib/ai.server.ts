@@ -102,12 +102,12 @@ async function getWebSearchContext(query: string): Promise<string> {
       }),
     }));
 
-    if (!response.ok) {
+  if (!response.ok) {
       console.warn("Tavily search unavailable", { status: response.status });
       return "WEB SEARCH STATUS: Search request failed. No external sources were verified. Do not claim online verification; explain uncertainty.";
     }
 
-    const payload = await response.json() as { results?: TavilySearchResult[] };
+  const payload = await response.json() as { results?: TavilySearchResult[] };
     const results = (payload.results ?? [])
       .filter((item) => item.title && item.url && item.content)
       .slice(0, 5)
@@ -155,7 +155,6 @@ async function withAiTimeout<T>(operation: Promise<T>): Promise<T> {
 function getProviderConfig() {
   const env = getAiRuntimeEnv();
   return {
-    provider: "gemini" as const,
     apiKey: env.GEMINI_API_KEY,
     model: env.AI_MODEL,
   };
@@ -178,23 +177,23 @@ async function requestJson(
   });
 
   if (!config.apiKey) {
-      throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
-    }
-    const model = config.model || "gemini-3.5-flash-lite";
-    let response: Response;
+    throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
+  }
+  const model = config.model || "gemini-3.5-flash-lite";
+  let response: Response;
     try {
-      response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": config.apiKey,
-          },
-          body: JSON.stringify({
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": config.apiKey,
+        },
+        body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
+              text: `${SYSTEM}\\n\\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\\n${JSON.stringify(schema)}`,
             }],
           },
           contents: [{ role: "user", parts: [{ text: input }] }],
@@ -205,42 +204,42 @@ async function requestJson(
             // Low thinking keeps structured creator responses fast.
             thinkingConfig: { thinkingLevel: "low" },
           },
-          }),
-        },
-      );
+        }),
+      },
+    );
     } catch (error) {
-      console.error("AI provider fetch failed", {
-        provider: "gemini",
-        model,
-        task: name,
-        elapsedMs: Date.now() - requestStartedAt,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
-      throw error;
-    }
-    console.info("AI provider response received", {
+    console.error("AI provider fetch failed", {
       provider: "gemini",
       model,
       task: name,
-      status: response.status,
       elapsedMs: Date.now() - requestStartedAt,
+      errorName: error instanceof Error ? error.name : "UnknownError",
     });
+    throw error;
+  }
+  console.info("AI provider response received", {
+    provider: "gemini",
+    model,
+    task: name,
+    status: response.status,
+    elapsedMs: Date.now() - requestStartedAt,
+  });
 
     if (!response.ok) {
-      const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
-      error.httpStatus = response.status;
-      throw error;
-    }
+    const error = new Error(`Gemini API request failed (HTTP ${response.status}).`) as ProviderError;
+    error.httpStatus = response.status;
+    throw error;
+  }
 
     const payload = await response.json() as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
-    const output = payload.candidates?.[0]?.content?.parts
+  const output = payload.candidates?.[0]?.content?.parts
       ?.map((part) => part.text || "")
       .join("");
-    if (!output?.trim()) {
-      throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
-    }
+  if (!output?.trim()) {
+    throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
+  }
   return output;
 }
 
