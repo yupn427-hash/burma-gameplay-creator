@@ -7,9 +7,9 @@ const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 
 export type HeroEncyclopediaEntry = {
-  game: string; hero: string; overview: string; role: string; difficulty: string; lore: string;
-  skills: { name: string; type: string; effect: string; usage: string }[];
-  combos: string[]; build: string[]; counters: string[]; threats: string[];
+  game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
+  skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
+  combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
   strengths: string[]; weaknesses: string[]; patchNote: string;
   sources: { title: string; url: string }[];
 };
@@ -17,7 +17,12 @@ export type HeroEncyclopediaEntry = {
 export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my"): Promise<HeroEncyclopediaEntry> {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
-  return aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
+  const result = await aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
+  // Official Honor of Kings global hero artwork for Xiao Qiao (hero ID 106).
+  if (/honor of kings/i.test(game) && /xiao\\s*qiao/i.test(hero) && !result.heroImageUrl) {
+    result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/image/20240506/17149669583824.jpg";
+  }
+  return result;
 }
 
 export const integrations = {
