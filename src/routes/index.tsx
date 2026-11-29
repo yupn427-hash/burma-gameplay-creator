@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck, X, Sparkles } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -19,19 +19,20 @@ const mainFeatures = [
 type MascotPose = "wave" | "think" | "create" | "cheer";
 
 function GamingMascot({ pose = "wave", compact = false }: { pose?: MascotPose; compact?: boolean }) {
+  const mascotId = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 180 190" role="img" aria-label="Cute blue and purple gaming mascot" className={compact ? "gaming-mascot-svg gaming-mascot-compact" : "gaming-mascot-svg"}>
       <defs>
-        <linearGradient id="mascotBody" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#60d8ff"/><stop offset=".52" stopColor="#6685ff"/><stop offset="1" stopColor="#a46bff"/></linearGradient>
-        <linearGradient id="mascotBelly" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f4f8ff"/><stop offset="1" stopColor="#cbd8ff"/></linearGradient>
+        <linearGradient id={`${mascotId}-body`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#60d8ff"/><stop offset=".52" stopColor="#6685ff"/><stop offset="1" stopColor="#a46bff"/></linearGradient>
+        <linearGradient id={`${mascotId}-belly`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f4f8ff"/><stop offset="1" stopColor="#cbd8ff"/></linearGradient>
       </defs>
       <ellipse cx="90" cy="174" rx="48" ry="8" fill="#6d73ff" opacity=".2"/>
       <g className="mascot-float">
         <path d="M49 48 37 26q-3-7 5-8l25 17M131 48l12-22q4-7-4-8l-25 17" fill="#778cff" stroke="#b7c7ff" strokeWidth="4" strokeLinecap="round"/>
-        <rect x="39" y="35" width="102" height="92" rx="34" fill="url(#mascotBody)" stroke="#c6d6ff" strokeWidth="3"/>
-        <path d="M57 91q0-22 33-22t33 22v18q-33 17-66 0z" fill="url(#mascotBelly)"/>
+        <rect x="39" y="35" width="102" height="92" rx="34" fill={`url(#${mascotId}-body)`} stroke="#c6d6ff" strokeWidth="3"/>
+        <path d="M57 91q0-22 33-22t33 22v18q-33 17-66 0z" fill={`url(#${mascotId}-belly)`}/>
         <rect x="55" y="56" width="70" height="34" rx="16" fill="#101b42"/>
-        <ellipse cx="75" cy="72" rx="5" ry="7" fill="#8ff5ff"/><ellipse cx="105" cy="72" rx="5" ry="7" fill="#c9a2ff"/>
+        <ellipse className="mascot-eye" cx="75" cy="72" rx="5" ry="7" fill="#8ff5ff"/><ellipse className="mascot-eye mascot-eye-delay" cx="105" cy="72" rx="5" ry="7" fill="#c9a2ff"/>
         <path d="M82 83q8 7 16 0" fill="none" stroke="#8cecff" strokeWidth="2.5" strokeLinecap="round"/>
         <path d="M49 104 34 117q-5 5 0 10l15 4" fill="none" stroke="#8ba5ff" strokeWidth="12" strokeLinecap="round" className={pose === "wave" || pose === "cheer" ? "mascot-wave-arm" : ""}/>
         <path d="M131 104 146 117q5 5 0 10l-15 4" fill="none" stroke="#8ba5ff" strokeWidth="12" strokeLinecap="round"/>
@@ -171,9 +172,12 @@ function Home() {
         <GamingMascot pose="wave" compact />
       </button>
       {mascotHintOpen && <div className="mascot-hint fixed bottom-24 right-5 z-40 w-[min(290px,calc(100vw-2.5rem))] rounded-2xl border border-violet-300/25 bg-slate-950/95 p-4 text-sm text-white shadow-2xl">
-        <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-bold"><Sparkles className="h-4 w-4 text-cyan-300" />{en ? "Creator Buddy" : "Creator အကူ"}</span><button type="button" onClick={() => setMascotHintOpen(false)} aria-label={en ? "Close" : "ပိတ်ရန်"} className="rounded-lg p-1 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button></div>
-        <p className="mt-2 leading-6 text-slate-300">{en ? "Need a fresh idea? Start with Content Studio and turn it into a complete video package." : "Idea အသစ်လိုချင်လား။ Content Studio ကနေ စတင်ပြီး Video Package တစ်ခုလုံး ဖန်တီးကြည့်ပါ။"}</p>
-        <Link to="/ideas" className="mt-3 inline-flex items-center gap-2 font-bold text-cyan-300">{en ? "Open Content Studio" : "Content Studio ဖွင့်ရန်"}<ArrowUpRight className="h-4 w-4" /></Link>
+        <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-bold"><Sparkles className="h-4 w-4 text-cyan-300" />{en ? "Contact Us" : "ဆက်သွယ်ရန် (Contact Us)"}</span><button type="button" onClick={() => setMascotHintOpen(false)} aria-label={en ? "Close" : "ပိတ်ရန်"} className="rounded-lg p-1 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button></div>
+        <p className="mt-2 leading-6 text-slate-300">{en ? "Questions or suggestions? Reach out through our social channels." : "မေးခွန်းများ၊ အကြံပြုချက်များရှိပါက အောက်ပါ Social Channel များမှ ဆက်သွယ်နိုင်ပါတယ်။"}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 font-bold text-cyan-300 hover:bg-white/10">Facebook <ArrowUpRight className="inline h-3.5 w-3.5" /></a>
+          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 font-bold text-cyan-300 hover:bg-white/10">TikTok <ArrowUpRight className="inline h-3.5 w-3.5" /></a>
+        </div>
       </div>}
 
       <section className="esports-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
