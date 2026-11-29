@@ -17,8 +17,7 @@ const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: str
   {
     match: ["dota 2", "dota2"],
     links: [
-      { title: "Valve — Dota 2 Hero Directory", url: "https://www.dota2.com/heroes", note: "Official hero list and profiles." },
-      { title: "Valve — Hero Workshop Lore Pages", url: "https://www.dota2.com/workshop/requirements", note: "Official hero lore is included on supported hero pages; coverage is not complete for every hero." },
+      { title: "Valve — Dota 2 Hero Directory", url: "https://www.dota2.com/heroes", note: "Official hero directory. Use this verified directory to open the selected hero profile; a direct lore URL is not generated unless its exact page is confirmed." },
     ],
   },
   {
@@ -73,19 +72,7 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   }
 
   if (normalized.includes("dota")) {
-    const verifiedHeroSlugs: Record<string, string> = {
-      "crystal maiden": "crystal_maiden",
-      puck: "puck",
-      lina: "lina",
-      juggernaut: "juggernaut",
-    };
-    const slug = verifiedHeroSlugs[heroKey];
-    return slug
-      ? [
-          { title: `Valve — ${hero} Official Hero Lore`, url: `https://www.dota2.com/workshop/requirements/${slug}?l=english`, note: "Verified Valve hero lore page. Valve's workshop lore pages cover only heroes enabled for the Source 2 workshop; use the official hero directory if this page is unavailable." },
-          game.links[0],
-        ]
-      : [game.links[0]];
+    return [game.links[0]];
   }
 
   return game.links;
