@@ -16,7 +16,7 @@ export type AiRouterEnv = {
 
 export type AiModelRoute = { kind: AiRouteKind; candidates: AiProviderCandidate[] };
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
-const DEFAULT_CLOUDFLARE_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const DEFAULT_CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
 const PROVIDERS: AiProvider[] = ["gemini", "openai", "anthropic", "cloudflare", "openrouter"];
 function isProvider(value: string | undefined): value is AiProvider {
   return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare" || value === "openrouter";
