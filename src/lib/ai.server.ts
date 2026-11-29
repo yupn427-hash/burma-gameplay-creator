@@ -231,7 +231,7 @@ Use only relevant evidence. Prefer official publisher/game sources. Compare sour
   }
 }
 
-async function withAiTimeout<T>(operation: Promise<T>): Promise<T> {
+async function withAiTimeout<T>(operation: Promise<T>, timeoutMs = AI_REQUEST_TIMEOUT_MS): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
