@@ -2,7 +2,6 @@ export type CreatorPreferences = {
   language: "my" | "en";
   game: string;
   tone: "funny" | "competitive" | "professional" | "friendly";
-  answerLength: "concise" | "detailed";
   theme: "dark" | "light";
   accent: "lime" | "cyan" | "violet";
   density: "comfortable" | "compact";
@@ -12,7 +11,7 @@ export type CreatorPreferences = {
 };
 export const CREATOR_PREFERENCES_KEY = "bgc.creator.preferences.v1";
 export function getCreatorPreferences(): CreatorPreferences {
-  const defaults: CreatorPreferences = { language: "my", game: "", tone: "competitive", answerLength: "detailed", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
+  const defaults: CreatorPreferences = { language: "my", game: "", tone: "competitive", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
   if (typeof window === "undefined") return defaults;
   try { return { ...defaults, ...JSON.parse(window.localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}") }; } catch { return defaults; }
 }
