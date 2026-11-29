@@ -94,14 +94,15 @@ export const aiEditing = createServerFn({ method: "POST" })
       "answer",
       schemas.answer,
       /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
-        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language }
-        : { language: data.language }
+        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language, accessToken: data.accessToken }
+        : { language: data.language, accessToken: data.accessToken }
     )).answer;
   });
 
 export const aiTikTok = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     handle: s(100),
+    accessToken: s(4096),
     language: z.enum(["my", "en"]).default("my"),
     followers: z.number().int().min(1).max(1000000000),
     avgViews: z.number().int().min(1).max(1000000000),
@@ -177,6 +178,7 @@ LANGUAGE AND FORMAT:
 export const aiTikTokConnected = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     displayName: s(100),
+    accessToken: s(4096),
     language: z.enum(["my", "en"]).default("my"),
     verified: z.boolean(),
     followers: z.number().int().min(0).max(1000000000),
@@ -204,7 +206,7 @@ LANGUAGE AND WRITING QUALITY ARE CRITICAL:
 Every string must follow the selected single-language rule exactly.`,
     "tiktok_connected_analysis",
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
-    { language: data.language }
+    { language: data.language, accessToken: data.accessToken }
   ));
 
 
