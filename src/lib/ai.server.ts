@@ -810,7 +810,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
       break;
     } catch (error) {
       console.warn("AI peer reviewer unavailable; trying the next reviewer", {
-        task: input.task, reviewer: reviewResponse.provider,
+        task: input.task, reviewer: reviewer.provider,
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
     }
@@ -844,7 +844,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
     console.info("AI peer review recorded", { task: input.task, producer: input.producer.provider, reviewer: reviewResponse.provider, score, passed: feedback.passed });
   } catch (error) {
     console.warn("AI peer review failed; original answer remains available", {
-      task: input.task, reviewer: reviewer.provider,
+      task: input.task, reviewer: reviewResponse.provider,
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
   }
