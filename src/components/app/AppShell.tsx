@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const side = (
     <nav className="flex flex-col gap-1.5 px-3 pb-5">
-      <p className="px-3 pb-2 pt-3 font-display text-[10px] font-bold uppercase tracking-[.22em] text-muted-foreground">Command Center</p>
+      <p className="px-3 pb-2 pt-3 font-display text-[10px] font-bold uppercase tracking-[.22em] text-muted-foreground">{language === "en" ? "Command Center" : "ထိန်းချုပ်ရေး မီနူး"}</p>
       {nav.map((n) => {
         const active = path === n.to;
         return (
@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         );
       })}
       <div className="mx-1 mt-5 rounded-xl border border-primary/15 bg-primary/[.045] p-3">
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Radio className="h-3 w-3" /> Creator Station</div>
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Radio className="h-3 w-3" /> {language === "en" ? "Creator Station" : "Creator နေရာ"}</div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">{language === "en" ? "Manage your gaming content workflow in one place." : "Gaming content ဖန်တီးမှုကို တစ်နေရာတည်းမှာ စီမံပါ။"}</p>
       </div>
     </nav>
@@ -47,7 +47,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="min-w-0">
         <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-foreground">MY GAMING</div>
         <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-primary">AI AGENT</div>
-        <div className="mt-1 text-[9px] font-bold uppercase tracking-[.2em] text-muted-foreground">Esports Creator Hub</div>
+        <div className="mt-1 text-[9px] font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Hub" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</div>
       </div>
     </Link>
   );
@@ -75,14 +75,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3">
             <button aria-label={language === "en" ? "Open menu" : "Menu ဖွင့်ရန်"} className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
             <div className="hidden lg:block">
-              <p className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">Esports Creator Platform</p>
+              <p className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Platform" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</p>
               <p className="text-sm font-semibold text-foreground">{labels[path] ?? nav.find((item) => item.to === path)?.label ?? "Creator Workspace"}</p>
             </div>
             <span className="font-display text-sm font-extrabold tracking-wide lg:hidden">MY GAMING <span className="text-primary">AI AGENT</span></span>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[.06] px-3 py-1.5">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_10px_#baff6a]" />
-            <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">Creator Mode</span>
+            <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
           </div>
         </header>
         <main className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
