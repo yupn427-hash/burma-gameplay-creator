@@ -153,6 +153,24 @@ function Page() {
           </section>
 
           <section className="panel">
+            <h3 className="mb-2 font-display font-bold">{language === "en" ? "Read the Full Hero Lore" : "Hero Lore အပြည့်အစုံ ဖတ်ရန်"}</h3>
+            <p className="mb-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm leading-6 text-foreground">{language === "en" ? "You have reached the end of this hero’s lore summary. To continue reading the complete story, use one of the official links below." : "ဒီနေရာက Hero ရဲ့ Lore အကျဉ်းချုပ် အဆုံးပါ။ ဇာတ်လမ်းအပြည့်အစုံကို ဆက်ဖတ်ချင်ရင် အောက်က Official Link ကို နှိပ်ပါ။"}</p>
+            {officialLoreLinks.length ? (
+              <ul className="space-y-3 text-sm">
+                {officialLoreLinks.map((link) => (
+                  <li key={link.url} className="rounded-lg border border-border p-3">
+                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">{link.title}<ExternalLink className="h-3 w-3" /></a>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{link.note}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{language === "en" ? "No official lore portal is configured for this game yet." : "ဒီဂိမ်းအတွက် Official Lore Link ကို မထည့်ရသေးပါ။"}</p>
+            )}
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These are curated official links built into the website. The page does not run a web search to create them." : "ဒီ Link တွေကို Website ထဲမှာ ကြိုတင်သတ်မှတ်ထားတာဖြစ်ပြီး Link ရှာဖို့ Website က Web Search မလုပ်ပါ။"}</p>
+          </section>
+
+          <section className="panel">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
             <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
@@ -177,22 +195,7 @@ function Page() {
             <p className="text-sm leading-7">{entry.patchNote}</p>
           </section>
 
-          <section className="panel">
-            <h3 className="mb-3 font-display font-bold">{language === "en" ? "Official Full Lore Links" : "Official Lore အပြည့်အစုံ ဖတ်ရန်"}</h3>
-            {officialLoreLinks.length ? (
-              <ul className="space-y-3 text-sm">
-                {officialLoreLinks.map((link) => (
-                  <li key={link.url} className="rounded-lg border border-border p-3">
-                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">{link.title}<ExternalLink className="h-3 w-3" /></a>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{link.note}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">{language === "en" ? "No official lore portal is configured for this game yet." : "ဒီဂိမ်းအတွက် Official Lore Link ကို မထည့်ရသေးပါ။"}</p>
-            )}
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These are curated official links built into the website. The page does not run a web search to create them." : "ဒီ Link တွေကို Website ထဲမှာ ကြိုတင်သတ်မှတ်ထားတာဖြစ်ပြီး Link ရှာဖို့ Website က Web Search မလုပ်ပါ။"}</p>
-          </section>
+
 
           {entry.sources.length > 0 && (
             <section className="panel">
