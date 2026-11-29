@@ -25,7 +25,7 @@ function Home() {
     let active = true;
     const fallback: HomeGameSpotlightItem[] = [
       { game: "Mobile Legends: Bang Bang", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Miya", description: en ? "A familiar marksman hero from a widely played mobile MOBA." : "လူသိများတဲ့ Mobile MOBA ဂိမ်းထဲက Marksman Hero တစ်ဦးပါ။" },
-      { game: "PUBG Mobile", genre: en ? "Battle Royale" : "Battle Royale ရှင်သန်တိုက်ပွဲ", hero: "Victor", description: en ? "A recognizable character from the mobile battle royale game." : "Mobile Battle Royale ဂိမ်းထဲက လူသိများတဲ့ Character တစ်ဦးပါ။" },
+      { game: "League of Legends", genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ", hero: "Ahri", description: en ? "A well-known mage character from the long-running PC MOBA." : "လူသိများတဲ့ PC MOBA ဂိမ်းထဲက Mage Character တစ်ဦးပါ။" },
       { game: "Valorant", genre: en ? "Tactical Shooter" : "နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်း", hero: "Jett", description: en ? "A popular agile Agent in the tactical team shooter." : "အဖွဲ့လိုက် နည်းဗျူဟာသုံး သေနတ်ပစ်ဂိမ်းထဲက Agent တစ်ဦးပါ။" },
       { game: "Genshin Impact", genre: en ? "Action RPG" : "Action RPG", hero: "Raiden Shogun", description: en ? "A well-known playable character in the open-world action RPG." : "Open-world Action RPG ထဲက လူသိများတဲ့ ကစားနိုင်သော Character တစ်ဦးပါ။" },
       { game: "Free Fire", genre: en ? "Battle Royale" : "Battle Royale ရှင်သန်တိုက်ပွဲ", hero: "Kelly", description: en ? "A recognizable character from the fast-paced battle royale game." : "လျင်မြန်တဲ့ Battle Royale ဂိမ်းထဲက လူသိများတဲ့ Character တစ်ဦးပါ။" },
