@@ -83,7 +83,7 @@ function Home() {
   return (
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
-        <div className="relative z-10 max-w-2xl">
+        <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
@@ -95,7 +95,7 @@ function Home() {
             <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> {en ? "Hero Database" : "Hero Database"}</Link>
           </div>
         </div>
-        <div className="pointer-events-none absolute right-5 top-1/2 hidden w-48 -translate-y-1/2 sm:block lg:right-12 lg:w-56" aria-hidden="true"><GamingMascot pose="wave" /><div className="mascot-orbit" /></div>
+        <div className="pointer-events-none absolute bottom-2 right-1 w-24 opacity-70 sm:bottom-auto sm:right-5 sm:top-1/2 sm:w-48 sm:-translate-y-1/2 sm:opacity-100 lg:right-12 lg:w-56" aria-hidden="true"><GamingMascot pose="wave" /><div className="mascot-orbit" /></div>
         <div aria-hidden="true" className="relative z-10 mt-8 flex items-center gap-3 border-t border-white/10 pt-5 sm:mt-10">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary shadow-[0_0_24px_rgba(163,230,53,0.12)] sm:h-14 sm:w-14">
             <Lightbulb className="h-6 w-6 sm:h-7 sm:w-7" />
