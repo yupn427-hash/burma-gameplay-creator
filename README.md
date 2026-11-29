@@ -84,3 +84,16 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Build and deploy with GitHub Actions
+
+Pushes to `main` run the **GitHub Build and Cloudflare Deploy** workflow. It builds
+the Cloudflare Worker with Bun and deploys the generated Worker bundle to Cloudflare.
+
+Configure these repository Actions secrets before deploying:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy Workers.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID that owns the Worker.
+
+Run the workflow manually from the GitHub Actions tab when needed. Vercel is not
+part of this deployment workflow.
