@@ -15,6 +15,7 @@ type AiRuntimeEnv = {
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  OPENROUTER_API_KEY?: string;
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   GEMINI_MODEL?: string;
   GEMINI_MODEL_FAST?: string;
@@ -28,6 +29,10 @@ type AiRuntimeEnv = {
   ANTHROPIC_MODEL_FAST?: string;
   ANTHROPIC_MODEL_REASONING?: string;
   ANTHROPIC_MODEL_CREATIVE?: string;
+  OPENROUTER_MODEL?: string;
+  OPENROUTER_MODEL_FAST?: string;
+  OPENROUTER_MODEL_REASONING?: string;
+  OPENROUTER_MODEL_CREATIVE?: string;
   TAVILY_API_KEY?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -70,6 +75,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
+    OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
     GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
     GEMINI_MODEL_FAST: runtimeEnv?.GEMINI_MODEL_FAST ?? localEnv.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: runtimeEnv?.GEMINI_MODEL_REASONING ?? localEnv.GEMINI_MODEL_REASONING,
@@ -82,6 +88,10 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     ANTHROPIC_MODEL_FAST: runtimeEnv?.ANTHROPIC_MODEL_FAST ?? localEnv.ANTHROPIC_MODEL_FAST,
     ANTHROPIC_MODEL_REASONING: runtimeEnv?.ANTHROPIC_MODEL_REASONING ?? localEnv.ANTHROPIC_MODEL_REASONING,
     ANTHROPIC_MODEL_CREATIVE: runtimeEnv?.ANTHROPIC_MODEL_CREATIVE ?? localEnv.ANTHROPIC_MODEL_CREATIVE,
+    OPENROUTER_MODEL: runtimeEnv?.OPENROUTER_MODEL ?? localEnv.OPENROUTER_MODEL,
+    OPENROUTER_MODEL_FAST: runtimeEnv?.OPENROUTER_MODEL_FAST ?? localEnv.OPENROUTER_MODEL_FAST,
+    OPENROUTER_MODEL_REASONING: runtimeEnv?.OPENROUTER_MODEL_REASONING ?? localEnv.OPENROUTER_MODEL_REASONING,
+    OPENROUTER_MODEL_CREATIVE: runtimeEnv?.OPENROUTER_MODEL_CREATIVE ?? localEnv.OPENROUTER_MODEL_CREATIVE,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
     SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: runtimeEnv?.SUPABASE_SERVICE_ROLE_KEY ?? localEnv.SUPABASE_SERVICE_ROLE_KEY,
@@ -246,17 +256,20 @@ function getProviderConfig() {
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
     AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: env.GEMINI_MODEL_REASONING, GEMINI_MODEL_CREATIVE: env.GEMINI_MODEL_CREATIVE,
     OPENAI_MODEL: env.OPENAI_MODEL, OPENAI_MODEL_FAST: env.OPENAI_MODEL_FAST,
     OPENAI_MODEL_REASONING: env.OPENAI_MODEL_REASONING, OPENAI_MODEL_CREATIVE: env.OPENAI_MODEL_CREATIVE,
+    OPENROUTER_MODEL: env.OPENROUTER_MODEL, OPENROUTER_MODEL_FAST: env.OPENROUTER_MODEL_FAST,
+    OPENROUTER_MODEL_REASONING: env.OPENROUTER_MODEL_REASONING, OPENROUTER_MODEL_CREATIVE: env.OPENROUTER_MODEL_CREATIVE,
     ANTHROPIC_MODEL: env.ANTHROPIC_MODEL, ANTHROPIC_MODEL_FAST: env.ANTHROPIC_MODEL_FAST,
     ANTHROPIC_MODEL_REASONING: env.ANTHROPIC_MODEL_REASONING, ANTHROPIC_MODEL_CREATIVE: env.ANTHROPIC_MODEL_CREATIVE,
   };
 }
 async function recordAiUsage(input: {
-  provider: "gemini" | "openai" | "anthropic" | "cloudflare";
+  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
   model: string; task: string; promptTokens: number; outputTokens: number;
   totalTokens: number; thinkingTokens?: number; durationMs: number;
 }) {
@@ -474,10 +487,11 @@ type ProviderResult = {
   thinkingTokens?: number;
 };
 
-function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare", config: ReturnType<typeof getProviderConfig>) {
+function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter", config: ReturnType<typeof getProviderConfig>) {
   if (provider === "gemini") return config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
   if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
+  if (provider === "openrouter") return config.OPENROUTER_API_KEY;
   return config.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
 
@@ -611,6 +625,37 @@ async function requestJson(
           promptTokens: payload.usage?.input_tokens ?? 0,
           outputTokens: payload.usage?.output_tokens ?? 0,
           totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0)),
+        };
+      } else if (candidate.provider === "openrouter") {
+        response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+            "X-Title": "Burma Gameplay Creator",
+          },
+          body: JSON.stringify({
+            model: candidate.model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: input },
+            ],
+            response_format: { type: "json_object" },
+          }),
+        });
+        if (!response.ok) throw await readProviderError(response, "OpenRouter");
+        const payload = await response.json() as {
+          choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+        };
+        const content = payload.choices?.[0]?.message?.content;
+        output = typeof content === "string" ? content :
+          Array.isArray(content) ? content.map((part) => part.text || "").join("") : "";
+        usage = {
+          output,
+          promptTokens: payload.usage?.prompt_tokens ?? 0,
+          outputTokens: payload.usage?.completion_tokens ?? 0,
+          totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.prompt_tokens ?? 0) + (payload.usage?.completion_tokens ?? 0)),
         };
       } else {
         response = await fetch("https://api.anthropic.com/v1/messages", {
