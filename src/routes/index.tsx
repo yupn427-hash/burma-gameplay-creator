@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Captions, Wand2, TrendingUp } from "lucide-react";
+import { Lightbulb, Captions, Wand2, TrendingUp, Facebook } from "lucide-react";
 import { seo } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
@@ -73,6 +73,23 @@ function Home() {
               <item.icon className="h-4 w-4 shrink-0 text-primary" />{item.label}
             </Link>
           ))}
+        </div>
+      </section>
+
+      <section className="panel space-y-3">
+        <div>
+          <h2 className="font-semibold">ဆက်သွယ်ရန်</h2>
+          <p className="mt-1 text-sm text-muted-foreground">မေးမြန်းလိုသည်များနှင့် အကြံပြုချက်များအတွက် အောက်ပါ Platform များမှတစ်ဆင့် ဆက်သွယ်နိုင်ပါတယ်။</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm font-medium hover:bg-secondary">
+            <Facebook className="h-5 w-5 text-primary" />
+            <span>Facebook Profile</span>
+          </a>
+          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm font-medium hover:bg-secondary">
+            <span className="flex h-5 w-5 items-center justify-center rounded bg-foreground text-xs font-bold text-background">♪</span>
+            <span>TikTok @minayahok</span>
+          </a>
         </div>
       </section>
     </div>
