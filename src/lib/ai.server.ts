@@ -6,7 +6,26 @@ type AiRuntimeEnv = {
   AI_MODEL_FAST?: string;
   AI_MODEL_REASONING?: string;
   AI_MODEL_CREATIVE?: string;
+  AI_PROVIDER?: string;
+  AI_PROVIDER_FAST?: string;
+  AI_PROVIDER_REASONING?: string;
+  AI_PROVIDER_CREATIVE?: string;
+  AI_FALLBACK_PROVIDERS?: string;
   GEMINI_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  GEMINI_MODEL_FAST?: string;
+  GEMINI_MODEL_REASONING?: string;
+  GEMINI_MODEL_CREATIVE?: string;
+  OPENAI_MODEL?: string;
+  OPENAI_MODEL_FAST?: string;
+  OPENAI_MODEL_REASONING?: string;
+  OPENAI_MODEL_CREATIVE?: string;
+  ANTHROPIC_MODEL?: string;
+  ANTHROPIC_MODEL_FAST?: string;
+  ANTHROPIC_MODEL_REASONING?: string;
+  ANTHROPIC_MODEL_CREATIVE?: string;
   TAVILY_API_KEY?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -41,7 +60,26 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_MODEL_FAST: runtimeEnv?.AI_MODEL_FAST ?? localEnv.AI_MODEL_FAST,
     AI_MODEL_REASONING: runtimeEnv?.AI_MODEL_REASONING ?? localEnv.AI_MODEL_REASONING,
     AI_MODEL_CREATIVE: runtimeEnv?.AI_MODEL_CREATIVE ?? localEnv.AI_MODEL_CREATIVE,
+    AI_PROVIDER: runtimeEnv?.AI_PROVIDER ?? localEnv.AI_PROVIDER,
+    AI_PROVIDER_FAST: runtimeEnv?.AI_PROVIDER_FAST ?? localEnv.AI_PROVIDER_FAST,
+    AI_PROVIDER_REASONING: runtimeEnv?.AI_PROVIDER_REASONING ?? localEnv.AI_PROVIDER_REASONING,
+    AI_PROVIDER_CREATIVE: runtimeEnv?.AI_PROVIDER_CREATIVE ?? localEnv.AI_PROVIDER_CREATIVE,
+    AI_FALLBACK_PROVIDERS: runtimeEnv?.AI_FALLBACK_PROVIDERS ?? localEnv.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
+    OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
+    ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
+    GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
+    GEMINI_MODEL_FAST: runtimeEnv?.GEMINI_MODEL_FAST ?? localEnv.GEMINI_MODEL_FAST,
+    GEMINI_MODEL_REASONING: runtimeEnv?.GEMINI_MODEL_REASONING ?? localEnv.GEMINI_MODEL_REASONING,
+    GEMINI_MODEL_CREATIVE: runtimeEnv?.GEMINI_MODEL_CREATIVE ?? localEnv.GEMINI_MODEL_CREATIVE,
+    OPENAI_MODEL: runtimeEnv?.OPENAI_MODEL ?? localEnv.OPENAI_MODEL,
+    OPENAI_MODEL_FAST: runtimeEnv?.OPENAI_MODEL_FAST ?? localEnv.OPENAI_MODEL_FAST,
+    OPENAI_MODEL_REASONING: runtimeEnv?.OPENAI_MODEL_REASONING ?? localEnv.OPENAI_MODEL_REASONING,
+    OPENAI_MODEL_CREATIVE: runtimeEnv?.OPENAI_MODEL_CREATIVE ?? localEnv.OPENAI_MODEL_CREATIVE,
+    ANTHROPIC_MODEL: runtimeEnv?.ANTHROPIC_MODEL ?? localEnv.ANTHROPIC_MODEL,
+    ANTHROPIC_MODEL_FAST: runtimeEnv?.ANTHROPIC_MODEL_FAST ?? localEnv.ANTHROPIC_MODEL_FAST,
+    ANTHROPIC_MODEL_REASONING: runtimeEnv?.ANTHROPIC_MODEL_REASONING ?? localEnv.ANTHROPIC_MODEL_REASONING,
+    ANTHROPIC_MODEL_CREATIVE: runtimeEnv?.ANTHROPIC_MODEL_CREATIVE ?? localEnv.ANTHROPIC_MODEL_CREATIVE,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
     SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: runtimeEnv?.SUPABASE_SERVICE_ROLE_KEY ?? localEnv.SUPABASE_SERVICE_ROLE_KEY,
@@ -199,17 +237,24 @@ async function withAiTimeout<T>(operation: Promise<T>): Promise<T> {
 function getProviderConfig() {
   const env = getAiRuntimeEnv();
   return {
-    apiKey: env.GEMINI_API_KEY,
-    model: env.AI_MODEL,
-    fastModel: env.AI_MODEL_FAST,
-    reasoningModel: env.AI_MODEL_REASONING,
-    creativeModel: env.AI_MODEL_CREATIVE,
+    AI_MODEL: env.AI_MODEL, AI_MODEL_FAST: env.AI_MODEL_FAST,
+    AI_MODEL_REASONING: env.AI_MODEL_REASONING, AI_MODEL_CREATIVE: env.AI_MODEL_CREATIVE,
+    AI_PROVIDER: env.AI_PROVIDER, AI_PROVIDER_FAST: env.AI_PROVIDER_FAST,
+    AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
+    AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
+    GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
+    GEMINI_MODEL_REASONING: env.GEMINI_MODEL_REASONING, GEMINI_MODEL_CREATIVE: env.GEMINI_MODEL_CREATIVE,
+    OPENAI_MODEL: env.OPENAI_MODEL, OPENAI_MODEL_FAST: env.OPENAI_MODEL_FAST,
+    OPENAI_MODEL_REASONING: env.OPENAI_MODEL_REASONING, OPENAI_MODEL_CREATIVE: env.OPENAI_MODEL_CREATIVE,
+    ANTHROPIC_MODEL: env.ANTHROPIC_MODEL, ANTHROPIC_MODEL_FAST: env.ANTHROPIC_MODEL_FAST,
+    ANTHROPIC_MODEL_REASONING: env.ANTHROPIC_MODEL_REASONING, ANTHROPIC_MODEL_CREATIVE: env.ANTHROPIC_MODEL_CREATIVE,
   };
 }
-
-async function recordGeminiUsage(input: {
+async function recordAiUsage(input: {
+  provider: "gemini" | "openai" | "anthropic";
   model: string; task: string; promptTokens: number; outputTokens: number;
-  totalTokens: number; thinkingTokens: number; durationMs: number;
+  totalTokens: number; thinkingTokens?: number; durationMs: number;
 }) {
   const env = getAiRuntimeEnv();
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
@@ -239,15 +284,16 @@ async function recordGeminiUsage(input: {
         Prefer: "return=minimal",
       },
       body: JSON.stringify({
-        user_id: userId, user_email: userEmail, provider: "gemini",
+        user_id: userId, user_email: userEmail, provider: input.provider,
         model: input.model, task: input.task, status: "success",
         prompt_tokens: input.promptTokens, output_tokens: input.outputTokens,
-        total_tokens: input.totalTokens, thinking_tokens: input.thinkingTokens,
+        total_tokens: input.totalTokens, thinking_tokens: input.thinkingTokens ?? 0,
         duration_ms: input.durationMs,
       }),
     });
   } catch (error) {
     console.warn("AI usage telemetry write failed", {
+      provider: input.provider,
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
   }
