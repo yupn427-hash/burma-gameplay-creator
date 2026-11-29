@@ -55,7 +55,17 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates.map((candidate) => candidate.provider).sort()).toEqual(["cloudflare", "gemini", "openrouter"]);
   });
 
-  it("routes to Azure AI Foundry when endpoint, key, and deployment are configured", () => {\n    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {\n      AI_PROVIDER_REASONING: "azure-foundry",\n      AZURE_FOUNDRY_API_KEY: "foundry-test-key",\n      AZURE_FOUNDRY_ENDPOINT: "https://sample.services.ai.azure.com",\n      AZURE_FOUNDRY_MODEL_REASONING: "reasoning-deployment",\n    });\n    expect(route.candidates[0]).toEqual({ provider: "azure-foundry", model: "reasoning-deployment" });\n  });\n\n  it("uses Gemini as the backwards-compatible default", () => {
+  it("routes to Azure AI Foundry when endpoint, key, and deployment are configured", () => {
+    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
+      AI_PROVIDER_REASONING: "azure-foundry",
+      AZURE_FOUNDRY_API_KEY: "foundry-test-key",
+      AZURE_FOUNDRY_ENDPOINT: "https://sample.services.ai.azure.com",
+      AZURE_FOUNDRY_MODEL_REASONING: "reasoning-deployment",
+    });
+    expect(route.candidates[0]).toEqual({ provider: "azure-foundry", model: "reasoning-deployment" });
+  });
+
+  it("uses Gemini as the backwards-compatible default", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-base",
     });
