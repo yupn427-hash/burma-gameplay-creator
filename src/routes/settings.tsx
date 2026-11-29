@@ -266,7 +266,7 @@ function Page() {
       <section className="panel space-y-3">
         <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Data & Privacy" : "ဒေတာနှင့် ကိုယ်ရေးလုံခြုံမှု"}</h2></div>
         <p className="text-sm text-muted-foreground">{en ? "Export the data associated with your account as a JSON file." : "သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။"}</p>
-        <button className="btn btn-primary" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
+        <button className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
       </section>
 
       <section className="panel space-y-3">
@@ -277,7 +277,7 @@ function Page() {
           <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Highlights" : "Highlight များ"}</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "These are saved record counts, not AI request quotas." : "ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။"}</p>
-        {signedIn && <button className="btn btn-ghost" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
+        {signedIn && <button className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
       </section>
 
       <section className="panel space-y-3">
@@ -290,9 +290,9 @@ function Page() {
             <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
             <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
-            <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
+            <button className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
             <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
-            <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
+            <button className="btn btn-ghost settings-action-btn" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
           </div> : <div className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">{en ? "Use Sandbox for testing. Use Production only after TikTok App Review approval." : "Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။"}</p>
             <div className="flex flex-wrap gap-2">
