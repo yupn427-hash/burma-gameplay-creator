@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import type { TaskStatus } from "@/lib/use-task";
-import { getCreatorPreferences } from "@/lib/creator-preferences";
+import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
 export type ResultLanguage = "my" | "en";
 
@@ -15,8 +15,8 @@ export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onC
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={value === "en" ? "Response language" : "ရလဒ်ဘာသာစကား"}>
       <span className="text-xs text-muted-foreground">{value === "en" ? "Language:" : "ဖတ်ရှုမည့်ဘာသာ:"}</span>
-      <button type="button" aria-pressed={value === "my"} onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
-      <button type="button" aria-pressed={value === "en"} onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+      <button type="button" aria-pressed={value === "my"} onClick={() => { setPreferredLanguage("my"); onChange("my"); }} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => { setPreferredLanguage("en"); onChange("en"); }} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
     </div>
   );
 }
