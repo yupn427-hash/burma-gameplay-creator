@@ -1,24 +1,43 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Link2, Upload, Unplug } from "lucide-react";
+import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Bell, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
 import { integrations } from "@/lib/services";
+import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
 
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
+type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; answerLength: "concise" | "detailed"; theme: "dark" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };
+const KEY = "bgc.creator.preferences.v1";
+const defaults: Preferences = { language: "my", game: "", tone: "competitive", answerLength: "detailed", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
+const readPreferences = (): Preferences => {
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return defaults; }
+};
+const applyAppearance = (p: Preferences) => {
+  const root = document.documentElement;
+  root.dataset.theme = p.theme;
+  root.dataset.accent = p.accent;
+  root.dataset.density = p.density;
+  root.dataset.motion = p.motion ? "on" : "off";
+  root.style.colorScheme = p.theme;
+};
 
 export const Route = createFileRoute("/settings")({
-  head: () => seo("ဆက်တင်", "ဘာသာစကား၊ ဗီဒီယိုပုံစံ နှင့် ချိတ်ဆက်မှု ဆက်တင်များ"),
+  head: () => seo("ဆက်တင်", "Creator Profile, AI Preferences, Appearance, Notifications, Data နှင့် Account Settings"),
   component: Page,
 });
 
 function Page() {
-  const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [prefs, setPrefs] = useState<Preferences>(defaults);
+  const [profile, setProfile] = useState({ displayName: "", channelName: "", avatarUrl: "", email: "" });
+  const [profileBusy, setProfileBusy] = useState(false);
   const [tiktokStatus, setTiktokStatus] = useState<{ productionConfigured: boolean; sandboxConfigured: boolean } | null>(null);
   const [account, setAccount] = useState<TikTokStatus | null>(null);
   const [video, setVideo] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [counts, setCounts] = useState<{ ideas: number | null; plans: number | null; highlights: number | null }>({ ideas: null, plans: null, highlights: null });
+  const [dataBusy, setDataBusy] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
 
   const refreshTikTok = async () => {
     try {
@@ -28,111 +47,193 @@ function Page() {
         setTiktokStatus(result.configuration ?? null);
         setAccount(result);
       }
-    } catch {
-      setAccount({ connected: false });
-    }
+    } catch { setAccount({ connected: false }); }
   };
 
-  useEffect(() => { void refreshTikTok(); }, []);
+  useEffect(() => {
+    setPrefs(readPreferences());
+    const load = async () => {
+      const { data } = await supabase.auth.getUser();
+      const user = data.user;
+      if (user) {
+        setSignedIn(true);
+        setProfile({ displayName: "", channelName: "", avatarUrl: "", email: user.email ?? "" });
+        const { data: row } = await supabase.from("profiles").select("display_name, channel_name, avatar_url").eq("id", user.id).maybeSingle();
+        setProfile({ displayName: row?.display_name ?? String(user.user_metadata?.display_name ?? ""), channelName: row?.channel_name ?? "", avatarUrl: row?.avatar_url ?? "", email: user.email ?? "" });
+        const [ideas, plans, highlights] = await Promise.all([
+          supabase.from("content_ideas").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+          supabase.from("posting_plans").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+          supabase.from("saved_highlights").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        ]);
+        setCounts({ ideas: ideas.error ? null : ideas.count ?? 0, plans: plans.error ? null : plans.count ?? 0, highlights: highlights.error ? null : highlights.count ?? 0 });
+      }
+    };
+    void load();
+    void refreshTikTok();
+  }, []);
 
-  const save = async () => {
-    setSaving(true); await new Promise((r) => setTimeout(r, 700)); setSaving(false);
-    toast.success("ဆက်တင် သိမ်းပြီးပါပြီ");
+  const savePreferences = (next: Preferences) => {
+    setPrefs(next);
+    localStorage.setItem(KEY, JSON.stringify(next));
+    applyAppearance(next);
+    window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
+    toast.success("Preferences သိမ်းပြီးပါပြီ");
+  };
+  const updatePref = <K extends keyof Preferences>(key: K, value: Preferences[K]) => savePreferences({ ...prefs, [key]: value });
+
+  const saveProfile = async () => {
+    setProfileBusy(true);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) { setProfileBusy(false); toast.error("Profile သိမ်းရန် အကောင့်ဝင်ပါ"); return; }
+    const { error } = await supabase.from("profiles").upsert({
+      id: data.user.id,
+      display_name: profile.displayName.trim() || null,
+      channel_name: profile.channelName.trim() || null,
+      avatar_url: profile.avatarUrl.trim() || null,
+    });
+    setProfileBusy(false);
+    if (error) toast.error("Profile သိမ်း၍ မရပါ။ ပြန်ကြိုးစားပါ။");
+    else toast.success("Creator Profile သိမ်းပြီးပါပြီ");
   };
 
   const uploadVideo = async () => {
     if (!video) { toast.error("TikTok သို့ပို့မည့် Video ဖိုင် ရွေးပါ"); return; }
     setUploading(true);
     try {
-      const body = new FormData();
-      body.set("video", video);
+      const body = new FormData(); body.set("video", video);
       const response = await fetch("/api/tiktok/upload", { method: "POST", body });
       const result = await response.json() as { success?: boolean; message?: string; error?: string };
       if (!response.ok || !result.success) throw new Error(result.error ?? "Upload မအောင်မြင်ပါ");
-      toast.success(result.message ?? "TikTok Inbox သို့ ပို့ပြီးပါပြီ");
-      setVideo(null);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ");
-    } finally {
-      setUploading(false);
-    }
+      toast.success(result.message ?? "TikTok Inbox သို့ ပို့ပြီးပါပြီ"); setVideo(null);
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ"); }
+    finally { setUploading(false); }
   };
 
   const disconnect = async () => {
     const response = await fetch("/api/tiktok/status", { method: "DELETE" });
-    if (response.ok) {
-      setAccount({ connected: false });
-      toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ");
-    } else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+    if (response.ok) { setAccount({ connected: false }); toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
+    else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
   };
 
-  const rows = [
+  const exportData = async () => {
+    setDataBusy(true);
+    try {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) throw new Error("ဒေတာ Export လုပ်ရန် အကောင့်ဝင်ပါ");
+      const tables = ["profiles", "content_ideas", "posting_plans", "saved_highlights", "gameplay_analyses", "video_reviews", "tiktok_accounts", "tiktok_video_stats"] as const;
+      const results = await Promise.all(tables.map((table) => supabase.from(table).select("*").eq("user_id", data.user!.id)));
+      const output: Record<string, unknown> = { exportedAt: new Date().toISOString(), account: { id: data.user.id, email: data.user.email }, preferences: prefs };
+      results.forEach((result, index) => { if (result.error) throw new Error("ဒေတာအချို့ကို Export မလုပ်နိုင်ပါ"); output[tables[index]] = result.data ?? []; });
+      const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "burma-gameplay-creator-data.json"; a.click(); URL.revokeObjectURL(url);
+      toast.success("သင့်ဒေတာ Export လုပ်ပြီးပါပြီ");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Export မအောင်မြင်ပါ"); }
+    finally { setDataBusy(false); }
+  };
+
+  const signOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) toast.error("အကောင့်မှ ထွက်၍ မရပါ");
+    else { setSignedIn(false); toast.success("အကောင့်မှ ထွက်ပြီးပါပြီ"); window.location.assign("/auth"); }
+  };
+
+  const rows = useMemo(() => [
     { l: "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
     { l: "TikTok API", on: Boolean(account?.connected) },
-  ];
+  ], [account]);
 
   return (
     <div className="space-y-5">
-      <PageHeader title="ဆက်တင်" desc="အခြေခံ ဆက်တင်များနှင့် ချိတ်ဆက်မှု အခြေအနေ။" />
-      <div className="panel space-y-3">
-        <label className="block text-sm">ချန်နယ် အမည်<input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="ဥပမာ - MM Gamer" /></label>
-        <label className="block text-sm">ဘာသာစကား<select className="field mt-1"><option>မြန်မာ</option><option>English</option></select></label>
-        <div className="text-sm">ဗီဒီယို ပုံစံ: <b className="text-primary">16:9 Landscape</b> <span className="text-muted-foreground">(ပုံသေ — 9:16 သို့ မပြောင်းပါ)</span></div>
-        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? <><Loader2 className="h-4 w-4 animate-spin" />သိမ်းနေသည်...</> : "သိမ်းရန်"}</button>
-      </div>
+      <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
 
-      <div className="panel">
-        <h2 className="mb-3 font-semibold">ချိတ်ဆက်မှုများ</h2>
-        {rows.map((r) => (
-          <div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0">
-            <span>{r.l}</span>
-            <span className={r.on ? "text-success" : "text-muted-foreground"}>{r.on ? "ချိတ်ဆက်ပြီး" : "မချိတ်ဆက်ရသေး"}</span>
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">Creator Profile</h2></div>
+        {signedIn ? <>
+          <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">Creator Name<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder="သင့်အမည်" /></label>
+            <label className="text-sm">Channel Name<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder="ဥပမာ - MM Gamer" /></label>
+            <label className="text-sm sm:col-span-2">Profile Image URL<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
           </div>
-        ))}
-        <div className="mt-4 rounded-lg border border-border bg-secondary/40 p-3 text-sm">
+          <button className="btn btn-primary" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} Profile သိမ်းရန်</button>
+        </> : <p className="text-sm text-muted-foreground">Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။ <a className="text-primary underline" href="/auth">အကောင့်ဝင်ရန်</a></p>}
+      </section>
+
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">AI Preferences</h2></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">AI အဖြေဘာသာစကား<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာ</option><option value="en">English</option></select></label>
+          <label className="text-sm">အဓိကကစားသည့် Game<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder="ဥပမာ - Mobile Legends"/></label>
+          <label className="text-sm">Content Tone<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
+          <label className="text-sm">AI အဖြေအရှည်<select className="field mt-1" value={prefs.answerLength} onChange={e=>updatePref("answerLength",e.target.value as Preferences["answerLength"])}><option value="concise">တိုတိုရှင်းရှင်း</option><option value="detailed">အသေးစိတ်</option></select></label>
+        </div>
+        <p className="text-xs text-muted-foreground">ဤရွေးချယ်မှုများကို ဒီ Browser တွင် သိမ်းထားပြီး AI Tools များ၏ ပုံသေရွေးချယ်မှုအဖြစ် အသုံးပြုနိုင်ရန် ချိတ်ဆက်ထားပါသည်။</p>
+      </section>
+
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">Appearance</h2></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm">Theme<select className="field mt-1" value={prefs.theme} onChange={e=>updatePref("theme",e.target.value as Preferences["theme"])}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
+          <label className="text-sm">Accent Color<select className="field mt-1" value={prefs.accent} onChange={e=>updatePref("accent",e.target.value as Preferences["accent"])}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
+          <label className="text-sm">Layout Density<select className="field mt-1" value={prefs.density} onChange={e=>updatePref("density",e.target.value as Preferences["density"])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">Animation ဖွင့်ရန်<input type="checkbox" checked={prefs.motion} onChange={e=>updatePref("motion",e.target.checked)}/></label>
+        </div>
+        <button className="btn btn-ghost" onClick={()=>savePreferences(defaults)}><RotateCcw className="h-4 w-4"/> ပုံသေပြန်ထားရန်</button>
+      </section>
+
+      <section className="panel space-y-3">
+        <div className="flex items-center gap-2"><Bell className="h-5 w-5 text-primary"/><h2 className="font-semibold">Notifications</h2></div>
+        <label className="flex items-center justify-between gap-3 text-sm">Content Planner Reminder (Browser ထဲတွင်သာ သိမ်းမည်)<input type="checkbox" checked={prefs.reminders} onChange={e=>updatePref("reminders",e.target.checked)}/></label>
+        <label className="flex items-center justify-between gap-3 text-sm">AI Usage သတိပေးချက်<input type="checkbox" checked={prefs.usageAlerts} onChange={e=>updatePref("usageAlerts",e.target.checked)}/></label>
+        <p className="text-xs text-muted-foreground">Notification ခလုတ်များသည် လက်ရှိတွင် preference ကို သိမ်းထားခြင်းသာ ဖြစ်ပြီး Push Notification မပို့သေးပါ။</p>
+      </section>
+
+      <section className="panel space-y-3">
+        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">Data & Privacy</h2></div>
+        <p className="text-sm text-muted-foreground">သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။</p>
+        <button className="btn btn-primary" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} ဒေတာ Export လုပ်ရန်</button>
+      </section>
+
+      <section className="panel space-y-3">
+        <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">AI Usage & Account</h2></div>
+        <div className="grid grid-cols-3 gap-2">
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Saved Content</p><p className="text-xl font-bold">{counts.ideas ?? "—"}</p></div>
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Planner</p><p className="text-xl font-bold">{counts.plans ?? "—"}</p></div>
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Highlights</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
+        </div>
+        <p className="text-xs text-muted-foreground">ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။</p>
+        {signedIn && <button className="btn btn-ghost" onClick={signOut}><LogOut className="h-4 w-4"/> အကောင့်မှ ထွက်ရန်</button>}
+      </section>
+
+      <section className="panel space-y-3">
+        <h2 className="font-semibold">ချိတ်ဆက်မှုများ</h2>
+        {rows.map(r=><div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"><span>{r.l}</span><span className={r.on?"text-success":"text-muted-foreground"}>{r.on?"အသုံးပြုနိုင်":"မချိတ်ဆက်ရသေး"}</span></div>)}
+        <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
           <h3 className="font-semibold">TikTok အကောင့်</h3>
-          {account?.connected ? (
-            <div className="mt-3 space-y-3">
-              <div className="flex items-center gap-3">
-                {account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full" />}
-                <div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit ချိတ်ဆက်မှု အောင်မြင်ပါသည် · {account.mode === "sandbox" ? "Sandbox စမ်းသပ်မှု" : "Production"}</p></div>
-              </div>
-              <p className="text-xs text-muted-foreground">ခွင့်ပြုချက်များ: {(account.scopes ?? []).join(", ") || "မသိရှိပါ"}</p>
-              <p className="text-xs leading-5 text-muted-foreground">TikTok Analyzer အတွက် user.info.profile နှင့် user.info.stats ခွင့်ပြုချက်များ လိုအပ်ပါသည်။ ခွင့်ပြုချက်အသစ်ရယူရန် အကောင့်ကို ဖြုတ်ပြီး ပြန်ချိတ်ဆက်ပါ။ TikTok Developer Portal တွင် Scope များဖွင့်ထားပြီး App Review အတည်ပြုထားရန်လည်း လိုအပ်နိုင်ပါသည်။</p>
-              <div className="space-y-2 border-t border-border pt-3">
-                <label className="block text-sm">TikTok သို့ Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)
-                  <input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={(e) => setVideo(e.target.files?.[0] ?? null)} />
-                </label>
-                {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size / (1024 * 1024)).toFixed(1)} MB</p>}
-                <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading || !video}>
-                  {uploading ? <><Loader2 className="h-4 w-4 animate-spin" />ပို့နေသည်...</> : <><Upload className="h-4 w-4" />TikTok Draft သို့ ပို့ရန်</>}
-                </button>
-                <p className="text-xs leading-5 text-muted-foreground">Draft ကို TikTok Inbox မှာ ဝင်စစ်ပြီး Edit လုပ်ကာ ကိုယ်တိုင် Post တင်ရပါမယ်။ App က အလိုအလျောက် Public မတင်ပါ။</p>
-              </div>
-              <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4" />အကောင့် ချိတ်ဆက်မှု ဖြုတ်ရန်</button>
+          {account?.connected ? <div className="mt-3 space-y-3">
+            <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit · {account.mode==="sandbox"?"Sandbox":"Production"}</p></div></div>
+            <p className="text-xs text-muted-foreground">ခွင့်ပြုချက်များ: {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
+            <label className="block text-sm">Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
+            {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
+            <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} TikTok Draft သို့ ပို့ရန်</button>
+            <p className="text-xs text-muted-foreground">Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။</p>
+            <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4"/> ချိတ်ဆက်မှု ဖြုတ်ရန်</button>
+          </div> : <div className="mt-3 space-y-3">
+            <p className="text-xs text-muted-foreground">Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။</p>
+            <div className="flex flex-wrap gap-2">
+              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={e=>{if(!tiktokStatus?.sandboxConfigured)e.preventDefault();}}><Link2 className="h-4 w-4"/> Sandbox ချိတ်ရန်</a>
+              <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={e=>{if(!tiktokStatus?.productionConfigured)e.preventDefault();}}>Production ချိတ်ရန်</a>
             </div>
-          ) : (
-            <div className="mt-2 space-y-3">
-              <p className="text-xs leading-6 text-muted-foreground">စမ်းသပ်ရန် Sandbox ကိုရွေးပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ အသုံးပြုပါ။</p>
-              <div className="flex flex-wrap gap-2">
-                <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={(e) => { if (!tiktokStatus?.sandboxConfigured) e.preventDefault(); }}><Link2 className="h-4 w-4" />Sandbox ဖြင့် ချိတ်ဆက်ရန်</a>
-                <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={(e) => { if (!tiktokStatus?.productionConfigured) e.preventDefault(); }}>Production ဖြင့် ချိတ်ဆက်ရန်</a>
-              </div>
-              {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">Sandbox Credentials ကို Cloudflare Variables ထဲ မထည့်ရသေးပါ။</p>}
-            </div>
-          )}
-          <div className="mt-4 border-t border-border pt-3">
-            <h3 className="font-semibold">Server Configuration</h3>
-            <ul className="mt-2 space-y-1 text-xs">
-              <li>Production Credentials: {tiktokStatus ? (tiktokStatus.productionConfigured ? "ပြည့်စုံ" : "မပြည့်စုံ") : "စစ်ဆေးနေသည်..."}</li>
-              <li>Sandbox Credentials: {tiktokStatus ? (tiktokStatus.sandboxConfigured ? "ပြည့်စုံ" : "မပြည့်စုံ") : "စစ်ဆေးနေသည်..."}</li>
-              <li>KV Storage: {account === null ? "စစ်ဆေးနေသည်..." : "အခြေအနေကို API မှ စစ်ဆေးထားသည်"}</li>
-            </ul>
-            <p className="mt-2 text-xs text-muted-foreground">Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။ Sandbox နှင့် Production Credentials ကို Cloudflare Worker Variables တွင် သီးခြားထည့်ပါ။</p>
+            {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">Sandbox Credentials မသတ်မှတ်ရသေးပါ။</p>}
+          </div>}
+          <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+            <p>Production Credentials: {tiktokStatus?(tiktokStatus.productionConfigured?"ပြည့်စုံ":"မပြည့်စုံ"):"စစ်ဆေးနေသည်..."}</p>
+            <p>Sandbox Credentials: {tiktokStatus?(tiktokStatus.sandboxConfigured?"ပြည့်စုံ":"မပြည့်စုံ"):"စစ်ဆေးနေသည်..."}</p>
+            <p className="mt-2">Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။</p>
           </div>
         </div>
-        <a className="btn btn-ghost mt-3 inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">TikTok for Developers ဖွင့်ရန်</a>
-      </div>
+        <a className="btn btn-ghost inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">TikTok for Developers ဖွင့်ရန်</a>
+      </section>
     </div>
   );
 }
