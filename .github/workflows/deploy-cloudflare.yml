@@ -32,6 +32,9 @@ jobs:
       - name: Build Cloudflare Worker
         run: bun run build
 
+      - name: Type-check the application
+        run: bunx tsc --noEmit
+
       - name: Run ESLint across the application
         run: "bunx eslint . --rule 'prettier/prettier: off'"
 
