@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveAiModelRoute } from "./ai-router";
+import { CLOUDFLARE_FREE_MODELS, resolveAiModelRoute } from "./ai-router";
 import { evaluateAiOutput, validateJsonSchema } from "./ai-evaluation";
 
 describe("Multi-AI provider routing", () => {
@@ -27,10 +27,7 @@ describe("Multi-AI provider routing", () => {
       AI_PROVIDER: "cloudflare",
       AI: {},
     });
-    expect(route.candidates[0]).toEqual({
-      provider: "cloudflare",
-      model: "@cf/zai-org/glm-4.7-flash",
-    });
+    expect(route.candidates.map((candidate) => candidate.model).sort()).toEqual([...CLOUDFLARE_FREE_MODELS].sort());
   });
 
 
@@ -51,18 +48,18 @@ describe("Multi-AI provider routing", () => {
       OPENROUTER_API_KEY: "router-key",
       OPENROUTER_MODEL: "openai/gpt-4o-mini",
     });
-    expect(route.candidates).toHaveLength(3);
-    expect(route.candidates.map((candidate) => candidate.provider).sort()).toEqual(["cloudflare", "gemini", "openrouter"]);
+    expect(route.candidates).toHaveLength(4);
+    expect(route.candidates.filter((candidate) => candidate.provider === "cloudflare")).toHaveLength(2);
+    expect(route.candidates.map((candidate) => candidate.provider).sort()).toEqual(["cloudflare", "cloudflare", "gemini", "openrouter"]);
   });
 
-  it("routes to Azure AI Foundry when endpoint, key, and deployment are configured", () => {
+  it("rotates only across the configured Cloudflare free models", () => {
     const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
-      AI_PROVIDER_REASONING: "azure-foundry",
-      AZURE_FOUNDRY_API_KEY: "foundry-test-key",
-      AZURE_FOUNDRY_ENDPOINT: "https://sample.services.ai.azure.com",
-      AZURE_FOUNDRY_MODEL_REASONING: "reasoning-deployment",
+      AI_PROVIDER_REASONING: "cloudflare", AI: {},
     });
-    expect(route.candidates[0]).toEqual({ provider: "azure-foundry", model: "reasoning-deployment" });
+    expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
+    expect(route.candidates.every((candidate) => candidate.provider === "cloudflare")).toBe(true);
+    expect(route.candidates.map((candidate) => candidate.model).sort()).toEqual([...CLOUDFLARE_FREE_MODELS].sort());
   });
 
   it("uses Gemini as the backwards-compatible default", () => {
