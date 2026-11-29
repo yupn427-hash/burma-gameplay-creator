@@ -95,9 +95,17 @@ function Home() {
     .sort((a, b) => b.visits - a.visits || nav.findIndex((n) => n.to === a.to) - nav.findIndex((n) => n.to === b.to))
     .slice(0, 4), [routeUsage]);
 
+  const spotlightArtwork = [
+    "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=85",
+    "https://images.unsplash.com/photo-1593305841991-05c297ba4575?auto=format&fit=crop&w=900&q=85",
+    "https://images.unsplash.com/photo-1593642632823-8f785ba67e45?auto=format&fit=crop&w=900&q=85",
+    "https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&w=900&q=85",
+  ];
+
   return (
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
+        <img src="https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1400&q=90" alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[62%] object-cover object-center opacity-35 [mask-image:linear-gradient(to_right,transparent,black_48%)]" />
         <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
@@ -140,12 +148,19 @@ function Home() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {spotlightShown.map((item) => (
-              <article key={item.game + item.hero} className="esports-panel flex min-h-[205px] flex-col p-4">
+              <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
+                <div className="relative h-32 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
+                  <img src={spotlightArtwork[spotlightShown.indexOf(item) % spotlightArtwork.length]} alt={`${item.game} gaming artwork`} loading="lazy" className="h-full w-full object-cover opacity-75 transition duration-500 group-hover:scale-105 group-hover:opacity-95" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/15 to-transparent" />
+                  <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
+                  <Gamepad2 className="absolute right-3 top-3 h-5 w-5 text-white drop-shadow" />
+                </div>
+                <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-start justify-between gap-2">
                   <span className="rounded-md border border-primary/20 bg-primary/[.07] px-2 py-1 text-[10px] font-bold tracking-wide text-primary">{item.genre}</span>
-                  <Gamepad2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Featured game</span>
                 </div>
-                <h3 className="mt-4 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
+                <h3 className="mt-2 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
                 <div className="mt-3 rounded-lg border border-border bg-white/[.025] p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{en ? "Featured hero" : "ဖော်ပြထားသော Hero"}</p>
                   <p className="mt-1 font-display text-base font-bold text-primary">{item.hero}</p>
@@ -154,6 +169,7 @@ function Home() {
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
                   <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
                   <Link to="/ideas" search={{ game: item.game }} className="inline-flex items-center gap-2 text-xs font-bold text-foreground">{en ? "Create content" : "Content ဖန်တီးရန်"}<Zap className="h-3.5 w-3.5 text-primary" /></Link>
+                </div>
                 </div>
               </article>
             ))}
