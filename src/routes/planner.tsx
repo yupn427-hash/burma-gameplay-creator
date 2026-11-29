@@ -22,6 +22,13 @@ type Post = {
   details: string;
   reminder_minutes: number;
 };
+const VAPID_PUBLIC_KEY = "BEFYeEzxdn--uMlT-g2m_fbgt-IilRvb-K3dEzvS96wruOIlRuEyc6TtSkN8yidz5qt-Tav09hSsvLG-ah-LGeU";
+function urlBase64ToUint8Array(value: string): Uint8Array {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+}
 const STORAGE_KEY = "planner";
 const dayNames = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];
 const statusLabels: Record<PostStatus, string> = {
@@ -72,6 +79,7 @@ function Page() {
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudWarning, setCloudWarning] = useState(false);
   const [noticePermission, setNoticePermission] = useState("default");
+  const [pushReady, setPushReady] = useState(false);
   const [form, setForm] = useState({
     planned_date: today(), planned_time: "19:00", title: "",
     platform: "both" as Post["platform"], details: "", reminder_minutes: 0,
@@ -94,6 +102,8 @@ function Page() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!alive || !data.user) { setCloudReady(true); return; }
       setUserId(data.user.id);
+      const { data: pushRows } = await supabase.from("web_push_subscriptions").select("id").eq("user_id", data.user.id).limit(1);
+      if (alive && pushRows?.length) setPushReady(true);
       const { data: rows, error } = await supabase.from("posting_plans").select("*").order("planned_date").order("planned_time");
       if (!alive) return;
       if (error) { setCloudWarning(true); setCloudReady(true); return; }
@@ -152,14 +162,55 @@ function Page() {
 
   const enableNotifications = async () => {
     if (!("Notification" in window)) { toast.error(en ? "Notifications are not supported in this browser." : "ဒီ Browser မှာ Notification မရနိုင်ပါ။"); return; }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      toast.error(en ? "Background push is not supported here. Try installing the app on a supported browser." : "ဒီ Browser မှာ Background Push မရနိုင်ပါ။ Push Support ရှိသော Browser ဖြင့် စမ်းပါ။");
+      return;
+    }
     const permission = await Notification.requestPermission();
     setNoticePermission(permission);
-    if (permission === "granted") toast.success(en ? "Reminder notifications enabled." : "Reminder Notification ခွင့်ပြုချက် ရပါပြီ။");
+    if (permission !== "granted") {
+      toast.error(en ? "Allow notifications in your browser settings to continue." : "ဆက်လုပ်ရန် Browser Settings မှ Notification ခွင့်ပြုပေးပါ။");
+      return;
+    }
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        toast.error(en ? "Sign in to save background reminders to your account." : "App ပိတ်ထားချိန် Reminder ရရှိရန် အကောင့်ဝင်ထားပါ။");
+        return;
+      }
+      const registration = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
+        });
+      }
+      const serialized = subscription.toJSON();
+      if (!serialized.keys?.p256dh || !serialized.keys.auth) throw new Error("Push subscription keys are unavailable.");
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const { error: saveError } = await supabase.from("web_push_subscriptions").upsert({
+        user_id: authData.user.id,
+        endpoint: subscription.endpoint,
+        p256dh: serialized.keys.p256dh,
+        auth: serialized.keys.auth,
+        timezone,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "endpoint" });
+      if (saveError) throw saveError;
+      setPushReady(true);
+      toast.success(en ? "Background reminders are enabled on this device." : "ဒီ Device မှာ App ပိတ်ထားချိန် Reminder ရရှိရန် ဖွင့်ပြီးပါပြီ။");
+    } catch (error) {
+      console.error("Web Push subscription setup failed:", error);
+      toast.error(en ? "Could not enable background reminders. Please try again." : "Background Reminder ဖွင့်မရပါ။ ပြန်လည်စမ်းကြည့်ပါ။");
+    }
   };
 
   useEffect(() => {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const check = () => {
+    const check = async () => {
+      if (pushReady) return;
       const now = Date.now();
       posts.forEach((post) => {
         if (!post.reminder_minutes || post.status === "posted" || post.status === "skipped" || notified.current.has(post.id)) return;
@@ -181,10 +232,10 @@ function Page() {
         }
       });
     };
-    check();
-    const timer = window.setInterval(check, 15_000);
+    void check();
+    const timer = window.setInterval(() => { void check(); }, 15_000);
     return () => window.clearInterval(timer);
-  }, [posts]);
+  }, [posts, pushReady]);
 
   const sorted = [...posts].sort((a, b) => (a.planned_date + a.planned_time).localeCompare(b.planned_date + b.planned_time));
   const count = (status: PostStatus) => posts.filter((p) => p.status === status).length;
@@ -195,13 +246,13 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={en ? "Posting Planner" : "နေ့စဉ် တင်ရန် အစီအစဉ်"} desc={en ? "Plan gaming videos by date, track publishing status, and get reminders while the app is open." : "ဗီဒီယိုတင်မည့် နေ့စွဲနှင့် အချိန်ကို သတ်မှတ်ပြီး အခြေအနေကို မှတ်သားပါ။"} />
-      <DemoNotice>{en ? "Plans sync to your account when signed in and the database migration is applied. Reminders work while this app is open; posts are never published automatically." : "အကောင့်ဝင်ထားပြီး Database ပြင်ဆင်ပြီးပါက အစီအစဉ်များကို Cloud တွင် သိမ်းနိုင်ပါသည်။ Reminder သည် App ဖွင့်ထားချိန်တွင်သာ အလုပ်လုပ်ပြီး Post ကို အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
+      <PageHeader title={en ? "Posting Planner" : "နေ့စဉ် တင်ရန် အစီအစဉ်"} desc={en ? "Plan videos and receive scheduled reminders, even when the app is closed (with push enabled)." : "ဗီဒီယိုတင်မည့်အချိန် စီစဉ်ပြီး Push ဖွင့်ထားပါက App ပိတ်ထားချိန်မှာပါ Reminder ရယူပါ။"} />
+      <DemoNotice>{en ? "Sign in and enable background reminders on each device. Push delivery depends on browser and device notification settings; posts are never published automatically." : "Device တစ်ခုချင်းစီမှာ အကောင့်ဝင်ပြီး Background Reminder ကို ဖွင့်ပါ။ Browser နှင့် Device Notification Settings ပေါ်မူတည်ပြီး Push ရရှိပါမည်။ Post ကို အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
       {cloudWarning && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{en ? "Cloud sync is not ready. Your plans remain saved on this device. Apply the latest Supabase migration and try again." : "Cloud Sync မပြည့်စုံသေးပါ။ အစီအစဉ်များကို ဒီဖုန်းမှာ သိမ်းထားပါတယ်။ Supabase Migration ကို Apply လုပ်ပြီး ပြန်စစ်ပါ။"}</p>}
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{en ? "New posting plan" : "အစီအစဉ်အသစ် ထည့်ရန်"}</h2>
-          <button className="btn btn-ghost text-xs" onClick={() => void enableNotifications()}><Bell className="h-4 w-4" />{noticePermission === "granted" ? (en ? "Reminders enabled" : "Reminder ဖွင့်ထားသည်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်")}</button>
+          <button className="btn btn-ghost text-xs" onClick={() => void enableNotifications()}><Bell className="h-4 w-4" />{pushReady ? (en ? "Background reminders enabled" : "Background Reminder ဖွင့်ထားသည်") : (noticePermission === "granted" ? (en ? "Finish push setup" : "Push Setup ပြီးအောင်လုပ်ရန်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်"))}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1 text-sm">{en ? "Post date" : "တင်မည့်နေ့စွဲ"}<input type="date" className="field" min={today()} value={form.planned_date} onChange={(e) => setForm({ ...form, planned_date: e.target.value })} /></label>
