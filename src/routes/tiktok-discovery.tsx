@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, Check, ExternalLink, Play, RefreshCw, Sparkles, WandSparkles } from "lucide-react";
+import { Bookmark, Check, ExternalLink, Play, RefreshCw, Search, Sparkles, WandSparkles, X } from "lucide-react";
 import { PageHeader } from "@/components/app/ui";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 
@@ -46,6 +46,8 @@ type DiscoveryResponse = {
 function Page() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [game, setGame] = useState("all");
+  const [heroInput, setHeroInput] = useState("");
+  const [activeHero, setActiveHero] = useState("");
   const [category, setCategory] = useState("all");
   const [sortBy, setSortBy] = useState<"viral" | "views" | "newest">("viral");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -79,7 +81,9 @@ function Page() {
       setLoading(true);
       setError("");
       try {
-        const response = await fetch(`/api/video-discovery?game=${encodeURIComponent(game)}`, { headers: { Accept: "application/json" } });
+        const params = new URLSearchParams({ game });
+        if (activeHero) params.set("hero", activeHero);
+        const response = await fetch(`/api/video-discovery?${params.toString()}`, { headers: { Accept: "application/json" } });
         const data = await response.json() as DiscoveryResponse;
         if (!response.ok) throw new Error(data.message || "Video Discovery မအောင်မြင်ပါ။");
         if (!cancelled) {
@@ -96,7 +100,7 @@ function Page() {
     };
     void load();
     return () => { cancelled = true; };
-  }, [game]);
+  }, [game, activeHero]);
 
   const visibleVideos = useMemo(() => {
     const filtered = videos.filter(video => category === "all" || video.category === category);
@@ -106,7 +110,7 @@ function Page() {
       return b.viralScore - a.viralScore;
     });
   }, [videos, category, sortBy]);
-  useEffect(() => { setActiveIndex(0); }, [game, category]);
+  useEffect(() => { setActiveIndex(0); }, [game, category, activeHero]);
   useEffect(() => {
     if (paused || visibleVideos.length < 2) return;
     const timer = window.setInterval(() => setActiveIndex(index => (index + 1) % visibleVideos.length), 30000);
@@ -125,7 +129,9 @@ function Page() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch("/api/video-discovery?game=" + encodeURIComponent(game), { cache: "no-store", headers: { Accept: "application/json" } });
+      const params = new URLSearchParams({ game });
+      if (activeHero) params.set("hero", activeHero);
+      const response = await fetch("/api/video-discovery?" + params.toString(), { cache: "no-store", headers: { Accept: "application/json" } });
       const data = await response.json() as DiscoveryResponse;
       if (!response.ok) throw new Error(data.message || "Video Discovery မအောင်မြင်ပါ။");
       setVideos(Array.isArray(data.videos) ? data.videos : []);
@@ -188,6 +194,31 @@ function Page() {
             </select>
           </label>
         </div>
+        <form
+          className="grid gap-2 rounded-xl border border-border bg-background/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+          onSubmit={event => { event.preventDefault(); setActiveHero(heroInput.trim().replace(/\\s+/g, " ").slice(0, 50)); }}
+        >
+          <label className="min-w-0 space-y-1.5 text-xs font-medium" htmlFor="moba-hero-search">
+            <span className="flex items-center gap-2"><Search className="h-3.5 w-3.5 text-primary" />{en ? "Search by hero" : "Hero အလိုက် ရှာရန်"}</span>
+            <input
+              id="moba-hero-search"
+              className="field w-full min-w-0"
+              type="search"
+              maxLength={50}
+              value={heroInput}
+              onChange={event => setHeroInput(event.target.value)}
+              placeholder={en ? "e.g. Fanny, Ling, Chou…" : "ဥပမာ - Fanny, Ling, Chou…"}
+              autoComplete="off"
+            />
+          </label>
+          <div className="flex gap-2">
+            <button type="submit" className="btn btn-primary flex-1 justify-center sm:flex-none" disabled={loading || !heroInput.trim()}><Search className="h-4 w-4" />{en ? "Search hero" : "ရှာရန်"}</button>
+            {(heroInput || activeHero) && <button type="button" className="btn btn-secondary justify-center" aria-label={en ? "Clear hero search" : "Hero ရှာဖွေမှု ရှင်းရန်"} onClick={() => { setHeroInput(""); setActiveHero(""); }}><X className="h-4 w-4" />{en ? "Clear" : "ရှင်းရန်"}</button>}
+          </div>
+          <p className="text-[11px] leading-5 text-muted-foreground sm:col-span-2">
+            {activeHero ? (en ? <>Searching YouTube for <strong>{activeHero}</strong> in {game === "all" ? "all games" : "the selected game"}. Results depend on video titles and descriptions.</> : <>YouTube မှ <strong>{activeHero}</strong> နဲ့ သက်ဆိုင်တဲ့ Video တွေကို {game === "all" ? "ဂိမ်းအားလုံး" : "ရွေးထားတဲ့ဂိမ်း"} အတွက် ရှာနေပါတယ်။ ရလဒ်က Video ခေါင်းစဉ်နဲ့ ဖော်ပြချက်ပေါ် မူတည်ပါတယ်။</>) : (en ? "Choose a game first for more accurate hero results. Search uses YouTube video titles and descriptions." : "Hero ရလဒ် ပိုတိကျဖို့ အရင်ဆုံး ဂိမ်းတစ်ခု ရွေးပါ။ Video ခေါင်းစဉ်နဲ့ ဖော်ပြချက်ကို အခြေခံရှာဖွေပါတယ်။")}
+          </p>
+        </form>
         <p className="text-[11px] text-muted-foreground">
           {loading ? (en ? "Searching public videos…" : "Public Video များကို ရှာဖွေနေပါတယ်…") : cached ? (en ? "Showing cached results (refreshed every 6 hours)." : "သိမ်းဆည်းထားတဲ့ ရလဒ်ကို ပြသနေပါတယ် (၆ နာရီတစ်ကြိမ် အသစ်ရှာဖွေပါမယ်)။") : (en ? "Results are discovered from YouTube Data API." : "YouTube Data API မှတစ်ဆင့် Video အသစ်များကို ရှာဖွေထားပါတယ်။")}
         </p>
