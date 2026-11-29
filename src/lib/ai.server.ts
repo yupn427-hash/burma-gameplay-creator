@@ -508,6 +508,7 @@ async function requestJson(
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
+  let promptResponseReceived = false;
   try {
     activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
@@ -568,6 +569,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       return false;
     };
     const firstText = await request(enrichedPrompt);
+    promptResponseReceived = true;
     let parsed = JSON.parse(firstText) as T;
     if (!hasWrongLanguageFormat(parsed)) {
       if (cache && cacheKey) {
@@ -584,6 +586,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const repairedText = await request(
       `The previous JSON response mixed languages and violated the selected language. ${languageRepair} Preserve all facts, steps, examples, cautions, item counts, and the exact JSON schema. Do not add or remove keys. Original task: ${prompt}\nResponse to repair: ${firstText}`
     );
+    promptResponseReceived = true;
     parsed = JSON.parse(repairedText) as T;
     if (hasWrongLanguageFormat(parsed)) {
       throw new Error(language === "my"
@@ -598,7 +601,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       return parsed;
 
   } catch (e) {
-    await recordPromptOutcome(name, activePrompt, false);
+    if (promptResponseReceived) await recordPromptOutcome(name, activePrompt, false);
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
     const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
