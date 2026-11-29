@@ -35,13 +35,13 @@ BEGIN
     RAISE EXCEPTION 'Authentication required';
   END IF;
 
-  INSERT INTO public.ai_usage_daily AS usage (user_id, usage_date, request_count, updated_at)
+  INSERT INTO public.ai_usage_daily AS daily_usage (user_id, usage_date, request_count, updated_at)
   VALUES (v_user_id, v_usage_date, 1, now())
   ON CONFLICT (user_id, usage_date)
   DO UPDATE SET
-    request_count = usage.request_count + 1,
+    request_count = daily_usage.request_count + 1,
     updated_at = now()
-  WHERE usage.request_count < v_limit
+  WHERE daily_usage.request_count < v_limit
   RETURNING request_count INTO v_used;
 
   IF v_used IS NOT NULL THEN
@@ -71,14 +71,14 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   SELECT
-    coalesce(usage.request_count, 0)::integer,
-    greatest(20 - coalesce(usage.request_count, 0), 0)::integer,
+    coalesce(daily_usage.request_count, 0)::integer,
+    greatest(20 - coalesce(daily_usage.request_count, 0), 0)::integer,
     20,
     ((timezone('UTC', now())::date + 1)::timestamp AT TIME ZONE 'UTC')
   FROM (SELECT 1) AS singleton
-  LEFT JOIN public.ai_usage_daily AS usage
-    ON usage.user_id = auth.uid()
-   AND usage.usage_date = timezone('UTC', now())::date
+  LEFT JOIN public.ai_usage_daily AS daily_usage
+    ON daily_usage.user_id = auth.uid()
+   AND daily_usage.usage_date = timezone('UTC', now())::date
   WHERE auth.uid() IS NOT NULL;
 $$;
 
