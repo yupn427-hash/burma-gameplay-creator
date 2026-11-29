@@ -49,7 +49,8 @@ export const removeAiAdmin = createServerFn({ method: "POST" }).inputValidator(x
   const c = await context(data.accessToken);
   if (!c.isAdmin) throw new Error("Admin permission required.");
   const email = data.email.trim().toLowerCase();
-  if (c.root.includes(email)) throw new Error("Bootstrap Admin ကို App မှ ဖယ်ရှား၍ မရပါ။ Cloudflare မှသာ ပြင်ဆင်နိုင်သည်။");
+  const target = c.rows.find(x => x.email.toLowerCase() === email);
+  if (c.root.includes(email) || target?.created_by === "cloudflare-bootstrap") throw new Error("Bootstrap Admin ကို App မှ ဖယ်ရှား၍ မရပါ။");
   if (email === c.user.email.toLowerCase()) throw new Error("မိမိကိုယ်ကို Admin စာရင်းမှ ဖယ်ရှား၍ မရပါ။");
   const response = await fetch(c.base + "/rest/v1/ai_usage_admins?email=eq." + encodeURIComponent(email), { method:"DELETE", headers:{...c.headers, Prefer:"return=minimal"} });
   if (!response.ok) throw new Error("Admin Email ဖယ်ရှား၍ မရပါ။");
