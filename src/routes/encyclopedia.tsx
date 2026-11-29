@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles } from "lucide-react";
 import { searchHeroEncyclopedia } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -11,10 +11,10 @@ export const Route = createFileRoute("/encyclopedia")({
   component: Page,
 });
 
-function Page() {
-  const [game, setGame] = useState(() => getCreatorPreferences().game);
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);\n
+  const [game, setGame] = useState("");
   const [hero, setHero] = useState("");
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const task = useTask(searchHeroEncyclopedia);
 
   const run = () => {
