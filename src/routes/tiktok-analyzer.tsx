@@ -14,7 +14,9 @@ export const Route = createFileRoute("/tiktok-analyzer")({
   component: Page,
 });
 
-function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);\n
+function Page() {
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
+
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
@@ -61,7 +63,8 @@ function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLan
         "",
         "AI Recommendations:",
         ...result.analysis.tips.map((tip, index) => `${index + 1}. ${tip}`),
-      ].join("\n");
+      ].join("
+");
       await saveGeneratedResult("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
       toast.success("TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
@@ -74,7 +77,8 @@ function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLan
   return (
     <div>
       <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="ကိုယ့် TikTok အကောင့်ကို Login ဝင်ချိတ်ဆက်ပြီး ရရှိနိုင်သော Profile Statistics များကို AI ဖြင့် သုံးသပ်ပါ။" />
-      <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} /></div>\n      <div className="panel mb-5 flex items-start gap-3">
+      <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} /></div>
+      <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
         <div className="text-sm">
           <p className="font-semibold">Account-owner authorization</p>
