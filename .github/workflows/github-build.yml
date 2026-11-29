@@ -41,9 +41,9 @@ jobs:
           command: >-
             deploy .output/server/index.mjs
             --config .output/server/wrangler.json
-            --var AI_PROVIDER:${{ vars.AI_PROVIDER || 'random' }}
-            --var AI_PROVIDER_FAST:${{ vars.AI_PROVIDER_FAST || 'random' }}
-            --var AI_PROVIDER_REASONING:${{ vars.AI_PROVIDER_REASONING || 'random' }}
-            --var AI_PROVIDER_CREATIVE:${{ vars.AI_PROVIDER_CREATIVE || 'random' }}
-            --var AI_FALLBACK_PROVIDERS:${{ vars.AI_FALLBACK_PROVIDERS || 'gemini,cloudflare,openrouter' }}
-            --var OPENROUTER_MODEL:${{ vars.OPENROUTER_MODEL || 'openrouter/free' }}
+            --var AI_PROVIDER:random
+            --var AI_PROVIDER_FAST:random
+            --var AI_PROVIDER_REASONING:random
+            --var AI_PROVIDER_CREATIVE:random
+            --var AI_FALLBACK_PROVIDERS:gemini,cloudflare,openrouter
+            --var OPENROUTER_MODEL:openrouter/free
