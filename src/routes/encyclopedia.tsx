@@ -64,7 +64,7 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
 
   if (normalized.includes("mobile legends") || normalized === "mlbb") {
     return [
-      { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${encodeURIComponent(hero.replace(/\\s+/g, ""))}`, note: "Direct official Moonton story page for this hero. If the name is not recognized, use the official lore directory below." },
+      { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${encodeURIComponent(hero.replace(/\s+/g, ""))}`, note: "Direct official Moonton story page for this hero. If the name is not recognized, use the official lore directory below." },
       ...game.links,
     ];
   }
