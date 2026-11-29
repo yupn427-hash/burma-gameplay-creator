@@ -16,6 +16,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -30,6 +31,9 @@ jobs:
 
       - name: Build Cloudflare Worker
         run: bun run build
+
+      - name: Run ESLint across the application
+        run: bun run lint
 
       - name: Run AI routing and evaluation tests
         run: bun run test
