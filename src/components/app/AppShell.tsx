@@ -11,6 +11,43 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<"my" | "en">("my");
   useEffect(() => {
+    if (!open) return;
+
+    // Lock the page behind the mobile drawer while preserving its scroll position.
+    const scrollY = window.scrollY;
+    const body = document.body;
+    const root = document.documentElement;
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    const previousRootOverflow = root.style.overflow;
+
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
+
+    return () => {
+      body.style.position = previousBodyStyles.position;
+      body.style.top = previousBodyStyles.top;
+      body.style.left = previousBodyStyles.left;
+      body.style.right = previousBodyStyles.right;
+      body.style.width = previousBodyStyles.width;
+      body.style.overflow = previousBodyStyles.overflow;
+      root.style.overflow = previousRootOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [open]);
+
+  useEffect(() => {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
     void applySavedGlobalBackground();
@@ -82,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="app-sidebar absolute inset-y-0 left-0 w-[min(86vw,320px)] overflow-y-auto border-r border-sidebar-border">
+          <aside className="app-sidebar absolute inset-y-0 left-0 h-[100dvh] max-h-[100dvh] w-[min(86vw,320px)] touch-pan-y overflow-y-auto overscroll-contain border-r border-sidebar-border">
             <div className="flex items-center justify-between pr-3">{brand}
               <button aria-label={language === "en" ? "Close" : "ပိတ်ရန်"} className="btn btn-ghost p-2" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
             </div>
