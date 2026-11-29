@@ -137,17 +137,26 @@ function Page() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ["handle", language === "en" ? "TikTok Username / Profile Link" : "TikTok Username / Profile Link", "@username", language === "en" ? "Your profile name or link. Used only to label this report." : "Report မှာ အကောင့်အမည်အဖြစ်သာ အသုံးပြုပါမယ်။", true],
-            ["followers", "Followers", "e.g. 12500", language === "en" ? "Current follower count shown on your profile." : "Profile မှာ လက်ရှိပြထားတဲ့ Followers စုစုပေါင်း။", true],
-            ["avgViews", language === "en" ? "Average Views (last 10 videos)" : "ပျမ်းမျှ Views (နောက်ဆုံး Video ၁၀ ခု)", "e.g. 3200", language === "en" ? "Add views from your latest 10 videos, then divide by 10." : "နောက်ဆုံး Video ၁၀ ခုရဲ့ Views ကိုပေါင်းပြီး ၁၀ နဲ့စားပါ။", true],
-            ["avgLikes", language === "en" ? "Average Likes (last 10 videos)" : "ပျမ်းမျှ Likes (နောက်ဆုံး Video ၁၀ ခု)", "e.g. 250", language === "en" ? "Use the same 10 videos. Optional if unknown." : "အဲဒီ Video ၁၀ ခုရဲ့ Likes ပျမ်းမျှ။ မသိရင် အလွတ်ထားနိုင်ပါတယ်။", false],
-            ["posts", language === "en" ? "Total Videos Posted" : "တင်ထားတဲ့ Video စုစုပေါင်း", "e.g. 85", language === "en" ? "Total public videos on your profile." : "Profile မှာ တင်ထားတဲ့ Video အရေအတွက် စုစုပေါင်း။", false],
-            ["avgWatch", language === "en" ? "Average Watch (%) — optional" : "ပျမ်းမျှ ကြည့်ရှုမှု (%) — မဖြည့်လည်းရ", "e.g. 42", language === "en" ? "Enter 0–100 from video analytics, or leave blank if unavailable." : "Video Analytics မှာ ရှာတွေ့မှ ၀ မှ ၁၀၀ ကြားထည့်ပါ။ မသိရင် အလွတ်ထားပါ။", false],
-          ] as const).map(([key,label,placeholder,help,required]) => (
-            <label key={key} className="block space-y-1.5 text-sm">
-              <span className="flex flex-wrap items-center gap-2 font-medium">{label}{required ? <span className="text-destructive">*</span> : <span className="text-xs font-normal text-muted-foreground">{language === "en" ? "Optional" : "မဖြစ်မနေ မဟုတ်ပါ"}</span>}</span>
-              <input className="input w-full" type={key==="handle"?"text":"number"} inputMode={key==="handle"?"text":"decimal"} min={0} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} />
-              <span className="block text-xs leading-5 text-muted-foreground">{help}</span>
+            ["handle", language === "en" ? "TikTok Username / Profile Link" : "TikTok Username / Profile Link", "@username", language === "en" ? "Enter your profile username or paste the profile link." : "သင့် TikTok Username ရိုက်ထည့်ပါ၊ သို့မဟုတ် Profile Link ကူးထည့်ပါ။", "@" , true],
+            ["followers", "Followers", "12500", language === "en" ? "Current followers shown on your profile." : "သင့် Profile မှာ ပြထားတဲ့ Follower အရေအတွက်။", "👥", true],
+            ["avgViews", language === "en" ? "Average Views" : "ပျမ်းမျှ Views", "3200", language === "en" ? "Average views from your latest 10 videos." : "နောက်ဆုံး Video ၁၀ ခုရဲ့ ပျမ်းမျှကြည့်ရှုမှု။", "▶", true],
+            ["avgLikes", language === "en" ? "Average Likes" : "ပျမ်းမျှ Likes", "250", language === "en" ? "Average likes from the same 10 videos." : "အဲဒီ Video ၁၀ ခုရဲ့ ပျမ်းမျှ Like အရေအတွက်။", "♥", false],
+            ["posts", language === "en" ? "Total Videos Posted" : "တင်ထားတဲ့ Video စုစုပေါင်း", "85", language === "en" ? "Total public videos on your profile." : "သင့် Profile မှာ တင်ထားတဲ့ Video စုစုပေါင်း။", "▣", false],
+            ["avgWatch", language === "en" ? "Average Watch (%)" : "ပျမ်းမျှ ကြည့်ရှုမှု (%)", "42", language === "en" ? "From video analytics. Enter 0–100, or leave blank." : "Video Analytics မှာ တွေ့ရတဲ့ ၀ မှ ၁၀၀ ကြား ရာခိုင်နှုန်း။ မသိရင် အလွတ်ထားပါ။", "%", false],
+          ] as const).map(([key,label,placeholder,help,unit,required],index) => (
+            <label key={key} className="group block rounded-xl border-2 border-border bg-card p-3.5 shadow-sm transition-colors focus-within:border-primary focus-within:bg-primary/5">
+              <span className="mb-2 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-secondary text-xs font-bold text-primary">{index+1}</span>
+                  {label}
+                </span>
+                <span className={required ? "rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary" : "rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground"}>{required ? (language === "en" ? "REQUIRED" : "မဖြစ်မနေ") : (language === "en" ? "OPTIONAL" : "ရွေးချယ်နိုင်")}</span>
+              </span>
+              <span className="flex items-center overflow-hidden rounded-lg border border-input bg-background transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                <input className="min-w-0 flex-1 border-0 bg-transparent px-3.5 py-3 text-base font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground focus:ring-0" type={key==="handle"?"text":"number"} inputMode={key==="handle"?"text":"decimal"} min={0} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} />
+                <span className="border-l border-border px-3 py-3 text-sm font-semibold text-muted-foreground">{unit}</span>
+              </span>
+              <span className="mt-2 block text-xs leading-5 text-muted-foreground">{help}</span>
             </label>
           ))}
         </div>
