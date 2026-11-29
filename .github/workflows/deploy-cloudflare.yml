@@ -35,7 +35,7 @@ jobs:
       - name: Run ESLint across the application
         run: "bunx eslint . --rule 'prettier/prettier: off'"
 
-      - name: Run AI routing and evaluation tests
+      - name: Run full application test suite
         run: bun run test
 
       - name: Deploy to Cloudflare Workers
