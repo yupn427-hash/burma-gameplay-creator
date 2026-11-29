@@ -294,12 +294,12 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         // Preserve game terminology, proper names, skill labels and short mixed-language phrases.
         if (/^(game|hero|name|type|url|title|difficulty)$/i.test(field)) return false;
         if (language === "my") {
-          if (/(^|[\\n:])\\s*English\\s*:/i.test(value)) return true;
+          if (/(^|[\n:])\s*English\s*:/i.test(value)) return true;
           const prose = value
-            .replace(/https?:\\/\\/\\S+/g, "")
+            .replace(/https?:\/\/\S+/g, "")
             .replace(/#[A-Za-z0-9_-]+/g, "")
             .trim();
-          const myCharacters = (prose.match(/[\\u1000-\\u109F]/g) ?? []).length;
+          const myCharacters = (prose.match(/[\u1000-\u109F]/g) ?? []).length;
           const latinLetters = (prose.match(/[A-Za-z]/g) ?? []).length;
           // Flag only clearly English-dominant long prose. Burmese commonly
           // contains Latin-script game terms, so use a deliberately high threshold.
@@ -308,7 +308,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
             && latinLetters > 80
             && latinLetters / Math.max(1, latinLetters + myCharacters) > 0.92;
         }
-        if (language === "en") return /မြန်မာဘာသာ\\s*:/i.test(value) || /[\\u1000-\\u109F]/.test(value);
+        if (language === "en") return /မြန်မာဘာသာ\s*:/i.test(value) || /[\u1000-\u109F]/.test(value);
         return false;
       }
       if (Array.isArray(value)) return value.some((item) => hasWrongLanguageFormat(item, field));
