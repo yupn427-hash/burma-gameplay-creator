@@ -380,6 +380,7 @@ async function enforceAiRequestLimits(): Promise<void> {
       select: "id",
       user_id: `eq.${user.id}`,
       created_at: `gte.${start}`,
+      task: "not.like.peer-review-*",
     });
     const response = await fetch(`${base}/rest/v1/ai_usage_events?${query}`, {
       method: "HEAD",
