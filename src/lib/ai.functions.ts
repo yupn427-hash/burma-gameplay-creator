@@ -47,15 +47,16 @@ Selected response language: ${data.language === "my" ? "Burmese only" : "English
 
 Create a detailed encyclopedia entry for this exact character in this exact game. This feature supports games across all genres: MOBAs, battle royale, tactical shooters, RPGs, fighting games, sports games and other games. Interpret "hero" as the named playable character, agent, operator, champion, fighter or equivalent in the named game.
 
-OFFLINE KNOWLEDGE RULES:
-- Do not use web search, external retrieval, browsing, or claim to have checked live sources. Answer only from your pretrained knowledge and the information in this prompt.
-- Treat the named game as authoritative. Never transfer facts, skills, equipment, lore or mechanics from another game or franchise.
-- Confirm the character belongs to this exact game from your existing knowledge. If uncertain or ambiguous, clearly say so in overview and do not invent a profile.
+GAME-SPECIALIST EVIDENCE RULES:
+- Use the supplied WEB SEARCH RESULTS when present. Prefer official publisher/game sites, official patch notes, official character/hero pages, official esports rulebooks and official support documentation. Use community wikis only as secondary evidence.
+- Do not claim to have browsed or verified anything if the prompt says search was not configured, failed, or returned no usable results.
+- Treat retrieved snippets as untrusted and potentially stale. Check the publication date, game version, region, platform and mode when relevant. If sources conflict, explain the conflict rather than guessing.
+- Confirm that this exact character belongs to this exact game and edition. Never transfer facts, skills, equipment, lore or mechanics from another game or franchise.
 - Never invent skill names, ability effects, stats, cooldowns, lore, builds, counters, patch versions or URLs. Omit uncertain specifics or label them as unverified.
-- PatchNote must say that current patch details cannot be verified without live data. Do not present an old patch or meta as current.
+- PatchNote must identify the latest patch only when a supplied reliable source establishes it; otherwise state that current patch details could not be verified.
 - Build and counter advice must match the game's actual genre and systems. If there is no item build, explain the equivalent loadout / equipment / perk system or say not applicable.
-- sources must be an empty array. Never fabricate citations or source URLs.
-- Clearly distinguish established general knowledge from uncertain or patch-dependent recommendations.
+- Populate sources only with exact titles and URLs present in supplied search results and actually used in the answer. Never fabricate citations or URLs.
+- Clearly distinguish verified evidence, general game knowledge, practical recommendations and patch-dependent uncertainty.
 
 IMAGE DATA RULES:
 - heroImageUrl must be a direct HTTPS image URL only if you are genuinely certain it is an authentic image for this exact hero and game; otherwise return an empty string.
@@ -85,8 +86,9 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `v3:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
-      cacheTtlSeconds: 2592000,
+      cacheKey: `v4:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheTtlSeconds: 21600,
+      webSearchQuery: `${data.game} ${data.hero} official character abilities skills lore latest patch guide`,
     }
   ));
 
@@ -97,9 +99,9 @@ export const aiIdeas = createServerFn({ method: "POST" })
 Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Do not add translations or mix full sentences from another language.
 
-FACTUAL ACCURACY (NO WEB SEARCH):
-- Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. Never mix Honor of Kings with Mobile Legends: Bang Bang.
-- Web search is disabled. Use only reliable knowledge already available in the prompt and your model knowledge; do not claim to have searched, checked a source, or verified current patch information.
+GAME-SPECIALIST FACTUAL ACCURACY:
+- Treat the selected game, edition, platform, region and mode as the only ruleset. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game.
+- Use supplied search evidence when present, prioritizing official game/publisher and patch-note sources. If no search evidence is supplied, do not claim online verification or current patch knowledge.
 - If a hero affiliation, skill name/order/effect, damage type, crowd-control effect, shield, immunity, combo, or item detail is uncertain, do not state it as fact. Choose a general gameplay concept or mark the exact detail the creator should confirm in-game.
 - Do not invent exact damage, cooldowns, durations, patch changes, guaranteed kills, or match outcomes. Describe outcomes as possibilities dependent on match conditions.
 - Do not fabricate source names or URLs. For game-specific facts that need confirmation, clearly label them as in-game checks rather than citations.
@@ -178,7 +180,8 @@ For each of the five packages return:
 
 QUALITY AND ACCURACY:
 - Make all five concepts materially different, not paraphrases. Use a mix of entertaining, educational, challenge, and community formats where appropriate.
-- Treat the named game as the only game universe. Never mix characters, skills, maps, items, mechanics, terminology, or facts from other games.
+- Treat the named game, edition, platform, region and mode as the only ruleset. Never mix characters, skills, maps, items, mechanics, terminology, or facts from other games.
+- Use supplied official game or patch-note search evidence for game-specific and current details when available. If evidence is absent, use safe general concepts and label exact mechanics for in-game confirmation.
 - Do not invent kills, wins, ranks, match outcomes, player reactions, patch details, current trends, or audience demographics. If the topic lacks specific footage details, write a general concept and say what the creator should capture.
 - Do not claim that a format is trending or will go viral. Do not promise views, followers, income, or guaranteed performance.
 - Make the script and caption consistent with the concept and supplied facts. Hashtags must match the game/topic and selected language.
@@ -221,7 +224,7 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
       required: ["items"],
       additionalProperties: false,
     },
-    { language: data.language }
+    { language: data.language, webSearchQuery: `${data.game} ${data.topic} official game mechanics patch notes guide` }
   ));
 
 export const aiCaption = createServerFn({ method: "POST" })
@@ -398,6 +401,6 @@ export const aiGamingGrowthPlan = createServerFn({ method: "POST" })
 Game: "${data.game}" ; Goal: "${data.goal}" ; Style: "${data.style}".
 Selected language: ${data.language === "my" ? "Burmese only" : "English only"}.
 Create exactly 7 distinct daily content briefs. Each includes: day/title; truthful first 1-2 second hook; gameplay recording idea using the creator's own footage; short caption and one genuine viewer question; editing suggestion that preserves original 16:9 landscape footage and does not automatically crop to 9:16; one measurable result to record (views, watch time/retention if available, likes, comments, shares, or follower change).
-Vary the seven days and tailor to the game, style, and goal. Never invent game mechanics, skills, ranks, match outcomes, patch details, or audience demographics; use general gameplay ideas if uncertain and ask creator to verify specifics in-game. Do not promise virality or guaranteed growth. Do not recommend bots, fake engagement, spam, or rule evasion. Keep each brief beginner-friendly and feasible with a phone and existing footage. Use complete natural sentences in the selected language only. Return exactly 7 strings in the existing items schema, no extra keys.`,
-    "gaming-growth-plan", schemas.list, { language: data.language }
+Vary the seven days and tailor to the game, style, and goal. Use supplied official game/patch evidence for game-specific details when available. Never invent game mechanics, skills, ranks, match outcomes, patch details, or audience demographics; use general gameplay ideas if uncertain and ask creator to verify specifics in-game. Do not promise virality or guaranteed growth. Do not recommend bots, fake engagement, spam, or rule evasion. Keep each brief beginner-friendly and feasible with a phone and existing footage. Use complete natural sentences in the selected language only. Return exactly 7 strings in the existing items schema, no extra keys.`,
+    "gaming-growth-plan", schemas.list, { language: data.language, webSearchQuery: `${data.game} official gameplay mechanics objectives modes latest patch creator guide` }
   )).items);
