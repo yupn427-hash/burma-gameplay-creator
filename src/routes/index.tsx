@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck, X, Sparkles } from "lucide-react";
+import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
@@ -48,7 +48,6 @@ function GamingMascot({ pose = "wave", compact = false }: { pose?: MascotPose; c
 
 function Home() {
   const en = useUiLanguage() === "en";
-  const [mascotHintOpen, setMascotHintOpen] = useState(false);
   const featureText: Record<string, { title: string; description: string; action: string }> = en ? {
     "/ideas": { title: "Content Ideas", description: "Create distinctive gameplay video ideas for your game.", action: "Generate ideas" },
     "/encyclopedia": { title: "Hero Encyclopedia", description: "Explore heroes and characters across different games.", action: "Find a hero" },
@@ -138,9 +137,9 @@ function Home() {
           <h2 className="mt-2 text-lg font-bold">{en ? "Content Creation Workflow" : "Content ဖန်တီးမှု Workflow"}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{en ? "Build your creator workflow step by step." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး ကိုယ့်ရဲ့ Creator Workflow ကို တည်ဆောက်ပါ။"}</p>
           <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-            <li className="esports-step guide-mascot-step"><div className="guide-mascot"><GamingMascot pose="think" compact /></div><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Choose a topic" : "အကြောင်းအရာ ရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Set your game and goal." : "ဂိမ်းနဲ့ ရည်ရွယ်ချက် သတ်မှတ်ပါ။"}</p></li>
-            <li className="esports-step guide-mascot-step"><div className="guide-mascot"><GamingMascot pose="create" compact /></div><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Use AI assistance" : "AI အကူအညီယူပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Create ideas, scripts, captions, and hashtags in one workflow." : "Idea၊ Script၊ Caption နဲ့ Hashtag ကို တစ်နေရာတည်း ဖန်တီးပါ။"}</p></li>
-            <li className="esports-step guide-mascot-step"><div className="guide-mascot"><GamingMascot pose="cheer" compact /></div><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 03</span><ShieldCheck className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review and publish" : "စစ်ဆေးပြီး ထုတ်ဝေပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Review and save your results." : "ရလဒ်ကို ပြန်စစ်ပြီး သိမ်းဆည်းပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Choose a topic" : "အကြောင်းအရာ ရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Set your game and goal." : "ဂိမ်းနဲ့ ရည်ရွယ်ချက် သတ်မှတ်ပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Use AI assistance" : "AI အကူအညီယူပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Create ideas, scripts, captions, and hashtags in one workflow." : "Idea၊ Script၊ Caption နဲ့ Hashtag ကို တစ်နေရာတည်း ဖန်တီးပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 03</span><ShieldCheck className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review and publish" : "စစ်ဆေးပြီး ထုတ်ဝေပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Review and save your results." : "ရလဒ်ကို ပြန်စစ်ပြီး သိမ်းဆည်းပါ။"}</p></li>
           </ol>
         </div>
         <div className="esports-panel flex flex-col p-5 sm:p-6">
@@ -168,17 +167,7 @@ function Home() {
       </section>
 
 
-      <button type="button" aria-label={en ? "Open mascot assistant" : "Mascot အကူအညီဖွင့်ရန်"} aria-expanded={mascotHintOpen} onClick={() => setMascotHintOpen((value) => !value)} className="mascot-corner fixed bottom-5 right-5 z-40 grid h-[76px] w-[76px] place-items-center rounded-full border border-violet-300/30 bg-slate-950/90 shadow-[0_10px_35px_rgba(90,90,255,.3)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300">
-        <GamingMascot pose="wave" compact />
-      </button>
-      {mascotHintOpen && <div className="mascot-hint fixed bottom-24 right-5 z-40 w-[min(290px,calc(100vw-2.5rem))] rounded-2xl border border-violet-300/25 bg-slate-950/95 p-4 text-sm text-white shadow-2xl">
-        <div className="flex items-center justify-between gap-3"><span className="flex items-center gap-2 font-bold"><Sparkles className="h-4 w-4 text-cyan-300" />{en ? "Contact Us" : "ဆက်သွယ်ရန် (Contact Us)"}</span><button type="button" onClick={() => setMascotHintOpen(false)} aria-label={en ? "Close" : "ပိတ်ရန်"} className="rounded-lg p-1 text-slate-300 hover:bg-white/10"><X className="h-4 w-4" /></button></div>
-        <p className="mt-2 leading-6 text-slate-300">{en ? "Questions or suggestions? Reach out through our social channels." : "မေးခွန်းများ၊ အကြံပြုချက်များရှိပါက အောက်ပါ Social Channel များမှ ဆက်သွယ်နိုင်ပါတယ်။"}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 font-bold text-cyan-300 hover:bg-white/10">Facebook <ArrowUpRight className="inline h-3.5 w-3.5" /></a>
-          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/15 px-3 py-2 font-bold text-cyan-300 hover:bg-white/10">TikTok <ArrowUpRight className="inline h-3.5 w-3.5" /></a>
-        </div>
-      </div>}
+      <Link to="/contact" aria-label={en ? "Open Contact Us and AI help" : "Contact Us နှင့် AI အကူအညီဖွင့်ရန်"} className="mascot-corner fixed bottom-5 right-5 z-40 grid h-[76px] w-[76px] place-items-center rounded-full border border-violet-300/30 bg-slate-950/90 shadow-[0_10px_35px_rgba(90,90,255,.3)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"><GamingMascot pose="wave" compact /></Link>
 
       <section className="esports-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div><div className="esports-kicker">COMMUNITY LINKS</div><h2 className="mt-2 font-bold">{en ? "Connect with the Creator Community" : "Creator Community နဲ့ ချိတ်ဆက်ပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Send questions and suggestions through social platforms." : "မေးမြန်းချက်များနဲ့ အကြံပြုချက်များကို Social Platform များမှ ပေးပို့နိုင်ပါတယ်။"}</p></div>
