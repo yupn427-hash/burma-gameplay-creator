@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { nav } from "@/components/app/nav";
 import { Lightbulb, Captions, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
-import { seo } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
   head: () => seo("ပင်မ Dashboard", "Gaming Content နှင့် TikTok တိုးတက်ရေး Dashboard"),
@@ -16,6 +16,15 @@ const mainFeatures = [
   { icon: TrendingUp, tag: "GROWTH OPS", title: "TikTok တိုးတက်ရေး", description: "Content Strategy နဲ့ လုပ်ဆောင်ရမယ့် အစီအစဉ်တွေ ရယူပါ။", to: "/growth", action: "အစီအစဉ် ရယူရန်", number: "05" },
 ];
 function Home() {
+  const en = useUiLanguage() === "en";
+  const featureText: Record<string, { title: string; description: string; action: string }> = en ? {
+    "/ideas": { title: "Content Ideas", description: "Create distinctive gameplay video ideas for your game.", action: "Generate ideas" },
+    "/encyclopedia": { title: "Hero Encyclopedia", description: "Explore heroes and characters across different games.", action: "Find a hero" },
+    "/captions": { title: "Captions & Hashtags", description: "Create engaging captions and relevant hashtags.", action: "Create captions" },
+    "/editing": { title: "Editing Assistant", description: "Get advice on editing flow, hooks, and video storytelling.", action: "Get help" },
+    "/growth": { title: "TikTok Growth", description: "Get content strategy ideas and practical next steps.", action: "Get a plan" },
+  } : {};
+  const quickLabels: Record<string, string> = en ? { "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings" } : {};
   return (
     <div className="space-y-8">
       <section className="esports-hero p-6 sm:p-9 lg:p-11">
@@ -24,11 +33,11 @@ function Home() {
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
-            Gameplay Creator တွေအတွက် AI Command Center။ အိုင်ဒီယာရှာဖွေခြင်းကနေ Caption၊ Editing နဲ့ TikTok Growth အထိ တစ်နေရာတည်းမှာ စီမံလိုက်ပါ။
+            {en ? "An AI command center for gameplay creators. Manage ideas, captions, editing, and TikTok growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ အိုင်ဒီယာရှာဖွေခြင်းကနေ Caption၊ Editing နဲ့ TikTok Growth အထိ တစ်နေရာတည်းမှာ စီမံလိုက်ပါ။"}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link to="/ideas" className="esports-action"> <Zap className="h-4 w-4" /> စတင်ဖန်တီးမယ် <ArrowUpRight className="h-4 w-4" /></Link>
-            <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> Hero Database</Link>
+            <Link to="/ideas" className="esports-action"> <Zap className="h-4 w-4" /> {en ? "Start creating" : "စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4" /></Link>
+            <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> {en ? "Hero Database" : "Hero Database"}</Link>
           </div>
         </div>
         <div aria-hidden="true" className="relative z-10 mt-8 flex items-center gap-3 border-t border-white/10 pt-5 sm:mt-10">
@@ -47,7 +56,7 @@ function Home() {
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><div className="esports-kicker">YOUR LOADOUT</div><h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">CREATOR TOOLKIT</h2><p className="mt-1 text-sm text-muted-foreground">ဖန်တီးမှုအတွက် လိုအပ်တဲ့ Tools တွေကို ရွေးချယ်ပါ။</p></div>
+          <div><div className="esports-kicker">YOUR LOADOUT</div><h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">CREATOR TOOLKIT</h2><p className="mt-1 text-sm text-muted-foreground">{en ? "Choose the tools you need to create content." : "ဖန်တီးမှုအတွက် လိုအပ်တဲ့ Tools တွေကို ရွေးချယ်ပါ။"}</p></div>
           <span className="rounded-md border border-border bg-white/[.025] px-3 py-1.5 font-display text-[10px] font-bold tracking-widest text-muted-foreground">05 CORE TOOLS</span>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -58,9 +67,9 @@ function Home() {
                 <span className="font-display text-2xl font-black text-white/10">{feature.number}</span>
               </div>
               <p className="mt-5 font-display text-[9px] font-bold tracking-[.2em] text-primary/80">{feature.tag}</p>
-              <h3 className="mt-1 text-base font-bold text-foreground">{feature.title}</h3>
-              <p className="mt-2 flex-1 text-xs leading-6 text-muted-foreground">{feature.description}</p>
-              <Link to={feature.to} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-primary transition-all group-hover:gap-3">{feature.action}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+              <h3 className="mt-1 text-base font-bold text-foreground">{featureText[feature.to]?.title ?? feature.title}</h3>
+              <p className="mt-2 flex-1 text-xs leading-6 text-muted-foreground">{featureText[feature.to]?.description ?? feature.description}</p>
+              <Link to={feature.to} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-primary transition-all group-hover:gap-3">{featureText[feature.to]?.action ?? feature.action}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
             </article>
           ))}
         </div>
@@ -69,28 +78,28 @@ function Home() {
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">MISSION BRIEFING</div>
-          <h2 className="mt-2 text-lg font-bold">Content ဖန်တီးမှု Workflow</h2>
-          <p className="mt-1 text-xs text-muted-foreground">အဆင့်လိုက်လုပ်ဆောင်ပြီး ကိုယ့်ရဲ့ Creator Workflow ကို တည်ဆောက်ပါ။</p>
+          <h2 className="mt-2 text-lg font-bold">{en ? "Content Creation Workflow" : "Content ဖန်တီးမှု Workflow"}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{en ? "Build your creator workflow step by step." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး ကိုယ့်ရဲ့ Creator Workflow ကို တည်ဆောက်ပါ။"}</p>
           <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">အကြောင်းအရာ ရွေးပါ</p><p className="mt-1 text-xs leading-5 text-muted-foreground">ဂိမ်းနဲ့ ရည်ရွယ်ချက် သတ်မှတ်ပါ။</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">AI အကူအညီယူပါ</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Idea၊ Caption နဲ့ Editing အကြံရယူပါ။</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 03</span><ShieldCheck className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">စစ်ဆေးပြီး ထုတ်ဝေပါ</p><p className="mt-1 text-xs leading-5 text-muted-foreground">ရလဒ်ကို ပြန်စစ်ပြီး သိမ်းဆည်းပါ။</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Choose a topic" : "အကြောင်းအရာ ရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Set your game and goal." : "ဂိမ်းနဲ့ ရည်ရွယ်ချက် သတ်မှတ်ပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Use AI assistance" : "AI အကူအညီယူပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Get ideas, captions, and editing advice." : "Idea၊ Caption နဲ့ Editing အကြံရယူပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 03</span><ShieldCheck className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review and publish" : "စစ်ဆေးပြီး ထုတ်ဝေပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Review and save your results." : "ရလဒ်ကို ပြန်စစ်ပြီး သိမ်းဆည်းပါ။"}</p></li>
           </ol>
         </div>
         <div className="esports-panel flex flex-col p-5 sm:p-6">
           <div className="esports-kicker">QUICK ACCESS</div>
-          <h2 className="mt-2 text-lg font-bold">သင့် Workspace</h2>
-          <p className="mt-1 text-xs text-muted-foreground">နေ့စဉ်အသုံးများတဲ့ နေရာတွေကို အမြန်ဖွင့်ပါ။</p>
+          <h2 className="mt-2 text-lg font-bold">{en ? "Your Workspace" : "သင့် Workspace"}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{en ? "Quickly open your frequently used tools." : "နေ့စဉ်အသုံးများတဲ့ နေရာတွေကို အမြန်ဖွင့်ပါ။"}</p>
           <div className="mt-5 grid flex-1 grid-cols-2 gap-2">
             {nav.filter((item) => ["/tiktok-analyzer", "/planner", "/saved", "/settings"].includes(item.to)).map((item) => (
-              <Link key={item.to} to={item.to} className="esports-outline flex items-center gap-2 p-3 text-xs font-semibold text-foreground"><item.icon className="h-4 w-4 shrink-0 text-primary" />{item.label}</Link>
+              <Link key={item.to} to={item.to} className="esports-outline flex items-center gap-2 p-3 text-xs font-semibold text-foreground"><item.icon className="h-4 w-4 shrink-0 text-primary" />{quickLabels[item.to] ?? item.label}</Link>
             ))}
           </div>
         </div>
       </section>
 
       <section className="esports-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div><div className="esports-kicker">COMMUNITY LINKS</div><h2 className="mt-2 font-bold">Creator Community နဲ့ ချိတ်ဆက်ပါ</h2><p className="mt-1 text-xs text-muted-foreground">မေးမြန်းချက်များနဲ့ အကြံပြုချက်များကို Social Platform များမှ ပေးပို့နိုင်ပါတယ်။</p></div>
+        <div><div className="esports-kicker">COMMUNITY LINKS</div><h2 className="mt-2 font-bold">{en ? "Connect with the Creator Community" : "Creator Community နဲ့ ချိတ်ဆက်ပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Send questions and suggestions through social platforms." : "မေးမြန်းချက်များနဲ့ အကြံပြုချက်များကို Social Platform များမှ ပေးပို့နိုင်ပါတယ်။"}</p></div>
         <div className="flex flex-wrap gap-2">
           <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><Facebook className="h-4 w-4 text-primary" />Facebook</a>
           <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><span className="font-bold">♪</span>TikTok</a>
