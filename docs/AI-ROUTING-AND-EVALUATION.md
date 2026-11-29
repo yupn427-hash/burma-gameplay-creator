@@ -2,18 +2,19 @@
 
 ## Runtime routing
 
-The Worker keeps the existing Gemini integration and selects a configured model by task class:
+The Worker now supports Gemini, OpenAI, and Anthropic through server-side provider adapters. It selects a provider and model by task class, then falls back through the configured provider order:
 
 | Worker variable | Used for |
 | --- | --- |
-| `AI_MODEL` | Base model and fallback |
-| `AI_MODEL_FAST` | Lightweight/default tasks |
-| `AI_MODEL_REASONING` | Hero encyclopedia, analysis, strategy, troubleshooting, and long inputs |
-| `AI_MODEL_CREATIVE` | Scripts, captions, ideas, and creator-content tasks |
+| `AI_PROVIDER` | Default provider |
+| `AI_PROVIDER_FAST` | Optional fast-task provider override |
+| `AI_PROVIDER_REASONING` | Optional reasoning-task provider override |
+| `AI_PROVIDER_CREATIVE` | Optional creative-task provider override |
+| `AI_FALLBACK_PROVIDERS` | Ordered comma-separated provider fallback list |
+| `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | Model IDs for each provider |
+| Legacy `AI_MODEL*` variables | Backwards-compatible Gemini model configuration |
 
-The three specialist variables are optional. If they are unset, the existing `AI_MODEL` remains in use. If a specialist model request fails, the router retries once with `AI_MODEL`. Configure only model IDs that are available to the existing Gemini API key and account. No additional provider key is required for this first routing stage.
-
-Reasoning routes use a higher Gemini thinking budget; creative routes use a medium budget; fast routes use a low budget. This is a model-selection layer, not yet cross-provider routing. OpenAI/Anthropic adapters are intentionally not enabled until their credentials, structured-output compatibility, telemetry, and cost controls are configured.
+Provider credentials are optional Cloudflare Worker Secrets: `GEMINI_API_KEY`, `OPENAI_API_KEY`, and `ANTHROPIC_API_KEY`. A provider is skipped if its key or model is missing. The selected provider is attempted first; the Worker then tries configured fallbacks. Gemini remains the default when no provider override is configured. See [MULTI-AI-BRAIN.md](./MULTI-AI-BRAIN.md) for the full setup and cost notes. The scheduled prompt optimizer still uses Gemini only.
 
 ## Evaluation
 
