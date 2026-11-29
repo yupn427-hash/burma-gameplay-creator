@@ -372,3 +372,15 @@ select.field { color-scheme: dark; }
 }
 .skip-link:focus { transform: translateY(0); }
 #main-content:focus { outline: none; }
+
+
+/* Smaller, balanced action buttons inside Settings */
+.settings-action-btn {
+  min-height: 2.25rem;
+  padding: .45rem .8rem;
+  gap: .4rem;
+  border-radius: .65rem;
+  font-size: .78rem;
+  line-height: 1.1;
+}
+.settings-action-btn svg { width: .9rem; height: .9rem; }
