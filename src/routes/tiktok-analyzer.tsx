@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus } from "lucide-react";
-import { analyzeConnectedTikTok, analyzeTikTok, saveGeneratedResult } from "@/lib/services";
+import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus, CalendarDays, Save, BarChart3, TrendingUp } from "lucide-react";
+import { analyzeConnectedTikTok, analyzeTikTok, growthAdvice, generateGamingGrowthPlan, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
+type PlanStyle = "highlights" | "tutorials" | "funny" | "mixed";
+const goals = ["Followers တိုးရန်", "Views တိုးရန်", "Engagement တိုးရန်", "LIVE ကြည့်သူ တိုးရန်"];
 type ConnectionStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[] };
 
 export const Route = createFileRoute("/tiktok-analyzer")({
@@ -24,6 +26,22 @@ function Page() {
   const task = useTask(analyzeConnectedTikTok);
   const manualTask = useTask(analyzeTikTok);
   const [manual, setManual] = useState({ handle: "", followers: "", avgViews: "", avgLikes: "", posts: "", avgWatch: "" });
+  const [goal, setGoal] = useState(goals[0]);
+  const [game, setGame] = useState("");
+  const [style, setStyle] = useState<PlanStyle>("mixed");
+  const [views, setViews] = useState("");
+  const [likes, setLikes] = useState("");
+  const [comments, setComments] = useState("");
+  const [shares, setShares] = useState("");
+  const [savingGrowth, setSavingGrowth] = useState(false);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const adviceTask = useTask(growthAdvice);
+  const planTask = useTask(generateGamingGrowthPlan);
+  const videoMetric = (() => {
+    const v = Number(views);
+    const total = Number(likes || 0) + Number(comments || 0) + Number(shares || 0);
+    return views.trim() && Number.isFinite(v) && v > 0 ? { total, rate: total / v * 100 } : null;
+  })();
   const manualReady = Boolean(manual.handle.trim() && Number(manual.followers) > 0 && Number(manual.avgViews) > 0 &&
     ["followers", "avgViews", "avgLikes", "posts", "avgWatch"].every((key) => manual[key as keyof typeof manual] !== ""));
   const runManual = () => {
@@ -81,10 +99,29 @@ function Page() {
     }
   };
 
+  const saveAdvice = async () => {
+    if (!adviceTask.data) return;
+    setSavingGrowth(true);
+    try {
+      await saveGeneratedResult("tiktok-creator-growth", goal, adviceTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
+      toast.success("တိုးတက်ရေး အကြံပြုချက်များ သိမ်းပြီးပါပြီ");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    finally { setSavingGrowth(false); }
+  };
+  const saveGrowthPlan = async () => {
+    if (!planTask.data) return;
+    setSavingPlan(true);
+    try {
+      await saveGeneratedResult("tiktok-creator-plan", `${game} · ${goal}`, planTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
+      toast.success("၇ ရက်စာအစီအစဉ် သိမ်းပြီးပါပြီ");
+    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    finally { setSavingPlan(false); }
+  };
+
   return (
     <div>
-      <PageHeader title="TikTok အကောင့် စစ်ဆေး" desc="ကိုယ့် TikTok အကောင့်ကို Login ဝင်ချိတ်ဆက်ပြီး ရရှိနိုင်သော Profile Statistics များကို AI ဖြင့် သုံးသပ်ပါ။" />
-      <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} /></div>
+      <PageHeader title="TikTok Creator Hub" desc="အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။" />
+      <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); manualTask.reset(); adviceTask.reset(); planTask.reset(); }} /></div>
       <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
         <div className="text-sm">
@@ -163,6 +200,39 @@ function Page() {
           </div>
         )}
       </Result>
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>အကောင့်တိုးတက်ရေး အကြံပြုချက်</div>
+        <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
+        <div className="flex flex-wrap gap-2">{goals.map((item) => <button key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
+        <RunButton status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
+        <Result status={adviceTask.status} error={adviceTask.error} empty="ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။">
+          <ol className="space-y-2">{adviceTask.data?.map((item,index)=><li key={index} className="flex gap-3 border-t border-border pt-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
+          {adviceTask.data && <button className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? "သိမ်းနေသည်..." : "အကြံပြုချက် သိမ်းရန်"}</button>}
+        </Result>
+      </section>
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5 text-primary"/>၇ ရက်စာ Gaming Content Plan</div>
+        <p className="text-sm text-muted-foreground">ဂိမ်းအမည်၊ ပန်းတိုင်နဲ့ Video Style ကိုရွေးပြီး တစ်ပတ်စာအစီအစဉ် ဖန်တီးပါ။</p>
+        <input className="field w-full" value={game} onChange={(e)=>setGame(e.target.value)} placeholder="ဂိမ်းအမည် — Mobile Legends, PUBG Mobile, Free Fire" maxLength={100}/>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">ပန်းတိုင်<select className="field mt-1 w-full" value={goal} onChange={(e)=>setGoal(e.target.value)}>{goals.map((item)=><option key={item}>{item}</option>)}</select></label>
+          <label className="block text-sm">Video Style<select className="field mt-1 w-full" value={style} onChange={(e)=>setStyle(e.target.value as PlanStyle)}><option value="mixed">အမျိုးအစားစုံ</option><option value="highlights">Gameplay Highlight</option><option value="tutorials">Tips / Tutorial</option><option value="funny">Funny Moments</option></select></label>
+        </div>
+        <RunButton status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
+        <Result status={planTask.status} error={planTask.error} empty="ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။">
+          <ol className="space-y-3">{planTask.data?.map((item,index)=><li key={index} className="flex gap-3 rounded-lg border border-border p-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
+          {planTask.data && <button className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "၇ ရက်စာ Plan သိမ်းရန်"}</button>}
+        </Result>
+      </section>
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2 font-semibold"><BarChart3 className="h-5 w-5 text-primary"/>Video Performance Calculator</div>
+        <p className="text-sm text-muted-foreground">ဗီဒီယိုတစ်ခုချင်းစီရဲ့ Analytics ကိုဖြည့်ပြီး Interaction Rate တွက်ပါ။</p>
+        <div className="grid grid-cols-2 gap-3">
+          {([["views","Views",views,setViews],["likes","Likes",likes,setLikes],["comments","Comments",comments,setComments],["shares","Shares",shares,setShares]] as const).map(([key,label,value,setter])=><label key={key} className="block text-sm"><span className="mb-1 block">{label}{key==="views"?" *":""}</span><input className="field w-full" type="number" min={key==="views"?1:0} value={value} onChange={(e)=>setter(e.target.value)} placeholder="0"/></label>)}
+        </div>
+        {videoMetric && <div className="rounded-lg bg-secondary p-4"><p className="text-xs text-muted-foreground">Interaction Rate</p><p className="text-2xl font-bold text-primary">{videoMetric.rate.toFixed(2)}%</p><p className="text-xs text-muted-foreground">Interactions: {videoMetric.total.toLocaleString()} · (Likes + Comments + Shares) ÷ Views × 100</p></div>}
+        <p className="text-xs text-muted-foreground">ဤတွက်ချက်မှုသည် ကိုယ်တိုင်ဖြည့်ထားသော Video တစ်ခုအတွက်သာဖြစ်ပြီး TikTok တရားဝင် Analytics အားလုံးကို အစားမထိုးပါ။</p>
+      </section>
     </div>
   );
 }
