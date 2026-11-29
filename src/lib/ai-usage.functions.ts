@@ -1,0 +1,98 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+
+type UsageEnv = {
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  AI_USAGE_ADMIN_EMAILS?: string;
+  AI_DAILY_REQUEST_LIMIT?: string;
+  AI_MONTHLY_REQUEST_LIMIT?: string;
+  GEMINI_INPUT_USD_PER_MILLION?: string;
+  GEMINI_OUTPUT_USD_PER_MILLION?: string;
+};
+type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: UsageEnv } } };
+function env(): UsageEnv {
+  let runtime: UsageEnv | undefined;
+  try { runtime = (getRequest() as RuntimeRequest).runtime?.cloudflare?.env; } catch {}
+  const local = typeof process !== "undefined" ? process.env : {};
+  return {
+    SUPABASE_URL: runtime?.SUPABASE_URL ?? local.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: runtime?.SUPABASE_SERVICE_ROLE_KEY ?? local.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: runtime?.SUPABASE_PUBLISHABLE_KEY ?? local.SUPABASE_PUBLISHABLE_KEY,
+    AI_USAGE_ADMIN_EMAILS: runtime?.AI_USAGE_ADMIN_EMAILS ?? local.AI_USAGE_ADMIN_EMAILS,
+    AI_DAILY_REQUEST_LIMIT: runtime?.AI_DAILY_REQUEST_LIMIT ?? local.AI_DAILY_REQUEST_LIMIT,
+    AI_MONTHLY_REQUEST_LIMIT: runtime?.AI_MONTHLY_REQUEST_LIMIT ?? local.AI_MONTHLY_REQUEST_LIMIT,
+    GEMINI_INPUT_USD_PER_MILLION: runtime?.GEMINI_INPUT_USD_PER_MILLION ?? local.GEMINI_INPUT_USD_PER_MILLION,
+    GEMINI_OUTPUT_USD_PER_MILLION: runtime?.GEMINI_OUTPUT_USD_PER_MILLION ?? local.GEMINI_OUTPUT_USD_PER_MILLION,
+  };
+}
+type Event = { user_id: string | null; user_email: string | null; model: string; task: string; status: string; prompt_tokens: number; output_tokens: number; total_tokens: number; thinking_tokens: number; duration_ms: number; created_at: string };
+const numberSetting = (value?: string) => value && /^\\d+$/.test(value) ? Number(value) : null;
+const rateSetting = (value?: string) => value && /^\\d+(\\.\\d+)?$/.test(value) ? Number(value) : null;
+
+export const getAiUsageSummary = createServerFn({ method: "POST" })
+  .inputValidator((data) => z.object({ accessToken: z.string().min(20).max(4096) }).parse(data))
+  .handler(async ({ data }) => {
+    const config = env();
+    if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Usage service is not configured.");
+    const base = config.SUPABASE_URL.replace(/\\/$/, "");
+    const authResponse = await fetch(`${base}/auth/v1/user`, {
+      headers: { apikey: config.SUPABASE_PUBLISHABLE_KEY ?? config.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${data.accessToken}` },
+    });
+    if (!authResponse.ok) throw new Error("Session expired. Please sign in again.");
+    const user = await authResponse.json() as { id?: string; email?: string };
+    if (!user.id || !user.email) throw new Error("Unable to verify account.");
+    const now = new Date();
+    const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    const adminEmails = (config.AI_USAGE_ADMIN_EMAILS ?? "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+    const isAdmin = adminEmails.includes(user.email.toLowerCase());
+    const query = new URLSearchParams({
+      select: "user_id,user_email,model,task,status,prompt_tokens,output_tokens,total_tokens,thinking_tokens,duration_ms,created_at",
+      created_at: `gte.${monthStart}`,
+      order: "created_at.desc",
+      limit: isAdmin ? "10000" : "5000",
+    });
+    if (!isAdmin) query.set("user_id", `eq.${user.id}`);
+    const response = await fetch(`${base}/rest/v1/ai_usage_events?${query.toString()}`, {
+      headers: { apikey: config.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}` },
+    });
+    if (!response.ok) throw new Error("Unable to load AI usage records.");
+    const events = await response.json() as Event[];
+    const mine = events.filter(e => e.user_id === user.id);
+    const day = mine.filter(e => e.created_at >= dayStart);
+    const sum = (rows: Event[]) => rows.reduce((a, e) => ({
+      requests: a.requests + 1, promptTokens: a.promptTokens + e.prompt_tokens,
+      outputTokens: a.outputTokens + e.output_tokens, totalTokens: a.totalTokens + e.total_tokens,
+      thinkingTokens: a.thinkingTokens + e.thinking_tokens,
+    }), { requests: 0, promptTokens: 0, outputTokens: 0, totalTokens: 0, thinkingTokens: 0 });
+    const inputRate = rateSetting(config.GEMINI_INPUT_USD_PER_MILLION);
+    const outputRate = rateSetting(config.GEMINI_OUTPUT_USD_PER_MILLION);
+    const cost = (s: ReturnType<typeof sum>) => inputRate === null || outputRate === null ? null
+      : s.promptTokens * inputRate / 1_000_000 + s.outputTokens * outputRate / 1_000_000;
+    const userDaily = sum(day);
+    const userMonthly = sum(mine);
+    const result: Record<string, unknown> = {
+      email: user.email, isAdmin,
+      limits: { dailyRequests: numberSetting(config.AI_DAILY_REQUEST_LIMIT), monthlyRequests: numberSetting(config.AI_MONTHLY_REQUEST_LIMIT) },
+      user: { daily: userDaily, monthly: userMonthly, dailyEstimatedCostUsd: cost(userDaily), monthlyEstimatedCostUsd: cost(userMonthly) },
+      pricingConfigured: inputRate !== null && outputRate !== null,
+      period: { monthStart, dayStart },
+    };
+    if (isAdmin) {
+      const todayAll = events.filter(e => e.created_at >= dayStart);
+      const monthAll = events;
+      const globalDaily = sum(todayAll);
+      const globalMonthly = sum(monthAll);
+      result.global = {
+        daily: globalDaily, monthly: globalMonthly,
+        dailyEstimatedCostUsd: cost(globalDaily), monthlyEstimatedCostUsd: cost(globalMonthly),
+        unattributedRequests: monthAll.filter(e => !e.user_id).length,
+        byModel: Object.entries(monthAll.reduce<Record<string, number>>((a,e) => { a[e.model]=(a[e.model]??0)+1; return a; }, {})).map(([model,requests])=>({model,requests})),
+        recent: monthAll.slice(0,100).map(e => ({ email: e.user_email, model: e.model, task: e.task, totalTokens: e.total_tokens, createdAt: e.created_at })),
+      };
+    }
+    return result;
+  });
