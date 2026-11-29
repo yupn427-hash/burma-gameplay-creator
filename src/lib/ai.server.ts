@@ -336,10 +336,81 @@ async function enforceAiRequestLimits(): Promise<void> {
   }
 }
 
+
+type ActivePrompt = { versionId: string; instructions: string };
+
+async function getActiveTaskPrompt(task: string): Promise<ActivePrompt | undefined> {
+  const env = getAiRuntimeEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return undefined;
+  try {
+    const base = env.SUPABASE_URL.replace(/\/$/, "");
+    const key = env.SUPABASE_SERVICE_ROLE_KEY;
+    const activeUrl = new URL(`${base}/rest/v1/ai_prompt_active`);
+    activeUrl.search = new URLSearchParams({ select: "version_id", task: `eq.${task}`, limit: "1" }).toString();
+    const activeResponse = await fetch(activeUrl, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!activeResponse.ok) return undefined;
+    const activeRows = await activeResponse.json() as Array<{ version_id: string }>;
+    const versionId = activeRows[0]?.version_id;
+    if (!versionId) return undefined;
+    const versionUrl = new URL(`${base}/rest/v1/ai_prompt_versions`);
+    versionUrl.search = new URLSearchParams({ select: "instructions", id: `eq.${versionId}`, limit: "1" }).toString();
+    const versionResponse = await fetch(versionUrl, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    if (!versionResponse.ok) return undefined;
+    const versions = await versionResponse.json() as Array<{ instructions?: string }>;
+    const instructions = versions[0]?.instructions;
+    if (typeof instructions !== "string" || instructions.length < 80 || instructions.length > 2400) return undefined;
+    return { versionId, instructions };
+  } catch (error) {
+    console.warn("Active AI prompt lookup failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return undefined;
+  }
+}
+
+async function recordPromptOutcome(task: string, active: ActivePrompt | undefined, success: boolean): Promise<void> {
+  if (!active) return;
+  const env = getAiRuntimeEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+  try {
+    const base = env.SUPABASE_URL.replace(/\/$/, "");
+    const key = env.SUPABASE_SERVICE_ROLE_KEY;
+    const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" };
+    const activeUrl = new URL(`${base}/rest/v1/ai_prompt_active`);
+    activeUrl.search = new URLSearchParams({ select: "version_id,previous_version_id,failure_count", task: `eq.${task}`, limit: "1" }).toString();
+    const response = await fetch(activeUrl, { headers });
+    if (!response.ok) return;
+    const rows = await response.json() as Array<{ version_id: string; previous_version_id: string | null; failure_count: number }>;
+    const row = rows[0];
+    if (!row || row.version_id !== active.versionId) return;
+    const patchActive = async (body: Record<string, unknown>) => fetch(activeUrl, { method: "PATCH", headers, body: JSON.stringify(body) });
+    if (success) {
+      await patchActive({ failure_count: 0 });
+      return;
+    }
+    const failures = (row.failure_count ?? 0) + 1;
+    if (failures < 2) {
+      await patchActive({ failure_count: failures });
+      return;
+    }
+    if (row.previous_version_id) {
+      await patchActive({ version_id: row.previous_version_id, previous_version_id: null, failure_count: 0, updated_at: new Date().toISOString() });
+      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, { method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }) });
+      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${row.previous_version_id}`, { method: "PATCH", headers, body: JSON.stringify({ status: "active" }) });
+      console.warn("AI prompt automatically rolled back after repeated failures", { task });
+    } else {
+      await fetch(activeUrl, { method: "DELETE", headers });
+      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, { method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }) });
+      console.warn("AI prompt overlay disabled after repeated failures", { task });
+    }
+  } catch (error) {
+    console.warn("AI prompt outcome tracking failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+  }
+}
+
 async function requestJson(
   input: string,
   name: string,
   schema: Record<string, unknown>,
+  taskInstructions?: string,
 ): Promise<string> {
   await enforceAiRequestLimits();
   const config = getProviderConfig();
@@ -370,7 +441,7 @@ async function requestJson(
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
-              text: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
+              text: `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
             }],
           },
           contents: [{ role: "user", parts: [{ text: input }] }],
@@ -436,13 +507,15 @@ async function requestJson(
 }
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
+  let activePrompt: ActivePrompt | undefined;
   try {
+    activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
-    const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
+    const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions));
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v1:${encodeURIComponent(options.cacheKey).slice(0, 400)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v1:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 400)}` : undefined;
     if (cache && cacheKey) {
       try {
         const cached = await cache.get(cacheKey);
@@ -501,6 +574,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
         catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
       }
+      await recordPromptOutcome(name, activePrompt, true);
       return parsed;
     }
 
@@ -520,9 +594,11 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
       catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
     }
-    return parsed;
+    await recordPromptOutcome(name, activePrompt, true);
+      return parsed;
 
   } catch (e) {
+    await recordPromptOutcome(name, activePrompt, false);
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
     const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
