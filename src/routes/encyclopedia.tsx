@@ -58,9 +58,9 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
 
   if (normalized.includes("honor of king") || normalized === "hok") {
     return [{
-      title: "Honor of Kings — Official All Heroes & Lore Directory",
-      url: "https://world.honorofkings.com/ipworld/en/relationship.html",
-      note: "Official World of Honor of Kings portal. Browse and search heroes, open biographies, and explore character relationships and story information."
+      title: "HOK Camp — Hero Lore, Skills & Gameplay",
+      url: "https://camp.honorofkings.com/h5/hero-detail/index.html",
+      note: "Official HOK Camp hero hub. Switch between heroes to view hero profiles, story/background information, skills, and gameplay-related details."
     }];
   }
 
