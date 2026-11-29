@@ -37,7 +37,7 @@ export function GlobalBackgroundSettings() {
     setLanguage(full.language);
     setPrefs({ backgroundPreset: stored.backgroundPreset ?? "aurora", backgroundImage: stored.backgroundImage ?? "", backgroundDim: stored.backgroundDim ?? 0.38 });
     applyBg(stored);
-    const sync = () => { setLanguage(getCreatorPreferences().language); applyBg(readBg()); };
+    const sync = () => { const storedNow = readBg(); setLanguage(getCreatorPreferences().language); setPrefs({ backgroundPreset: storedNow.backgroundPreset ?? "aurora", backgroundImage: storedNow.backgroundImage ?? "", backgroundDim: storedNow.backgroundDim ?? 0.38 }); applyBg(storedNow); };
     window.addEventListener("bgc:preferences-updated", sync);
     return () => window.removeEventListener("bgc:preferences-updated", sync);
   }, []);
