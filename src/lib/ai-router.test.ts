@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveAiModelRoute } from "./ai-router";
-import { evaluateAiOutput } from "./ai-evaluation";
+import { evaluateAiOutput, validateJsonSchema } from "./ai-evaluation";
 
 describe("Multi-AI provider routing", () => {
   it("routes analytical tasks to the configured reasoning provider", () => {
@@ -45,6 +45,36 @@ describe("Multi-AI provider routing", () => {
       GEMINI_API_KEY: "g", GEMINI_MODEL: "gemini",
     });
     expect(route.candidates.map((candidate) => candidate.provider)).toEqual(["anthropic", "openai", "gemini"]);
+  });
+});
+
+describe("cross-provider JSON Schema validation", () => {
+  const schema = {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        minItems: 2,
+        maxItems: 2,
+        items: {
+          type: "object",
+          properties: { title: { type: "string" } },
+          required: ["title"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["items"],
+    additionalProperties: false,
+  };
+
+  it("accepts valid structured output", () => {
+    expect(validateJsonSchema({ items: [{ title: "One" }, { title: "Two" }] }, schema)).toEqual([]);
+  });
+
+  it("rejects missing fields, wrong list counts, and extra properties", () => {
+    expect(validateJsonSchema({ items: [{ title: "Only one" }] }, schema).length).toBeGreaterThan(0);
+    expect(validateJsonSchema({ items: [{ title: "One", extra: true }, { title: "Two" }] }, schema).length).toBeGreaterThan(0);
   });
 });
 
