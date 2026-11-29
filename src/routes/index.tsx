@@ -32,10 +32,17 @@ function Home() {
             <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> Hero Database</Link>
           </div>
         </div>
-        <div className="relative z-10 mt-8 flex flex-wrap gap-2 border-t border-white/10 pt-5 sm:mt-10">
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">AI IDEA GENERATOR</span>
-          <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-slate-300">HERO ENCYCLOPEDIA</span>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[.12em] text-primary">TIKTOK GROWTH TOOLS</span>
+        <div aria-hidden="true" className="relative z-10 mt-8 flex items-center gap-3 border-t border-white/10 pt-5 sm:mt-10">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary shadow-[0_0_24px_rgba(163,230,53,0.12)] sm:h-14 sm:w-14">
+            <Lightbulb className="h-6 w-6 sm:h-7 sm:w-7" />
+          </div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.10)] sm:h-14 sm:w-14">
+            <Gamepad2 className="h-6 w-6 sm:h-7 sm:w-7" />
+          </div>
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-violet-400/25 bg-violet-400/10 text-violet-300 shadow-[0_0_24px_rgba(167,139,250,0.10)] sm:h-14 sm:w-14">
+            <TrendingUp className="h-6 w-6 sm:h-7 sm:w-7" />
+          </div>
+          <div className="ml-1 h-px flex-1 bg-gradient-to-r from-primary/40 via-cyan-400/25 to-transparent" />
         </div>
       </section>
 
