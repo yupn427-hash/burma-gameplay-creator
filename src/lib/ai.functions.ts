@@ -119,7 +119,7 @@ Make all six concepts genuinely different: skill showcase, funny moment, challen
 Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep proper game, hero, and skill names and source URLs in their standard form. Write complete, natural sentences with correct grammar and punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { language: data.language }
+    { language: data.language, webSearchQuery: `${data.game} official gameplay mechanics heroes skills maps latest patch beginner guide` }
   )).items);
 
 /** Creates an end-to-end, platform-aware short-form gaming content package. */
