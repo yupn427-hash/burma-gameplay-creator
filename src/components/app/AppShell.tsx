@@ -12,6 +12,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<"my" | "en">("my");
   useEffect(() => {
     if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     // Lock the page behind the mobile drawer while preserving its scroll position.
     const scrollY = window.scrollY;
@@ -36,6 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     root.style.overflow = "hidden";
 
     return () => {
+      window.removeEventListener("keydown", onKeyDown);
       body.style.position = previousBodyStyles.position;
       body.style.top = previousBodyStyles.top;
       body.style.left = previousBodyStyles.left;
@@ -118,8 +123,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <aside className="app-sidebar absolute inset-y-0 left-0 h-[100dvh] max-h-[100dvh] w-[min(86vw,320px)] touch-pan-y overflow-y-auto overscroll-contain border-r border-sidebar-border">
+          <button type="button" aria-label={language === "en" ? "Close navigation menu" : "Navigation မီနူးပိတ်ရန်"} className="absolute inset-0 cursor-default bg-black/75 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside id="mobile-navigation-drawer" aria-label={language === "en" ? "Navigation menu" : "Navigation မီနူး"} className="app-sidebar absolute inset-y-0 left-0 h-[100dvh] max-h-[100dvh] w-[min(86vw,320px)] touch-pan-y overflow-y-auto overscroll-contain border-r border-sidebar-border">
             <div className="flex items-center justify-between pr-3">{brand}
               <button aria-label={language === "en" ? "Close" : "ပိတ်ရန်"} className="btn btn-ghost p-2" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
             </div>
@@ -130,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="app-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
           <div className="flex items-center gap-3">
-            <button aria-label={language === "en" ? "Open menu" : "Menu ဖွင့်ရန်"} className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+            <button aria-label={language === "en" ? "Open menu" : "Menu ဖွင့်ရန်"} aria-expanded={open} aria-controls="mobile-navigation-drawer" className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
             <div className="hidden lg:block">
               <p className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Platform" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</p>
               <p className="text-sm font-semibold text-foreground">{labels[path] ?? nav.find((item) => item.to === path)?.label ?? "Creator Workspace"}</p>
