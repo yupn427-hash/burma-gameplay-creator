@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { BookOpen, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, ShieldCheck } from "lucide-react";
 import { PageHeader, seo } from "@/components/app/ui";
 
@@ -54,17 +54,11 @@ const contentByLanguage = {
 const featureIcons = [Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark];
 
 function AboutPage() {
-  const [language, setLanguage] = useState<"my" | "en">("my");
+  const language = getCreatorPreferences().language;
   const t = contentByLanguage[language];
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title={t.pageTitle} desc={t.pageDesc} />
-        <div className="flex rounded-lg border border-border p-1" aria-label="Choose language">
-          <button type="button" onClick={() => setLanguage("my")} aria-pressed={language === "my"} className={`rounded-md px-3 py-2 text-sm ${language === "my" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>မြန်မာ</button>
-          <button type="button" onClick={() => setLanguage("en")} aria-pressed={language === "en"} className={`rounded-md px-3 py-2 text-sm ${language === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>English</button>
-        </div>
-      </div>
+      <PageHeader title={t.pageTitle} desc={t.pageDesc} />
       <section className="panel space-y-3">
         <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.introTitle}</h2></div>
         <p className="text-sm leading-7 text-muted-foreground">{t.intro}</p>
