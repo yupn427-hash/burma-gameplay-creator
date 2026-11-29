@@ -238,10 +238,10 @@ async function withAiTimeout<T>(operation: Promise<T>, timeoutMs = AI_REQUEST_TI
       operation,
       new Promise<T>((_, reject) => {
         timeoutId = setTimeout(() => {
-          const error = new Error("AI provider response timed out after 30 seconds.") as ProviderError;
+          const error = new Error(`AI provider response timed out after ${Math.round(timeoutMs / 1000)} seconds.`) as ProviderError;
           error.httpStatus = 524;
           reject(error);
-        }, AI_REQUEST_TIMEOUT_MS);
+        }, timeoutMs);
       }),
     ]);
   } finally {
