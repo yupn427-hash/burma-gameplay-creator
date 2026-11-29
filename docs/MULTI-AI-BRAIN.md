@@ -30,7 +30,7 @@ Legacy `AI_MODEL`, `AI_MODEL_FAST`, `AI_MODEL_REASONING`, and `AI_MODEL_CREATIVE
 
 Task classification selects fast, reasoning, or creative. The selected provider is attempted first, followed by the configured fallback chain. Providers without a key or model ID are skipped. A successful provider response is returned in the same JSON contract used by the app. If all providers fail, the request returns an error rather than fabricated content.
 
-OpenAI uses the Responses API structured JSON Schema format. Anthropic uses Messages API `output_config.format` JSON Schema. Gemini uses `generateContent` with `responseJsonSchema`. Anthropic receives a compatible schema with unsupported constraints removed; the app's existing output parsing and checks remain authoritative because providers support different JSON Schema subsets.
+OpenAI uses the Responses API structured JSON Schema format. Anthropic uses Messages API `output_config.format` JSON Schema. Gemini uses `generateContent` with `responseJsonSchema`. Anthropic receives a compatible schema with unsupported constraints removed. Before accepting any provider response, the Worker parses its JSON and validates it locally against the original app schema, including required fields, types, nested objects, array counts, and supported constraints. Invalid output triggers the next provider fallback.
 
 ## Cost and observability
 
