@@ -164,9 +164,9 @@ function Page() {
 
   const en = prefs.language === "en";
   const rows = useMemo(() => [
-    { l: "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
+    { l: en ? "AI text generation" : "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
     { l: "TikTok API", on: Boolean(account?.connected) },
-  ], [account]);
+  ], [account, en]);
 
   return (
     <div className="space-y-5">
@@ -235,7 +235,7 @@ function Page() {
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
             <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
             <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
-            <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4"/> ချိတ်ဆက်မှု ဖြုတ်ရန်</button>
+            <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
           </div> : <div className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">{en ? "Use Sandbox for testing. Use Production only after TikTok App Review approval." : "Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။"}</p>
             <div className="flex flex-wrap gap-2">
@@ -245,8 +245,8 @@ function Page() {
             {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">{en ? "Sandbox credentials are not configured." : "Sandbox Credentials မသတ်မှတ်ရသေးပါ။"}</p>}
           </div>}
           <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-            <p>Production Credentials: {tiktokStatus?(tiktokStatus.productionConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")):"စစ်ဆေးနေသည်..."}</p>
-            <p>Sandbox Credentials: {tiktokStatus?(tiktokStatus.sandboxConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")):"စစ်ဆေးနေသည်..."}</p>
+            <p>{en ? "Production credentials:" : "Production Credentials:"} {tiktokStatus ? (tiktokStatus.productionConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")) : (en ? "Checking..." : "စစ်ဆေးနေသည်...")}</p>
+            <p>{en ? "Sandbox credentials:" : "Sandbox Credentials:"} {tiktokStatus ? (tiktokStatus.sandboxConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")) : (en ? "Checking..." : "စစ်ဆေးနေသည်...")}</p>
             <p className="mt-2">{en ? "Client Secrets and Access Tokens are never sent to the browser." : "Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။"}</p>
           </div>
         </div>
