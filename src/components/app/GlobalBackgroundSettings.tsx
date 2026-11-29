@@ -49,13 +49,15 @@ async function readImage(): Promise<Blob | null> {
 export async function applySavedGlobalBackground() {
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}") as Partial<BackgroundPrefs>; } catch { return {}; } })();
   const preset = presets.find((item) => item.id === prefs.backgroundPreset) ?? presets[0];
-  const dim = Math.max(0, Math.min(0.8, prefs.backgroundDim ?? 0.3));
+  const dim = Math.max(0, Math.min(0.7, prefs.backgroundDim ?? 0.12));
   let imageUrl = "";
   if (prefs.hasBackgroundImage) {
     try { const blob = await readImage(); if (blob) imageUrl = URL.createObjectURL(blob); } catch { /* Fall back to preset if storage is unavailable. */ }
   }
   const background = imageUrl ? `url("${imageUrl}")` : preset.css;
-  document.body.style.backgroundImage = `linear-gradient(rgba(4,8,18,${dim}),rgba(4,8,18,${dim})), ${background}`;
+  const lightMode = document.documentElement.dataset.theme === "light";
+  const overlayColor = lightMode ? `rgba(255,255,255,${dim})` : `rgba(4,8,18,${dim})`;
+  document.body.style.backgroundImage = `linear-gradient(${overlayColor},${overlayColor}), ${background}`;
   document.body.style.backgroundAttachment = "fixed";
   document.body.style.backgroundSize = imageUrl ? "cover" : "cover";
   document.body.style.backgroundPosition = "center";
@@ -63,8 +65,8 @@ export async function applySavedGlobalBackground() {
 function readPrefs(): BackgroundPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}");
-    return { backgroundPreset: raw.backgroundPreset ?? "arena", backgroundDim: raw.backgroundDim ?? 0.3, hasBackgroundImage: Boolean(raw.hasBackgroundImage) };
-  } catch { return { backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false }; }
+    return { backgroundPreset: raw.backgroundPreset ?? "arena", backgroundDim: raw.backgroundDim ?? 0.12, hasBackgroundImage: Boolean(raw.hasBackgroundImage) };
+  } catch { return { backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }; }
 }
 export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" | "en" }) {
   const [draft, setDraft] = useState<BackgroundPrefs>({ backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false });
@@ -107,7 +109,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       toast.error(en ? "Could not save. Check browser storage space and try again." : "သိမ်းဆည်း၍ မရပါ။ Browser Storage နေရာလွတ်ကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။");
     } finally { setSaving(false); }
   };
-  const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false }); setFile(null); setRemoveImage(true); setFileName(""); };
+  const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }); setFile(null); setRemoveImage(true); setFileName(""); };
   return (
     <div className="space-y-4 border-t border-border pt-4">
       <div>
@@ -130,10 +132,20 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
         {fileName && <p className="text-xs text-muted-foreground">{en ? "Selected:" : "ရွေးထားသောဖိုင်:"} {fileName}</p>}
         <p className="text-xs text-muted-foreground">{en ? "Supported: JPG, PNG, WEBP, AVIF. Stored in this browser using IndexedDB." : "JPG, PNG, WEBP, AVIF ဖိုင်များကို လက်ခံပြီး ဤ Browser ၏ IndexedDB ထဲတွင် သိမ်းဆည်းပါမည်။"}</p>
       </div>
-      <label className="block space-y-2 text-sm">
-        <span className="flex justify-between"><span>{en ? "Dark overlay" : "အမှောင် Overlay"}</span><span className="text-muted-foreground">{Math.round(draft.backgroundDim * 100)}%</span></span>
-        <input className="w-full accent-[var(--primary)]" type="range" min="0" max="80" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
-      </label>
+      <div className="space-y-2">
+        <div className="overflow-hidden rounded-xl border border-border">
+          <div className="relative h-32 sm:h-40" style={{ backgroundImage: `linear-gradient(rgba(4,8,18,${draft.backgroundDim}),rgba(4,8,18,${draft.backgroundDim})), ${presets.find((item) => item.id === draft.backgroundPreset)?.css ?? presets[0].css}` }}>
+            <div className="absolute inset-0 grid place-items-center bg-black/10">
+              <span className="rounded-lg border border-white/30 bg-black/25 px-3 py-1.5 text-sm font-semibold text-white">{en ? "Background preview" : "နောက်ခံ Preview"}</span>
+            </div>
+          </div>
+        </div>
+        <label className="block space-y-2 text-sm">
+          <span className="flex justify-between"><span>{en ? "Overlay strength (lower = clearer)" : "Overlay အား (နည်းလေ နောက်ခံပိုကြည်လေ)"}</span><span className="text-muted-foreground">{Math.round(draft.backgroundDim * 100)}%</span></span>
+          <input className="w-full accent-[var(--primary)]" type="range" min="0" max="70" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
+          <span className="flex justify-between text-[11px] text-muted-foreground"><span>{en ? "Clear" : "ပိုကြည်"}</span><span>{en ? "More overlay" : "Overlay ပိုများ"}</span></span>
+        </label>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? <span className="animate-spin">◌</span> : <Save className="h-4 w-4" />}{en ? "Save Changes" : "ပြင်ဆင်မှုများ သိမ်းရန်"}</button>
         <button type="button" className="btn btn-ghost" disabled={saving} onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
