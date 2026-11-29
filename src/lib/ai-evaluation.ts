@@ -82,7 +82,10 @@ export function evaluateAiOutput(
   }
 
   if (expectation.requiredScript) {
-    const containsMyanmar = /[\\u1000-\\u109F]/.test(raw);
+    const containsMyanmar = Array.from(raw).some((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return codePoint >= 0x1000 && codePoint <= 0x109f;
+    });
     checks.push({
       name: `required-script:${expectation.requiredScript}`,
       passed: expectation.requiredScript === "my" ? containsMyanmar : !containsMyanmar,
