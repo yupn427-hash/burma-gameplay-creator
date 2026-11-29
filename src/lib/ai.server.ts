@@ -558,8 +558,15 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions));
+    const cacheRouteConfig = getProviderConfig();
+    const cacheRoute = resolveAiModelRoute(name, prompt, {
+      AI_MODEL: cacheRouteConfig.model,
+      AI_MODEL_FAST: cacheRouteConfig.fastModel,
+      AI_MODEL_REASONING: cacheRouteConfig.reasoningModel,
+      AI_MODEL_CREATIVE: cacheRouteConfig.creativeModel,
+    });
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v1:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 400)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v2:${cacheRoute.kind}:${encodeURIComponent(cacheRoute.model).slice(0, 100)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 300)}` : undefined;
     if (cache && cacheKey) {
       try {
         const cached = await cache.get(cacheKey);
