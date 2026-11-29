@@ -26,17 +26,13 @@ ALTER TABLE public.posting_plans ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.posting_plans TO authenticated;
 GRANT ALL ON public.posting_plans TO service_role;
 
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'posting_plans' AND policyname = 'posting plans own select') THEN
-    CREATE POLICY "posting plans own select" ON public.posting_plans FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'posting_plans' AND policyname = 'posting plans own insert') THEN
-    CREATE POLICY "posting plans own insert" ON public.posting_plans FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'posting_plans' AND policyname = 'posting plans own update') THEN
-    CREATE POLICY "posting plans own update" ON public.posting_plans FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'posting_plans' AND policyname = 'posting plans own delete') THEN
-    CREATE POLICY "posting plans own delete" ON public.posting_plans FOR DELETE TO authenticated USING ((select auth.uid()) = user_id);
-  END IF;
-END $$;
+DROP POLICY IF EXISTS "posting plans own select" ON public.posting_plans;
+DROP POLICY IF EXISTS "posting plans own insert" ON public.posting_plans;
+DROP POLICY IF EXISTS "posting plans own update" ON public.posting_plans;
+DROP POLICY IF EXISTS "posting plans own delete" ON public.posting_plans;
+
+DROP POLICY IF EXISTS "Users manage own posting plans" ON public.posting_plans;
+CREATE POLICY "Users manage own posting plans" ON public.posting_plans
+  FOR ALL TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
