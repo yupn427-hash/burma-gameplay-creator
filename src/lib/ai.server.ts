@@ -1,5 +1,6 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { resolveAiModelRoute } from "./ai-router";
+import { validateJsonSchema } from "./ai-evaluation";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -627,6 +628,13 @@ async function requestJson(
       }
 
       if (!output.trim()) throw new Error(`${candidate.provider} returned an empty or non-text response.`);
+      let parsedOutput: unknown;
+      try { parsedOutput = JSON.parse(output); }
+      catch { throw new Error(`${candidate.provider} returned malformed JSON.`); }
+      const schemaErrors = validateJsonSchema(parsedOutput, schema);
+      if (schemaErrors.length) {
+        throw new Error(`${candidate.provider} output failed local schema validation: ${schemaErrors.slice(0, 3).join("; ")}`);
+      }
       await recordAiUsage({
         provider: candidate.provider,
         model: candidate.model,
