@@ -45,7 +45,6 @@ jobs:
           --var AI_PROVIDER_FAST:cloudflare
           --var AI_PROVIDER_REASONING:cloudflare
           --var AI_PROVIDER_CREATIVE:cloudflare
-          --var AI_FALLBACK_PROVIDERS:gemini,cloudflare,openrouter,azure-foundry
-          --var OPENROUTER_MODEL:openrouter/free
+          --var AI_FALLBACK_PROVIDERS:cloudflare
           --var AI_PEER_REVIEW_ENABLED:true
           --var WEB_SEARCH_ENABLED:true
