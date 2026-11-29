@@ -109,7 +109,7 @@ async function logOptimizerUsage(env: PromptEnv, result: GeminiResult, task: str
 }
 
 function parseJson<T>(raw: string): T {
-  const cleaned = raw.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   return JSON.parse(cleaned) as T;
 }
 
