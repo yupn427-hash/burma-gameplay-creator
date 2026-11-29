@@ -236,11 +236,11 @@ function Page() {
       ) : error ? (
         <div className="panel py-8 text-center text-sm text-muted-foreground">{error}</div>
       ) : current ? (
-        <article className="panel min-w-0 space-y-4">
+        <article className="panel min-w-0 space-y-4 overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{current.gameLabel}</p>
-              <h2 className="mt-1 text-lg font-bold">{current.title}</h2>
+              <h2 className="mt-1 break-words text-lg font-bold">{current.title}</h2>
               <p className="mt-1 text-xs text-muted-foreground">{en ? "Channel" : "Channel"}: {current.creator}</p>
             </div>
             <button type="button" className={`btn ${saved.includes(current.id) ? "btn-primary" : "btn-secondary"} shrink-0`} onClick={() => toggleSave(current)}>
