@@ -79,7 +79,7 @@ function Page() {
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
             <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl && <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }}/ >}<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl && <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
                 <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>အသုံးပြုပုံ - </strong>{skill.usage}</p>
               </div>)}
@@ -88,7 +88,7 @@ function Page() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {section("Combo / Play Patterns", entry.combos)}
-            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">Build / Equipment</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item,i)=><div key={i} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", entry.build)}
+            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">Build / Equipment</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item)=><div key={i} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", entry.build)}
             {section("အားသာချက်ရှိသော Matchups", entry.counters)}
             {section("သတိထားရမည့် Counter / Threats", entry.threats)}
             {section("အားသာချက်များ", entry.strengths)}
