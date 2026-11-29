@@ -39,7 +39,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="နေ့စဉ် တင်ရန် အစီအစဉ်" desc="ဘယ်နေ့ ဘယ်အချိန် ဘာတင်မလဲ ကြိုတင် စီစဉ်ပါ။" />
-      <DemoNotice>{language === "en" ? "Plans are saved only in this browser. They are not automatically published to TikTok." : "အစီအစဉ်များကို ဤ browser တွင်သာ သိမ်းထားပါသည်။ TikTok သို့ အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
+      <DemoNotice>{language === "en" ? "Plans are saved only in this browser. They are not automatically published to TikTok or Facebook Reels." : "အစီအစဉ်များကို ဤ browser တွင်သာ သိမ်းထားပါသည်။ TikTok သို့မဟုတ် Facebook Reels သို့ အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
       <div className="panel mb-5 grid gap-3 sm:grid-cols-[1fr_1fr_2fr_auto]">
         <select className="field" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })}>{days.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
         <input type="time" className="field" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
