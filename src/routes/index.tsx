@@ -209,8 +209,8 @@ function Home() {
             {en ? "An AI command center for gameplay creators. Manage complete content packages, editing, and creator growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform အလိုက် Content များကို တစ်နေရာတည်းမှာ ဖန်တီးစီမံလိုက်ပါ။"}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Link to="/ideas" className="esports-action"> <Zap className="h-4 w-4" /> {en ? "Start creating" : "စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4" /></Link>
-            <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> {en ? "Hero Database" : "Hero Database"}</Link>
+            <Link to="/ideas" search={{ game: "" }} className="esports-action"> <Zap className="h-4 w-4" /> {en ? "Start creating" : "စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4" /></Link>
+            <Link to="/encyclopedia" search={{ game: "", hero: "" }} className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> {en ? "Hero Database" : "Hero Database"}</Link>
           </div>
         </div>
         <div aria-hidden="true" className="relative z-10 mt-8 flex items-center gap-3 border-t border-white/10 pt-5 sm:mt-10">
