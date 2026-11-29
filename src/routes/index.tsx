@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Captions, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
+import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
@@ -11,9 +11,8 @@ export const Route = createFileRoute("/")({
 const mainFeatures = [
   { icon: Lightbulb, tag: "IDEA LAB", title: "Content အိုင်ဒီယာ", description: "သင့်ဂိမ်းနဲ့ကိုက်ညီတဲ့ ထူးခြားတဲ့ Gameplay Video အိုင်ဒီယာတွေ ဖန်တီးပါ။", to: "/ideas", action: "အိုင်ဒီယာ ရယူရန်", number: "01" },
   { icon: BookOpen, tag: "HERO INTEL", title: "Hero Encyclopedia", description: "ဂိမ်းအမျိုးအစားစုံက Hero တွေရဲ့ အချက်အလက်တွေကို လေ့လာပါ။", to: "/encyclopedia", action: "Hero ရှာဖွေရန်", number: "02" },
-  { icon: Captions, tag: "CAPTION FORGE", title: "Caption နှင့် Hashtag", description: "Viewer တွေကို ဆွဲဆောင်နိုင်မယ့် Caption နဲ့ Hashtag တွေ ဖန်တီးပါ။", to: "/captions", action: "Caption ဖန်တီးရန်", number: "03" },
-  { icon: Wand2, tag: "EDIT SUITE", title: "တည်းဖြတ်ရေး အကူ", description: "Editing flow၊ Hook နဲ့ Video storytelling အတွက် အကြံဉာဏ်ရယူပါ။", to: "/editing", action: "အကူအညီ ရယူရန်", number: "04" },
-  { icon: TrendingUp, tag: "GROWTH OPS", title: "TikTok တိုးတက်ရေး", description: "Content Strategy နဲ့ လုပ်ဆောင်ရမယ့် အစီအစဉ်တွေ ရယူပါ။", to: "/growth", action: "အစီအစဉ် ရယူရန်", number: "05" },
+  { icon: Wand2, tag: "EDIT SUITE", title: "တည်းဖြတ်ရေး အကူ", description: "Editing flow၊ Hook နဲ့ Video storytelling အတွက် အကြံဉာဏ်ရယူပါ။", to: "/editing", action: "အကူအညီ ရယူရန်", number: "03" },
+  { icon: TrendingUp, tag: "GROWTH OPS", title: "TikTok တိုးတက်ရေး", description: "Content Strategy နဲ့ လုပ်ဆောင်ရမယ့် အစီအစဉ်တွေ ရယူပါ။", to: "/growth", action: "အစီအစဉ် ရယူရန်", number: "04" },
 ];
 function Home() {
   const en = useUiLanguage() === "en";
@@ -33,7 +32,7 @@ function Home() {
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-slate-300 sm:text-base">
-            {en ? "An AI command center for gameplay creators. Manage ideas, captions, editing, and TikTok growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ အိုင်ဒီယာရှာဖွေခြင်းကနေ Caption၊ Editing နဲ့ TikTok Growth အထိ တစ်နေရာတည်းမှာ စီမံလိုက်ပါ။"}
+            {en ? "An AI command center for gameplay creators. Manage complete content packages, editing, and creator growth in one place." : "Gameplay Creator တွေအတွက် AI Command Center။ အိုင်ဒီယာရှာဖွေခြင်းကနေ Caption၊ Editing နဲ့ TikTok Growth အထိ တစ်နေရာတည်းမှာ စီမံလိုက်ပါ။"}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Link to="/ideas" className="esports-action"> <Zap className="h-4 w-4" /> {en ? "Start creating" : "စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4" /></Link>
@@ -57,7 +56,7 @@ function Home() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><div className="esports-kicker">YOUR LOADOUT</div><h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">CREATOR TOOLKIT</h2><p className="mt-1 text-sm text-muted-foreground">{en ? "Choose the tools you need to create content." : "ဖန်တီးမှုအတွက် လိုအပ်တဲ့ Tools တွေကို ရွေးချယ်ပါ။"}</p></div>
-          <span className="rounded-md border border-border bg-white/[.025] px-3 py-1.5 font-display text-[10px] font-bold tracking-widest text-muted-foreground">05 CORE TOOLS</span>
+          <span className="rounded-md border border-border bg-white/[.025] px-3 py-1.5 font-display text-[10px] font-bold tracking-widest text-muted-foreground">04 CORE TOOLS</span>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {mainFeatures.map((feature) => (
@@ -82,7 +81,7 @@ function Home() {
           <p className="mt-1 text-xs text-muted-foreground">{en ? "Build your creator workflow step by step." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး ကိုယ့်ရဲ့ Creator Workflow ကို တည်ဆောက်ပါ။"}</p>
           <ol className="mt-5 grid gap-3 sm:grid-cols-3">
             <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Choose a topic" : "အကြောင်းအရာ ရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Set your game and goal." : "ဂိမ်းနဲ့ ရည်ရွယ်ချက် သတ်မှတ်ပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Use AI assistance" : "AI အကူအညီယူပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Get ideas, captions, and editing advice." : "Idea၊ Caption နဲ့ Editing အကြံရယူပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 02</span><Zap className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Use AI assistance" : "AI အကူအညီယူပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Create ideas, scripts, captions, and hashtags in one workflow." : "Idea၊ Script၊ Caption နဲ့ Hashtag ကို တစ်နေရာတည်း ဖန်တီးပါ။"}</p></li>
             <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">PHASE 03</span><ShieldCheck className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review and publish" : "စစ်ဆေးပြီး ထုတ်ဝေပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Review and save your results." : "ရလဒ်ကို ပြန်စစ်ပြီး သိမ်းဆည်းပါ။"}</p></li>
           </ol>
         </div>
