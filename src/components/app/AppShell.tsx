@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Menu, X, Gamepad2, UserCircle } from "lucide-react";
+import { Menu, X, Gamepad2, UserCircle, Radio, ChevronRight } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { nav } from "./nav";
 
@@ -9,37 +9,51 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const side = (
-    <nav className="flex flex-col gap-1 p-3">
+    <nav className="flex flex-col gap-1.5 px-3 pb-5">
+      <p className="px-3 pb-2 pt-3 font-display text-[10px] font-bold uppercase tracking-[.22em] text-muted-foreground">Command Center</p>
       {nav.map((n) => {
         const active = path === n.to;
         return (
           <Link key={n.to} to={n.to} onClick={() => setOpen(false)}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${active ? "bg-sidebar-accent text-primary font-semibold" : "text-sidebar-foreground hover:bg-sidebar-accent/60"}`}>
-            <n.icon className="h-4 w-4 shrink-0" />
-            <span>{n.label}</span>
+            className={`app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] transition-all duration-200 ${active ? "app-nav-link-active text-primary font-bold" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground"}`}>
+            <n.icon className={`h-[17px] w-[17px] shrink-0 ${active ? "text-primary" : "text-muted-foreground"}`} />
+            <span className="flex-1">{n.label}</span>
+            {active && <ChevronRight className="h-3.5 w-3.5 text-primary" />}
           </Link>
         );
       })}
-      <Link to={user ? "/account" : "/auth"} onClick={() => setOpen(false)} className="mt-3 flex items-center gap-3 rounded-lg border border-sidebar-border px-3 py-2 text-sm text-accent hover:bg-sidebar-accent/60">
-        <UserCircle className="h-4 w-4" />{user ? "ကျွန်ုပ်၏ အကောင့်" : "အကောင့်ဝင်ရန်"}
+      <div className="mx-3 my-3 h-px bg-sidebar-border" />
+      <Link to={user ? "/account" : "/auth"} onClick={() => setOpen(false)} className="app-nav-link flex items-center gap-3 rounded-xl border border-sidebar-border/80 bg-white/[.025] px-3 py-3 text-sm text-accent hover:bg-sidebar-accent/60">
+        <UserCircle className="h-[17px] w-[17px]" />{user ? "ကျွန်ုပ်၏ အကောင့်" : "အကောင့်ဝင်ရန်"}
       </Link>
+      <div className="mx-1 mt-5 rounded-xl border border-primary/15 bg-primary/[.045] p-3">
+        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Radio className="h-3 w-3" /> Creator Station</div>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">Gaming content ဖန်တီးမှုကို တစ်နေရာတည်းမှာ စီမံပါ။</p>
+      </div>
     </nav>
   );
   const brand = (
-    <div className="flex items-center gap-2 px-4 py-4">
-      <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Gamepad2 className="h-5 w-5" /></div>
-      <div className="font-display text-sm font-bold leading-tight tracking-wide">MY GAMING<br /><span className="text-primary">AI AGENT</span></div>
-    </div>
+    <Link to="/" onClick={() => setOpen(false)} className="flex items-center gap-3 px-5 py-5">
+      <div className="app-brand-mark grid h-11 w-11 place-items-center rounded-xl"><Gamepad2 className="h-6 w-6" /></div>
+      <div className="min-w-0">
+        <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-foreground">MY GAMING</div>
+        <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-primary">AI AGENT</div>
+        <div className="mt-1 text-[9px] font-bold uppercase tracking-[.2em] text-muted-foreground">Esports Creator Hub</div>
+      </div>
+    </Link>
   );
   return (
-    <div className="flex min-h-screen w-full">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-sidebar-border bg-sidebar lg:block">
-        {brand}{side}
+    <div className="app-shell flex min-h-screen w-full">
+      <aside className="app-sidebar sticky top-0 hidden h-screen w-[286px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
+        {brand}
+        <div className="mx-5 h-px bg-gradient-to-r from-primary/30 via-sidebar-border to-transparent" />
+        {side}
+        <div className="px-6 pb-5 pt-2 text-[10px] font-medium tracking-wide text-muted-foreground/60">BURMA GAMEPLAY CREATOR · BETA</div>
       </aside>
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-background/80" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 overflow-y-auto border-r border-sidebar-border bg-sidebar">
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <aside className="app-sidebar absolute inset-y-0 left-0 w-[min(86vw,320px)] overflow-y-auto border-r border-sidebar-border">
             <div className="flex items-center justify-between pr-3">{brand}
               <button aria-label="ပိတ်ရန်" className="btn btn-ghost p-2" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
             </div>
@@ -48,11 +62,21 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
-          <button aria-label="Menu ဖွင့်ရန်" className="btn btn-ghost p-2" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
-          <span className="font-display font-bold">MY GAMING <span className="text-primary">AI AGENT</span></span>
+        <header className="app-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
+          <div className="flex items-center gap-3">
+            <button aria-label="Menu ဖွင့်ရန်" className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+            <div className="hidden lg:block">
+              <p className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">Esports Creator Platform</p>
+              <p className="text-sm font-semibold text-foreground">{nav.find((item) => item.to === path)?.label ?? "Creator Workspace"}</p>
+            </div>
+            <span className="font-display text-sm font-extrabold tracking-wide lg:hidden">MY GAMING <span className="text-primary">AI AGENT</span></span>
+          </div>
+          <div className="flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[.06] px-3 py-1.5">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_10px_#baff6a]" />
+            <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">Creator Mode</span>
+          </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-8">{children}</main>
+        <main className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );
