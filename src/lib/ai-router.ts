@@ -29,8 +29,16 @@ function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
 function providerModels(provider: AiProvider, kind: AiRouteKind, env: AiRouterEnv): string[] {
-  if (provider === "cloudflare") return [...CLOUDFLARE_FREE_MODELS].sort(() => Math.random() - 0.5);
+  if (provider === "cloudflare") return shuffle([...CLOUDFLARE_FREE_MODELS]);
   if (provider === "gemini") {
     const configured = kind === "fast" ? env.GEMINI_MODEL_FAST || env.AI_MODEL_FAST :
       kind === "reasoning" ? env.GEMINI_MODEL_REASONING || env.AI_MODEL_REASONING :
@@ -68,7 +76,7 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
       const swapIndex = Math.floor(Math.random() * (index + 1));
       [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
     }
-  } else order = [preferred, ...fallbackOrder, ...PROVIDERS].filter((provider, index, all) => all.indexOf(provider) === index);
+  } else order = [preferred, ...fallbackOrder].filter((provider, index, all) => all.indexOf(provider) === index);
   const candidates = order.flatMap((provider) => {
     if (!providerKey(provider, env)?.trim()) return [];
     return providerModels(provider, kind, env).map((model) => ({ provider, model }));
