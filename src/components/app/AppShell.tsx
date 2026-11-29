@@ -11,7 +11,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
     window.addEventListener("bgc-language-change", syncLanguage);
-    return () => window.removeEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
   }, []);
   const labels: Record<string, string> = language === "en" ? {
     "/": "Dashboard", "/ideas": "Content Ideas", "/encyclopedia": "Hero Encyclopedia", "/captions": "Captions & Hashtags", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings", "/about": "About",
