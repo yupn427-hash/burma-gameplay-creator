@@ -97,7 +97,7 @@ async function recordRun(env: PromptEnv, task: string, status: string, details: 
 }
 
 /**
- * Weekly, bounded prompt optimization. Candidate instructions are isolated as
+ * Daily, bounded prompt optimization. Candidate instructions are isolated as
  * task-specific overlays; the immutable core system policy and JSON schemas remain
  * authoritative. A separate judge call must clear a conservative score gate.
  */
