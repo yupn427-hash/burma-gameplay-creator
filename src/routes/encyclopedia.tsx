@@ -70,9 +70,28 @@ function Page() {
             </div>
           </div>
 
-          <section className="panel">
-            <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><Sparkles className="h-4 w-4 text-primary" /> Lore / Background</h3>
-            <p className="text-sm leading-7">{entry.lore}</p>
+          <section className="panel space-y-4">
+            <div>
+              <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><Sparkles className="h-4 w-4 text-primary" /> Lore / Background</h3>
+              <p className="text-sm leading-7">{entry.lore}</p>
+              <p className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs leading-6 text-muted-foreground">{entry.loreDetails.spoilerNote}</p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Origin & Homeland" : "မူလဇာစ်မြစ်နှင့် မွေးရပ်ဒေသ"}</h4><p className="text-sm leading-7">{entry.loreDetails.origin}</p></article>
+              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Early Life & Background" : "ငယ်ဘဝနှင့် နောက်ခံအကြောင်း"}</h4><p className="text-sm leading-7">{entry.loreDetails.earlyLife}</p></article>
+              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Motivations & Goals" : "ရည်ရွယ်ချက်နှင့် ပန်းတိုင်များ"}</h4><p className="text-sm leading-7">{entry.loreDetails.motivations}</p></article>
+              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Personality & Character" : "စိတ်နေစိတ်ထားနှင့် ကိုယ်ရည်ကိုယ်သွေး"}</h4><p className="text-sm leading-7">{entry.loreDetails.personality}</p></article>
+              <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Story Development & Character Arc" : "ဇာတ်လမ်းတိုးတက်မှုနှင့် ပြောင်းလဲလာပုံ"}</h4><p className="text-sm leading-7">{entry.loreDetails.storyArc}</p></article>
+              <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Current Story Status" : "ဇာတ်လမ်းအရ လက်ရှိအခြေအနေ"}</h4><p className="text-sm leading-7">{entry.loreDetails.currentStatus}</p></article>
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <h4 className="mb-3 text-sm font-bold text-primary">{language === "en" ? "Important Story Events (in order)" : "အရေးကြီးသော ဇာတ်လမ်းဖြစ်ရပ်များ (အစဉ်လိုက်)"}</h4>
+              {entry.loreDetails.keyEvents.length ? <ol className="space-y-3">{entry.loreDetails.keyEvents.map((event, i) => <li key={i} className="flex gap-3 text-sm leading-7"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i + 1}</span><span>{event}</span></li>)}</ol> : <p className="text-sm text-muted-foreground">{language === "en" ? "No confirmed story events available." : "အတည်ပြုနိုင်သော ဇာတ်လမ်းဖြစ်ရပ် မရှိသေးပါ။"}</p>}
+            </div>
+            <div className="rounded-lg border border-border p-3">
+              <h4 className="mb-3 text-sm font-bold text-primary">{language === "en" ? "Important Relationships" : "အရေးကြီးသော ဆက်ဆံရေးများ"}</h4>
+              {entry.loreDetails.relationships.length ? <ul className="space-y-2 text-sm leading-7">{entry.loreDetails.relationships.map((person, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{person}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No confirmed relationships available." : "အတည်ပြုနိုင်သော ဆက်ဆံရေးအချက်အလက် မရှိသေးပါ။"}</p>}
+            </div>
           </section>
 
           <section className="panel">
