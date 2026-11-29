@@ -1,5 +1,6 @@
 import { generateResponse, GatewayError } from "@lovable.dev/ai-gateway";
 import { getRequest } from "@tanstack/react-start/server";
+import { createClient } from "@supabase/supabase-js";
 
 type AiRuntimeEnv = {
   AI_PROVIDER?: string;
@@ -8,6 +9,8 @@ type AiRuntimeEnv = {
   AI_MODEL?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
 };
 
 type RuntimeRequest = Request & {
@@ -36,6 +39,65 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
+    SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY: runtimeEnv?.SUPABASE_PUBLISHABLE_KEY ?? localEnv.SUPABASE_PUBLISHABLE_KEY,
+  };
+}
+
+type AiUsage = { used: number; remaining: number; dailyLimit: number; resetAt: string };
+type AiUsageDecision = AiUsage & { allowed: boolean };
+
+async function getAuthenticatedUsageClient(accessToken: string) {
+  if (!accessToken || accessToken.split(".").length !== 3) {
+    throw new Error("AI အသုံးပြုရန် အကောင့်ဝင်ပါ။");
+  }
+  const env = getAiRuntimeEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error("AI အသုံးပြုမှုကို စစ်ဆေးရန် Supabase Server Configuration မပြည့်စုံပါ။");
+  }
+  const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const { data, error } = await supabase.auth.getClaims(accessToken);
+  if (error || !data?.claims?.sub) {
+    throw new Error("Session သက်တမ်းကုန်နေပါသည်။ ပြန်လည် Login ဝင်ပါ။");
+  }
+  return supabase;
+}
+
+export async function getAiUsage(accessToken: string): Promise<AiUsage> {
+  const supabase = await getAuthenticatedUsageClient(accessToken);
+  const { data, error } = await supabase.rpc("get_ai_usage");
+  if (error) {
+    console.error("AI usage lookup failed", { code: error.code });
+    throw new Error("AI အသုံးပြုမှုစာရင်းကို ရယူ၍ မရပါ။ ခဏအကြာ ပြန်ကြိုးစားပါ။");
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error("AI အသုံးပြုမှုစာရင်း မရရှိပါ။");
+  return {
+    used: Number(row.used),
+    remaining: Number(row.remaining),
+    dailyLimit: Number(row.daily_limit),
+    resetAt: String(row.reset_at),
+  };
+}
+
+async function consumeAiUsage(accessToken: string): Promise<AiUsageDecision> {
+  const supabase = await getAuthenticatedUsageClient(accessToken);
+  const { data, error } = await supabase.rpc("consume_ai_usage");
+  if (error) {
+    console.error("AI usage reservation failed", { code: error.code });
+    throw new Error("AI အသုံးပြုခွင့်ကို စစ်ဆေး၍ မရပါ။ ခဏအကြာ ပြန်ကြိုးစားပါ။");
+  }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error("AI အသုံးပြုခွင့်ကို အတည်မပြုနိုင်ပါ။");
+  return {
+    allowed: Boolean(row.allowed),
+    used: Number(row.used),
+    remaining: Number(row.remaining),
+    dailyLimit: Number(row.daily_limit),
+    resetAt: String(row.reset_at),
   };
 }
 
@@ -320,7 +382,7 @@ async function requestJson(
   return output;
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; accessToken: string }): Promise<T> {
   try {
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
