@@ -1,6 +1,7 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { resolveAiModelRoute } from "./ai-router";
 import { validateJsonSchema } from "./ai-evaluation";
+import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -501,19 +502,44 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
       await patchActive({ failure_count: 0 });
       return;
     }
-    const failures = (row.failure_count ?? 0) + 1;
-    if (failures < 2) {
-      await patchActive({ failure_count: failures });
+    const action = resolvePromptFailureAction(row.failure_count ?? 0, row.previous_version_id);
+    if (action.type === "increment") {
+      await patchActive({ failure_count: action.failureCount });
       return;
     }
-    if (row.previous_version_id) {
-      await patchActive({ version_id: row.previous_version_id, previous_version_id: null, failure_count: 0, updated_at: new Date().toISOString() });
-      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, { method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }) });
-      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${row.previous_version_id}`, { method: "PATCH", headers, body: JSON.stringify({ status: "active" }) });
+    if (action.type === "rollback") {
+      const rollbackResponse = await patchActive({
+        version_id: action.previousVersionId,
+        previous_version_id: null,
+        failure_count: action.failureCount,
+        updated_at: new Date().toISOString(),
+      });
+      if (!rollbackResponse.ok) {
+        throw new Error(`Prompt rollback pointer update failed: HTTP ${rollbackResponse.status}`);
+      }
+      const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
+        method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
+      });
+      const restoredResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${action.previousVersionId}`, {
+        method: "PATCH", headers, body: JSON.stringify({ status: "active" }),
+      });
+      if (!rejectedResponse.ok || !restoredResponse.ok) {
+        console.warn("AI prompt rollback completed with version-status reconciliation pending", {
+          task, rejectedStatus: rejectedResponse.status, restoredStatus: restoredResponse.status,
+        });
+      }
       console.warn("AI prompt automatically rolled back after repeated failures", { task });
     } else {
-      await fetch(activeUrl, { method: "DELETE", headers });
-      await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, { method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }) });
+      const disableResponse = await fetch(activeUrl, { method: "DELETE", headers });
+      if (!disableResponse.ok) {
+        throw new Error(`Prompt overlay disable failed: HTTP ${disableResponse.status}`);
+      }
+      const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
+        method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
+      });
+      if (!rejectedResponse.ok) {
+        console.warn("Disabled prompt version status update failed", { task, status: rejectedResponse.status });
+      }
       console.warn("AI prompt overlay disabled after repeated failures", { task });
     }
   } catch (error) {
