@@ -20,7 +20,6 @@ function Home() {
     <div className="space-y-8">
       <section className="esports-hero p-6 sm:p-9 lg:p-11">
         <div className="relative z-10 max-w-2xl">
-          <div className="esports-kicker">BURMA GAMEPLAY CREATOR · SEASON 01</div>
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
