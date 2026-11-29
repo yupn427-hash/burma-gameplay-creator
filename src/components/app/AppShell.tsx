@@ -5,8 +5,6 @@ import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
-const mobileNavPaths = ["/", "/ideas", "/editing", "/tiktok-analyzer", "/tiktok-discovery", "/planner"];
-
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<"my" | "en">("my");
@@ -148,24 +146,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
           </div>
         </header>
-        <main id="main-content" tabIndex={-1} className="app-main mx-auto w-full flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8">
+        <main id="main-content" tabIndex={-1} className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">
           {children}
         </main>
       </div>
-      <nav aria-label={language === "en" ? "Main navigation" : "အဓိက မီနူး"} className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-sidebar-border bg-[#0b101b]/95 px-1 pt-2 backdrop-blur-xl lg:hidden">
-        {nav.filter((item) => mobileNavPaths.includes(item.to)).map((item) => {
-          const active = path === item.to;
-          const shortLabels: Record<string, string> = language === "en"
-            ? { "/": "Home", "/ideas": "Ideas", "/editing": "Edit", "/tiktok-analyzer": "TikTok", "/planner": "Planner" }
-            : { "/": "ပင်မ", "/ideas": "အိုင်ဒီယာ", "/editing": "တည်းဖြတ်", "/tiktok-analyzer": "TikTok", "/planner": "အစီအစဉ်" };
-          return (
-            <Link key={item.to} to={item.to} aria-current={active ? "page" : undefined} className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[10px] ${active ? "text-primary" : "text-muted-foreground"}`}>
-              <item.icon className="h-5 w-5" />
-              <span className="max-w-full truncate">{shortLabels[item.to]}</span>
-            </Link>
-          );
-        })}
-      </nav>
+</nav>
     </div>
   );
 }
