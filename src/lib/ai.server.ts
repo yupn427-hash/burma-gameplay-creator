@@ -177,7 +177,7 @@ async function requestJson(
     inputChars: input.length,
   });
 
-  if (config.provider === "gemini") {
+  {
     if (!config.apiKey) {
       throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
     }
@@ -298,15 +298,15 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
 
     if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။");
-    if (status === 402) throw new Error("AI credit မလုံလောက်ပါ။ ရွေးချယ်ထားသော AI Provider ၏ usage/credits ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
-    if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Server Secrets ထဲရှိ API Key ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+    if (status === 402) throw new Error("Gemini API quota မလုံလောက်ပါ။ Google AI Studio သို့မဟုတ် Cloud project ၏ quota ကို စစ်ဆေးပါ။");
+    if (status === 401 || status === 403) throw new Error("Gemini API ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secret ထဲရှိ GEMINI_API_KEY ကို စစ်ဆေးပါ။");
     if (status === 404) throw new Error("Gemini model ကို မတွေ့ပါ။ Cloudflare ရှိ AI_MODEL ကို စစ်ဆေးပါ။");
-    if (status === 400) throw new Error("AI Provider က request ကို လက်မခံပါ။ Model ၏ JSON response support ကို စစ်ဆေးပါ။");
+    if (status === 400) throw new Error("Gemini က request ကို လက်မခံပါ။ Model ၏ JSON response support ကို စစ်ဆေးပါ။");
     if (status === 524) {
       throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
     if (status === 500 || status === 502 || status === 503 || status === 504) {
-      throw new Error("AI ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
+      throw new Error("Gemini ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
     if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
 
