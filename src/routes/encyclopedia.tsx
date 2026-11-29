@@ -52,17 +52,40 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   if (!game) return [];
 
   if (normalized.includes("mobile legends") || normalized === "mlbb") {
-    return [
-      { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${encodeURIComponent(hero.replace(/\s+/g, ""))}`, note: "Direct official Moonton story page for this hero. If the name is not recognized, use the official lore directory below." },
-      ...game.links,
-    ];
+    const verifiedHeroSlugs: Record<string, string> = {
+      alpha: "Alpha",
+      aurora: "Aurora",
+      claude: "Claude",
+      floryn: "Floryn",
+      joy: "Joy",
+      layla: "Layla",
+      leomord: "Leomord",
+      miya: "Miya",
+      nana: "Nana",
+    };
+    const slug = verifiedHeroSlugs[heroKey];
+    return slug
+      ? [
+          { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${slug}`, note: "Official Moonton hero story page. If it does not load in your browser, use the official lore directory." },
+          ...game.links,
+        ]
+      : game.links;
   }
 
   if (normalized.includes("dota")) {
-    return [
-      { title: `Valve — ${hero} Official Hero Lore`, url: `https://www.dota2.com/workshop/requirements/${encodeURIComponent(hero)}?l=english`, note: "Direct Valve workshop hero page; Valve notes that this collection covers only heroes enabled for the Source 2 workshop. If unavailable, use the full hero directory." },
-      ...game.links,
-    ];
+    const verifiedHeroSlugs: Record<string, string> = {
+      "crystal maiden": "crystal_maiden",
+      puck: "puck",
+      lina: "lina",
+      juggernaut: "juggernaut",
+    };
+    const slug = verifiedHeroSlugs[heroKey];
+    return slug
+      ? [
+          { title: `Valve — ${hero} Official Hero Lore`, url: `https://www.dota2.com/workshop/requirements/${slug}?l=english`, note: "Verified Valve hero lore page. Valve's workshop lore pages cover only heroes enabled for the Source 2 workshop; use the official hero directory if this page is unavailable." },
+          game.links[0],
+        ]
+      : [game.links[0]];
   }
 
   return game.links;
