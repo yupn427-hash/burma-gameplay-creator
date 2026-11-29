@@ -30,6 +30,24 @@ function env(): UsageEnv {
   };
 }
 type Event = { user_id: string | null; user_email: string | null; model: string; task: string; status: string; prompt_tokens: number; output_tokens: number; total_tokens: number; thinking_tokens: number; duration_ms: number; created_at: string };
+type UsageTotals = { requests: number; promptTokens: number; outputTokens: number; totalTokens: number; thinkingTokens: number };
+type UsageSummary = {
+  email: string;
+  isAdmin: boolean;
+  limits: { dailyRequests: number; monthlyRequests: number };
+  user: { daily: UsageTotals; monthly: UsageTotals; dailyEstimatedCostUsd: number | null; monthlyEstimatedCostUsd: number | null };
+  pricingConfigured: boolean;
+  period: { monthStart: string; dayStart: string };
+  global?: {
+    daily: UsageTotals;
+    monthly: UsageTotals;
+    dailyEstimatedCostUsd: number | null;
+    monthlyEstimatedCostUsd: number | null;
+    unattributedRequests: number;
+    byModel: Array<{ model: string; requests: number }>;
+    recent: Array<{ email: string | null; model: string; task: string; totalTokens: number; createdAt: string }>;
+  };
+};
 const numberSetting = (value?: string) => value && /^\d+$/.test(value) ? Number(value) : null;
 const rateSetting = (value?: string) => value && /^\d+(\.\d+)?$/.test(value) ? Number(value) : null;
 
@@ -82,7 +100,7 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
       : s.promptTokens * inputRate / 1_000_000 + (s.outputTokens + s.thinkingTokens) * outputRate / 1_000_000;
     const userDaily = sum(day);
     const userMonthly = sum(mine);
-    const result: Record<string, unknown> = {
+    const result: UsageSummary = {
       email: user.email, isAdmin,
       limits: { dailyRequests: numberSetting(config.AI_DAILY_REQUEST_LIMIT) ?? 30, monthlyRequests: numberSetting(config.AI_MONTHLY_REQUEST_LIMIT) ?? 500 },
       user: { daily: userDaily, monthly: userMonthly, dailyEstimatedCostUsd: cost(userDaily), monthlyEstimatedCostUsd: cost(userMonthly) },
