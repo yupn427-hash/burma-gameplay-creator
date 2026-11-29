@@ -118,9 +118,10 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
 
   for (const task of tasks) {
     try {
+      const reviewCooldown = new Date(now - 86400000).toISOString();
       const latestRuns = await db<Array<{ created_at: string }>>(
         env,
-        `ai_prompt_improvement_runs?select=created_at&task=eq.${encodeURIComponent(task)}&status=in.(activated,rejected,failed)&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1`,
+        `ai_prompt_improvement_runs?select=created_at&task=eq.${encodeURIComponent(task)}&status=in.(activated,rejected,failed)&created_at=gte.${encodeURIComponent(reviewCooldown)}&order=created_at.desc&limit=1`,
       );
       if (latestRuns.length) {
         await recordRun(env, task, "skipped", { reason: "This task was already reviewed during the current improvement window." });
