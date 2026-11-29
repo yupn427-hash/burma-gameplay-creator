@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { growthAdvice, saveGeneratedResult } from "@/lib/services";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -14,7 +15,7 @@ const goals = ["Followers တိုးရန်", "Views တိုးရန်",
 
 function Page() {
   const [goal, setGoal] = useState("");
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [saving, setSaving] = useState(false);
   const t = useTask(growthAdvice);
 
