@@ -1,10 +1,6 @@
-import { generateResponse, GatewayError } from "@lovable.dev/ai-gateway";
 import { getRequest } from "@tanstack/react-start/server";
 
 type AiRuntimeEnv = {
-  AI_PROVIDER?: string;
-  AI_API_KEY?: string;
-  AI_BASE_URL?: string;
   AI_MODEL?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
@@ -30,9 +26,6 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
 
   const localEnv = typeof process !== "undefined" ? process.env : {};
   return {
-    AI_PROVIDER: runtimeEnv?.AI_PROVIDER ?? localEnv.AI_PROVIDER,
-    AI_API_KEY: runtimeEnv?.AI_API_KEY ?? localEnv.AI_API_KEY,
-    AI_BASE_URL: runtimeEnv?.AI_BASE_URL ?? localEnv.AI_BASE_URL,
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
@@ -161,14 +154,9 @@ async function withAiTimeout<T>(operation: Promise<T>): Promise<T> {
 
 function getProviderConfig() {
   const env = getAiRuntimeEnv();
-  const provider = (env.AI_PROVIDER || "gemini").trim().toLowerCase();
-  if (provider !== "lovable" && provider !== "openai-compatible" && provider !== "gemini") {
-    throw new Error('AI_PROVIDER မမှန်ပါ။ "lovable", "openai-compatible", သို့မဟုတ် "gemini" ကို သတ်မှတ်ပါ။');
-  }
   return {
-    provider,
-    apiKey: provider === "gemini" ? env.GEMINI_API_KEY : env.AI_API_KEY,
-    baseUrl: env.AI_BASE_URL,
+    provider: "gemini" as const,
+    apiKey: env.GEMINI_API_KEY,
     model: env.AI_MODEL,
   };
 }
@@ -179,34 +167,15 @@ async function requestJson(
   schema: Record<string, unknown>,
 ): Promise<string> {
   const config = getProviderConfig();
-  const modelForLog = config.model || (config.provider === "gemini" ? "gemini-3.5-flash-lite" : "provider-default");
+  const modelForLog = config.model || "gemini-3.5-flash-lite";
   const requestStartedAt = Date.now();
   // Log only non-sensitive request metadata; never log prompts, keys, or headers.
   console.info("AI provider request started", {
-    provider: config.provider,
+    provider: "gemini",
     model: modelForLog,
     task: name,
     inputChars: input.length,
   });
-
-  if (config.provider === "lovable") {
-    const res = await generateResponse({
-      model: config.model || "openai/gpt-6-astra",
-      instructions: SYSTEM,
-      input,
-      reasoning: { effort: "low" },
-      text: { format: { type: "json_schema", name, schema, strict: true } },
-    });
-    let output = "";
-    for (const item of res.output ?? []) {
-      if (item.type === "message") {
-        for (const part of item.content) {
-          if (part.type === "output_text") output += part.text;
-        }
-      }
-    }
-    return output;
-  }
 
   if (config.provider === "gemini") {
     if (!config.apiKey) {
@@ -276,47 +245,6 @@ async function requestJson(
     return output;
   }
 
-  if (!config.apiKey || !config.baseUrl || !config.model) {
-    throw new Error("External AI Provider အတွက် AI_API_KEY, AI_BASE_URL နှင့် AI_MODEL Secrets သုံးခုလုံး သတ်မှတ်ရန် လိုအပ်ပါသည်။");
-  }
-
-  const baseUrl = config.baseUrl.trim().replace(/\/+$/, "");
-  const endpoint = baseUrl.endsWith("/chat/completions")
-    ? baseUrl
-    : `${baseUrl}/chat/completions`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${config.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: config.model,
-      messages: [
-        {
-          role: "system",
-          content: `${SYSTEM}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
-        },
-        { role: "user", content: input },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.7,
-    }),
-  });
-
-  if (!response.ok) {
-    const error = new Error(`External AI Provider request failed (HTTP ${response.status}).`) as ProviderError;
-    error.httpStatus = response.status;
-    throw error;
-  }
-
-  const payload = await response.json() as {
-    choices?: Array<{ message?: { content?: string | null } }>;
-  };
-  const output = payload.choices?.[0]?.message?.content;
-  if (typeof output !== "string" || !output.trim()) {
-    throw new Error("External AI Provider မှ JSON အဖြေမရရှိပါ။ Model နှင့် API endpoint ကို စစ်ဆေးပါ။");
-  }
   return output;
 }
 
@@ -367,14 +295,12 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
   } catch (e) {
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
-    const status = e instanceof GatewayError
-      ? e.httpStatus
-      : (err?.httpStatus ?? err?.status ?? err?.statusCode);
+    const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
 
     if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။");
     if (status === 402) throw new Error("AI credit မလုံလောက်ပါ။ ရွေးချယ်ထားသော AI Provider ၏ usage/credits ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
     if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Server Secrets ထဲရှိ API Key ကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
-    if (status === 404) throw new Error("AI model သို့မဟုတ် API endpoint ကို မတွေ့ပါ။ AI_MODEL နှင့် AI_BASE_URL ကို စစ်ဆေးပါ။");
+    if (status === 404) throw new Error("Gemini model ကို မတွေ့ပါ။ Cloudflare ရှိ AI_MODEL ကို စစ်ဆေးပါ။");
     if (status === 400) throw new Error("AI Provider က request ကို လက်မခံပါ။ Model ၏ JSON response support ကို စစ်ဆေးပါ။");
     if (status === 524) {
       throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
