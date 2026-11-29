@@ -1,18 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
+import { env as cloudflareEnv } from "cloudflare:workers";
 import { z } from "zod";
 
 type Env = { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_PUBLISHABLE_KEY?: string; AI_USAGE_ADMIN_EMAILS?: string };
-type Req = Request & { runtime?: { cloudflare?: { env?: Env } } };
 function config(): Env {
-  let runtime: Env | undefined;
-  try { runtime = (getRequest() as Req).runtime?.cloudflare?.env; } catch {}
   const p = typeof process !== "undefined" ? process.env : {};
   return {
-    SUPABASE_URL: runtime?.SUPABASE_URL ?? p.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: runtime?.SUPABASE_SERVICE_ROLE_KEY ?? p.SUPABASE_SERVICE_ROLE_KEY,
-    SUPABASE_PUBLISHABLE_KEY: runtime?.SUPABASE_PUBLISHABLE_KEY ?? p.SUPABASE_PUBLISHABLE_KEY,
-    AI_USAGE_ADMIN_EMAILS: runtime?.AI_USAGE_ADMIN_EMAILS ?? p.AI_USAGE_ADMIN_EMAILS,
+    SUPABASE_URL: cloudflareEnv.SUPABASE_URL ?? p.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: cloudflareEnv.SUPABASE_SERVICE_ROLE_KEY ?? p.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: cloudflareEnv.SUPABASE_PUBLISHABLE_KEY ?? p.SUPABASE_PUBLISHABLE_KEY,
+    AI_USAGE_ADMIN_EMAILS: cloudflareEnv.AI_USAGE_ADMIN_EMAILS ?? p.AI_USAGE_ADMIN_EMAILS,
   };
 }
 async function context(accessToken: string) {
