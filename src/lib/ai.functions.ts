@@ -207,7 +207,7 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
               editing: { type: "string" },
               script: { type: "string" },
               caption: { type: "string" },
-              hashtags: { type: "array", minItems: 16, maxItems: 16, items: { type: "string" } },
+              hashtags: { type: "array", minItems: 8, maxItems: 8, items: { type: "string" } },
               cta: { type: "string" },
               tiktokVersion: { type: "string" },
               facebookVersion: { type: "string" },
