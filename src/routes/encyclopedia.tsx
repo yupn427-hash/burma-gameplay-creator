@@ -51,10 +51,29 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   }
 
   if (normalized.includes("honor of king") || normalized === "hok") {
+    // IDs below are checked against individual official HOK Camp hero pages.
+    // Keep unknown heroes on the official hub rather than guessing an ID.
+    const hokHeroIds: Record<string, string> = {
+      "dharma": "134",
+      "alessio": "545",
+      "cirrus": "506",
+      "wuyan": "117",
+      "wang zhaojun": "152",
+      "luban no 7": "112",
+      "luban no.7": "112",
+      "gan mo": "182",
+      "gan and mo": "182",
+      "liu shan": "114",
+    };
+    const heroId = hokHeroIds[heroKey];
     return [{
-      title: "HOK Camp — Hero Lore, Skills & Gameplay",
-      url: "https://camp.honorofkings.com/h5/hero-detail/index.html",
-      note: "Official HOK Camp hero hub. Switch between heroes to view hero profiles, story/background information, skills, and gameplay-related details."
+      title: heroId ? `HOK Camp — ${hero} Hero Profile` : "HOK Camp — Hero Directory",
+      url: heroId
+        ? `https://camp.honorofkings.com/h5/hero-detail/index.html?heroId=${heroId}`
+        : "https://camp.honorofkings.com/h5/hero-detail/index.html",
+      note: heroId
+        ? "Direct official HOK Camp page for this hero."
+        : "This hero is not in the verified ID list yet. Open the official HOK Camp hub and switch to the hero manually; no ID is guessed.",
     }];
   }
 
