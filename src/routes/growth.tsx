@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { growthAdvice, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -13,9 +13,9 @@ export const Route = createFileRoute("/growth")({
 
 const goals = ["Followers တိုးရန်", "Views တိုးရန်", "Engagement တိုးရန်", "LIVE ကြည့်သူ တိုးရန်"];
 
-function Page() {
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);\n
   const [goal, setGoal] = useState("");
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [saving, setSaving] = useState(false);
   const t = useTask(growthAdvice);
 
