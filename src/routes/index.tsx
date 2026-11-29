@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
-import { Lightbulb, Wand2, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
+import { Lightbulb, Wand2, UserSearch, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/")({
