@@ -25,12 +25,6 @@ const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: str
       { title: "Moonton — Official MLBB Lore", url: "https://play.mobilelegends.com/lore/home", note: "Official hero stories and lore collections." },
     ],
   },
-  {
-    match: ["honor of kings", "honor of king", "hok"],
-    links: [
-      { title: "Honor of Kings — Official Global Website", url: "https://www.honorofkings.com/global-en/", note: "Official game portal; open the Heroes section to find character profiles and stories where available." },
-    ],
-  },
 ];
 
 function getOfficialLoreLinks(gameName: string, heroName: string) {
