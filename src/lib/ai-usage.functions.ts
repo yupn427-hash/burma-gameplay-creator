@@ -9,6 +9,7 @@ type UsageEnv = {
   AI_USAGE_ADMIN_EMAILS?: string;
   AI_DAILY_REQUEST_LIMIT?: string;
   AI_MONTHLY_REQUEST_LIMIT?: string;
+  AI_MODEL?: string;
   GEMINI_INPUT_USD_PER_MILLION?: string;
   GEMINI_OUTPUT_USD_PER_MILLION?: string;
 };
@@ -23,6 +24,7 @@ function env(): UsageEnv {
     AI_USAGE_ADMIN_EMAILS: bindings.AI_USAGE_ADMIN_EMAILS ?? local.AI_USAGE_ADMIN_EMAILS,
     AI_DAILY_REQUEST_LIMIT: bindings.AI_DAILY_REQUEST_LIMIT ?? local.AI_DAILY_REQUEST_LIMIT,
     AI_MONTHLY_REQUEST_LIMIT: bindings.AI_MONTHLY_REQUEST_LIMIT ?? local.AI_MONTHLY_REQUEST_LIMIT,
+    AI_MODEL: bindings.AI_MODEL ?? local.AI_MODEL,
     GEMINI_INPUT_USD_PER_MILLION: bindings.GEMINI_INPUT_USD_PER_MILLION ?? local.GEMINI_INPUT_USD_PER_MILLION,
     GEMINI_OUTPUT_USD_PER_MILLION: bindings.GEMINI_OUTPUT_USD_PER_MILLION ?? local.GEMINI_OUTPUT_USD_PER_MILLION,
   };
@@ -70,10 +72,14 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
       outputTokens: a.outputTokens + e.output_tokens, totalTokens: a.totalTokens + e.total_tokens,
       thinkingTokens: a.thinkingTokens + e.thinking_tokens,
     }), { requests: 0, promptTokens: 0, outputTokens: 0, totalTokens: 0, thinkingTokens: 0 });
-    const inputRate = rateSetting(config.GEMINI_INPUT_USD_PER_MILLION);
-    const outputRate = rateSetting(config.GEMINI_OUTPUT_USD_PER_MILLION);
+    // Official Gemini Developer API Standard pricing for gemini-3.5-flash-lite.
+    // Explicit Cloudflare environment rates always take precedence.
+    const activeModel = config.AI_MODEL || "gemini-3.5-flash-lite";
+    const knownDefaultModel = activeModel === "gemini-3.5-flash-lite";
+    const inputRate = rateSetting(config.GEMINI_INPUT_USD_PER_MILLION) ?? (knownDefaultModel ? 0.30 : null);
+    const outputRate = rateSetting(config.GEMINI_OUTPUT_USD_PER_MILLION) ?? (knownDefaultModel ? 2.50 : null);
     const cost = (s: ReturnType<typeof sum>) => inputRate === null || outputRate === null ? null
-      : s.promptTokens * inputRate / 1_000_000 + s.outputTokens * outputRate / 1_000_000;
+      : s.promptTokens * inputRate / 1_000_000 + (s.outputTokens + s.thinkingTokens) * outputRate / 1_000_000;
     const userDaily = sum(day);
     const userMonthly = sum(mine);
     const result: Record<string, unknown> = {
