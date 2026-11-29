@@ -7,8 +7,8 @@ import { getCreatorPreferences } from "@/lib/creator-preferences";
 export const Route = createFileRoute("/tiktok-discovery")({
   head: () => ({
     meta: [
-      { title: "MOBA Demo Video Lab" },
-      { name: "description", content: "Discover and classify current MOBA gameplay videos." },
+      { title: "MOBA Video Discovery" },
+      { name: "description", content: "Discover, rank, and organize public MOBA gameplay videos." },
     ],
   }),
   component: Page,
@@ -31,6 +31,8 @@ type DiscoveryVideo = {
   publishedAt: string;
   views: number;
   likes: number;
+  comments: number;
+  viralScore: number;
   duration: string;
 };
 type DiscoveryResponse = {
@@ -45,6 +47,7 @@ function Page() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [game, setGame] = useState("all");
   const [category, setCategory] = useState("all");
+  const [sortBy, setSortBy] = useState<"viral" | "views" | "newest">("viral");
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
@@ -95,10 +98,14 @@ function Page() {
     return () => { cancelled = true; };
   }, [game]);
 
-  const visibleVideos = useMemo(
-    () => videos.filter(video => category === "all" || video.category === category),
-    [videos, category],
-  );
+  const visibleVideos = useMemo(() => {
+    const filtered = videos.filter(video => category === "all" || video.category === category);
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "views") return b.views - a.views;
+      if (sortBy === "newest") return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+      return b.viralScore - a.viralScore;
+    });
+  }, [videos, category, sortBy]);
   useEffect(() => { setActiveIndex(0); }, [game, category]);
   useEffect(() => {
     if (paused || visibleVideos.length < 2) return;
@@ -113,20 +120,40 @@ function Page() {
     setSaved(next);
     try { localStorage.setItem("bgc:demo-video-saved:v1", JSON.stringify(next)); } catch { /* optional storage */ }
   };
-  const compactNumber = (value: number) => Intl.NumberFormat(language === "my" ? "en" : "en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const compactNumber = (value: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+  const refreshVideos = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/video-discovery?game=" + encodeURIComponent(game), { cache: "no-store", headers: { Accept: "application/json" } });
+      const data = await response.json() as DiscoveryResponse;
+      if (!response.ok) throw new Error(data.message || "Video Discovery မအောင်မြင်ပါ။");
+      setVideos(Array.isArray(data.videos) ? data.videos : []);
+      setConfigured(data.configured !== false);
+      setCached(data.cached === true);
+      if (data.message) setError(data.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Video Discovery မအောင်မြင်ပါ။");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="MOBA Demo Video Lab"
-        desc={en ? "Discover real public YouTube gameplay videos, classify their formats, and rotate them automatically." : "YouTube ပေါ်က MOBA Gameplay Video အသစ်တွေကို အလိုအလျောက်ရှာဖွေ၊ အမျိုးအစားခွဲပြီး အလှည့်ကျပြသပေးပါတယ်။"}
+        title="MOBA Video Discovery"
+        desc={en ? "Discover public YouTube gameplay videos, rank them by reach, engagement and freshness, and rotate them automatically." : "YouTube ပေါ်က MOBA Gameplay Video တွေကို ရှာဖွေ၊ လူကြည့်မှု၊ Engagement နဲ့ အသစ်ဖြစ်မှုအလိုက် စီပြီး အလှည့်ကျပြသပေးပါတယ်။"}
       />
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-primary"><Sparkles className="h-4 w-4" />{en ? "LIVE VIDEO DISCOVERY" : "အလိုအလျောက် Video ရှာဖွေမှု"}</div>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ"}</span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ"}</span>
+            <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => void refreshVideos()} disabled={loading}><RefreshCw className="h-3.5 w-3.5" />{en ? "Reload" : "ပြန်တင်ရန်"}</button>
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="space-y-1 text-xs font-medium">{en ? "Game" : "ဂိမ်း"}
             <select className="field" value={game} onChange={event => setGame(event.target.value)}>
               <option value="all">{en ? "All games" : "ဂိမ်းအားလုံး"}</option>
@@ -142,6 +169,13 @@ function Page() {
               <option value="comeback">Comeback / Clutch</option>
               <option value="guide">Hero Guide / Build</option>
               <option value="teamfight">Team Fight / Esports</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-xs font-medium">{en ? "Sort results" : "စီစဉ်ပုံ"}
+            <select className="field" value={sortBy} onChange={event => setSortBy(event.target.value as "viral" | "views" | "newest")}>
+              <option value="viral">{en ? "Smart score" : "Smart Viral Score"}</option>
+              <option value="views">{en ? "Most views" : "View အများဆုံး"}</option>
+              <option value="newest">{en ? "Newest first" : "အသစ်ဆုံး"}</option>
             </select>
           </label>
         </div>
@@ -184,6 +218,8 @@ function Page() {
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>{compactNumber(current.views)} {en ? "views" : "ကြည့်ရှုမှု"}</span>
             <span>{compactNumber(current.likes)} {en ? "likes" : "Like"}</span>
+            <span>{compactNumber(current.comments)} {en ? "comments" : "မှတ်ချက်"}</span>
+            <span className="font-semibold text-primary">{en ? "Smart score" : "Smart Score"}: {current.viralScore.toFixed(1)}/100</span>
             {current.duration && <span>{current.duration}</span>}
             {current.publishedAt && <span>{new Date(current.publishedAt).toLocaleDateString(language === "my" ? "my-MM" : "en-US")}</span>}
           </div>
@@ -211,7 +247,7 @@ function Page() {
       )}
       <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.06] p-3 text-xs leading-5 text-muted-foreground">
         <div className="mb-1 flex items-center gap-2 font-bold text-sky-300"><Sparkles className="h-4 w-4" />{en ? "Discovery notes" : "ရှာဖွေမှုအကြောင်း"}</div>
-        {en ? "Videos are discovered from public, embeddable YouTube results and cached for up to 6 hours. Ranking uses YouTube view counts, not an official viral score. TikTok live discovery is not connected." : "Public ဖြစ်ပြီး Embed လုပ်ခွင့်ရှိတဲ့ YouTube Video များကို ရှာဖွေပြီး ၆ နာရီအထိ Cache သိမ်းထားပါတယ်။ စီစဉ်ပြသမှုမှာ YouTube View Count ကို သုံးထားပြီး တရားဝင် Viral Score မဟုတ်ပါ။ TikTok Live Discovery ကို မချိတ်ဆက်ရသေးပါ။"}
+        {en ? "Videos are discovered from public, embeddable YouTube results and cached for up to 6 hours. Smart Score is an estimate based on public views, likes, comments and upload freshness; it is not an official YouTube ranking." : "Public ဖြစ်ပြီး Embed လုပ်ခွင့်ရှိတဲ့ YouTube Video များကို ရှာဖွေပြီး ၆ နာရီအထိ Cache သိမ်းထားပါတယ်။ Smart Score ကို View၊ Like၊ Comment နဲ့ တင်ထားတဲ့အချိန်အပေါ် ခန့်မှန်းတွက်ချက်ထားတာဖြစ်ပြီး YouTube ရဲ့ တရားဝင် Ranking မဟုတ်ပါ။"}
       </div>
     </div>
   );
