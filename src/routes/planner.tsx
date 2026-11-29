@@ -102,8 +102,15 @@ function Page() {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!alive || !data.user) { setCloudReady(true); return; }
       setUserId(data.user.id);
-      const { data: pushRows } = await supabase.from("web_push_subscriptions").select("id").eq("user_id", data.user.id).limit(1);
-      if (alive && pushRows?.length) setPushReady(true);
+      if ("serviceWorker" in navigator && "PushManager" in window) {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const currentSubscription = await registration?.pushManager.getSubscription();
+        if (currentSubscription) {
+          const { data: pushRows } = await supabase.from("web_push_subscriptions")
+            .select("id").eq("user_id", data.user.id).eq("endpoint", currentSubscription.endpoint).limit(1);
+          if (alive && pushRows?.length) setPushReady(true);
+        }
+      }
       const { data: rows, error } = await supabase.from("posting_plans").select("*").order("planned_date").order("planned_time");
       if (!alive) return;
       if (error) { setCloudWarning(true); setCloudReady(true); return; }
@@ -207,6 +214,27 @@ function Page() {
     }
   };
 
+  const disableNotifications = async () => {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const registration = await navigator.serviceWorker.getRegistration();
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await subscription.unsubscribe();
+        if (authData.user) {
+          const { error } = await supabase.from("web_push_subscriptions").delete()
+            .eq("user_id", authData.user.id).eq("endpoint", subscription.endpoint);
+          if (error) throw error;
+        }
+      }
+      setPushReady(false);
+      toast.success(en ? "Background reminders disabled on this device." : "ဒီ Device မှာ Background Reminder ပိတ်ပြီးပါပြီ။");
+    } catch (error) {
+      console.error("Web Push unsubscribe failed:", error);
+      toast.error(en ? "Could not disable background reminders." : "Background Reminder ပိတ်မရပါ။");
+    }
+  };
+
   useEffect(() => {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     const check = async () => {
@@ -252,7 +280,7 @@ function Page() {
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{en ? "New posting plan" : "အစီအစဉ်အသစ် ထည့်ရန်"}</h2>
-          <button className="btn btn-ghost text-xs" onClick={() => void enableNotifications()}><Bell className="h-4 w-4" />{pushReady ? (en ? "Background reminders enabled" : "Background Reminder ဖွင့်ထားသည်") : (noticePermission === "granted" ? (en ? "Finish push setup" : "Push Setup ပြီးအောင်လုပ်ရန်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်"))}</button>
+          <button className="btn btn-ghost text-xs" onClick={() => void (pushReady ? disableNotifications() : enableNotifications())}>{pushReady ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}{pushReady ? (en ? "Disable background reminders" : "Background Reminder ပိတ်ရန်") : (noticePermission === "granted" ? (en ? "Finish push setup" : "Push Setup ပြီးအောင်လုပ်ရန်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်"))}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1 text-sm">{en ? "Post date" : "တင်မည့်နေ့စွဲ"}<input type="date" className="field" min={today()} value={form.planned_date} onChange={(e) => setForm({ ...form, planned_date: e.target.value })} /></label>
