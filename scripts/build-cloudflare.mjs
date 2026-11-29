@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { access, readFile, rm, writeFile } from "node:fs/promises";
 
 // Cloudflare Workers Builds may restore a previous build-output cache. Remove
 // generated Nitro/Vite output first so the SSR bundle is always built from the
@@ -31,6 +31,11 @@ if (!config || typeof config !== "object" || Array.isArray(config)) {
 // Apply the canonical Worker name and the existing KV namespace here so they
 // are present in the exact file passed to "wrangler deploy".
 config.name = "burma-gameplay-creator";
+// Nitro emits the Cloudflare Worker entry bundle at .output/server/index.mjs.
+// The generated Wrangler config may omit `main`, which makes `wrangler deploy`
+// fail with "Missing entry-point" when deploying from this directory.
+config.main = "./index.mjs";
+await access(".output/server/index.mjs");
 const kvNamespaces = Array.isArray(config.kv_namespaces) ? config.kv_namespaces : [];
 config.kv_namespaces = [
   ...kvNamespaces.filter((namespace) => namespace?.binding !== "TIKTOK_SESSIONS"),
@@ -44,6 +49,9 @@ config.previews = config.previews ?? {};
 await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
+if (verified.main !== "./index.mjs") {
+  throw new Error("Failed to set the Cloudflare Worker entry point.");
+}
 if (verified.name !== "burma-gameplay-creator") {
   throw new Error("Failed to set the canonical Cloudflare Worker name.");
 }
