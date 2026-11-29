@@ -7,6 +7,9 @@ type AiRuntimeEnv = {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   WEB_SEARCH_ENABLED?: string;
+  AI_DAILY_REQUEST_LIMIT?: string;
+  AI_MONTHLY_REQUEST_LIMIT?: string;
+  AI_USAGE_ADMIN_EMAILS?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
 };
 
@@ -36,6 +39,9 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: runtimeEnv?.SUPABASE_SERVICE_ROLE_KEY ?? localEnv.SUPABASE_SERVICE_ROLE_KEY,
     WEB_SEARCH_ENABLED: runtimeEnv?.WEB_SEARCH_ENABLED ?? localEnv.WEB_SEARCH_ENABLED,
+    AI_DAILY_REQUEST_LIMIT: runtimeEnv?.AI_DAILY_REQUEST_LIMIT ?? localEnv.AI_DAILY_REQUEST_LIMIT,
+    AI_MONTHLY_REQUEST_LIMIT: runtimeEnv?.AI_MONTHLY_REQUEST_LIMIT ?? localEnv.AI_MONTHLY_REQUEST_LIMIT,
+    AI_USAGE_ADMIN_EMAILS: runtimeEnv?.AI_USAGE_ADMIN_EMAILS ?? localEnv.AI_USAGE_ADMIN_EMAILS,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
   };
 }
@@ -230,6 +236,7 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
 ): Promise<string> {
+  await enforceAiRequestLimits();
   const config = getProviderConfig();
   const modelForLog = config.model || "gemini-3.5-flash-lite";
   const requestStartedAt = Date.now();
