@@ -291,23 +291,22 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const language = options?.language ?? "my";
     const hasWrongLanguageFormat = (value: unknown, field = ""): boolean => {
       if (typeof value === "string") {
-        // Names, official labels, and source metadata are allowed to retain their
-        // original spelling; only validate substantial user-facing prose.
-        if (/^(game|hero|name|type|url|title)$/i.test(field)) return false;
+        // Preserve game terminology, proper names, skill labels and short mixed-language phrases.
+        if (/^(game|hero|name|type|url|title|difficulty)$/i.test(field)) return false;
         if (language === "my") {
-          if (/English\\s*:/i.test(value)) return true;
+          if (/(^|[\\n:])\\s*English\\s*:/i.test(value)) return true;
           const prose = value
             .replace(/https?:\\/\\/\\S+/g, "")
             .replace(/#[A-Za-z0-9_-]+/g, "")
             .trim();
           const myCharacters = (prose.match(/[\\u1000-\\u109F]/g) ?? []).length;
           const latinLetters = (prose.match(/[A-Za-z]/g) ?? []).length;
-          // Do not mistake official game/skill terminology or a few English
-          // loanwords inside Burmese sentences for a language-mixing failure.
-          return prose.length > 70
-            && myCharacters < 12
-            && latinLetters > 45
-            && latinLetters / (latinLetters + myCharacters) > 0.72;
+          // Flag only clearly English-dominant long prose. Burmese commonly
+          // contains Latin-script game terms, so use a deliberately high threshold.
+          return prose.length > 110
+            && myCharacters < 5
+            && latinLetters > 80
+            && latinLetters / Math.max(1, latinLetters + myCharacters) > 0.92;
         }
         if (language === "en") return /မြန်မာဘာသာ\\s*:/i.test(value) || /[\\u1000-\\u109F]/.test(value);
         return false;
