@@ -32,6 +32,7 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => askJson<{
     game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
+    loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
     skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
     combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
     strengths: string[]; weaknesses: string[]; patchNote: string;
@@ -58,13 +59,30 @@ IMAGE DATA RULES:
 - For every skill imageUrl and buildItems imageUrl, use a direct HTTPS image URL only when genuinely certain it is the exact in-game icon; otherwise return an empty string.
 - Never invent URLs, use search-result pages as image URLs, or substitute unrelated artwork.
 - buildItems should contain ordered, concise equipment recommendations with a reason for each; if the game has no item build, return an empty array.
-Return useful, detailed but concise content. Explain skills and how to use them, practical combos or play patterns, suitable build/loadout when applicable, favorable matchups and threats only when known, strengths, weaknesses, and lore. If a section cannot be reliably recalled, clearly say that rather than filling it with guesses.
+LORE DEPTH REQUIREMENTS (HIGH PRIORITY):
+- The lore section is a major part of this encyclopedia. Do not answer with only a short generic paragraph.
+- Keep lore as a concise overview, then complete every field in loreDetails with substantial, specific information when it is established in official game story.
+- origin: homeland, region, faction, culture, species or organization the character comes from, as applicable.
+- earlyLife: upbringing, family, training, formative experiences and circumstances before the main story, but only when documented.
+- keyEvents: 4-8 chronological, distinct story events that explain the character's history and development. Include relevant quests, cinematics, chapters or in-game story milestones when confidently known; explain why each event matters.
+- relationships: 3-6 important named allies, rivals, family members, mentors or factions and clearly explain the nature of each relationship. Do not invent connections.
+- motivations: the character's goals, beliefs, fears, conflicts and what drives their choices.
+- personality: defining traits and how their experiences shape their behavior.
+- storyArc: explain the character's development, major conflicts, turning points and unresolved questions across the known story. Distinguish official canon from interpretation.
+- currentStatus: the latest status established by the game's known story, and identify the story chapter/era if known. Never assume the newest live-service chapter.
+- spoilerNote: clearly warn whether the details contain story spoilers; if the character has little/no published lore, say so.
+- For games with limited narrative lore (for example competitive shooters or sports games), do not pad with invented biography. Explain what official background is available and explicitly mark fields as "not established in official lore" in the selected language.
+- If different timelines, universes, adaptations or game versions exist, identify the relevant continuity and do not merge them.
+- Use detailed paragraphs and specific names, places and events. Aim for 2-4 complete sentences for each narrative field and 4-8 meaningful entries in keyEvents when source knowledge supports it. Accuracy is more important than length.
+- Never invent lore to satisfy a requested length. If uncertain, state that the detail is not confirmed rather than guessing.
+
+Return useful, detailed but concise gameplay content too. Explain skills and how to use them, practical combos or play patterns, suitable build/loadout when applicable, favorable matchups and threats only when known, strengths and weaknesses. If a section cannot be reliably recalled, clearly say that rather than filling it with guesses.
 Return the exact schema only. Every user-facing sentence must use the selected language; keep official game, character and ability names unchanged.`,
     "hero-encyclopedia",
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v2:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 2592000,
     }
   ));
