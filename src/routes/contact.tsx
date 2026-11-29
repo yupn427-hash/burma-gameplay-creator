@@ -46,7 +46,7 @@ const faqEnglish: Record<string, { category: string; question: string; answer: s
     const q = text.trim();
     if (!q || busy) return;
     setBusy(true); setError(""); setQuestion("");
-    const prompt = "You are the MY GAMING AI AGENT website help-desk assistant. Answer only questions about using this website and its gaming creator tools. Be friendly, concise, step-by-step, and answer in " + (language === "en" ? "English" : "Burmese") + ". If a feature is unavailable, say so honestly. Never ask for passwords, verification codes, or private account credentials.\n\nWebsite FAQ reference:\n" + faq.map((f) => f.question + " " + f.answer).join("\n") + "\n\nUser question: " + q;
+    const prompt = "You are the MY GAMING AI AGENT website help-desk assistant. Answer only questions about using this website and its gaming creator tools. Be friendly, concise, step-by-step, and answer in " + (language === "en" ? "English" : "Burmese") + ". If a feature is unavailable, say so honestly. Never ask for passwords, verification codes, or private account credentials.\n\nWebsite FAQ reference:\n" + localizedFaq.map((f) => f.question + " " + f.answer).join("\n") + "\n\nUser question: " + q;
     try {
       const next = await askEditing(prompt, history, language);
       setHistory((old) => [...old, { question: q, answer: next }].slice(-8));
