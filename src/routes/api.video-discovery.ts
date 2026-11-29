@@ -17,6 +17,8 @@ type DiscoveryVideo = {
   publishedAt: string;
   views: number;
   likes: number;
+  comments: number;
+  viralScore: number;
   duration: string;
 };
 
@@ -122,7 +124,7 @@ async function discoverVideos(apiKey: string, game: "mlbb" | "hok"): Promise<Dis
   const detailsData = await detailsResponse.json() as {
     items?: Array<{
       id: string; snippet?: { title?: string; description?: string; channelTitle?: string; publishedAt?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string }; default?: { url?: string } } };
-      statistics?: { viewCount?: string; likeCount?: string }; contentDetails?: { duration?: string };
+      statistics?: { viewCount?: string; likeCount?: string; commentCount?: string }; contentDetails?: { duration?: string };
       status?: { embeddable?: boolean; privacyStatus?: string };
     }>;
     error?: { message?: string };
@@ -134,18 +136,28 @@ async function discoverVideos(apiKey: string, game: "mlbb" | "hok"): Promise<Dis
       const title = item.snippet?.title ?? "MOBA gameplay";
       const description = item.snippet?.description ?? "";
       const result = classify(title, description);
+      const views = Number(item.statistics?.viewCount ?? 0);
+      const likes = Number(item.statistics?.likeCount ?? 0);
+      const comments = Number(item.statistics?.commentCount ?? 0);
+      const publishedAt = item.snippet?.publishedAt ?? "";
+      const ageDays = publishedAt ? Math.max(0, (Date.now() - new Date(publishedAt).getTime()) / 86400000) : 365;
+      // Estimated score based on public reach, engagement and freshness; not an official platform score.
+      const reachScore = Math.min(60, Math.log10(views + 1) * 8);
+      const engagementScore = Math.min(20, ((likes + comments) / Math.max(views, 1)) * 500);
+      const freshnessScore = 20 * Math.exp(-ageDays / 60);
+      const viralScore = Math.round((reachScore + engagementScore + freshnessScore) * 10) / 10;
       return {
         id: item.id, game, gameLabel, title, creator: item.snippet?.channelTitle ?? "YouTube Creator",
         description: description.slice(0, 360),
         thumbnail: item.snippet?.thumbnails?.high?.url ?? item.snippet?.thumbnails?.medium?.url ?? item.snippet?.thumbnails?.default?.url ?? "",
         sourceUrl: `https://www.youtube.com/watch?v=${item.id}`,
         category: result.category, categoryLabel: CATEGORY_LABELS[result.category], confidence: result.confidence,
-        publishedAt: item.snippet?.publishedAt ?? "", views: Number(item.statistics?.viewCount ?? 0),
-        likes: Number(item.statistics?.likeCount ?? 0), duration: durationLabel(item.contentDetails?.duration ?? ""),
+        publishedAt, views, likes, comments, viralScore,
+        duration: durationLabel(item.contentDetails?.duration ?? ""),
       };
     })
     .filter(video => video.confidence >= 0.8)
-    .sort((a, b) => b.views - a.views);
+    .sort((a, b) => b.viralScore - a.viralScore);
 }
 
 export const Route = createFileRoute("/api/video-discovery")({
