@@ -32,6 +32,19 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   const normalized = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const hero = heroName.trim();
   const heroKey = hero.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  if (normalized.includes("honor of king") || normalized === "hok") {
+    const matchedHero = findHokGlobalLoreEntry(hero);
+    return [{
+      title: matchedHero
+        ? `Honor of Kings Global — ${matchedHero.name} Official Lore`
+        : "Honor of Kings Global — Official Hero Directory",
+      url: matchedHero?.url ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
+      note: matchedHero
+        ? `Official Global hero page (ID ${matchedHero.id}); hero name and page title checked on ${matchedHero.verifiedOn}.`
+        : "This hero is not in the verified Global ID registry yet. Open the official Global hero directory; no ID is guessed.",
+    }];
+  }
   const game = OFFICIAL_LORE_PORTALS.find(({ match }) =>
     match.some((name) => normalized.includes(name) || name.includes(normalized))
   );
@@ -49,19 +62,6 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
       { title: `Valve — ${hero} Official Hero Lore`, url: `https://www.dota2.com/workshop/requirements/${encodeURIComponent(hero)}?l=english`, note: "Direct Valve workshop hero page; Valve notes that this collection covers only heroes enabled for the Source 2 workshop. If unavailable, use the full hero directory." },
       ...game.links,
     ];
-  }
-
-  if (normalized.includes("honor of king") || normalized === "hok") {
-    const matchedHero = findHokGlobalLoreEntry(hero);
-    return [{
-      title: matchedHero
-        ? `Honor of Kings Global — ${matchedHero.name} Official Lore`
-        : "Honor of Kings Global — Official Hero Directory",
-      url: matchedHero?.url ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
-      note: matchedHero
-        ? `Official Global hero page (ID ${matchedHero.id}); hero name and page title checked on ${matchedHero.verifiedOn}.`
-        : "This hero is not in the verified Global ID registry yet. Open the official Global hero directory; no ID is guessed.",
-    }];
   }
 
   return game.links;
