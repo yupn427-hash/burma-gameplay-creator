@@ -66,7 +66,8 @@ function Page() {
     const sync = () => setLanguage(getCreatorPreferences().language);
     sync();
     try {
-      setSaved(JSON.parse(localStorage.getItem("bgc:demo-video-saved:v1") ?? "[]"));
+      const stored: unknown = JSON.parse(localStorage.getItem("bgc:demo-video-saved:v1") ?? "[]");
+      setSaved(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
     } catch {
       setSaved([]);
     }
@@ -143,7 +144,7 @@ function Page() {
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{demo.gameLabel}</p>
                   <h2 className="mt-1 text-base font-bold">{demo.title}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{en ? "Creator" : "ဖန်တီးသူ"}: {demo.creator}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{en ? "Creator / Channel" : "ဖန်တီးသူ / Channel"}: {demo.creator}</p>
                 </div>
                 <button type="button" className={`btn ${isSaved ? "btn-primary" : "btn-secondary"} shrink-0`} onClick={() => toggleSave(demo)}>
                   {isSaved ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
@@ -164,7 +165,7 @@ function Page() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground">{demo.format}</span>
+                <span className="rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground">{en ? (demo.game === "mlbb" ? "Hero highlight / Montage" : "Hero showcase / Team fight") : demo.format}</span>
                 <a className="inline-flex items-center gap-1 text-primary hover:underline" href={demo.sourceUrl} target="_blank" rel="noreferrer">
                   <Play className="h-3.5 w-3.5" /> {en ? "Open original video" : "မူရင်း Video ကြည့်ရန်"} <ExternalLink className="h-3 w-3" />
                 </a>
@@ -176,9 +177,9 @@ function Page() {
                   {en ? "AI content breakdown" : "AI Content သုံးသပ်ချက်"}
                 </h3>
                 <div className="space-y-2 text-xs leading-5">
-                  <p><strong>{en ? "Opening hook" : "အစပိုင်း Hook"}:</strong> {demo.hook}</p>
-                  <p><strong>{en ? "Editing style" : "Editing ပုံစံ"}:</strong> {demo.edit}</p>
-                  <p><strong>{en ? "Creator takeaway" : "အသုံးချနိုင်မည့် အချက်"}:</strong> {demo.takeaway}</p>
+                  <p><strong>{en ? "Opening hook" : "အစပိုင်း Hook"}:</strong> {en ? (demo.game === "mlbb" ? "Open with the strongest movement in the first 1–2 seconds." : "Start with a distinctive hero skill or team-fight moment.") : demo.hook}</p>
+                  <p><strong>{en ? "Editing style" : "Editing ပုံစံ"}:</strong> {en ? (demo.game === "mlbb" ? "Cut to the beat and add a brief zoom or caption at key moments." : "Set up the action briefly, then keep the highlight as the focus.") : demo.edit}</p>
+                  <p><strong>{en ? "Creator takeaway" : "အသုံးချနိုင်မည့် အချက်"}:</strong> {en ? (demo.game === "mlbb" ? "Build a short video around two or three standout plays." : "Build each video around one signature move for the featured hero.") : demo.takeaway}</p>
                 </div>
               </div>
             </article>
