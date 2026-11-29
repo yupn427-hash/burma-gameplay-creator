@@ -74,11 +74,24 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
   const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
   const en = language === "en";
   useEffect(() => {
     setDraft(readPrefs());
     void readImage().then((blob) => { if (blob) setFileName("Custom background image"); }).catch(() => undefined);
   }, []);
+  useEffect(() => {
+    let objectUrl = "";
+    let active = true;
+    const loadPreview = async () => {
+      const blob = file ?? (draft.hasBackgroundImage ? await readImage().catch(() => null) : null);
+      if (!blob || !active) { setPreviewUrl(""); return; }
+      objectUrl = URL.createObjectURL(blob);
+      setPreviewUrl(objectUrl);
+    };
+    void loadPreview();
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [file, draft.hasBackgroundImage]);
   const chooseFile = (next?: File) => {
     if (!next) return;
     if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(next.type)) {
@@ -110,6 +123,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
     } finally { setSaving(false); }
   };
   const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }); setFile(null); setRemoveImage(true); setFileName(""); };
+  const previewBackground = draft.hasBackgroundImage && previewUrl ? `url("${previewUrl}")` : (presets.find((item) => item.id === draft.backgroundPreset)?.css ?? presets[0].css);
   return (
     <div className="space-y-4 border-t border-border pt-4">
       <div>
@@ -134,7 +148,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       </div>
       <div className="space-y-2">
         <div className="overflow-hidden rounded-xl border border-border">
-          <div className="relative h-32 sm:h-40" style={{ backgroundImage: `linear-gradient(rgba(4,8,18,${draft.backgroundDim}),rgba(4,8,18,${draft.backgroundDim})), ${presets.find((item) => item.id === draft.backgroundPreset)?.css ?? presets[0].css}` }}>
+          <div className="relative h-32 sm:h-40" style={{ backgroundImage: `linear-gradient(rgba(4,8,18,${draft.backgroundDim}),rgba(4,8,18,${draft.backgroundDim})), ${previewBackground}`, backgroundSize: "cover", backgroundPosition: "center" }}>
             <div className="absolute inset-0 grid place-items-center bg-black/10">
               <span className="rounded-lg border border-white/30 bg-black/25 px-3 py-1.5 text-sm font-semibold text-white">{en ? "Background preview" : "နောက်ခံ Preview"}</span>
             </div>
