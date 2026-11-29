@@ -41,30 +41,30 @@
 :root {
   color-scheme: dark;
   --radius: 0.75rem;
-  --background: oklch(0.15 0.015 260);
+  --background: oklch(0.115 0.025 255);
   --foreground: oklch(0.95 0.01 250);
-  --card: oklch(0.2 0.02 260);
+  --card: oklch(0.17 0.035 255);
   --card-foreground: oklch(0.95 0.01 250);
-  --popover: oklch(0.2 0.02 260);
+  --popover: oklch(0.17 0.035 255);
   --popover-foreground: oklch(0.95 0.01 250);
-  --primary: oklch(0.86 0.2 140);
+  --primary: oklch(0.82 0.18 155);
   --primary-foreground: oklch(0.18 0.03 150);
-  --secondary: oklch(0.26 0.025 260);
+  --secondary: oklch(0.21 0.035 255);
   --secondary-foreground: oklch(0.95 0.01 250);
-  --muted: oklch(0.24 0.02 260);
+  --muted: oklch(0.2 0.03 255);
   --muted-foreground: oklch(0.7 0.02 255);
-  --accent: oklch(0.75 0.15 210);
+  --accent: oklch(0.76 0.16 205);
   --accent-foreground: oklch(0.15 0.02 240);
   --destructive: oklch(0.65 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
   --success: oklch(0.78 0.17 155);
   --warning: oklch(0.82 0.16 80);
-  --border: oklch(0.3 0.025 260);
-  --input: oklch(0.3 0.025 260);
-  --ring: oklch(0.86 0.2 140);
-  --sidebar: oklch(0.12 0.015 260);
+  --border: oklch(0.29 0.04 250);
+  --input: oklch(0.29 0.04 250);
+  --ring: oklch(0.82 0.18 155);
+  --sidebar: oklch(0.095 0.025 255);
   --sidebar-foreground: oklch(0.9 0.01 250);
-  --sidebar-accent: oklch(0.22 0.03 200);
+  --sidebar-accent: oklch(0.2 0.05 195);
   --sidebar-border: oklch(0.25 0.02 260);
   --glow: 0 0 24px -6px color-mix(in oklab, var(--primary) 60%, transparent);
   --gradient-hero: linear-gradient(135deg, color-mix(in oklab, var(--primary) 22%, var(--card)), var(--card) 55%, color-mix(in oklab, var(--accent) 18%, var(--card)));
@@ -111,4 +111,96 @@
   width: 100%; background: var(--background); border: 1px solid var(--input);
   border-radius: var(--radius-md); padding: .6rem .8rem; font-size: .9rem; color: var(--foreground);
   &:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 25%, transparent); }
+}
+
+
+/* Esports visual system */
+@layer base {
+  body {
+    background-image:
+      radial-gradient(ellipse at 78% -12%, color-mix(in oklab, var(--accent) 13%, transparent), transparent 38%),
+      radial-gradient(ellipse at 4% 24%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 32%),
+      linear-gradient(180deg, #0b101b 0%, #0d1421 55%, #0a101a 100%);
+    background-attachment: fixed;
+  }
+  ::selection { background: color-mix(in oklab, var(--primary) 45%, transparent); color: white; }
+}
+.app-shell { position: relative; }
+.app-sidebar {
+  background: linear-gradient(180deg, rgba(12,19,31,.98), rgba(8,13,23,.98));
+  box-shadow: 18px 0 48px rgba(0,0,0,.18);
+}
+.app-brand-mark {
+  background: linear-gradient(145deg, #c5ff5b, #5be7bd);
+  color: #101b1b;
+  box-shadow: 0 0 28px rgba(157,255,90,.22);
+}
+.app-nav-link { position: relative; border: 1px solid transparent; }
+.app-nav-link:hover { transform: translateX(2px); }
+.app-nav-link-active {
+  background: linear-gradient(100deg, rgba(173,255,82,.14), rgba(73,220,205,.08));
+  border-color: rgba(173,255,82,.2);
+  box-shadow: inset 3px 0 #b5ff59, 0 8px 24px rgba(0,0,0,.12);
+}
+.app-topbar {
+  background: rgba(9,15,25,.82);
+  border-bottom: 1px solid rgba(135,166,190,.14);
+  backdrop-filter: blur(18px);
+}
+.app-main { max-width: 1440px; }
+.esports-kicker {
+  display: inline-flex; align-items: center; gap: .55rem;
+  color: #baff6a; font-family: var(--font-display); font-size: .72rem;
+  font-weight: 700; letter-spacing: .2em; text-transform: uppercase;
+}
+.esports-kicker::before { content: ""; width: 22px; height: 2px; background: #baff6a; box-shadow: 0 0 12px #baff6a; }
+.esports-hero {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid rgba(168,255,100,.22);
+  border-radius: 1.35rem;
+  background:
+    linear-gradient(112deg, rgba(10,18,29,.98) 5%, rgba(13,28,39,.92) 58%, rgba(16,40,48,.78)),
+    radial-gradient(circle at 85% 40%, rgba(81,235,194,.22), transparent 38%);
+  box-shadow: 0 24px 70px rgba(0,0,0,.26), inset 0 1px rgba(255,255,255,.04);
+}
+.esports-hero::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: 48%;
+  background: repeating-linear-gradient(135deg, transparent 0 18px, rgba(173,255,82,.045) 18px 19px);
+  clip-path: polygon(24% 0,100% 0,100% 100%,0 100%);
+}
+.esports-hero::after {
+  content: "GG"; position: absolute; z-index: -1; right: 3%; bottom: -30%;
+  color: rgba(174,255,93,.055); font: 900 clamp(9rem,24vw,19rem)/1 var(--font-display);
+  letter-spacing: -.12em; transform: skewX(-12deg); pointer-events: none;
+}
+.esports-panel {
+  background: linear-gradient(145deg, rgba(24,35,51,.94), rgba(14,22,35,.96));
+  border: 1px solid rgba(143,174,197,.16);
+  border-radius: 1rem; box-shadow: 0 12px 34px rgba(0,0,0,.15);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.esports-panel:hover { transform: translateY(-3px); border-color: rgba(173,255,82,.34); box-shadow: 0 18px 42px rgba(0,0,0,.24); }
+.esports-icon {
+  display: grid; place-items: center; width: 2.8rem; height: 2.8rem;
+  border: 1px solid rgba(173,255,82,.2); border-radius: .85rem;
+  color: #c3ff70; background: linear-gradient(145deg, rgba(173,255,82,.13), rgba(73,220,205,.08));
+}
+.esports-action {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  border-radius: .7rem; padding: .7rem 1rem; font-weight: 800; font-size: .85rem;
+  color: #10191b; background: linear-gradient(100deg,#c7ff68,#66e6c0);
+  box-shadow: 0 8px 24px rgba(166,255,91,.13); transition: filter .2s, transform .2s;
+}
+.esports-action:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.esports-outline {
+  border: 1px solid rgba(170,199,219,.22); background: rgba(255,255,255,.025);
+  border-radius: .75rem; transition: border-color .2s, background .2s;
+}
+.esports-outline:hover { border-color: rgba(173,255,82,.35); background: rgba(173,255,82,.05); }
+.esports-step {
+  border: 1px solid rgba(143,174,197,.13); border-radius: .85rem;
+  background: rgba(255,255,255,.025); padding: 1rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .esports-panel, .app-nav-link, .esports-action { transition: none; }
 }
