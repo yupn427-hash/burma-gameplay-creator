@@ -149,7 +149,7 @@ function Page() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-primary"><Sparkles className="h-4 w-4" />{en ? "LIVE VIDEO DISCOVERY" : "အလိုအလျောက် Video ရှာဖွေမှု"}</div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ"}</span>
+            <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{paused ? (en ? "AUTO ROTATE PAUSED" : "အလိုအလျောက်ပြောင်းမှု ရပ်ထားသည်") : (en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ")}</span>
             <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => void refreshVideos()} disabled={loading}><RefreshCw className="h-3.5 w-3.5" />{en ? "Reload" : "ပြန်တင်ရန်"}</button>
           </div>
         </div>
@@ -217,7 +217,12 @@ function Page() {
               {saved.includes(current.id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}
             </button>
           </div>
-          <div className="aspect-video overflow-hidden rounded-xl bg-black">
+          <div
+            className="aspect-video overflow-hidden rounded-xl bg-black"
+            onMouseEnter={() => setPaused(true)}
+            onTouchStart={() => setPaused(true)}
+            onFocusCapture={() => setPaused(true)}
+          >
             <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${current.id}`} title={current.title} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -245,7 +250,7 @@ function Page() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
             <span className="text-xs tabular-nums text-muted-foreground">{activeIndex + 1} / {visibleVideos.length}</span>
             <div className="flex flex-wrap gap-2">
-              <button className="btn btn-secondary" type="button" onClick={() => setPaused(value => !value)}>{paused ? (en ? "Resume" : "ပြန်စရန်") : (en ? "Pause" : "ခဏရပ်ရန်")}</button>
+              <button className="btn btn-secondary" type="button" onClick={() => setPaused(value => !value)}>{paused ? (en ? "Resume auto-rotate" : "အလိုအလျောက်ပြောင်းမှု ပြန်စရန်") : (en ? "Pause auto-rotate" : "အလိုအလျောက်ပြောင်းမှု ရပ်ရန်")}</button>
               <button className="btn btn-secondary" type="button" onClick={() => move(-1)}>{en ? "Previous" : "နောက်ပြန်"}</button>
               <button className="btn btn-primary" type="button" onClick={() => move(1)}>{en ? "Next video" : "နောက် Video"} <Play className="h-3.5 w-3.5" /></button>
             </div>
