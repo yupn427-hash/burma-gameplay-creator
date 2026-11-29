@@ -12,7 +12,7 @@ export default defineConfig({
         },
       ],
       previews: {},
-      triggers: { crons: ["17 3 * * 1"] },
+      triggers: { crons: ["17 3 * * *"] },
     },
   },
 });
