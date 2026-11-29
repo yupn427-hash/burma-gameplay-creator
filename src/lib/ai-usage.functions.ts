@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 type UsageEnv = {
@@ -12,16 +13,18 @@ type UsageEnv = {
   GEMINI_OUTPUT_USD_PER_MILLION?: string;
 };
 function env(): UsageEnv {
+  const request = getRequest() as (Request & { runtime?: { cloudflare?: { env?: UsageEnv } } }) | undefined;
+  const bindings = request?.runtime?.cloudflare?.env ?? {};
   const local = typeof process !== "undefined" ? process.env : {};
   return {
-    SUPABASE_URL: local.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: local.SUPABASE_SERVICE_ROLE_KEY,
-    SUPABASE_PUBLISHABLE_KEY: local.SUPABASE_PUBLISHABLE_KEY,
-    AI_USAGE_ADMIN_EMAILS: local.AI_USAGE_ADMIN_EMAILS,
-    AI_DAILY_REQUEST_LIMIT: local.AI_DAILY_REQUEST_LIMIT,
-    AI_MONTHLY_REQUEST_LIMIT: local.AI_MONTHLY_REQUEST_LIMIT,
-    GEMINI_INPUT_USD_PER_MILLION: local.GEMINI_INPUT_USD_PER_MILLION,
-    GEMINI_OUTPUT_USD_PER_MILLION: local.GEMINI_OUTPUT_USD_PER_MILLION,
+    SUPABASE_URL: bindings.SUPABASE_URL ?? local.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: bindings.SUPABASE_SERVICE_ROLE_KEY ?? local.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: bindings.SUPABASE_PUBLISHABLE_KEY ?? local.SUPABASE_PUBLISHABLE_KEY,
+    AI_USAGE_ADMIN_EMAILS: bindings.AI_USAGE_ADMIN_EMAILS ?? local.AI_USAGE_ADMIN_EMAILS,
+    AI_DAILY_REQUEST_LIMIT: bindings.AI_DAILY_REQUEST_LIMIT ?? local.AI_DAILY_REQUEST_LIMIT,
+    AI_MONTHLY_REQUEST_LIMIT: bindings.AI_MONTHLY_REQUEST_LIMIT ?? local.AI_MONTHLY_REQUEST_LIMIT,
+    GEMINI_INPUT_USD_PER_MILLION: bindings.GEMINI_INPUT_USD_PER_MILLION ?? local.GEMINI_INPUT_USD_PER_MILLION,
+    GEMINI_OUTPUT_USD_PER_MILLION: bindings.GEMINI_OUTPUT_USD_PER_MILLION ?? local.GEMINI_OUTPUT_USD_PER_MILLION,
   };
 }
 type Event = { user_id: string | null; user_email: string | null; model: string; task: string; status: string; prompt_tokens: number; output_tokens: number; total_tokens: number; thinking_tokens: number; duration_ms: number; created_at: string };
