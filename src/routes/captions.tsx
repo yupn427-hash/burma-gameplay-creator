@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import { generateCaption, saveGeneratedResult } from "@/lib/services";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, localizeBilingual, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -17,8 +18,8 @@ const copy = async (s: string) => {
 
 function Page() {
   const [topic, setTopic] = useState("");
-  const [tone, setTone] = useState("hype");
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [tone, setTone] = useState(() => ({ funny: "funny", competitive: "hype", professional: "pro", friendly: "hype" }[getCreatorPreferences().tone]));
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [saving, setSaving] = useState(false);
   const t = useTask(generateCaption);
 
