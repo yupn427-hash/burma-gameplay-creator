@@ -16,7 +16,9 @@ const copy = async (s: string) => {
   try { await navigator.clipboard.writeText(s); toast.success("ကူးယူပြီးပါပြီ"); } catch { toast.error("ကူးယူ၍ မရပါ"); }
 };
 
-function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setTone(({ funny: "funny", competitive: "hype", professional: "pro", friendly: "hype" } as const)[p.tone]); }, []);\n
+function Page() {
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setTone(({ funny: "funny", competitive: "hype", professional: "pro", friendly: "hype" } as const)[p.tone]); }, []);
+
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("hype");
   const [language, setLanguage] = useState<ResultLanguage>("my");
@@ -33,7 +35,8 @@ function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLan
         "",
         "Hashtags:",
         t.data.hashtags.join(" "),
-      ].join("\n");
+      ].join("
+");
       await saveGeneratedResult("captions", topic, content);
       toast.success("Caption နှင့် Hashtag များကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
@@ -50,7 +53,8 @@ function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLan
         <label className="block text-sm">ဗီဒီယို အကြောင်းအရာ
           <textarea className="field mt-1" rows={3} placeholder="ဥပမာ - Squad wipe 4 kills" value={topic} onChange={(e) => setTopic(e.target.value)} />
         </label>
-        <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />\n        <label className="block text-sm">လေသံ
+        <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />
+        <label className="block text-sm">လေသံ
           <select className="field mt-1" value={tone} onChange={(e) => setTone(e.target.value)}>
             <option value="hype">တက်ကြွ (Hype)</option><option value="funny">ဟာသ</option><option value="pro">ကျွမ်းကျင်</option>
           </select>
