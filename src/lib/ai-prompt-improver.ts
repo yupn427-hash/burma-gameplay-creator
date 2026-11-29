@@ -34,14 +34,14 @@ function normalizeFeedback(rows: FeedbackRow[]): NormalizedFeedback[] {
     } catch { /* Plain-text user feedback is retained only as a rating signal. */ }
     const strings = (value: unknown, max: number) =>
       Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, max).map((item) => item.slice(0, 240)) : [];
-    const reviewer = [parsed.reviewer, parsed.reviewer_model].filter((value): value is string => typeof value === "string" && value.length > 0).join(":");
+    const reviewer = [parsed["reviewer"], parsed["reviewer"]_model].filter((value): value is string => typeof value === "string" && value.length > 0).join(":");
     return {
       rating: Math.max(1, Math.min(5, Math.round(Number(row.rating) || 1))),
-      source: typeof parsed.source === "string" ? parsed.source.slice(0, 60) : "user_feedback",
+      source: typeof parsed["source"] === "string" ? parsed["source"].slice(0, 60) : "user_feedback",
       reviewer: reviewer.slice(0, 140),
-      issues: strings(parsed.issues, 5),
-      suggestions: strings(parsed.prompt_suggestions ?? parsed.promptSuggestions, 5),
-      summary: typeof parsed.summary === "string" ? parsed.summary.slice(0, 400) : "",
+      issues: strings(parsed["issues"], 5),
+      suggestions: strings(parsed["prompt_suggestions"] ?? parsed["promptSuggestions"], 5),
+      summary: typeof parsed["summary"] === "string" ? parsed["summary"].slice(0, 400) : "",
     };
   });
 }
@@ -82,7 +82,7 @@ async function geminiJson(env: PromptEnv, prompt: string, task: string): Promise
   };
   const text = payload.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
   if (!text.trim()) throw new Error("Prompt optimizer received an empty model response.");
-  return { text, usage: payload.usageMetadata };
+  return payload.usageMetadata ? { text, usage: payload.usageMetadata } : { text };
 }
 
 async function logOptimizerUsage(env: PromptEnv, result: GeminiResult, task: string) {
@@ -266,9 +266,10 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
     }
   }
 
-  if (tasks.length && env.TIKTOK_SESSIONS) {
+  const lastSelectedTask = tasks.at(-1);
+  if (lastSelectedTask && env.TIKTOK_SESSIONS) {
     try {
-      await env.TIKTOK_SESSIONS.put(cursorKey, tasks[tasks.length - 1], { expirationTtl: 60 * 60 * 24 * 60 });
+      await env.TIKTOK_SESSIONS.put(cursorKey, lastSelectedTask, { expirationTtl: 60 * 60 * 24 * 60 });
     } catch (error) {
       console.warn("Prompt optimizer cursor write failed", error instanceof Error ? error.name : "UnknownError");
     }
