@@ -179,7 +179,7 @@ export const Route = createFileRoute("/api/video-discovery")({
         if (requestedGame !== "all" && !validGames.includes(requestedGame as Game)) {
           return Response.json({ error: "Invalid game filter" }, { status: 400 });
         }
-        const hero = (url.searchParams.get("hero") ?? "").trim().replace(/\\s+/g, " ").slice(0, 50);
+        const hero = (url.searchParams.get("hero") ?? "").trim().replace(/\s+/g, " ").slice(0, 50);
         if (url.searchParams.get("hero") && !hero) return Response.json({ error: "Invalid hero search" }, { status: 400 });
         const env = envFrom(request);
         const games: Game[] = requestedGame === "all" ? validGames : [requestedGame as Game];
