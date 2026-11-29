@@ -14,10 +14,10 @@ type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
 const quick = ["Hook ကောင်းကောင်း ဘယ်လိုလုပ်မလဲ?", "16:9 ဗီဒီယိုကို TikTok မှာ ဘယ်လိုတင်မလဲ?", "Transition ဘယ်လိုသုံးရမလဲ?"];
 
-function Page() {
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);\n
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
