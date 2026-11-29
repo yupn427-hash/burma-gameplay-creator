@@ -688,7 +688,7 @@ async function requestJson(
           totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0)),
         };
       } else if (candidate.provider === "azure-foundry") {
-        const endpoint = config.AZURE_FOUNDRY_ENDPOINT?.trim().replace(/\\/$/, "");
+        const endpoint = config.AZURE_FOUNDRY_ENDPOINT?.trim().replace(/\/$/, "");
         if (!endpoint) throw new Error("Azure AI Foundry endpoint is not configured.");
         const baseUrl = endpoint.endsWith("/openai/v1") ? endpoint : `${endpoint}/openai/v1`;
         response = await fetch(`${baseUrl}/chat/completions`, {
