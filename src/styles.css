@@ -244,16 +244,8 @@
 
 
 
-/* Mobile PWA safe-area and bottom navigation */
-.mobile-bottom-nav {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
-  min-height: calc(4.15rem + env(safe-area-inset-bottom));
-}
-@media (min-width: 1024px) {
-  .mobile-bottom-nav { display: none; }
-}
+/* Mobile touch feedback */
 @media (max-width: 1023px) {
-  body { padding-bottom: env(safe-area-inset-bottom); }
   button, a { -webkit-tap-highlight-color: transparent; }
 }
 
@@ -331,17 +323,6 @@ select.field { color-scheme: dark; }
 .page-heading-kicker::before { content: ""; width: 1rem; height: 2px; border-radius: 2px; background: currentColor; }
 .page-heading h1 { font-size: clamp(1.45rem, 2.4vw, 1.9rem); line-height: 1.25; letter-spacing: -.025em; }
 .page-heading p { max-width: 58rem; margin-top: .45rem; line-height: 1.75; }
-.mobile-bottom-nav {
-  box-shadow: 0 -10px 30px rgba(0,0,0,.2);
-  padding-top: .55rem;
-}
-.mobile-bottom-nav a { min-height: 2.9rem; justify-content: center; transition: color .18s ease, background .18s ease; }
-.mobile-bottom-nav a[aria-current="page"] {
-  border-radius: .8rem;
-  background: color-mix(in oklab, var(--primary) 10%, transparent);
-  font-weight: 700;
-}
-.mobile-bottom-nav a:focus-visible { outline-offset: -2px; }
 .app-main > .space-y-5, .app-main > .space-y-6, .app-main > .space-y-8 { min-width: 0; }
 .app-main :where(table) { width: 100%; border-collapse: separate; border-spacing: 0; }
 .app-main :where(th, td) { padding: .7rem .8rem; border-bottom: 1px solid var(--border); text-align: left; }
