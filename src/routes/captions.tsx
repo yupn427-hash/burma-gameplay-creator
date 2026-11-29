@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy } from "lucide-react";
 import { generateCaption, saveGeneratedResult } from "@/lib/services";
@@ -16,10 +16,10 @@ const copy = async (s: string) => {
   try { await navigator.clipboard.writeText(s); toast.success("ကူးယူပြီးပါပြီ"); } catch { toast.error("ကူးယူ၍ မရပါ"); }
 };
 
-function Page() {
+function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setTone(({ funny: "funny", competitive: "hype", professional: "pro", friendly: "hype" } as const)[p.tone]); }, []);\n
   const [topic, setTopic] = useState("");
-  const [tone, setTone] = useState(() => ({ funny: "funny", competitive: "hype", professional: "pro", friendly: "hype" }[getCreatorPreferences().tone]));
-  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
+  const [tone, setTone] = useState("hype");
+  const [language, setLanguage] = useState<ResultLanguage>("my");
   const [saving, setSaving] = useState(false);
   const t = useTask(generateCaption);
 
