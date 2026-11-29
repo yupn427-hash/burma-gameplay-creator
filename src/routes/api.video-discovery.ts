@@ -171,7 +171,7 @@ export const Route = createFileRoute("/api/video-discovery")({
         }
         const env = envFrom(request);
         const games: Array<"mlbb" | "hok"> = requestedGame === "all" ? ["mlbb", "hok"] : [requestedGame as "mlbb" | "hok"];
-        const cacheKey = `youtube-moba-v1-${games.join("-")}`;
+        const cacheKey = `youtube-moba-v2-${games.join("-")}`;
         const cached = await readCache(env, cacheKey);
         if (cached) return Response.json({ videos: cached, source: "youtube-data-api", cached: true, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         if (!env.YOUTUBE_API_KEY) {
