@@ -20,7 +20,7 @@ type HelpItem = {
   answerEn: string;
   steps: string[];
   stepsEn: string[];
-  route?: "/ideas" | "/encyclopedia" | "/editing" | "/growth" | "/tiktok-analyzer" | "/planner" | "/saved" | "/settings";
+  route?: "/ideas" | "/encyclopedia" | "/editing" | "/growth" | "/tiktok-analyzer" | "/planner" | "/settings";
   routeLabel?: string;
   routeLabelEn?: string;
 };
@@ -59,7 +59,6 @@ const faq: HelpItem[] = [
     answerEn: "Use the Save button on the generated result. Saving to your account may require you to sign in.",
     steps: ["သိမ်းလိုတဲ့ ရလဒ်ကို ရှာပါ။", "ရလဒ်အောက်က Save ခလုတ်ကို နှိပ်ပါ။", "အောင်မြင်ကြောင်း အသိပေးချက်ကို စစ်ဆေးပါ။"],
     stepsEn: ["Find the result you want to keep.", "Select its Save button.", "Check the confirmation message."],
-    route: "/saved", routeLabel: "သိမ်းထားသော ရလဒ်များ", routeLabelEn: "View saved results",
   },
   {
     id: "editing", category: "Editing", categoryEn: "Editing",
@@ -178,7 +177,7 @@ function ContactPage() {
     const reference = matchedFaq
       ? (language === "en"
         ? `${matchedFaq.questionEn} ${matchedFaq.answerEn} ${matchedFaq.stepsEn.join(" ")}`
-        : `${matchedFaq.question} ${matchedFaq.answer} ${matchedFaq.steps.join(" ")}`).slice(0, 650)
+        : `${matchedFaq.question} ${matchedFaq.answer} ${matchedFaq.steps.join(" ")}`).slice(0, 350)
       : "";
     const prompt = `You are the MY GAMING AI AGENT Help Center assistant. Answer accurately using the product reference when relevant. Give the direct answer first, then short numbered steps when useful. Never invent unavailable features, buttons, routes, or integrations. If unsure, say so. Never request passwords, verification codes, or private credentials. Answer only in ${language === "en" ? "English" : "Burmese"}.\nReference: ${reference}\nUser question: ${q}`;
     try {
@@ -294,7 +293,7 @@ function ContactPage() {
 
         <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-2">
           <label htmlFor="help-question" className="text-sm font-medium">{en ? "Your question" : "မေးလိုတဲ့အကြောင်းအရာ"}</label>
-          <textarea id="help-question" className="field min-h-24" maxLength={1200} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={en ? "Example: How do I save a content package?" : "ဥပမာ - Content Package ကို ဘယ်လိုသိမ်းဆည်းရမလဲ။"} />
+          <textarea id="help-question" className="field min-h-24" maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={en ? "Example: How do I save a content package?" : "ဥပမာ - Content Package ကို ဘယ်လိုသိမ်းဆည်းရမလဲ။"} />
           <button type="submit" disabled={busy || !question.trim()} className="btn btn-primary"><Send className="h-4 w-4" />{busy ? (en ? "Thinking..." : "စဉ်းစားနေပါတယ်...") : (en ? "Ask AI" : "AI ကို မေးရန်")}</button>
         </form>
         <p className="text-xs leading-5 text-muted-foreground">{en ? "Do not enter passwords, verification codes, or sensitive account information. AI answers may need verification." : "Password၊ Verification Code နဲ့ ကိုယ်ရေးကိုယ်တာ လျှို့ဝှက်အချက်အလက်များ မထည့်ပါနဲ့။ AI အဖြေတွေကို လိုအပ်ပါက တရားဝင်ရင်းမြစ်နဲ့ ထပ်စစ်ပါ။"}</p>
