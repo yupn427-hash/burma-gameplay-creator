@@ -18,7 +18,11 @@ function Home() {
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
-    const shuffled = [...items].sort(() => Math.random() - 0.5);
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
     setSpotlightShown(shuffled.slice(0, 4));
   };
   useEffect(() => {
@@ -147,7 +151,10 @@ function Home() {
                   <p className="mt-1 font-display text-base font-bold text-primary">{item.hero}</p>
                 </div>
                 <p className="mt-3 flex-1 text-xs leading-6 text-muted-foreground">{item.description}</p>
-                <Link to="/encyclopedia" className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Explore hero" : "Hero အကြောင်း လေ့လာရန်"}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                  <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"}<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                  <Link to="/ideas" search={{ game: item.game }} className="inline-flex items-center gap-2 text-xs font-bold text-foreground">{en ? "Create content" : "Content ဖန်တီးရန်"}<Zap className="h-3.5 w-3.5 text-primary" /></Link>
+                </div>
               </article>
             ))}
           </div>
