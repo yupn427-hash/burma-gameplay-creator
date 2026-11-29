@@ -61,6 +61,9 @@ function Page() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [game, setGame] = useState("all");
   const [saved, setSaved] = useState<string[]>([]);
+  const [customDemos, setCustomDemos] = useState<Demo[]>([]);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [addError, setAddError] = useState("");
   const en = language === "en";
   useEffect(() => {
     const sync = () => setLanguage(getCreatorPreferences().language);
@@ -79,10 +82,50 @@ function Page() {
     };
   }, []);
 
+
   const visibleDemos = useMemo(
-    () => demos.filter((demo) => game === "all" || demo.game === game),
-    [game],
+    () => [...customDemos, ...demos].filter((demo) => game === "all" || demo.game === game),
+    [customDemos, game],
   );
+
+  const addVideo = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAddError("");
+    try {
+      const parsed = new URL(videoUrl.trim());
+      const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+      let videoId = "";
+      if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+      if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
+        if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
+        else if (["/shorts/", "/embed/", "/live/"].some((prefix) => parsed.pathname.startsWith(prefix))) {
+          videoId = parsed.pathname.split("/").filter(Boolean)[1] ?? "";
+        }
+      }
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new Error("invalid");
+      if ([...demos, ...customDemos].some((demo) => demo.youtubeId === videoId)) {
+        setAddError(en ? "This video is already in the demo list." : "ဒီ Video ကို စာရင်းထဲမှာ ထည့်ထားပြီးပါပြီ။");
+        return;
+      }
+      const selectedGame = game === "hok" ? "hok" : "mlbb";
+      const added: Demo = {
+        id: "custom-" + videoId, game: selectedGame,
+        gameLabel: selectedGame === "hok" ? "Honor of Kings" : "Mobile Legends: Bang Bang",
+        title: en ? "Added gameplay video" : "ကိုယ်တိုင်ထည့်ထားသော Gameplay Video",
+        creator: "YouTube", youtubeId: videoId,
+        sourceUrl: "https://www.youtube.com/watch?v=" + videoId,
+        format: en ? "Community video" : "ထည့်သွင်းထားသော Video",
+        hook: "ပထမ ၁–၂ စက္ကန့်မှာ စိတ်ဝင်စားစရာအကောင်းဆုံးအခန်းနဲ့ စတင်ပါ။",
+        edit: "အဓိက Action တွေကို တိုတိုနဲ့ ရှင်းရှင်းလင်းလင်း ဖြတ်တောက်ပါ။",
+        takeaway: "ဒီ Video ထဲက ထူးခြားတဲ့တင်ဆက်ပုံကို ကိုယ့် Content အတွက် အကြံယူပါ။",
+      };
+      setCustomDemos((current) => [added, ...current]);
+      setVideoUrl("");
+    } catch {
+      setAddError(en ? "Enter a valid YouTube video, Shorts, or youtu.be link." : "မှန်ကန်တဲ့ YouTube Video၊ Shorts သို့မဟုတ် youtu.be Link ထည့်ပါ။");
+    }
+  };
+
 
   const toggleSave = (demo: Demo) => {
     const next = saved.includes(demo.id)
@@ -123,6 +166,19 @@ function Page() {
             <option value="hok">Honor of Kings</option>
           </select>
         </label>
+      </section>
+
+      <section className="panel space-y-3">
+        <div>
+          <h2 className="text-sm font-bold">{en ? "Add a demo video" : "Demo Video အသစ်ထည့်ရန်"}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{en ? "Paste any public YouTube video or Shorts link to add it to this session." : "အများပြည်သူကြည့်ရှုနိုင်တဲ့ YouTube Video သို့မဟုတ် Shorts Link ကို ထည့်နိုင်ပါတယ်။"}</p>
+        </div>
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={addVideo}>
+          <input className="field min-w-0 flex-1" type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label={en ? "YouTube video URL" : "YouTube Video Link"} />
+          <button className="btn btn-primary shrink-0" type="submit">{en ? "Add video" : "Video ထည့်ရန်"}</button>
+        </form>
+        {addError && <p role="alert" className="text-xs text-destructive">{addError}</p>}
+        {customDemos.length > 0 && <p className="text-xs text-muted-foreground">{en ? customDemos.length + " custom video(s) added in this session." : "ဒီ Session မှာ Video " + customDemos.length + " ခု ထည့်ထားပါတယ်။"}</p>}
       </section>
 
       <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.06] p-3 text-xs leading-5 text-muted-foreground">
