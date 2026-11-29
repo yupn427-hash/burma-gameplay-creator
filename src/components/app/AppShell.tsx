@@ -1,12 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Menu, X, Gamepad2, UserCircle, Radio, ChevronRight } from "lucide-react";
-import { useAuth } from "@/hooks/use-auth";
+import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
-  const { user } = useAuth();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const side = (
     <nav className="flex flex-col gap-1.5 px-3 pb-5">
@@ -22,10 +20,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         );
       })}
-      <div className="mx-3 my-3 h-px bg-sidebar-border" />
-      <Link to={user ? "/account" : "/auth"} onClick={() => setOpen(false)} className="app-nav-link flex items-center gap-3 rounded-xl border border-sidebar-border/80 bg-white/[.025] px-3 py-3 text-sm text-accent hover:bg-sidebar-accent/60">
-        <UserCircle className="h-[17px] w-[17px]" />{user ? "ကျွန်ုပ်၏ အကောင့်" : "အကောင့်ဝင်ရန်"}
-      </Link>
       <div className="mx-1 mt-5 rounded-xl border border-primary/15 bg-primary/[.045] p-3">
         <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Radio className="h-3 w-3" /> Creator Station</div>
         <p className="mt-2 text-xs leading-5 text-muted-foreground">Gaming content ဖန်တီးမှုကို တစ်နေရာတည်းမှာ စီမံပါ။</p>
