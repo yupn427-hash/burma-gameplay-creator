@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
+import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
 export const Route = createFileRoute("/auth")({
   head: () => seo("အကောင့်ဝင်ရန် | Sign in", "MY GAMING AI AGENT — Sign in or create an account."),
@@ -70,7 +71,7 @@ const copy = {
 
 function Page() {
   const nav = useNavigate();
-  const [language, setLanguage] = useState<"my" | "en">("my");
+  const [language, setLanguage] = useState<"my" | "en">(() => getCreatorPreferences().language);
   const t = copy[language];
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
@@ -143,8 +144,8 @@ function Page() {
     <div className="mx-auto max-w-md">
       <div className="mb-3 flex justify-end">
         <div className="flex rounded-lg border border-border p-1" aria-label="Choose language">
-          <button type="button" onClick={() => setLanguage("my")} aria-pressed={language === "my"} className={`rounded-md px-3 py-2 text-sm ${language === "my" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>မြန်မာ</button>
-          <button type="button" onClick={() => setLanguage("en")} aria-pressed={language === "en"} className={`rounded-md px-3 py-2 text-sm ${language === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>English</button>
+          <button type="button" onClick={() => { setPreferredLanguage("my"); setLanguage("my"); }} aria-pressed={language === "my"} className={`rounded-md px-3 py-2 text-sm ${language === "my" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>မြန်မာ</button>
+          <button type="button" onClick={() => { setPreferredLanguage("en"); setLanguage("en"); }} aria-pressed={language === "en"} className={`rounded-md px-3 py-2 text-sm ${language === "en" ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>English</button>
         </div>
       </div>
       <PageHeader title={mode === "in" ? t.signIn : t.signUp} desc={t.description} />
