@@ -32,11 +32,11 @@ function Page() {
     <div>
       <PageHeader title="Gaming Content အိုင်ဒီယာ" desc="ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။" />
       <div className="panel mb-5 flex flex-col gap-3 sm:flex-row">
-        <input className="field" placeholder="ဥပမာ - Mobile Legends" value={game} onChange={(e) => setGame(e.target.value)} />
+        <input className="field" placeholder={language === "en" ? "e.g. Mobile Legends" : "ဥပမာ - Mobile Legends"} value={game} onChange={(e) => setGame(e.target.value)} />
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />
         <RunButton status={t.status} label="အိုင်ဒီယာ ယူရန်" onClick={() => t.run(game, language)} />
       </div>
-      <Result status={t.status} error={t.error} empty="အိုင်ဒီယာ မရှိသေးပါ။ ဂိမ်းအမည် ထည့်ပါ။">
+      <Result status={t.status} error={t.error} empty={language === "en" ? "No ideas yet. Enter a game name to begin." : "အိုင်ဒီယာ မရှိသေးပါ။ ဂိမ်းအမည် ထည့်ပါ။"}>
         <LanguageSwitch value={language} onChange={setLanguage} />
         <div className="grid gap-3 md:grid-cols-2">{t.data?.map((idea, index) => (
           <div key={index} className="panel text-sm leading-7">
@@ -44,7 +44,7 @@ function Page() {
             <BilingualText value={idea} language={language} />
           </div>
         ))}</div>
-        <button className="btn btn-primary mt-4" disabled={saving} onClick={save}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
+        <button className="btn btn-primary mt-4" disabled={saving} onClick={save}>{saving ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save to account" : "အကောင့်ထဲ သိမ်းရန်")}</button>
       </Result>
     </div>
   );
