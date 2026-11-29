@@ -384,6 +384,29 @@ export const schemas = {
   list: { type: "object", properties: { items: strList }, required: ["items"], additionalProperties: false },
   caption: { type: "object", properties: { captions: strList, hashtags: strList }, required: ["captions", "hashtags"], additionalProperties: false },
   answer: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"], additionalProperties: false },
+  homeGameSpotlight: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        minItems: 8,
+        maxItems: 8,
+        items: {
+          type: "object",
+          properties: {
+            game: { type: "string" },
+            genre: { type: "string" },
+            hero: { type: "string" },
+            description: { type: "string" }
+          },
+          required: ["game", "genre", "hero", "description"],
+          additionalProperties: false
+        }
+      }
+    },
+    required: ["items"],
+    additionalProperties: false
+  },
   heroEncyclopedia: {
     type: "object",
     properties: {
