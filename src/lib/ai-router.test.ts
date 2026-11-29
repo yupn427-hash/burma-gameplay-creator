@@ -62,6 +62,15 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates.map((candidate) => candidate.model).sort()).toEqual([...CLOUDFLARE_FREE_MODELS].sort());
   });
 
+  it("keeps Cloudflare-only configuration isolated from other configured providers", () => {
+    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      AI_PROVIDER: "cloudflare", AI_FALLBACK_PROVIDERS: "cloudflare", AI: {},
+      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key",
+    });
+    expect(route.candidates.every((candidate) => candidate.provider === "cloudflare")).toBe(true);
+    expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
+  });
+
   it("uses Gemini as the backwards-compatible default", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-base",
