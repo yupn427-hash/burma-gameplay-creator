@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
-import { GlobalBackgroundSettings } from "./GlobalBackgroundSettings";
+import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -11,6 +11,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
+    void applySavedGlobalBackground();
     window.addEventListener("bgc-language-change", syncLanguage);
     window.addEventListener("bgc:preferences-updated", syncLanguage);
     return () => {
@@ -87,7 +88,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">
-          {path === "/settings" && <div className="mb-5"><GlobalBackgroundSettings /></div>}
           {children}
         </main>
       </div>
