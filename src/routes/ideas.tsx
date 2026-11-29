@@ -12,7 +12,7 @@ export const Route = createFileRoute("/ideas")({
   component: Page,
 });
 
-const days = ["တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ", "တနင်္ဂနွေ"];
+const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function Page() {
   const [game, setGame] = useState("");
@@ -22,7 +22,7 @@ function Page() {
   const [duration, setDuration] = useState<"15" | "30" | "60" | "90">("30");
   const [tone, setTone] = useState<"funny" | "competitive" | "professional" | "friendly">("competitive");
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const [plannerDay, setPlannerDay] = useState(days[0]!);
+  const [plannerDay, setPlannerDay] = useState(localDate());
   const [plannerTime, setPlannerTime] = useState("19:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
@@ -156,9 +156,7 @@ function Page() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">{en ? "Your Content Packages" : "ဖန်တီးထားသော Content Package များ"}</h2><p className="text-xs text-muted-foreground">{task.data?.length ?? 0} {en ? "packages generated" : "ခု ဖန်တီးပြီးပါပြီ"}</p></div>
           <div className="flex flex-wrap items-center gap-2">
-            <select className="field w-auto min-w-32" value={plannerDay} onChange={(e) => setPlannerDay(e.target.value)}>
-              {days.map((day, index) => <option key={day} value={day}>{en ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][index] : day}</option>)}
-            </select>
+            <input className="field w-auto" type="date" min={localDate()} value={plannerDay} onChange={(e) => setPlannerDay(e.target.value)} aria-label={en ? "Planner date" : "တင်မည့်နေ့စွဲ"} />
             <input className="field w-auto" type="time" value={plannerTime} onChange={(e) => setPlannerTime(e.target.value)} aria-label={en ? "Planner time" : "တင်မည့်အချိန်"} />
           </div>
         </div>
