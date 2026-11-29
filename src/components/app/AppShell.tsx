@@ -23,6 +23,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings", "/about": "About",
   } : {};
   const path = useRouterState({ select: (s) => s.location.pathname });
+
+  // Count real page visits in this browser so Dashboard Quick Access reflects usage.
+  useEffect(() => {
+    if (path === "/" || path === "/about") return;
+    try {
+      const key = "bgc:route-usage:v1";
+      const stored = JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, number>;
+      const visits = { ...stored, [path]: Math.max(0, Number(stored[path]) || 0) + 1 };
+      localStorage.setItem(key, JSON.stringify(visits));
+      window.dispatchEvent(new Event("bgc:route-usage-updated"));
+    } catch {
+      // Keep navigation working if browser storage is unavailable.
+    }
+  }, [path]);
   const side = (
     <nav className="flex flex-col gap-1.5 px-3 pb-5">
       <p className="px-3 pb-2 pt-3 font-display text-[10px] font-bold uppercase tracking-[.22em] text-muted-foreground">{language === "en" ? "Command Center" : "ထိန်းချုပ်ရေး မီနူး"}</p>
