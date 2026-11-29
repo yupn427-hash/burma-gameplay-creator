@@ -5,6 +5,7 @@ export type AiOutputExpectation = {
   exactArrayLengths?: Record<string, number>;
   mustInclude?: string[];
   forbiddenText?: string[];
+  requiredScript?: "my" | "en";
 };
 
 export type AiEvaluationResult = {
@@ -77,6 +78,15 @@ export function evaluateAiOutput(
       name: `array-length:${path}`,
       passed: Array.isArray(value) && value.length === length,
       detail: `Expected exactly ${length} items.`,
+    });
+  }
+
+  if (expectation.requiredScript) {
+    const containsMyanmar = /[\\u1000-\\u109F]/.test(raw);
+    checks.push({
+      name: `required-script:${expectation.requiredScript}`,
+      passed: expectation.requiredScript === "my" ? containsMyanmar : !containsMyanmar,
+      detail: "Checks the selected writing system in the serialized response.",
     });
   }
 
