@@ -84,7 +84,7 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
     const userMonthly = sum(mine);
     const result: Record<string, unknown> = {
       email: user.email, isAdmin,
-      limits: { dailyRequests: numberSetting(config.AI_DAILY_REQUEST_LIMIT), monthlyRequests: numberSetting(config.AI_MONTHLY_REQUEST_LIMIT) },
+      limits: { dailyRequests: numberSetting(config.AI_DAILY_REQUEST_LIMIT) ?? 30, monthlyRequests: numberSetting(config.AI_MONTHLY_REQUEST_LIMIT) ?? 500 },
       user: { daily: userDaily, monthly: userMonthly, dailyEstimatedCostUsd: cost(userDaily), monthlyEstimatedCostUsd: cost(userMonthly) },
       pricingConfigured: inputRate !== null && outputRate !== null,
       period: { monthStart, dayStart },
