@@ -33,11 +33,58 @@ const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: str
   },
 ];
 
-function getOfficialLoreLinks(gameName: string) {
+const HONOR_OF_KINGS_HERO_IDS: Record<string, string> = {
+  "diao chan": "141",
+  diaochan: "141",
+  "di renjie": "133",
+  erin: "155",
+  "lady sun": "111",
+  "sun shangxiang": "111",
+  "li bai": "131",
+  "lu bu": "123",
+  "zhang fei": "171",
+  houyi: "169",
+  "hou yi": "169",
+  mulan: "154",
+  "han xin": "150",
+  hanxin: "150",
+  kongming: "190",
+  "zhuge liang": "190",
+  alessio: "545",
+};
+
+function getOfficialLoreLinks(gameName: string, heroName: string) {
   const normalized = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  return OFFICIAL_LORE_PORTALS.find(({ match }) =>
+  const hero = heroName.trim();
+  const heroKey = hero.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const game = OFFICIAL_LORE_PORTALS.find(({ match }) =>
     match.some((name) => normalized.includes(name) || name.includes(normalized))
-  )?.links ?? [];
+  );
+  if (!game) return [];
+
+  if (normalized.includes("mobile legends") || normalized === "mlbb") {
+    return [
+      { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${encodeURIComponent(hero.replace(/\\s+/g, ""))}`, note: "Direct official Moonton story page for this hero. If the name is not recognized, use the official lore directory below." },
+      ...game.links,
+    ];
+  }
+
+  if (normalized.includes("dota")) {
+    return [
+      { title: `Valve — ${hero} Official Hero Lore`, url: `https://www.dota2.com/workshop/requirements/${encodeURIComponent(hero)}?l=english`, note: "Direct Valve workshop hero page; Valve notes that this collection covers only heroes enabled for the Source 2 workshop. If unavailable, use the full hero directory." },
+      ...game.links,
+    ];
+  }
+
+  if (normalized.includes("honor of king") || normalized === "hok") {
+    const id = HONOR_OF_KINGS_HERO_IDS[heroKey];
+    return [
+      ...(id ? [{ title: `Honor of Kings — ${hero} Official Hero Profile & Story`, url: `https://world.honorofkings.com/zlkdatasys/ip/hero/en/${id}.html`, note: "Verified official hero profile with biography and linked story content." }] : []),
+      ...game.links,
+    ];
+  }
+
+  return game.links;
 }
 
 function Page() {
@@ -54,7 +101,7 @@ function Page() {
   };
 
   const entry = task.data;
-  const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game) : [];
+  const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game, entry.hero || hero) : [];
   const section = (title: string, englishTitle: string, items: string[]) => (
     <section className="panel">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
