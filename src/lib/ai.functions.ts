@@ -13,9 +13,9 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
   .handler(async ({ data }) => askJson<{
-    game: string; hero: string; overview: string; role: string; difficulty: string; lore: string;
-    skills: { name: string; type: string; effect: string; usage: string }[];
-    combos: string[]; build: string[]; counters: string[]; threats: string[];
+    game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
+    skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
+    combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
     strengths: string[]; weaknesses: string[]; patchNote: string;
     sources: { title: string; url: string }[];
   }>(
@@ -35,6 +35,11 @@ OFFLINE KNOWLEDGE RULES:
 - sources must be an empty array. Never fabricate citations or source URLs.
 - Clearly distinguish established general knowledge from uncertain or patch-dependent recommendations.
 
+IMAGE DATA RULES:
+- heroImageUrl must be a direct HTTPS image URL only if you are genuinely certain it is an authentic image for this exact hero and game; otherwise return an empty string.
+- For every skill imageUrl and buildItems imageUrl, use a direct HTTPS image URL only when genuinely certain it is the exact in-game icon; otherwise return an empty string.
+- Never invent URLs, use search-result pages as image URLs, or substitute unrelated artwork.
+- buildItems should contain ordered, concise equipment recommendations with a reason for each; if the game has no item build, return an empty array.
 Return useful, detailed but concise content. Explain skills and how to use them, practical combos or play patterns, suitable build/loadout when applicable, favorable matchups and threats only when known, strengths, weaknesses, and lore. If a section cannot be reliably recalled, clearly say that rather than filling it with guesses.
 Return the exact schema only. Every user-facing sentence must use the selected language; keep official game, character and ability names unchanged.`,
     "hero-encyclopedia",
