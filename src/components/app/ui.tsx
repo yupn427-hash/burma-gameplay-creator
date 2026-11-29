@@ -82,10 +82,11 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။": "Manage your creator profile, website language, AI preferences, appearance, and account data in one place.",
   };
   return (
-    <div className="mb-6">
-      <h1 className="font-display text-2xl font-bold md:text-3xl">{en ? titles[title] ?? title : title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{en ? descriptions[desc] ?? desc : desc}</p>
-    </div>
+    <header className="page-heading">
+      <span className="page-heading-kicker">{en ? "CREATOR WORKSPACE" : "CREATOR WORKSPACE"}</span>
+      <h1 className="font-display font-bold text-foreground">{en ? titles[title] ?? title : title}</h1>
+      <p className="text-sm text-muted-foreground">{en ? descriptions[desc] ?? desc : desc}</p>
+    </header>
   );
 }
 
