@@ -35,7 +35,7 @@ function Page() {
     setLanguage(p.language);
     setGame(presetGame || p.game);
     setTone(p.tone === "friendly" ? "friendly" : p.tone);
-  }, []);
+  }, [presetGame]);
 
   const generate = () => task.run({ game, topic, audience, platform, duration, tone, language });
 
