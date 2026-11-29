@@ -156,6 +156,13 @@ function Home() {
     void load();
     return () => { active = false; };
   }, [en]);
+  useEffect(() => {
+    if (spotlightLoading || spotlightItems.length < 4) return;
+    const rotate = window.setInterval(() => {
+      if (document.visibilityState === "visible") pickSpotlight(spotlightItems);
+    }, 15000);
+    return () => window.clearInterval(rotate);
+  }, [spotlightLoading, spotlightItems]);
   const featureText: Record<string, { title: string; description: string; action: string }> = en ? {
     "/ideas": { title: "Content Ideas", description: "Create distinctive gameplay video ideas for your game.", action: "Generate ideas" },
     "/encyclopedia": { title: "Hero Encyclopedia", description: "Explore heroes and characters across different games.", action: "Find a hero" },
