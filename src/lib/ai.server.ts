@@ -256,7 +256,7 @@ async function requestJson(
   return output;
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean }): Promise<T> {
   try {
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
@@ -264,10 +264,13 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema));
     // Web search is opt-in and stays OFF unless explicitly enabled in the server environment.
     // This keeps Tavily from consuming credits on the Free-plan default.
-    const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true";
+    const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
     const webContext = webSearchEnabled && options?.webSearchQuery
       ? await getWebSearchContext(options.webSearchQuery)
       : "";
+    if (options?.forceWebSearch && !webContext.includes("WEB SEARCH RESULTS")) {
+      throw new Error("Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily API key နှင့် Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
+    }
     const enrichedPrompt = webContext ? `${prompt}\n\n${webContext}` : prompt;
 
     const language = options?.language ?? "my";
@@ -344,4 +347,26 @@ export const schemas = {
   list: { type: "object", properties: { items: strList }, required: ["items"], additionalProperties: false },
   caption: { type: "object", properties: { captions: strList, hashtags: strList }, required: ["captions", "hashtags"], additionalProperties: false },
   answer: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"], additionalProperties: false },
+  heroEncyclopedia: {
+    type: "object",
+    properties: {
+      game: { type: "string" },
+      hero: { type: "string" },
+      overview: { type: "string" },
+      role: { type: "string" },
+      difficulty: { type: "string" },
+      lore: { type: "string" },
+      skills: { type: "array", items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, effect: { type: "string" }, usage: { type: "string" } }, required: ["name", "type", "effect", "usage"], additionalProperties: false } },
+      combos: strList,
+      build: strList,
+      counters: strList,
+      threats: strList,
+      strengths: strList,
+      weaknesses: strList,
+      patchNote: { type: "string" },
+      sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"], additionalProperties: false } }
+    },
+    required: ["game", "hero", "overview", "role", "difficulty", "lore", "skills", "combos", "build", "counters", "threats", "strengths", "weaknesses", "patchNote", "sources"],
+    additionalProperties: false
+  },
 };
