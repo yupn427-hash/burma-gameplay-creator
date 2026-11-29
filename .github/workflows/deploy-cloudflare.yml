@@ -46,4 +46,4 @@ jobs:
           --var AI_PROVIDER_REASONING:${{ vars.AI_PROVIDER_REASONING || 'random' }}
           --var AI_PROVIDER_CREATIVE:${{ vars.AI_PROVIDER_CREATIVE || 'random' }}
           --var AI_FALLBACK_PROVIDERS:${{ vars.AI_FALLBACK_PROVIDERS || 'gemini,cloudflare,openrouter' }}
-          --var OPENROUTER_MODEL:${{ vars.OPENROUTER_MODEL || 'openai/gpt-4o-mini' }}
+          --var OPENROUTER_MODEL:${{ vars.OPENROUTER_MODEL || 'openrouter/free' }}
