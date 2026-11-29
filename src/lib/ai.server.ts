@@ -703,12 +703,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // request, when needed, receives the same bounded window.
     const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions));
     const cacheRouteConfig = getProviderConfig();
-    const cacheRoute = resolveAiModelRoute(name, prompt, {
-      AI_MODEL: cacheRouteConfig.model,
-      AI_MODEL_FAST: cacheRouteConfig.fastModel,
-      AI_MODEL_REASONING: cacheRouteConfig.reasoningModel,
-      AI_MODEL_CREATIVE: cacheRouteConfig.creativeModel,
-    });
+    const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
     const cacheKey = options?.cacheKey ? `hero-encyclopedia:v3:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
