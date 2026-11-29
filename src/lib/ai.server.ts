@@ -177,8 +177,7 @@ async function requestJson(
     inputChars: input.length,
   });
 
-  {
-    if (!config.apiKey) {
+  if (!config.apiKey) {
       throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
     }
     const model = config.model || "gemini-3.5-flash-lite";
@@ -242,9 +241,6 @@ async function requestJson(
     if (!output?.trim()) {
       throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
     }
-    return output;
-  }
-
   return output;
 }
 
