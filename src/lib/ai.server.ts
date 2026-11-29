@@ -15,6 +15,7 @@ type AiRuntimeEnv = {
   GEMINI_API_KEY?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   GEMINI_MODEL?: string;
   GEMINI_MODEL_FAST?: string;
   GEMINI_MODEL_REASONING?: string;
@@ -89,6 +90,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_MONTHLY_REQUEST_LIMIT: runtimeEnv?.AI_MONTHLY_REQUEST_LIMIT ?? localEnv.AI_MONTHLY_REQUEST_LIMIT,
     AI_USAGE_ADMIN_EMAILS: runtimeEnv?.AI_USAGE_ADMIN_EMAILS ?? localEnv.AI_USAGE_ADMIN_EMAILS,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
+    AI: runtimeEnv?.AI,
   };
 }
 
@@ -244,6 +246,7 @@ function getProviderConfig() {
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: env.GEMINI_MODEL_REASONING, GEMINI_MODEL_CREATIVE: env.GEMINI_MODEL_CREATIVE,
     OPENAI_MODEL: env.OPENAI_MODEL, OPENAI_MODEL_FAST: env.OPENAI_MODEL_FAST,
@@ -253,7 +256,7 @@ function getProviderConfig() {
   };
 }
 async function recordAiUsage(input: {
-  provider: "gemini" | "openai" | "anthropic";
+  provider: "gemini" | "openai" | "anthropic" | "cloudflare";
   model: string; task: string; promptTokens: number; outputTokens: number;
   totalTokens: number; thinkingTokens?: number; durationMs: number;
 }) {
@@ -471,10 +474,11 @@ type ProviderResult = {
   thinkingTokens?: number;
 };
 
-function providerApiKey(provider: "gemini" | "openai" | "anthropic", config: ReturnType<typeof getProviderConfig>) {
+function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare", config: ReturnType<typeof getProviderConfig>) {
   if (provider === "gemini") return config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
-  return config.ANTHROPIC_API_KEY;
+  if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
+  return config.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
 
 function anthropicCompatibleSchema(value: unknown): unknown {
@@ -554,6 +558,22 @@ async function requestJson(
           outputTokens: payload.usageMetadata?.candidatesTokenCount ?? 0,
           totalTokens: payload.usageMetadata?.totalTokenCount ?? 0,
           thinkingTokens: payload.usageMetadata?.thoughtsTokenCount ?? 0,
+        };
+      } else if (candidate.provider === "cloudflare") {
+        if (!config.AI) throw new Error("Cloudflare Workers AI binding is not configured.");
+        const result = await config.AI.run(candidate.model, {
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: input },
+          ],
+          response_format: { type: "json_object" },
+        }) as { response?: string; result?: { response?: string }; usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } };
+        output = result.response || result.result?.response || "";
+        usage = {
+          output,
+          promptTokens: result.usage?.prompt_tokens ?? 0,
+          outputTokens: result.usage?.completion_tokens ?? 0,
+          totalTokens: result.usage?.total_tokens ?? ((result.usage?.prompt_tokens ?? 0) + (result.usage?.completion_tokens ?? 0)),
         };
       } else if (candidate.provider === "openai") {
         response = await fetch("https://api.openai.com/v1/responses", {
