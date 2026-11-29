@@ -1,7 +1,11 @@
 import { getRequest } from "@tanstack/react-start/server";
+import { resolveAiModelRoute } from "./ai-router";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
+  AI_MODEL_FAST?: string;
+  AI_MODEL_REASONING?: string;
+  AI_MODEL_CREATIVE?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
   SUPABASE_URL?: string;
@@ -34,6 +38,9 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
   const localEnv = typeof process !== "undefined" ? process.env : {};
   return {
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
+    AI_MODEL_FAST: runtimeEnv?.AI_MODEL_FAST ?? localEnv.AI_MODEL_FAST,
+    AI_MODEL_REASONING: runtimeEnv?.AI_MODEL_REASONING ?? localEnv.AI_MODEL_REASONING,
+    AI_MODEL_CREATIVE: runtimeEnv?.AI_MODEL_CREATIVE ?? localEnv.AI_MODEL_CREATIVE,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
     SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
@@ -194,6 +201,9 @@ function getProviderConfig() {
   return {
     apiKey: env.GEMINI_API_KEY,
     model: env.AI_MODEL,
+    fastModel: env.AI_MODEL_FAST,
+    reasoningModel: env.AI_MODEL_REASONING,
+    creativeModel: env.AI_MODEL_CREATIVE,
   };
 }
 
@@ -414,12 +424,20 @@ async function requestJson(
 ): Promise<string> {
   await enforceAiRequestLimits();
   const config = getProviderConfig();
-  const modelForLog = config.model || "gemini-3.5-flash-lite";
+  const route = resolveAiModelRoute(name, input, {
+    AI_MODEL: config.model,
+    AI_MODEL_FAST: config.fastModel,
+    AI_MODEL_REASONING: config.reasoningModel,
+    AI_MODEL_CREATIVE: config.creativeModel,
+  });
+  let model = route.model;
+  const modelForLog = model;
   const requestStartedAt = Date.now();
   // Log only non-sensitive request metadata; never log prompts, keys, or headers.
   console.info("AI provider request started", {
     provider: "gemini",
     model: modelForLog,
+    route: route.kind,
     task: name,
     inputChars: input.length,
   });
@@ -427,43 +445,61 @@ async function requestJson(
   if (!config.apiKey) {
     throw new Error("Gemini ချိတ်ဆက်ရန် GEMINI_API_KEY Secret ထည့်ရန် လိုအပ်ပါသည်။");
   }
-  const model = config.model || "gemini-3.5-flash-lite";
+
+  const sendToGemini = (modelName: string) => fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": config.apiKey!,
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{
+            text: `${SYSTEM}${taskInstructions ? `\\n\\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\\n${taskInstructions}` : ""}\\n\\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\\n${JSON.stringify(schema)}`,
+          }],
+        },
+        contents: [{ role: "user", parts: [{ text: input }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: schema,
+          thinkingConfig: { thinkingLevel: "low" },
+        },
+      }),
+    },
+  );
+
   let response: Response;
   try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": config.apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`,
-            }],
-          },
-          contents: [{ role: "user", parts: [{ text: input }] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseJsonSchema: schema,
-            // Flash-Lite is optimized for latency-sensitive, lightweight tasks.
-            // Low thinking keeps structured creator responses fast.
-            thinkingConfig: { thinkingLevel: "low" },
-          },
-        }),
-      },
-    );
+    response = await sendToGemini(model);
+    if (!response.ok && route.fallbackModel) {
+      console.warn("Specialist Gemini model failed; retrying with the base model", {
+        task: name,
+        route: route.kind,
+        status: response.status,
+      });
+      model = route.fallbackModel;
+      response = await sendToGemini(model);
+    }
   } catch (error) {
-    console.error("AI provider fetch failed", {
-      provider: "gemini",
-      model,
+    if (!route.fallbackModel) {
+      console.error("AI provider fetch failed", {
+        provider: "gemini",
+        model,
+        task: name,
+        elapsedMs: Date.now() - requestStartedAt,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+      throw error;
+    }
+    console.warn("Specialist Gemini model request errored; retrying with the base model", {
       task: name,
-      elapsedMs: Date.now() - requestStartedAt,
+      route: route.kind,
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    throw error;
+    model = route.fallbackModel;
+    response = await sendToGemini(model);
   }
   console.info("AI provider response received", {
     provider: "gemini",
