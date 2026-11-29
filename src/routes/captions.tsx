@@ -35,8 +35,7 @@ function Page() {
         "",
         "Hashtags:",
         t.data.hashtags.join(" "),
-      ].join("
-");
+      ].join("\n");
       await saveGeneratedResult("captions", topic, content);
       toast.success("Caption နှင့် Hashtag များကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
