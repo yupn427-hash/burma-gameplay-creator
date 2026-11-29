@@ -69,7 +69,7 @@ function readPrefs(): BackgroundPrefs {
   } catch { return { backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }; }
 }
 export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" | "en" }) {
-  const [draft, setDraft] = useState<BackgroundPrefs>({ backgroundPreset: "arena", backgroundDim: 0.3, hasBackgroundImage: false });
+  const [draft, setDraft] = useState<BackgroundPrefs>({ backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false });
   const [file, setFile] = useState<File | null>(null);
   const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
