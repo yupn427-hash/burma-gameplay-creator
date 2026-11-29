@@ -695,8 +695,8 @@ export const schemas = {
     properties: {
       items: {
         type: "array",
-        minItems: 8,
-        maxItems: 8,
+        minItems: 16,
+        maxItems: 16,
         items: {
           type: "object",
           properties: {
