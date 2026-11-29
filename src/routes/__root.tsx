@@ -127,6 +127,14 @@ function RootComponent() {
     root.dataset.density = p.density;
     root.dataset.motion = p.motion ? "on" : "off";
     root.style.colorScheme = p.theme;
+    root.lang = p.language === "en" ? "en" : "my";
+    const syncLanguage = () => { document.documentElement.lang = getCreatorPreferences().language === "en" ? "en" : "my"; };
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
   }, []);
 
   return (
