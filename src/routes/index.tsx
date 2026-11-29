@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import { Lightbulb, Wand2, TrendingUp, Facebook, ArrowUpRight, BookOpen, Gamepad2, Target, Zap, ShieldCheck } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -16,35 +16,6 @@ const mainFeatures = [
   { icon: TrendingUp, tag: "GROWTH OPS", title: "TikTok တိုးတက်ရေး", description: "Content Strategy နဲ့ လုပ်ဆောင်ရမယ့် အစီအစဉ်တွေ ရယူပါ။", to: "/growth", action: "အစီအစဉ် ရယူရန်", number: "04" },
 ];
 
-type MascotPose = "wave" | "think" | "create" | "cheer";
-
-function GamingMascot({ pose = "wave", compact = false }: { pose?: MascotPose; compact?: boolean }) {
-  const mascotId = useId().replace(/:/g, "");
-  return (
-    <svg viewBox="0 0 180 190" role="img" aria-label="Cute blue and purple gaming mascot" className={compact ? "gaming-mascot-svg gaming-mascot-compact" : "gaming-mascot-svg"}>
-      <defs>
-        <linearGradient id={`${mascotId}-body`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#60d8ff"/><stop offset=".52" stopColor="#6685ff"/><stop offset="1" stopColor="#a46bff"/></linearGradient>
-        <linearGradient id={`${mascotId}-belly`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#f4f8ff"/><stop offset="1" stopColor="#cbd8ff"/></linearGradient>
-      </defs>
-      <ellipse cx="90" cy="174" rx="48" ry="8" fill="#6d73ff" opacity=".2"/>
-      <g className="mascot-float">
-        <path d="M49 48 37 26q-3-7 5-8l25 17M131 48l12-22q4-7-4-8l-25 17" fill="#778cff" stroke="#b7c7ff" strokeWidth="4" strokeLinecap="round"/>
-        <rect x="39" y="35" width="102" height="92" rx="34" fill={`url(#${mascotId}-body)`} stroke="#c6d6ff" strokeWidth="3"/>
-        <path d="M57 91q0-22 33-22t33 22v18q-33 17-66 0z" fill={`url(#${mascotId}-belly)`}/>
-        <rect x="55" y="56" width="70" height="34" rx="16" fill="#101b42"/>
-        <ellipse className="mascot-eye" cx="75" cy="72" rx="5" ry="7" fill="#8ff5ff"/><ellipse className="mascot-eye mascot-eye-delay" cx="105" cy="72" rx="5" ry="7" fill="#c9a2ff"/>
-        <path d="M82 83q8 7 16 0" fill="none" stroke="#8cecff" strokeWidth="2.5" strokeLinecap="round"/>
-        <path d="M49 104 34 117q-5 5 0 10l15 4" fill="none" stroke="#8ba5ff" strokeWidth="12" strokeLinecap="round" className={pose === "wave" || pose === "cheer" ? "mascot-wave-arm" : ""}/>
-        <path d="M131 104 146 117q5 5 0 10l-15 4" fill="none" stroke="#8ba5ff" strokeWidth="12" strokeLinecap="round"/>
-        <rect x="62" y="125" width="22" height="24" rx="9" fill="#657dff"/><rect x="96" y="125" width="22" height="24" rx="9" fill="#657dff"/>
-        <path d="M67 139h12m-6-6v12M103 138h10" stroke="#d9e5ff" strokeWidth="2.5" strokeLinecap="round"/>
-        {pose === "think" && <g className="mascot-spark"><circle cx="145" cy="35" r="12" fill="#b28aff"/><path d="M145 27v16m-8-8h16" stroke="white" strokeWidth="2.5" strokeLinecap="round"/></g>}
-        {pose === "create" && <path d="m147 29 3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#9bf4ff" className="mascot-spark"/>}
-        {pose === "cheer" && <path d="m30 38 3 7 7 3-7 3-3 7-3-7-7-3 7-3zM148 54l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#c6a0ff" className="mascot-spark"/>}
-      </g>
-    </svg>
-  );
-}
 
 function Home() {
   const en = useUiLanguage() === "en";
@@ -95,7 +66,6 @@ function Home() {
             <Link to="/encyclopedia" className="esports-outline inline-flex items-center gap-2 px-4 py-3 text-sm font-semibold text-foreground"><Gamepad2 className="h-4 w-4 text-primary" /> {en ? "Hero Database" : "Hero Database"}</Link>
           </div>
         </div>
-        <div className="pointer-events-none absolute bottom-2 right-1 w-24 opacity-70 sm:bottom-auto sm:right-5 sm:top-1/2 sm:w-48 sm:-translate-y-1/2 sm:opacity-100 lg:right-12 lg:w-56" aria-hidden="true"><GamingMascot pose="wave" /><div className="mascot-orbit" /></div>
         <div aria-hidden="true" className="relative z-10 mt-8 flex items-center gap-3 border-t border-white/10 pt-5 sm:mt-10">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary shadow-[0_0_24px_rgba(163,230,53,0.12)] sm:h-14 sm:w-14">
             <Lightbulb className="h-6 w-6 sm:h-7 sm:w-7" />
@@ -167,7 +137,7 @@ function Home() {
       </section>
 
 
-      <Link to="/contact" aria-label={en ? "Open Contact Us and AI help" : "Contact Us နှင့် AI အကူအညီဖွင့်ရန်"} className="mascot-corner fixed bottom-5 right-5 z-40 grid h-[76px] w-[76px] place-items-center rounded-full border border-violet-300/30 bg-slate-950/90 shadow-[0_10px_35px_rgba(90,90,255,.3)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-300"><GamingMascot pose="wave" compact /></Link>
+
 
       <section className="esports-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div><div className="esports-kicker">COMMUNITY LINKS</div><h2 className="mt-2 font-bold">{en ? "Connect with the Creator Community" : "Creator Community နဲ့ ချိတ်ဆက်ပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Send questions and suggestions through social platforms." : "မေးမြန်းချက်များနဲ့ အကြံပြုချက်များကို Social Platform များမှ ပေးပို့နိုင်ပါတယ်။"}</p></div>
