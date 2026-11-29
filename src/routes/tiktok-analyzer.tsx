@@ -12,7 +12,7 @@ const goals = ["Followers တိုးရန်", "Views တိုးရန်",
 type ConnectionStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[] };
 
 export const Route = createFileRoute("/tiktok-analyzer")({
-  head: () => seo("TikTok အကောင့် စစ်ဆေး", "ကိုယ်တိုင်ချိတ်ဆက်ထားသော TikTok အကောင့်၏ Profile Statistics ကို AI ဖြင့် ခွဲခြမ်းစိတ်ဖြာပါ"),
+  head: () => seo("TikTok Creator Hub", "TikTok အကောင့်စစ်ဆေးခြင်းနှင့် Gaming Creator တိုးတက်ရေးကိရိယာများ"),
   component: Page,
 });
 
