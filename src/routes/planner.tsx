@@ -246,15 +246,16 @@ function Page() {
         if (due <= now && due > now - 60_000) {
           notified.current.add(post.id);
           const options = { body: `${post.title} — ${post.planned_time}` };
+          const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
           if ("serviceWorker" in navigator) {
             void navigator.serviceWorker.getRegistration().then(async (registration) => {
               if (registration) {
                 await registration.showNotification("Content Planner", options);
-              } else if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+              } else if (!isMobile) {
                 new Notification("Content Planner", options);
               }
             }).catch(() => undefined);
-          } else if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+          } else if (!isMobile) {
             try { new Notification("Content Planner", options); } catch { /* Mobile browsers require service-worker notifications. */ }
           }
         }
