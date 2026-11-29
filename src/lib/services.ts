@@ -18,9 +18,11 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
   const result = await aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
-  // Official Honor of Kings global hero artwork for Xiao Qiao (hero ID 106).
-  if (/honor of kings/i.test(game) && /xiao\s*qiao/i.test(hero) && !result.heroImageUrl) {
-    result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/m/en/image/20240506/17149669583824.jpg";
+  // Official square hero portrait from the Honor of Kings global hero page (Xiao Qiao, ID 106).
+  // Always prefer this verified portrait over an AI-supplied URL for this known hero.
+  if (/honor of kings/i.test(game) && /xiao\s*qiao/i.test(hero)) {
+    result.heroImageUrl = "https://world.honorofkings.com/zlkdatasys/ip/hero/en//image/20230228/16775747628309.png";
+    result.sources = result.sources.filter((source) => source.url !== "https://world.honorofkings.com/zlkdatasys/ip/hero/en/106.html");
     result.sources.unshift({ title: "Honor of Kings Official — Xiao Qiao", url: "https://world.honorofkings.com/zlkdatasys/ip/hero/en/106.html" });
     if (!result.buildItems.length) {
       result.buildItems = [
