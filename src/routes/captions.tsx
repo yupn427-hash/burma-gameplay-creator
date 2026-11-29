@@ -49,13 +49,13 @@ function Page() {
     <div>
       <PageHeader title="မြန်မာ Caption နှင့် Hashtag" desc="ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။" />
       <div className="panel mb-5 space-y-3">
-        <label className="block text-sm">ဗီဒီယို အကြောင်းအရာ
-          <textarea className="field mt-1" rows={3} placeholder="ဥပမာ - Squad wipe 4 kills" value={topic} onChange={(e) => setTopic(e.target.value)} />
+        <label className="block text-sm">{language === "en" ? "Video topic" : "ဗီဒီယို အကြောင်းအရာ"}
+          <textarea className="field mt-1" rows={3} placeholder={language === "en" ? "e.g. a squad wipe with 4 eliminations" : "ဥပမာ - Squad wipe 4 kills"} value={topic} onChange={(e) => setTopic(e.target.value)} />
         </label>
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />
-        <label className="block text-sm">လေသံ
+        <label className="block text-sm">{language === "en" ? "Tone" : "လေသံ"}
           <select className="field mt-1" value={tone} onChange={(e) => setTone(e.target.value)}>
-            <option value="hype">တက်ကြွ (Hype)</option><option value="funny">ဟာသ</option><option value="pro">ကျွမ်းကျင်</option>
+            <option value="hype">{language === "en" ? "Energetic (Hype)" : "တက်ကြွ (Hype)"}</option><option value="funny">{language === "en" ? "Funny" : "ဟာသ"}</option><option value="pro">{language === "en" ? "Professional" : "ကျွမ်းကျင်"}</option>
           </select>
         </label>
         <RunButton status={t.status} label="Caption ဖန်တီးရန်" onClick={() => t.run(topic, tone, language)} />
@@ -74,7 +74,7 @@ function Page() {
               {t.data.hashtags.map((h) => <span key={h} className="rounded-full bg-secondary px-3 py-1 text-sm text-accent">{h}</span>)}
               <button className="btn btn-ghost ml-auto text-xs" onClick={() => copy(t.data!.hashtags.join(" "))}>Hashtag အားလုံး ကူးရန်</button>
             </div>
-            <button className="btn btn-primary mt-3" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>
+            <button className="btn btn-primary mt-3" disabled={saving} onClick={() => void save()}>{saving ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save to account" : "အကောင့်ထဲ သိမ်းရန်")}</button>
           </>
         )}
       </Result>
