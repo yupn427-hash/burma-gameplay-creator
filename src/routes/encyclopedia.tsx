@@ -33,24 +33,33 @@ const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: str
   },
 ];
 
-const HONOR_OF_KINGS_HERO_IDS: Record<string, string> = {
-  "diao chan": "141",
-  diaochan: "141",
-  "di renjie": "133",
-  erin: "155",
-  "lady sun": "111",
-  "sun shangxiang": "111",
-  "li bai": "131",
-  "lu bu": "123",
-  "zhang fei": "171",
-  houyi: "169",
-  "hou yi": "169",
-  mulan: "154",
-  "han xin": "150",
-  hanxin: "150",
-  kongming: "190",
-  "zhuge liang": "190",
-  alessio: "545",
+const HONOR_OF_KINGS_HERO_PATHS: Record<string, string> = {
+  daji: "en/109.html",
+  "lady sun": "en/111.html",
+  "sun shangxiang": "en/111.html",
+  "lu bu": "en/123.html",
+  lubu: "en/123.html",
+  "dian wei": "en/129.html",
+  dianwei: "en/129.html",
+  "li bai": "en/131.html",
+  libai: "en/131.html",
+  "di renjie": "ingame/en/133.html",
+  direnjie: "ingame/en/133.html",
+  "diao chan": "en/141.html",
+  diaochan: "en/141.html",
+  "han xin": "en/150.html",
+  hanxin: "en/150.html",
+  mulan: "en/154.html",
+  erin: "en/155.html",
+  houyi: "en/169.html",
+  "hou yi": "en/169.html",
+  "zhang fei": "en/171.html",
+  zhangfei: "en/171.html",
+  "cai yan": "en/184.html",
+  caiyan: "en/184.html",
+  kongming: "en/190.html",
+  "zhuge liang": "en/190.html",
+  lam: "m/en/528.html",
 };
 
 function getOfficialLoreLinks(gameName: string, heroName: string) {
@@ -77,9 +86,9 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   }
 
   if (normalized.includes("honor of king") || normalized === "hok") {
-    const id = HONOR_OF_KINGS_HERO_IDS[heroKey];
+    const heroPath = HONOR_OF_KINGS_HERO_PATHS[heroKey];
     return [
-      ...(id ? [{ title: `Honor of Kings — ${hero} Official Hero Profile & Story`, url: `https://world.honorofkings.com/zlkdatasys/ip/hero/en/${id}.html`, note: "Verified official hero profile with biography and linked story content." }] : []),
+      ...(heroPath ? [{ title: `Honor of Kings — ${hero} Official Hero Profile & Story`, url: `https://world.honorofkings.com/zlkdatasys/ip/hero/${heroPath}`, note: "Direct official hero profile with biography and linked story content." }] : []),
       ...game.links,
     ];
   }
