@@ -6,6 +6,24 @@ const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
 
 
+export const aiHomeGameSpotlight = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .handler(async ({ data }) => askJson<{ items: { game: string; genre: string; hero: string; description: string }[] }>(
+    `Select exactly 8 well-known games and real playable heroes / characters for a gaming creator homepage.
+Response language: ${data.language === "my" ? "Burmese only" : "English only"}.
+Cover a varied mix of popular gaming genres such as MOBA, battle royale, tactical shooter, action RPG and other widely known game categories. Prefer titles and characters familiar to gaming audiences in Myanmar and Southeast Asia, but do not claim these are live rankings or verified current trends.
+Each item must include:
+- game: exact official game title.
+- genre: short accurate genre label.
+- hero: a real playable hero, agent, operator or character that belongs to that exact game.
+- description: one concise, engaging sentence introducing the game and why the featured character is notable. Do not invent skills, stats, patch details or current meta.
+Never mix characters between games. Use only game-character associations you are confident are correct. Avoid duplicate games and duplicate characters. If uncertain, choose another well-known game / character.
+Return exactly 8 items and no extra keys. Every explanatory sentence must use the selected language; keep official names unchanged.`,
+    "home-game-spotlight",
+    schemas.homeGameSpotlight,
+    { language: data.language, cacheKey: `home-spotlight:${data.language}`, cacheTtlSeconds: 86400 }
+  ));
+
 export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
     game: s(120),
