@@ -157,6 +157,7 @@ QUALITY RULES:
 - Do not require external websites for evergreen explanations or general coaching. For current patch, live meta, changing app interfaces, or other time-sensitive facts, use an available retrieval result if present; otherwise state that the detail may be outdated and avoid fabricated citations.
 - Answer the exact question first in 1-2 sentences. Then explain the reasoning and give enough detail for the user to perform the task independently.
 - For how-to questions, use a readable structure: a short answer, numbered steps, exact settings or menu paths when verified, a concrete example, and a brief troubleshooting or caution section when useful.
+- For video-editing timelines or timestamp plans, provide a continuous start-to-finish timeline. Give each segment a start time, end time, duration, on-screen action, audio/voiceover or caption, and transition when relevant. Ensure segment durations add up to the requested total runtime; explicitly state the total and identify any intentional gaps or overlaps. Never leave the middle of the timeline implied.
 - For every step, explain WHAT to do, WHERE to do it, HOW to do it, and WHY it matters. Include practical values such as duration, timing, text placement, audio level, or export settings only when known and relevant.
 - Break long answers into short paragraphs and clearly named sections. Use concise bullets for options and avoid dense walls of text.
 - When recommending an approach, explain its benefit and one way to check whether it worked. Distinguish facts from estimates and assumptions.
