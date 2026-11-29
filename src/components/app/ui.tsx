@@ -72,6 +72,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
   };
   const descriptions: Record<string, string> = {
+    "ဂိမ်းအကြောင်းအရာတစ်ခုကနေ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform ပုံစံများကို တစ်နေရာတည်း ဖန်တီးပါ။": "Create ideas, scripts, captions, hashtags, and platform-specific versions from one gaming topic.",
     "ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။": "Enter a game name to generate video ideas.",
     "ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။": "Briefly describe your video to generate captions.",
     "ဘယ်နေ့ ဘယ်အချိန် ဘာတင်မလဲ ကြိုတင် စီစဉ်ပါ။": "Plan what to publish and when.",
