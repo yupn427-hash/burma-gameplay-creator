@@ -11,6 +11,35 @@ export const Route = createFileRoute("/encyclopedia")({
   component: Page,
 });
 
+const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: string; note: string }[] }[] = [
+  {
+    match: ["dota 2", "dota2"],
+    links: [
+      { title: "Valve — Dota 2 Hero Directory", url: "https://www.dota2.com/heroes", note: "Official hero list and profiles." },
+      { title: "Valve — Hero Workshop Lore Pages", url: "https://www.dota2.com/workshop/requirements", note: "Official hero lore is included on supported hero pages; coverage is not complete for every hero." },
+    ],
+  },
+  {
+    match: ["mobile legends", "mobile legends bang bang", "mlbb"],
+    links: [
+      { title: "Moonton — Official MLBB Lore", url: "https://play.mobilelegends.com/lore/home", note: "Official hero stories and lore collections." },
+    ],
+  },
+  {
+    match: ["honor of kings", "honor of king", "hok"],
+    links: [
+      { title: "Honor of Kings — Official Global Website", url: "https://www.honorofkings.com/global-en/", note: "Official game portal; open the Heroes section to find character profiles and stories where available." },
+    ],
+  },
+];
+
+function getOfficialLoreLinks(gameName: string) {
+  const normalized = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return OFFICIAL_LORE_PORTALS.find(({ match }) =>
+    match.some((name) => normalized.includes(name) || name.includes(normalized))
+  )?.links ?? [];
+}
+
 function Page() {
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);
 
@@ -25,6 +54,7 @@ function Page() {
   };
 
   const entry = task.data;
+  const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game) : [];
   const section = (title: string, englishTitle: string, items: string[]) => (
     <section className="panel">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
@@ -54,7 +84,7 @@ function Page() {
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
-      {task.status === "loading" && <div className="panel flex items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်..."}</div>}
+      {task.status === "loading" && <div className="panel flex items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"}</div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4">
@@ -120,9 +150,28 @@ function Page() {
           </section>
 
           <section className="panel">
-            <h3 className="mb-3 font-display font-bold">{language === "en" ? "Sources" : "ကိုးကားရင်းမြစ်များ"}</h3>
-            {entry.sources.length ? <ul className="space-y-2 text-sm">{entry.sources.map((source, i) => <li key={i}><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified sources found." : "အတည်ပြုနိုင်သော ရင်းမြစ် မတွေ့ပါ။"}</p>}
+            <h3 className="mb-3 font-display font-bold">{language === "en" ? "Official Full Lore Links" : "Official Lore အပြည့်အစုံ ဖတ်ရန်"}</h3>
+            {officialLoreLinks.length ? (
+              <ul className="space-y-3 text-sm">
+                {officialLoreLinks.map((link) => (
+                  <li key={link.url} className="rounded-lg border border-border p-3">
+                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">{link.title}<ExternalLink className="h-3 w-3" /></a>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{link.note}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">{language === "en" ? "No official lore portal is configured for this game yet." : "ဒီဂိမ်းအတွက် Official Lore Link ကို မထည့်ရသေးပါ။"}</p>
+            )}
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These are curated official links built into the website. The page does not run a web search to create them." : "ဒီ Link တွေကို Website ထဲမှာ ကြိုတင်သတ်မှတ်ထားတာဖြစ်ပြီး Link ရှာဖို့ Website က Web Search မလုပ်ပါ။"}</p>
           </section>
+
+          {entry.sources.length > 0 && (
+            <section className="panel">
+              <h3 className="mb-3 font-display font-bold">{language === "en" ? "Additional Sources" : "အခြားကိုးကားရင်းမြစ်များ"}</h3>
+              <ul className="space-y-2 text-sm">{entry.sources.map((source, i) => <li key={i}><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul>
+            </section>
+          )}
         </div>
       )}
     </div>
