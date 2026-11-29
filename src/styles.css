@@ -258,7 +258,16 @@
 }
 
 
-@keyframes heroArtworkFade {
-  from { opacity: 0; transform: scale(1.025); }
-  to { opacity: .4; transform: scale(1); }
+.hero-artwork-layer {
+  opacity: 0;
+  transform: scale(1.015);
+  transition: opacity 1350ms cubic-bezier(.22, 1, .36, 1), transform 8500ms cubic-bezier(.2, .65, .3, 1);
+  will-change: opacity, transform;
+}
+.hero-artwork-layer.is-active {
+  opacity: .42;
+  transform: scale(1.055);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-artwork-layer { transition: none; transform: none; }
 }
