@@ -8,6 +8,7 @@ import { useTask } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/encyclopedia")({
+  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "", hero: typeof search.hero === "string" ? search.hero : "" }),
   head: () => seo("Hero Encyclopedia", "ဂိမ်းအမျိုးအစားအားလုံးမှ Hero နှင့် Character များ၏ အသေးစိတ်အချက်အလက် ရှာဖွေပါ"),
   component: Page,
 });
@@ -68,10 +69,10 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
 }
 
 function Page() {
-  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);
-
-  const [game, setGame] = useState("");
-  const [hero, setHero] = useState("");
+  const { game: presetGame, hero: presetHero } = Route.useSearch();
+  const [game, setGame] = useState(presetGame);
+  const [hero, setHero] = useState(presetHero);
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(presetGame || p.game); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const task = useTask(searchHeroEncyclopedia);
 
