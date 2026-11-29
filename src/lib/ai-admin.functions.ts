@@ -1,14 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 type Env = { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string; SUPABASE_PUBLISHABLE_KEY?: string; AI_USAGE_ADMIN_EMAILS?: string };
 function config(): Env {
+  const request = getRequest() as (Request & { runtime?: { cloudflare?: { env?: Env } } }) | undefined;
+  const bindings = request?.runtime?.cloudflare?.env ?? {};
   const p = typeof process !== "undefined" ? process.env : {};
   return {
-    SUPABASE_URL: p.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: p.SUPABASE_SERVICE_ROLE_KEY,
-    SUPABASE_PUBLISHABLE_KEY: p.SUPABASE_PUBLISHABLE_KEY,
-    AI_USAGE_ADMIN_EMAILS: p.AI_USAGE_ADMIN_EMAILS,
+    SUPABASE_URL: bindings.SUPABASE_URL ?? p.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: bindings.SUPABASE_SERVICE_ROLE_KEY ?? p.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: bindings.SUPABASE_PUBLISHABLE_KEY ?? p.SUPABASE_PUBLISHABLE_KEY,
+    AI_USAGE_ADMIN_EMAILS: bindings.AI_USAGE_ADMIN_EMAILS ?? p.AI_USAGE_ADMIN_EMAILS,
   };
 }
 async function context(accessToken: string) {
