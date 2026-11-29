@@ -111,7 +111,7 @@ async function discoverVideos(apiKey: string, game: Game, hero: string): Promise
   search.searchParams.set("videoEmbeddable", "true");
   search.searchParams.set("videoSyndicated", "true");
   search.searchParams.set("safeSearch", "strict");
-  search.searchParams.set("order", "viewCount");
+  search.searchParams.set("order", hero ? "relevance" : "viewCount");
   search.searchParams.set("maxResults", "25");
   search.searchParams.set("q", `${gameLabel} ${hero ? `${hero} ` : ""}gameplay`);
   search.searchParams.set("relevanceLanguage", "en");
