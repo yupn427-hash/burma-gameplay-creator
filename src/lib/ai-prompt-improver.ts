@@ -1,8 +1,14 @@
+import { selectFairTasks } from "./ai-prompt-scheduler";
+
 type PromptEnv = {
   GEMINI_API_KEY?: string;
   AI_MODEL?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
+  TIKTOK_SESSIONS?: {
+    get(key: string): Promise<string | null>;
+    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  };
 };
 
 type GeminiResult = { text: string; usage?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number; thoughtsTokenCount?: number } };
@@ -143,7 +149,12 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
     env,
     `ai_usage_events?select=task,created_at&status=eq.success&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=150`,
   );
-  const tasks = [...new Set(usage.map((row) => row.task).filter((task) => /^[a-z0-9][a-z0-9-]{0,79}$/i.test(task) && !task.startsWith("prompt-improver") && !task.startsWith("peer-review-")))].slice(0, MAX_TASKS_PER_RUN);
+  const candidateTasks = [...new Set(usage.map((row) => row.task).filter((task) => /^[a-z0-9][a-z0-9-]{0,79}$/i.test(task) && !task.toLowerCase().startsWith("prompt-improver") && !task.toLowerCase().startsWith("peer-review-")))];
+  const cursorKey = "ai-prompt-improver:task-cursor:v1";
+  let lastTask: string | null = null;
+  try { lastTask = await env.TIKTOK_SESSIONS?.get(cursorKey) ?? null; }
+  catch (error) { console.warn("Prompt optimizer cursor read failed", error instanceof Error ? error.name : "UnknownError"); }
+  const tasks = selectFairTasks(candidateTasks, lastTask, MAX_TASKS_PER_RUN);
 
   for (const task of tasks) {
     try {
@@ -251,6 +262,14 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
     } catch (error) {
       console.error("AI prompt improvement failed", { task, errorName: error instanceof Error ? error.name : "UnknownError" });
       await recordRun(env, task, "failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    }
+  }
+
+  if (tasks.length && env.TIKTOK_SESSIONS) {
+    try {
+      await env.TIKTOK_SESSIONS.put(cursorKey, tasks[tasks.length - 1], { expirationTtl: 60 * 60 * 24 * 60 });
+    } catch (error) {
+      console.warn("Prompt optimizer cursor write failed", error instanceof Error ? error.name : "UnknownError");
     }
   }
 }
