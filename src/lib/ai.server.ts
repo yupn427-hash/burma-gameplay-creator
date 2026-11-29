@@ -782,8 +782,11 @@ async function collectPeerReview(input: {
   let lastReviewer: string | null = null;
   try { lastReviewer = await env.TIKTOK_SESSIONS?.get(rotationKey) ?? null; } catch { /* best-effort rotation */ }
   const pool = available.length > 1 ? available.filter((candidate) => candidate.provider !== lastReviewer) : available;
-  const reviewer = pool[Math.floor(Math.random() * pool.length)] ?? available[0];
-  try { await env.TIKTOK_SESSIONS?.put(rotationKey, reviewer.provider, { expirationTtl: 2592000 }); } catch { /* best-effort rotation */ }
+  const reviewerOrder = [...(pool.length ? pool : available)];
+  for (let index = reviewerOrder.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [reviewerOrder[index], reviewerOrder[swapIndex]] = [reviewerOrder[swapIndex], reviewerOrder[index]];
+  }
 
   const reviewData = redactPeerReviewData({ taskInputAndSearchEvidence: input.input, candidateAnswer: input.answer });
   const reviewPrompt = `Review another AI provider's answer for the gaming creator app. You are an independent quality auditor, not a co-writer.
@@ -795,12 +798,26 @@ Check factual consistency with supplied evidence; unsupported claims; source/cit
 Score 5 only if no material issue is found; 4 for minor improvements; 3 for noticeable but non-critical gaps; 2 for serious accuracy/usefulness issues; 1 for unsafe or fundamentally unreliable output. passed is true only when score is at least 4 and no material factual, safety, privacy, or schema issue exists.
 issues: concise specific findings, empty if none. promptSuggestions: reusable prompt-level improvements only, with no personal details. summary: short evidence-based summary. Return only the exact JSON schema.`;
 
+  let reviewResponse: { output: string; provider: PeerReviewProvider; model: string } | undefined;
+  for (const reviewer of reviewerOrder) {
+    try {
+      reviewResponse = await withAiTimeout(requestJson(
+        reviewPrompt, input.task, peerReviewSchema,
+        "Act as an independent reviewer. Return only the requested review JSON; do not answer the original task.",
+        { onlyProvider: reviewer.provider, usageTask: `peer-review-${input.task}` },
+      ), 12000);
+      try { await env.TIKTOK_SESSIONS?.put(rotationKey, reviewResponse.provider, { expirationTtl: 2592000 }); } catch { /* best-effort rotation */ }
+      break;
+    } catch (error) {
+      console.warn("AI peer reviewer unavailable; trying the next reviewer", {
+        task: input.task, reviewer: reviewResponse.provider,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+  }
+  if (!reviewResponse) return;
+
   try {
-    const reviewResponse = await withAiTimeout(requestJson(
-      reviewPrompt, input.task, peerReviewSchema,
-      "Act as an independent reviewer. Return only the requested review JSON; do not answer the original task.",
-      { onlyProvider: reviewer.provider, usageTask: `peer-review-${input.task}` },
-    ));
     const review = JSON.parse(reviewResponse.output) as {
       score: number; passed: boolean; issues: string[]; promptSuggestions: string[]; summary: string;
     };
