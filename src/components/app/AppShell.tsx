@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, Gamepad2, Radio, ChevronRight, TrendingUp } from "lucide-react";
+import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, []);
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Content Studio", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/growth": "TikTok Growth", "/settings": "Settings", "/about": "About", "/contact": "Contact Us · AI Help",
+    "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/growth": "TikTok Growth", "/settings": "Settings", "/about": "About", "/contact": "Contact Us · AI Help",
   } : {};
   const path = useRouterState({ select: (s) => s.location.pathname });
 
