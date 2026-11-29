@@ -4,6 +4,7 @@ import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
+import { CreatorGuide } from "./CreatorGuide";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -104,6 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">
           {children}
         </main>
+        <CreatorGuide />
       </div>
     </div>
   );
