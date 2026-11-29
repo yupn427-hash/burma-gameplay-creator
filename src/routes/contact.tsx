@@ -21,7 +21,17 @@ const faq = [
   { category: "AI", question: "AI အဖြေတွေ အမြဲမှန်ပါသလား။", answer: "မဟုတ်ပါ။ AI အဖြေတွေမှာ အမှား သို့မဟုတ် ခေတ်မမီတဲ့အချက် ပါနိုင်ပါတယ်။ ဂိမ်း Patch၊ Platform စည်းမျဉ်းနဲ့ အရေးကြီးတဲ့အချက်တွေကို တရားဝင်ရင်းမြစ်နဲ့ ထပ်စစ်ပါ။" },
 ];
 
-function ContactPage() {
+const faqEnglish: Record<string, { category: string; question: string; answer: string }> = {
+  "Website ကို ဘယ်လိုစသုံးရမလဲ။": { category: "Getting Started", question: "How do I get started?", answer: "Choose a tool from Creator Toolkit on the Dashboard. Start with Smart Content Studio for content or Editing Assistant for video editing guidance." },
+  "Content Package တစ်ခုမှာ ဘာတွေပါလဲ။": { category: "Content Studio", question: "What is included in a Content Package?", answer: "It includes an idea, hook, recording sequence, script, caption, hashtags, CTA, and platform-specific versions for TikTok and Facebook Reels." },
+  "ဖန်တီးထားတဲ့ Content ကို ဘယ်လိုသိမ်းမလဲ။": { category: "Content Studio", question: "How do I save generated content?", answer: "Click Save Package below a generated result. You need to be signed in to your website account." },
+  "ဘယ် Editing App တွေကို အကူအညီပေးလဲ။": { category: "Editing", question: "Which editing apps are supported?", answer: "You can ask for workflow suggestions for apps such as CapCut, VN, Premiere Pro, and DaVinci Resolve. Menus may differ by app version." },
+  "TikTok အကောင့်ချိတ်ဖို့ Password ထည့်ရမလား။": { category: "TikTok", question: "Do I need to enter my TikTok password here?", answer: "No. Use the official TikTok connection from Settings, or enter analytics you already know in Manual Audit. Never share your password here." },
+  "Planner ထဲက အစီအစဉ်တွေ ဘယ်မှာသိမ်းထားလဲ။": { category: "Planner", question: "Where are Planner items stored?", answer: "Planner items are currently stored in this browser's Local Storage. Clearing browser data may remove them, so keep a separate copy of anything important." },
+  "ဘာသာစကားနဲ့ Theme ကို ဘယ်လိုပြောင်းမလဲ။": { category: "Settings", question: "How do I change the language and theme?", answer: "Open Settings, choose Language, Theme, Accent, or Appearance, then select Save Changes." },
+  "AI အဖြေတွေ အမြဲမှန်ပါသလား။": { category: "AI", question: "Are AI answers always accurate?", answer: "No. AI can make mistakes or provide outdated information. Verify game patches, platform policies, and important details with official sources." },
+};
+\nfunction ContactPage() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [search, setSearch] = useState("");
   const [question, setQuestion] = useState("");
@@ -30,7 +40,8 @@ function ContactPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => { setLanguage(getCreatorPreferences().language); }, []);
-  const filtered = useMemo(() => faq.filter((item) => (item.question + item.answer + item.category).toLowerCase().includes(search.toLowerCase())), [search]);
+  const localizedFaq = useMemo(() => faq.map((item) => language === "en" ? { ...item, ...faqEnglish[item.question] } : item), [language]);
+  const filtered = useMemo(() => localizedFaq.filter((item) => (item.question + item.answer + item.category).toLowerCase().includes(search.toLowerCase())), [localizedFaq, search]);
   const send = async (text = question) => {
     const q = text.trim();
     if (!q || busy) return;
