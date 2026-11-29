@@ -1,30 +1,75 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { Activity, Clock3, ExternalLink, Gamepad2, LockKeyhole, Sparkles, TrendingUp } from "lucide-react";
-import { PageHeader, seo } from "@/components/app/ui";
+import { useEffect, useMemo, useState } from "react";
+import { Bookmark, Check, ExternalLink, Gamepad2, Play, Sparkles, WandSparkles } from "lucide-react";
+import { PageHeader } from "@/components/app/ui";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 
 export const Route = createFileRoute("/tiktok-discovery")({
-  head: () => seo("TikTok MOBA Discovery", "TikTok ပေါ်ရှိ MOBA ဂိမ်းဗီဒီယို Trend များကို ရှာဖွေသုံးသပ်ရန်"),
+  head: () => ({
+    meta: [
+      { title: "MOBA Demo Video Lab" },
+      { name: "description", content: "MOBA gameplay demo videos with AI content analysis." },
+    ],
+  }),
   component: Page,
 });
-const games = [
-  { value: "all", label: "All MOBA Games" },
-  { value: "mlbb", label: "Mobile Legends: Bang Bang" },
-  { value: "hok", label: "Honor of Kings" },
-  { value: "lol", label: "League of Legends" },
-  { value: "dota2", label: "Dota 2" },
+
+type Demo = {
+  id: string;
+  game: "mlbb" | "hok";
+  gameLabel: string;
+  title: string;
+  creator: string;
+  youtubeId: string;
+  sourceUrl: string;
+  format: string;
+  hook: string;
+  edit: string;
+  takeaway: string;
+};
+
+const demos: Demo[] = [
+  {
+    id: "mlbb-fanny-montage",
+    game: "mlbb",
+    gameLabel: "Mobile Legends: Bang Bang",
+    title: "Fast gameplay montage — Fanny highlights",
+    creator: "mrfanny",
+    youtubeId: "6es1OS5x36Q",
+    sourceUrl: "https://www.youtube.com/watch?v=6es1OS5x36Q",
+    format: "Hero highlight / Montage",
+    hook: "ပထမ ၁–၂ စက္ကန့်မှာ အကောင်းဆုံး movement ကို အရင်ပြပါ။",
+    edit: "Beat နဲ့ကိုက်ညီတဲ့ ဖြတ်တောက်မှု၊ အရေးကြီးတဲ့ moment မှာ zoom နဲ့ caption ထည့်ပါ။",
+    takeaway: "ရှည်လျားတဲ့ gameplay အစား အကောင်းဆုံး play ၂–၃ ခုကို အတိုချုံးတင်ဆက်ပါ။",
+  },
+  {
+    id: "hok-chicha-highlight",
+    game: "hok",
+    gameLabel: "Honor of Kings",
+    title: "Player Highlight Showcase — Chicha",
+    creator: "Honor of Kings",
+    youtubeId: "yfDetQFAfn4",
+    sourceUrl: "https://www.youtube.com/watch?v=yfDetQFAfn4",
+    format: "Hero showcase / Team fight",
+    hook: "Hero ရဲ့ ထူးခြားတဲ့ skill သို့မဟုတ် team-fight moment နဲ့ စတင်ပါ။",
+    edit: "Action မစခင် အတိုချုံး setup ပြပြီး highlight ကို အဓိကထားပါ။",
+    takeaway: "Hero တစ်ကောင်ချင်းစီအတွက် signature move တစ်ခုကို video theme လုပ်နိုင်ပါတယ်။",
+  },
 ];
-const periods = [{ value: "1DAY", label: "24 နာရီ" }, { value: "7DAY", label: "၇ ရက်" }, { value: "30DAY", label: "၃၀ ရက်" }];
 
 function Page() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [game, setGame] = useState("all");
-  const [period, setPeriod] = useState("7DAY");
+  const [saved, setSaved] = useState<string[]>([]);
   const en = language === "en";
   useEffect(() => {
     const sync = () => setLanguage(getCreatorPreferences().language);
     sync();
+    try {
+      setSaved(JSON.parse(localStorage.getItem("bgc:demo-video-saved:v1") ?? "[]"));
+    } catch {
+      setSaved([]);
+    }
     window.addEventListener("bgc-language-change", sync);
     window.addEventListener("bgc:preferences-updated", sync);
     return () => {
@@ -32,49 +77,120 @@ function Page() {
       window.removeEventListener("bgc:preferences-updated", sync);
     };
   }, []);
+
+  const visibleDemos = useMemo(
+    () => demos.filter((demo) => game === "all" || demo.game === game),
+    [game],
+  );
+
+  const toggleSave = (demo: Demo) => {
+    const next = saved.includes(demo.id)
+      ? saved.filter((id) => id !== demo.id)
+      : [...saved, demo.id];
+    setSaved(next);
+    try {
+      localStorage.setItem("bgc:demo-video-saved:v1", JSON.stringify(next));
+    } catch {
+      // The demo library remains usable when browser storage is unavailable.
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <PageHeader title="TikTok MOBA Discovery" desc={en ? "Discover trending MOBA gameplay formats and learn from public TikTok video examples." : "TikTok ပေါ်က MOBA Gameplay Trend တွေနဲ့ လူကြိုက်များတဲ့ Video ပုံစံတွေကို ရှာဖွေသုံးသပ်ရန်။"} />
+      <PageHeader
+        title={en ? "MOBA Demo Video Lab" : "MOBA Demo Video Lab"}
+        desc={en
+          ? "Watch selected gameplay examples and get AI-assisted ideas for your own videos."
+          : "MOBA Gameplay နမူနာ Video တွေကို ကြည့်ရှုပြီး ကိုယ်ပိုင် Content ဖန်တီးဖို့ AI သုံးသပ်ချက် ရယူပါ။"}
+      />
+
       <section className="panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-primary"><TrendingUp className="h-4 w-4" /> {en ? "DISCOVERY FILTERS" : "ရှာဖွေမှု စစ်ထုတ်ချက်များ"}</div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-1 text-[10px] font-bold text-amber-300"><LockKeyhole className="h-3 w-3" /> {en ? "API ACCESS NEEDED" : "API Access လိုအပ်နေသည်"}</span>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium">{en ? "MOBA game" : "MOBA ဂိမ်း"}
-            <select className="field" value={game} onChange={(e) => setGame(e.target.value)}>{games.map((item) => <option key={item.value} value={item.value}>{item.value === "all" && !en ? "MOBA ဂိမ်းအားလုံး" : item.label}</option>)}</select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">{en ? "Trending period" : "Trend ကာလ"}
-            <select className="field" value={period} onChange={(e) => setPeriod(e.target.value)}>{periods.map((item) => <option key={item.value} value={item.value}>{en ? ({ "1DAY": "Last 24 hours", "7DAY": "Last 7 days", "30DAY": "Last 30 days" } as Record<string, string>)[item.value] : item.label}</option>)}</select>
-          </label>
-        </div>
-        <div className="rounded-xl border border-border/70 bg-background/40 p-4">
-          <div className="flex items-start gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Activity className="h-5 w-5" /></div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-bold">{en ? "Live discovery is not connected yet" : "Live Discovery ကို မချိတ်ဆက်ရသေးပါ"}</h2>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "The filters are ready, but TikTok's official Discovery API requires approved access and an authorized account. No sample metrics are shown as real trends." : "Filter တွေကို အဆင်သင့်ပြင်ထားပြီးပါပြီ။ TikTok ရဲ့ Official Discovery API အသုံးပြုဖို့ Access ခွင့်ပြုချက်နဲ့ အတည်ပြုထားတဲ့ Account လိုအပ်ပါတယ်။ Demo အချက်အလက်တွေကို Live Trend အဖြစ် မဖော်ပြထားပါ။"}</p>
-            </div>
+          <div className="flex items-center gap-2 text-sm font-bold text-primary">
+            <Gamepad2 className="h-4 w-4" />
+            {en ? "DEMO LIBRARY" : "DEMO VIDEO စာကြည့်တိုက်"}
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <a className="btn btn-primary inline-flex items-center gap-2" href="https://business-api.tiktok.com/portal/docs" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> {en ? "TikTok API documentation" : "TikTok API လမ်းညွှန်"}</a>
-            <a className="btn btn-secondary inline-flex items-center gap-2" href="https://business-api.tiktok.com/" target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> TikTok for Business</a>
-          </div>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
+            {en ? "CURATED EXAMPLES" : "ရွေးချယ်ထားသော နမူနာများ"}
+          </span>
         </div>
+        <label className="block max-w-sm space-y-1 text-sm font-medium">
+          {en ? "Filter by game" : "ဂိမ်းအလိုက် ရွေးချယ်ရန်"}
+          <select className="field" value={game} onChange={(event) => setGame(event.target.value)}>
+            <option value="all">{en ? "All available demos" : "ရရှိနိုင်သော Demo အားလုံး"}</option>
+            <option value="mlbb">Mobile Legends: Bang Bang</option>
+            <option value="hok">Honor of Kings</option>
+          </select>
+        </label>
       </section>
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="panel flex items-center gap-3"><Gamepad2 className="h-5 w-5 text-primary" /><div><p className="text-xs text-muted-foreground">{en ? "Game filter" : "ဂိမ်းစစ်ထုတ်မှု"}</p><p className="text-sm font-bold">{games.find((x) => x.value === game)?.label}</p></div></div>
-        <div className="panel flex items-center gap-3"><Clock3 className="h-5 w-5 text-primary" /><div><p className="text-xs text-muted-foreground">{en ? "Time range" : "အချိန်ကာလ"}</p><p className="text-sm font-bold">{periods.find((x) => x.value === period)?.label}</p></div></div>
-        <div className="panel flex items-center gap-3"><Sparkles className="h-5 w-5 text-primary" /><div><p className="text-xs text-muted-foreground">{en ? "Connection" : "ချိတ်ဆက်မှု"}</p><p className="text-sm font-bold text-amber-300">{en ? "Waiting for API approval" : "API ခွင့်ပြုချက် စောင့်ဆိုင်းနေသည်"}</p></div></div>
+
+      <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.06] p-3 text-xs leading-5 text-muted-foreground">
+        <div className="mb-1 flex items-center gap-2 font-bold text-sky-300">
+          <Sparkles className="h-4 w-4" />
+          {en ? "AI demo mode" : "AI Demo Mode"}
+        </div>
+        {en
+          ? "These are selected public video examples, not a live TikTok trend feed. No live TikTok metrics or viral ranking is claimed. AI notes are creative suggestions based on the visible video format."
+          : "ဒီ Video တွေဟာ အများပြည်သူကြည့်ရှုနိုင်တဲ့ နမူနာတွေကို ရွေးချယ်ဖော်ပြထားတာပါ။ TikTok Live Trend သို့မဟုတ် Viral Ranking မဟုတ်ပါ။ AI သုံးသပ်ချက်တွေက Video ပုံစံအပေါ် အခြေခံထားတဲ့ Content ဖန်တီးမှု အကြံပြုချက်များသာ ဖြစ်ပါတယ်။"}
+      </div>
+
+      <section className="grid gap-5 xl:grid-cols-2">
+        {visibleDemos.map((demo) => {
+          const isSaved = saved.includes(demo.id);
+          return (
+            <article key={demo.id} className="panel min-w-0 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{demo.gameLabel}</p>
+                  <h2 className="mt-1 text-base font-bold">{demo.title}</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">{en ? "Creator" : "ဖန်တီးသူ"}: {demo.creator}</p>
+                </div>
+                <button type="button" className={`btn ${isSaved ? "btn-primary" : "btn-secondary"} shrink-0`} onClick={() => toggleSave(demo)}>
+                  {isSaved ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                  {isSaved ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}
+                </button>
+              </div>
+
+              <div className="aspect-video overflow-hidden rounded-xl bg-black">
+                <iframe
+                  className="h-full w-full"
+                  src={`https://www.youtube-nocookie.com/embed/${demo.youtubeId}`}
+                  title={demo.title}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground">{demo.format}</span>
+                <a className="inline-flex items-center gap-1 text-primary hover:underline" href={demo.sourceUrl} target="_blank" rel="noreferrer">
+                  <Play className="h-3.5 w-3.5" /> {en ? "Open original video" : "မူရင်း Video ကြည့်ရန်"} <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-primary/15 bg-primary/[.04] p-3">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-primary">
+                  <WandSparkles className="h-4 w-4" />
+                  {en ? "AI content breakdown" : "AI Content သုံးသပ်ချက်"}
+                </h3>
+                <div className="space-y-2 text-xs leading-5">
+                  <p><strong>{en ? "Opening hook" : "အစပိုင်း Hook"}:</strong> {demo.hook}</p>
+                  <p><strong>{en ? "Editing style" : "Editing ပုံစံ"}:</strong> {demo.edit}</p>
+                  <p><strong>{en ? "Creator takeaway" : "အသုံးချနိုင်မည့် အချက်"}:</strong> {demo.takeaway}</p>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </section>
-      <section className="panel space-y-2">
-        <h2 className="text-sm font-bold">{en ? "What appears after activation?" : "API ချိတ်ဆက်ပြီးနောက် မြင်ရမည့်အရာများ"}</h2>
-        <ul className="list-inside list-disc space-y-1.5 text-xs leading-5 text-muted-foreground">
-          <li>{en ? "Trending videos grouped by MOBA game and hashtag." : "MOBA ဂိမ်းနဲ့ Hashtag အလိုက် Trend ဖြစ်နေတဲ့ Video များ။"}</li>
-          <li>{en ? "Views, likes, comments, and shares when provided by the API." : "API က ပြန်ပေးတဲ့ Views၊ Likes၊ Comments နဲ့ Shares အချက်အလက်များ။"}</li>
-          <li>{en ? "Video links and AI analysis of hooks, editing patterns, and content ideas." : "Video Link များနဲ့ Hook၊ Editing ပုံစံ၊ Content Idea တို့ကို AI ဖြင့် သုံးသပ်ပေးမှု။"}</li>
-        </ul>
-      </section>
+
+      {visibleDemos.length === 0 && (
+        <div className="panel py-10 text-center text-sm text-muted-foreground">
+          {en ? "No demo videos are available for this game yet." : "ဒီဂိမ်းအတွက် Demo Video မရှိသေးပါ။"}
+        </div>
+      )}
     </div>
   );
 }
