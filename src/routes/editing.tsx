@@ -1,4 +1,3 @@
-import { AiUsageMeter } from "@/components/app/ai-usage-meter";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -81,7 +80,6 @@ function Page() {
   return (
     <div>
       <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="မေးခွန်းတွေကို အဆက်မပြတ်မေးနိုင်ပြီး ယခင်မေး/ဖြေတွေကို မှတ်သားကာ နောက်မေးခွန်းကို ပိုကိုက်ညီအောင် ဖြေပါမယ်။" />
-      <AiUsageMeter refreshKey={status} />
       <div className="mb-3 flex flex-wrap gap-2">{quick.map((x) => <button key={x} className="btn btn-ghost text-xs" onClick={() => setQ(x)}>{x}</button>)}</div>
       <div className="panel mb-5 space-y-3">
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); setAnswer(null); setError(null); setStatus("idle"); }} />
