@@ -773,12 +773,26 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const languageRepair = language === "my"
       ? "Rewrite every user-facing string in natural Burmese only. Remove English translations, bilingual labels, and full English sentences. Keep only proper names, game/app names, standard skill names, unavoidable technical terms, and hashtags where necessary; explain essential technical terms in Burmese."
       : "Rewrite every user-facing string in clear English only. Remove Burmese translations, Burmese labels, and Burmese-script explanations.";
-    const repairedText = await request(
-      `The previous JSON response mixed languages and violated the selected language. ${languageRepair} Preserve all facts, steps, examples, cautions, item counts, and the exact JSON schema. Do not add or remove keys. Original task: ${prompt}\nResponse to repair: ${firstText}`
-    );
-    promptResponseReceived = true;
-    parsed = JSON.parse(repairedText) as T;
-    if (hasWrongLanguageFormat(parsed)) {
+    let repairInput = firstText;
+    let repaired = false;
+    // Some providers do not fully obey a single language-repair instruction.
+    // Retry once with explicit field-level constraints before returning a user-facing error.
+    for (let repairAttempt = 0; repairAttempt < 2; repairAttempt += 1) {
+      const repairInstruction = language === "my"
+        ? `Rewrite ALL explanatory prose in fluent, natural Burmese. This includes overview, role, difficulty, lore, every loreDetails field, skill type/effect/usage, combos, build, item reasons, counters, threats, strengths, weaknesses, and patchNote. Do not leave English sentences or English paragraphs in any explanatory field. Keep only proper nouns, game/hero/skill/item names, short standard gaming terms, and URLs in their original form. If a fact cannot be expressed confidently, say it is unconfirmed in Burmese. Return valid JSON only, preserving the exact schema and all keys. Do not shorten by deleting required information.`
+        : `Rewrite ALL explanatory prose in fluent, natural English. Do not leave Burmese sentences or Burmese paragraphs in explanatory fields. Keep proper nouns, game/hero/skill/item names, and URLs unchanged. Return valid JSON only, preserving the exact schema and all keys.`;
+      const repairText = await request(
+        `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${prompt}\nJSON to repair:\n${repairInput}`
+      );
+      promptResponseReceived = true;
+      parsed = JSON.parse(repairText) as T;
+      if (!hasWrongLanguageFormat(parsed)) {
+        repaired = true;
+        break;
+      }
+      repairInput = repairText;
+    }
+    if (!repaired) {
       throw new Error(language === "my"
         ? "AI အဖြေတွင် ဘာသာစကား ရောနှောနေသေးသည်။ ထပ်မံကြိုးစားပါ။"
         : "The AI response still contains the wrong language. Please retry.");
