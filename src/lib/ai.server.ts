@@ -16,12 +16,6 @@ type AiRuntimeEnv = {
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
-  AZURE_FOUNDRY_API_KEY?: string;
-  AZURE_FOUNDRY_ENDPOINT?: string;
-  AZURE_FOUNDRY_MODEL?: string;
-  AZURE_FOUNDRY_MODEL_FAST?: string;
-  AZURE_FOUNDRY_MODEL_REASONING?: string;
-  AZURE_FOUNDRY_MODEL_CREATIVE?: string;
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   GEMINI_MODEL?: string;
   GEMINI_MODEL_FAST?: string;
@@ -83,12 +77,6 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
-    AZURE_FOUNDRY_API_KEY: runtimeEnv?.AZURE_FOUNDRY_API_KEY ?? localEnv.AZURE_FOUNDRY_API_KEY,
-    AZURE_FOUNDRY_ENDPOINT: runtimeEnv?.AZURE_FOUNDRY_ENDPOINT ?? localEnv.AZURE_FOUNDRY_ENDPOINT,
-    AZURE_FOUNDRY_MODEL: runtimeEnv?.AZURE_FOUNDRY_MODEL ?? localEnv.AZURE_FOUNDRY_MODEL,
-    AZURE_FOUNDRY_MODEL_FAST: runtimeEnv?.AZURE_FOUNDRY_MODEL_FAST ?? localEnv.AZURE_FOUNDRY_MODEL_FAST,
-    AZURE_FOUNDRY_MODEL_REASONING: runtimeEnv?.AZURE_FOUNDRY_MODEL_REASONING ?? localEnv.AZURE_FOUNDRY_MODEL_REASONING,
-    AZURE_FOUNDRY_MODEL_CREATIVE: runtimeEnv?.AZURE_FOUNDRY_MODEL_CREATIVE ?? localEnv.AZURE_FOUNDRY_MODEL_CREATIVE,
     GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
     GEMINI_MODEL_FAST: runtimeEnv?.GEMINI_MODEL_FAST ?? localEnv.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: runtimeEnv?.GEMINI_MODEL_REASONING ?? localEnv.GEMINI_MODEL_REASONING,
@@ -308,12 +296,6 @@ function getProviderConfig() {
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
-    AZURE_FOUNDRY_API_KEY: env.AZURE_FOUNDRY_API_KEY,
-    AZURE_FOUNDRY_ENDPOINT: env.AZURE_FOUNDRY_ENDPOINT,
-    AZURE_FOUNDRY_MODEL: env.AZURE_FOUNDRY_MODEL,
-    AZURE_FOUNDRY_MODEL_FAST: env.AZURE_FOUNDRY_MODEL_FAST,
-    AZURE_FOUNDRY_MODEL_REASONING: env.AZURE_FOUNDRY_MODEL_REASONING,
-    AZURE_FOUNDRY_MODEL_CREATIVE: env.AZURE_FOUNDRY_MODEL_CREATIVE,
     AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: env.GEMINI_MODEL_REASONING, GEMINI_MODEL_CREATIVE: env.GEMINI_MODEL_CREATIVE,
@@ -327,7 +309,7 @@ function getProviderConfig() {
   };
 }
 async function recordAiUsage(input: {
-  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry";
+  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
   model: string; task: string; promptTokens: number; outputTokens: number;
   totalTokens: number; thinkingTokens?: number; durationMs: number;
 }) {
@@ -546,12 +528,11 @@ type ProviderResult = {
   thinkingTokens?: number;
 };
 
-function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry", config: ReturnType<typeof getProviderConfig>) {
+function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter", config: ReturnType<typeof getProviderConfig>) {
   if (provider === "gemini") return config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
   if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return config.OPENROUTER_API_KEY;
-  if (provider === "azure-foundry") return config.AZURE_FOUNDRY_API_KEY;
   return config.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
 
@@ -580,8 +561,8 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry"; usageTask?: string },
-): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry"; model: string }> {
+  options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string },
+): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; model: string }> {
   await enforceAiRequestLimits();
   const config = getProviderConfig();
   const route = resolveAiModelRoute(name, input, config);
@@ -595,7 +576,7 @@ async function requestJson(
   });
 
   let lastError: unknown;
-  for (const candidate of route.candidates.filter((item) => !options?.onlyProvider || item.provider === options.onlyProvider)) {
+  for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
     const apiKey = providerApiKey(candidate.provider, config);
     if (!apiKey) continue;
     console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
@@ -686,36 +667,6 @@ async function requestJson(
           promptTokens: payload.usage?.input_tokens ?? 0,
           outputTokens: payload.usage?.output_tokens ?? 0,
           totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0)),
-        };
-      } else if (candidate.provider === "azure-foundry") {
-        const endpoint = config.AZURE_FOUNDRY_ENDPOINT?.trim().replace(/\/$/, "");
-        if (!endpoint) throw new Error("Azure AI Foundry endpoint is not configured.");
-        const baseUrl = endpoint.endsWith("/openai/v1") ? endpoint : `${endpoint}/openai/v1`;
-        response = await fetch(`${baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "api-key": apiKey },
-          body: JSON.stringify({
-            model: candidate.model,
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: input },
-            ],
-            response_format: { type: "json_object" },
-          }),
-        });
-        if (!response.ok) throw await readProviderError(response, "Azure AI Foundry");
-        const payload = await response.json() as {
-          choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
-          usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-        };
-        const content = payload.choices?.[0]?.message?.content;
-        output = typeof content === "string" ? content :
-          Array.isArray(content) ? content.map((part) => part.text || "").join("") : "";
-        usage = {
-          output,
-          promptTokens: payload.usage?.prompt_tokens ?? 0,
-          outputTokens: payload.usage?.completion_tokens ?? 0,
-          totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.prompt_tokens ?? 0) + (payload.usage?.completion_tokens ?? 0)),
         };
       } else if (candidate.provider === "openrouter") {
         response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -831,7 +782,7 @@ async function requestJson(
 
 
 
-type ConsensusProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry";
+type ConsensusProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
 
 /**
  * Pick one provider at random to draft the answer. Then ask every other
@@ -862,7 +813,7 @@ async function requestWithConsensus(
   for (const candidate of candidates) {
     try {
       original = await requestJson(input, name, schema, taskInstructions, {
-        onlyProvider: candidate.provider,
+        onlyProvider: candidate.provider, onlyModel: candidate.model,
         usageTask: `consensus-producer-${name}`,
       });
       producer = candidate;
@@ -881,7 +832,7 @@ async function requestWithConsensus(
     throw new Error("အသုံးပြုနိုင်သော AI Provider မှ အဖြေမရရှိပါ။");
   }
 
-  const reviewers = candidates.filter((candidate) => candidate.provider !== producer?.provider);
+  const reviewers = candidates.filter((candidate) => candidate.model !== producer?.model);
   console.info("Multi-AI workflow started", {
     task: name,
     route: route.kind,
@@ -919,7 +870,7 @@ Return only the exact review JSON.`;
         name,
         reviewSchema,
         "You are an independent reviewer. Return concise, evidence-based findings only.",
-        { onlyProvider: reviewer.provider, usageTask: `consensus-review-${name}` },
+        { onlyProvider: reviewer.provider, onlyModel: reviewer.model, usageTask: `consensus-review-${name}` },
       ), 9000);
       reviews.push({
         provider: reviewed.provider,
@@ -959,7 +910,7 @@ Return the final corrected JSON only.`;
       name,
       schema,
       taskInstructions,
-      { onlyProvider: producer.provider, usageTask: `consensus-final-${name}` },
+      { onlyProvider: producer.provider, onlyModel: producer.model, usageTask: `consensus-final-${name}` },
     ), AI_REQUEST_TIMEOUT_MS);
     console.info("Multi-AI workflow completed", {
       task: name,
@@ -980,7 +931,7 @@ Return the final corrected JSON only.`;
   }
 }
 
-type PeerReviewProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry";
+type PeerReviewProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
 const peerReviewSchema = {
   type: "object",
   properties: {
@@ -1012,12 +963,12 @@ async function collectPeerReview(input: {
   if (env.AI_PEER_REVIEW_ENABLED === "false" || !env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
   const config = getProviderConfig();
   const route = resolveAiModelRoute(input.task, input.input, config);
-  const available = route.candidates.filter((candidate) => candidate.provider !== input.producer.provider);
+  const available = route.candidates.filter((candidate) => candidate.model !== input.producer.model);
   if (!available.length) return;
   const rotationKey = `ai-peer-review:last:${input.task}`;
   let lastReviewer: string | null = null;
   try { lastReviewer = await env.TIKTOK_SESSIONS?.get(rotationKey) ?? null; } catch { /* best-effort rotation */ }
-  const pool = available.length > 1 ? available.filter((candidate) => candidate.provider !== lastReviewer) : available;
+  const pool = available.length > 1 ? available.filter((candidate) => candidate.model !== lastReviewer) : available;
   const reviewerOrder = [...(pool.length ? pool : available)];
   for (let index = reviewerOrder.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
@@ -1040,9 +991,9 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
       reviewResponse = await withAiTimeout(requestJson(
         reviewPrompt, input.task, peerReviewSchema,
         "Act as an independent reviewer. Return only the requested review JSON; do not answer the original task.",
-        { onlyProvider: reviewer.provider, usageTask: `peer-review-${input.task}` },
+        { onlyProvider: reviewer.provider, onlyModel: reviewer.model, usageTask: `peer-review-${input.task}` },
       ), 12000);
-      try { await env.TIKTOK_SESSIONS?.put(rotationKey, reviewResponse.provider, { expirationTtl: 2592000 }); } catch { /* best-effort rotation */ }
+      try { await env.TIKTOK_SESSIONS?.put(rotationKey, reviewResponse.model, { expirationTtl: 2592000 }); } catch { /* best-effort rotation */ }
       break;
     } catch (error) {
       console.warn("AI peer reviewer unavailable; trying the next reviewer", {
