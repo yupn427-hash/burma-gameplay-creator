@@ -4,6 +4,8 @@ type AiRuntimeEnv = {
   AI_MODEL?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   WEB_SEARCH_ENABLED?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
 };
@@ -31,6 +33,8 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
+    SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: runtimeEnv?.SUPABASE_SERVICE_ROLE_KEY ?? localEnv.SUPABASE_SERVICE_ROLE_KEY,
     WEB_SEARCH_ENABLED: runtimeEnv?.WEB_SEARCH_ENABLED ?? localEnv.WEB_SEARCH_ENABLED,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
   };
@@ -175,6 +179,52 @@ function getProviderConfig() {
   };
 }
 
+async function recordGeminiUsage(input: {
+  model: string; task: string; promptTokens: number; outputTokens: number;
+  totalTokens: number; thinkingTokens: number; durationMs: number;
+}) {
+  const env = getAiRuntimeEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+  try {
+    let userId: string | null = null;
+    let userEmail: string | null = null;
+    try {
+      const request = getRequest();
+      const auth = request.headers.get("authorization");
+      if (auth?.startsWith("Bearer ")) {
+        const verified = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+          headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: auth },
+        });
+        if (verified.ok) {
+          const user = await verified.json() as { id?: string; email?: string };
+          userId = user.id ?? null;
+          userEmail = user.email ?? null;
+        }
+      }
+    } catch { /* Public/unauthenticated AI calls are recorded without user identity. */ }
+    await fetch(`${env.SUPABASE_URL}/rest/v1/ai_usage_events`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        user_id: userId, user_email: userEmail, provider: "gemini",
+        model: input.model, task: input.task, status: "success",
+        prompt_tokens: input.promptTokens, output_tokens: input.outputTokens,
+        total_tokens: input.totalTokens, thinking_tokens: input.thinkingTokens,
+        duration_ms: input.durationMs,
+      }),
+    });
+  } catch (error) {
+    console.warn("AI usage telemetry write failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+  }
+}
+
 async function requestJson(
   input: string,
   name: string,
@@ -248,10 +298,25 @@ async function requestJson(
 
   const payload = await response.json() as {
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    usageMetadata?: {
+      promptTokenCount?: number; candidatesTokenCount?: number;
+      totalTokenCount?: number; thoughtsTokenCount?: number;
+    };
   };
   const output = payload.candidates?.[0]?.content?.parts
     ?.map((part) => part.text || "")
     .join("");
+  const usage = payload.usageMetadata;
+  if (usage) {
+    await recordGeminiUsage({
+      model, task: name,
+      promptTokens: usage.promptTokenCount ?? 0,
+      outputTokens: usage.candidatesTokenCount ?? 0,
+      totalTokens: usage.totalTokenCount ?? 0,
+      thinkingTokens: usage.thoughtsTokenCount ?? 0,
+      durationMs: Date.now() - requestStartedAt,
+    });
+  }
   if (!output?.trim()) {
     throw new Error("Gemini မှ အဖြေမရရှိပါ။ Model သို့မဟုတ် Safety response ကို စစ်ဆေးပါ။");
   }
