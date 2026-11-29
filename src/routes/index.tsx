@@ -20,22 +20,38 @@ const HERO_ARTWORK_SLIDES = [
 const HERO_ARTWORK_BY_GAME_HERO: Record<string, string> = {
   "mobile legends: bang bang|nana": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
   "mobile legends: bang bang|floryn": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Floryn/The%20Budding%20Hope.png",
+  "mobile legends: bang bang|layla": "https://raw.githubusercontent.com/Lara3924/Lara_Image/main/Layla%20-%20Hero181.png",
+  "mobile legends: bang bang|miya": "https://raw.githubusercontent.com/Lara3924/Lara_Image/main/Miya%20-%20Hero011.png",
   "dota 2|crystal maiden": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
   "dota 2|puck": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png",
+  "dota 2|lina": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lina.png",
+  "dota 2|juggernaut": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png",
   "honor of kings|angela": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
   "honor of kings|daji": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/109/109-bigskin-1.jpg",
+  "honor of kings|luban no.7": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/112/112-bigskin-1.jpg",
+  "honor of kings|marco polo": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/132/132-bigskin-1.jpg",
   "league of legends|seraphine": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
   "league of legends|sona": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
+  "league of legends|ahri": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
+  "league of legends|lux": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Lux_0.jpg",
 };
 const CURATED_ARTWORK_SPOTLIGHT: HomeGameSpotlightItem[] = [
   { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Nana", description: "MLBB ရဲ့ မှော်စွမ်းအားအသုံးပြုတဲ့ ကစားနိုင်သော Hero တစ်ဦး။" },
   { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Floryn", description: "အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ MLBB Support Hero တစ်ဦး။" },
+  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Layla", description: "MLBB ထဲက လူသိများတဲ့ Marksman Hero တစ်ဦး။" },
+  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Miya", description: "MLBB ထဲက လူသိများတဲ့ Marksman Hero တစ်ဦး။" },
   { game: "Dota 2", genre: "MOBA", hero: "Crystal Maiden", description: "ရေခဲမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ Dota 2 Hero တစ်ဦး။" },
   { game: "Dota 2", genre: "MOBA", hero: "Puck", description: "လျင်မြန်တဲ့ လှုပ်ရှားမှုနဲ့ မှော်စွမ်းအားကို အသုံးပြုတဲ့ Dota 2 Hero တစ်ဦး။" },
+  { game: "Dota 2", genre: "MOBA", hero: "Lina", description: "Dota 2 ထဲက လူသိများတဲ့ မှော်စွမ်းအားရှင် Hero တစ်ဦး။" },
+  { game: "Dota 2", genre: "MOBA", hero: "Juggernaut", description: "Dota 2 ရဲ့ ထင်ရှားတဲ့ Hero တစ်ဦး။" },
   { game: "Honor of Kings", genre: "MOBA", hero: "Angela", description: "မှော်စွမ်းအားကို အသုံးပြုတဲ့ Honor of Kings Mage Hero တစ်ဦး။" },
   { game: "Honor of Kings", genre: "MOBA", hero: "Daji", description: "Honor of Kings ထဲက လူသိများတဲ့ Mage Hero တစ်ဦး။" },
+  { game: "Honor of Kings", genre: "MOBA", hero: "Luban No.7", description: "Honor of Kings ထဲက လူသိများတဲ့ Hero တစ်ဦး။" },
+  { game: "Honor of Kings", genre: "MOBA", hero: "Marco Polo", description: "Honor of Kings ထဲက လူသိများတဲ့ Hero တစ်ဦး။" },
   { game: "League of Legends", genre: "MOBA", hero: "Seraphine", description: "ဂီတမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
   { game: "League of Legends", genre: "MOBA", hero: "Sona", description: "ဂီတမှတစ်ဆင့် အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Ahri", description: "League of Legends ထဲက လူသိများတဲ့ Champion တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Lux", description: "League of Legends ထဲက လူသိများတဲ့ Champion တစ်ဦး။" },
 ];
 const normalizeGame = (game: string) => {
   const value = game.trim().toLowerCase();
@@ -112,7 +128,7 @@ function Home() {
     }));
     const load = async () => {
       try {
-        const key = `bgc:home-game-spotlight:v2:${en ? "en" : "my"}`;
+        const key = `bgc:home-game-spotlight:v3:${en ? "en" : "my"}`;
         const cached = sessionStorage.getItem(key);
         if (cached) {
           const parsed = JSON.parse(cached) as { savedAt: number; items: HomeGameSpotlightItem[] };
