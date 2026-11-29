@@ -17,6 +17,7 @@ const readPreferences = (): Preferences => {
 const applyAppearance = (p: Preferences) => {
   const root = document.documentElement;
   root.dataset.theme = p.theme;
+  root.classList.toggle("dark", p.theme === "dark");
   root.dataset.accent = p.accent;
   root.dataset.density = p.density;
   root.dataset.motion = p.motion ? "on" : "off";
@@ -81,6 +82,7 @@ function Page() {
     const existing = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
     localStorage.setItem(KEY, JSON.stringify({ ...existing, ...next }));
     applyAppearance(next);
+    void applySavedGlobalBackground();
     window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
     window.dispatchEvent(new Event("bgc-language-change"));
     toast.success(next.language === "en" ? "Settings saved." : "ဆက်တင်များ သိမ်းပြီးပါပြီ");
