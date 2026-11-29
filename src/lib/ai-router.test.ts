@@ -51,6 +51,18 @@ describe("deterministic AI output evaluation", () => {
     expect(result.score).toBe(100);
   });
 
+  it("checks Burmese and English script requirements", () => {
+    expect(evaluateAiOutput(JSON.stringify({ answer: "မြန်မာဘာသာ" }), {
+      requiredScript: "my",
+    }).passed).toBe(true);
+    expect(evaluateAiOutput(JSON.stringify({ answer: "English only" }), {
+      requiredScript: "en",
+    }).passed).toBe(true);
+    expect(evaluateAiOutput(JSON.stringify({ answer: "မြန်မာဘာသာ" }), {
+      requiredScript: "en",
+    }).passed).toBe(false);
+  });
+
   it("rejects malformed JSON and wrong item counts", () => {
     expect(evaluateAiOutput("{bad json", {}).passed).toBe(false);
     expect(evaluateAiOutput(JSON.stringify({ items: [] }), {
