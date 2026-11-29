@@ -33,7 +33,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Cache only versioned/static assets. Never cache API, auth, AI, or user data.
-  if (/\.(?:css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|svg|ico)$/i.test(url.pathname)) {
+  if (!url.pathname.startsWith("/api/") && /\.(?:css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|svg|ico)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const network = fetch(request).then((response) => {
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         });
-        return cached || network;
+        return cached || network.catch(() => Response.error());
       })
     );
   }
