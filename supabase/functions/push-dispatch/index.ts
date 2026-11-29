@@ -34,6 +34,18 @@ if (!supabaseUrl || !serviceRoleKey) {
 }
 
 const supabase = createClient(supabaseUrl, serviceRoleKey, {
+  global: {
+    fetch: (input, init) => {
+      const headers = new Headers(typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined);
+      if (init?.headers) new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+      if ((serviceRoleKey.startsWith("sb_secret_") || serviceRoleKey.startsWith("sb_publishable_")) &&
+          headers.get("Authorization") === `Bearer ${serviceRoleKey}`) {
+        headers.delete("Authorization");
+      }
+      headers.set("apikey", serviceRoleKey);
+      return fetch(input, { ...init, headers });
+    },
+  },
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
@@ -91,7 +103,7 @@ Deno.serve(async (request: Request) => {
     const { data: configData, error: configError } = await supabase.rpc("get_web_push_config");
     if (configError || !configData) {
       console.error("Could not load Web Push configuration", configError?.message);
-      return Response.json({ error: "Push service is not configured." }, { status: 503 });
+      return Response.json({ error: "Push service is not configured.", configCode: configError?.code ?? null, configStatus: configError?.status ?? null }, { status: 503 });
     }
     const config = configData as PushConfig;
     const suppliedSecret = request.headers.get("x-push-cron-secret") ?? "";
