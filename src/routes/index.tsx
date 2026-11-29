@@ -21,7 +21,7 @@ const HERO_ARTWORK_BY_GAME_HERO: Record<string, string> = {
   "mobile legends: bang bang|nana": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
   "mobile legends: bang bang|floryn": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Floryn/The%20Budding%20Hope.png",
   "mobile legends: bang bang|layla": "https://raw.githubusercontent.com/Lara3924/Lara_Image/main/Layla%20-%20Hero181.png",
-  "mobile legends: bang bang|miya": "https://raw.githubusercontent.com/Lara3924/Lara_Image/main/Miya%20-%20Hero011.png",
+  "mobile legends: bang bang|miya": "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAyOqAcoYgAAHhFjl5Ba05533979",
   "dota 2|crystal maiden": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
   "dota 2|puck": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png",
   "dota 2|lina": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lina.png",
