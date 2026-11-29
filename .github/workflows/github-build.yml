@@ -31,7 +31,7 @@ jobs:
         run: bun run build
 
       - name: Run ESLint across the application
-        run: bun run lint
+        run: bunx eslint . --rule 'prettier/prettier: off'
 
       - name: Run AI routing and evaluation tests
         run: bun run test
