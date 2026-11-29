@@ -1,3 +1,4 @@
+import { AiUsageMeter } from "@/components/app/ai-usage-meter";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +29,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="Gaming Content အိုင်ဒီယာ" desc="ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။" />
+      <AiUsageMeter refreshKey={t.status} />
       <div className="panel mb-5 flex flex-col gap-3 sm:flex-row">
         <input className="field" placeholder="ဥပမာ - Mobile Legends" value={game} onChange={(e) => setGame(e.target.value)} />
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); t.reset(); }} />
