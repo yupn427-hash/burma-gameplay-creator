@@ -174,10 +174,13 @@ function ContactPage() {
     setAskedQuestion(q);
     setQuestion("");
     aiHelpRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    const reference = faq.map((f) => language === "en"
-      ? `[${f.categoryEn}] ${f.questionEn} ${f.answerEn} Steps: ${f.stepsEn.join(" ")}`
-      : `[${f.category}] ${f.question} ${f.answer} လုပ်ဆောင်ရန်: ${f.steps.join(" ")}`).join("\n");
-    const prompt = `You are the MY GAMING AI AGENT website Help Center assistant. Answer questions about the actual website tools and their usage. Use the FAQ reference below as the primary product documentation. Be accurate and beginner-friendly. Answer the specific question first, then give numbered steps when useful. Do not invent features, buttons, routes, integrations, or account behavior not stated in the reference. If information is missing, say that it is not confirmed and suggest the safest next step. Never ask for passwords, verification codes, payment details, or private credentials. Do not claim to perform actions on the user's account.\n\nHelp Center reference:\n${reference}\n\nUser question: ${q}`;
+    const matchedFaq = faq.find((item) => q === item.question || q === item.questionEn);
+    const reference = matchedFaq
+      ? (language === "en"
+        ? `${matchedFaq.questionEn} ${matchedFaq.answerEn} ${matchedFaq.stepsEn.join(" ")}`
+        : `${matchedFaq.question} ${matchedFaq.answer} ${matchedFaq.steps.join(" ")}`).slice(0, 650)
+      : "";
+    const prompt = `You are the MY GAMING AI AGENT Help Center assistant. Answer accurately using the product reference when relevant. Give the direct answer first, then short numbered steps when useful. Never invent unavailable features, buttons, routes, or integrations. If unsure, say so. Never request passwords, verification codes, or private credentials. Answer only in ${language === "en" ? "English" : "Burmese"}.\nReference: ${reference}\nUser question: ${q}`;
     try {
       const next = await askEditing(prompt, history, language);
       setHistory((old) => [...old, { question: q, answer: next }].slice(-8));
