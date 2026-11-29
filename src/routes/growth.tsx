@@ -1,3 +1,4 @@
+import { AiUsageMeter } from "@/components/app/ai-usage-meter";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -35,6 +36,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="TikTok တိုးတက်ရေး အကြံပေး" desc="သင့်ပန်းတိုင် ရွေးပြီး အကြံပြုချက် ယူပါ။" />
+      <AiUsageMeter refreshKey={t.status} />
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
         {goals.map((g) => <button key={g} onClick={() => setGoal(g)} className={`btn ${goal === g ? "btn-primary" : "btn-ghost"}`}>{g}</button>)}
       </div>
