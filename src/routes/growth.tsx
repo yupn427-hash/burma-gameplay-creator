@@ -25,9 +25,7 @@ function Page() {
     if (!t.data) return;
     setSaving(true);
     try {
-      const content = t.data.map((item, index) => `${index + 1}. ${item}`).join("
-
-");
+      const content = t.data.map((item, index) => `${index + 1}. ${item}`).join("\n\n");
       await saveGeneratedResult("growth", goal, content);
       toast.success("တိုးတက်ရေး အကြံပြုချက်များကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
