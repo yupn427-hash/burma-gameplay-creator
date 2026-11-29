@@ -10,7 +10,7 @@ export const Route = createFileRoute("/planner")({
   component: Page,
 });
 
-type Post = { id: number; day: string; time: string; title: string; done: boolean };
+type Post = { id: number; day: string; time: string; title: string; done: boolean; platform?: string; details?: string };
 const days = ["တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ", "တနင်္ဂနွေ"];
 const sample: Post[] = [
   { id: 1, day: "တနင်္လာ", time: "19:00", title: "PUBG squad wipe highlight", done: true },
@@ -56,7 +56,7 @@ function Page() {
               {list.length === 0 ? <p className="text-xs text-muted-foreground">{language === "en" ? "No plans yet" : "အစီအစဉ် မရှိပါ"}</p> : list.map((p) => (
                 <div key={p.id} className="mb-2 flex items-center gap-2 rounded-lg bg-secondary px-2 py-1.5 text-sm">
                   <input type="checkbox" checked={p.done} onChange={() => save(posts.map((x) => x.id === p.id ? { ...x, done: !x.done } : x))} aria-label={language === "en" ? "Completed" : "ပြီးပြီ"} />
-                  <span className={`flex-1 ${p.done ? "text-muted-foreground line-through" : ""}`}>{p.time} • {p.title}</span>
+                  <span className={`flex-1 ${p.done ? "text-muted-foreground line-through" : ""}`}><span className="block">{p.time} • {p.title}</span>{p.platform && <span className="block text-[10px] text-primary">{p.platform === "both" ? "TikTok + Facebook Reels" : p.platform === "tiktok" ? "TikTok" : "Facebook Reels"}</span>}{p.details && <span className="mt-1 block whitespace-pre-wrap text-[11px] leading-5 text-muted-foreground">{p.details}</span>}</span>
                   <button aria-label={language === "en" ? "Delete" : "ဖျက်ရန်"} onClick={() => save(posts.filter((x) => x.id !== p.id))}><Trash2 className="h-4 w-4 text-muted-foreground hover:text-destructive" /></button>
                 </div>
               ))}
