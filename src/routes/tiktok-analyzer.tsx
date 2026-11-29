@@ -126,20 +126,20 @@ function Page() {
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
         <div className="text-sm">
           <p className="font-semibold">Account-owner authorization</p>
-          <p className="text-muted-foreground">အကောင့်ပိုင်ရှင်ကိုယ်တိုင် TikTok မှာ Login ဝင်ပြီး Profile နှင့် Statistics ခွင့်ပြုချက်ပေးမှသာ ဒေတာကို ရယူပါမယ်။ Password ကို ဒီ Website မှာ မထည့်ရပါ။</p>
+          <p className="text-muted-foreground">{language === "en" ? "Data is retrieved only after the account owner signs in to TikTok and grants profile and statistics permissions. Never enter your password on this website." : "အကောင့်ပိုင်ရှင်ကိုယ်တိုင် TikTok မှာ Login ဝင်ပြီး Profile နှင့် Statistics ခွင့်ပြုချက်ပေးမှသာ ဒေတာကို ရယူပါမယ်။ Password ကို ဒီ Website မှာ မထည့်ရပါ။"}</p>
         </div>
       </div>
 
       <section className="panel mb-5 space-y-4">
-        <div><h2 className="font-semibold">Manual Account Audit</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">TikTok အကောင့် မချိတ်ဆက်ထားလည်း ကိုယ်တိုင်သိထားသော Analytics အချက်အလက်များ ဖြည့်ပြီး AI သုံးသပ်ချက် ရယူနိုင်ပါသည်။ Username သို့မဟုတ် Profile Link သည် မှတ်တမ်းအမည်အဖြစ်သာ အသုံးပြုမည်ဖြစ်ပြီး Link ကို အလိုအလျောက် scrape မလုပ်ပါ။</p></div>
+        <div><h2 className="font-semibold">Manual Account Audit</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">{language === "en" ? "You can enter analytics you already know to receive an AI review without connecting TikTok. Your username or profile link is used only as a record label; the link is not scraped." : "TikTok အကောင့် မချိတ်ဆက်ထားလည်း ကိုယ်တိုင်သိထားသော Analytics အချက်အလက်များ ဖြည့်ပြီး AI သုံးသပ်ချက် ရယူနိုင်ပါသည်။ Username သို့မဟုတ် Profile Link သည် မှတ်တမ်းအမည်အဖြစ်သာ အသုံးပြုမည်ဖြစ်ပြီး Link ကို အလိုအလျောက် scrape မလုပ်ပါ။"}</p></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {([["handle","TikTok Username / Profile Link","ဥပမာ @gamecreator"],["followers","Followers","ဥပမာ 1200"],["avgViews","ပျမ်းမျှ Views","ဥပမာ 3500"],["avgLikes","ပျမ်းမျှ Likes","ဥပမာ 240"],["posts","စုစုပေါင်း Posts","ဥပမာ 85"],["avgWatch","ပျမ်းမျှ Watch (%)","ဥပမာ 42"]] as const).map(([key,label,placeholder]) => (
+          {([["handle","TikTok Username / Profile Link","ဥပမာ @gamecreator"],["followers","Followers","ဥပမာ 1200"],["avgViews",language === "en" ? "Average Views" : "ပျမ်းမျှ Views","e.g. 3500"],["avgLikes",language === "en" ? "Average Likes" : "ပျမ်းမျှ Likes","e.g. 240"],["posts",language === "en" ? "Total Posts" : "စုစုပေါင်း Posts","e.g. 85"],["avgWatch",language === "en" ? "Average Watch (%)" : "ပျမ်းမျှ Watch (%)","e.g. 42"]] as const).map(([key,label,placeholder]) => (
             <label key={key} className="block space-y-1.5 text-sm"><span className="font-medium">{label}</span><input className="input w-full" type={key==="handle"?"text":"number"} min={key==="avgLikes"||key==="posts"||key==="avgWatch"?0:1} max={key==="avgWatch"?100:1000000000} step={key==="avgWatch"?"0.1":"1"} value={manual[key]} placeholder={placeholder} onChange={(event)=>{setManual((old)=>({...old,[key]:event.target.value}));manualTask.reset();}} /></label>
           ))}
         </div>
-        <p className="text-xs leading-5 text-muted-foreground">Engagement Rate ကို Average Likes ÷ Average Views × 100 ဖြင့် တွက်ချက်ပါမည်။ Watch % သည် ကိုယ်တိုင်ထည့်သွင်းသောတန်ဖိုးဖြစ်ပြီး TikTok မှ တိုက်ရိုက်စစ်ဆေးထားခြင်း မဟုတ်ပါ။</p>
-        <RunButton status={manualTask.status} label="Manual Audit ပြုလုပ်ရန်" onClick={runManual} />
-        <Result status={manualTask.status} error={manualTask.error} empty="အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။">
+        <p className="text-xs leading-5 text-muted-foreground">{language === "en" ? "Engagement Rate is calculated as Average Likes ÷ Average Views × 100. Watch % is entered manually and is not verified directly by TikTok." : "Engagement Rate ကို Average Likes ÷ Average Views × 100 ဖြင့် တွက်ချက်ပါမည်။ Watch % သည် ကိုယ်တိုင်ထည့်သွင်းသောတန်ဖိုးဖြစ်ပြီး TikTok မှ တိုက်ရိုက်စစ်ဆေးထားခြင်း မဟုတ်ပါ။"}</p>
+        <RunButton status={manualTask.status} label={language === "en" ? "Run Manual Audit" : "Manual Audit ပြုလုပ်ရန်"} onClick={runManual} />
+        <Result status={manualTask.status} error={manualTask.error} empty={language === "en" ? "Enter your account metrics and run the audit." : "အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။"}>
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
@@ -147,14 +147,14 @@ function Page() {
           </div>}
         </Result>
       </section>
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border"/>TikTok Official Connection<span className="h-px flex-1 bg-border"/></div>
+      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"><span className="h-px flex-1 bg-border"/>{language === "en" ? "TikTok Account Connection" : "TikTok Official Connection"}<span className="h-px flex-1 bg-border"/></div>
 
       {checking ? (
-        <div className="panel text-sm text-muted-foreground">TikTok ချိတ်ဆက်မှု စစ်ဆေးနေသည်...</div>
+        <div className="panel text-sm text-muted-foreground">{language === "en" ? "Checking TikTok connection..." : "TikTok ချိတ်ဆက်မှု စစ်ဆေးနေသည်..."}</div>
       ) : !connection?.connected ? (
         <div className="panel space-y-3">
-          <div className="flex items-center gap-2 font-semibold"><UserRound className="h-5 w-5 text-primary" />TikTok အကောင့် မချိတ်ဆက်ရသေးပါ</div>
-          <p className="text-sm leading-6 text-muted-foreground">Settings ထဲက TikTok ချိတ်ဆက်ရန်ကို နှိပ်ပြီး ကိုယ့်အကောင့်နဲ့ Login ဝင်ပါ။ ခွင့်ပြုချက်ပေးပြီး ပြန်လာပါက ဒီနေရာမှာ Statistics တွေကို ရှာဖွေနိုင်ပါမယ်။</p>
+          <div className="flex items-center gap-2 font-semibold"><UserRound className="h-5 w-5 text-primary" />{language === "en" ? "TikTok account not connected" : "TikTok အကောင့် မချိတ်ဆက်ရသေးပါ"}</div>
+          <p className="text-sm leading-6 text-muted-foreground">{language === "en" ? "Open Settings, choose Connect TikTok, and sign in to your account. After granting permission, return here to fetch your statistics." : "Settings ထဲက TikTok ချိတ်ဆက်ရန်ကို နှိပ်ပြီး ကိုယ့်အကောင့်နဲ့ Login ဝင်ပါ။ ခွင့်ပြုချက်ပေးပြီး ပြန်လာပါက ဒီနေရာမှာ Statistics တွေကို ရှာဖွေနိုင်ပါမယ်။"}</p>
           <a className="btn btn-primary inline-flex" href="/settings"><Link2 className="h-4 w-4" />TikTok အကောင့် ချိတ်ဆက်ရန်</a>
         </div>
       ) : (
@@ -167,7 +167,7 @@ function Page() {
         </div>
       )}
 
-      <Result status={task.status} error={task.error} empty={connection?.connected ? "Statistics ရှာဖွေရန် အပေါ်က ခလုတ်ကို နှိပ်ပါ။" : "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။"}>
+      <Result status={task.status} error={task.error} empty={connection?.connected ? (language === "en" ? "Click the button above to fetch statistics." : "Statistics ရှာဖွေရန် အပေါ်က ခလုတ်ကို နှိပ်ပါ။") : (language === "en" ? "Connect your TikTok account first." : "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။")}>
         {result && (
           <div className="space-y-4">
             <div className="panel space-y-2">
@@ -184,7 +184,7 @@ function Page() {
               ))}
             </div>
             <div className="panel space-y-3">
-              <h2 className="font-semibold">AI အကောင့်သုံးသပ်ချက်</h2>
+              <h2 className="font-semibold">{language === "en" ? "AI Account Analysis" : "AI အကောင့်သုံးသပ်ချက်"}</h2>
               <LanguageSwitch value={language} onChange={setLanguage} />
               <BilingualText value={result.analysis.overview} language={language} className="text-sm leading-7" />
               {result.analysis.tips.map((tip, index) => (
@@ -201,7 +201,7 @@ function Page() {
         )}
       </Result>
       <section className="panel space-y-4">
-        <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>အကောင့်တိုးတက်ရေး အကြံပြုချက်</div>
+        <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>{language === "en" ? "Account Growth Recommendations" : "အကောင့်တိုးတက်ရေး အကြံပြုချက်"}</div>
         <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
         <div className="flex flex-wrap gap-2">{goals.map((item) => <button key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
         <RunButton status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
@@ -211,15 +211,15 @@ function Page() {
         </Result>
       </section>
       <section className="panel space-y-4">
-        <div className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5 text-primary"/>၇ ရက်စာ Gaming Content Plan</div>
+        <div className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5 text-primary"/>{language === "en" ? "7-Day Gaming Content Plan" : "၇ ရက်စာ Gaming Content Plan"}</div>
         <p className="text-sm text-muted-foreground">ဂိမ်းအမည်၊ ပန်းတိုင်နဲ့ Video Style ကိုရွေးပြီး တစ်ပတ်စာအစီအစဉ် ဖန်တီးပါ။</p>
-        <input className="field w-full" value={game} onChange={(e)=>setGame(e.target.value)} placeholder="ဂိမ်းအမည် — Mobile Legends, PUBG Mobile, Free Fire" maxLength={100}/>
+        <input className="field w-full" value={game} onChange={(e)=>setGame(e.target.value)} placeholder={language === "en" ? "Game name — Mobile Legends, PUBG Mobile, Free Fire" : "ဂိမ်းအမည် — Mobile Legends, PUBG Mobile, Free Fire"} maxLength={100}/>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block text-sm">ပန်းတိုင်<select className="field mt-1 w-full" value={goal} onChange={(e)=>setGoal(e.target.value)}>{goals.map((item)=><option key={item}>{item}</option>)}</select></label>
           <label className="block text-sm">Video Style<select className="field mt-1 w-full" value={style} onChange={(e)=>setStyle(e.target.value as PlanStyle)}><option value="mixed">အမျိုးအစားစုံ</option><option value="highlights">Gameplay Highlight</option><option value="tutorials">Tips / Tutorial</option><option value="funny">Funny Moments</option></select></label>
         </div>
         <RunButton status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
-        <Result status={planTask.status} error={planTask.error} empty="ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။">
+        <Result status={planTask.status} error={planTask.error} empty={language === "en" ? "Enter a game name to create your plan." : "ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။"}>
           <ol className="space-y-3">{planTask.data?.map((item,index)=><li key={index} className="flex gap-3 rounded-lg border border-border p-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
           {planTask.data && <button className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "၇ ရက်စာ Plan သိမ်းရန်"}</button>}
         </Result>
