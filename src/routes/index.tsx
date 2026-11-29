@@ -17,6 +17,21 @@ const HERO_ARTWORK_SLIDES = [
   "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
 ];
 
+const HERO_ARTWORK_BY_NAME: Record<string, string> = {
+  ahri: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
+  seraphine: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
+  sona: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
+};
+const CURATED_ARTWORK_SPOTLIGHT: HomeGameSpotlightItem[] = [
+  { game: "League of Legends", genre: "MOBA", hero: "Ahri", description: "Runeterra ကမ္ဘာမှ လူသိများသော Mage/Assassin Champion တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Seraphine", description: "ဂီတနှင့် မှော်စွမ်းအားကို ပေါင်းစပ်ထားသော Support/Mage Champion တစ်ဦး။" },
+  { game: "League of Legends", genre: "MOBA", hero: "Sona", description: "ဂီတမှတစ်ဆင့် အသင်းဖော်များကို ကူညီပံ့ပိုးပေးသော Support Champion တစ်ဦး။" },
+];
+const getHeroArtwork = (item: HomeGameSpotlightItem) =>
+  item.game.toLowerCase().includes("league of legends")
+    ? HERO_ARTWORK_BY_NAME[item.hero.trim().toLowerCase()] ?? null
+    : null;
+
 function CrossfadeHeroArtwork() {
   const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0], HERO_ARTWORK_SLIDES[1]]);
   const [activeLayer, setActiveLayer] = useState(0);
@@ -55,12 +70,20 @@ function Home() {
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
-    const shuffled = [...items];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    setSpotlightShown(shuffled.slice(0, 4));
+    const unique = [...items, ...CURATED_ARTWORK_SPOTLIGHT].filter((item, index, all) =>
+      all.findIndex((candidate) => candidate.game === item.game && candidate.hero.toLowerCase() === item.hero.toLowerCase()) === index
+    );
+    const artworkItems = unique.filter((item) => getHeroArtwork(item));
+    const otherItems = unique.filter((item) => !getHeroArtwork(item));
+    const shuffle = (list: HomeGameSpotlightItem[]) => {
+      const result = [...list];
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    };
+    setSpotlightShown([...shuffle(artworkItems).slice(0, 2), ...shuffle(otherItems).slice(0, 2)]);
   };
   useEffect(() => {
     let active = true;
@@ -79,19 +102,21 @@ function Home() {
         if (cached) {
           const parsed = JSON.parse(cached) as { savedAt: number; items: HomeGameSpotlightItem[] };
           if (Date.now() - parsed.savedAt < 86400000 && Array.isArray(parsed.items) && parsed.items.length >= 4) {
-            if (active) { setSpotlightItems(parsed.items); pickSpotlight(parsed.items); setSpotlightLoading(false); }
+            if (active) { const combined = [...parsed.items, ...CURATED_ARTWORK_SPOTLIGHT]; setSpotlightItems(combined); pickSpotlight(combined); setSpotlightLoading(false); }
             return;
           }
         }
         const items = await getHomeGameSpotlight(en ? "en" : "my");
         if (!active) return;
         sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items }));
-        setSpotlightItems(items);
-        pickSpotlight(items);
+        const combined = [...items, ...CURATED_ARTWORK_SPOTLIGHT];
+        setSpotlightItems(combined);
+        pickSpotlight(combined);
       } catch {
         if (!active) return;
-        setSpotlightItems(fallback);
-        pickSpotlight(fallback);
+        const combined = [...fallback, ...CURATED_ARTWORK_SPOTLIGHT];
+        setSpotlightItems(combined);
+        pickSpotlight(combined);
         setSpotlightFallback(true);
       } finally {
         if (active) setSpotlightLoading(false);
@@ -131,13 +156,6 @@ function Home() {
     .filter((item) => item.visits > 0)
     .sort((a, b) => b.visits - a.visits || nav.findIndex((n) => n.to === a.to) - nav.findIndex((n) => n.to === b.to))
     .slice(0, 4), [routeUsage]);
-
-  const heroArtworkByName: Record<string, string> = {
-    ahri: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-    seraphine: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
-    sona: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
-  };
-  const getHeroArtwork = (hero: string) => heroArtworkByName[hero.trim().toLowerCase()] ?? null;
 
   return (
     <div className="space-y-8">
@@ -187,8 +205,8 @@ function Home() {
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
                 <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  {getHeroArtwork(item.hero) ? (
-                    <img src={getHeroArtwork(item.hero)!} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  {getHeroArtwork(item) ? (
+                    <img src={getHeroArtwork(item)!} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]">
                       <span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span>
