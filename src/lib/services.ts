@@ -2,7 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan } from "./ai.functions";
+import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export type HeroEncyclopediaEntry = {
@@ -12,6 +12,12 @@ export type HeroEncyclopediaEntry = {
   strengths: string[]; weaknesses: string[]; patchNote: string;
   sources: { title: string; url: string }[];
 };
+
+export type HomeGameSpotlightItem = { game: string; genre: string; hero: string; description: string };
+export async function getHomeGameSpotlight(language: "my" | "en" = "my"): Promise<HomeGameSpotlightItem[]> {
+  const result = await aiHomeGameSpotlight({ data: { language } });
+  return result.items;
+}
 
 export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my"): Promise<HeroEncyclopediaEntry> {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
