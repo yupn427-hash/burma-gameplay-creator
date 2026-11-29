@@ -40,9 +40,9 @@ function CrossfadeHeroArtwork() {
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-[68%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_42%)]">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[82%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_22%)]">
       {layers.map((src, index) => (
-        <img key={index} src={src} alt="" className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-center " + (activeLayer === index ? "is-active" : "")} />
+        <img key={index} src={src} alt="" decoding="async" fetchPriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-center " + (activeLayer === index ? "is-active" : "")} />
       ))}
       <div className="absolute inset-0 bg-gradient-to-l from-slate-950/10 via-slate-950/25 to-transparent" />
     </div>
