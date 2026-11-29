@@ -29,7 +29,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Run AI routing and evaluation tests
-        run: bunx vitest run src/lib/ai-router.test.ts
+        run: bun run test
 
       - name: Build Cloudflare Worker
         run: bun run build
