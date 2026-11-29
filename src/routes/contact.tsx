@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, ChevronDown, HelpCircle, MessageCircle, Send, Sparkles } from "lucide-react";
 import { askEditing, type EditingExchange } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -39,6 +39,7 @@ const faqEnglish: Record<string, { category: string; question: string; answer: s
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const aiHelpRef = useRef<HTMLElement | null>(null);
   useEffect(() => { setLanguage(getCreatorPreferences().language); }, []);
   const localizedFaq = useMemo(() => faq.map((item) => language === "en" ? { ...item, ...faqEnglish[item.question] } : item), [language]);
   const filtered = useMemo(() => localizedFaq.filter((item) => (item.question + item.answer + item.category).toLowerCase().includes(search.toLowerCase())), [localizedFaq, search]);
@@ -46,9 +47,11 @@ const faqEnglish: Record<string, { category: string; question: string; answer: s
     const q = text.trim();
     if (!q || busy) return;
     setBusy(true); setError(""); setQuestion("");
-    const prompt = "You are the MY GAMING AI AGENT website help-desk assistant. Answer only questions about using this website and its gaming creator tools. Be friendly, concise, step-by-step, and answer in " + (language === "en" ? "English" : "Burmese") + ". If a feature is unavailable, say so honestly. Never ask for passwords, verification codes, or private account credentials.\n\nWebsite FAQ reference:\n" + localizedFaq.map((f) => f.question + " " + f.answer).join("\n") + "\n\nUser question: " + q;
+    aiHelpRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const prompt = "You are the MY GAMING AI AGENT website help-desk assistant, not only a video-editing tutor. Answer questions about using this website, every available creator tool, navigation, FAQ topics, and basic troubleshooting. Be friendly, concise, step-by-step, and answer in " + (language === "en" ? "English" : "Burmese") + ". If a feature is unavailable, say so honestly. Never ask for passwords, verification codes, or private account credentials.\n\nWebsite FAQ reference:\n" + localizedFaq.map((f) => f.question + " " + f.answer).join("\n") + "\n\nUser question: " + q;
     try {
-      const next = await askEditing(prompt, history, language);
+      const result = await askEditing(prompt, history, language);
+      const next = typeof result === "string" ? result : result.answer;
       setHistory((old) => [...old, { question: q, answer: next }].slice(-8));
       setAnswer(next);
     } catch (e) {
@@ -64,10 +67,10 @@ const faqEnglish: Record<string, { category: string; question: string; answer: s
       <div className="space-y-2">{filtered.map((item) => <details key={item.question} className="rounded-xl border border-border p-3">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold"><span><span className="mr-2 rounded bg-primary/10 px-2 py-1 text-[10px] text-primary">{item.category}</span>{item.question}</span><ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground"/></summary>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">{item.answer}</p>
-        <button type="button" className="mt-2 text-xs font-bold text-primary" onClick={() => void send(item.question)}>{language === "en" ? "Ask AI about this" : "ဒီအကြောင်း AI ကို မေးရန်"}</button>
+        <button type="button" className="mt-2 text-xs font-bold text-primary" onClick={() => void send(item.question)} disabled={busy}>{language === "en" ? "Ask AI about this" : "ဒီအကြောင်း AI ကို မေးရန်"}</button>
       </details>)}{filtered.length === 0 && <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{language === "en" ? "No matching FAQ. Ask the AI helper below." : "ကိုက်ညီတဲ့ FAQ မတွေ့ပါ။ အောက်က AI အကူကို မေးနိုင်ပါတယ်။"}</p>}</div>
     </section>
-    <section className="panel space-y-4">
+    <section ref={aiHelpRef} id="ai-help" className="panel scroll-mt-24 space-y-4">
       <div className="flex items-center gap-2"><div className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><Bot className="h-5 w-5"/></div><div><h2 className="font-semibold">{language === "en" ? "Ask the AI Help Assistant" : "AI အကူအညီကို မေးမြန်းရန်"}</h2><p className="text-xs text-muted-foreground">{language === "en" ? "Website help, tool instructions, and troubleshooting." : "Website အသုံးပြုပုံ၊ Tool လမ်းညွှန်နဲ့ ပြဿနာဖြေရှင်းနည်းများ။"}</p></div></div>
       <div className="rounded-xl border border-border bg-secondary/30 p-3"><div className="flex items-center gap-2 text-xs font-semibold text-primary"><Sparkles className="h-4 w-4"/>{language === "en" ? "Suggested questions" : "မေးနိုင်တဲ့ မေးခွန်းများ"}</div><div className="mt-2 flex flex-wrap gap-2">{["Content Package ဘယ်လိုဖန်တီးမလဲ။","အဖြေတွေကို ဘယ်လိုသိမ်းမလဲ။","TikTok ချိတ်ဆက်ဖို့ ဘယ်လိုလုပ်ရမလဲ။"].map((q) => <button key={q} type="button" onClick={() => void send(q)} disabled={busy} className="rounded-full border border-border px-3 py-1.5 text-xs hover:border-primary/50 disabled:opacity-50">{q}</button>)}</div></div>
       {history.length > 0 && <div className="max-h-80 space-y-3 overflow-y-auto rounded-xl border border-border p-3">{history.map((item, i) => <div key={i} className="space-y-1 text-sm"><p className="font-semibold text-foreground"><MessageCircle className="mr-1 inline h-3.5 w-3.5 text-primary"/> {item.question}</p><p className="whitespace-pre-wrap pl-5 leading-7 text-muted-foreground">{item.answer}</p></div>)}</div>}
