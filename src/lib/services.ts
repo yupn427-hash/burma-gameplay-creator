@@ -2,9 +2,8 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { aiIdeas, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan } from "./ai.functions";
+import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
-
 
 export type HeroEncyclopediaEntry = {
   game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
@@ -21,10 +20,28 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   return result;
 }
 
-export const integrations = {
-  aiText: true,
-  tiktokApi: false,
+export const integrations = { aiText: true, tiktokApi: false };
+
+export type ContentPlatform = "both" | "tiktok" | "facebook";
+export type ContentPackageInput = {
+  game: string; topic: string; audience: string; platform: ContentPlatform;
+  duration: "15" | "30" | "60" | "90";
+  tone: "funny" | "competitive" | "professional" | "friendly";
+  language: "my" | "en";
 };
+export type ContentPackageItem = {
+  title: string; concept: string; hook: string; audienceFit: string; format: string;
+  sequence: string[]; payoff: string; editing: string; script: string; caption: string;
+  hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
+};
+
+export async function generateContentPackage(input: ContentPackageInput): Promise<ContentPackageItem[]> {
+  need(input.game.trim(), input.language === "en" ? "Enter a game name." : "ဂိမ်းအမည် ထည့်ပါ။");
+  need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
+  return (await aiContentPackage({ data: {
+    ...input, game: input.game.trim(), topic: input.topic.trim(), audience: input.audience.trim() || "Gaming viewers",
+  } })).items;
+}
 
 export async function generateIdeas(game: string, language: "my" | "en" = "my") {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
@@ -57,7 +74,7 @@ export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
 export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my") {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(goal.trim(), "တိုးတက်ရေး ပန်းတိုင် ရွေးပါ");
-  return aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } }).then((result) => result.items);
+  return (await aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } })).items;
 }
 
 export const demoDashboard = {
@@ -90,19 +107,12 @@ export async function saveIdeas(game: string, ideas: string[]) {
   return ideas.length;
 }
 
-/**
- * Stores other generated AI outputs in the existing content_ideas table.
- * This intentionally avoids requiring a new database table or migration.
- */
+/** Stores other generated AI outputs in the existing content_ideas table. */
 export async function saveGeneratedResult(source: string, title: string, content: string) {
   need(source.trim() && title.trim() && content.trim(), "သိမ်းရန် ရလဒ် မရှိပါ");
   const { supabase, uid } = await currentUserId();
   const game = `AI_RESULT|${source.trim()}|${title.trim()}`;
-  const { error } = await supabase.from("content_ideas").insert({
-    user_id: uid,
-    game,
-    idea: content.trim(),
-  });
+  const { error } = await supabase.from("content_ideas").insert({ user_id: uid, game, idea: content.trim() });
   if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
   return true;
 }
@@ -110,8 +120,7 @@ export async function saveGeneratedResult(source: string, title: string, content
 export type ConnectedTikTokAnalysis = {
   profile: { displayName: string; avatarUrl: string | null; verified: boolean };
   stats: { followers: number | null; following: number | null; likes: number | null; videos: number | null };
-  source: string;
-  fetchedAt: string;
+  source: string; fetchedAt: string;
   analysis: { overview: string; tips: string[] };
 };
 
@@ -124,13 +133,8 @@ export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Prom
     throw new Error("TikTok မှ လိုအပ်သော Profile Statistics အားလုံး မရရှိပါ။");
   }
   const analysis = await aiTikTokConnected({ data: {
-    displayName: profile.displayName,
-    verified: profile.verified,
-    followers: stats.followers,
-    following: stats.following,
-    likes: stats.likes,
-    videos: stats.videos,
-    language,
+    displayName: profile.displayName, verified: profile.verified,
+    followers: stats.followers, following: stats.following, likes: stats.likes, videos: stats.videos, language,
   } });
   return { ...result, analysis };
 }
