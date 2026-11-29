@@ -126,6 +126,7 @@ function RootComponent() {
     const p = getCreatorPreferences();
     const root = document.documentElement;
     root.dataset.theme = p.theme;
+    root.classList.toggle("dark", p.theme === "dark");
     root.dataset.accent = p.accent;
     root.dataset.density = p.density;
     root.dataset.motion = p.motion ? "on" : "off";
