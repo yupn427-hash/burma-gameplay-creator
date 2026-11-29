@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import type { TaskStatus } from "@/lib/use-task";
-import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 
 export type ResultLanguage = "my" | "en";
 
@@ -29,8 +29,8 @@ export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onC
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={value === "en" ? "Response language" : "ရလဒ်ဘာသာစကား"}>
       <span className="text-xs text-muted-foreground">{value === "en" ? "Language:" : "ဖတ်ရှုမည့်ဘာသာ:"}</span>
-      <button type="button" aria-pressed={value === "my"} onClick={() => { setPreferredLanguage("my"); onChange("my"); }} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
-      <button type="button" aria-pressed={value === "en"} onClick={() => { setPreferredLanguage("en"); onChange("en"); }} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+      <button type="button" aria-pressed={value === "my"} onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
     </div>
   );
 }
@@ -77,7 +77,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "Gaming Video အတွက် Hook၊ Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို သင့် Editing App နှင့် Video ပုံစံအလိုက် အကြံပြုပေးမည့် AI နည်းပြ။": "Get editing guidance for hooks, timelines, subtitles, audio, and export workflows based on your editing app and video format.",
     "အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။": "Manage account checks, performance reviews, and gaming content growth in one place.",
     "ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။": "Find a hero or character by game and explore its details.",
-    "Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။": "Manage your creator profile, AI preferences, appearance, notifications, and data in one place.",
+    "Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။": "Manage your creator profile, website language, AI preferences, appearance, and account data in one place.",
   };
   return (
     <div className="mb-6">
