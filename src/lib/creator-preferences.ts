@@ -17,3 +17,10 @@ export function getCreatorPreferences(): CreatorPreferences {
 }
 export function getPreferredLanguage(): "my" | "en" { return getCreatorPreferences().language; }
 export function getPreferredGame(): string { return getCreatorPreferences().game; }
+
+export function setPreferredLanguage(language: "my" | "en") {
+  if (typeof window === "undefined") return;
+  const current = getCreatorPreferences();
+  window.localStorage.setItem(CREATOR_PREFERENCES_KEY, JSON.stringify({ ...current, language }));
+  window.dispatchEvent(new Event("bgc-language-change"));
+}
