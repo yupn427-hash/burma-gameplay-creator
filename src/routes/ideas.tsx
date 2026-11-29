@@ -8,6 +8,7 @@ import { useTask } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/ideas")({
+  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "" }),
   head: () => seo("Smart Content Studio", "Gaming creators အတွက် Idea, Script, Caption နှင့် Hashtag များကို တစ်နေရာတည်း ဖန်တီးပါ"),
   component: Page,
 });
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/ideas")({
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function Page() {
-  const [game, setGame] = useState("");
+  const { game: presetGame } = Route.useSearch();
+  const [game, setGame] = useState(presetGame);
   const [topic, setTopic] = useState("");
   const [audience, setAudience] = useState("");
   const [platform, setPlatform] = useState<ContentPlatform>("both");
@@ -31,7 +33,7 @@ function Page() {
   useEffect(() => {
     const p = getCreatorPreferences();
     setLanguage(p.language);
-    setGame(p.game);
+    setGame(presetGame || p.game);
     setTone(p.tone === "friendly" ? "friendly" : p.tone);
   }, []);
 
