@@ -162,6 +162,21 @@ function Page() {
   };
 
   const signOut = async () => {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+      const subscription = await registration?.pushManager.getSubscription();
+      if (subscription) {
+        await subscription.unsubscribe();
+        if (authData.user) {
+          const { error: subscriptionError } = await supabase.from("web_push_subscriptions").delete()
+            .eq("user_id", authData.user.id).eq("endpoint", subscription.endpoint);
+          if (subscriptionError) console.warn("Could not remove this device's push subscription:", subscriptionError.message);
+        }
+      }
+    } catch (pushError) {
+      console.warn("Could not unsubscribe this device from Web Push:", pushError);
+    }
     const { error } = await supabase.auth.signOut();
     if (error) toast.error("အကောင့်မှ ထွက်၍ မရပါ");
     else { setSignedIn(false); toast.success("အကောင့်မှ ထွက်ပြီးပါပြီ"); window.location.assign("/auth"); }
