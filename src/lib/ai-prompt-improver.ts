@@ -34,7 +34,7 @@ function normalizeFeedback(rows: FeedbackRow[]): NormalizedFeedback[] {
     } catch { /* Plain-text user feedback is retained only as a rating signal. */ }
     const strings = (value: unknown, max: number) =>
       Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, max).map((item) => item.slice(0, 240)) : [];
-    const reviewer = [parsed["reviewer"], parsed["reviewer"]_model].filter((value): value is string => typeof value === "string" && value.length > 0).join(":");
+    const reviewer = [parsed["reviewer"], parsed["reviewer_model"]].filter((value): value is string => typeof value === "string" && value.length > 0).join(":");
     return {
       rating: Math.max(1, Math.min(5, Math.round(Number(row.rating) || 1))),
       source: typeof parsed["source"] === "string" ? parsed["source"].slice(0, 60) : "user_feedback",
