@@ -33,6 +33,28 @@ describe("Multi-AI provider routing", () => {
     });
   });
 
+
+  it("includes OpenRouter when its secret and model are configured", () => {
+    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
+      AI_PROVIDER_REASONING: "openrouter",
+      OPENROUTER_API_KEY: "router-test-key",
+      OPENROUTER_MODEL_REASONING: "openai/gpt-4o-mini",
+    });
+    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: "openai/gpt-4o-mini" });
+  });
+
+  it("random mode selects every configured provider as a candidate without a fixed primary", () => {
+    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      AI_PROVIDER: "random",
+      GEMINI_API_KEY: "gemini-key",
+      AI: {},
+      OPENROUTER_API_KEY: "router-key",
+      OPENROUTER_MODEL: "openai/gpt-4o-mini",
+    });
+    expect(route.candidates).toHaveLength(3);
+    expect(route.candidates.map((candidate) => candidate.provider).sort()).toEqual(["cloudflare", "gemini", "openrouter"]);
+  });
+
   it("uses Gemini as the backwards-compatible default", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-base",
