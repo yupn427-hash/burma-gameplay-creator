@@ -12,12 +12,12 @@ export const aiIdeas = createServerFn({ method: "POST" })
 Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Do not add translations or mix full sentences from another language.
 
-MANDATORY FACT-CHECKING:
-- Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. In particular, never mix Honor of Kings with Mobile Legends: Bang Bang.
-- Before naming a hero or describing a skill, verify that the hero belongs to the selected game and that the skill name, order, effect, crowd-control type, damage type, shield/immunity, and combo sequence are supported by the supplied web-search sources.
-- Use official game/publisher sources first. If a detail is not verified, do not invent it. Either choose a better-supported hero/concept or clearly label the uncertain part as something the creator must confirm in-game.
-- Do not invent exact damage values, cooldowns, durations, guaranteed kills, triple kills, or match outcomes. Present outcomes such as a multi-kill as a possible payoff, never a promise.
-- If search results do not support a specific hero or skill, keep the idea general and explicitly say which in-game detail needs checking. Never pretend a source was found.
+FACTUAL ACCURACY (NO WEB SEARCH):
+- Treat the selected game as the only game universe. Never borrow heroes, skills, items, maps, modes, terminology, or mechanics from another game. Never mix Honor of Kings with Mobile Legends: Bang Bang.
+- Web search is disabled. Use only reliable knowledge already available in the prompt and your model knowledge; do not claim to have searched, checked a source, or verified current patch information.
+- If a hero affiliation, skill name/order/effect, damage type, crowd-control effect, shield, immunity, combo, or item detail is uncertain, do not state it as fact. Choose a general gameplay concept or mark the exact detail the creator should confirm in-game.
+- Do not invent exact damage, cooldowns, durations, patch changes, guaranteed kills, or match outcomes. Describe outcomes as possibilities dependent on match conditions.
+- Do not fabricate source names or URLs. For game-specific facts that need confirmation, clearly label them as in-game checks rather than citations.
 
 FOR EACH OF THE 6 IDEAS, include all of these labeled parts in the selected language:
 1. Idea title and the correct game/hero (if verified).
@@ -25,14 +25,14 @@ FOR EACH OF THE 6 IDEAS, include all of these labeled parts in the selected lang
 3. Gameplay sequence (step-by-step skill or action order; explain what each action does and why the order works; distinguish confirmed effects from situational advice).
 4. Payoff / ending (a plausible moment viewers should watch for; state clearly that kills or wins depend on match conditions).
 5. Editing and on-screen text (specific zoom, replay, skill-button highlight, timing, subtitles, or sound cue suggestions).
-6. Fact-check note and sources (name the relevant source and include its exact URL for every game-specific mechanic; if no reliable source is available, say so and identify what to verify in the game).
+6. Accuracy note (state which game-specific details are general knowledge versus uncertain; list the exact skill/effect the creator should confirm in-game when needed. Do not invent citations or URLs).
 
 Make all six concepts genuinely different: skill showcase, funny moment, challenge, beginner tutorial, team-fight/clutch decision, and audience-choice format. Give concrete recording instructions and explain the reasoning so a beginner can follow them. Do not use generic filler. Keep every idea detailed but concise enough to use directly.
 
 Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep proper game, hero, and skill names and source URLs in their standard form. Write complete, natural sentences with correct grammar and punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { language: data.language, webSearchQuery: `${data.game} official game publisher hero roster character skill descriptions abilities crowd control shield immunity gameplay guide` }
+    { language: data.language }
   )).items);
 
 export const aiCaption = createServerFn({ method: "POST" })
@@ -93,9 +93,7 @@ export const aiEditing = createServerFn({ method: "POST" })
 အဖြေကို ပြည့်စုံ၊ အဆင့်လိုက်၊ စတင်လေ့လာသူ နားလည်လွယ်အောင် ရေးပါ။ မလိုအပ်သော နိဒါန်းနှင့် အဆုံးသတ်စကား မထည့်ပါနှင့်။`,
       "answer",
       schemas.answer,
-      /hero|character|skill|ability|item|build|counter|patch|meta|rank|shangguan|上官婉儿|ဂိမ်း|ဟီးရိုး|သူရဲကောင်း|စကေး|ပက်ချ်/i.test(data.q)
-        ? { webSearchQuery: `${data.q} game character hero official source`, language: data.language }
-        : { language: data.language }
+      { language: data.language }
     )).answer;
   });
 
