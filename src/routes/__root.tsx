@@ -13,24 +13,26 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app/AppShell";
+import { useUiLanguage } from "../components/app/ui";
 import { Toaster } from "../components/ui/sonner";
 import { getCreatorPreferences } from "../lib/creator-preferences";
 
 function NotFoundComponent() {
+  const en = useUiLanguage() === "en";
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{en ? "Page not found" : "စာမျက်နှာကို မတွေ့ပါ"}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          {en ? "The page you're looking for doesn't exist or has been moved." : "သင်ရှာနေသော စာမျက်နှာ မရှိတော့ပါ သို့မဟုတ် နေရာပြောင်းထားပါသည်။"}
         </p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            {en ? "Go home" : "ပင်မစာမျက်နှာသို့ ပြန်ရန်"}
           </Link>
         </div>
       </div>
@@ -39,6 +41,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  const en = useUiLanguage() === "en";
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -49,10 +52,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {en ? "This page didn't load" : "စာမျက်နှာ ဖွင့်မရပါ"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {en ? "Something went wrong on our end. You can try refreshing or head back home." : "အမှားတစ်ခု ဖြစ်ပွားသွားပါသည်။ ပြန်လည်ဖွင့်ကြည့်ပါ သို့မဟုတ် ပင်မစာမျက်နှာသို့ ပြန်သွားပါ။"}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
@@ -62,13 +65,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {en ? "Try again" : "ထပ်ကြိုးစားရန်"}
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            {en ? "Go home" : "ပင်မစာမျက်နှာသို့ ပြန်ရန်"}
           </a>
         </div>
       </div>
