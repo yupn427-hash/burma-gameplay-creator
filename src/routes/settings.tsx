@@ -122,10 +122,32 @@ function Page() {
     try {
       const { data } = await supabase.auth.getUser();
       if (!data.user) throw new Error("ဒေတာ Export လုပ်ရန် အကောင့်ဝင်ပါ");
-      const tables = ["profiles", "content_ideas", "posting_plans", "saved_highlights", "gameplay_analyses", "video_reviews", "tiktok_accounts", "tiktok_video_stats"] as const;
-      const results = await Promise.all(tables.map((table) => supabase.from(table).select("*").eq("user_id", data.user!.id)));
-      const output: Record<string, unknown> = { exportedAt: new Date().toISOString(), account: { id: data.user.id, email: data.user.email }, preferences: prefs };
-      results.forEach((result, index) => { if (result.error) throw new Error("ဒေတာအချို့ကို Export မလုပ်နိုင်ပါ"); output[tables[index]] = result.data ?? []; });
+          const uid = data.user.id;
+      const [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", uid),
+        supabase.from("content_ideas").select("*").eq("user_id", uid),
+        supabase.from("posting_plans").select("*").eq("user_id", uid),
+        supabase.from("saved_highlights").select("*").eq("user_id", uid),
+        supabase.from("gameplay_analyses").select("*").eq("user_id", uid),
+        supabase.from("video_reviews").select("*").eq("user_id", uid),
+        supabase.from("tiktok_accounts").select("*").eq("user_id", uid),
+        supabase.from("tiktok_video_stats").select("*").eq("user_id", uid),
+      ]);
+      const results = [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows];
+      if (results.some((result) => result.error)) throw new Error("ဒေတာအချို့ကို Export မလုပ်နိုင်ပါ");
+      const output: Record<string, unknown> = {
+        exportedAt: new Date().toISOString(),
+        account: { id: uid, email: data.user.email },
+        preferences: prefs,
+        profiles: profileRows.data ?? [],
+        content_ideas: ideaRows.data ?? [],
+        posting_plans: planRows.data ?? [],
+        saved_highlights: highlightRows.data ?? [],
+        gameplay_analyses: analysisRows.data ?? [],
+        video_reviews: reviewRows.data ?? [],
+        tiktok_accounts: tiktokRows.data ?? [],
+        tiktok_video_stats: statsRows.data ?? [],
+      };
       const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "burma-gameplay-creator-data.json"; a.click(); URL.revokeObjectURL(url);
       toast.success("သင့်ဒေတာ Export လုပ်ပြီးပါပြီ");
@@ -167,9 +189,8 @@ function Page() {
           <label className="text-sm">AI အဖြေဘာသာစကား<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာ</option><option value="en">English</option></select></label>
           <label className="text-sm">အဓိကကစားသည့် Game<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder="ဥပမာ - Mobile Legends"/></label>
           <label className="text-sm">Content Tone<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
-          <label className="text-sm">AI အဖြေအရှည်<select className="field mt-1" value={prefs.answerLength} onChange={e=>updatePref("answerLength",e.target.value as Preferences["answerLength"])}><option value="concise">တိုတိုရှင်းရှင်း</option><option value="detailed">အသေးစိတ်</option></select></label>
         </div>
-        <p className="text-xs text-muted-foreground">ဤရွေးချယ်မှုများကို ဒီ Browser တွင် သိမ်းထားပြီး AI Tools များ၏ ပုံသေရွေးချယ်မှုအဖြစ် အသုံးပြုနိုင်ရန် ချိတ်ဆက်ထားပါသည်။</p>
+        <p className="text-xs text-muted-foreground">ဘာသာစကားကို AI Tools များတွင် ပုံသေရွေးချယ်မှုအဖြစ် သုံးပြီး Game နှင့် Tone ကို သက်ဆိုင်ရာ Tools များတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။</p>
       </section>
 
       <section className="panel space-y-4">
