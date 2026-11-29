@@ -1,7 +1,8 @@
-import { Home, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, Settings, Info } from "lucide-react";
+import { Home, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, Settings, Info, BookOpen } from "lucide-react";
 export const nav = [
   { to: "/", label: "ပင်မ Dashboard", icon: Home },
   { to: "/ideas", label: "Content အိုင်ဒီယာ", icon: Lightbulb },
+  { to: "/encyclopedia", label: "Hero Encyclopedia", icon: BookOpen },
   { to: "/captions", label: "Caption နှင့် Hashtag", icon: Hash },
   { to: "/editing", label: "တည်းဖြတ်ရေး အကူ", icon: Wand2 },
   { to: "/tiktok-analyzer", label: "TikTok အကောင့် စစ်ဆေး", icon: UserSearch },
