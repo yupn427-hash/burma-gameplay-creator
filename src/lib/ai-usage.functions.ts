@@ -29,15 +29,15 @@ function env(): UsageEnv {
   };
 }
 type Event = { user_id: string | null; user_email: string | null; model: string; task: string; status: string; prompt_tokens: number; output_tokens: number; total_tokens: number; thinking_tokens: number; duration_ms: number; created_at: string };
-const numberSetting = (value?: string) => value && /^\\d+$/.test(value) ? Number(value) : null;
-const rateSetting = (value?: string) => value && /^\\d+(\\.\\d+)?$/.test(value) ? Number(value) : null;
+const numberSetting = (value?: string) => value && /^\d+$/.test(value) ? Number(value) : null;
+const rateSetting = (value?: string) => value && /^\d+(\.\d+)?$/.test(value) ? Number(value) : null;
 
 export const getAiUsageSummary = createServerFn({ method: "POST" })
   .inputValidator((data) => z.object({ accessToken: z.string().min(20).max(4096) }).parse(data))
   .handler(async ({ data }) => {
     const config = env();
     if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Usage service is not configured.");
-    const base = config.SUPABASE_URL.replace(/\\/$/, "");
+    const base = config.SUPABASE_URL.replace(/\/$/, "");
     const authResponse = await fetch(`${base}/auth/v1/user`, {
       headers: { apikey: config.SUPABASE_PUBLISHABLE_KEY ?? config.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${data.accessToken}` },
     });
