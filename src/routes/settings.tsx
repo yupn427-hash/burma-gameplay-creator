@@ -177,20 +177,20 @@ function Page() {
         {signedIn ? <>
           <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder="သင့်အမည်" /></label>
-            <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder="ဥပမာ - MM Gamer" /></label>
+            <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder={en ? "Your name" : "သင့်အမည်"} /></label>
+            <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder={en ? "e.g. MM Gamer" : "ဥပမာ - MM Gamer"} /></label>
             <label className="text-sm sm:col-span-2">{en ? "Profile Image URL" : "Profile ပုံ URL"}<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
           </div>
           <button className="btn btn-primary" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save Profile" : "Profile သိမ်းရန်"}</button>
-        </> : <p className="text-sm text-muted-foreground">Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။ <a className="text-primary underline" href="/auth">အကောင့်ဝင်ရန်</a></p>}
+        </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
       </section>
 
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Website & AI Preferences" : "Website နှင့် AI ဆက်တင်များ"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium">{en ? "Website Language" : "Website ဘာသာစကား"}<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာဘာသာ</option><option value="en">English</option></select></label>
-          <label className="text-sm">အဓိကကစားသည့် Game<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder="ဥပမာ - Mobile Legends"/></label>
-          <label className="text-sm">Content Tone<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
+          <label className="text-sm">{en ? "Primary Game" : "အဓိကကစားသည့် Game"}<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder={en ? "e.g. Mobile Legends" : "ဥပမာ - Mobile Legends"}/></label>
+          <label className="text-sm">{en ? "Content Tone" : "Content Tone"}<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "This language applies across the website interface and is also used as the default response language for AI tools. Your game and tone preferences are reused where relevant." : "ဤဘာသာစကားကို Website တစ်ခုလုံးရှိ ခေါင်းစဉ်၊ Menu နှင့် စာသားများတွင် အသုံးပြုမည်ဖြစ်ပြီး AI Tools များ၏ ပုံသေဖြေဆိုဘာသာစကားလည်း ဖြစ်ပါသည်။ Game နှင့် Tone ကို သက်ဆိုင်ရာနေရာများတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။"}</p>
       </section>
@@ -198,59 +198,59 @@ function Page() {
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Appearance" : "အသွင်အပြင်"}</h2></div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm">Theme<select className="field mt-1" value={prefs.theme} onChange={e=>updatePref("theme",e.target.value as Preferences["theme"])}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
-          <label className="text-sm">Accent Color<select className="field mt-1" value={prefs.accent} onChange={e=>updatePref("accent",e.target.value as Preferences["accent"])}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
-          <label className="text-sm">Layout Density<select className="field mt-1" value={prefs.density} onChange={e=>updatePref("density",e.target.value as Preferences["density"])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">Animation ဖွင့်ရန်<input type="checkbox" checked={prefs.motion} onChange={e=>updatePref("motion",e.target.checked)}/></label>
+          <label className="text-sm">{en ? "Theme" : "Theme"}<select className="field mt-1" value={prefs.theme} onChange={e=>updatePref("theme",e.target.value as Preferences["theme"])}><option value="dark">Dark Esports</option><option value="light">Light</option></select></label>
+          <label className="text-sm">{en ? "Accent Color" : "Accent Color"}<select className="field mt-1" value={prefs.accent} onChange={e=>updatePref("accent",e.target.value as Preferences["accent"])}><option value="lime">Neon Lime</option><option value="cyan">Cyber Cyan</option><option value="violet">Cyber Violet</option></select></label>
+          <label className="text-sm">{en ? "Layout Density" : "Layout Density"}<select className="field mt-1" value={prefs.density} onChange={e=>updatePref("density",e.target.value as Preferences["density"])}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+          <label className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">{en ? "Enable animations" : "Animation ဖွင့်ရန်"}<input type="checkbox" checked={prefs.motion} onChange={e=>updatePref("motion",e.target.checked)}/></label>
         </div>
         <button className="btn btn-ghost" onClick={()=>savePreferences(defaults)}><RotateCcw className="h-4 w-4"/> {en ? "Reset to defaults" : "ပုံသေပြန်ထားရန်"}</button>
       </section>
 
             <section className="panel space-y-3">
         <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Data & Privacy" : "ဒေတာနှင့် ကိုယ်ရေးလုံခြုံမှု"}</h2></div>
-        <p className="text-sm text-muted-foreground">သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။</p>
+        <p className="text-sm text-muted-foreground">{en ? "Export the data associated with your account as a JSON file." : "သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။"}</p>
         <button className="btn btn-primary" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
       </section>
 
       <section className="panel space-y-3">
         <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account Overview" : "အကောင့်အချက်အလက်"}</h2></div>
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Saved Content</p><p className="text-xl font-bold">{counts.ideas ?? "—"}</p></div>
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Planner</p><p className="text-xl font-bold">{counts.plans ?? "—"}</p></div>
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Highlights</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Saved Content" : "သိမ်းထားသော Content"}</p><p className="text-xl font-bold">{counts.ideas ?? "—"}</p></div>
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Planner" : "အစီအစဉ်"}</p><p className="text-xl font-bold">{counts.plans ?? "—"}</p></div>
+          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Highlights" : "Highlight များ"}</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
         </div>
-        <p className="text-xs text-muted-foreground">ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။</p>
+        <p className="text-xs text-muted-foreground">{en ? "These are saved record counts, not AI request quotas." : "ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။"}</p>
         {signedIn && <button className="btn btn-ghost" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
       </section>
 
       <section className="panel space-y-3">
         <h2 className="font-semibold">{en ? "Connections" : "ချိတ်ဆက်မှုများ"}</h2>
-        {rows.map(r=><div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"><span>{r.l}</span><span className={r.on?"text-success":"text-muted-foreground"}>{r.on?"အသုံးပြုနိုင်":"မချိတ်ဆက်ရသေး"}</span></div>)}
+        {rows.map(r=><div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"><span>{r.l}</span><span className={r.on?"text-success":"text-muted-foreground"}>{r.on ? (en ? "Available" : "အသုံးပြုနိုင်") : (en ? "Not connected" : "မချိတ်ဆက်ရသေး")}</span></div>)}
         <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
-          <h3 className="font-semibold">TikTok အကောင့်</h3>
+          <h3 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h3>
           {account?.connected ? <div className="mt-3 space-y-3">
-            <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-muted-foreground">Login Kit · {account.mode==="sandbox"?"Sandbox":"Production"}</p></div></div>
-            <p className="text-xs text-muted-foreground">ခွင့်ပြုချက်များ: {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
-            <label className="block text-sm">Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
+            <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || (en ? "TikTok account connected" : "TikTok အကောင့် ချိတ်ဆက်ပြီး")}</p><p className="text-xs text-muted-foreground">Login Kit · {account.mode==="sandbox"?"Sandbox":"Production"}</p></div></div>
+            <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
+            <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
-            <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} TikTok Draft သို့ ပို့ရန်</button>
-            <p className="text-xs text-muted-foreground">Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။</p>
+            <button className="btn btn-primary" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
+            <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
             <button className="btn btn-ghost" onClick={disconnect}><Unplug className="h-4 w-4"/> ချိတ်ဆက်မှု ဖြုတ်ရန်</button>
           </div> : <div className="mt-3 space-y-3">
-            <p className="text-xs text-muted-foreground">Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။</p>
+            <p className="text-xs text-muted-foreground">{en ? "Use Sandbox for testing. Use Production only after TikTok App Review approval." : "Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။"}</p>
             <div className="flex flex-wrap gap-2">
-              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={e=>{if(!tiktokStatus?.sandboxConfigured)e.preventDefault();}}><Link2 className="h-4 w-4"/> Sandbox ချိတ်ရန်</a>
-              <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={e=>{if(!tiktokStatus?.productionConfigured)e.preventDefault();}}>Production ချိတ်ရန်</a>
+              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={e=>{if(!tiktokStatus?.sandboxConfigured)e.preventDefault();}}><Link2 className="h-4 w-4"/> {en ? "Connect Sandbox" : "Sandbox ချိတ်ရန်"}</a>
+              <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={e=>{if(!tiktokStatus?.productionConfigured)e.preventDefault();}}>{en ? "Connect Production" : "Production ချိတ်ရန်"}</a>
             </div>
-            {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">Sandbox Credentials မသတ်မှတ်ရသေးပါ။</p>}
+            {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">{en ? "Sandbox credentials are not configured." : "Sandbox Credentials မသတ်မှတ်ရသေးပါ။"}</p>}
           </div>}
           <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-            <p>Production Credentials: {tiktokStatus?(tiktokStatus.productionConfigured?"ပြည့်စုံ":"မပြည့်စုံ"):"စစ်ဆေးနေသည်..."}</p>
-            <p>Sandbox Credentials: {tiktokStatus?(tiktokStatus.sandboxConfigured?"ပြည့်စုံ":"မပြည့်စုံ"):"စစ်ဆေးနေသည်..."}</p>
-            <p className="mt-2">Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။</p>
+            <p>Production Credentials: {tiktokStatus?(tiktokStatus.productionConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")):"စစ်ဆေးနေသည်..."}</p>
+            <p>Sandbox Credentials: {tiktokStatus?(tiktokStatus.sandboxConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")):"စစ်ဆေးနေသည်..."}</p>
+            <p className="mt-2">{en ? "Client Secrets and Access Tokens are never sent to the browser." : "Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။"}</p>
           </div>
         </div>
-        <a className="btn btn-ghost inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">TikTok for Developers ဖွင့်ရန်</a>
+        <a className="btn btn-ghost inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">{en ? "Open TikTok for Developers" : "TikTok for Developers ဖွင့်ရန်"}</a>
       </section>
     </div>
   );
