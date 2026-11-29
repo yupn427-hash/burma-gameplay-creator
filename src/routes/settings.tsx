@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
-import { integrations } from "@/lib/services";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
 import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
@@ -188,11 +187,6 @@ function Page() {
   };
 
   const en = prefs.language === "en";
-  const rows = useMemo(() => [
-    { l: en ? "AI text generation" : "AI စာသား (အိုင်ဒီယာ၊ Caption၊ အကြံ)", on: integrations.aiText },
-    { l: "TikTok API", on: Boolean(account?.connected) },
-  ], [account, en]);
-
   return (
     <div className="space-y-5">
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
@@ -263,26 +257,23 @@ function Page() {
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="btn btn-primary settings-action-btn" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save":"သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
       </section>
 
-      <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Data & Privacy" : "ဒေတာနှင့် ကိုယ်ရေးလုံခြုံမှု"}</h2></div>
-        <p className="text-sm text-muted-foreground">{en ? "Export the data associated with your account as a JSON file." : "သင့်အကောင့်နဲ့ သက်ဆိုင်တဲ့ သိမ်းဆည်းထားသော ဒေတာများကို JSON ဖိုင်အဖြစ် Export လုပ်နိုင်ပါတယ်။"}</p>
-        <button className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
-      </section>
-
-      <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account Overview" : "အကောင့်အချက်အလက်"}</h2></div>
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account & Data" : "အကောင့်နှင့် ဒေတာ"}</h2></div>
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Saved Content" : "သိမ်းထားသော Content"}</p><p className="text-xl font-bold">{counts.ideas ?? "—"}</p></div>
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Planner" : "အစီအစဉ်"}</p><p className="text-xl font-bold">{counts.plans ?? "—"}</p></div>
-          <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Highlights" : "Highlight များ"}</p><p className="text-xl font-bold">{counts.highlights ?? "—"}</p></div>
+          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Saved Content" : "သိမ်းထားသော Content"}</p><p className="text-xl font-bold tabular-nums">{counts.ideas ?? "—"}</p></div>
+          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Planner" : "အစီအစဉ်"}</p><p className="text-xl font-bold tabular-nums">{counts.plans ?? "—"}</p></div>
+          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Highlights" : "Highlight များ"}</p><p className="text-xl font-bold tabular-nums">{counts.highlights ?? "—"}</p></div>
         </div>
-        <p className="text-xs text-muted-foreground">{en ? "These are saved record counts, not AI request quotas." : "ဤနေရာတွင် သိမ်းဆည်းထားသော အချက်အလက်အရေအတွက်ကို ပြထားခြင်းဖြစ်ပြီး AI request quota မဟုတ်ပါ။"}</p>
-        {signedIn && <button className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
+        <p className="text-xs text-muted-foreground">{en ? "Saved record counts only; these are not AI request quotas." : "သိမ်းထားသော အချက်အလက်အရေအတွက်သာ ဖြစ်ပြီး AI အသုံးပြုခွင့် quota မဟုတ်ပါ။"}</p>
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          <button className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
+          {signedIn && <button className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
+        </div>
+        {!signedIn && <p className="text-xs text-muted-foreground">{en ? "Sign in to view account counts and export your data." : "အကောင့်ဝင်ထားမှ ဒေတာအရေအတွက်နှင့် Export ကို အသုံးပြုနိုင်ပါမည်။"}</p>}
       </section>
 
       <section className="panel space-y-3">
-        <h2 className="font-semibold">{en ? "Connections" : "ချိတ်ဆက်မှုများ"}</h2>
-        {rows.map(r=><div key={r.l} className="flex items-center justify-between border-b border-border py-2 text-sm last:border-0"><span>{r.l}</span><span className={r.on?"text-success":"text-muted-foreground"}>{r.on ? (en ? "Available" : "အသုံးပြုနိုင်") : (en ? "Not connected" : "မချိတ်ဆက်ရသေး")}</span></div>)}
+        <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "TikTok Integration" : "TikTok ချိတ်ဆက်မှု"}</h2></div>
         <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
           <h3 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h3>
           {account?.connected ? <div className="mt-3 space-y-3">
