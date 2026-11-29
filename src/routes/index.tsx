@@ -12,10 +12,9 @@ export const Route = createFileRoute("/")({
 
 
 const HERO_ARTWORK_SLIDES = [
-  "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAzNKAIOFfAABh6JUjhZQ7610008",
   "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-  "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
-  "https://genshin.jmp.blue/characters/raiden-shogun/gacha-splash",
+  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
+  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
 ];
 
 function CrossfadeHeroArtwork() {
@@ -134,10 +133,9 @@ function Home() {
     .slice(0, 4), [routeUsage]);
 
   const heroArtworkByName: Record<string, string> = {
-    miya: "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAzNKAIOFfAABh6JUjhZQ7610008",
     ahri: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-    jett: "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/fullportrait.png",
-    "raiden shogun": "https://genshin.jmp.blue/characters/raiden-shogun/gacha-splash",
+    seraphine: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
+    sona: "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
   };
   const getHeroArtwork = (hero: string) => heroArtworkByName[hero.trim().toLowerCase()] ?? null;
 
