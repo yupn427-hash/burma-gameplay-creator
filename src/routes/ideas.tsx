@@ -11,7 +11,9 @@ export const Route = createFileRoute("/ideas")({
   component: Page,
 });
 
-function Page() {\n  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);\n
+function Page() {
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(p.game); }, []);
+
   const [game, setGame] = useState("");
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const t = useTask(generateIdeas);
