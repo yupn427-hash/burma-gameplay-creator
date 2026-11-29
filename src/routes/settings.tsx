@@ -51,7 +51,9 @@ function Page() {
   };
 
   useEffect(() => {
-    setPrefs(readPreferences());
+    const initialPreferences = readPreferences();
+    setPrefs(initialPreferences);
+    applyAppearance(initialPreferences);
     const load = async () => {
       const { data } = await supabase.auth.getUser();
       const user = data.user;
