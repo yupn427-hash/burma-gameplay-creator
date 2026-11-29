@@ -231,6 +231,99 @@ async function recordGeminiUsage(input: {
   }
 }
 
+function configuredRequestLimit(value: string | undefined, fallback: number): number {
+  return value && /^\\d+$/.test(value) ? Number(value) : fallback;
+}
+
+/**
+ * Enforce per-user AI quotas. Admins are exempt by configured email or the
+ * ai_usage_admins registry. Anonymous requests have no stable user identity
+ * and are left to the application's public-access controls.
+ */
+async function enforceAiRequestLimits(): Promise<void> {
+  const env = getAiRuntimeEnv();
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
+
+  let request: Request;
+  try {
+    request = getRequest();
+  } catch {
+    return;
+  }
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return;
+
+  const base = env.SUPABASE_URL.replace(/\\/$/, "");
+  const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  const authResponse = await fetch(`${base}/auth/v1/user`, {
+    headers: { apikey: serviceKey, Authorization: authorization },
+  });
+  if (!authResponse.ok) {
+    throw new Error("အသုံးပြုသူအကောင့်ကို အတည်မပြုနိုင်ပါ။ ပြန်လည်ဝင်ရောက်ပြီး ကြိုးစားပါ။");
+  }
+  const user = await authResponse.json() as { id?: string; email?: string };
+  if (!user.id || !user.email) {
+    throw new Error("အသုံးပြုသူအချက်အလက် မပြည့်စုံပါ။ ပြန်လည်ဝင်ရောက်ပါ။");
+  }
+
+  const email = user.email.toLowerCase();
+  const configuredAdmins = (env.AI_USAGE_ADMIN_EMAILS ?? "")
+    .split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  if (configuredAdmins.includes(email)) return;
+
+  const adminQuery = new URLSearchParams({ select: "email", email: `eq.${email}`, limit: "1" });
+  const adminResponse = await fetch(`${base}/rest/v1/ai_usage_admins?${adminQuery}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  if (!adminResponse.ok) {
+    throw new Error("Admin ခွင့်ပြုချက်ကို စစ်ဆေးမရပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။");
+  }
+  const admins = await adminResponse.json() as Array<{ email?: string }>;
+  if (admins.some((admin) => admin.email?.toLowerCase() === email)) return;
+
+  const now = new Date();
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+  const dailyLimit = configuredRequestLimit(env.AI_DAILY_REQUEST_LIMIT, 30);
+  const monthlyLimit = configuredRequestLimit(env.AI_MONTHLY_REQUEST_LIMIT, 500);
+
+  const countSince = async (start: string): Promise<number> => {
+    const query = new URLSearchParams({
+      select: "id",
+      user_id: `eq.${user.id}`,
+      created_at: `gte.${start}`,
+    });
+    const response = await fetch(`${base}/rest/v1/ai_usage_events?${query}`, {
+      method: "HEAD",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        Prefer: "count=exact",
+        Range: "0-0",
+      },
+    });
+    if (!response.ok) {
+      throw new Error("AI အသုံးပြုမှု Limit ကို စစ်ဆေးမရပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။");
+    }
+    const total = response.headers.get("content-range")?.match(/\\/(\\d+)$/)?.[1];
+    if (total === undefined) {
+      throw new Error("AI အသုံးပြုမှု မှတ်တမ်းကို ဖတ်မရပါ။");
+    }
+    return Number(total);
+  };
+
+  const [dailyCount, monthlyCount] = await Promise.all([
+    countSince(dayStart),
+    countSince(monthStart),
+  ]);
+  if (dailyCount >= dailyLimit) {
+    throw new Error(`နေ့စဉ် AI အသုံးပြုခွင့် ${dailyLimit} ကြိမ် ပြည့်သွားပါပြီ။ UTC နေ့သစ်ရောက်မှ ပြန်သုံးနိုင်ပါမည်။`);
+  }
+  if (monthlyCount >= monthlyLimit) {
+    throw new Error(`လစဉ် AI အသုံးပြုခွင့် ${monthlyLimit} ကြိမ် ပြည့်သွားပါပြီ။ UTC လသစ်ရောက်မှ ပြန်သုံးနိုင်ပါမည်။`);
+  }
+}
+
 async function requestJson(
   input: string,
   name: string,
