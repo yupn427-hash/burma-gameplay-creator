@@ -1,3 +1,4 @@
+import { AiUsageMeter } from "@/components/app/ai-usage-meter";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="မြန်မာ Caption နှင့် Hashtag" desc="ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။" />
+      <AiUsageMeter refreshKey={t.status} />
       <div className="panel mb-5 space-y-3">
         <label className="block text-sm">ဗီဒီယို အကြောင်းအရာ
           <textarea className="field mt-1" rows={3} placeholder="ဥပမာ - Squad wipe 4 kills" value={topic} onChange={(e) => setTopic(e.target.value)} />
