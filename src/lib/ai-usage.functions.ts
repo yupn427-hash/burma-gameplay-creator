@@ -48,7 +48,10 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
     const adminEmails = (config.AI_USAGE_ADMIN_EMAILS ?? "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
-    const isAdmin = adminEmails.includes(user.email.toLowerCase());
+    const adminRegistryResponse = await fetch(`${base}/rest/v1/ai_usage_admins?select=email`, { headers: { apikey: config.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${config.SUPABASE_SERVICE_ROLE_KEY}` } });
+    if (!adminRegistryResponse.ok) throw new Error("Unable to verify admin permissions.");
+    const registeredAdmins = await adminRegistryResponse.json() as {email:string}[];
+    const isAdmin = adminEmails.includes(user.email.toLowerCase()) || registeredAdmins.some(x => x.email.toLowerCase() === user.email!.toLowerCase());
     const query = new URLSearchParams({
       select: "user_id,user_email,model,task,status,prompt_tokens,output_tokens,total_tokens,thinking_tokens,duration_ms,created_at",
       created_at: `gte.${monthStart}`,
