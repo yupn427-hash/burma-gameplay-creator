@@ -57,7 +57,7 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
       title: matchedHero
         ? `Honor of Kings Global — ${matchedHero.name} Official Lore`
         : "Honor of Kings Global — Official Hero Directory",
-      url: matchedHero?.verifiedUrl ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
+      url: matchedHero?.url ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
       note: matchedHero
         ? `Official Global hero page (ID ${matchedHero.id}); hero name and page title checked on ${matchedHero.verifiedOn}.`
         : "This hero is not in the verified Global ID registry yet. Open the official Global hero directory; no ID is guessed.",
