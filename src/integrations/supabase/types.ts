@@ -107,31 +107,22 @@ export type Database = {
       }
       posting_plans: {
         Row: {
-          content_title: string | null
-          created_at: string | null
-          game_name: string | null
-          id: string
-          planned_date: string
-          status: string | null
-          user_id: string
+          content_title: string | null; created_at: string | null; details: string;
+          game_name: string | null; id: string; planned_date: string;
+          planned_time: string; platform: string; reminder_minutes: number;
+          status: string | null; user_id: string;
         }
         Insert: {
-          content_title?: string | null
-          created_at?: string | null
-          game_name?: string | null
-          id?: string
-          planned_date: string
-          status?: string | null
-          user_id: string
+          content_title?: string | null; created_at?: string | null; details?: string;
+          game_name?: string | null; id?: string; planned_date: string;
+          planned_time?: string; platform?: string; reminder_minutes?: number;
+          status?: string | null; user_id: string;
         }
         Update: {
-          content_title?: string | null
-          created_at?: string | null
-          game_name?: string | null
-          id?: string
-          planned_date?: string
-          status?: string | null
-          user_id?: string
+          content_title?: string | null; created_at?: string | null; details?: string;
+          game_name?: string | null; id?: string; planned_date?: string;
+          planned_time?: string; platform?: string; reminder_minutes?: number;
+          status?: string | null; user_id?: string;
         }
         Relationships: []
       }
