@@ -15,55 +15,25 @@ export const Route = createFileRoute("/tiktok-discovery")({
 });
 
 type Demo = {
-  id: string;
-  game: "mlbb" | "hok";
-  gameLabel: string;
-  title: string;
-  creator: string;
-  youtubeId: string;
-  sourceUrl: string;
-  format: string;
-  hook: string;
-  edit: string;
-  takeaway: string;
+  id: string; game: "mlbb" | "hok"; gameLabel: string; title: string; creator: string;
+  youtubeId: string; sourceUrl: string; category: string; categoryLabel: string;
+  summary: string; hook: string; edit: string; takeaway: string;
 };
 
 const demos: Demo[] = [
-  {
-    id: "mlbb-fanny-montage",
-    game: "mlbb",
-    gameLabel: "Mobile Legends: Bang Bang",
-    title: "Fast gameplay montage — Fanny highlights",
-    creator: "mrfanny",
-    youtubeId: "6es1OS5x36Q",
-    sourceUrl: "https://www.youtube.com/watch?v=6es1OS5x36Q",
-    format: "Hero highlight / Montage",
-    hook: "ပထမ ၁–၂ စက္ကန့်မှာ အကောင်းဆုံး movement ကို အရင်ပြပါ။",
-    edit: "Beat နဲ့ကိုက်ညီတဲ့ ဖြတ်တောက်မှု၊ အရေးကြီးတဲ့ moment မှာ zoom နဲ့ caption ထည့်ပါ။",
-    takeaway: "ရှည်လျားတဲ့ gameplay အစား အကောင်းဆုံး play ၂–၃ ခုကို အတိုချုံးတင်ဆက်ပါ။",
-  },
-  {
-    id: "hok-chicha-highlight",
-    game: "hok",
-    gameLabel: "Honor of Kings",
-    title: "Player Highlight Showcase — Chicha",
-    creator: "Honor of Kings",
-    youtubeId: "yfDetQFAfn4",
-    sourceUrl: "https://www.youtube.com/watch?v=yfDetQFAfn4",
-    format: "Hero showcase / Team fight",
-    hook: "Hero ရဲ့ ထူးခြားတဲ့ skill သို့မဟုတ် team-fight moment နဲ့ စတင်ပါ။",
-    edit: "Action မစခင် အတိုချုံး setup ပြပြီး highlight ကို အဓိကထားပါ။",
-    takeaway: "Hero တစ်ကောင်ချင်းစီအတွက် signature move တစ်ခုကို video theme လုပ်နိုင်ပါတယ်။",
-  },
+  { id:"hok-team-combat", game:"hok", gameLabel:"Honor of Kings", title:"Honor of Kings Gameplay Showcase — 5v5 Team Combat", creator:"Honor of Kings", youtubeId:"XvwTsSno9vQ", sourceUrl:"https://www.youtube.com/watch?v=XvwTsSno9vQ", category:"teamfight", categoryLabel:"Team Fight / Official Showcase", summary:"တရားဝင် Gameplay Showcase ဖြစ်ပြီး 5v5 အသင်းလိုက်တိုက်ပွဲနဲ့ teamwork ကို အဓိကပြထားပါတယ်။", hook:"အသင်းနှစ်သင်း ထိပ်တိုက်တွေ့တဲ့ အခန်းနဲ့ စတင်ပါ။", edit:"Positioning နဲ့ engage အချိန်ကို ခွဲပြပါ။", takeaway:"Team fight မှာ တစ်ယောက်ချင်းစီရဲ့ အခန်းကဏ္ဍကို ရှင်းပြနိုင်ပါတယ်။" },
+  { id:"mlbb-fanny-match", game:"mlbb", gameLabel:"Mobile Legends: Bang Bang", title:"This Game Lasted 30 Minutes?! — Fanny Gameplay", creator:"Official Fanzy", youtubeId:"iZzpxvwafM8", sourceUrl:"https://www.youtube.com/watch?v=iZzpxvwafM8", category:"ranked", categoryLabel:"Full Match / Ranked Gameplay", summary:"Fanny ပွဲစဉ်အပြည့် gameplay ဖြစ်ပြီး build နဲ့ emblem အကြောင်းလည်း ပါဝင်ပါတယ်။", hook:"ပွဲရဲ့ အလှည့်အပြောင်းကို teaser အဖြစ်ပြပါ။", edit:"Early, mid, late game အပိုင်းတွေ ခွဲပြပါ။", takeaway:"ပွဲစဉ်အတွင်း ဆုံးဖြတ်ချက်တွေကို အပိုင်းလိုက် ရှင်းပြနိုင်ပါတယ်။" },
+  { id:"mlbb-yuzhong-comeback", game:"mlbb", gameLabel:"Mobile Legends: Bang Bang", title:"How to Carry Your Team When Everyone Is Losing — Yu Zhong", creator:"Z A X X 3 3 3", youtubeId:"0Wrcna9dtn8", sourceUrl:"https://www.youtube.com/watch?v=0Wrcna9dtn8", category:"comeback", categoryLabel:"Comeback / Clutch", summary:"အခက်အခဲရှိတဲ့ အစပိုင်းကနေ team fight နဲ့ timing အသုံးချပြီး ပြန်လည်ဦးဆောင်တဲ့ ပွဲစဉ်လို့ ဖော်ပြထားပါတယ်။", hook:"အလှည့်အပြောင်း moment နဲ့ စတင်ပါ။", edit:"မကောင်းတဲ့အခြေအနေနဲ့ comeback အချိန်ကို နှိုင်းယှဉ်ပြပါ။", takeaway:"Comeback ဖြစ်စေတဲ့ ဆုံးဖြတ်ချက်တွေကို ထုတ်နုတ်ပြနိုင်ပါတယ်။" },
+  { id:"hok-chicha-build", game:"hok", gameLabel:"Honor of Kings", title:"Chicha's True Damage Is Insane — Best Build", creator:"QI JINGS", youtubeId:"Q3Nsz8kyZlg", sourceUrl:"https://www.youtube.com/watch?v=Q3Nsz8kyZlg", category:"guide", categoryLabel:"Hero Guide / Build", summary:"Chicha ရဲ့ item build၊ combo နဲ့ damage showcase ကို အဓိကထားတဲ့ video ဖြစ်ပါတယ်။", hook:"Hero ရဲ့ အဓိက combo နဲ့ စတင်ပါ။", edit:"Build နဲ့ gameplay အသုံးချမှုကို ခွဲပြပါ။", takeaway:"Build ကို ဘယ်အခြေအနေမှာ အသုံးဝင်သလဲ ရှင်းပြနိုင်ပါတယ်။" },
+  { id:"hok-luna-pentakill", game:"hok", gameLabel:"Honor of Kings", title:"Gameplay Showcase — Lead Your Team to Victory", creator:"Honor of Kings", youtubeId:"9SYR_9dSMXk", sourceUrl:"https://www.youtube.com/watch?v=9SYR_9dSMXk", category:"highlight", categoryLabel:"Pentakill / Hero Highlight", summary:"Luna ရဲ့ pentakill နဲ့ counterattack အခန်းတွေ ပါဝင်တဲ့ official showcase ဖြစ်ပါတယ်။", hook:"Pentakill အခန်းကို teaser အဖြစ်ပြပါ။", edit:"Skill sequence နဲ့ counterattack ကို အစဉ်လိုက်ပြပါ။", takeaway:"အဆုံးအဖြတ်ပေးတဲ့ play ရဲ့ timing ကို ရှင်းပြနိုင်ပါတယ်။" },
 ];
-
 function Page() {
   const [language, setLanguage] = useState<"my" | "en">("my");
   const [game, setGame] = useState("all");
+  const [category, setCategory] = useState("all");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
-  const [customDemos, setCustomDemos] = useState<Demo[]>([]);
-  const [videoUrl, setVideoUrl] = useState("");
-  const [addError, setAddError] = useState("");
   const en = language === "en";
   useEffect(() => {
     const sync = () => setLanguage(getCreatorPreferences().language);
@@ -71,183 +41,48 @@ function Page() {
     try {
       const stored: unknown = JSON.parse(localStorage.getItem("bgc:demo-video-saved:v1") ?? "[]");
       setSaved(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
-    } catch {
-      setSaved([]);
-    }
+    } catch { setSaved([]); }
     window.addEventListener("bgc-language-change", sync);
     window.addEventListener("bgc:preferences-updated", sync);
-    return () => {
-      window.removeEventListener("bgc-language-change", sync);
-      window.removeEventListener("bgc:preferences-updated", sync);
-    };
-  }, []);
-
-
-  const visibleDemos = useMemo(
-    () => [...customDemos, ...demos].filter((demo) => game === "all" || demo.game === game),
-    [customDemos, game],
-  );
-
-  const addVideo = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAddError("");
-    try {
-      const parsed = new URL(videoUrl.trim());
-      const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-      let videoId = "";
-      if (host === "youtu.be") videoId = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
-      if (["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)) {
-        if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v") ?? "";
-        else if (["/shorts/", "/embed/", "/live/"].some((prefix) => parsed.pathname.startsWith(prefix))) {
-          videoId = parsed.pathname.split("/").filter(Boolean)[1] ?? "";
-        }
-      }
-      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) throw new Error("invalid");
-      if ([...demos, ...customDemos].some((demo) => demo.youtubeId === videoId)) {
-        setAddError(en ? "This video is already in the demo list." : "ဒီ Video ကို စာရင်းထဲမှာ ထည့်ထားပြီးပါပြီ။");
-        return;
-      }
-      const selectedGame = game === "hok" ? "hok" : "mlbb";
-      const added: Demo = {
-        id: "custom-" + videoId, game: selectedGame,
-        gameLabel: selectedGame === "hok" ? "Honor of Kings" : "Mobile Legends: Bang Bang",
-        title: en ? "Added gameplay video" : "ကိုယ်တိုင်ထည့်ထားသော Gameplay Video",
-        creator: "YouTube", youtubeId: videoId,
-        sourceUrl: "https://www.youtube.com/watch?v=" + videoId,
-        format: en ? "Community video" : "ထည့်သွင်းထားသော Video",
-        hook: "ပထမ ၁–၂ စက္ကန့်မှာ စိတ်ဝင်စားစရာအကောင်းဆုံးအခန်းနဲ့ စတင်ပါ။",
-        edit: "အဓိက Action တွေကို တိုတိုနဲ့ ရှင်းရှင်းလင်းလင်း ဖြတ်တောက်ပါ။",
-        takeaway: "ဒီ Video ထဲက ထူးခြားတဲ့တင်ဆက်ပုံကို ကိုယ့် Content အတွက် အကြံယူပါ။",
-      };
-      setCustomDemos((current) => [added, ...current]);
-      setVideoUrl("");
-    } catch {
-      setAddError(en ? "Enter a valid YouTube video, Shorts, or youtu.be link." : "မှန်ကန်တဲ့ YouTube Video၊ Shorts သို့မဟုတ် youtu.be Link ထည့်ပါ။");
-    }
-  };
-
-
-  const toggleSave = (demo: Demo) => {
-    const next = saved.includes(demo.id)
-      ? saved.filter((id) => id !== demo.id)
-      : [...saved, demo.id];
-    setSaved(next);
-    try {
-      localStorage.setItem("bgc:demo-video-saved:v1", JSON.stringify(next));
-    } catch {
-      // The demo library remains usable when browser storage is unavailable.
-    }
-  };
-
-  return (
+    return (
     <div className="space-y-5">
-      <PageHeader
-        title={en ? "MOBA Demo Video Lab" : "MOBA Demo Video Lab"}
-        desc={en
-          ? "Watch selected gameplay examples and get AI-assisted ideas for your own videos."
-          : "MOBA Gameplay နမူနာ Video တွေကို ကြည့်ရှုပြီး ကိုယ်ပိုင် Content ဖန်တီးဖို့ AI သုံးသပ်ချက် ရယူပါ။"}
-      />
-
-      <section className="panel space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-bold text-primary">
-            <Gamepad2 className="h-4 w-4" />
-            {en ? "DEMO LIBRARY" : "DEMO VIDEO စာကြည့်တိုက်"}
-          </div>
-          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
-            {en ? "CURATED EXAMPLES" : "ရွေးချယ်ထားသော နမူနာများ"}
-          </span>
-        </div>
-        <label className="block max-w-sm space-y-1 text-sm font-medium">
-          {en ? "Filter by game" : "ဂိမ်းအလိုက် ရွေးချယ်ရန်"}
-          <select className="field" value={game} onChange={(event) => setGame(event.target.value)}>
-            <option value="all">{en ? "All available demos" : "ရရှိနိုင်သော Demo အားလုံး"}</option>
-            <option value="mlbb">Mobile Legends: Bang Bang</option>
-            <option value="hok">Honor of Kings</option>
-          </select>
-        </label>
-      </section>
-
+      <PageHeader title="MOBA Demo Video Lab" desc={en ? "AI-curated MOBA videos, automatically rotated and classified by format." : "AI က ရွေးချယ်ထားတဲ့ MOBA Video တွေကို အမျိုးအစားခွဲပြီး အလှည့်ကျပြသပေးပါတယ်။"} />
       <section className="panel space-y-3">
-        <div>
-          <h2 className="text-sm font-bold">{en ? "Add a demo video" : "Demo Video အသစ်ထည့်ရန်"}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{en ? "Paste any public YouTube video or Shorts link to add it to this session." : "အများပြည်သူကြည့်ရှုနိုင်တဲ့ YouTube Video သို့မဟုတ် Shorts Link ကို ထည့်နိုင်ပါတယ်။"}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-primary"><Sparkles className="h-4 w-4" />{en ? "AI-CURATED VIDEO ROTATION" : "AI ရွေးချယ်ထားသော Video များ"}</div>
+          <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ"}</span>
         </div>
-        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={addVideo}>
-          <input className="field min-w-0 flex-1" type="url" value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} placeholder="https://www.youtube.com/watch?v=..." aria-label={en ? "YouTube video URL" : "YouTube Video Link"} />
-          <button className="btn btn-primary shrink-0" type="submit">{en ? "Add video" : "Video ထည့်ရန်"}</button>
-        </form>
-        {addError && <p role="alert" className="text-xs text-destructive">{addError}</p>}
-        {customDemos.length > 0 && <p className="text-xs text-muted-foreground">{en ? customDemos.length + " custom video(s) added in this session." : "ဒီ Session မှာ Video " + customDemos.length + " ခု ထည့်ထားပါတယ်။"}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs font-medium">{en ? "Game" : "ဂိမ်း"}
+            <select className="field" value={game} onChange={e => setGame(e.target.value)}>
+              <option value="all">{en ? "All games" : "ဂိမ်းအားလုံး"}</option><option value="mlbb">Mobile Legends: Bang Bang</option><option value="hok">Honor of Kings</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-xs font-medium">{en ? "Video type" : "Video အမျိုးအစား"}
+            <select className="field" value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="all">{en ? "All types" : "အမျိုးအစားအားလုံး"}</option>
+              <option value="highlight">{en ? "Highlights / Montage" : "Highlight / Montage"}</option>
+              <option value="ranked">{en ? "Full match / Ranked" : "ပွဲစဉ်အပြည့် / Ranked"}</option>
+              <option value="comeback">{en ? "Comeback / Clutch" : "Comeback / အဆုံးအဖြတ်ကစားကွက်"}</option>
+              <option value="guide">{en ? "Hero guide / Build" : "Hero Guide / Build"}</option>
+              <option value="teamfight">{en ? "Team fight / Esports" : "Team Fight / Esports"}</option>
+            </select>
+          </label>
+        </div>
       </section>
-
-      <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.06] p-3 text-xs leading-5 text-muted-foreground">
-        <div className="mb-1 flex items-center gap-2 font-bold text-sky-300">
-          <Sparkles className="h-4 w-4" />
-          {en ? "AI demo mode" : "AI Demo Mode"}
+      {current ? <article className="panel min-w-0 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-primary">{current.gameLabel}</p><h2 className="mt-1 text-lg font-bold">{current.title}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Creator / Channel" : "ဖန်တီးသူ / Channel"}: {current.creator}</p></div>
+          <button type="button" className={`btn ${saved.includes(current.id) ? "btn-primary" : "btn-secondary"} shrink-0`} onClick={() => toggleSave(current)}>{saved.includes(current.id) ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}{saved.includes(current.id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
         </div>
-        {en
-          ? "These are selected public video examples, not a live TikTok trend feed. No live TikTok metrics or viral ranking is claimed. AI notes are creative suggestions based on the visible video format."
-          : "ဒီ Video တွေဟာ အများပြည်သူကြည့်ရှုနိုင်တဲ့ နမူနာတွေကို ရွေးချယ်ဖော်ပြထားတာပါ။ TikTok Live Trend သို့မဟုတ် Viral Ranking မဟုတ်ပါ။ AI သုံးသပ်ချက်တွေက Video ပုံစံအပေါ် အခြေခံထားတဲ့ Content ဖန်တီးမှု အကြံပြုချက်များသာ ဖြစ်ပါတယ်။"}
-      </div>
-
-      <section className="grid gap-5 xl:grid-cols-2">
-        {visibleDemos.map((demo) => {
-          const isSaved = saved.includes(demo.id);
-          return (
-            <article key={demo.id} className="panel min-w-0 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{demo.gameLabel}</p>
-                  <h2 className="mt-1 text-base font-bold">{demo.title}</h2>
-                  <p className="mt-1 text-xs text-muted-foreground">{en ? "Creator / Channel" : "ဖန်တီးသူ / Channel"}: {demo.creator}</p>
-                </div>
-                <button type="button" className={`btn ${isSaved ? "btn-primary" : "btn-secondary"} shrink-0`} onClick={() => toggleSave(demo)}>
-                  {isSaved ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
-                  {isSaved ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}
-                </button>
-              </div>
-
-              <div className="aspect-video overflow-hidden rounded-xl bg-black">
-                <iframe
-                  className="h-full w-full"
-                  src={`https://www.youtube-nocookie.com/embed/${demo.youtubeId}`}
-                  title={demo.title}
-                  loading="lazy"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground">{en ? (demo.game === "mlbb" ? "Hero highlight / Montage" : "Hero showcase / Team fight") : demo.format}</span>
-                <a className="inline-flex items-center gap-1 text-primary hover:underline" href={demo.sourceUrl} target="_blank" rel="noreferrer">
-                  <Play className="h-3.5 w-3.5" /> {en ? "Open original video" : "မူရင်း Video ကြည့်ရန်"} <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-
-              <div className="space-y-3 rounded-xl border border-primary/15 bg-primary/[.04] p-3">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-primary">
-                  <WandSparkles className="h-4 w-4" />
-                  {en ? "AI content breakdown" : "AI Content သုံးသပ်ချက်"}
-                </h3>
-                <div className="space-y-2 text-xs leading-5">
-                  <p><strong>{en ? "Opening hook" : "အစပိုင်း Hook"}:</strong> {en ? (demo.game === "mlbb" ? "Open with the strongest movement in the first 1–2 seconds." : "Start with a distinctive hero skill or team-fight moment.") : demo.hook}</p>
-                  <p><strong>{en ? "Editing style" : "Editing ပုံစံ"}:</strong> {en ? (demo.game === "mlbb" ? "Cut to the beat and add a brief zoom or caption at key moments." : "Set up the action briefly, then keep the highlight as the focus.") : demo.edit}</p>
-                  <p><strong>{en ? "Creator takeaway" : "အသုံးချနိုင်မည့် အချက်"}:</strong> {en ? (demo.game === "mlbb" ? "Build a short video around two or three standout plays." : "Build each video around one signature move for the featured hero.") : demo.takeaway}</p>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </section>
-
-      {visibleDemos.length === 0 && (
-        <div className="panel py-10 text-center text-sm text-muted-foreground">
-          {en ? "No demo videos are available for this game yet." : "ဒီဂိမ်းအတွက် Demo Video မရှိသေးပါ။"}
-        </div>
-      )}
+        <div className="aspect-video overflow-hidden rounded-xl bg-black"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${current.youtubeId}`} title={current.title} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="rounded-full bg-secondary px-2.5 py-1 font-semibold text-secondary-foreground">{current.categoryLabel}</span><a className="inline-flex items-center gap-1 text-primary hover:underline" href={current.sourceUrl} target="_blank" rel="noreferrer"><Play className="h-3.5 w-3.5" />{en ? "Original video" : "မူရင်း Video"}<ExternalLink className="h-3 w-3" /></a></div>
+        <p className="text-xs leading-5 text-muted-foreground">{current.summary}</p>
+        <div className="space-y-3 rounded-xl border border-primary/15 bg-primary/[.04] p-3"><h3 className="flex items-center gap-2 text-sm font-bold text-primary"><WandSparkles className="h-4 w-4" />{en ? "AI format analysis" : "AI Video အမျိုးအစား သုံးသပ်ချက်"}</h3><div className="space-y-2 text-xs leading-5"><p><strong>{en ? "Opening hook" : "အစပိုင်း Hook"}:</strong> {current.hook}</p><p><strong>{en ? "Editing style" : "Editing ပုံစံ"}:</strong> {current.edit}</p><p><strong>{en ? "Creator takeaway" : "အသုံးချနိုင်မည့် အချက်"}:</strong> {current.takeaway}</p></div></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"><span className="text-xs tabular-nums text-muted-foreground">{activeIndex + 1} / {visibleDemos.length}</span><div className="flex flex-wrap gap-2"><button className="btn btn-secondary" type="button" onClick={() => setPaused(v => !v)}>{paused ? (en ? "Resume rotation" : "အလှည့်ကျ ပြန်စရန်") : (en ? "Pause rotation" : "ခဏရပ်ရန်")}</button><button className="btn btn-secondary" type="button" onClick={() => move(-1)}>{en ? "Previous" : "နောက်ပြန်"}</button><button className="btn btn-primary" type="button" onClick={() => move(1)}>{en ? "Next video" : "နောက် Video"} <Play className="h-3.5 w-3.5" /></button></div></div>
+      </article> : <div className="panel py-10 text-center text-sm text-muted-foreground">{en ? "No videos match this filter yet." : "ဒီရွေးချယ်မှုနဲ့ ကိုက်ညီတဲ့ Video မရှိသေးပါ။"}</div>}
+      <div className="rounded-xl border border-sky-400/20 bg-sky-400/[.06] p-3 text-xs leading-5 text-muted-foreground"><div className="mb-1 flex items-center gap-2 font-bold text-sky-300"><Sparkles className="h-4 w-4" />{en ? "About the demo feed" : "Video Feed အကြောင်း"}</div>{en ? "These are curated public video examples, rotated locally. Categories are editorial classifications based on titles and descriptions, not official platform rankings. This is not a live TikTok trend feed." : "အများပြည်သူကြည့်ရှုနိုင်တဲ့ Video နမူနာတွေကို ရွေးချယ်ထည့်သွင်းပြီး အလှည့်ကျပြသထားပါတယ်။ အမျိုးအစားတွေကို ခေါင်းစဉ်နဲ့ ဖော်ပြချက်အပေါ် အခြေခံခွဲထားတာဖြစ်ပြီး တရားဝင် Viral Ranking မဟုတ်ပါ။ TikTok Live Trend Feed မဟုတ်ပါ။"}</div>
     </div>
   );
+
 }
