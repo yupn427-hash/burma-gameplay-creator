@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus } from "lucide-react";
 import { analyzeConnectedTikTok, saveGeneratedResult } from "@/lib/services";
+import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/tiktok-analyzer")({
 });
 
 function Page() {
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
