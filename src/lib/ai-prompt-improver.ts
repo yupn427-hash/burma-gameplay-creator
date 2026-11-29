@@ -147,7 +147,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
   const since = new Date(now - IMPROVEMENT_WINDOW_DAYS * 86400000).toISOString();
   const usage = await db<Array<{ task: string; created_at: string }>>(
     env,
-    `ai_usage_events?select=task,created_at&status=eq.success&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=150`,
+    `ai_usage_events?select=task,created_at&status=eq.success&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=1000`,
   );
   const candidateTasks = [...new Set(usage.map((row) => row.task).filter((task) => /^[a-z0-9][a-z0-9-]{0,79}$/i.test(task) && !task.toLowerCase().startsWith("prompt-improver") && !task.toLowerCase().startsWith("peer-review-")))];
   const cursorKey = "ai-prompt-improver:task-cursor:v1";
@@ -155,6 +155,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
   try { lastTask = await env.TIKTOK_SESSIONS?.get(cursorKey) ?? null; }
   catch (error) { console.warn("Prompt optimizer cursor read failed", error instanceof Error ? error.name : "UnknownError"); }
   const tasks = selectFairTasks(candidateTasks, lastTask, MAX_TASKS_PER_RUN);
+  console.info("AI prompt task rotation prepared", { candidateTaskCount: candidateTasks.length, selectedTasks: tasks });
 
   for (const task of tasks) {
     try {
