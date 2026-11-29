@@ -1,12 +1,12 @@
 export type AiRouteKind = "fast" | "reasoning" | "creative";
-export type AiProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
+export type AiProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter" | "azure-foundry";
 export type AiProviderCandidate = { provider: AiProvider; model: string };
 
 export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string; OPENAI_API_KEY?: string; ANTHROPIC_API_KEY?: string; OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string; OPENAI_API_KEY?: string; ANTHROPIC_API_KEY?: string; OPENROUTER_API_KEY?: string; AZURE_FOUNDRY_API_KEY?: string; AZURE_FOUNDRY_ENDPOINT?: string; AZURE_FOUNDRY_MODEL?: string; AZURE_FOUNDRY_MODEL_FAST?: string; AZURE_FOUNDRY_MODEL_REASONING?: string; AZURE_FOUNDRY_MODEL_CREATIVE?: string;
   AI?: unknown;
   GEMINI_MODEL?: string; GEMINI_MODEL_FAST?: string; GEMINI_MODEL_REASONING?: string; GEMINI_MODEL_CREATIVE?: string;
   OPENAI_MODEL?: string; OPENAI_MODEL_FAST?: string; OPENAI_MODEL_REASONING?: string; OPENAI_MODEL_CREATIVE?: string;
@@ -17,15 +17,16 @@ export type AiRouterEnv = {
 export type AiModelRoute = { kind: AiRouteKind; candidates: AiProviderCandidate[] };
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/zai-org/glm-4.7-flash";
-const PROVIDERS: AiProvider[] = ["gemini", "openai", "anthropic", "cloudflare", "openrouter"];
+const PROVIDERS: AiProvider[] = ["gemini", "openai", "anthropic", "cloudflare", "openrouter", "azure-foundry"];
 function isProvider(value: string | undefined): value is AiProvider {
-  return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare" || value === "openrouter";
+  return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare" || value === "openrouter" || value === "azure-foundry";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
   if (provider === "gemini") return env.GEMINI_API_KEY;
   if (provider === "openai") return env.OPENAI_API_KEY;
   if (provider === "anthropic") return env.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
+  if (provider === "azure-foundry") return env.AZURE_FOUNDRY_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
 function providerModel(provider: AiProvider, kind: AiRouteKind, env: AiRouterEnv): string | undefined {
@@ -36,6 +37,11 @@ function providerModel(provider: AiProvider, kind: AiRouteKind, env: AiRouterEnv
     return configured?.trim() || env.GEMINI_MODEL?.trim() || env.AI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   }
   if (provider === "cloudflare") return DEFAULT_CLOUDFLARE_MODEL;
+  if (provider === "azure-foundry") {
+    const configured = kind === "fast" ? env.AZURE_FOUNDRY_MODEL_FAST :
+      kind === "reasoning" ? env.AZURE_FOUNDRY_MODEL_REASONING : env.AZURE_FOUNDRY_MODEL_CREATIVE;
+    return configured?.trim() || env.AZURE_FOUNDRY_MODEL?.trim();
+  }
   if (provider === "openrouter") {
     const configured = kind === "fast" ? env.OPENROUTER_MODEL_FAST :
       kind === "reasoning" ? env.OPENROUTER_MODEL_REASONING : env.OPENROUTER_MODEL_CREATIVE;
