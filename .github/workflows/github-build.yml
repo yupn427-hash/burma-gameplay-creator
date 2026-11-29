@@ -47,3 +47,4 @@ jobs:
             --var AI_PROVIDER_CREATIVE:random
             --var AI_FALLBACK_PROVIDERS:gemini,cloudflare,openrouter
             --var OPENROUTER_MODEL:openrouter/free
+            --var AI_PEER_REVIEW_ENABLED:true
