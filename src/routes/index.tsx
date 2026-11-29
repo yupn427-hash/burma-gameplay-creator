@@ -12,9 +12,11 @@ export const Route = createFileRoute("/")({
 
 
 const HERO_ARTWORK_SLIDES = [
+  // Rotate the homepage banner across all four supported MOBA games.
+  "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
+  "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
+  "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
   "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
-  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
 ];
 
 const HERO_ARTWORK_BY_GAME_HERO: Record<string, string> = {
