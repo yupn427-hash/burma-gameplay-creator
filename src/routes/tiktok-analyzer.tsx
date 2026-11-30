@@ -29,8 +29,8 @@ function Page() {
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoHistorySaved, setVideoHistorySaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const task = useTask(analyzeConnectedTikTok);
-  const manualTask = useTask(analyzeTikTok);
+  const task = useTask(analyzeConnectedTikTok, "task:tiktok-connected");
+  const manualTask = useTask(analyzeTikTok, "task:tiktok-manual");
   const [manual, setManual] = useState({ handle: "", followers: "", avgViews: "", avgLikes: "", posts: "", avgWatch: "" });
   const [goal, setGoal] = useState(goals[0]);
   const [game, setGame] = useState("");
@@ -41,8 +41,8 @@ function Page() {
   const [shares, setShares] = useState("");
   const [savingGrowth, setSavingGrowth] = useState(false);
   const [savingPlan, setSavingPlan] = useState(false);
-  const adviceTask = useTask(growthAdvice);
-  const planTask = useTask(generateGamingGrowthPlan);
+  const adviceTask = useTask(growthAdvice, "task:tiktok-growth-advice");
+  const planTask = useTask(generateGamingGrowthPlan, "task:tiktok-growth-plan");
   const videoMetric = (() => {
     const v = Number(views);
     const total = Number(likes || 0) + Number(comments || 0) + Number(shares || 0);
@@ -190,8 +190,8 @@ function Page() {
           ))}
         </div>
         <p className="text-xs leading-5 text-muted-foreground">{language === "en" ? "* Required: username, followers and average views. Likes, total videos and watch percentage can be left blank. Engagement Rate = Average Likes ÷ Average Views × 100." : "* မဖြစ်မနေလိုအပ်သည်မှာ Username၊ Followers နဲ့ Average Views သုံးခုပဲ ဖြစ်ပါတယ်။ Likes၊ Video အရေအတွက်နဲ့ Watch % ကို မသိရင် အလွတ်ထားနိုင်ပါတယ်။ Engagement Rate = Average Likes ÷ Average Views × 100။"}</p>
-        <RunButton status={manualTask.status} label={language === "en" ? "Run Manual Audit" : "Manual Audit ပြုလုပ်ရန်"} onClick={runManual} />
-        <Result status={manualTask.status} error={manualTask.error} empty={language === "en" ? "Enter your account metrics and run the audit." : "အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။"}>
+        <RunButton onCancel={manualTask.cancel} status={manualTask.status} label={language === "en" ? "Run Manual Audit" : "Manual Audit ပြုလုပ်ရန်"} onClick={runManual} />
+        <Result status={manualTask.status} error={manualTask.error} onCancel={manualTask.cancel} empty={language === "en" ? "Enter your account metrics and run the audit." : "အချက်အလက်ဖြည့်ပြီး စစ်ဆေးရန် နှိပ်ပါ။"}>
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
@@ -215,11 +215,11 @@ function Page() {
             {connection.avatarUrl ? <img src={connection.avatarUrl} alt="" className="h-12 w-12 rounded-full" /> : <UserRound className="h-10 w-10 text-muted-foreground" />}
             <div><p className="font-semibold">{connection.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-success">TikTok Login ချိတ်ဆက်ထားသည်</p></div>
           </div>
-          <RunButton status={task.status} label="Statistics ရှာဖွေပြီး သုံးသပ်ရန်" onClick={() => task.run(language)} />
+          <RunButton onCancel={task.cancel} status={task.status} label="Statistics ရှာဖွေပြီး သုံးသပ်ရန်" onClick={() => task.run(language)} />
         </div>
       )}
 
-      <Result status={task.status} error={task.error} empty={connection?.connected ? (language === "en" ? "Click the button above to fetch statistics." : "Statistics ရှာဖွေရန် အပေါ်က ခလုတ်ကို နှိပ်ပါ။") : (language === "en" ? "Connect your TikTok account first." : "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။")}>
+      <Result status={task.status} error={task.error} onCancel={task.cancel} empty={connection?.connected ? (language === "en" ? "Click the button above to fetch statistics." : "Statistics ရှာဖွေရန် အပေါ်က ခလုတ်ကို နှိပ်ပါ။") : (language === "en" ? "Connect your TikTok account first." : "TikTok အကောင့်ကို အရင်ချိတ်ဆက်ပါ။")}>
         {result && (
           <div className="space-y-4">
             <div className="panel space-y-2">
@@ -308,8 +308,8 @@ function Page() {
         <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>{language === "en" ? "Account Growth Recommendations" : "အကောင့်တိုးတက်ရေး အကြံပြုချက်"}</div>
         <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
         <div className="flex flex-wrap gap-2">{goals.map((item) => <button type="button" key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
-        <RunButton status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
-        <Result status={adviceTask.status} error={adviceTask.error} empty="ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။">
+        <RunButton onCancel={adviceTask.cancel} status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
+        <Result status={adviceTask.status} error={adviceTask.error} onCancel={adviceTask.cancel} empty="ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။">
           <ol className="space-y-2">{adviceTask.data?.map((item,index)=><li key={index} className="flex gap-3 border-t border-border pt-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
           {adviceTask.data && <button type="button" className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
         </Result>
@@ -322,8 +322,8 @@ function Page() {
           <label className="block text-sm">ပန်းတိုင်<select className="field mt-1 w-full" value={goal} onChange={(e)=>setGoal(e.target.value)}>{goals.map((item)=><option key={item}>{item}</option>)}</select></label>
           <label className="block text-sm">Video Style<select className="field mt-1 w-full" value={style} onChange={(e)=>setStyle(e.target.value as PlanStyle)}><option value="mixed">အမျိုးအစားစုံ</option><option value="highlights">Gameplay Highlight</option><option value="tutorials">Tips / Tutorial</option><option value="funny">Funny Moments</option></select></label>
         </div>
-        <RunButton status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
-        <Result status={planTask.status} error={planTask.error} empty={language === "en" ? "Enter a game name to create your plan." : "ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။"}>
+        <RunButton onCancel={planTask.cancel} status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
+        <Result status={planTask.status} error={planTask.error} onCancel={planTask.cancel} empty={language === "en" ? "Enter a game name to create your plan." : "ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။"}>
           <ol className="space-y-3">{planTask.data?.map((item,index)=><li key={index} className="flex gap-3 rounded-lg border border-border p-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
           {planTask.data && <button type="button" className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
         </Result>
