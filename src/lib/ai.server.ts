@@ -230,13 +230,15 @@ async function getWebSearchContext(query: string, includeImages = false): Promis
     : "";
   if (!usableResults.length) {
     return {
-      prompt: images.length
-        ? "WEB SEARCH RESULTS: No usable text sources were returned. Do not invent citations or claim game facts were verified. The image candidates below may be used only for exact visual matches." + imagePrompt
-        : "WEB SEARCH STATUS: Search returned no usable sources or image candidates. Do not invent citations or claim verification.",
+      prompt: currentQuery
+        ? "WEB SEARCH STATUS: No dated sources within the 30-day freshness window were returned. Do not use stale or undated results to claim current facts; state that current information could not be verified." + imagePrompt
+        : images.length
+          ? "WEB SEARCH RESULTS: No usable text sources were returned. Do not invent citations or claim game facts were verified. The image candidates below may be used only for exact visual matches." + imagePrompt
+          : "WEB SEARCH STATUS: Search returned no usable sources or image candidates. Do not invent citations or claim verification.",
       sources: [], images,
     };
   }
-  const normalized = result.results.map((item, index) => ({
+  const normalized = usableResults.map((item, index) => ({
     source: index + 1,
     title: item.title,
     url: item.url,
