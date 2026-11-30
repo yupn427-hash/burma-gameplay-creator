@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, Gamepad2, Radio, ChevronRight } from "lucide-react";
+import { Menu, X, Gamepad2, Radio, ChevronRight, Sparkles, Trophy, Circle, CheckCircle2 } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -10,6 +10,14 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<"my" | "en">("my");
+  const [missionDay, setMissionDay] = useState("");
+  const [completedMissions, setCompletedMissions] = useState<string[]>([]);
+  const [creatorXp, setCreatorXp] = useState(0);
+  const dailyMissions = [
+    { id: "ideas", to: "/ideas", xp: 100, en: "Create a content idea", my: "Content Idea တစ်ခု ဖန်တီးမယ်" },
+    { id: "hero", to: "/encyclopedia", xp: 50, en: "Explore a hero", my: "Hero တစ်ယောက် လေ့လာမယ်" },
+    { id: "editing", to: "/editing", xp: 75, en: "Plan a video edit", my: "Video Editing Plan တစ်ခု ဆွဲမယ်" },
+  ];
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -77,6 +85,36 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   useEffect(() => {
+    const today = new Date().toLocaleDateString("en-CA");
+    setMissionDay(today);
+    try {
+      const saved = JSON.parse(localStorage.getItem("bgc:creator-missions:v1") ?? "{}") as { day?: string; completed?: string[]; xp?: number };
+      setCompletedMissions(saved.day === today && Array.isArray(saved.completed) ? saved.completed : []);
+      setCreatorXp(Math.max(0, Number(saved.xp) || 0));
+    } catch {
+      setCompletedMissions([]);
+      setCreatorXp(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!missionDay) return;
+    try {
+      localStorage.setItem("bgc:creator-missions:v1", JSON.stringify({ day: missionDay, completed: completedMissions, xp: creatorXp }));
+    } catch {
+      // Keep the sidebar usable when browser storage is unavailable.
+    }
+  }, [missionDay, completedMissions, creatorXp]);
+
+  const toggleMission = (id: string, xp: number) => {
+    setCompletedMissions((current) => {
+      const isDone = current.includes(id);
+      setCreatorXp((total) => Math.max(0, total + (isDone ? -xp : xp)));
+      return isDone ? current.filter((item) => item !== id) : [...current, id];
+    });
+  };
+
+  useEffect(() => {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
     void applySavedGlobalBackground();
@@ -134,15 +172,50 @@ export function AppShell({ children }: { children: ReactNode }) {
     </nav>
   );
 
+  const creatorLevel = Math.floor(creatorXp / 1000) + 1;
+  const levelProgress = creatorXp % 1000;
   const brand = (
-    <Link to="/" onClick={() => setOpen(false)} className="flex items-center gap-3 px-5 py-5">
-      <div className="app-brand-mark grid h-11 w-11 place-items-center rounded-xl"><Gamepad2 className="h-6 w-6" aria-hidden="true" /></div>
-      <div className="min-w-0">
-        <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-foreground">MY GAMING</div>
-        <div className="font-display text-[13px] font-extrabold leading-tight tracking-[.08em] text-primary">AI AGENT</div>
-        <div className="mt-1 text-[9px] font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Hub" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</div>
+    <section aria-label={language === "en" ? "Creator missions and progress" : "Creator Mission နှင့် တိုးတက်မှု"} className="mx-3 my-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.10] via-sidebar to-emerald-500/[.05] p-3 shadow-[0_8px_28px_rgba(0,0,0,.16)]">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.17em] text-primary">
+          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+          {language === "en" ? "Daily Creator Missions" : "နေ့စဉ် Creator Mission"}
+        </div>
+        <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{completedMissions.length}/{dailyMissions.length}</span>
       </div>
-    </Link>
+      <div className="space-y-1.5">
+        {dailyMissions.map((mission) => {
+          const done = completedMissions.includes(mission.id);
+          return (
+            <div key={mission.id} className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[.035]">
+              <button type="button" onClick={() => toggleMission(mission.id, mission.xp)} aria-label={(done ? (language === "en" ? "Mark incomplete: " : "မပြီးသေးကြောင်း ပြရန်: ") : (language === "en" ? "Mark complete: " : "ပြီးမြောက်ကြောင်း မှတ်ရန်: ")) + (language === "en" ? mission.en : mission.my)} aria-pressed={done} className="shrink-0 rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                {done ? <CheckCircle2 className="h-[17px] w-[17px]" /> : <Circle className="h-[17px] w-[17px] text-muted-foreground" />}
+              </button>
+              <Link to={mission.to} onClick={() => setOpen(false)} className={"min-w-0 flex-1 truncate text-[11px] font-medium transition-colors hover:text-primary " + (done ? "text-muted-foreground line-through" : "text-sidebar-foreground/90")}>
+                {language === "en" ? mission.en : mission.my}
+              </Link>
+              <span className="shrink-0 text-[10px] font-bold tabular-nums text-primary">+{mission.xp} XP</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 border-t border-primary/15 pt-3">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">
+            <Trophy className="h-3 w-3 text-primary" aria-hidden="true" />
+            {language === "en" ? "Creator Level" : "Creator Level"}
+          </div>
+          <span className="font-display text-xs font-extrabold text-primary">LV. {creatorLevel}</span>
+        </div>
+        <div role="progressbar" aria-label={language === "en" ? "Progress to next creator level" : "နောက် Level သို့ တိုးတက်မှု"} aria-valuemin={0} aria-valuemax={1000} aria-valuenow={levelProgress} className="h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-300" style={{ width: `${levelProgress / 10}%` }} />
+        </div>
+        <div className="mt-1 flex items-center justify-between text-[9px] font-medium text-muted-foreground">
+          <span>{creatorXp.toLocaleString()} XP</span>
+          <span>{(1000 - levelProgress).toLocaleString()} XP {language === "en" ? "to next level" : "နောက် Level အထိ"}</span>
+        </div>
+      </div>
+    </section>
   );
 
   return (
