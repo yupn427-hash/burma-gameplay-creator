@@ -20,7 +20,7 @@ export async function getHomeGameSpotlight(language: "my" | "en" = "my"): Promis
   return result.items;
 }
 
-export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my"): Promise<HeroEncyclopediaEntry> {
+export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my", _signal?: AbortSignal): Promise<HeroEncyclopediaEntry> {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
   const result = await aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language } });
@@ -42,7 +42,7 @@ export type ContentPackageItem = {
   hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
 };
 
-export async function generateContentPackage(input: ContentPackageInput): Promise<ContentPackageItem[]> {
+export async function generateContentPackage(input: ContentPackageInput, _signal?: AbortSignal): Promise<ContentPackageItem[]> {
   need(input.game.trim(), input.language === "en" ? "Enter a game name." : "ဂိမ်းအမည် ထည့်ပါ။");
   need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
   return (await aiContentPackage({ data: {
@@ -67,18 +67,18 @@ export async function askEditing(q: string, history: EditingExchange[] = [], lan
 }
 
 export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
-export async function analyzeTikTok(handle: string, s: TikTokStats, language: "my" | "en" = "my") {
+export async function analyzeTikTok(handle: string, s: TikTokStats, language: "my" | "en" = "my", _signal?: AbortSignal) {
   need(handle.trim(), "TikTok username သို့မဟုတ် URL ထည့်ပါ");
   need(s.followers > 0 && s.avgViews > 0, "Followers နဲ့ ပျမ်းမျှ Views ကို ထည့်ပါ");
   return aiTikTok({ data: { handle, ...s, language } });
 }
 
-export async function growthAdvice(goal: string, language: "my" | "en" = "my") {
+export async function growthAdvice(goal: string, language: "my" | "en" = "my", _signal?: AbortSignal) {
   need(goal, "ပန်းတိုင် ရွေးပါ");
   return aiGrowth({ data: { goal, language } });
 }
 
-export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my") {
+export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my", _signal?: AbortSignal) {
   need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
   need(goal.trim(), "တိုးတက်ရေး ပန်းတိုင် ရွေးပါ");
   return await aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language } });
@@ -106,20 +106,24 @@ async function currentUserId() {
 }
 
 /** Saves content ideas to the signed-in user's account. */
-export async function saveIdeas(game: string, ideas: string[]) {
+export async function saveIdeas(game: string, ideas: string[], signal?: AbortSignal) {
   need(ideas.length, "သိမ်းရန် အိုင်ဒီယာ မရှိပါ");
   const { supabase, uid } = await currentUserId();
-  const { error } = await supabase.from("content_ideas").insert(ideas.map((idea) => ({ user_id: uid, game, idea })));
+  let query = supabase.from("content_ideas").insert(ideas.map((idea) => ({ user_id: uid, game, idea })));
+  if (signal) query = query.abortSignal(signal);
+  const { error } = await query;
   if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
   return ideas.length;
 }
 
 /** Stores other generated AI outputs in the existing content_ideas table. */
-export async function saveGeneratedResult(source: string, title: string, content: string) {
+export async function saveGeneratedResult(source: string, title: string, content: string, signal?: AbortSignal) {
   need(source.trim() && title.trim() && content.trim(), "သိမ်းရန် ရလဒ် မရှိပါ");
   const { supabase, uid } = await currentUserId();
   const game = `AI_RESULT|${source.trim()}|${title.trim()}`;
-  const { error } = await supabase.from("content_ideas").insert({ user_id: uid, game, idea: content.trim() });
+  let query = supabase.from("content_ideas").insert({ user_id: uid, game, idea: content.trim() });
+  if (signal) query = query.abortSignal(signal);
+  const { error } = await query;
   if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
   return true;
 }
@@ -131,8 +135,8 @@ export type ConnectedTikTokAnalysis = {
   analysis: { overview: string; tips: string[] };
 };
 
-export async function analyzeConnectedTikTok(language: "my" | "en" = "my"): Promise<ConnectedTikTokAnalysis> {
-  const response = await fetch("/api/tiktok/analyzer", { cache: "no-store" });
+export async function analyzeConnectedTikTok(language: "my" | "en" = "my", signal?: AbortSignal): Promise<ConnectedTikTokAnalysis> {
+  const response = await fetch("/api/tiktok/analyzer", { cache: "no-store", signal });
   const result = await response.json() as Omit<ConnectedTikTokAnalysis, "analysis"> & { error?: string };
   if (!response.ok) throw new Error(result.error ?? "TikTok အချက်အလက် ရယူ၍ မရပါ။");
   const { profile, stats } = result;
