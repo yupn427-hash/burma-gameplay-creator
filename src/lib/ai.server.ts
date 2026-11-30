@@ -200,6 +200,11 @@ type WebSearchSource = { title: string; url: string };
 type WebSearchImage = { url: string; description: string; sourceTitle?: string };
 type WebSearchContext = { prompt: string; sources: WebSearchSource[]; images: WebSearchImage[] };
 
+function isHttpsImageUrl(value: string): boolean {
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
+  catch { return false; }
+}
+
 async function getWebSearchContext(query: string, includeImages = false, signal?: AbortSignal): Promise<WebSearchContext> {
   const env = getAiRuntimeEnv();
   const result = await searchTavily(env, query, { includeImages, maxResults: 5, signal });
