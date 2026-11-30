@@ -9,6 +9,7 @@ describe("AI maintenance diagnostics", () => {
       SUPABASE_SERVICE_ROLE_KEY: "private-service-role-key",
       GEMINI_API_KEY: "private-gemini-key",
       TAVILY_API_KEY: "private-tavily-key",
+      BRAVE_SEARCH_API_KEY: "private-brave-key",
     });
 
     expect(result.bindings).toEqual({
@@ -17,6 +18,7 @@ describe("AI maintenance diagnostics", () => {
       supabaseServiceRoleKeyConfigured: true,
       geminiApiKeyConfigured: true,
       tavilyApiKeyConfigured: true,
+      braveSearchApiKeyConfigured: true,
     });
     expect(JSON.stringify(result)).not.toContain("private-");
     expect(result.diagnosticsOnly).toBe(true);
