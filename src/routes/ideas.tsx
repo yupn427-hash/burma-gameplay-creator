@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Check, Copy, Facebook, Save, Sparkles, Video } from "lucide-react";
+import { CalendarPlus, Check, Copy, Facebook, Save, Sparkles, Video, RefreshCw, Layers3, Timer, Zap, Laugh, ShieldCheck, Users } from "lucide-react";
 import { generateContentPackage, saveGeneratedResult, type ContentPackageItem, type ContentPlatform } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask, useCancelableAction } from "@/lib/use-task";
@@ -55,6 +55,8 @@ function Page() {
     "CTA", item.cta, "", "TIKTOK", item.tiktokVersion, "", "FACEBOOK REELS", item.facebookVersion,
   ].filter((line) => line !== undefined).join("\n");
 
+  const copyAllPackages = () => { if (task.data?.length) void copyText(task.data.map(packageText).join("\n\n────────────\n\n"), en ? "All content packages" : "Content Package အားလုံး"); };
+
   const saveItem = async (item: ContentPackageItem, index: number) => {
     const id = `${index}-${item.title}`;
     setSavingId(id);
@@ -98,10 +100,10 @@ function Page() {
         desc="ဂိမ်းအကြောင်းအရာတစ်ခုကနေ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform ပုံစံများကို တစ်နေရာတည်း ဖန်တီးပါ။"
       />
 
-      <section className="panel space-y-4">
+      <section className="studio-module panel space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-sm font-bold text-primary"><Sparkles className="h-4 w-4" /> {en ? "SMART CONTENT BRIEF" : "SMART CONTENT BRIEF"}</div>
+            <div className="flex items-center gap-3"><span className="studio-module-icon"><Sparkles className="h-5 w-5" /></span><div><div className="flex flex-wrap items-center gap-2 text-sm font-extrabold tracking-wide text-foreground">SMART CONTENT BRIEF <span className="studio-module-tag">AI STUDIO</span></div><p className="mt-1 text-xs leading-[1.8] text-muted-foreground">{en ? "Build a clear brief. Get record-ready ideas, scripts and platform versions." : "အချက်အလက်ကို စနစ်တကျဖြည့်ပြီး ရိုက်ကူးဖို့ အသင့်ဖြစ်တဲ့ Idea၊ Script နဲ့ Platform Version တွေ ဖန်တီးပါ။"}</p></div></div>
             <p className="mt-1 text-xs text-muted-foreground">{en ? "Give the AI enough context to create accurate, record-ready packages." : "အသုံးဝင်ပြီး လက်တွေ့ရိုက်ကူးနိုင်တဲ့ Content ရရှိဖို့ အချက်အလက် ဖြည့်ပါ။"}</p>
           </div>
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
@@ -122,36 +124,20 @@ function Page() {
           </label>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="space-y-1 text-sm font-medium">
-            {en ? "Platform" : "Platform"}
-            <select className="field" value={platform} onChange={(e) => setPlatform(e.target.value as ContentPlatform)}>
-              <option value="both">{en ? "TikTok + Facebook Reels" : "TikTok + Facebook Reels"}</option>
-              <option value="tiktok">TikTok</option>
-              <option value="facebook">Facebook Reels</option>
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">
-            {en ? "Video duration" : "ဗီဒီယိုကြာချိန်"}
-            <select className="field" value={duration} onChange={(e) => setDuration(e.target.value as typeof duration)}>
-              <option value="15">15 {en ? "seconds" : "စက္ကန့်"}</option>
-              <option value="30">30 {en ? "seconds" : "စက္ကန့်"}</option>
-              <option value="60">60 {en ? "seconds" : "စက္ကန့်"}</option>
-              <option value="90">90 {en ? "seconds" : "စက္ကန့်"}</option>
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">
-            {en ? "Content tone" : "Content လေသံ"}
-            <select className="field" value={tone} onChange={(e) => setTone(e.target.value as typeof tone)}>
-              <option value="competitive">{en ? "Competitive / Hype" : "ပြိုင်ဆိုင်မှု / တက်ကြွ"}</option>
-              <option value="funny">{en ? "Funny" : "ဟာသ"}</option>
-              <option value="professional">{en ? "Professional" : "ကျွမ်းကျင်မှု"}</option>
-              <option value="friendly">{en ? "Friendly" : "ဖော်ရွေမှု"}</option>
-            </select>
-          </label>
-          <div className="flex items-end">
-            <RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} />
-          </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{en ? "01 · Platform" : "၀၁ · Platform ရွေးချယ်ရန်"}</legend><div className="grid grid-cols-1 gap-2">
+            {[{value:"both" as const,label:"TikTok + Reels",detail:en?"Both channels":"Platform နှစ်မျိုးလုံး",icon:Layers3},{value:"tiktok" as const,label:"TikTok",detail:en?"Vertical short video":"Short Video",icon:Video},{value:"facebook" as const,label:"Facebook Reels",detail:en?"Facebook short video":"Reels",icon:Users}].map((item)=>{const Icon=item.icon;const selected=platform===item.value;return <button key={item.value} type="button" aria-pressed={selected} onClick={()=>setPlatform(item.value)} className={`studio-choice ${selected?"is-selected":""}`}><Icon className="h-4 w-4 shrink-0"/><span className="min-w-0 text-left"><span className="block text-xs font-bold">{item.label}</span><span className="block text-[10px] text-muted-foreground">{item.detail}</span></span>{selected&&<Check className="ml-auto h-4 w-4 text-cyan-300"/>}</button>})}
+          </div></fieldset>
+          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{en ? "02 · Duration" : "၀၂ · ဗီဒီယိုကြာချိန်"}</legend><div className="grid grid-cols-2 gap-2">
+            {(["15","30","60","90"] as const).map((value)=>{const selected=duration===value;return <button key={value} type="button" aria-pressed={selected} onClick={()=>setDuration(value)} className={`studio-pill ${selected?"is-selected":""}`}><Timer className="h-4 w-4"/><span className="font-bold">{value}s</span></button>})}
+          </div><p className="text-[10px] text-muted-foreground">{en?"Choose the target runtime":"ရည်ရွယ်ထားတဲ့ Video ကြာချိန်ကို ရွေးပါ"}</p></fieldset>
+          <fieldset className="space-y-2"><legend className="mb-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">{en ? "03 · Content tone" : "၀၃ · Content လေသံ"}</legend><div className="grid grid-cols-2 gap-2">
+            {[{value:"competitive" as const,label:en?"Hype":"တက်ကြွ",icon:Zap},{value:"funny" as const,label:en?"Funny":"ဟာသ",icon:Laugh},{value:"professional" as const,label:en?"Pro":"ကျွမ်းကျင်",icon:ShieldCheck},{value:"friendly" as const,label:en?"Friendly":"ဖော်ရွေ",icon:Users}].map((item)=>{const Icon=item.icon;const selected=tone===item.value;return <button key={item.value} type="button" aria-pressed={selected} onClick={()=>setTone(item.value)} className={`studio-pill ${selected?"is-selected":""}`}><Icon className="h-4 w-4"/><span className="text-xs font-bold">{item.label}</span></button>})}
+          </div></fieldset>
+        </div>
+        <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="max-w-2xl text-xs leading-[1.8] text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
+          <div className="studio-generate-wrap"><RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} /></div>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
       </section>
@@ -168,7 +154,7 @@ function Page() {
           {task.data?.map((item, index) => {
             const id = `${index}-${item.title}`;
             return (
-              <article key={id} className="panel space-y-4">
+              <article key={id} className="studio-result-card panel space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <span className="text-xs font-bold text-primary">CONTENT {String(index + 1).padStart(2, "0")} · {item.format}</span>
@@ -177,7 +163,7 @@ function Page() {
                   <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{platform === "both" ? "TikTok + Reels" : platform === "tiktok" ? "TikTok" : "Facebook Reels"}</span>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Title options" : "ခေါင်းစဉ် အကြံပြုချက် ၅ ခု"}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">{item.titleOptions.map((title, i) => <li key={i}>{title}</li>)}</ol></div><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Thumbnail text" : "Thumbnail စာသား ၃ ခု"}</p><ul className="mt-2 space-y-1 text-sm">{item.thumbnailTexts.map((text, i) => <li key={i}>“{text}”</li>)}</ul></div></div>\n                <div className="rounded-lg border border-primary/20 bg-primary/[.06] p-3">
+                <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Title options" : "ခေါင်းစဉ် အကြံပြုချက် ၅ ခု"}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">{item.titleOptions.map((title, i) => <li key={i}>{title}</li>)}</ol></div><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Thumbnail text" : "Thumbnail စာသား ၃ ခု"}</p><ul className="mt-2 space-y-1 text-sm">{item.thumbnailTexts.map((text, i) => <li key={i}>“{text}”</li>)}</ul></div></div>\n                <div className="studio-content-section studio-hook-card rounded-xl border border-primary/20 bg-primary/[.06] p-4">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{en ? "Opening hook" : "စိတ်ဝင်စားစေမည့် အဖွင့်"}</p>
                   <p className="mt-1 text-sm font-semibold leading-6">{item.hook}</p>
                 </div>
@@ -196,7 +182,7 @@ function Page() {
                   <button type="button" className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
                 </details>
 
-                <div className="space-y-2 rounded-lg bg-secondary/60 p-3">
+                <div className="studio-content-section space-y-3 rounded-xl border border-violet-400/20 bg-gradient-to-br from-violet-500/[.08] to-secondary/60 p-4">
                   <p className="text-xs font-bold text-primary">{en ? "Caption" : "Caption"}</p>
                   <p className="whitespace-pre-wrap text-sm leading-6">{item.caption}</p>
                   <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.caption, "Caption")}><Copy className="h-3.5 w-3.5" />{en ? "Copy caption" : "Caption ကူးရန်"}</button>
