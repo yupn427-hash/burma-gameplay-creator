@@ -27,6 +27,20 @@ const publishingPlatforms = [
   { value: "Facebook Reels", detail: "Social video", icon: Users },
   { value: "အခြား", detail: "Other platform", icon: Globe2 },
 ];
+const videoStyles = [
+  { value: "Gameplay Highlight", detail: "အကောင်းဆုံးအခိုက်အတန့်များ", icon: Sparkles },
+  { value: "Funny Moments", detail: "ရယ်စရာအခန်းများ", icon: Play },
+  { value: "Tutorial / Tips", detail: "သင်ခန်းစာနှင့် နည်းလမ်းများ", icon: Wand2 },
+  { value: "Match Recap", detail: "ပွဲအကျဉ်းချုပ်", icon: Clock3 },
+  { value: "Live Stream Clip", detail: "Live မှ ဖြတ်ထုတ်ထားသော Clip", icon: MonitorPlay },
+  { value: "Montage", detail: "အခန်းများကို ဆက်စပ်တင်ဆက်မှု", icon: Clapperboard },
+];
+const videoRatios = [
+  { value: "16:9 Landscape", ratio: "16 / 9", detail: "YouTube ပုံမှန်ဗီဒီယို" },
+  { value: "9:16 Portrait", ratio: "9 / 16", detail: "TikTok / Shorts / Reels" },
+  { value: "1:1 Square", ratio: "1 / 1", detail: "Square Feed Post" },
+  { value: "မသိ / မသတ်မှတ်ရသေး", ratio: "auto", detail: "မူရင်းအချိုးကို စစ်ဆေးရန်" },
+];
 const quick = [
   "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။",
   "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။",
@@ -156,8 +170,35 @@ function Page() {
               })}
             </div>
           </div>
-          <div><label htmlFor="editing-style" className="mb-1 block text-sm font-medium">{language === "en" ? "Video Style" : "Video ပုံစံ"}</label><select id="editing-style" className="field" value={style} onChange={(e) => setStyle(e.target.value)}><option>Gameplay Highlight</option><option>Funny Moments</option><option>Tutorial / Tips</option><option>Match Recap</option><option>Live Stream Clip</option><option>Montage</option></select></div>
-          <div><label htmlFor="editing-footage" className="mb-1 block text-sm font-medium">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><select id="editing-footage" className="field" value={footage} onChange={(e) => setFootage(e.target.value)}><option>16:9 Landscape</option><option>9:16 Portrait</option><option>1:1 Square</option><option>မသိ / မသတ်မှတ်ရသေး</option></select></div>
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Video Style" : "Video ပုံစံ"}</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {videoStyles.map((item) => {
+                const Icon = item.icon;
+                const selected = style === item.value;
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setStyle(item.value)} className={`group flex min-h-[76px] min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{item.detail}</span></span>
+                </button>;
+              })}
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {videoRatios.map((item) => {
+                const selected = footage === item.value;
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setFootage(item.value)} className={`flex min-h-[112px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className="flex h-12 w-16 items-center justify-center">
+                    {item.ratio === "auto" ? <span className={`grid h-9 w-9 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}><Film className="h-4 w-4" /></span> : <span className={`block max-h-11 rounded-[3px] border-2 ${selected ? "border-primary bg-primary/15" : "border-muted-foreground/70 bg-secondary"}`} style={{ aspectRatio: item.ratio, width: item.ratio === "9 / 16" ? "24px" : item.ratio === "1 / 1" ? "40px" : "64px", height: item.ratio === "9 / 16" ? "42px" : item.ratio === "1 / 1" ? "40px" : "36px" }} />}
+                  </span>
+                  <span className="block text-xs font-bold">{item.value}</span>
+                  <span className="block text-[10px] leading-4 text-muted-foreground">{item.detail}</span>
+                </button>;
+              })}
+            </div>
+            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{language === "en" ? "Choose the actual source video ratio. For another publishing format, ask for a separate non-destructive layout rather than stretching or cropping the original." : "သင့်မူရင်းဗီဒီယိုရဲ့ အချိုးကို ရွေးပါ။ တခြား Platform အတွက် ပြောင်းတင်လိုပါက မူရင်းကို မဖြတ်တောက်၊ မဆွဲဆန့်ဘဲ သီးခြား Layout ပြုလုပ်ရန် အကြံပြုချက်ရယူနိုင်ပါတယ်။"}</p>
+          </div>
           <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">{language === "en" ? "Target Video Duration" : "လိုချင်သည့် Video ကြာချိန်"}</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
         </div>
         <div className="flex items-start gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-5 text-muted-foreground"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{language === "en" ? "Your original video is not changed. Advice is based on the project settings above." : "မူရင်းဗီဒီယိုကို ပြောင်းလဲမည်မဟုတ်ပါ။ အကြံပြုချက်များသည် အပေါ်က Project Setting များအပေါ် အခြေခံပါမည်။"}</span></div>
