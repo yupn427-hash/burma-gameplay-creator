@@ -1,0 +1,34 @@
+name: AI Provider Benchmark Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/lib/ai-benchmark.ts"
+      - "src/lib/ai-benchmark.test.ts"
+      - "scripts/ai-provider-benchmark.ts"
+      - "scripts/ai-benchmark-cases.ts"
+      - "docs/ai-provider-benchmark.md"
+      - ".github/workflows/ai-benchmark-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Build Cloudflare Worker
+        run: bun run build
+      - name: Type-check
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+      - name: Lint
+        run: "bunx eslint . --rule 'prettier/prettier: off'"
+      - name: Test
+        run: bun run test
