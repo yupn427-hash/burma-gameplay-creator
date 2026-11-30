@@ -88,7 +88,11 @@ function Page() {
   const updateAppearanceDraft = (patch: Partial<Preferences>) => {
     const next = { ...prefs, ...patch };
     setPrefs(next);
+    const existing = (() => { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}"); } catch { return {}; } })();
+    localStorage.setItem(KEY, JSON.stringify({ ...existing, ...next }));
     applyAppearance(next);
+    void applySavedGlobalBackground();
+    window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
   };
 
   const saveProfile = async () => {
@@ -163,7 +167,7 @@ function Page() {
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
         {signedIn ? <>
-          <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 p-3"><div className="min-w-0"><p className="text-xs text-muted-foreground">{en ? "Signed in as" : "အကောင့်"}</p><p className="truncate text-sm font-medium">{profile.email}</p></div><button type="button" className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={signOut}><LogOut className="h-4 w-4"/>{en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder={en ? "Your name" : "သင့်အမည်"} /></label>
           </div>
@@ -221,20 +225,10 @@ function Page() {
         </div>
         <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-secondary/30 p-4"><span><span className="block text-sm font-semibold">{en?"Interface animations":"Interface Animation"}</span><span className="mt-1 block text-xs text-muted-foreground">{en?"Turn off motion for a calmer experience":"လှုပ်ရှားမှုများကို ပိတ်ပြီး ပိုငြိမ်သက်စွာ အသုံးပြုနိုင်ပါတယ်။"}</span></span><input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--primary)]" checked={prefs.motion} onChange={e=>updateAppearanceDraft({motion:e.target.checked})}/></label>
         <GlobalBackgroundSettings language={prefs.language}/>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save":"သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
+        
       </section>
 
-      {signedIn && <section className="panel flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account" : "အကောင့်"}</h2></div>
-          <p className="mt-1 truncate text-sm text-muted-foreground">{profile.email}</p>
-        </div>
-        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-secondary/50 px-5 py-2.5 text-sm font-semibold transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={signOut}>
-          <LogOut className="h-4 w-4"/>{en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}
-        </button>
-      </section>}
-
-      <section className="panel space-y-3">
+            <section className="panel space-y-3">
         <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "TikTok Integration" : "TikTok ချိတ်ဆက်မှု"}</h2></div>
         <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
           <h3 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h3>
