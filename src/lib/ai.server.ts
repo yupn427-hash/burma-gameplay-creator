@@ -307,7 +307,7 @@ function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
     record[key] = (record[key] as unknown[]).map((entry) => {
       if (!entry || typeof entry !== "object") return entry;
       const item = entry as Record<string, unknown>;
-      if (typeof item.imageUrl === "string") item.imageUrl = safeImage(item.imageUrl);
+      if (typeof item.imageUrl === "string") item.imageUrl = "";
       return item;
     });
   }
@@ -340,9 +340,7 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
     for (const entry of record[key] as unknown[]) {
       if (entry && typeof entry === "object") {
         const item = entry as Record<string, unknown>;
-        if (typeof item.imageUrl === "string" && item.imageUrl && !isStoredHeroImageUrl(item.imageUrl)) {
-          candidates.push({ target: item, field: "imageUrl" });
-        }
+        item.imageUrl = "";
       }
     }
   }
