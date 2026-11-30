@@ -21,7 +21,7 @@ export const Route = createFileRoute("/tiktok-analyzer")({
 function Page() {
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
 
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [videos, setVideos] = useState<TikTokVideoMetric[]>([]);
@@ -79,7 +79,7 @@ function Page() {
     setVideoError(null);
     try {
       const { data } = await supabase.auth.getSession();
-      if (!data.session?.access_token) throw new Error("App အကောင့်ကို ပြန်ဝင်ပါ။");
+      if (!data.session?.access_token) throw new Error(language === "en" ? "Please sign in to the app again." : "App အကောင့်ကို ပြန်ဝင်ပါ။");
       if (controller.signal.aborted) return;
       const response = await fetch("/api/tiktok/videos", {
         method: "POST",
@@ -87,13 +87,13 @@ function Page() {
         signal: controller.signal,
       });
       const payload = await response.json() as { videos?: TikTokVideoMetric[]; historySaved?: boolean; error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "TikTok Video စာရင်းရယူ၍ မရပါ။");
+      if (!response.ok) throw new Error(payload.error ?? (language === "en" ? "Could not retrieve the TikTok video list." : "TikTok Video စာရင်းရယူ၍ မရပါ။"));
       if (controller.signal.aborted) return;
       setVideos(payload.videos ?? []);
       setVideoHistorySaved(Boolean(payload.historySaved));
     } catch (error) {
       if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
-      const message = error instanceof Error ? error.message : "TikTok Video စာရင်းရယူ၍ မရပါ။";
+      const message = error instanceof Error ? error.message : (language === "en" ? "Could not retrieve the TikTok video list." : "TikTok Video စာရင်းရယူ၍ မရပါ။");
       setVideoError(message);
       toast.error(message);
     } finally {
@@ -143,7 +143,7 @@ function Page() {
     try {
       await saveAction.run("tiktok-creator-growth", goal, adviceTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
       toast.success(language === "en" ? "Growth recommendations saved." : "တိုးတက်ရေး အကြံပြုချက်များ သိမ်းပြီးပါပြီ");
-    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ")); }
     finally { setSavingGrowth(false); }
   };
   const saveGrowthPlan = async () => {
@@ -152,7 +152,7 @@ function Page() {
     try {
       await saveAction.run("tiktok-creator-plan", `${game} · ${goal}`, planTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
       toast.success(language === "en" ? "7-day plan saved." : "၇ ရက်စာအစီအစဉ် သိမ်းပြီးပါပြီ");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    } catch (e) { toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ")); }
     finally { setSavingPlan(false); }
   };
 
@@ -206,7 +206,7 @@ function Page() {
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
-            <button type="button" className="btn btn-secondary" onClick={()=>void saveAction.run("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success(language === "en" ? "Manual audit saved." : "Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>{if (!(e instanceof Error && e.name === "AbortError")) toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ"));})}>သိမ်းရန်</button>
+            <button type="button" className="btn btn-secondary" onClick={()=>void saveAction.run("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success(language === "en" ? "Manual audit saved." : "Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>{if (!(e instanceof Error && e.name === "AbortError")) toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ"));})}>{language === "en" ? "Save" : "သိမ်းရန်"}</button>
           </div>}
         </Result>
       </section>
