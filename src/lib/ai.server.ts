@@ -859,7 +859,7 @@ async function requestJson(
       } else if (candidate.provider === "openai") {
         response = await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
-          signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+          signal: providerSignal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({
             model: candidate.model,
@@ -897,7 +897,7 @@ async function requestJson(
       } else if (candidate.provider === "openrouter") {
         response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
-          signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+          signal: providerSignal,
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
@@ -929,7 +929,7 @@ async function requestJson(
       } else {
         response = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
-          signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+          signal: providerSignal,
           headers: {
             "Content-Type": "application/json",
             "x-api-key": apiKey,
@@ -1469,7 +1469,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       );
       finalResponse = repairResponse;
       promptResponseReceived = true;
-      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
+      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
