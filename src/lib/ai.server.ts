@@ -1300,6 +1300,46 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
   }
 }
 
+export type DiscoveredHeroSpotlight = { game: string; genre: string; hero: string; description: string; imageUrl: string; updatedAt: number };
+
+const HERO_SPOTLIGHT_MEMORY_KEY = "home-spotlight:discovered-heroes:v1";
+
+export async function rememberHeroForSpotlight(entry: { game: string; hero: string; role?: string; overview?: string; heroImageUrl?: string }): Promise<void> {
+  const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
+  if (!kv || !entry.game.trim() || !entry.hero.trim()) return;
+  try {
+    const saved = await kv.get(HERO_SPOTLIGHT_MEMORY_KEY);
+    const items = saved ? JSON.parse(saved) as DiscoveredHeroSpotlight[] : [];
+    const key = (value: { game: string; hero: string }) => `${value.game.trim().toLocaleLowerCase()}|${value.hero.trim().toLocaleLowerCase()}`;
+    const next: DiscoveredHeroSpotlight[] = items.filter((item) => key(item) !== key(entry));
+    next.unshift({
+      game: entry.game.trim(),
+      genre: entry.role?.trim() || "Game Hero",
+      hero: entry.hero.trim(),
+      description: (entry.overview?.trim() || `${entry.hero.trim()} — ${entry.game.trim()}`).slice(0, 500),
+      imageUrl: entry.heroImageUrl?.startsWith("/api/hero-image/") ? entry.heroImageUrl : "",
+      updatedAt: Date.now(),
+    });
+    await kv.put(HERO_SPOTLIGHT_MEMORY_KEY, JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
+  } catch (error) {
+    console.warn("Could not update discovered hero spotlight memory", { errorName: error instanceof Error ? error.name : "UnknownError" });
+  }
+}
+
+export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight[]> {
+  const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
+  if (!kv) return [];
+  try {
+    const saved = await kv.get(HERO_SPOTLIGHT_MEMORY_KEY);
+    if (!saved) return [];
+    const items = JSON.parse(saved) as DiscoveredHeroSpotlight[];
+    return Array.isArray(items) ? items.filter((item) => item && typeof item.game === "string" && typeof item.hero === "string").slice(0, 100) : [];
+  } catch (error) {
+    console.warn("Could not read discovered hero spotlight memory", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return [];
+  }
+}
+
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;

@@ -14,7 +14,7 @@ export type HeroEncyclopediaEntry = {
   sources: { title: string; url: string }[];
 };
 
-export type HomeGameSpotlightItem = { game: string; genre: string; hero: string; description: string };
+export type HomeGameSpotlightItem = { game: string; genre: string; hero: string; description: string; imageUrl?: string };
 export async function getHomeGameSpotlight(language: "my" | "en" = "my"): Promise<HomeGameSpotlightItem[]> {
   const result = await aiHomeGameSpotlight({ data: { language } });
   return result.items;

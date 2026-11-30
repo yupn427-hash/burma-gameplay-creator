@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { askJson, schemas } from "./ai.server";
+import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } from "./ai.server";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).max(10).optional();
@@ -8,24 +8,7 @@ const historySchema = z.array(z.object({ question: s(1000), answer: s(6000) })).
 
 export const aiHomeGameSpotlight = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ language: z.enum(["my", "en"]).default("my") }).parse(d))
-  .handler(async ({ data }) => askJson<{ items: { game: string; genre: string; hero: string; description: string }[] }>(
-    `Select exactly 16 playable MOBA heroes for the gaming creator homepage, with exactly 4 heroes from EACH of these four games:
-- Mobile Legends: Bang Bang: Nana, Floryn, Layla, Miya
-- Dota 2: Crystal Maiden, Puck, Lina, Juggernaut
-- Honor of Kings: Angela, Daji, Luban No.7, Marco Polo
-- League of Legends: Seraphine, Sona, Ahri, Lux
-Do not include any other game or genre. Do not substitute heroes or move a hero between games.
-Response language: ${data.language === "my" ? "Burmese only" : "English only"}.
-Each item must include:
-- game: exact official game title as listed above.
-- genre: MOBA.
-- hero: exact hero name as listed above.
-- description: one concise, accurate sentence introducing that hero in that game's own universe. Do not invent abilities, stats, patch details or current meta.
-Return exactly 16 items and no extra keys. Every explanatory sentence must use the selected language; keep official names unchanged.`,
-    "home-game-spotlight",
-    schemas.homeGameSpotlight,
-    { language: data.language, cacheKey: `home-spotlight:v3:${data.language}`, cacheTtlSeconds: 86400 }
-  ));
+  .handler(async () => ({ items: (await readHeroSpotlightMemory()).map(({ game, genre, hero, description, imageUrl }) => ({ game, genre, hero, description, imageUrl })) }));
 
 export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({
@@ -33,7 +16,8 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     hero: s(120),
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
-  .handler(async ({ data }) => askJson<{
+  .handler(async ({ data }) => {
+    const result = await askJson<{
     game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
     skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
@@ -86,13 +70,16 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `v9:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v10:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
       forceWebSearch: true,
       includeImages: true,
     }
-  ));
+    );
+    await rememberHeroForSpotlight({ game: result.game || data.game, hero: result.hero || data.hero, role: result.role, overview: result.overview, heroImageUrl: result.heroImageUrl });
+    return result;
+  });
 
 export const aiIdeas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ game: s(100), language: z.enum(["my", "en"]).default("my") }).parse(d))
