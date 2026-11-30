@@ -67,6 +67,8 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
   const en = useUiLanguage() === "en";
   const titles: Record<string, string> = {
     "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
+    "Smart Content Studio": "Smart Content Studio", "Creator Control Center": "Creator Control Center",
+    "AI Usage & Limits": "AI Usage & Limits", "MOBA Video Discovery": "MOBA Video Discovery", "Posting Planner": "Posting Planner",
     "မြန်မာ Caption နှင့် Hashtag": "Captions & Hashtags", "Gaming Content အိုင်ဒီယာ": "Gaming Content Ideas",
     "သိမ်းထားသော မှတ်တမ်းများ": "Saved Results", "About — အကြောင်းအရာ": "About",
     "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
@@ -80,6 +82,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။": "Manage account checks, performance reviews, and gaming content growth in one place.",
     "ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။": "Find a hero or character by game and explore its details.",
     "Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။": "Manage your creator profile, website language, AI preferences, appearance, and account data in one place.",
+    "သင့် AI အသုံးပြုမှု၊ သတ်မှတ်ထားသော Limit နှင့် Admin အတွက် App တစ်ခုလုံး၏ Gemini အသုံးပြုမှုကို ကြည့်ရှုပါ။": "Review your AI usage limits and, for admins, app-wide Gemini usage.",
   };
   return (
     <header className="page-heading">
