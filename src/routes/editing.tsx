@@ -149,6 +149,7 @@ function Page() {
   const [showHistory, setShowHistory] = useState(false);
   const saveAction = useCancelableAction(saveGeneratedResult);
   const requestId = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
 
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
@@ -172,9 +173,11 @@ function Page() {
       const pending = JSON.parse(raw) as { brief: string; question: string; history: Exchange[]; language: ResultLanguage };
       if (!pending.brief || !pending.question || !Array.isArray(pending.history)) return;
       const id = ++requestId.current;
+      const controller = new AbortController();
+      requestController.current = controller;
       setStatus("loading");
       setError(null);
-      void askEditing(pending.brief, pending.history, pending.language).then((result) => {
+      void askEditing(pending.brief, pending.history, pending.language, controller.signal).then((result) => {
         if (id !== requestId.current) return;
         const next = [...pending.history, { question: pending.question, answer: result }].slice(-10);
         setHistory(next); setAnswer(result); setAnswerQuestion(pending.brief); setStatus("success");
@@ -184,6 +187,7 @@ function Page() {
         setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
         setStatus("error");
       }).finally(() => {
+        if (requestController.current === controller) requestController.current = null;
         try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
       });
     } catch {
@@ -205,12 +209,15 @@ function Page() {
       "Please tailor the answer to this project context. If a setting depends on app version or device, say so. For a timeline request, give ordered segments with approximate durations that add up to the target length. For a hook/caption request, give usable examples. Never claim you inspected or edited the actual video file."
     ].join("\n");
     const id = ++requestId.current;
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
     setStatus("loading"); setError(null); setAnswer(null);
     try {
       window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, question: userQuestion, history, language }));
     } catch { /* Refresh recovery is best-effort when storage is unavailable. */ }
     try {
-      const result = await askEditing(brief, history, language);
+      const result = await askEditing(brief, history, language, controller.signal);
       if (id !== requestId.current) return;
       const next = [...history, { question: userQuestion, answer: result }].slice(-10);
       setHistory(next); setAnswer(result); setAnswerQuestion(brief); setQ(""); setStatus("success");
@@ -220,6 +227,7 @@ function Page() {
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
     } finally {
+      if (requestController.current === controller) requestController.current = null;
       if (id === requestId.current) {
         try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
       }
@@ -228,10 +236,14 @@ function Page() {
 
   const cancelRequest = () => {
     requestId.current += 1;
+    requestController.current?.abort();
+    requestController.current = null;
     setStatus("idle");
     setError(null);
     try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
   };
+
+  useEffect(() => () => { requestController.current?.abort(); }, []);
 
   const copyAnswer = async () => {
     if (!answer) return;
