@@ -3,6 +3,7 @@ type ManualAuditEnv = {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
+  TAVILY_API_KEY?: string;
 };
 
 /** Report only whether required bindings exist; never return secret values. */
@@ -16,6 +17,7 @@ export function getAiMaintenanceDiagnostics(rawEnv: unknown) {
       supabaseUrlConfigured: Boolean(env.SUPABASE_URL),
       supabaseServiceRoleKeyConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
       geminiApiKeyConfigured: Boolean(env.GEMINI_API_KEY),
+      tavilyApiKeyConfigured: Boolean(env.TAVILY_API_KEY),
     },
   };
 }
