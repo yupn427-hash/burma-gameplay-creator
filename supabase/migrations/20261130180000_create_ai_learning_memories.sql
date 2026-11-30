@@ -25,3 +25,26 @@ create index if not exists ai_learning_memories_task_active_idx
 alter table public.ai_learning_memories enable row level security;
 revoke all on table public.ai_learning_memories from anon, authenticated;
 grant all on table public.ai_learning_memories to service_role;
+
+create or replace function public.record_ai_learning_memory(
+  p_task text,
+  p_lesson text,
+  p_confidence numeric
+)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  insert into public.ai_learning_memories (task, lesson, source, confidence)
+  values (left(p_task, 80), left(p_lesson, 1200), 'automated_peer_review', greatest(0, least(1, p_confidence)))
+  on conflict (task, lesson_hash) do update
+    set evidence_count = public.ai_learning_memories.evidence_count + 1,
+        confidence = greatest(public.ai_learning_memories.confidence, excluded.confidence),
+        last_evidence_at = now(),
+        updated_at = now(),
+        is_active = true;
+$$;
+
+revoke all on function public.record_ai_learning_memory(text, text, numeric) from public, anon, authenticated;
+grant execute on function public.record_ai_learning_memory(text, text, numeric) to service_role;
