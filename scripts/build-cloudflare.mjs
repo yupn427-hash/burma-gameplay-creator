@@ -48,6 +48,9 @@ config.kv_namespaces = [
 ];
 
 config.previews = config.previews ?? {};
+config.triggers = config.triggers ?? {};
+const cronTriggers = Array.isArray(config.triggers.crons) ? config.triggers.crons : [];
+config.triggers.crons = [...new Set([...cronTriggers, "17 3 * * *"])];
 await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
@@ -75,5 +78,8 @@ if (!verified.r2_buckets?.some(
 if (!verified.previews || typeof verified.previews !== "object") {
   throw new Error("Failed to add the required Wrangler previews configuration.");
 }
+if (!verified.triggers?.crons?.includes("17 3 * * *")) {
+  throw new Error("Failed to configure the daily automatic AI critic and prompt improvement Cron.");
+}
 
-console.log("Verified Wrangler Worker name, TIKTOK_SESSIONS KV binding, and Preview configuration.");
+console.log("Verified Wrangler Worker name, TIKTOK_SESSIONS KV binding, Preview configuration, and daily AI Cron.");
