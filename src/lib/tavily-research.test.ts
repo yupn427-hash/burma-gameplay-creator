@@ -48,12 +48,29 @@ describe("Tavily request caching and credit protection", () => {
     const cached = await searchTavily(env, "same query");
 
     expect(first.results).toHaveLength(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ include_published_date: true });
     expect(duplicate.results).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(cached.cached).toBe(true);
     expect(cached.creditsReserved).toBe(0);
   });
 
+  it("refunds the monthly reservation when Tavily explicitly rejects a request", async () => {
+    const now = new Date();
+    const monthKey = "tavily:credits:" + now.getUTCFullYear() + "-" + String(now.getUTCMonth() + 1).padStart(2, "0");
+    const store = new Map<string, string>();
+    const kv = {
+      get: async (key: string) => store.get(key) ?? null,
+      put: async (key: string, value: string) => { store.set(key, value); },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("Unauthorized", { status: 401 })));
+
+    const result = await searchTavily({ TAVILY_API_KEY: "test-key", TIKTOK_SESSIONS: kv }, "rejected request");
+
+    expect(result.status).toBe("unavailable");
+    expect(result.errorCode).toBe("401");
+    expect(Number(store.get(monthKey) ?? "0")).toBe(0);
+  });
   it("blocks new requests after the monthly 900-credit budget is reached", async () => {
     const now = new Date();
     const monthKey = "tavily:credits:" + now.getUTCFullYear() + "-" + String(now.getUTCMonth() + 1).padStart(2, "0");
