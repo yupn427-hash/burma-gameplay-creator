@@ -160,19 +160,19 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "POPULAR GAMES & HEROES" : "လူကြိုက်များသော GAME နှင့် HERO များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Heroes discovered and saved by your app, rotating automatically." : "App မှာ ရှာဖွေတွေ့ရှိပြီး မှတ်သားထားတဲ့ Hero တွေကို အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
-          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 4} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Show another mix" : "နောက်ထပ် အတွဲပြောင်းကြည့်မယ်"}
           </button>
         </div>
         {spotlightLoading ? (
-          <div className="esports-panel flex min-h-36 items-center justify-center gap-3 p-6 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse text-primary" />{en ? "AI is selecting games and heroes..." : "AI က Game နဲ့ Hero တွေကို ရွေးချယ်နေပါတယ်..."}</div>
-        ) : (
+          <div className="esports-panel flex min-h-36 items-center justify-center gap-3 p-6 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse text-primary" />{en ? "Loading discovered heroes..." : "မှတ်သားထားတဲ့ Hero တွေကို ဖတ်နေပါတယ်..."}</div>
+        ) : spotlightShown.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
                 <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  {getHeroArtwork(item) ? (
-                    <img src={getHeroArtwork(item)!} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  {item.imageUrl ? (
+                    <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]">
                       <span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span>
