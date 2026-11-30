@@ -43,6 +43,8 @@ type AiRuntimeEnv = {
   AI_PEER_REVIEW_ENABLED?: string;
   AI_DAILY_REQUEST_LIMIT?: string;
   AI_MONTHLY_REQUEST_LIMIT?: string;
+  AI_ANON_MINUTE_LIMIT?: string;
+  AI_ANON_DAILY_LIMIT?: string;
   AI_USAGE_ADMIN_EMAILS?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
 };
@@ -103,6 +105,8 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_PEER_REVIEW_ENABLED: runtimeEnv?.AI_PEER_REVIEW_ENABLED ?? localEnv.AI_PEER_REVIEW_ENABLED,
     AI_DAILY_REQUEST_LIMIT: runtimeEnv?.AI_DAILY_REQUEST_LIMIT ?? localEnv.AI_DAILY_REQUEST_LIMIT,
     AI_MONTHLY_REQUEST_LIMIT: runtimeEnv?.AI_MONTHLY_REQUEST_LIMIT ?? localEnv.AI_MONTHLY_REQUEST_LIMIT,
+    AI_ANON_MINUTE_LIMIT: runtimeEnv?.AI_ANON_MINUTE_LIMIT ?? localEnv.AI_ANON_MINUTE_LIMIT,
+    AI_ANON_DAILY_LIMIT: runtimeEnv?.AI_ANON_DAILY_LIMIT ?? localEnv.AI_ANON_DAILY_LIMIT,
     AI_USAGE_ADMIN_EMAILS: runtimeEnv?.AI_USAGE_ADMIN_EMAILS ?? localEnv.AI_USAGE_ADMIN_EMAILS,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
     AI: runtimeEnv?.AI,
@@ -383,14 +387,8 @@ async function enforceAiRequestLimits(): Promise<void> {
   if (!authorization?.startsWith("Bearer ")) {
     // Public pages can call AI too; never leave anonymous traffic unmetered.
     await enforceAnonymousAiRateLimit(request, env.TIKTOK_SESSIONS, {
-      minuteLimit: configuredRequestLimit(
-        typeof process !== "undefined" ? process.env.AI_ANON_MINUTE_LIMIT : undefined,
-        10,
-      ),
-      dailyLimit: configuredRequestLimit(
-        typeof process !== "undefined" ? process.env.AI_ANON_DAILY_LIMIT : undefined,
-        40,
-      ),
+      minuteLimit: configuredRequestLimit(env.AI_ANON_MINUTE_LIMIT, 10),
+      dailyLimit: configuredRequestLimit(env.AI_ANON_DAILY_LIMIT, 40),
     });
     return;
   }
