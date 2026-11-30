@@ -99,7 +99,7 @@ function Page() {
     const controller = beginTask("profile");
     setProfileBusy(true);
     const { data } = await supabase.auth.getUser();
-    if (!data.user) { finishTask(controller); setProfileBusy(false); toast.error("Profile သိမ်းရန် အကောင့်ဝင်ပါ"); return; }
+    if (!data.user) { finishTask(controller); setProfileBusy(false); toast.error(en ? "Sign in to save your profile." : "Profile သိမ်းရန် အကောင့်ဝင်ပါ"); return; }
     const { error } = await supabase.from("profiles").upsert({
       id: data.user.id,
       display_name: profile.displayName.trim() || null,
@@ -112,16 +112,16 @@ function Page() {
   };
 
   const uploadVideo = async () => {
-    if (!video) { toast.error("TikTok သို့ပို့မည့် Video ဖိုင် ရွေးပါ"); return; }
+    if (!video) { toast.error(en ? "Choose a video file to send to TikTok." : "TikTok သို့ပို့မည့် Video ဖိုင် ရွေးပါ"); return; }
     const controller = beginTask("upload");
     setUploading(true);
     try {
       const body = new FormData(); body.set("video", video);
       const response = await fetch("/api/tiktok/upload", { method: "POST", body, signal: controller.signal });
       const result = await response.json() as { success?: boolean; message?: string; error?: string };
-      if (!response.ok || !result.success) throw new Error(result.error ?? "Upload မအောင်မြင်ပါ");
-      toast.success(result.message ?? "TikTok Inbox သို့ ပို့ပြီးပါပြီ"); setVideo(null);
-    } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ"); }
+      if (!response.ok || !result.success) throw new Error(result.error ?? (en ? "Upload failed." : "Upload မအောင်မြင်ပါ"));
+      toast.success(result.message ?? (en ? "Sent to TikTok Inbox." : "TikTok Inbox သို့ ပို့ပြီးပါပြီ")); setVideo(null);
+    } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : (en ? "Upload failed." : "Upload မအောင်မြင်ပါ")); }
     finally { finishTask(controller); setUploading(false); }
   };
 
@@ -130,10 +130,10 @@ function Page() {
     try {
       const response = await fetch("/api/tiktok/status", { method: "DELETE", signal: controller.signal });
       if (controller.signal.aborted) return;
-      if (response.ok) { setAccount({ connected: false }); toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
-      else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+      if (response.ok) { setAccount({ connected: false }); toast.success(en ? "TikTok account disconnected." : "TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
+      else toast.error(en ? "Could not disconnect." : "ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
     } catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+      if (!(error instanceof Error && error.name === "AbortError")) toast.error(en ? "Could not disconnect." : "ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
     } finally { finishTask(controller); }
   };
 
@@ -154,15 +154,15 @@ function Page() {
       console.warn("Could not unsubscribe this device from Web Push:", pushError);
     }
     const { error } = await supabase.auth.signOut();
-    if (error) toast.error("အကောင့်မှ ထွက်၍ မရပါ");
-    else { setSignedIn(false); toast.success("အကောင့်မှ ထွက်ပြီးပါပြီ"); window.location.assign("/auth"); }
+    if (error) toast.error(en ? "Could not sign out." : "အကောင့်မှ ထွက်၍ မရပါ");
+    else { setSignedIn(false); toast.success(en ? "Signed out." : "အကောင့်မှ ထွက်ပြီးပါပြီ"); window.location.assign("/auth"); }
   };
 
   const en = prefs.language === "en";
   return (
     <div className="space-y-5">
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
-      {activeTask && <button type="button" className="btn btn-ghost" onClick={cancelTask}>လုပ်ဆောင်မှု ရပ်တန့်ရန်</button>}
+      {activeTask && <button type="button" className="btn btn-ghost" onClick={cancelTask}>{en ? "Cancel current task" : "လုပ်ဆောင်မှု ရပ်တန့်ရန်"}</button>}
 
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
@@ -234,7 +234,7 @@ function Page() {
           <h3 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h3>
           {account?.connected ? <div className="mt-3 space-y-3">
             <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || (en ? "TikTok account connected" : "TikTok အကောင့် ချိတ်ဆက်ပြီး")}</p><p className="text-xs text-muted-foreground">Login Kit · {account.mode==="sandbox"?"Sandbox":"Production"}</p></div></div>
-            <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
+            <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||(en ? "Unknown" : "မသိရှိပါ")}</p>
             <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
             <button type="button" className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
