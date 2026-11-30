@@ -98,7 +98,7 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
     }
   }, [persistKey, run]);
 
-  useEffect(() => () => { controller.current?.abort(); }, []);
+  useEffect(() => () => { requestId.current += 1; controller.current?.abort(); }, []);
 
   return { status, data, error, run, reset, cancel };
 }
