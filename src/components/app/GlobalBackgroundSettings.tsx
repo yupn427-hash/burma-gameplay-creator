@@ -128,7 +128,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
     <div className="space-y-4 border-t border-border pt-4">
       <div>
         <h3 className="font-semibold">{en ? "Website background" : "Website နောက်ခံပုံ"}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{en ? "Applies across every page. Changes take effect after Save Changes." : "Website စာမျက်နှာအားလုံးတွင် သက်ရောက်ပါမည်။ Save Changes နှိပ်ပြီးမှ ပြောင်းလဲပါမည်။"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{en ? "Applies across every page. Changes take effect after Save." : "Website စာမျက်နှာအားလုံးတွင် သက်ရောက်ပါမည်။ သိမ်းရန် နှိပ်ပြီးမှ ပြောင်းလဲပါမည်။"}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {presets.map((item) => (
