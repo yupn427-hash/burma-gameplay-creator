@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2, MonitorPlay, Smartphone, Users, Globe2, Clapperboard, Play, BookOpen, ListChecks, Timer, Captions, AudioLines, Download, ShieldCheck, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
@@ -145,6 +145,8 @@ function Page() {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const requestId = useRef(0);
+  const pendingKey = "burma-gameplay-editing-pending-v1";
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
   useEffect(() => {
@@ -158,6 +160,31 @@ function Page() {
       }
     } catch {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage may be unavailable */ }
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(pendingKey);
+      if (!raw) return;
+      const pending = JSON.parse(raw) as { brief: string; question: string; history: Exchange[]; language: ResultLanguage };
+      if (!pending.brief || !pending.question || !Array.isArray(pending.history)) return;
+      const id = ++requestId.current;
+      setStatus("loading");
+      setError(null);
+      void askEditing(pending.brief, pending.history, pending.language).then((result) => {
+        if (id !== requestId.current) return;
+        const next = [...pending.history, { question: pending.question, answer: result }].slice(-10);
+        setHistory(next); setAnswer(result); setAnswerQuestion(pending.brief); setStatus("success");
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
+      }).catch((e) => {
+        if (id !== requestId.current) return;
+        setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+        setStatus("error");
+      }).finally(() => {
+        try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+      });
+    } catch {
+      try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
     }
   }, []);
 
@@ -174,16 +201,33 @@ function Page() {
       `Creator request: ${userQuestion}`,
       "Please tailor the answer to this project context. If a setting depends on app version or device, say so. For a timeline request, give ordered segments with approximate durations that add up to the target length. For a hook/caption request, give usable examples. Never claim you inspected or edited the actual video file."
     ].join("\n");
+    const id = ++requestId.current;
     setStatus("loading"); setError(null); setAnswer(null);
     try {
+      window.sessionStorage.setItem(pendingKey, JSON.stringify({ brief, question: userQuestion, history, language }));
+    } catch { /* Refresh recovery is best-effort when storage is unavailable. */ }
+    try {
       const result = await askEditing(brief, history, language);
+      if (id !== requestId.current) return;
       const next = [...history, { question: userQuestion, answer: result }].slice(-10);
       setHistory(next); setAnswer(result); setAnswerQuestion(brief); setQ(""); setStatus("success");
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
+    } finally {
+      if (id === requestId.current) {
+        try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+      }
     }
+  };
+
+  const cancelRequest = () => {
+    requestId.current += 1;
+    setStatus("idle");
+    setError(null);
+    try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
   };
 
   const copyAnswer = async () => {
