@@ -127,7 +127,7 @@ function Page() {
         {answer && <><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button></>}
       </Result>
 
-      {history.length > 0 && <section className="space-y-3"><h2 className="font-semibold">ယခင် မေး/ဖြေမှတ်တမ်း</h2>{history.slice().reverse().map((item, index) => <div key={history.length - index} className="panel space-y-2 text-sm"><p className="font-medium">မေးခွန်း: {item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "")}</p><p className="whitespace-pre-wrap text-muted-foreground leading-7">{localizeBilingual(item.answer, language)}</p></div>)}</section>}
+      {history.length > 0 && <section className="space-y-3"><h2 className="font-semibold">ယခင် မေး/ဖြေမှတ်တမ်း</h2>{history.slice().reverse().map((item, index) => <div key={history.length - index} className="panel space-y-2 text-sm"><p className="font-medium">မေးခွန်း: {item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "")}</p><div className="text-muted-foreground"><ReadableAnswer value={item.answer} language={language} /></div></div>)}</section>}
     </div>
   );
 }

@@ -106,15 +106,13 @@ GAME-SPECIALIST FACTUAL ACCURACY:
 - Do not invent exact damage, cooldowns, durations, patch changes, guaranteed kills, or match outcomes. Describe outcomes as possibilities dependent on match conditions.
 - Do not fabricate source names or URLs. For game-specific facts that need confirmation, clearly label them as in-game checks rather than citations.
 
-FOR EACH OF THE 6 IDEAS, include all of these labeled parts in the selected language:
-1. Idea title and the correct game/hero (if verified).
-2. Hook (a spoken/on-screen opening that fits the first 1-2 seconds; avoid false claims).
-3. Gameplay sequence (step-by-step skill or action order; explain what each action does and why the order works; distinguish confirmed effects from situational advice).
-4. Payoff / ending (a plausible moment viewers should watch for; state clearly that kills or wins depend on match conditions).
-5. Editing and on-screen text (specific zoom, replay, skill-button highlight, timing, subtitles, or sound cue suggestions).
-6. Accuracy note (state which game-specific details are general knowledge versus uncertain; list the exact skill/effect the creator should confirm in-game when needed. Do not invent citations or URLs).
-
-Make all six concepts genuinely different: skill showcase, funny moment, challenge, beginner tutorial, team-fight/clutch decision, and audience-choice format. Give concrete recording instructions and explain the reasoning so a beginner can follow them. Do not use generic filler. Keep every idea detailed but concise enough to use directly.
+For each of the 6 ideas, write a compact, ready-to-record brief in the selected language:
+- Start with a short, distinct title.
+- Add one truthful hook sentence for the first 1-2 seconds.
+- Give 2-3 short recording steps in the correct order.
+- Add one short payoff/ending suggestion and one practical editing tip.
+- Add a brief accuracy note only when a game-specific detail needs checking.
+Keep each idea to about 4-6 short sentences. Do not repeat the same advice in different wording. Make the six concepts genuinely different: skill showcase, funny moment, challenge, beginner tutorial, team-fight/clutch decision, and audience-choice format. Do not invent mechanics, guaranteed kills, wins, patch details, citations or URLs.
 
 Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep proper game, hero, and skill names and source URLs in their standard form. Write complete, natural sentences with correct grammar and punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
@@ -161,22 +159,21 @@ Target duration: ${data.duration} seconds
 Tone: ${data.tone}
 Response language: ${data.language === "my" ? "Burmese only" : "English only"}.
 
-For each of the five packages return:
-- title: concise, distinctive video title.
-- concept: one clear content angle and why it suits the supplied audience.
-- hook: truthful spoken/on-screen opening for the first 1-2 seconds; no misleading clickbait.
-- audienceFit: explain who may find it useful or entertaining.
-- format: suitable short-form format (tutorial, story, challenge, highlight, comparison, community question, etc.).
-- sequence: 3-5 practical recording/story beats in order.
-- payoff: realistic ending or reveal; never promise a win, kill, or viral result.
-- editing: practical pacing, subtitles, cuts, zoom/replay suggestions. Preserve the source gameplay aspect ratio; do not automatically crop 16:9 footage to 9:16.
-- script: complete voice-over / spoken script sized for approximately the requested duration.
-- caption: one polished platform-ready caption matching only the supplied facts.
-- hashtags: exactly 8 relevant, non-duplicate hashtags; avoid unrelated trending tags.
-- cta: one natural call to action or genuine viewer question.
-- tiktokVersion: adapt hook, caption framing and pacing for TikTok; if TikTok was not requested, return an empty string.
-- facebookVersion: adapt hook, context and shareability for Facebook Reels; if Facebook was not requested, return an empty string.
-- accuracyNote: note any game-specific detail that the creator should verify in-game; never invent facts.
+For each package, fill every schema field concisely:
+- title: short and distinctive.
+- concept: one sentence explaining the idea.
+- hook: one truthful opening line for the first 1-2 seconds.
+- audienceFit: one short sentence or phrase.
+- format: one short format label.
+- sequence: exactly 3 short recording steps in order.
+- payoff: one sentence; never promise a win, kill, or viral result.
+- editing: one practical sentence. Preserve the source aspect ratio; do not crop 16:9 footage automatically.
+- script: natural spoken lines sized for the requested duration; avoid repeating the concept or hook verbatim.
+- caption: 1-2 short sentences.
+- hashtags: exactly 8 relevant, non-duplicate hashtags.
+- cta: one short question or action.
+- tiktokVersion / facebookVersion: one concise platform adaptation each; use an empty string when that platform was not requested.
+- accuracyNote: one brief note only when an in-game detail needs checking.
 
 QUALITY AND ACCURACY:
 - Make all five concepts materially different, not paraphrases. Use a mix of entertaining, educational, challenge, and community formats where appropriate.
