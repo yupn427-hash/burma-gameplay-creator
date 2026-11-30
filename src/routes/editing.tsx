@@ -56,6 +56,7 @@ function Page() {
 
   const submit = async () => {
     if (!q.trim() || status === "loading") return;
+    const userQuestion = q.trim();
     const brief = [
       "Editing project context:",
       `Editing app: ${app} (if a menu differs by version, explain that instead of guessing).`,
@@ -63,13 +64,13 @@ function Page() {
       `Content style: ${style}.`,
       `Source footage: ${footage}. Preserve the original aspect ratio; do not crop or stretch automatically.`,
       `Target duration: ${duration}.`,
-      `Creator request: ${q.trim()}`,
+      `Creator request: ${userQuestion}`,
       "Please tailor the answer to this project context. If a setting depends on app version or device, say so. For a timeline request, give ordered segments with approximate durations that add up to the target length. For a hook/caption request, give usable examples. Never claim you inspected or edited the actual video file."
     ].join("\n");
     setStatus("loading"); setError(null); setAnswer(null);
     try {
       const result = await askEditing(brief, history, language);
-      const next = [...history, { question: brief, answer: result }].slice(-10);
+      const next = [...history, { question: userQuestion, answer: result }].slice(-10);
       setHistory(next); setAnswer(result); setAnswerQuestion(brief); setQ(""); setStatus("success");
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
