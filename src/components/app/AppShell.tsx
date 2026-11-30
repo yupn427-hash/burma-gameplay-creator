@@ -26,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
       if (event.key !== "Tab") return;
       const focusable = Array.from(drawerRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
-        .filter((element) => element.getClientRects().length > 0);
+        ;
       if (focusable.length === 0) {
         event.preventDefault();
         drawerRef.current?.focus();
