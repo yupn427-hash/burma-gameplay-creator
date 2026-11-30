@@ -1311,13 +1311,22 @@ export async function rememberHeroForSpotlight(entry: { game: string; hero: stri
     const saved = await kv.get(HERO_SPOTLIGHT_MEMORY_KEY);
     const items = saved ? JSON.parse(saved) as DiscoveredHeroSpotlight[] : [];
     const key = (value: { game: string; hero: string }) => `${value.game.trim().toLocaleLowerCase()}|${value.hero.trim().toLocaleLowerCase()}`;
+    const previous = items.find((item) => key(item) === key(entry));
     const next: DiscoveredHeroSpotlight[] = items.filter((item) => key(item) !== key(entry));
+    const incomingImage = typeof entry.heroImageUrl === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(entry.heroImageUrl)
+      ? entry.heroImageUrl
+      : "";
+    const previousImage = typeof previous?.imageUrl === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(previous.imageUrl)
+      ? previous.imageUrl
+      : "";
     next.unshift({
       game: entry.game.trim(),
-      genre: entry.role?.trim() || "Game Hero",
+      genre: entry.role?.trim() || previous?.genre || "Game Hero",
       hero: entry.hero.trim(),
-      description: (entry.overview?.trim() || `${entry.hero.trim()} — ${entry.game.trim()}`).slice(0, 500),
-      imageUrl: entry.heroImageUrl?.startsWith("/api/hero-image/") ? entry.heroImageUrl : "",
+      description: (entry.overview?.trim() || previous?.description || `${entry.hero.trim()} — ${entry.game.trim()}`).slice(0, 500),
+      // Never erase a previously verified R2 image when a later cached/search
+      // response has no image candidate.
+      imageUrl: incomingImage || previousImage,
       updatedAt: Date.now(),
     });
     await kv.put(HERO_SPOTLIGHT_MEMORY_KEY, JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
