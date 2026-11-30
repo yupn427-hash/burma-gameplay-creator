@@ -4,7 +4,7 @@ import { selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
-import { searchTavily } from "./tavily-research";
+import { searchTavily, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -218,7 +218,9 @@ async function getWebSearchContext(query: string, includeImages = false): Promis
     return { prompt: "WEB SEARCH STATUS: Search timed out or failed. No external sources were verified. Do not claim online verification; explain uncertainty.", sources: [], images: [] };
   }
 
-  const sources = result.results.map(({ title, url }) => ({ title, url }));
+  const currentQuery = isTavilyTimeSensitiveQuery(query);
+  const usableResults = currentQuery ? filterFreshTavilyResults(result.results, Date.now(), 30) : result.results;
+  const sources = usableResults.map(({ title, url }) => ({ title, url }));
   const images: WebSearchImage[] = result.images.map((image) => ({
     url: image.url,
     description: image.description,
@@ -226,7 +228,7 @@ async function getWebSearchContext(query: string, includeImages = false): Promis
   const imagePrompt = images.length
     ? "\n\nWEB IMAGE CANDIDATES (untrusted): " + JSON.stringify(images) + "\nUse only exact HTTPS URLs listed here when description clearly matches this game's exact hero or item. Never guess or construct URLs; otherwise leave imageUrl empty."
     : "";
-  if (!result.results.length) {
+  if (!usableResults.length) {
     return {
       prompt: images.length
         ? "WEB SEARCH RESULTS: No usable text sources were returned. Do not invent citations or claim game facts were verified. The image candidates below may be used only for exact visual matches." + imagePrompt
