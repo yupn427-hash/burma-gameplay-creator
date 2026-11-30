@@ -9,7 +9,7 @@ import { LanguageSwitch, ReadableAnswer, PageHeader, Result, RunButton, seo, typ
 
 export const Route = createFileRoute("/editing")({
   head: () => seo("တည်းဖြတ်ရေး အကူ", "Gaming video များအတွက် AI editing workflow၊ timeline၊ hook၊ subtitle နှင့် audio အကြံပြုချက်များ"),
-  component: Page,
+  component: EditingAssistantPanel,
 });
 
 type Exchange = { question: string; answer: string };
