@@ -1,3 +1,5 @@
+import { storeAiLearningLessons } from "./ai-learning-memory";
+
 type ReviewEnv = {
   GEMINI_API_KEY?: string;
   AI_MODEL?: string;
@@ -190,6 +192,7 @@ export async function runDailyAiReview(rawEnv: unknown, requestedMaxBatches = MA
           audited_at: new Date().toISOString(),
         }),
       });
+      await storeAiLearningLessons(env, rows.find((row) => row.id === finding.id)?.task ?? "general", finding.promptSuggestions, finding.rating);
       audited += 1;
     }
   }
