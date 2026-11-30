@@ -84,7 +84,7 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(presetGame || p.game); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia);
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia");
 
   const run = () => {
     if (!game.trim() || !hero.trim()) return;
@@ -116,13 +116,13 @@ function Page() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
-          <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} />
+          <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} onCancel={task.cancel} />
         </div>
         <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Search across many game genres. Entries are based on available knowledge; patch-dependent details are identified separately. Uncertain images are omitted rather than replaced with unrelated artwork." : "အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။"}</p>
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
-      {task.status === "loading" && <div className="panel flex items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"}</div>}
+      {task.status === "loading" && <div className="panel flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"}<button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4">
