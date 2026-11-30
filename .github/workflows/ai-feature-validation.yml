@@ -1,6 +1,9 @@
 name: Validate AI feature changes
 
 on:
+  push:
+    branches:
+      - feat/full-ai-prompt-redesign
   pull_request:
     branches:
       - main
