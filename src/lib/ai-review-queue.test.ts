@@ -40,13 +40,14 @@ describe("automatic AI critic", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await runDailyAiReview({
+    const result = await runDailyAiReview({
       SUPABASE_URL: "https://example.supabase.co",
       SUPABASE_SERVICE_ROLE_KEY: "server-only-test-key",
       GEMINI_API_KEY: "server-only-test-key",
       GEMINI_MODEL_REASONING: "gemini-reasoning-test",
-    });
+    }, 1);
 
+    expect(result).toMatchObject({ audited: 2, batches: 1, limitReached: true });
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("generativelanguage.googleapis.com"))).toHaveLength(1);
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/ai_review_queue?id=eq."))).toHaveLength(2);
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("?created_at=lt."))).toBe(true);
