@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { runPromptImprovement } from "./lib/ai-prompt-improver";
+import { runDailyAiReview } from "./lib/ai-review-queue";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -63,6 +64,7 @@ export default {
     }
   },
   async scheduled(_controller: unknown, env: unknown) {
+    await runDailyAiReview(env);
     await runPromptImprovement(env);
   },
 };

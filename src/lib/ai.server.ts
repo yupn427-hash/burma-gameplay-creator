@@ -2,6 +2,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { resolveAiModelRoute } from "./ai-router";
 import { validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
+import { enqueueAiDailyReview } from "./ai-review-queue";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -1096,7 +1097,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number; skipConsensusReview?: boolean }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
@@ -1114,8 +1115,10 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       try {
         const cached = await cache.get(cacheKey);
         if (cached) {
-          console.info("AI encyclopedia cache hit");
-          return JSON.parse(cached) as T;
+          console.info("AI response cache hit");
+          const cachedAnswer = JSON.parse(cached) as T;
+          await enqueueAiDailyReview(getAiRuntimeEnv(), name, prompt, cachedAnswer);
+          return cachedAnswer;
         }
       } catch (error) {
         console.warn("AI encyclopedia cache read failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
@@ -1161,10 +1164,12 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       }
       return false;
     };
-    // Encyclopedia responses are large and can take ~20 seconds. Skip the extra reviewer round-trip\n    // for this task to avoid exceeding the browser/Worker request window. Other tasks retain consensus.\n    let finalResponse = options?.skipConsensusReview\n      ? await request(enrichedPrompt)\n      : await requestWithConsensus(enrichedPrompt, name, schema, activePrompt?.instructions);
+    // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
+    const finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
     let parsed = attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []);
     if (!hasWrongLanguageFormat(parsed)) {
+      await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
         try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
         catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
@@ -1201,6 +1206,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         ? "AI အဖြေတွင် ဘာသာစကား ရောနှောနေသေးသည်။ ထပ်မံကြိုးစားပါ။"
         : "The AI response still contains the wrong language. Please retry.");
     }
+    await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
     if (cache && cacheKey) {
       try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
       catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }

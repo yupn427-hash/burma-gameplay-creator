@@ -87,7 +87,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       cacheKey: `v4:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
-      cacheTtlSeconds: 21600,\n      skipConsensusReview: true,
+      cacheTtlSeconds: 21600,
       webSearchQuery: `${data.game} ${data.hero} official character abilities skills lore latest patch guide`,
     }
   ));
