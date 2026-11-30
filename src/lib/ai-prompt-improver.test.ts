@@ -51,11 +51,12 @@ describe("automatic critic evidence", () => {
     ])).toEqual([]);
   });
 
-  it("does not mark a rating as passed when the critic flags a material issue", () => {
+  it("does not mark a rating as passed when the critic flags a material issue, even if passed is contradictory", () => {
     const result = normalizeCriticEvidence([
-      { id: 1, audit_result: { rating: 5, passed: false, issues: ["Fact check needed"] } },
+      { id: 1, audit_result: { rating: 5, passed: true, issues: ["Fact check needed"] } },
     ]);
     expect(result[0]?.passed).toBe(false);
+    expect(result[0]?.issues).toEqual(["Fact check needed"]);
   });
 
   it("bounds and filters critic-supplied text", () => {

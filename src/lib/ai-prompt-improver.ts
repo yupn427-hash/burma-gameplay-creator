@@ -46,10 +46,12 @@ export function normalizeCriticEvidence(rows: CriticAuditRow[]): NormalizedCriti
       Array.isArray(value)
         ? value.filter((item): item is string => typeof item === "string").slice(0, max).map((item) => item.trim().slice(0, 240)).filter(Boolean)
         : [];
+    const issues = strings(audit.issues, 8);
     return [{
       rating: audit.rating!,
-      passed: audit.passed === true && audit.rating! >= 4,
-      issues: strings(audit.issues, 8),
+      // Contradictory critic output is treated conservatively.
+      passed: audit.passed === true && audit.rating! >= 4 && issues.length === 0,
+      issues,
       suggestions: strings(audit.promptSuggestions, 8),
       summary: typeof audit.summary === "string" ? audit.summary.trim().slice(0, 400) : "",
     }];
