@@ -243,7 +243,7 @@ function Page() {
     try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
   };
 
-  useEffect(() => () => { requestController.current?.abort(); }, []);
+  useEffect(() => () => { requestId.current += 1; requestController.current?.abort(); }, []);
 
   const copyAnswer = async () => {
     if (!answer) return;
