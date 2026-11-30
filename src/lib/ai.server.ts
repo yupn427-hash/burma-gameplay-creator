@@ -326,7 +326,7 @@ async function attachTargetedItemImages<T>(value: T, game: string, hero: string)
     const itemName = String(item.name).trim();
     if (!itemName) return;
     const search = await getWebSearchContext(game + " " + hero + " " + itemName + " official in-game item icon artwork", true);
-    const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9\\u00c0-\\u024f\\u1000-\\u109f]+/g, " ").trim();
+    const normalize = (text: string) => text.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
     const exactName = normalize(itemName);
     if (!exactName) return;
     const match = search.images.find((candidate) => normalize(candidate.description + " " + (candidate.sourceTitle ?? "")).includes(exactName));
