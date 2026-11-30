@@ -131,7 +131,7 @@ async function createGeminiFile(bytes: Uint8Array, mimeType: string, displayName
           "X-Goog-Upload-Command": "upload, finalize",
           "Content-Type": mimeType,
         },
-        body: bytes,
+        body: (() => { const copy = new ArrayBuffer(bytes.byteLength); new Uint8Array(copy).set(bytes); return copy; })(),
       });
       const payload = await upload.json() as { file?: { name?: string; uri?: string; mimeType?: string; state?: string }; error?: { message?: string } };
       if (!upload.ok || !payload.file?.name || !payload.file.uri) {
@@ -302,7 +302,14 @@ export const Route = createFileRoute("/api/gameplay/analyze")({
           if (!row) return Response.json({ error: "Video Analysis မှတ်တမ်း မတွေ့ပါ။" }, { status: 404 });
           if (row.status === "completed") return Response.json({ id, status: row.status, result: row.result }, { headers: { "Cache-Control": "no-store" } });
           if (row.status === "failed") return Response.json({ id, status: row.status, error: row.error || "Analysis မအောင်မြင်ပါ။" }, { status: 200, headers: { "Cache-Control": "no-store" } });
-          if (row.status === "starting") return Response.json({ id, status: row.status }, { status: 202, headers: { "Cache-Control": "no-store" } });
+          if (row.status === "starting") {
+            const startedAt = Date.parse(String(row.result?.interactionStartedAt ?? ""));
+            if (Number.isFinite(startedAt) && Date.now() - startedAt > 120_000) {
+              await updateAnalysis(env, userId, id, { status: "processing" }, "starting");
+            } else {
+              return Response.json({ id, status: row.status }, { status: 202, headers: { "Cache-Control": "no-store" } });
+            }
+          }
 
           const internal = row.result ?? {};
           const fileName = typeof internal.geminiFileName === "string" ? internal.geminiFileName : "";
