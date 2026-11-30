@@ -249,8 +249,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <span className="font-display text-sm font-extrabold tracking-wide lg:hidden">MY GAMING <span className="text-primary">AI AGENT</span></span>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-primary/15 bg-primary/[.06] px-3 py-1.5">
-            <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary shadow-[0_0_10px_#baff6a]" />
+          <div className="creator-mode-pill flex items-center gap-2 rounded-full px-3 py-1.5">
+            <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.95)]" />
             <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
           </div>
         </header>
