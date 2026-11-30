@@ -16,7 +16,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const dailyMissions = [
     { id: "ideas", to: "/ideas", xp: 100, en: "Create a content idea", my: "Content Idea တစ်ခု ဖန်တီးမယ်" },
     { id: "hero", to: "/encyclopedia", xp: 50, en: "Explore a hero", my: "Hero တစ်ယောက် လေ့လာမယ်" },
-    { id: "editing", to: "/editing", xp: 75, en: "Plan a video edit", my: "Video Editing Plan တစ်ခု ဆွဲမယ်" },
+    { id: "editing", to: "/ideas", xp: 75, en: "Build a creator project", my: "Creator Project တစ်ခု ပြင်ဆင်မယ်" },
   ];
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -127,8 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Content Studio", "/encyclopedia": "Hero Encyclopedia",
-    "/editing": "Editing Assistant", "/tiktok-analyzer": "TikTok Creator Hub",
+    "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/encyclopedia": "Hero Encyclopedia", "/tiktok-analyzer": "TikTok Creator Hub",
     "/tiktok-discovery": "TikTok MOBA Discovery", "/planner": "Content Planner",
     "/settings": "Settings", "/ai-usage": "AI Usage & Limits", "/about": "About",
     "/contact": "Contact Us · AI Help", "/growth": "Creator Growth",
