@@ -26,9 +26,13 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
   const restored = useRef(false);
+  const controller = useRef<AbortController | null>(null);
 
   const run = useCallback(async (...args: A) => {
     const id = ++requestId.current;
+    controller.current?.abort();
+    const abortController = new AbortController();
+    controller.current = abortController;
     setStatus("loading");
     setError(null);
     if (persistKey) {
@@ -37,7 +41,8 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
       } catch { /* Storage may be unavailable or full. */ }
     }
     try {
-      const result = await fn(...args);
+      const invoke = fn as (...callArgs: [...A, AbortSignal]) => Promise<T>;
+      const result = await invoke(...args, abortController.signal);
       if (id !== requestId.current) return;
       setData(result);
       setStatus("success");
@@ -47,7 +52,7 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
         } catch { /* The result remains available in the current page. */ }
       }
     } catch (e) {
-      if (id !== requestId.current) return;
+      if (id !== requestId.current || abortController.signal.aborted) return;
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
       if (persistKey) {
@@ -58,6 +63,8 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
 
   const cancel = useCallback(() => {
     requestId.current += 1;
+    controller.current?.abort();
+    controller.current = null;
     setStatus("idle");
     setError(null);
     if (persistKey) {
@@ -67,6 +74,8 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
 
   const reset = useCallback(() => {
     requestId.current += 1;
+    controller.current?.abort();
+    controller.current = null;
     setStatus("idle");
     setData(null);
     setError(null);
@@ -87,6 +96,8 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
       void run(...saved.args as A);
     }
   }, [persistKey, run]);
+
+  useEffect(() => () => { controller.current?.abort(); }, []);
 
   return { status, data, error, run, reset, cancel };
 }
