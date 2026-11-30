@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { searchTavily } from "./tavily-research";
-import { filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
+import { filterFreshTavilyResults, isTavilyTimeSensitiveQuery, searchTavily } from "./tavily-research";
 
 describe("Tavily research freshness", () => {
   const now = Date.parse("2026-11-30T00:00:00.000Z");
