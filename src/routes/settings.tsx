@@ -79,6 +79,7 @@ function Page() {
     };
     void load();
     void refreshTikTok();
+    return () => { activeController.current?.abort(); };
   }, []);
 
   const savePreferences = (next: Preferences) => {
@@ -132,11 +133,14 @@ function Page() {
 
   const disconnect = async () => {
     const controller = beginTask("disconnect");
-    const response = await fetch("/api/tiktok/status", { method: "DELETE", signal: controller.signal });
-    finishTask(controller);
-    if (controller.signal.aborted) return;
-    if (response.ok) { setAccount({ connected: false }); toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
-    else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+    try {
+      const response = await fetch("/api/tiktok/status", { method: "DELETE", signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (response.ok) { setAccount({ connected: false }); toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
+      else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
+    } finally { finishTask(controller); }
   };
 
   const exportData = async () => {
@@ -203,6 +207,7 @@ function Page() {
   return (
     <div className="space-y-5">
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
+      {activeTask && <button type="button" className="btn btn-ghost" onClick={cancelTask}>လုပ်ဆောင်မှု ရပ်တန့်ရန်</button>}
 
       <section className="panel space-y-4">
         <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
