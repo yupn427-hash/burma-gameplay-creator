@@ -4,7 +4,7 @@ import { selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
-import { searchTavily, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
+import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -34,6 +34,7 @@ type AiRuntimeEnv = {
   OPENROUTER_MODEL_REASONING?: string;
   OPENROUTER_MODEL_CREATIVE?: string;
   TAVILY_API_KEY?: string;
+  BRAVE_SEARCH_API_KEY?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   WEB_SEARCH_ENABLED?: string;
@@ -96,6 +97,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     OPENROUTER_MODEL_REASONING: runtimeEnv?.OPENROUTER_MODEL_REASONING ?? localEnv.OPENROUTER_MODEL_REASONING,
     OPENROUTER_MODEL_CREATIVE: runtimeEnv?.OPENROUTER_MODEL_CREATIVE ?? localEnv.OPENROUTER_MODEL_CREATIVE,
     TAVILY_API_KEY: runtimeEnv?.TAVILY_API_KEY ?? localEnv.TAVILY_API_KEY,
+    BRAVE_SEARCH_API_KEY: runtimeEnv?.BRAVE_SEARCH_API_KEY ?? localEnv.BRAVE_SEARCH_API_KEY,
     SUPABASE_URL: runtimeEnv?.SUPABASE_URL ?? localEnv.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: runtimeEnv?.SUPABASE_SERVICE_ROLE_KEY ?? localEnv.SUPABASE_SERVICE_ROLE_KEY,
     WEB_SEARCH_ENABLED: runtimeEnv?.WEB_SEARCH_ENABLED ?? localEnv.WEB_SEARCH_ENABLED,
@@ -207,7 +209,7 @@ function isHttpsImageUrl(value: string): boolean {
 
 async function getWebSearchContext(query: string, includeImages = false, signal?: AbortSignal): Promise<WebSearchContext> {
   const env = getAiRuntimeEnv();
-  const result = await searchTavily(env, query, { includeImages, maxResults: 5, signal });
+  const result = await searchWeb(env, query, { includeImages, maxResults: 5, signal });
   if (result.status === "not_configured") {
     return { prompt: "WEB SEARCH STATUS: Not configured. No external sources were searched. Do not claim that facts were verified online; state uncertainty where current or game-specific facts cannot be confirmed.", sources: [], images: [] };
   }
@@ -215,7 +217,7 @@ async function getWebSearchContext(query: string, includeImages = false, signal?
     return { prompt: "WEB SEARCH STATUS: Monthly search budget reached. No external sources were searched. Do not claim online verification; explain uncertainty and use only established knowledge.", sources: [], images: [] };
   }
   if (result.status !== "ok") {
-    const errorDetail = result.errorCode ? " Tavily HTTP status: " + result.errorCode + "." : "";
+    const errorDetail = result.errorCode ? " Search HTTP status: " + result.errorCode + "." : "";
     return { prompt: "WEB SEARCH STATUS: Search timed out or failed." + errorDetail + " No external sources were verified. Do not claim online verification; explain uncertainty.", sources: [], images: [] };
   }
 
