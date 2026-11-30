@@ -17,9 +17,9 @@ const STORAGE_KEY = "burma-gameplay-editing-history-v1";
 const PENDING_KEY = "burma-gameplay-editing-pending-v1";
 const editingApps = [
   { value: "CapCut", detail: "Easy to use", detailMy: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
-  { value: "VN Video Editor", detail: "Mobile editing", icon: Film },
-  { value: "Adobe Premiere Pro", detail: "Professional", icon: Clapperboard },
-  { value: "DaVinci Resolve", detail: "Color & editing", icon: MonitorPlay },
+  { value: "VN Video Editor", detail: "Mobile editing", detailMy: "မိုဘိုင်းဖြင့် တည်းဖြတ်ရန်", icon: Film },
+  { value: "Adobe Premiere Pro", detail: "Professional editing", detailMy: "ပရော်ဖက်ရှင်နယ် တည်းဖြတ်ရေး", icon: Clapperboard },
+  { value: "DaVinci Resolve", detail: "Color & editing", detailMy: "အရောင်နှင့် ဗီဒီယိုတည်းဖြတ်ရေး", icon: MonitorPlay },
   { value: "Other / not specified", detail: "Other app", detailMy: "အခြား / မသတ်မှတ်ရသေး", icon: Globe2 },
 ];
 const publishingPlatforms = [
@@ -39,17 +39,17 @@ const videoStyles = [
 ];
 const videoRatios = [
   { value: "16:9 Landscape", ratio: "16 / 9", detail: "Standard YouTube video", detailMy: "YouTube ပုံမှန်ဗီဒီယို" },
-  { value: "9:16 Portrait", ratio: "9 / 16", detail: "TikTok / Shorts / Reels" },
-  { value: "1:1 Square", ratio: "1 / 1", detail: "Square Feed Post" },
+  { value: "9:16 Portrait", ratio: "9 / 16", detail: "TikTok / Shorts / Reels", detailMy: "TikTok / Shorts / Reels အတွက်" },
+  { value: "1:1 Square", ratio: "1 / 1", detail: "Square feed post", detailMy: "စတုရန်းပုံစံ ပို့စ်" },
   { value: "Unknown / not specified", ratio: "auto", detail: "Check the source ratio", detailMy: "မူရင်းအချိုးကို စစ်ဆေးရန်" },
 ];
 const quick = [
-  "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။",
-  "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။",
-  "မြန်မာစာ Subtitle နဲ့ အသံဖတ်စာသား ပြင်ဆင်ပေးပါ။",
-  "16:9 Gameplay ကို TikTok အတွက် မဖြတ်တောက်ဘဲ တင်ဆက်နည်း ပြောပြပါ။",
-  "အသံ၊ ဂိမ်းသံနဲ့ နောက်ခံတေးဂီတကို ညှိနည်း ပြောပြပါ။",
-  "ဗီဒီယိုကို ပိုမိုရှင်းလင်းပြီး ကြည့်ရှုရလွယ်အောင် ပြင်ဆင်ပေးပါ။",
+  { my: "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။", en: "Write 5 engaging hooks for the first 3 seconds." },
+  { my: "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။", en: "Build a complete timeline for a gameplay highlight." },
+  { my: "မြန်မာစာ Subtitle နဲ့ အသံဖတ်စာသား ပြင်ဆင်ပေးပါ။", en: "Prepare subtitles and a voice-over script." },
+  { my: "16:9 Gameplay ကို TikTok အတွက် မဖြတ်တောက်ဘဲ တင်ဆက်နည်း ပြောပြပါ။", en: "Explain how to adapt 16:9 gameplay for TikTok without cropping." },
+  { my: "အသံ၊ ဂိမ်းသံနဲ့ နောက်ခံတေးဂီတကို ညှိနည်း ပြောပြပါ။", en: "Explain how to balance voice, game audio, and background music." },
+  { my: "ဗီဒီယိုကို ပိုမိုရှင်းလင်းပြီး ကြည့်ရှုရလွယ်အောင် ပြင်ဆင်ပေးပါ။", en: "Suggest edits that make the video clearer and easier to follow." },
 ];
 
 function EditingPlanView({ value, language }: { value: string; language: ResultLanguage }) {
@@ -152,7 +152,16 @@ export function EditingAssistantPanel() {
   const requestController = useRef<AbortController | null>(null);
 
 
-  useEffect(() => {\n    const syncLanguage = () => setLanguage(getCreatorPreferences().language);\n    syncLanguage();\n    window.addEventListener("bgc-language-change", syncLanguage);\n    window.addEventListener("bgc:preferences-updated", syncLanguage);\n    return () => { window.removeEventListener("bgc-language-change", syncLanguage); window.removeEventListener("bgc:preferences-updated", syncLanguage); };\n  }, []);
+  useEffect(() => {
+    const syncLanguage = () => setLanguage(getCreatorPreferences().language);
+    syncLanguage();
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
+  }, []);
   useEffect(() => {
     const syncSharedSettings = () => {
       try {
@@ -239,7 +248,7 @@ export function EditingAssistantPanel() {
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
       if (id !== requestId.current) return;
-      setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+      setError(e instanceof Error ? e.message : (language === "en" ? "An unexpected error occurred." : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်"));
       setStatus("error");
     } finally {
       if (requestController.current === controller) requestController.current = null;
