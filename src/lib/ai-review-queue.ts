@@ -140,20 +140,21 @@ async function reviewBatch(env: ReviewEnv, rows: ReviewQueueRow[]): Promise<Revi
 }
 
 /** Audit every pending request in small batches; retain findings, not original text, for 30 days. */
-export async function runDailyAiReview(rawEnv: unknown): Promise<void> {
+export async function runDailyAiReview(rawEnv: unknown, requestedMaxBatches = MAX_AUDIT_BATCHES): Promise<{ audited: number; batches: number; limitReached: boolean; skipped?: boolean }> {
   const env = rawEnv as ReviewEnv;
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.GEMINI_API_KEY) {
     console.warn("Daily AI audit skipped: required server secrets are not configured.");
-    return;
+    return { audited: 0, batches: 0, limitReached: false, skipped: true };
   }
 
   const startedAt = Date.now();
   const maxRuntimeMs = 8 * 60 * 1000;
   const batchSize = 5;
+  const maxBatches = Number.isInteger(requestedMaxBatches) ? Math.max(1, Math.min(requestedMaxBatches, MAX_AUDIT_BATCHES)) : MAX_AUDIT_BATCHES;
   let audited = 0;
   let batches = 0;
 
-  while (Date.now() - startedAt < maxRuntimeMs && batches < MAX_AUDIT_BATCHES) {
+  while (Date.now() - startedAt < maxRuntimeMs && batches < maxBatches) {
     const rows = await db<ReviewQueueRow[]>(
       env,
       `ai_review_queue?select=id,task,review_payload&status=eq.pending&order=id.asc&limit=${batchSize}`,
@@ -198,5 +199,6 @@ export async function runDailyAiReview(rawEnv: unknown): Promise<void> {
     method: "DELETE",
     headers: { Prefer: "return=minimal" },
   });
-  console.info("Daily AI audit finished", { audited, batches, elapsedMs: Date.now() - startedAt, limitReached: batches >= MAX_AUDIT_BATCHES });
+  console.info("Daily AI audit finished", { audited, batches, elapsedMs: Date.now() - startedAt, limitReached: batches >= maxBatches });
+  return { audited, batches, limitReached: batches >= maxBatches };
 }
