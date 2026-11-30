@@ -148,11 +148,11 @@ async function recordRun(env: PromptEnv, task: string, status: string, details: 
  * task-specific overlays; the immutable core system policy and JSON schemas remain
  * authoritative. A separate judge call must clear a conservative score gate.
  */
-export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
+export async function runPromptImprovement(rawEnv: unknown): Promise<{ selectedTasks: string[]; skipped: boolean }> {
   const env = rawEnv as PromptEnv;
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !env.GEMINI_API_KEY) {
     console.warn("Prompt optimizer skipped: required server secrets are not configured.");
-    return;
+    return { selectedTasks: [], skipped: true };
   }
 
   const now = Date.now();
@@ -333,4 +333,5 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
       console.warn("Prompt optimizer cursor write failed", error instanceof Error ? error.name : "UnknownError");
     }
   }
+  return { selectedTasks: tasks, skipped: false };
 }
