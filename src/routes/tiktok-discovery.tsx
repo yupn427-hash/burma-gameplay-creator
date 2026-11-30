@@ -122,6 +122,16 @@ function Page() {
   }, [paused, visibleVideos.length]);
 
   const current = visibleVideos[activeIndex];
+  const heroSuggestions: Record<string, string[]> = {
+    mlbb: ["Fanny", "Ling", "Chou", "Lancelot", "Joy"],
+    hok: ["Alessio", "Marco", "Angela", "Dolia", "Lam"],
+    aov: ["Nakroth", "Hayate", "Tulen", "Violet", "Aoi"],
+    wildrift: ["Yasuo", "Ahri", "Jinx", "Lee Sin", "Lux"],
+    lol: ["Yasuo", "Ahri", "Jinx", "Lee Sin", "Lux"],
+    pokemonunite: ["Pikachu", "Mew", "Zoroark", "Greninja", "Miraidon"],
+    dota2: ["Invoker", "Pudge", "Phantom Assassin", "Juggernaut", "Shadow Fiend"],
+  };
+  const suggestions = heroSuggestions[game] ?? ["Fanny", "Alessio", "Yasuo", "Invoker"];
   const move = (step: number) => setActiveIndex(index => (index + step + visibleVideos.length) % visibleVideos.length);
   const toggleSave = (video: DiscoveryVideo) => {
     const next = saved.includes(video.id) ? saved.filter(id => id !== video.id) : [...saved, video.id];
@@ -156,13 +166,21 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="MOBA Video Discovery"
-        desc={en ? "Discover public YouTube gameplay videos, rank them by reach, engagement and freshness, and rotate them automatically." : "YouTube ပေါ်က MOBA Gameplay Video တွေကို ရှာဖွေ၊ လူကြည့်မှု၊ Engagement နဲ့ အသစ်ဖြစ်မှုအလိုက် စီပြီး အလှည့်ကျပြသပေးပါတယ်။"}
-      />
-      <section className="panel space-y-3">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-background p-4 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Sparkles className="h-3.5 w-3.5" /> MOBA CREATOR HUB</div>
+          <PageHeader title={en ? "Hero Discovery" : "MOBA Hero Discovery"} desc={en ? "Find gameplay inspiration for your favorite heroes. Explore highlights, guides and competitive matches." : "ကိုယ်ကြိုက်တဲ့ MOBA Hero တွေရဲ့ Gameplay Video၊ Highlight နဲ့ Guide တွေကို တစ်နေရာတည်းမှာ ရှာဖွေပါ။"} />
+          <div className="mt-4 flex flex-wrap gap-2 text-xs">
+            <span className="rounded-full border border-border bg-background/70 px-3 py-1.5 text-muted-foreground">{en ? "7 MOBA games" : "MOBA ဂိမ်း ၇ မျိုး"}</span>
+            <span className="rounded-full border border-border bg-background/70 px-3 py-1.5 text-muted-foreground">{en ? "YouTube videos" : "YouTube Video များ"}</span>
+            <span className="rounded-full border border-border bg-background/70 px-3 py-1.5 text-muted-foreground">{en ? "Smart ranking" : "Smart Ranking"}</span>
+          </div>
+        </div>
+      </div>
+      <section className="panel space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-bold text-primary"><Sparkles className="h-4 w-4" />{en ? "LIVE VIDEO DISCOVERY" : "အလိုအလျောက် Video ရှာဖွေမှု"}</div>
+          <div className="flex items-center gap-2 text-sm font-bold text-primary"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary/10"><Sparkles className="h-4 w-4" /></span><span>{en ? "DISCOVER GAMEPLAY" : "GAMEPLAY ရှာဖွေမှု"}<span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">{en ? "Choose a game, then search a hero" : "ဂိမ်းရွေးပြီး Hero နာမည်နဲ့ ရှာပါ"}</span></span></div>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{paused ? (en ? "AUTO ROTATE PAUSED" : "အလိုအလျောက်ပြောင်းမှု ရပ်ထားသည်") : (en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ")}</span>
             <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => void refreshVideos()} disabled={loading}><RefreshCw className="h-3.5 w-3.5" />{en ? "Reload" : "ပြန်တင်ရန်"}</button>
@@ -205,7 +223,7 @@ function Page() {
           </label>
         </div>
         <form
-          className="grid gap-2 rounded-xl border border-border bg-background/60 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+          className="grid gap-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.07] to-background p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
           onSubmit={event => { event.preventDefault(); setActiveHero(heroInput.trim().replace(/\s+/g, " ").slice(0, 50)); }}
         >
           <label className="min-w-0 space-y-1.5 text-xs font-medium" htmlFor="moba-hero-search">
@@ -228,6 +246,12 @@ function Page() {
           <p className="text-[11px] leading-5 text-muted-foreground sm:col-span-2">
             {activeHero ? (en ? <>Searching YouTube for <strong>{activeHero}</strong> in {game === "all" ? "all games" : "the selected game"}. Results depend on video titles and descriptions.</> : <>YouTube မှ <strong>{activeHero}</strong> နဲ့ သက်ဆိုင်တဲ့ Video တွေကို {game === "all" ? "ဂိမ်းအားလုံး" : "ရွေးထားတဲ့ဂိမ်း"} အတွက် ရှာနေပါတယ်။ ရလဒ်က Video ခေါင်းစဉ်နဲ့ ဖော်ပြချက်ပေါ် မူတည်ပါတယ်။</>) : (en ? "Choose a game first for more accurate hero results. Search uses YouTube video titles and descriptions." : "Hero ရလဒ် ပိုတိကျဖို့ အရင်ဆုံး ဂိမ်းတစ်ခု ရွေးပါ။ Video ခေါင်းစဉ်နဲ့ ဖော်ပြချက်ကို အခြေခံရှာဖွေပါတယ်။")}
           </p>
+          <div className="sm:col-span-2">
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{en ? "QUICK PICKS" : "လူသုံးများတဲ့ Hero များ"}</p>
+            <div className="flex flex-wrap gap-2">
+              {suggestions.map(name => <button key={name} type="button" onClick={() => { setHeroInput(name); setActiveHero(name); }} className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${activeHero.toLowerCase() === name.toLowerCase() ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background/70 text-foreground hover:border-primary/50 hover:bg-primary/5"}`}>{name}</button>)}
+            </div>
+          </div>
         </form>
         <p className="text-[11px] text-muted-foreground">
           {loading ? (en ? "Searching public videos…" : "Public Video များကို ရှာဖွေနေပါတယ်…") : cached ? (en ? "Showing cached results (refreshed every 6 hours)." : "သိမ်းဆည်းထားတဲ့ ရလဒ်ကို ပြသနေပါတယ် (၆ နာရီတစ်ကြိမ် အသစ်ရှာဖွေပါမယ်)။") : (en ? "Results are discovered from YouTube Data API." : "YouTube Data API မှတစ်ဆင့် Video အသစ်များကို ရှာဖွေထားပါတယ်။")}
@@ -246,6 +270,11 @@ function Page() {
       ) : error ? (
         <div className="panel py-8 text-center text-sm text-muted-foreground">{error}</div>
       ) : current ? (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-end justify-between gap-2 px-1">
+            <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">{en ? "DISCOVERED FOR YOU" : "ရှာဖွေတွေ့ရှိထားသော Video များ"}</p><h2 className="mt-1 text-lg font-bold">{activeHero || (en ? "Trending gameplay" : "လူကြည့်များတဲ့ Gameplay")}</h2></div>
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-secondary-foreground">{visibleVideos.length} {en ? "videos" : "ခု"}</span>
+          </div>
         <article className="panel min-w-0 space-y-4 overflow-hidden">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
@@ -297,6 +326,17 @@ function Page() {
             </div>
           </div>
         </article>
+        {visibleVideos.length > 1 && <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {visibleVideos.map((video, index) => <button key={video.id} type="button" onClick={() => { setActiveIndex(index); setPaused(true); }} className={`group min-w-0 overflow-hidden rounded-xl border text-left transition-all ${index === activeIndex ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/40"}`}>
+            <div className="relative aspect-video overflow-hidden bg-muted">
+              {video.thumbnail ? <img src={video.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" /> : <div className="grid h-full place-items-center text-muted-foreground"><Play className="h-7 w-7" /></div>}
+              <span className="absolute bottom-2 right-2 rounded bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">{video.duration || "Video"}</span>
+              {index === activeIndex && <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-1 text-[9px] font-bold text-primary-foreground">{en ? "PLAYING" : "ဖွင့်ထားသည်"}</span>}
+            </div>
+            <div className="space-y-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold leading-5">{video.title}</p><p className="truncate text-[10px] text-muted-foreground">{video.creator}</p><p className="text-[10px] font-semibold text-primary">{compactNumber(video.views)} {en ? "views" : "ကြည့်ရှုမှု"} · {video.viralScore.toFixed(0)} pts</p></div>
+          </button>)}
+        </div>}
+        </section>
       ) : (
         <div className="panel py-10 text-center text-sm text-muted-foreground">{en ? "No high-confidence videos match this filter yet. Try another game or category." : "ဒီ Filter နဲ့ ကိုက်ညီတဲ့ ယုံကြည်စိတ်ချရတဲ့ Video မတွေ့သေးပါ။ ဂိမ်း သို့မဟုတ် အမျိုးအစား ပြောင်းကြည့်ပါ။"}</div>
       )}
