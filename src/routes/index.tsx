@@ -42,7 +42,7 @@ function CrossfadeHeroArtwork() {
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[82%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_22%)]">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[58%] overflow-hidden opacity-70 [mask-image:linear-gradient(to_right,transparent,black_30%)] sm:w-[72%] sm:opacity-100 lg:w-[82%]">
       {layers.map((src, index) => (
         <img key={index} src={src} alt="" decoding="async" fetchPriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-center " + (activeLayer === index ? "is-active" : "")} />
       ))}
@@ -56,6 +56,7 @@ function Home() {
   const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
+  const [failedSpotlightImages, setFailedSpotlightImages] = useState<Set<string>>(() => new Set());
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -160,7 +161,7 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "POPULAR GAMES & HEROES" : "လူကြိုက်များသော GAME နှင့် HERO များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Heroes discovered and saved by your app, rotating automatically." : "App မှာ ရှာဖွေတွေ့ရှိပြီး မှတ်သားထားတဲ့ Hero တွေကို အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
-          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-10 items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Show another mix" : "နောက်ထပ် အတွဲပြောင်းကြည့်မယ်"}
           </button>
         </div>
