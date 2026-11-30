@@ -313,6 +313,27 @@ function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
   }
   return value;
 }
+async function attachTargetedItemImages<T>(value: T, game: string, hero: string): Promise<T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if (!Array.isArray(record.buildItems)) return value;
+  const items = (record.buildItems as unknown[]).filter((entry): entry is Record<string, unknown> =>
+    !!entry && typeof entry === "object" && !Array.isArray(entry)
+    && typeof (entry as Record<string, unknown>).name === "string"
+    && !(entry as Record<string, unknown>).imageUrl
+  ).slice(0, 6);
+  await Promise.all(items.map(async (item) => {
+    const itemName = String(item.name).trim();
+    if (!itemName) return;
+    const search = await getWebSearchContext(game + " " + hero + " " + itemName + " official in-game item icon artwork", true);
+    const normalize = (text: string) => text.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    const exactName = normalize(itemName);
+    if (!exactName) return;
+    const match = search.images.find((candidate) => normalize(candidate.description + " " + (candidate.sourceTitle ?? "")).includes(exactName));
+    if (match) item.imageUrl = match.url;
+  }));
+  return value;
+}
 function isStoredHeroImageUrl(value: unknown): value is string {
   return typeof value === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(value);
 }
@@ -1330,7 +1351,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; itemImageSearch?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
@@ -1415,7 +1436,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
-    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
+    let parsed = await persistVerifiedHeroImages(await attachTargetedItemImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.itemImageSearch?.game ?? "", options?.itemImageSearch?.hero ?? ""));
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1451,7 +1472,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       );
       finalResponse = repairResponse;
       promptResponseReceived = true;
-      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
+      parsed = await persistVerifiedHeroImages(await attachTargetedItemImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.itemImageSearch?.game ?? "", options?.itemImageSearch?.hero ?? ""));
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
