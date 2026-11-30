@@ -200,7 +200,7 @@ function Page() {
             <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder={en ? "e.g. MM Gamer" : "ဥပမာ - MM Gamer"} /></label>
             <label className="text-sm sm:col-span-2">{en ? "Profile Image URL" : "Profile ပုံ URL"}<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
           </div>
-          <button className="btn btn-primary settings-action-btn" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
+          <button type="button" className="btn btn-primary settings-action-btn" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
         </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
       </section>
 
@@ -266,8 +266,8 @@ function Page() {
         </div>
         <p className="text-xs text-muted-foreground">{en ? "Saved record counts only; these are not AI request quotas." : "သိမ်းထားသော အချက်အလက်အရေအတွက်သာ ဖြစ်ပြီး AI အသုံးပြုခွင့် quota မဟုတ်ပါ။"}</p>
         <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-          <button className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
-          {signedIn && <button className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
+          <button type="button" className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
+          {signedIn && <button type="button" className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
         </div>
         {!signedIn && <p className="text-xs text-muted-foreground">{en ? "Sign in to view account counts and export your data." : "အကောင့်ဝင်ထားမှ ဒေတာအရေအတွက်နှင့် Export ကို အသုံးပြုနိုင်ပါမည်။"}</p>}
       </section>
@@ -281,9 +281,9 @@ function Page() {
             <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||"မသိရှိပါ"}</p>
             <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
-            <button className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
+            <button type="button" className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
             <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
-            <button className="btn btn-ghost settings-action-btn" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
+            <button type="button" className="btn btn-ghost settings-action-btn" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
           </div> : <div className="mt-3 space-y-3">
             <p className="text-xs text-muted-foreground">{en ? "Use Sandbox for testing. Use Production only after TikTok App Review approval." : "Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။"}</p>
             <div className="flex flex-wrap gap-2">

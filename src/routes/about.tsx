@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { BookOpen, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, ShieldCheck } from "lucide-react";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/about")({
   head: () => seo("About — အကြောင်းအရာ", "About MY GAMING AI AGENT"),
@@ -54,7 +53,7 @@ const contentByLanguage = {
 const featureIcons = [Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark];
 
 function AboutPage() {
-  const language = getCreatorPreferences().language;
+  const language = useUiLanguage();
   const t = contentByLanguage[language];
   return (
     <div className="space-y-5">

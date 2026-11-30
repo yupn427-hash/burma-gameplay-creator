@@ -310,7 +310,8 @@
 textarea.field { min-height: 6rem; resize: vertical; }
 select.field { color-scheme: dark; }
 :root[data-theme="light"] select.field { color-scheme: light; }
-.app-sidebar { width: 264px; }
+@media (min-width: 1024px) { .app-sidebar { width: 264px; } }
+@media (max-width: 1023px) { .app-sidebar { width: min(86vw, 320px); } }
 .app-nav-link { min-height: 2.75rem; }
 .app-topbar { min-height: 4.25rem; }
 .app-main { min-height: calc(100vh - 4.25rem); }

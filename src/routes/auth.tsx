@@ -234,7 +234,7 @@ function Page() {
             {msg.t}
           </p>
         )}
-        <button className="btn btn-primary w-full" disabled={busy}>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy}>
           {busy ? <><Loader2 className="h-4 w-4 animate-spin" />{t.wait}</> : mode === "in" ? t.submitIn : t.submitUp}
         </button>
         <button

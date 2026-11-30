@@ -74,7 +74,7 @@ function Page() {
       <PageHeader title="သိမ်းထားသော မှတ်တမ်းများ" desc="သင့်အကောင့်ထဲ သိမ်းထားသော Content အိုင်ဒီယာ၊ Caption၊ Hashtag နှင့် TikTok သုံးသပ်ချက်များကို ပြန်ကြည့်ပြီး မလိုတော့ပါက ဖျက်နိုင်ပါသည်။" />
       <div className="panel flex flex-col gap-3 sm:flex-row">
         <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={en ? "Search by type, title, or content..." : "အမျိုးအစား၊ ခေါင်းစဉ် သို့မဟုတ် အကြောင်းအရာဖြင့် ရှာရန်..."} />
-        <button className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> {en ? "Refresh" : "ပြန်ဖတ်ရန်"}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> {en ? "Refresh" : "ပြန်ဖတ်ရန်"}</button>
       </div>
       {loading ? <div className="panel py-10 text-center text-sm text-muted-foreground">{en ? "Loading saved results..." : "မှတ်တမ်းများ ဖတ်နေသည်..."}</div>
         : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? (en ? "No saved results match your search." : "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။") : (en ? "No saved results yet. Use the Save button below an AI result to keep it here." : "သိမ်းထားသော ရလဒ် မရှိသေးပါ။ AI ရလဒ်တစ်ခုချင်းစီအောက်ရှိ သိမ်းရန် ခလုတ်ကို အသုံးပြုပါ။")}</div>
@@ -86,7 +86,7 @@ function Page() {
                   <p className="text-xs font-semibold text-primary">{getDisplayTitle(item.game, en)}</p>
                   {item.created_at && <p className="mt-1 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString()}</p>}
                 </div>
-                <button className="btn btn-ghost p-2 text-muted-foreground hover:text-destructive" aria-label={en ? "Delete saved result" : "မှတ်တမ်းဖျက်ရန်"} title={en ? "Delete" : "ဖျက်ရန်"} disabled={deleting === item.id} onClick={() => void remove(item.id)}><Trash2 className="h-4 w-4" /></button>
+                <button type="button" className="btn btn-ghost p-2 text-muted-foreground hover:text-destructive" aria-label={en ? "Delete saved result" : "မှတ်တမ်းဖျက်ရန်"} title={en ? "Delete" : "ဖျက်ရန်"} disabled={deleting === item.id} onClick={() => void remove(item.id)}><Trash2 className="h-4 w-4" /></button>
               </div>
               <p className="whitespace-pre-wrap text-sm leading-7">{item.idea}</p>
             </article>

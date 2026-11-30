@@ -67,6 +67,8 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
   const en = useUiLanguage() === "en";
   const titles: Record<string, string> = {
     "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
+    "Smart Content Studio": "Smart Content Studio",
+    "AI Usage & Limits": "AI Usage & Limits", "MOBA Video Discovery": "MOBA Video Discovery", "Posting Planner": "Posting Planner",
     "မြန်မာ Caption နှင့် Hashtag": "Captions & Hashtags", "Gaming Content အိုင်ဒီယာ": "Gaming Content Ideas",
     "သိမ်းထားသော မှတ်တမ်းများ": "Saved Results", "About — အကြောင်းအရာ": "About",
     "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
@@ -80,6 +82,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။": "Manage account checks, performance reviews, and gaming content growth in one place.",
     "ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။": "Find a hero or character by game and explore its details.",
     "Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။": "Manage your creator profile, website language, AI preferences, appearance, and account data in one place.",
+    "သင့် AI အသုံးပြုမှု၊ သတ်မှတ်ထားသော Limit နှင့် Admin အတွက် App တစ်ခုလုံး၏ Gemini အသုံးပြုမှုကို ကြည့်ရှုပါ။": "Review your AI usage limits and, for admins, app-wide Gemini usage.",
   };
   return (
     <header className="page-heading">
@@ -114,7 +117,7 @@ export function Steps({ items }: { items: string[] }) {
 export function RunButton({ status, onClick, label, disabled }: { status: TaskStatus; onClick: () => void; label: string; disabled?: boolean }) {
   const en = useUiLanguage() === "en";
   return (
-    <button className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
+    <button type="button" className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
       {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />{en ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
     </button>
   );
@@ -123,12 +126,12 @@ export function RunButton({ status, onClick, label, disabled }: { status: TaskSt
 export function Result({ status, error, empty, children }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode }) {
   const en = useUiLanguage() === "en";
   if (status === "loading") return (
-    <div className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+    <div role="status" aria-live="polite" className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
       <Loader2 className="h-8 w-8 animate-spin text-primary" />{en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."}
     </div>
   );
   if (status === "error") return (
-    <div className="panel flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
+    <div role="alert" className="panel flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
       <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
       <div><p className="font-semibold text-destructive">{en ? "Something went wrong" : "မအောင်မြင်ပါ"}</p><p>{error}</p></div>
     </div>
@@ -147,8 +150,11 @@ export function Result({ status, error, empty, children }: { status: TaskStatus;
 }
 
 const MAX_MB = 50;
+const ALLOWED_VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
+const ALLOWED_VIDEO_EXTENSIONS = /\.(mp4|mov|webm)$/i;
 /** 16:9 upload + preview. Video is shown letterboxed (object-contain) — never cropped or converted. */
 export function VideoUpload({ file, onChange, videoRef }: { file: File | null; onChange: (f: File | null) => void; videoRef?: React.RefObject<HTMLVideoElement | null> }) {
+  const en = useUiLanguage() === "en";
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
@@ -160,9 +166,17 @@ export function VideoUpload({ file, onChange, videoRef }: { file: File | null; o
   }, [file]);
   const pick = (f?: File) => {
     if (!f) return;
-    if (!f.type.startsWith("video/")) { setErr("ဗီဒီယိုဖိုင်သာ တင်နိုင်ပါသည် (MP4, MOV, WEBM)"); return; }
-    if (f.size > MAX_MB * 1024 * 1024) { setErr(`ဖိုင်အရွယ် ${MAX_MB}MB ထက် မကျော်ရပါ`); return; }
-    setErr(null); onChange(f);
+    const validType = ALLOWED_VIDEO_TYPES.has(f.type) || (!f.type && ALLOWED_VIDEO_EXTENSIONS.test(f.name));
+    if (!validType || !ALLOWED_VIDEO_EXTENSIONS.test(f.name)) {
+      setErr(en ? "Choose an MP4, MOV, or WEBM video file." : "MP4, MOV သို့မဟုတ် WEBM ဗီဒီယိုဖိုင်ကိုသာ ရွေးပါ။");
+      return;
+    }
+    if (f.size > MAX_MB * 1024 * 1024) {
+      setErr(en ? "The file must be no larger than " + MAX_MB + " MB." : "ဖိုင်အရွယ်အစား " + MAX_MB + "MB ထက် မကျော်ရပါ။");
+      return;
+    }
+    setErr(null);
+    onChange(f);
   };
   return (
     <div className="space-y-2">
@@ -170,27 +184,27 @@ export function VideoUpload({ file, onChange, videoRef }: { file: File | null; o
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
-        className={`relative aspect-video w-full overflow-hidden rounded-xl border-2 border-dashed bg-background ${drag ? "border-primary" : "border-border"}`}>
+        className={"relative aspect-video w-full overflow-hidden rounded-xl border-2 border-dashed bg-background " + (drag ? "border-primary" : "border-border")}>
         {url ? (
-          <video ref={videoRef} src={url} controls className="h-full w-full object-contain" />
+          <video ref={videoRef} src={url} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label={en ? "Selected video preview" : "ရွေးချယ်ထားသော ဗီဒီယို အစမ်းကြည့်ရန်"} />
         ) : (
           <button type="button" onClick={() => input.current?.click()} className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground hover:text-foreground">
-            <Upload className="h-10 w-10 text-primary" />
-            <span className="font-semibold text-foreground">ဗီဒီယို ဤနေရာသို့ ဆွဲထည့်ပါ သို့မဟုတ် နှိပ်၍ ရွေးပါ</span>
-            <span>16:9 Landscape ပုံစံ • MP4 / MOV / WEBM • {MAX_MB}MB အထိ</span>
+            <Upload className="h-10 w-10 text-primary" aria-hidden="true" />
+            <span className="font-semibold text-foreground">{en ? "Drop a video here or choose a file" : "ဗီဒီယိုကို ဤနေရာသို့ ဆွဲထည့်ပါ သို့မဟုတ် နှိပ်၍ ရွေးပါ"}</span>
+            <span>MP4 / MOV / WEBM • {MAX_MB}MB {en ? "max" : "အထိ"}</span>
           </button>
         )}
-        <span className="absolute left-2 top-2 rounded bg-background/80 px-2 py-0.5 text-xs font-bold text-primary">16:9</span>
+        <span className="pointer-events-none absolute left-2 top-2 rounded bg-background/80 px-2 py-0.5 text-xs font-bold text-primary">16:9</span>
       </div>
-      <input ref={input} type="file" accept="video/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
-      {err && <p className="flex items-center gap-1 text-sm text-destructive"><AlertTriangle className="h-4 w-4" />{err}</p>}
+      <input ref={input} type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" className="sr-only" aria-label={en ? "Choose a video file" : "ဗီဒီယိုဖိုင် ရွေးရန်"} onChange={(e) => { pick(e.target.files?.[0]); e.currentTarget.value = ""; }} />
+      {err && <p role="alert" className="flex items-center gap-1 text-sm text-destructive"><AlertTriangle className="h-4 w-4" aria-hidden="true" />{err}</p>}
       {file && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="flex items-center gap-2 text-success"><Film className="h-4 w-4" />{file.name} ({(file.size / 1048576).toFixed(1)}MB) — တင်ပြီးပါပြီ</span>
-          <button className="btn btn-ghost px-3 py-1 text-xs" onClick={() => onChange(null)}>ဖယ်ရှားရန်</button>
+          <span className="flex min-w-0 items-center gap-2 text-success"><Film className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="break-all">{file.name} ({(file.size / 1048576).toFixed(1)}MB) — {en ? "Selected" : "ရွေးချယ်ပြီးပါပြီ"}</span></span>
+          <button type="button" className="btn btn-ghost px-3 py-1 text-xs" onClick={() => { onChange(null); setErr(null); if (input.current) input.current.value = ""; }}>{en ? "Remove" : "ဖယ်ရှားရန်"}</button>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">ဗီဒီယိုကို 9:16 သို့ အလိုအလျောက် ဖြတ်ခြင်း/ပြောင်းခြင်း မပြုပါ — 16:9 အတိုင်း ထိန်းထားပါသည်။</p>
+      <p className="text-xs text-muted-foreground">{en ? "The original aspect ratio is preserved; the video is not cropped or converted." : "မူရင်း video ပုံစံအချိုးကို ထိန်းထားပြီး အလိုအလျောက် ဖြတ်တောက်ခြင်း သို့မဟုတ် ပြောင်းလဲခြင်း မပြုပါ။"}</p>
     </div>
   );
 }

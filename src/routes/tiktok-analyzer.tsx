@@ -195,7 +195,7 @@ function Page() {
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
-            <button className="btn btn-secondary" onClick={()=>void saveGeneratedResult("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ"))}>သိမ်းရန်</button>
+            <button type="button" className="btn btn-secondary" onClick={()=>void saveGeneratedResult("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ"))}>သိမ်းရန်</button>
           </div>}
         </Result>
       </section>
@@ -246,9 +246,9 @@ function Page() {
                 </div>
               ))}
             </div>
-            <button className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>
+            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>
             <p className="text-xs text-muted-foreground">မှတ်ချက် — Profile Statistics နဲ့ Per-video Views, Likes, Comments, Shares တို့ကို သက်ဆိုင်ရာ TikTok ခွင့်ပြုချက်ရရှိမှသာ ပြသနိုင်ပါတယ်။ Display API မှာ Watch Time မပါဝင်ပါ။</p>
-            <button className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />ပြန်လည်စစ်ဆေးရန်</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />ပြန်လည်စစ်ဆေးရန်</button>
           </div>
         )}
       </Result>
@@ -260,7 +260,7 @@ function Page() {
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Fetch up to 20 recent public videos. Each refresh saves a timestamped metrics snapshot to your account." : "မကြာသေးမီက Public Video ၂၀ ခုအထိ ရယူနိုင်ပါတယ်။ ပြန်လည်ရယူတိုင်း Views, Likes, Comments နဲ့ Shares ကို အချိန်မှတ်တမ်းနဲ့ သိမ်းပါမယ်။"}</p>
             </div>
             {connection.configuration?.videoListEnabled && connection.scopes?.includes("video.list") && (
-              <button className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
+              <button type="button" className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
                 <RefreshCw className={`h-4 w-4 ${loadingVideos ? "animate-spin" : ""}`} />
                 {loadingVideos ? "ရယူနေသည်..." : "Video စာရင်း ရယူရန်"}
               </button>
@@ -307,11 +307,11 @@ function Page() {
       <section className="panel space-y-4">
         <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>{language === "en" ? "Account Growth Recommendations" : "အကောင့်တိုးတက်ရေး အကြံပြုချက်"}</div>
         <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
-        <div className="flex flex-wrap gap-2">{goals.map((item) => <button key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{goals.map((item) => <button type="button" key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
         <RunButton status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
         <Result status={adviceTask.status} error={adviceTask.error} empty="ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။">
           <ol className="space-y-2">{adviceTask.data?.map((item,index)=><li key={index} className="flex gap-3 border-t border-border pt-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
-          {adviceTask.data && <button className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
+          {adviceTask.data && <button type="button" className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
         </Result>
       </section>
       <section className="panel space-y-4">
@@ -325,7 +325,7 @@ function Page() {
         <RunButton status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
         <Result status={planTask.status} error={planTask.error} empty={language === "en" ? "Enter a game name to create your plan." : "ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။"}>
           <ol className="space-y-3">{planTask.data?.map((item,index)=><li key={index} className="flex gap-3 rounded-lg border border-border p-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
-          {planTask.data && <button className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
+          {planTask.data && <button type="button" className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
         </Result>
       </section>
       <section className="panel space-y-4">
