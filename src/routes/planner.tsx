@@ -281,7 +281,7 @@ function Page() {
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{en ? "New posting plan" : "အစီအစဉ်အသစ် ထည့်ရန်"}</h2>
-          <button className="btn btn-ghost text-xs" onClick={() => void (pushReady ? disableNotifications() : enableNotifications())}>{pushReady ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}{pushReady ? (en ? "Disable background reminders" : "Background Reminder ပိတ်ရန်") : (noticePermission === "granted" ? (en ? "Finish push setup" : "Push Setup ပြီးအောင်လုပ်ရန်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်"))}</button>
+          <button type="button" className="btn btn-ghost text-xs" onClick={() => void (pushReady ? disableNotifications() : enableNotifications())}>{pushReady ? <BellRing className="h-4 w-4" /> : <Bell className="h-4 w-4" />}{pushReady ? (en ? "Disable background reminders" : "Background Reminder ပိတ်ရန်") : (noticePermission === "granted" ? (en ? "Finish push setup" : "Push Setup ပြီးအောင်လုပ်ရန်") : (en ? "Enable reminders" : "Reminder ခွင့်ပြုရန်"))}</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1 text-sm">{en ? "Post date" : "တင်မည့်နေ့စွဲ"}<input type="date" className="field" min={today()} value={form.planned_date} onChange={(e) => setForm({ ...form, planned_date: e.target.value })} /></label>
@@ -291,7 +291,7 @@ function Page() {
           <label className="space-y-1 text-sm">{en ? "Reminder" : "ကြိုတင်သတိပေးရန်"}<select className="field" value={form.reminder_minutes} onChange={(e) => setForm({ ...form, reminder_minutes: Number(e.target.value) })}><option value={0}>{en ? "No reminder" : "မလိုပါ"}</option><option value={10}>10 {en ? "minutes" : "မိနစ်"}</option><option value={30}>30 {en ? "minutes" : "မိနစ်"}</option><option value={60}>1 {en ? "hour" : "နာရီ"}</option></select></label>
           <label className="space-y-1 text-sm sm:col-span-2">{en ? "Notes / caption / hashtags (optional)" : "မှတ်စု / Caption / Hashtag (မဖြည့်လည်းရ)"}<textarea className="field min-h-10" rows={2} maxLength={2000} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} /></label>
         </div>
-        <button className="btn btn-primary" onClick={() => void add()}>{en ? "Add to planner" : "အစီအစဉ်ထဲ ထည့်ရန်"}</button>
+        <button type="button" className="btn btn-primary" onClick={() => void add()}>{en ? "Add to planner" : "အစီအစဉ်ထဲ ထည့်ရန်"}</button>
       </section>
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(["planned", "ready", "posted", "skipped"] as PostStatus[]).map((status) => <div className="panel" key={status}><p className="text-xs text-muted-foreground">{en ? ({ planned: "Planned", ready: "Ready", posted: "Posted", skipped: "Skipped" } as Record<PostStatus, string>)[status] : statusLabels[status]}</p><p className="mt-1 text-2xl font-bold tabular-nums">{count(status)}</p></div>)}
@@ -311,7 +311,7 @@ function Page() {
                 <option value="planned">{en ? "Planned" : "စီစဉ်ထား"}</option><option value="ready">{en ? "Ready" : "တင်ရန်အသင့်"}</option><option value="posted">{en ? "Posted" : "တင်ပြီး"}</option><option value="skipped">{en ? "Skipped" : "မတင်ဖြစ်"}</option>
               </select>
               {post.reminder_minutes > 0 && <BellRing className="h-4 w-4 text-muted-foreground" />}
-              <button className="btn btn-ghost h-9 px-2" aria-label={en ? "Delete plan" : "အစီအစဉ်ဖျက်ရန်"} onClick={() => void remove(post)}><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
+              <button type="button" className="btn btn-ghost h-9 px-2" aria-label={en ? "Delete plan" : "အစီအစဉ်ဖျက်ရန်"} onClick={() => void remove(post)}><Trash2 className="h-4 w-4 text-muted-foreground" /></button>
             </div>
           </article>
         ))}
