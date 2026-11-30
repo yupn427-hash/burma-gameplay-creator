@@ -19,6 +19,8 @@ on:
       - "src/lib/ai-prompt-improver.ts"
       - "src/lib/ai-prompt-improver.test.ts"
       - "src/lib/ai-review-queue.ts"
+      - "src/server.ts"
+      - "src/server.test.ts"
       - ".github/workflows/**"
       - "package.json"
       - "bun.lock"

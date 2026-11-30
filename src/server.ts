@@ -12,7 +12,27 @@ type ServerEntry = {
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 let manualAuditRunning = false;
 
-type ManualAuditEnv = { AI_CRON_TEST_TOKEN?: string };
+type ManualAuditEnv = {
+  AI_CRON_TEST_TOKEN?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  GEMINI_API_KEY?: string;
+};
+
+/** Report only whether required bindings exist; never return secret values. */
+export function getAiMaintenanceDiagnostics(rawEnv: unknown) {
+  const env = rawEnv as ManualAuditEnv;
+  return {
+    worker: "burma-gameplay-creator",
+    diagnosticsOnly: true,
+    bindings: {
+      manualAuditTokenConfigured: Boolean(env.AI_CRON_TEST_TOKEN),
+      supabaseUrlConfigured: Boolean(env.SUPABASE_URL),
+      supabaseServiceRoleKeyConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+      geminiApiKeyConfigured: Boolean(env.GEMINI_API_KEY),
+    },
+  };
+}
 
 // Compare UTF-8 bytes without Web Crypto so authentication does not depend on
 // crypto.subtle being available in a particular Worker execution environment.
@@ -112,7 +132,26 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const url = new URL(request.url);
-    if (url.pathname === "/internal/ai-maintenance/run") return handleManualAiAudit(request, env);
+    if (url.pathname === "/internal/ai-maintenance/diagnostics") {
+      if (request.method !== "GET") {
+        return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET" } });
+      }
+      return Response.json(getAiMaintenanceDiagnostics(env), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
+    if (url.pathname === "/internal/ai-maintenance/run") {
+      try {
+        return await handleManualAiAudit(request, env);
+      } catch (error) {
+        // Catch failures that happen before the audit handler's own guarded section.
+        console.error("Manual AI audit route crashed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: error instanceof Error ? error.message : "Non-Error rejection",
+        });
+        return Response.json({ ok: false, error: "Manual AI audit route failed. Check Worker logs." }, { status: 500 });
+      }
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

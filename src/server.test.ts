@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { getAiMaintenanceDiagnostics } from "./server";
+
+describe("AI maintenance diagnostics", () => {
+  it("reports binding presence without exposing secret values", () => {
+    const result = getAiMaintenanceDiagnostics({
+      AI_CRON_TEST_TOKEN: "private-test-token",
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "private-service-role-key",
+      GEMINI_API_KEY: "private-gemini-key",
+    });
+
+    expect(result.bindings).toEqual({
+      manualAuditTokenConfigured: true,
+      supabaseUrlConfigured: true,
+      supabaseServiceRoleKeyConfigured: true,
+      geminiApiKeyConfigured: true,
+    });
+    expect(JSON.stringify(result)).not.toContain("private-");
+    expect(result.diagnosticsOnly).toBe(true);
+  });
+
+  it("reports missing bindings as false", () => {
+    const result = getAiMaintenanceDiagnostics({});
+    expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
+  });
+});
