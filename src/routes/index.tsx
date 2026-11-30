@@ -128,7 +128,8 @@ function Home() {
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
         <CrossfadeHeroArtwork />
-        <div className="relative z-10 max-w-full sm:max-w-[62%]">\n          <div className="esports-kicker mb-3">{en ? "GAMING CREATOR WORKSPACE" : "GAMING CREATOR WORKSPACE"}</div>
+        <div className="relative z-10 max-w-full sm:max-w-[62%]">
+          <div className="esports-kicker mb-3">{en ? "GAMING CREATOR WORKSPACE" : "GAMING CREATOR WORKSPACE"}</div>
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
@@ -166,7 +167,7 @@ function Home() {
           </button>
         </div>
         {spotlightLoading ? (
-          <div className="esports-panel flex min-h-36 items-center justify-center gap-3 p-6 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse text-primary" />{en ? "Loading discovered heroes..." : "မှတ်သားထားတဲ့ Hero တွေကို ဖတ်နေပါတယ်..."}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={en ? "Loading heroes" : "Hero များ ဖတ်နေသည်"}>{[0, 1, 2, 3].map((item) => <div key={item} className="esports-panel overflow-hidden p-0"><div className="h-40 animate-pulse bg-white/[.06]" /><div className="space-y-3 p-4"><div className="h-3 w-1/3 animate-pulse rounded bg-white/[.08]" /><div className="h-5 w-2/3 animate-pulse rounded bg-white/[.08]" /><div className="h-12 animate-pulse rounded-lg bg-white/[.05]" /></div></div>)}</div>
         ) : spotlightShown.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {spotlightShown.map((item) => (
@@ -184,11 +185,8 @@ function Home() {
                   <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-[10px] font-semibold text-white/90">{item.game}</span>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-md border border-primary/20 bg-primary/[.07] px-2 py-1 text-[10px] font-bold tracking-wide text-primary">{item.genre}</span>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Featured game</span>
-                </div>
-                <h3 className="mt-2 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
+                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "DISCOVERED IN APP" : "APP မှ ရှာဖွေတွေ့ရှိထားသည်"}</p>
+                <h3 className="mt-1 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
                 <div className="mt-3 rounded-lg border border-border bg-white/[.025] p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{en ? "Featured hero" : "ဖော်ပြထားသော Hero"}</p>
                   <p className="mt-1 font-display text-base font-bold text-primary">{item.hero}</p>
