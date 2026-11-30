@@ -24,4 +24,9 @@ describe("AI maintenance diagnostics", () => {
     const result = getAiMaintenanceDiagnostics({});
     expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
   });
+
+  it("safely handles an undefined Worker environment", () => {
+    const result = getAiMaintenanceDiagnostics(undefined);
+    expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
+  });
 });

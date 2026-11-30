@@ -19,9 +19,31 @@ type ManualAuditEnv = {
   GEMINI_API_KEY?: string;
 };
 
+/**
+ * Nitro's custom Worker wrapper can receive an undefined second fetch argument.
+ * On Cloudflare Workers, resolve bindings from the official runtime module as
+ * a fallback instead of dereferencing an absent argument.
+ */
+async function resolveWorkerEnv(rawEnv: unknown): Promise<ManualAuditEnv> {
+  if (rawEnv !== null && typeof rawEnv === "object") {
+    return rawEnv as ManualAuditEnv;
+  }
+
+  try {
+    const runtime = await import("cloudflare:workers");
+    return runtime.env as ManualAuditEnv;
+  } catch (error) {
+    console.error("Cloudflare Worker bindings are unavailable", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      errorMessage: error instanceof Error ? error.message : "Non-Error rejection",
+    });
+    return {};
+  }
+}
+
 /** Report only whether required bindings exist; never return secret values. */
 export function getAiMaintenanceDiagnostics(rawEnv: unknown) {
-  const env = rawEnv as ManualAuditEnv;
+  const env = (rawEnv ?? {}) as ManualAuditEnv;
   return {
     worker: "burma-gameplay-creator",
     diagnosticsOnly: true,
@@ -131,18 +153,19 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const workerEnv = await resolveWorkerEnv(env);
     const url = new URL(request.url);
     if (url.pathname === "/internal/ai-maintenance/diagnostics") {
       if (request.method !== "GET") {
         return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET" } });
       }
-      return Response.json(getAiMaintenanceDiagnostics(env), {
+      return Response.json(getAiMaintenanceDiagnostics(workerEnv), {
         headers: { "Cache-Control": "no-store" },
       });
     }
     if (url.pathname === "/internal/ai-maintenance/run") {
       try {
-        return await handleManualAiAudit(request, env);
+        return await handleManualAiAudit(request, workerEnv);
       } catch (error) {
         // Catch failures that happen before the audit handler's own guarded section.
         console.error("Manual AI audit route crashed", {
@@ -154,7 +177,7 @@ export default {
     }
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, workerEnv, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
