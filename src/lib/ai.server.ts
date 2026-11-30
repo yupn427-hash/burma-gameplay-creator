@@ -215,7 +215,7 @@ function isHttpsImageUrl(value: string): boolean {
   catch { return false; }
 }
 
-async function getWebSearchContext(query: string, includeImages = false, signal?: AbortSignal): Promise<WebSearchContext> {
+async function getWebSearchContext(query: string, includeImages = false): Promise<WebSearchContext> {
   const env = getAiRuntimeEnv();
   const result = await searchTavily(env, query, { includeImages, maxResults: 5 });
   if (result.status === "not_configured") {
@@ -1335,7 +1335,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // This keeps Tavily from consuming credits on the Free-plan default.
     const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
     const webSearch = webSearchEnabled && options?.webSearchQuery
-      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
+      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
     if (options?.forceWebSearch && !webSearch.prompt.includes("WEB SEARCH RESULTS")) {
       throw new Error("Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily API key နှင့် Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
