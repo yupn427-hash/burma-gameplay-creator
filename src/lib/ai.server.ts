@@ -203,7 +203,7 @@ QUALITY RULES:
 
 type ProviderError = Error & { httpStatus?: number; provider?: string };
 
-const AI_REQUEST_TIMEOUT_MS = 30_000;
+const AI_REQUEST_TIMEOUT_MS = 60_000;
 
 type TavilyImageResult = { url?: string; description?: string };
 type TavilySearchResult = {
