@@ -1,0 +1,46 @@
+name: Validate AI feature changes
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/lib/ai.functions.ts"
+      - "src/lib/ai.server.ts"
+      - "src/lib/ai-evaluation.ts"
+      - "src/lib/ai.functions.test.ts"
+      - ".github/workflows/**"
+      - "package.json"
+      - "bun.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Build, type-check, lint, and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Cloudflare Worker
+        run: bun run build
+
+      - name: Type-check the application
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+
+      - name: Run ESLint
+        run: "bunx eslint . --rule 'prettier/prettier: off'"
+
+      - name: Run tests
+        run: bun run test
