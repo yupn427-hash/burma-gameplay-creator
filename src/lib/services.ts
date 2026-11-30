@@ -37,7 +37,7 @@ export type ContentPackageInput = {
   language: "my" | "en";
 };
 export type ContentPackageItem = {
-  title: string; concept: string; hook: string; audienceFit: string; format: string;
+  title: string; titleOptions: string[]; thumbnailTexts: string[]; concept: string; hook: string; audienceFit: string; format: string;
   sequence: string[]; payoff: string; editing: string; script: string; caption: string;
   hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
 };
