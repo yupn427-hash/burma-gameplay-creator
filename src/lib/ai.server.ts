@@ -1235,11 +1235,16 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         const cached = await cache.get(cacheKey);
         if (cached) {
           let cachedAnswer = JSON.parse(cached) as T;
-          if (name === "hero-encyclopedia" && !hasHeroImageUrls(cachedAnswer) && imageCacheKey) {
+          let imageCheckComplete = name !== "hero-encyclopedia" || hasHeroImageUrls(cachedAnswer);
+          if (name === "hero-encyclopedia" && !imageCheckComplete && imageCacheKey) {
             const savedImages = await cache.get(imageCacheKey);
-            if (savedImages) cachedAnswer = restoreHeroImageSnapshot(cachedAnswer, JSON.parse(savedImages));
+            if (savedImages === "none") imageCheckComplete = true;
+            else if (savedImages) {
+              cachedAnswer = restoreHeroImageSnapshot(cachedAnswer, JSON.parse(savedImages));
+              imageCheckComplete = hasHeroImageUrls(cachedAnswer);
+            }
           }
-          if (name !== "hero-encyclopedia" || hasHeroImageUrls(cachedAnswer)) {
+          if (imageCheckComplete) {
             console.info("AI response cache hit", { hasVerifiedImages: name === "hero-encyclopedia" ? hasHeroImageUrls(cachedAnswer) : undefined });
             await enqueueAiDailyReview(getAiRuntimeEnv(), name, prompt, cachedAnswer);
             return cachedAnswer;
@@ -1302,13 +1307,11 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       }
       if (cache && imageCacheKey && name === "hero-encyclopedia") {
         const imageSnapshot = getHeroImageSnapshot(parsed);
-        if (imageSnapshot) {
-          try {
-            await cache.put(imageCacheKey, JSON.stringify(imageSnapshot), { expirationTtl: 2592000 });
-            console.info("Hero image references persisted");
-          } catch (error) {
-            console.warn("Hero image reference persistence failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
-          }
+        try {
+          await cache.put(imageCacheKey, imageSnapshot ? JSON.stringify(imageSnapshot) : "none", { expirationTtl: imageSnapshot ? 2592000 : 300 });
+          console.info(imageSnapshot ? "Hero image references persisted" : "Hero image lookup negative-cached");
+        } catch (error) {
+          console.warn("Hero image reference persistence failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
         }
       }
       await recordPromptOutcome(name, activePrompt, true);
