@@ -313,13 +313,26 @@ function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
   }
   return value;
 }
-async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
-  const bucket = getAiRuntimeEnv().HERO_IMAGE_STORAGE;
-  if (!bucket || !value || typeof value !== "object" || Array.isArray(value)) return value;
+function isStoredHeroImageUrl(value: unknown): value is string {
+  return typeof value === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(value);
+}
 
+function hasValidImageSignature(contentType: string, bytes: Uint8Array): boolean {
+  if (contentType === "image/jpeg") return bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (contentType === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  if (contentType === "image/gif") return bytes.length >= 6 && new TextDecoder().decode(bytes.subarray(0, 6)).match(/^GIF8[79]a$/) !== null;
+  if (contentType === "image/webp") return bytes.length >= 12 && new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP";
+  if (contentType === "image/avif") return bytes.length >= 12 && new TextDecoder().decode(bytes.subarray(4, 12)).includes("ftyp") && /avif|avis/.test(new TextDecoder().decode(bytes.subarray(8, 16)));
+  return false;
+}
+
+async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+
+  const bucket = getAiRuntimeEnv().HERO_IMAGE_STORAGE;
   const record = value as Record<string, unknown>;
   const candidates: Array<{ target: Record<string, unknown>; field: "heroImageUrl" | "imageUrl" }> = [];
-  if (typeof record.heroImageUrl === "string" && isHttpsImageUrl(record.heroImageUrl)) {
+  if (typeof record.heroImageUrl === "string" && record.heroImageUrl && !isStoredHeroImageUrl(record.heroImageUrl)) {
     candidates.push({ target: record, field: "heroImageUrl" });
   }
   for (const key of ["skills", "buildItems"]) {
@@ -327,7 +340,7 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
     for (const entry of record[key] as unknown[]) {
       if (entry && typeof entry === "object") {
         const item = entry as Record<string, unknown>;
-        if (typeof item.imageUrl === "string" && isHttpsImageUrl(item.imageUrl)) {
+        if (typeof item.imageUrl === "string" && item.imageUrl && !isStoredHeroImageUrl(item.imageUrl)) {
           candidates.push({ target: item, field: "imageUrl" });
         }
       }
@@ -336,12 +349,18 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
 
   for (const candidate of candidates) {
     const source = candidate.target[candidate.field] as string;
+    // Only an R2-backed URL is considered a usable image. Never cache a remote
+    // URL that may be blocked by hotlink protection or expire later.
+    candidate.target[candidate.field] = "";
+    if (!bucket || !isHttpsImageUrl(source)) continue;
+
     try {
       const url = new URL(source);
       const host = url.hostname.toLowerCase();
       if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")
         || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")
         || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.includes(":")) continue;
+
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
       const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       if (await bucket.head(key)) {
@@ -349,10 +368,17 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
         continue;
       }
 
-      const response = await fetch(url.toString(), { redirect: "manual", headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" } });
+      const response = await fetch(url.toString(), {
+        redirect: "manual",
+        headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" },
+        signal: AbortSignal.timeout(8000),
+      });
       if (!response.ok || response.status >= 300 || !response.body) continue;
       const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-      if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(contentType)) continue;
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(contentType)) {
+        await response.body.cancel();
+        continue;
+      }
       const declaredLength = Number(response.headers.get("content-length") ?? 0);
       const maxBytes = 5 * 1024 * 1024;
       if (declaredLength > maxBytes) { await response.body.cancel(); continue; }
@@ -376,11 +402,15 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
       const bytes = new Uint8Array(total);
       let offset = 0;
       for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      if (!hasValidImageSignature(contentType, bytes)) continue;
+
       await bucket.put(key, bytes, {
         httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
         customMetadata: { sourceHost: url.hostname },
       });
+      // Expose the image only after the R2 write has completed successfully.
       candidate.target[candidate.field] = `/api/hero-image/${key}`;
+      console.info("Hero image stored in R2", { contentType, bytes: total });
     } catch (error) {
       console.warn("R2 image persistence skipped", { errorName: error instanceof Error ? error.name : "UnknownError" });
     }
@@ -391,21 +421,21 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
 function hasHeroImageUrls(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
-  if (typeof record.heroImageUrl === "string" && record.heroImageUrl) return true;
-  return ["skills", "buildItems"].some((key) => Array.isArray(record[key]) && (record[key] as unknown[]).some((entry) => !!entry && typeof entry === "object" && typeof (entry as Record<string, unknown>).imageUrl === "string" && !!(entry as Record<string, unknown>).imageUrl));
+  if (isStoredHeroImageUrl(record.heroImageUrl)) return true;
+  return ["skills", "buildItems"].some((key) => Array.isArray(record[key]) && (record[key] as unknown[]).some((entry) => !!entry && typeof entry === "object" && isStoredHeroImageUrl((entry as Record<string, unknown>).imageUrl)));
 }
 
 function getHeroImageSnapshot(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const snapshot: Record<string, unknown> = {};
-  if (typeof record.heroImageUrl === "string" && record.heroImageUrl) snapshot.heroImageUrl = record.heroImageUrl;
+  if (isStoredHeroImageUrl(record.heroImageUrl)) snapshot.heroImageUrl = record.heroImageUrl;
   for (const key of ["skills", "buildItems"]) {
     if (!Array.isArray(record[key])) continue;
     snapshot[key] = (record[key] as unknown[]).map((entry) => {
       if (!entry || typeof entry !== "object") return null;
       const item = entry as Record<string, unknown>;
-      return { name: typeof item.name === "string" ? item.name : "", imageUrl: typeof item.imageUrl === "string" ? item.imageUrl : "" };
+      return { name: typeof item.name === "string" ? item.name : "", imageUrl: isStoredHeroImageUrl(item.imageUrl) ? item.imageUrl : "" };
     });
   }
   return hasHeroImageUrls(snapshot) ? snapshot : null;
@@ -415,21 +445,21 @@ function restoreHeroImageSnapshot<T>(value: T, snapshot: unknown): T {
   if (!value || typeof value !== "object" || Array.isArray(value) || !snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return value;
   const target = value as Record<string, unknown>;
   const saved = snapshot as Record<string, unknown>;
-  if (!target.heroImageUrl && typeof saved.heroImageUrl === "string") target.heroImageUrl = saved.heroImageUrl;
+  if (!isStoredHeroImageUrl(target.heroImageUrl) && isStoredHeroImageUrl(saved.heroImageUrl)) target.heroImageUrl = saved.heroImageUrl;
   for (const key of ["skills", "buildItems"]) {
     if (!Array.isArray(target[key]) || !Array.isArray(saved[key])) continue;
     const savedByName = new Map<string, string>();
     for (const entry of saved[key] as unknown[]) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
       const savedItem = entry as Record<string, unknown>;
-      if (typeof savedItem.name === "string" && typeof savedItem.imageUrl === "string" && savedItem.imageUrl) {
+      if (typeof savedItem.name === "string" && isStoredHeroImageUrl(savedItem.imageUrl)) {
         savedByName.set(savedItem.name, savedItem.imageUrl);
       }
     }
     target[key] = (target[key] as unknown[]).map((entry) => {
       if (!entry || typeof entry !== "object") return entry;
       const item = entry as Record<string, unknown>;
-      if (!item.imageUrl && typeof item.name === "string") {
+      if (!isStoredHeroImageUrl(item.imageUrl) && typeof item.name === "string") {
         const savedUrl = savedByName.get(item.name);
         if (savedUrl) return { ...item, imageUrl: savedUrl };
       }
@@ -1315,7 +1345,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v6:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v7:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
     if (cache && cacheKey) {
       try {
