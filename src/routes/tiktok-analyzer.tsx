@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus, CalendarDays, Save, BarChart3, TrendingUp } from "lucide-react";
+import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus, CalendarDays, Save, BarChart3, TrendingUp, Eye, MessageCircle, Share2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { analyzeConnectedTikTok, analyzeTikTok, growthAdvice, generateGamingGrowthPlan, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
@@ -9,7 +10,8 @@ import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type
 
 type PlanStyle = "highlights" | "tutorials" | "funny" | "mixed";
 const goals = ["Followers တိုးရန်", "Views တိုးရန်", "Engagement တိုးရန်", "LIVE ကြည့်သူ တိုးရန်"];
-type ConnectionStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[] };
+type ConnectionStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; configuration?: { videoListEnabled?: boolean } };
+type TikTokVideoMetric = { id: string; title: string; description: string; coverImageUrl: string | null; shareUrl: string; duration: number | null; createdAt: string | null; views: number; likes: number; comments: number; shares: number };
 
 export const Route = createFileRoute("/tiktok-analyzer")({
   head: () => seo("TikTok Creator Hub", "TikTok အကောင့်စစ်ဆေးခြင်းနှင့် Gaming Creator တိုးတက်ရေးကိရိယာများ"),
@@ -22,6 +24,10 @@ function Page() {
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
+  const [videos, setVideos] = useState<TikTokVideoMetric[]>([]);
+  const [loadingVideos, setLoadingVideos] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoHistorySaved, setVideoHistorySaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const task = useTask(analyzeConnectedTikTok);
   const manualTask = useTask(analyzeTikTok);
@@ -62,6 +68,29 @@ function Page() {
   };
 
   useEffect(() => { void refreshConnection(); }, []);
+
+  const loadTikTokVideos = async () => {
+    setLoadingVideos(true);
+    setVideoError(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session?.access_token) throw new Error("App အကောင့်ကို ပြန်ဝင်ပါ။");
+      const response = await fetch("/api/tiktok/videos", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${data.session.access_token}` },
+      });
+      const payload = await response.json() as { videos?: TikTokVideoMetric[]; historySaved?: boolean; error?: string };
+      if (!response.ok) throw new Error(payload.error ?? "TikTok Video စာရင်းရယူ၍ မရပါ။");
+      setVideos(payload.videos ?? []);
+      setVideoHistorySaved(Boolean(payload.historySaved));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "TikTok Video စာရင်းရယူ၍ မရပါ။";
+      setVideoError(message);
+      toast.error(message);
+    } finally {
+      setLoadingVideos(false);
+    }
+  };
 
   const result = task.data;
   const stats = result?.stats;
@@ -218,11 +247,63 @@ function Page() {
               ))}
             </div>
             <button className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>
-            <p className="text-xs text-muted-foreground">မှတ်ချက် — TikTok API မှ ခွင့်ပြုထားသော Followers, Following, Likes နှင့် Video Count ကိုသာ ပြထားသည်။ Per-video Views, Watch Time နှင့် ပရိသတ်အသေးစိတ်စာရင်းများ မပါဝင်ပါ။</p>
+            <p className="text-xs text-muted-foreground">မှတ်ချက် — Profile Statistics နဲ့ Per-video Views, Likes, Comments, Shares တို့ကို သက်ဆိုင်ရာ TikTok ခွင့်ပြုချက်ရရှိမှသာ ပြသနိုင်ပါတယ်။ Display API မှာ Watch Time မပါဝင်ပါ။</p>
             <button className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />ပြန်လည်စစ်ဆေးရန်</button>
           </div>
         )}
       </Result>
+      {connection?.connected && (
+        <section className="panel mb-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">{language === "en" ? "Recent TikTok Video Analytics" : "နောက်ဆုံး TikTok Video Analytics"}</h2>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Fetch up to 20 recent public videos. Each refresh saves a timestamped metrics snapshot to your account." : "မကြာသေးမီက Public Video ၂၀ ခုအထိ ရယူနိုင်ပါတယ်။ ပြန်လည်ရယူတိုင်း Views, Likes, Comments နဲ့ Shares ကို အချိန်မှတ်တမ်းနဲ့ သိမ်းပါမယ်။"}</p>
+            </div>
+            {connection.configuration?.videoListEnabled && connection.scopes?.includes("video.list") && (
+              <button className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
+                <RefreshCw className={`h-4 w-4 ${loadingVideos ? "animate-spin" : ""}`} />
+                {loadingVideos ? "ရယူနေသည်..." : "Video စာရင်း ရယူရန်"}
+              </button>
+            )}
+          </div>
+          {!connection.configuration?.videoListEnabled ? (
+            <p className="rounded-lg border border-border bg-secondary/40 p-3 text-sm leading-6 text-muted-foreground">
+              {language === "en" ? "Per-video analytics is waiting for TikTok app approval of the video.list scope. Enable TIKTOK_VIDEO_LIST_ENABLED only after the scope is approved in TikTok Developer Portal." : "Per-video Analytics ကို အသုံးပြုရန် TikTok Developer Portal မှ video.list ခွင့်ပြုချက် အရင်အတည်ပြုရပါမယ်။ ခွင့်ပြုချက်ရပြီးမှ Cloudflare Worker မှာ TIKTOK_VIDEO_LIST_ENABLED=true ကို ဖွင့်ပါ။"}
+            </p>
+          ) : !connection.scopes?.includes("video.list") ? (
+            <p className="rounded-lg border border-border bg-secondary/40 p-3 text-sm leading-6 text-muted-foreground">
+              {language === "en" ? "Reconnect TikTok from Settings and grant the video.list permission to view your recent public videos." : "နောက်ဆုံး Public Video များကို ကြည့်ရန် Settings မှတစ်ဆင့် TikTok ကို ပြန်ချိတ်ဆက်ပြီး video.list ခွင့်ပြုချက်ပေးပါ။"}
+              {" "}<a className="font-semibold text-primary underline" href="/settings">Settings</a>
+            </p>
+          ) : null}
+          {videoError && <p className="text-sm text-destructive">{videoError}</p>}
+          {videoHistorySaved && videos.length > 0 && <p className="text-xs text-success">{language === "en" ? "Metrics snapshot saved to your account." : "Analytics မှတ်တမ်းကို အကောင့်ထဲ သိမ်းပြီးပါပြီ။"}</p>}
+          {videos.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {videos.map((video) => (
+                <article key={video.id} className="overflow-hidden rounded-xl border border-border">
+                  <div className="flex gap-3 p-3">
+                    {video.coverImageUrl && <img src={video.coverImageUrl} alt="" className="h-24 w-20 shrink-0 rounded-lg object-cover" loading="lazy" />}
+                    <div className="min-w-0 flex-1">
+                      <a href={video.shareUrl} target="_blank" rel="noreferrer" className="line-clamp-2 text-sm font-semibold hover:text-primary">{video.title}</a>
+                      <p className="mt-1 text-xs text-muted-foreground">{video.createdAt ? new Date(video.createdAt).toLocaleDateString() : "Date unavailable"}{video.duration ? ` · ${video.duration}s` : ""}</p>
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{video.views.toLocaleString()}</span>
+                        <span className="inline-flex items-center gap-1"><Heart className="h-3.5 w-3.5" />{video.likes.toLocaleString()}</span>
+                        <span className="inline-flex items-center gap-1"><MessageCircle className="h-3.5 w-3.5" />{video.comments.toLocaleString()}</span>
+                        <span className="inline-flex items-center gap-1"><Share2 className="h-3.5 w-3.5" />{video.shares.toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          {connection.configuration?.videoListEnabled && connection.scopes?.includes("video.list") && !videos.length && !videoError && (
+            <p className="text-sm text-muted-foreground">{language === "en" ? "No video metrics loaded yet. Select the button to fetch your latest public posts." : "Video Analytics မရသေးပါ။ အပေါ်က ခလုတ်ကို နှိပ်ပြီး နောက်ဆုံး Public Video များကို ရယူပါ။"}</p>
+          )}
+        </section>
+      )}
       <section className="panel space-y-4">
         <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>{language === "en" ? "Account Growth Recommendations" : "အကောင့်တိုးတက်ရေး အကြံပြုချက်"}</div>
         <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
