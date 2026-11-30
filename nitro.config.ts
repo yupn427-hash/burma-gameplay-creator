@@ -4,6 +4,7 @@ export default defineConfig({
   cloudflare: {
     wrangler: {
       name: "burma-gameplay-creator",
+      compatibility_flags: ["enable_request_signal"],
       // Keep the existing production KV namespace attached on every Wrangler deploy.
       kv_namespaces: [
         {
