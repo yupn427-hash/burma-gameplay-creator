@@ -689,7 +689,21 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
     const rows = await response.json() as Array<{ version_id: string; previous_version_id: string | null; failure_count: number }>;
     const row = rows[0];
     if (!row || row.version_id !== active.versionId) return;
-    const patchActive = async (body: Record<string, unknown>) => fetch(activeUrl, { method: "PATCH", headers, body: JSON.stringify(body) });
+    // Use compare-and-set filters so a delayed request cannot overwrite a
+    // newer prompt version activated by the scheduled optimizer.
+    const activeUpdateUrl = new URL(activeUrl);
+    activeUpdateUrl.searchParams.set("version_id", `eq.${row.version_id}`);
+    const updateHeaders = { ...headers, Prefer: "return=representation" };
+    const patchActive = async (body: Record<string, unknown>) => {
+      const updateResponse = await fetch(activeUpdateUrl, {
+        method: "PATCH", headers: updateHeaders, body: JSON.stringify(body),
+      });
+      if (!updateResponse.ok) {
+        throw new Error(`Prompt active-state update failed: HTTP ${updateResponse.status}`);
+      }
+      const updated = await updateResponse.json() as Array<{ version_id: string }>;
+      return updated.length > 0;
+    };
     if (success) {
       await patchActive({ failure_count: 0 });
       return;
@@ -700,14 +714,15 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
       return;
     }
     if (action.type === "rollback") {
-      const rollbackResponse = await patchActive({
+      const rolledBack = await patchActive({
         version_id: action.previousVersionId,
         previous_version_id: null,
         failure_count: action.failureCount,
         updated_at: new Date().toISOString(),
       });
-      if (!rollbackResponse.ok) {
-        throw new Error(`Prompt rollback pointer update failed: HTTP ${rollbackResponse.status}`);
+      if (!rolledBack) {
+        console.info("AI prompt rollback skipped because the active version changed concurrently", { task });
+        return;
       }
       const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
         method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
@@ -722,9 +737,14 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
       }
       console.warn("AI prompt automatically rolled back after repeated failures", { task });
     } else {
-      const disableResponse = await fetch(activeUrl, { method: "DELETE", headers });
+      const disableResponse = await fetch(activeUpdateUrl, { method: "DELETE", headers: updateHeaders });
       if (!disableResponse.ok) {
         throw new Error(`Prompt overlay disable failed: HTTP ${disableResponse.status}`);
+      }
+      const disabledRows = await disableResponse.json() as Array<{ version_id: string }>;
+      if (!disabledRows.length) {
+        console.info("AI prompt disable skipped because the active version changed concurrently", { task });
+        return;
       }
       const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
         method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
@@ -1350,7 +1370,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
 
 export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
-  let promptResponseReceived = false;
+  let promptRequestAttempted = false;
   try {
     // Count every logical AI request before cache lookup so cached responses cannot bypass quotas.
     await enforceAiRequestLimits();
@@ -1358,7 +1378,12 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
-    const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal }));
+    const request = (input: string) => {
+      // Count provider errors/timeouts as prompt failures too, not only failures
+      // that happen after a model response has already arrived.
+      if (activePrompt) promptRequestAttempted = true;
+      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal }));
+    };
     const cacheRouteConfig = getProviderConfig();
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
@@ -1432,7 +1457,6 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(enrichedPrompt);
-    promptResponseReceived = true;
     let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
@@ -1468,7 +1492,6 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${prompt}\nJSON to repair:\n${repairInput}`
       );
       finalResponse = repairResponse;
-      promptResponseReceived = true;
       parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
@@ -1502,7 +1525,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
 
   } catch (e) {
     if (options?.signal?.aborted) throw e;
-    if (promptResponseReceived) await recordPromptOutcome(name, activePrompt, false);
+    if (promptRequestAttempted) await recordPromptOutcome(name, activePrompt, false);
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
     const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
