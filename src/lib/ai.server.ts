@@ -1349,7 +1349,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         : "Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
     }
     const enrichedPrompt = webSearch.prompt ? `${prompt}\n\n${webSearch.prompt}` : prompt;
-    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(), name);
+    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(), name, prompt);
     const memoryEnrichedPrompt = learningMemory ? `${enrichedPrompt}\n\n${learningMemory}` : enrichedPrompt;
 
     const language = options?.language ?? "my";
