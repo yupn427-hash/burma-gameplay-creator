@@ -16,6 +16,7 @@ type AiRuntimeEnv = {
   AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
   GEMINI_API_KEY?: string;
+  GEMINI_API_KEY_BACKUP?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
@@ -79,6 +80,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_PROVIDER_CREATIVE: runtimeEnv?.AI_PROVIDER_CREATIVE ?? localEnv.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: runtimeEnv?.AI_FALLBACK_PROVIDERS ?? localEnv.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
+    GEMINI_API_KEY_BACKUP: runtimeEnv?.GEMINI_API_KEY_BACKUP ?? localEnv.GEMINI_API_KEY_BACKUP,
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
@@ -302,7 +304,8 @@ function getProviderConfig() {
     AI_PROVIDER: env.AI_PROVIDER, AI_PROVIDER_FAST: env.AI_PROVIDER_FAST,
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
-    GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_API_KEY_BACKUP: env.GEMINI_API_KEY_BACKUP,
+    OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
     AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
@@ -572,8 +575,12 @@ type ProviderResult = {
   thinkingTokens?: number;
 };
 
-function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter", config: ReturnType<typeof getProviderConfig>) {
-  if (provider === "gemini") return config.GEMINI_API_KEY;
+function providerApiKey(
+  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter",
+  config: ReturnType<typeof getProviderConfig>,
+  apiKeySlot: "primary" | "backup" = "primary",
+) {
+  if (provider === "gemini") return apiKeySlot === "backup" ? config.GEMINI_API_KEY_BACKUP : config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
   if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return config.OPENROUTER_API_KEY;
@@ -614,13 +621,14 @@ async function requestJson(
   console.info("Multi-AI request started", {
     route: route.kind,
     providers: route.candidates.map((candidate) => candidate.provider),
+    geminiCredentialSlots: route.candidates.filter((candidate) => candidate.provider === "gemini").map((candidate) => candidate.apiKeySlot ?? "primary"),
     task: name,
     inputChars: input.length,
   });
 
   let lastError: unknown;
   for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
-    const apiKey = providerApiKey(candidate.provider, config);
+    const apiKey = providerApiKey(candidate.provider, config, candidate.apiKeySlot);
     if (!apiKey) continue;
     console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
@@ -809,6 +817,7 @@ async function requestJson(
       console.warn("AI provider attempt failed; checking fallback", {
         provider: candidate.provider,
         model: candidate.model,
+        credentialSlot: candidate.provider === "gemini" ? candidate.apiKeySlot ?? "primary" : undefined,
         task: name,
         status: providerError.httpStatus,
         errorName: error instanceof Error ? error.name : "UnknownError",
