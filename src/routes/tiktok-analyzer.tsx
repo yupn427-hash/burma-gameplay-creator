@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus, CalendarDays, Save, BarChart3, TrendingUp, Eye, MessageCircle, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,6 +28,7 @@ function Page() {
   const [loadingVideos, setLoadingVideos] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoHistorySaved, setVideoHistorySaved] = useState(false);
+  const videoController = useRef<AbortController | null>(null);
   const [saving, setSaving] = useState(false);
   const task = useTask(analyzeConnectedTikTok, "task:tiktok-connected");
   const manualTask = useTask(analyzeTikTok, "task:tiktok-manual");
@@ -68,28 +69,35 @@ function Page() {
     }
   };
 
-  useEffect(() => { void refreshConnection(); }, []);
+  useEffect(() => { void refreshConnection(); return () => { videoController.current?.abort(); }; }, []);
 
   const loadTikTokVideos = async () => {
+    videoController.current?.abort();
+    const controller = new AbortController();
+    videoController.current = controller;
     setLoadingVideos(true);
     setVideoError(null);
     try {
       const { data } = await supabase.auth.getSession();
       if (!data.session?.access_token) throw new Error("App အကောင့်ကို ပြန်ဝင်ပါ။");
+      if (controller.signal.aborted) return;
       const response = await fetch("/api/tiktok/videos", {
         method: "POST",
         headers: { Authorization: `Bearer ${data.session.access_token}` },
+        signal: controller.signal,
       });
       const payload = await response.json() as { videos?: TikTokVideoMetric[]; historySaved?: boolean; error?: string };
       if (!response.ok) throw new Error(payload.error ?? "TikTok Video စာရင်းရယူ၍ မရပါ။");
+      if (controller.signal.aborted) return;
       setVideos(payload.videos ?? []);
       setVideoHistorySaved(Boolean(payload.historySaved));
     } catch (error) {
+      if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
       const message = error instanceof Error ? error.message : "TikTok Video စာရင်းရယူ၍ မရပါ။";
       setVideoError(message);
       toast.error(message);
     } finally {
-      setLoadingVideos(false);
+      if (videoController.current === controller) { videoController.current = null; setLoadingVideos(false); }
     }
   };
 
@@ -263,10 +271,10 @@ function Page() {
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Fetch up to 20 recent public videos. Each refresh saves a timestamped metrics snapshot to your account." : "မကြာသေးမီက Public Video ၂၀ ခုအထိ ရယူနိုင်ပါတယ်။ ပြန်လည်ရယူတိုင်း Views, Likes, Comments နဲ့ Shares ကို အချိန်မှတ်တမ်းနဲ့ သိမ်းပါမယ်။"}</p>
             </div>
             {connection.configuration?.videoListEnabled && connection.scopes?.includes("video.list") && (
-              <button type="button" className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
+              <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
                 <RefreshCw className={`h-4 w-4 ${loadingVideos ? "animate-spin" : ""}`} />
                 {loadingVideos ? "ရယူနေသည်..." : "Video စာရင်း ရယူရန်"}
-              </button>
+              </button>{loadingVideos && <button type="button" className="btn btn-ghost" onClick={() => { videoController.current?.abort(); setLoadingVideos(false); }}>ရပ်တန့်ရန်</button>}</div>
             )}
           </div>
           {!connection.configuration?.videoListEnabled ? (
