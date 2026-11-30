@@ -42,7 +42,7 @@ function CrossfadeHeroArtwork() {
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[82%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_22%)]">
+    <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[58%] overflow-hidden opacity-70 [mask-image:linear-gradient(to_right,transparent,black_30%)] sm:w-[72%] sm:opacity-100 lg:w-[82%]">
       {layers.map((src, index) => (
         <img key={index} src={src} alt="" decoding="async" fetchPriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-center " + (activeLayer === index ? "is-active" : "")} />
       ))}
@@ -56,6 +56,7 @@ function Home() {
   const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
+  const [failedSpotlightImages, setFailedSpotlightImages] = useState<Set<string>>(() => new Set());
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
@@ -127,7 +128,8 @@ function Home() {
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
         <CrossfadeHeroArtwork />
-        <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
+        <div className="relative z-10 max-w-full sm:max-w-[62%]">
+          <div className="esports-kicker mb-3">{en ? "GAMING CREATOR WORKSPACE" : "GAMING CREATOR WORKSPACE"}</div>
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
@@ -160,19 +162,19 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "POPULAR GAMES & HEROES" : "လူကြိုက်များသော GAME နှင့် HERO များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Heroes discovered and saved by your app, rotating automatically." : "App မှာ ရှာဖွေတွေ့ရှိပြီး မှတ်သားထားတဲ့ Hero တွေကို အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
-          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-10 items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Show another mix" : "နောက်ထပ် အတွဲပြောင်းကြည့်မယ်"}
           </button>
         </div>
         {spotlightLoading ? (
-          <div className="esports-panel flex min-h-36 items-center justify-center gap-3 p-6 text-sm text-muted-foreground"><Sparkles className="h-4 w-4 animate-pulse text-primary" />{en ? "Loading discovered heroes..." : "မှတ်သားထားတဲ့ Hero တွေကို ဖတ်နေပါတယ်..."}</div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={en ? "Loading heroes" : "Hero များ ဖတ်နေသည်"}>{[0, 1, 2, 3].map((item) => <div key={item} className="esports-panel overflow-hidden p-0"><div className="h-40 animate-pulse bg-white/[.06]" /><div className="space-y-3 p-4"><div className="h-3 w-1/3 animate-pulse rounded bg-white/[.08]" /><div className="h-5 w-2/3 animate-pulse rounded bg-white/[.08]" /><div className="h-12 animate-pulse rounded-lg bg-white/[.05]" /></div></div>)}</div>
         ) : spotlightShown.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
                 <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  {item.imageUrl ? (
-                    <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  {item.imageUrl && !failedSpotlightImages.has(item.game + "::" + item.hero) ? (
+                    <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={() => setFailedSpotlightImages((current) => new Set(current).add(item.game + "::" + item.hero))} />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]">
                       <span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span>
@@ -183,11 +185,8 @@ function Home() {
                   <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-[10px] font-semibold text-white/90">{item.game}</span>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-md border border-primary/20 bg-primary/[.07] px-2 py-1 text-[10px] font-bold tracking-wide text-primary">{item.genre}</span>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Featured game</span>
-                </div>
-                <h3 className="mt-2 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
+                <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "DISCOVERED IN APP" : "APP မှ ရှာဖွေတွေ့ရှိထားသည်"}</p>
+                <h3 className="mt-1 text-sm font-bold leading-5 text-foreground">{item.game}</h3>
                 <div className="mt-3 rounded-lg border border-border bg-white/[.025] p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{en ? "Featured hero" : "ဖော်ပြထားသော Hero"}</p>
                   <p className="mt-1 font-display text-base font-bold text-primary">{item.hero}</p>
