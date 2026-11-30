@@ -109,7 +109,7 @@ function EditingPlanView({ value, language }: { value: string; language: ResultL
       if (number || bullet) { list.push({ kind: number ? "number" : "bullet", text: (number || bullet)![1] }); continue; }
       flush();
       if (/^>\s?/.test(line)) output.push(<p key={output.length} className="rounded-lg border-l-2 border-primary bg-primary/5 px-3 py-2 text-sm leading-6">{inline(line.replace(/^>\s?/, ""))}</p>);
-      else output.push(<p key={output.length} className="text-sm leading-7">{inline(line)}</p>);
+      else output.push(<div key={output.length} className="rounded-xl border border-border/80 bg-background/60 p-3 text-sm leading-7 sm:p-4">{inline(line)}</div>);
     }
     flush();
     return output;
