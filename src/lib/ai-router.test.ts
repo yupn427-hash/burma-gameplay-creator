@@ -10,7 +10,7 @@ describe("Multi-AI provider routing", () => {
     });
     expect(route.kind).toBe("reasoning");
     expect(route.candidates[0]).toEqual({ provider: "openai", model: "reasoning-model" });
-    expect(route.candidates[1]).toEqual({ provider: "gemini", model: "gemini-base" });
+    expect(route.candidates[1]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
   });
 
   it("routes creative tasks to Anthropic when configured", () => {
@@ -111,7 +111,7 @@ describe("Multi-AI provider routing", () => {
       AI_PROVIDER_REASONING: "openai", OPENAI_MODEL: "openai-model",
       GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-fallback",
     });
-    expect(route.candidates).toEqual([{ provider: "gemini", model: "gemini-fallback" }]);
+    expect(route.candidates).toEqual([{ provider: "gemini", model: "gemini-fallback", apiKeySlot: "primary" }]);
   });
 
   it("orders configured providers without duplicates", () => {
