@@ -241,21 +241,69 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<void> {
       const candidate = inserted[0];
       if (!candidate?.id) throw new Error("Candidate version insert did not return an id.");
 
-      await db(env, `ai_prompt_active?on_conflict=task`, {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify({
-          task, version_id: candidate.id,
-          previous_version_id: active?.version_id ?? null,
-          failure_count: 0,
-          updated_at: new Date().toISOString(),
-        }),
-      });
-      await db(env, `ai_prompt_versions?id=eq.${candidate.id}`, {
+      // Mark the candidate active before claiming the task pointer. The pointer
+      // update itself is compare-and-set so concurrent cron runs cannot overwrite
+      // a newer version that another run has already activated.
+      await db(env, `ai_prompt_versions?id=eq.${candidate.id}&status=eq.candidate`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ status: "active", activated_at: new Date().toISOString() }),
       });
+
+      let pointerUpdated: Array<{ version_id: string }>;
+      try {
+        if (active?.version_id) {
+          pointerUpdated = await db<Array<{ version_id: string }>>(
+            env,
+            `ai_prompt_active?task=eq.${encodeURIComponent(task)}&version_id=eq.${encodeURIComponent(active.version_id)}`,
+            {
+              method: "PATCH",
+              headers: { Prefer: "return=representation" },
+              body: JSON.stringify({
+                version_id: candidate.id,
+                previous_version_id: active.version_id,
+                failure_count: 0,
+                updated_at: new Date().toISOString(),
+              }),
+            },
+          );
+        } else {
+          // A plain insert (not an upsert) lets the unique task constraint elect
+          // one winner when two first-time activations race.
+          pointerUpdated = await db<Array<{ version_id: string }>>(env, "ai_prompt_active", {
+            method: "POST",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({
+              task,
+              version_id: candidate.id,
+              previous_version_id: null,
+              failure_count: 0,
+              updated_at: new Date().toISOString(),
+            }),
+          });
+        }
+      } catch (error) {
+        await db(env, `ai_prompt_versions?id=eq.${candidate.id}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "rejected" }),
+        });
+        throw error;
+      }
+
+      if (pointerUpdated.length !== 1 || pointerUpdated[0]?.version_id !== candidate.id) {
+        await db(env, `ai_prompt_versions?id=eq.${candidate.id}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ status: "rejected" }),
+        });
+        await recordRun(env, task, "skipped", {
+          reason: "Another optimizer run changed the active prompt first; this candidate was not activated.",
+          candidateVersion: version,
+        });
+        continue;
+      }
+
       if (active?.version_id) {
         await db(env, `ai_prompt_versions?id=eq.${active.version_id}`, {
           method: "PATCH",
