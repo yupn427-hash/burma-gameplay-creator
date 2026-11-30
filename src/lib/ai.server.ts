@@ -196,16 +196,6 @@ type ProviderError = Error & { httpStatus?: number; provider?: string };
 
 const AI_REQUEST_TIMEOUT_MS = 60_000;
 
-type TavilyImageResult = { url?: string; description?: string };
-type TavilySearchResult = {
-  title?: string;
-  url?: string;
-  content?: string;
-  score?: number;
-  published_date?: string;
-  images?: TavilyImageResult[];
-};
-
 type WebSearchSource = { title: string; url: string };
 type WebSearchImage = { url: string; description: string; sourceTitle?: string };
 type WebSearchContext = { prompt: string; sources: WebSearchSource[]; images: WebSearchImage[] };
