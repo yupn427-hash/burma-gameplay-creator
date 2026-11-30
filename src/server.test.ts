@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAiMaintenanceDiagnostics } from "./server";
+import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 
 describe("AI maintenance diagnostics", () => {
   it("reports binding presence without exposing secret values", () => {

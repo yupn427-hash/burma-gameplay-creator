@@ -4,6 +4,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { runPromptImprovement } from "./lib/ai-prompt-improver";
 import { runDailyAiReview } from "./lib/ai-review-queue";
+import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -39,21 +40,6 @@ async function resolveWorkerEnv(rawEnv: unknown): Promise<ManualAuditEnv> {
     });
     return {};
   }
-}
-
-/** Report only whether required bindings exist; never return secret values. */
-export function getAiMaintenanceDiagnostics(rawEnv: unknown) {
-  const env = (rawEnv ?? {}) as ManualAuditEnv;
-  return {
-    worker: "burma-gameplay-creator",
-    diagnosticsOnly: true,
-    bindings: {
-      manualAuditTokenConfigured: Boolean(env.AI_CRON_TEST_TOKEN),
-      supabaseUrlConfigured: Boolean(env.SUPABASE_URL),
-      supabaseServiceRoleKeyConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
-      geminiApiKeyConfigured: Boolean(env.GEMINI_API_KEY),
-    },
-  };
 }
 
 // Compare UTF-8 bytes without Web Crypto so authentication does not depend on
