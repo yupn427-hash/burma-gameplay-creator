@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOUDFLARE_FREE_MODELS, resolveAiModelRoute } from "./ai-router";
+import { CLOUDFLARE_FREE_MODELS, DEFAULT_OPENROUTER_MODEL, resolveAiModelRoute } from "./ai-router";
 import { evaluateAiOutput, selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 
 describe("Multi-AI provider routing", () => {
@@ -18,7 +18,7 @@ describe("Multi-AI provider routing", () => {
       AI_PROVIDER: "cloudflare",
       AI: {},
     });
-    expect(route.candidates.map((candidate) => candidate.model).sort()).toEqual([...CLOUDFLARE_FREE_MODELS].sort());
+    expect(route.candidates.map((candidate) => candidate.model)).toEqual([...CLOUDFLARE_FREE_MODELS]);
   });
 
 
@@ -29,6 +29,21 @@ describe("Multi-AI provider routing", () => {
       OPENROUTER_MODEL_REASONING: "openai/gpt-4o-mini",
     });
     expect(route.candidates[0]).toEqual({ provider: "openrouter", model: "openai/gpt-4o-mini" });
+  });
+
+
+  it("pins OpenRouter to a named free model when no model is configured", () => {
+    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      AI_PROVIDER: "openrouter", OPENROUTER_API_KEY: "router-key",
+    });
+    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
+  });
+
+  it("replaces the dynamic OpenRouter free router alias with the pinned model", () => {
+    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      AI_PROVIDER: "openrouter", OPENROUTER_API_KEY: "router-key", OPENROUTER_MODEL: "openrouter/free",
+    });
+    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
   });
 
   it("random mode selects every configured provider as a candidate without a fixed primary", () => {
@@ -50,7 +65,7 @@ describe("Multi-AI provider routing", () => {
     });
     expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
     expect(route.candidates.every((candidate) => candidate.provider === "cloudflare")).toBe(true);
-    expect(route.candidates.map((candidate) => candidate.model).sort()).toEqual([...CLOUDFLARE_FREE_MODELS].sort());
+    expect(route.candidates.map((candidate) => candidate.model)).toEqual([...CLOUDFLARE_FREE_MODELS]);
   });
 
   it("keeps Cloudflare-only configuration isolated from other configured providers", () => {
@@ -64,12 +79,12 @@ describe("Multi-AI provider routing", () => {
 
   it("uses Gemini as the backwards-compatible default and orders OpenRouter before other fallbacks", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key", OPENROUTER_MODEL: "openrouter/free",
+      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key", 
       AI: {},
       AI_MODEL: "gemini-base",
     });
     expect(route.candidates[0]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
-    expect(route.candidates[1]).toEqual({ provider: "openrouter", model: "openrouter/free" });
+    expect(route.candidates[1]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
     expect(route.candidates[2].provider).toBe("cloudflare");
   });
 
