@@ -30,7 +30,8 @@ function urlBase64ToUint8Array(value: string): Uint8Array {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 const STORAGE_KEY = "planner";
-const dayNames = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];\nconst dayNamesEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const dayNames = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];
+const dayNamesEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const statusLabels: Record<PostStatus, string> = {
   planned: "စီစဉ်ထားသည်", ready: "တင်ရန်အသင့်", posted: "တင်ပြီး", skipped: "မတင်ဖြစ်",
 };
@@ -91,6 +92,17 @@ function Page() {
   const finishCloud = (controller: AbortController) => { if (cloudController.current === controller) { cloudController.current = null; setCloudBusy(false); } };
   const cancelCloud = () => { cloudController.current?.abort(); cloudController.current = null; setCloudBusy(false); };
   const en = language === "en";
+
+  useEffect(() => {
+    const syncLanguage = () => setLanguage(getCreatorPreferences().language);
+    syncLanguage();
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
+  }, []);
 
   useEffect(() => {
     setLanguage(getCreatorPreferences().language);
