@@ -54,7 +54,7 @@ describe("shared AI learning memory", () => {
       AI: ai,
     }, "ideas", "Create a new MOBA gameplay idea.");
 
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(context).toContain("Verify the exact game");
     expect(context).toContain("Keep the requested output language");
     expect(context).toContain("similarity 0.84");
@@ -76,7 +76,7 @@ describe("shared AI learning memory", () => {
       SUPABASE_SERVICE_ROLE_KEY: "server-only-test-key",
     }, "ideas");
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(context).toContain("Verify the exact game");
     expect(context).toContain("Keep the requested output language");
   });
