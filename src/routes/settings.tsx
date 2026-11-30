@@ -160,6 +160,70 @@ function Page() {
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
       {activeTask && <button type="button" className="btn btn-ghost" onClick={cancelTask}>လုပ်ဆောင်မှု ရပ်တန့်ရန်</button>}
 
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
+        {signedIn ? <>
+          <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder={en ? "Your name" : "သင့်အမည်"} /></label>
+          </div>
+          <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 sm:w-auto" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
+        </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
+      </section>
+
+      <section className="panel space-y-4">
+        <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Website & AI Preferences" : "Website နှင့် AI ဆက်တင်များ"}</h2></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-medium">{en ? "Website Language" : "Website ဘာသာစကား"}<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာဘာသာ</option><option value="en">English</option></select></label>
+          <label className="text-sm">{en ? "Primary Game" : "အဓိကကစားသည့် Game"}<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder={en ? "e.g. Mobile Legends" : "ဥပမာ - Mobile Legends"}/></label>
+          <label className="text-sm">{en ? "Content Tone" : "Content Tone"}<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
+        </div>
+        <p className="text-xs text-muted-foreground">{en ? "This language applies across the website interface and is also used as the default response language for AI tools. Your game and tone preferences are reused where relevant." : "ဤဘာသာစကားကို Website တစ်ခုလုံးရှိ ခေါင်းစဉ်၊ Menu နှင့် စာသားများတွင် အသုံးပြုမည်ဖြစ်ပြီး AI Tools များ၏ ပုံသေဖြေဆိုဘာသာစကားလည်း ဖြစ်ပါသည်။ Game နှင့် Tone ကို သက်ဆိုင်ရာနေရာများတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။"}</p>
+      </section>
+
+      <section className="panel space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Appearance & Theme" : "အသွင်အပြင်နှင့် Theme"}</h2></div>
+            <p className="mt-1 text-xs text-muted-foreground">{en ? "Choose a clean look. Changes preview instantly; save to keep them." : "ကိုယ်နှစ်သက်တဲ့ ပုံစံကို ရွေးချယ်ပါ။ ပြောင်းလဲမှုကို ချက်ချင်းမြင်ရပြီး သိမ်းဆည်းနိုင်ပါတယ်။"}</p></div>
+          <button type="button" className="btn btn-ghost settings-action-btn text-xs" onClick={() => savePreferences({ ...prefs, theme: "dark", accent: "lime", density: "comfortable", motion: true })}><RotateCcw className="h-4 w-4"/>{en ? "Restore defaults" : "မူလပုံစံ ပြန်ထားရန်"}</button>
+        </div>
+        <div className="space-y-3">
+          <div><h3 className="text-sm font-semibold">{en ? "Color mode" : "အလင်း / အမှောင် ပုံစံ"}</h3><p className="text-xs text-muted-foreground">{en ? "Choose your workspace surface." : "Website နောက်ခံပုံစံကို ရွေးချယ်ပါ။"}</p></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([{id:"dark",title:en?"Dark esports":"Dark Esports",desc:en?"Deep contrast, low glare":"အမှောင်နောက်ခံ၊ မျက်စိသက်သာ",bg:"#0b1220",panel:"#1e293b"},{id:"light",title:en?"Light":"Light",desc:en?"Bright, clean surfaces":"တောက်ပပြီး ရှင်းလင်းသောပုံစံ",bg:"#f1f5f9",panel:"#ffffff"}] as const).map((item)=>(
+              <button key={item.id} type="button" aria-pressed={prefs.theme===item.id} onClick={()=>updateAppearanceDraft({theme:item.id})} className={`rounded-xl border-2 p-3 text-left transition ${prefs.theme===item.id?"border-primary bg-primary/5 ring-2 ring-primary/10":"border-border hover:border-primary/40"}`}>
+                <span className="mb-3 block rounded-lg border p-3" style={{background:item.bg,borderColor:item.panel}}><span className="flex gap-1.5"><span className="h-2 w-2 rounded-full bg-lime-400"/><span className="h-2 w-2 rounded-full bg-slate-400"/><span className="h-2 w-2 rounded-full bg-slate-500"/></span><span className="mt-3 block h-7 rounded-md" style={{background:item.panel}}/><span className="mt-2 block h-2 w-2/3 rounded bg-slate-400/50"/></span>
+                <span className="flex items-center justify-between text-sm font-semibold">{item.title}{prefs.theme===item.id&&<ShieldCheck className="h-4 w-4 text-primary"/>}</span><span className="mt-1 block text-xs text-muted-foreground">{item.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div><h3 className="text-sm font-semibold">{en?"Accent color":"အဓိကအရောင်"}</h3><p className="text-xs text-muted-foreground">{en?"Buttons, highlights, and active states":"Button၊ Highlight နဲ့ ရွေးချယ်ထားတဲ့ Menu များအတွက်"}</p></div>
+          <div className="grid grid-cols-3 gap-2">
+            {([{id:"lime",name:en?"Neon lime":"Lime အစိမ်း",color:"#a3e635"},{id:"cyan",name:en?"Cyber cyan":"Cyan အပြာ",color:"#22d3ee"},{id:"violet",name:en?"Cyber violet":"Violet ခရမ်း",color:"#a78bfa"}] as const).map(item=>(
+              <button key={item.id} type="button" aria-pressed={prefs.accent===item.id} onClick={()=>updateAppearanceDraft({accent:item.id})} className={`flex min-w-0 items-center gap-2 rounded-xl border-2 p-3 text-left ${prefs.accent===item.id?"border-primary bg-primary/5":"border-border hover:border-primary/40"}`}>
+                <span className="h-5 w-5 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-background" style={{backgroundColor:item.color}}/><span className="min-w-0 truncate text-xs font-semibold">{item.name}</span>{prefs.accent===item.id&&<ShieldCheck className="ml-auto h-4 w-4 shrink-0 text-primary"/>}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-3">
+          <div><h3 className="text-sm font-semibold">{en?"Layout spacing":"အကွက်အကွာအဝေး"}</h3><p className="text-xs text-muted-foreground">{en?"Choose the amount of space between elements":"အကြောင်းအရာတွေအကြား အကွာအဝေးကို ရွေးချယ်ပါ။"}</p></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([{id:"comfortable",title:en?"Comfortable":"သက်သောင့်သက်သာ",desc:en?"More space, easier to scan":"အကွာအဝေးပိုရှိပြီး ဖတ်ရလွယ်",gap:"space-y-2"},{id:"compact",title:en?"Compact":"ကျစ်လျစ်",desc:en?"Tighter layout, more on screen":"နေရာချွေတာပြီး အကြောင်းအရာပိုမြင်ရ",gap:"space-y-1"}] as const).map(item=>(
+              <button key={item.id} type="button" aria-pressed={prefs.density===item.id} onClick={()=>updateAppearanceDraft({density:item.id})} className={`rounded-xl border-2 p-3 text-left ${prefs.density===item.id?"border-primary bg-primary/5":"border-border hover:border-primary/40"}`}>
+                <span className={`mb-2 block rounded-lg bg-secondary/60 p-3 ${item.gap}`}><span className="block h-2 rounded bg-muted-foreground/30"/><span className="block h-2 rounded bg-muted-foreground/30"/><span className="block h-2 rounded bg-muted-foreground/30"/></span>
+                <span className="text-sm font-semibold">{item.title}</span><span className="mt-1 block text-xs text-muted-foreground">{item.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-secondary/30 p-4"><span><span className="block text-sm font-semibold">{en?"Interface animations":"Interface Animation"}</span><span className="mt-1 block text-xs text-muted-foreground">{en?"Turn off motion for a calmer experience":"လှုပ်ရှားမှုများကို ပိတ်ပြီး ပိုငြိမ်သက်စွာ အသုံးပြုနိုင်ပါတယ်။"}</span></span><input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--primary)]" checked={prefs.motion} onChange={e=>updateAppearanceDraft({motion:e.target.checked})}/></label>
+        <GlobalBackgroundSettings language={prefs.language}/>
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save":"သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
+      </section>
+
       {signedIn && <section className="panel flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account" : "အကောင့်"}</h2></div>
