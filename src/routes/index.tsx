@@ -19,53 +19,6 @@ const HERO_ARTWORK_SLIDES = [
   "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
 ];
 
-const HERO_ARTWORK_BY_GAME_HERO: Record<string, string> = {
-  "mobile legends: bang bang|nana": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
-  "mobile legends: bang bang|floryn": "https://raw.githubusercontent.com/Sparkies01/Splash/main/Floryn/The%20Budding%20Hope.png",
-  "mobile legends: bang bang|layla": "https://raw.githubusercontent.com/Lara3924/Lara_Image/main/Layla%20-%20Hero181.png",
-  "mobile legends: bang bang|miya": "https://img.mobilelegends.com/group1/M00/00/06/rB_-LVpAyOqAcoYgAAHhFjl5Ba05533979",
-  "dota 2|crystal maiden": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
-  "dota 2|puck": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/puck.png",
-  "dota 2|lina": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/lina.png",
-  "dota 2|juggernaut": "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png",
-  "honor of kings|angela": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
-  "honor of kings|daji": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/109/109-bigskin-1.jpg",
-  "honor of kings|luban no.7": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/112/112-bigskin-1.jpg",
-  "honor of kings|marco polo": "https://game.gtimg.cn/images/yxzj/img201606/heroimg/132/132-bigskin-1.jpg",
-  "league of legends|seraphine": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Seraphine_0.jpg",
-  "league of legends|sona": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Sona_0.jpg",
-  "league of legends|ahri": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
-  "league of legends|lux": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Lux_0.jpg",
-};
-const CURATED_ARTWORK_SPOTLIGHT: HomeGameSpotlightItem[] = [
-  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Nana", description: "MLBB ရဲ့ မှော်စွမ်းအားအသုံးပြုတဲ့ ကစားနိုင်သော Hero တစ်ဦး။" },
-  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Floryn", description: "အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ MLBB Support Hero တစ်ဦး။" },
-  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Layla", description: "MLBB ထဲက လူသိများတဲ့ Marksman Hero တစ်ဦး။" },
-  { game: "Mobile Legends: Bang Bang", genre: "MOBA", hero: "Miya", description: "MLBB ထဲက လူသိများတဲ့ Marksman Hero တစ်ဦး။" },
-  { game: "Dota 2", genre: "MOBA", hero: "Crystal Maiden", description: "ရေခဲမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ Dota 2 Hero တစ်ဦး။" },
-  { game: "Dota 2", genre: "MOBA", hero: "Puck", description: "လျင်မြန်တဲ့ လှုပ်ရှားမှုနဲ့ မှော်စွမ်းအားကို အသုံးပြုတဲ့ Dota 2 Hero တစ်ဦး။" },
-  { game: "Dota 2", genre: "MOBA", hero: "Lina", description: "Dota 2 ထဲက လူသိများတဲ့ မှော်စွမ်းအားရှင် Hero တစ်ဦး။" },
-  { game: "Dota 2", genre: "MOBA", hero: "Juggernaut", description: "Dota 2 ရဲ့ ထင်ရှားတဲ့ Hero တစ်ဦး။" },
-  { game: "Honor of Kings", genre: "MOBA", hero: "Angela", description: "မှော်စွမ်းအားကို အသုံးပြုတဲ့ Honor of Kings Mage Hero တစ်ဦး။" },
-  { game: "Honor of Kings", genre: "MOBA", hero: "Daji", description: "Honor of Kings ထဲက လူသိများတဲ့ Mage Hero တစ်ဦး။" },
-  { game: "Honor of Kings", genre: "MOBA", hero: "Luban No.7", description: "Honor of Kings ထဲက လူသိများတဲ့ Hero တစ်ဦး။" },
-  { game: "Honor of Kings", genre: "MOBA", hero: "Marco Polo", description: "Honor of Kings ထဲက လူသိများတဲ့ Hero တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Seraphine", description: "ဂီတမှော်စွမ်းအားနဲ့ အသင်းကို ပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Sona", description: "ဂီတမှတစ်ဆင့် အသင်းဖော်တွေကို ကူညီပံ့ပိုးပေးတဲ့ League of Legends Champion တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Ahri", description: "League of Legends ထဲက လူသိများတဲ့ Champion တစ်ဦး။" },
-  { game: "League of Legends", genre: "MOBA", hero: "Lux", description: "League of Legends ထဲက လူသိများတဲ့ Champion တစ်ဦး။" },
-];
-const normalizeGame = (game: string) => {
-  const value = game.trim().toLowerCase();
-  if (value.includes("mobile legends")) return "mobile legends: bang bang";
-  if (value === "dota" || value.includes("dota 2")) return "dota 2";
-  if (value.includes("honor of kings")) return "honor of kings";
-  if (value.includes("league of legends") || value === "lol") return "league of legends";
-  return value;
-};
-const getHeroArtwork = (item: HomeGameSpotlightItem) =>
-  HERO_ARTWORK_BY_GAME_HERO[`${normalizeGame(item.game)}|${item.hero.trim().toLowerCase()}`] ?? null;
-
 function CrossfadeHeroArtwork() {
   const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0], HERO_ARTWORK_SLIDES[1]]);
   const [activeLayer, setActiveLayer] = useState(0);
@@ -104,52 +57,25 @@ function Home() {
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
-    const shuffled = [...CURATED_ARTWORK_SPOTLIGHT];
+    const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    const byGame = new Map<string, HomeGameSpotlightItem>();
-    for (const item of shuffled) {
-      const game = normalizeGame(item.game);
-      if (!byGame.has(game)) {
-        const aiMatch = items.find((candidate) =>
-          normalizeGame(candidate.game) === game &&
-          candidate.hero.trim().toLowerCase() === item.hero.toLowerCase()
-        );
-        byGame.set(game, aiMatch ? { ...item, description: aiMatch.description || item.description } : item);
-      }
-    }
-    setSpotlightShown([...byGame.values()]);
+    setSpotlightShown(shuffled.slice(0, 4));
   };
   useEffect(() => {
     let active = true;
-    const fallback: HomeGameSpotlightItem[] = CURATED_ARTWORK_SPOTLIGHT.map((item) => ({
-      ...item,
-      genre: en ? "MOBA" : "MOBA အဖွဲ့လိုက်တိုက်ပွဲ",
-    }));
     const load = async () => {
       try {
-        const key = `bgc:home-game-spotlight:v3:${en ? "en" : "my"}`;
-        const cached = sessionStorage.getItem(key);
-        if (cached) {
-          const parsed = JSON.parse(cached) as { savedAt: number; items: HomeGameSpotlightItem[] };
-          if (Date.now() - parsed.savedAt < 86400000 && Array.isArray(parsed.items) && parsed.items.length >= 4) {
-            if (active) { const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...parsed.items]; setSpotlightItems(combined); pickSpotlight(combined); setSpotlightLoading(false); }
-            return;
-          }
-        }
         const items = await getHomeGameSpotlight(en ? "en" : "my");
         if (!active) return;
-        sessionStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items }));
-        const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...items];
-        setSpotlightItems(combined);
-        pickSpotlight(combined);
+        setSpotlightItems(items);
+        pickSpotlight(items);
       } catch {
         if (!active) return;
-        const combined = [...CURATED_ARTWORK_SPOTLIGHT, ...fallback];
-        setSpotlightItems(combined);
-        pickSpotlight(combined);
+        setSpotlightItems([]);
+        setSpotlightShown([]);
         setSpotlightFallback(true);
       } finally {
         if (active) setSpotlightLoading(false);
@@ -159,7 +85,7 @@ function Home() {
     return () => { active = false; };
   }, [en]);
   useEffect(() => {
-    if (spotlightLoading || spotlightItems.length < 4) return;
+    if (spotlightLoading || spotlightItems.length < 2) return;
     const rotate = window.setInterval(() => {
       if (document.visibilityState === "visible") pickSpotlight(spotlightItems);
     }, 15000);
@@ -232,7 +158,7 @@ function Home() {
           <div>
             <div className="esports-kicker">AI GAME SPOTLIGHT</div>
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "POPULAR GAMES & HEROES" : "လူကြိုက်များသော GAME နှင့် HERO များ"}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en ? "A rotating AI-curated mix of familiar games, genres, and characters." : "AI က ရွေးချယ်ပေးထားတဲ့ လူသိများသော Game၊ အမျိုးအစားနဲ့ Hero တွေကို အလှည့်ကျ ကြည့်ရှုနိုင်ပါတယ်။"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{en ? "Heroes discovered and saved by your app, rotating automatically." : "App မှာ ရှာဖွေတွေ့ရှိပြီး မှတ်သားထားတဲ့ Hero တွေကို အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
           <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 4} className="esports-outline inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Show another mix" : "နောက်ထပ် အတွဲပြောင်းကြည့်မယ်"}
@@ -275,8 +201,13 @@ function Home() {
               </article>
             ))}
           </div>
+        ) : (
+          <div className="esports-panel p-6 text-center text-sm text-muted-foreground">
+            {en ? "No discovered heroes yet. Search for a hero in Hero Encyclopedia to add it here." : "Hero များ မတွေ့ရှိရသေးပါ။ Hero Encyclopedia မှာ Hero တစ်ခုကို ရှာဖွေပြီး ဒီနေရာမှာ ထည့်သွင်းနိုင်ပါတယ်။"}
+            <div className="mt-3"><Link to="/encyclopedia" search={{ game: "", hero: "" }} className="inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Discover a hero" : "Hero ရှာဖွေရန်"}<ArrowUpRight className="h-3.5 w-3.5" /></Link></div>
+          </div>
         )}
-        {spotlightFallback && <p className="text-[10px] text-muted-foreground">{en ? "Showing a built-in selection because AI is temporarily unavailable." : "AI ယာယီမရနိုင်သဖြင့် ကြိုတင်ထည့်သွင်းထားသော လူသိများသည့် Game များကို ပြသထားပါသည်။"}</p>}
+        {spotlightFallback && <p className="text-[10px] text-muted-foreground">{en ? "Spotlight memory is temporarily unavailable." : "Spotlight မှတ်ဉာဏ်ကို ယာယီဖတ်မရပါ။"}</p>}
       </section>
 
       <section className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
