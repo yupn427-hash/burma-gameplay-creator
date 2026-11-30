@@ -5,7 +5,7 @@ import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
-import { loadAiLearningMemoryContext, storeAiLearningLessons } from "./ai-learning-memory";
+import { loadAiLearningMemoryContext } from "./ai-learning-memory";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -1231,7 +1231,6 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
       body: JSON.stringify({ task: input.task, rating: score, feedback: JSON.stringify(feedback) }),
     });
     if (!response.ok) throw new Error(`Peer review feedback insert failed: ${response.status}`);
-    await storeAiLearningLessons(env, input.task, review.promptSuggestions, score);
     console.info("AI peer review recorded", { task: input.task, producer: input.producer.provider, reviewer: reviewResponse.provider, score, passed: feedback.passed });
   } catch (error) {
     console.warn("AI peer review failed; original answer remains available", {
