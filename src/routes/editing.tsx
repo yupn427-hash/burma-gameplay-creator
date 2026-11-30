@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2, MonitorPlay, Smartphone, Users, Globe2, Clapperboard, Play } from "lucide-react";
+import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2, MonitorPlay, Smartphone, Users, Globe2, Clapperboard, Play, BookOpen, ListChecks, Timer, Captions, AudioLines, Download, ShieldCheck, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -49,6 +49,85 @@ const quick = [
   "အသံ၊ ဂိမ်းသံနဲ့ နောက်ခံတေးဂီတကို ညှိနည်း ပြောပြပါ။",
   "ဗီဒီယိုကို ပိုမိုရှင်းလင်းပြီး ကြည့်ရှုရလွယ်အောင် ပြင်ဆင်ပေးပါ။",
 ];
+
+function EditingPlanView({ value, language }: { value: string; language: ResultLanguage }) {
+  const content = value.trim();
+  const lines = content.split(/\r?\n/);
+  const sections: { title: string; lines: string[] }[] = [];
+  const intro: string[] = [];
+  let current: { title: string; lines: string[] } | null = null;
+  for (const raw of lines) {
+    const line = raw.trim();
+    const heading = line.match(/^#{1,3}\s+(.+)$/) || line.match(/^([^:：]{2,48})[:：]$/);
+    if (heading) {
+      if (current) sections.push(current);
+      current = { title: heading[1].replace(/\*\*/g, ""), lines: [] };
+    } else if (current) current.lines.push(raw);
+    else intro.push(raw);
+  }
+  if (current) sections.push(current);
+  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**")
+      ? <strong key={i} className="font-semibold text-foreground">{part.slice(2, -2)}</strong>
+      : part
+  );
+  const sectionIcon = (title: string) => {
+    const t = title.toLowerCase();
+    if (/timeline|အချိန်|duration|အစီအစဉ်/.test(t)) return Timer;
+    if (/subtitle|caption|စာတန်း/.test(t)) return Captions;
+    if (/audio|အသံ|music/.test(t)) return AudioLines;
+    if (/export|ထုတ်ယူ/.test(t)) return Download;
+    if (/check|စစ်ဆေး|quality|qc/.test(t)) return ShieldCheck;
+    if (/hook|idea|ဥပမာ|စာသား/.test(t)) return Lightbulb;
+    if (/step|လုပ်ဆောင်|workflow|အဆင့်/.test(t)) return ListChecks;
+    return BookOpen;
+  };
+  const renderLines = (items: string[]) => {
+    const output: React.ReactNode[] = [];
+    let list: { kind: "number" | "bullet"; text: string }[] = [];
+    const flush = () => {
+      if (!list.length) return;
+      const numbered = list[0].kind === "number";
+      output.push(numbered
+        ? <ol key={output.length} className="space-y-2">{list.map((item, i) => <li key={i} className="flex gap-3 rounded-lg border border-border/80 bg-background/60 p-3 text-sm leading-6"><span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i + 1}</span><span>{inline(item.text)}</span></li>)}</ol>
+        : <ul key={output.length} className="grid gap-2 sm:grid-cols-2">{list.map((item, i) => <li key={i} className="flex gap-2 rounded-lg bg-muted/40 p-3 text-sm leading-6"><span className="mt-0.5 text-primary">•</span><span>{inline(item.text)}</span></li>)}</ul>);
+      list = [];
+    };
+    for (let i = 0; i < items.length; i++) {
+      const line = items[i].trim();
+      if (!line) { flush(); continue; }
+      if (/^\|.*\|$/.test(line) && items[i + 1]?.trim().startsWith("|")) {
+        flush();
+        const tableLines = [line];
+        while (i + 1 < items.length && items[i + 1].trim().startsWith("|")) tableLines.push(items[++i].trim());
+        const rows = tableLines.filter((row, ri) => !(ri === 1 && /^\|[\s:|-]+\|$/.test(row))).map(row => row.split("|").slice(1, -1).map(cell => cell.trim()));
+        if (rows.length) output.push(<div key={output.length} className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[420px] text-left text-sm"><tbody>{rows.map((row, ri) => <tr key={ri} className={ri === 0 ? "bg-primary/10 font-semibold" : "border-t border-border"}>{row.map((cell, ci) => ri === 0 ? <th key={ci} className="px-3 py-2">{inline(cell)}</th> : <td key={ci} className="px-3 py-2 leading-6">{inline(cell)}</td>)}</tr>)}</tbody></table></div>);
+        continue;
+      }
+      const number = line.match(/^\d+[.)]\s+(.+)$/);
+      const bullet = line.match(/^[-•*]\s+(.+)$/);
+      if (number || bullet) { list.push({ kind: number ? "number" : "bullet", text: (number || bullet)![1] }); continue; }
+      flush();
+      if (/^>\s?/.test(line)) output.push(<p key={output.length} className="rounded-lg border-l-2 border-primary bg-primary/5 px-3 py-2 text-sm leading-6">{inline(line.replace(/^>\s?/, ""))}</p>);
+      else output.push(<p key={output.length} className="text-sm leading-7">{inline(line)}</p>);
+    }
+    flush();
+    return output;
+  };
+  return <div className="space-y-4">
+    <div className="overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card">
+      <div className="flex items-center gap-2 border-b border-primary/15 px-4 py-3 text-xs font-bold uppercase tracking-[.16em] text-primary"><Sparkles className="h-4 w-4" /> {language === "en" ? "AI EDITING GUIDE" : "AI တည်းဖြတ်ရေး လမ်းညွှန်"}</div>
+      <div className="space-y-2 p-4 sm:p-5">{renderLines(intro)}</div>
+    </div>
+    {sections.map((section, index) => {
+      const Icon = sectionIcon(section.title);
+      return <section key={index} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <div className="flex items-center gap-3 border-b border-border bg-muted/30 px-4 py-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span><h3 className="font-display text-sm font-bold sm:text-base">{section.title}</h3></div>
+        <div className="space-y-3 p-4 sm:p-5">{renderLines(section.lines)}</div>
+      </section>;
+    })}
+  </div>;
+}
 
 function Page() {
   const [q, setQ] = useState("");
@@ -219,10 +298,10 @@ function Page() {
       </section>
 
       <Result status={status} error={error} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
-        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><ReadableAnswer value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
+        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
 
-      {history.length > 0 && <section className="panel space-y-3"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}><span className="flex items-center gap-2"><HistoryIcon className="h-4 w-4 text-primary" /><span className="font-semibold">{language === "en" ? "Recent editing sessions" : "ယခင် Editing မှတ်တမ်း"}</span><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">{history.length}</span></span><span className="text-xs font-medium text-primary">{showHistory ? (language === "en" ? "Hide" : "ဖျောက်ရန်") : (language === "en" ? "Show history" : "မှတ်တမ်းကြည့်ရန်")}</span></button>{showHistory && <><div className="space-y-2">{history.slice().reverse().map((item, index) => <details key={history.length - index} className="group rounded-lg border border-border bg-background/50 p-3"><summary className="cursor-pointer list-none text-sm font-medium">{item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "").slice(0, 110)}<span className="ml-2 text-xs text-primary group-open:hidden">{language === "en" ? "View" : "ဖွင့်ရန်"}</span></summary><div className="mt-3 border-t border-border pt-3"><ReadableAnswer value={item.answer} language={language} /></div></details>)}</div><button type="button" className="btn btn-ghost text-xs text-destructive" onClick={clearHistory}>{language === "en" ? "Clear all history" : "မှတ်တမ်းအားလုံး ရှင်းရန်"}</button></>}</section>}
+      {history.length > 0 && <section className="panel space-y-3"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}><span className="flex items-center gap-2"><HistoryIcon className="h-4 w-4 text-primary" /><span className="font-semibold">{language === "en" ? "Recent editing sessions" : "ယခင် Editing မှတ်တမ်း"}</span><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">{history.length}</span></span><span className="text-xs font-medium text-primary">{showHistory ? (language === "en" ? "Hide" : "ဖျောက်ရန်") : (language === "en" ? "Show history" : "မှတ်တမ်းကြည့်ရန်")}</span></button>{showHistory && <><div className="space-y-2">{history.slice().reverse().map((item, index) => <details key={history.length - index} className="group rounded-lg border border-border bg-background/50 p-3"><summary className="cursor-pointer list-none text-sm font-medium">{item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "").slice(0, 110)}<span className="ml-2 text-xs text-primary group-open:hidden">{language === "en" ? "View" : "ဖွင့်ရန်"}</span></summary><div className="mt-3 border-t border-border pt-3"><EditingPlanView value={item.answer} language={language} /></div></details>)}</div><button type="button" className="btn btn-ghost text-xs text-destructive" onClick={clearHistory}>{language === "en" ? "Clear all history" : "မှတ်တမ်းအားလုံး ရှင်းရန်"}</button></>}</section>}
     </div>
   );
 }
