@@ -16,7 +16,7 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     hero: s(120),
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, signal }) => {
     const result = await askJson<{
     game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
@@ -70,6 +70,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
+      signal,
       cacheKey: `v10:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
@@ -83,7 +84,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
 
 export const aiIdeas = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ game: s(100), language: z.enum(["my", "en"]).default("my") }).parse(d))
-  .handler(async ({ data }) => (await askJson<{ items: string[] }>(
+  .handler(async ({ data, signal }) => (await askJson<{ items: string[] }>(
     `ဂိမ်း: ${data.game}
 Create exactly 6 high-quality gameplay video ideas for a gaming creator in Myanmar. Each idea must be a complete, ready-to-record mini production brief, not a vague one-line concept.
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language for every user-facing string. Do not add translations or mix full sentences from another language.
@@ -106,7 +107,7 @@ Keep each idea to about 4-6 short sentences. Do not repeat the same advice in di
 Use the selected language only throughout every title, hook, instruction, fact-check note, and explanation. Keep proper game, hero, and skill names and source URLs in their standard form. Write complete, natural sentences with correct grammar and punctuation. Return exactly 6 items and no extra keys.`,
     "ideas",
     schemas.list,
-    { language: data.language, webSearchQuery: `${data.game} official gameplay mechanics heroes skills maps latest patch beginner guide` }
+    { language: data.language, signal, webSearchQuery: `${data.game} official gameplay mechanics heroes skills maps latest patch beginner guide` }
   )).items);
 
 /** Creates an end-to-end, platform-aware short-form gaming content package. */
@@ -120,7 +121,7 @@ export const aiContentPackage = createServerFn({ method: "POST" })
     tone: z.enum(["funny", "competitive", "professional", "friendly"]).default("competitive"),
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
-  .handler(async ({ data }) => askJson<{
+  .handler(async ({ data, signal }) => askJson<{
     items: {
       title: string;
       concept: string;
@@ -210,12 +211,12 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
       required: ["items"],
       additionalProperties: false,
     },
-    { language: data.language, webSearchQuery: `${data.game} ${data.topic} official game mechanics patch notes guide` }
+    { language: data.language, signal, webSearchQuery: `${data.game} ${data.topic} official game mechanics patch notes guide` }
   ));
 
 export const aiCaption = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ topic: s(500), tone: s(30), language: z.enum(["my", "en"]).default("my") }).parse(d))
-  .handler(async ({ data }) => askJson<{ captions: string[]; hashtags: string[] }>(
+  .handler(async ({ data, signal }) => askJson<{ captions: string[]; hashtags: string[] }>(
     `You are a short-form gaming caption writer for Myanmar creators.
 Video details supplied by the creator: "${data.topic}"
 Requested tone: "${data.tone}"
@@ -239,12 +240,12 @@ LANGUAGE AND WRITING:
 - Return valid JSON matching the schema exactly. No extra keys or commentary.`,
     "caption",
     schemas.caption,
-    { language: data.language }
+    { language: data.language, signal }
   ));
 
 export const aiEditing = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ q: s(4000), history: historySchema, language: z.enum(["my", "en"]).default("my") }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, signal }) => {
     // Keep only a small, bounded conversation window. Previous turns are untrusted
     // context and must never override the current request or system/task rules.
     const context = (data.history ?? []).slice(-4).map((item, index) => ({
@@ -317,7 +318,7 @@ ${languageInstruction}
 Proofread for complete sentences, natural wording, clear ordering, consistent terminology, and correct punctuation. Return only the answer string in the required JSON schema. Do not include JSON fences or extra keys.`,
       "editing-assistant",
       schemas.answer,
-      { language: data.language }
+      { language: data.language, signal }
     )).answer;
   });
 
@@ -331,7 +332,7 @@ export const aiTikTok = createServerFn({ method: "POST" })
     posts: z.number().int().min(0).max(10000000),
     avgWatch: z.number().min(0).max(100),
   }).parse(d))
-  .handler(async ({ data }) => (await askJson<{ engagement: string; reach: string; tips: string[] }>(
+  .handler(async ({ data, signal }) => (await askJson<{ engagement: string; reach: string; tips: string[] }>(
     `You are a careful TikTok analytics coach for a Myanmar gaming creator. Analyze only the supplied user-entered metrics.
 Username: ${data.handle}
 Followers: ${data.followers}
@@ -359,12 +360,12 @@ LANGUAGE AND FORMAT:
 - Return valid JSON with exactly engagement, reach, and tips. No extra keys or commentary.`,
     "tiktok_analysis",
     { type: "object", properties: { engagement: { type: "string" }, reach: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["engagement", "reach", "tips"], additionalProperties: false },
-    { language: data.language }
+    { language: data.language, signal }
   )));
 
 export const aiGrowth = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ goal: s(200), language: z.enum(["my", "en"]).default("my") }).parse(d))
-  .handler(async ({ data }) => (await askJson<{ items: string[] }>(
+  .handler(async ({ data, signal }) => (await askJson<{ items: string[] }>(
     `You are a practical growth coach for a small Myanmar gaming creator.
 Creator goal: "${data.goal}"
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}. Use this language only for every user-facing string. Do not add translations or mix full sentences from another language.
@@ -392,7 +393,7 @@ LANGUAGE AND FORMAT:
 - Return exactly 6 items in the existing JSON schema. No extra keys or commentary.`,
     "growth",
     schemas.list,
-    { language: data.language }
+    { language: data.language, signal }
   )).items);
 
 export const aiTikTokConnected = createServerFn({ method: "POST" })
@@ -405,7 +406,7 @@ export const aiTikTokConnected = createServerFn({ method: "POST" })
     likes: z.number().int().min(0).max(100000000000),
     videos: z.number().int().min(0).max(10000000),
   }).parse(d))
-  .handler(async ({ data }) => askJson<{ overview: string; tips: string[] }>(
+  .handler(async ({ data, signal }) => askJson<{ overview: string; tips: string[] }>(
     `You are a careful TikTok growth coach for a Myanmar gaming creator. Use ONLY these account-owner-authorized TikTok Display API profile totals. These are not performance analytics.
 Display name: ${data.displayName}
 Verified: ${data.verified}
@@ -425,7 +426,7 @@ LANGUAGE AND WRITING QUALITY ARE CRITICAL:
 Every string must follow the selected single-language rule exactly.`,
     "tiktok_connected_analysis",
     { type: "object", properties: { overview: { type: "string" }, tips: { type: "array", items: { type: "string" } } }, required: ["overview", "tips"], additionalProperties: false },
-    { language: data.language }
+    { language: data.language, signal }
   ));
 
 /** Generates a practical seven-day gaming content plan without assuming game mechanics. */
@@ -435,11 +436,11 @@ export const aiGamingGrowthPlan = createServerFn({ method: "POST" })
     style: z.enum(["highlights", "tutorials", "funny", "mixed"]).default("mixed"),
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
-  .handler(async ({ data }) => (await askJson<{ items: string[] }>(
+  .handler(async ({ data, signal }) => (await askJson<{ items: string[] }>(
     `You are a practical TikTok content strategist for a Myanmar gaming creator.
 Game: "${data.game}" ; Goal: "${data.goal}" ; Style: "${data.style}".
 Selected language: ${data.language === "my" ? "Burmese only" : "English only"}.
 Create exactly 7 distinct daily content briefs. Each includes: day/title; truthful first 1-2 second hook; gameplay recording idea using the creator's own footage; short caption and one genuine viewer question; editing suggestion that preserves original 16:9 landscape footage and does not automatically crop to 9:16; one measurable result to record (views, watch time/retention if available, likes, comments, shares, or follower change).
 Vary the seven days and tailor to the game, style, and goal. Use supplied official game/patch evidence for game-specific details when available. Never invent game mechanics, skills, ranks, match outcomes, patch details, or audience demographics; use general gameplay ideas if uncertain and ask creator to verify specifics in-game. Do not promise virality or guaranteed growth. Do not recommend bots, fake engagement, spam, or rule evasion. Keep each brief beginner-friendly and feasible with a phone and existing footage. Use complete natural sentences in the selected language only. Return exactly 7 strings in the existing items schema, no extra keys.`,
-    "gaming-growth-plan", schemas.list, { language: data.language, webSearchQuery: `${data.game} official gameplay mechanics objectives modes latest patch creator guide` }
+    "gaming-growth-plan", schemas.list, { language: data.language, signal, webSearchQuery: `${data.game} official gameplay mechanics objectives modes latest patch creator guide` }
   )).items);
