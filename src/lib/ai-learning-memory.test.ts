@@ -38,10 +38,13 @@ describe("shared AI learning memory", () => {
 
   it("loads task-specific and general lessons using semantic search", async () => {
     const vector = Array.from({ length: 1024 }, () => 0.01);
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify([
-      { id: "1", task: "ideas", lesson: "Verify the exact game before giving game-specific advice.", confidence: 0.72, evidence_count: 3, tags: [], similarity: 0.84 },
-      { id: "2", task: "*", lesson: "Keep the requested output language consistent.", confidence: 0.82, evidence_count: 5, tags: [], similarity: 0.78 },
-    ]), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes("touch_ai_learning_memories")) return new Response(null, { status: 204 });
+      return new Response(JSON.stringify([
+        { id: "1", task: "ideas", lesson: "Verify the exact game before giving game-specific advice.", confidence: 0.72, evidence_count: 3, tags: [], similarity: 0.84 },
+        { id: "2", task: "*", lesson: "Keep the requested output language consistent.", confidence: 0.82, evidence_count: 5, tags: [], similarity: 0.78 },
+      ]), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
     vi.stubGlobal("fetch", fetchMock);
     const ai = { run: vi.fn(async () => ({ shape: [1, 1024], data: vector })) };
 
@@ -51,7 +54,7 @@ describe("shared AI learning memory", () => {
       AI: ai,
     }, "ideas", "Create a new MOBA gameplay idea.");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(context).toContain("Verify the exact game");
     expect(context).toContain("Keep the requested output language");
     expect(context).toContain("similarity 0.84");
@@ -60,6 +63,7 @@ describe("shared AI learning memory", () => {
   it("falls back to task and general keyword retrieval when embeddings are unavailable", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
+      if (url.includes("touch_ai_learning_memories")) return new Response(null, { status: 204 });
       const rows = url.includes("task=eq.ideas")
         ? [{ id: "1", task: "ideas", lesson: "Verify the exact game before giving game-specific advice.", confidence: 0.72, evidence_count: 3, tags: [] }]
         : [{ id: "2", task: "*", lesson: "Keep the requested output language consistent.", confidence: 0.82, evidence_count: 5, tags: [] }];
