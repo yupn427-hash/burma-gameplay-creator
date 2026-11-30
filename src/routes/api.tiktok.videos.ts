@@ -130,7 +130,7 @@ export const Route = createFileRoute("/api/tiktok/videos")({
               body: JSON.stringify(videos.map((video) => ({
                 user_id: user.id,
                 account_id: accountId,
-                video_url: video.share_url || `https://www.tiktok.com/@/video/${video.id}`,
+                video_url: video.share_url || `https://www.tiktok.com/video/${video.id}`,
                 views: video.view_count ?? 0,
                 likes: video.like_count ?? 0,
                 comments: video.comment_count ?? 0,
@@ -151,7 +151,7 @@ export const Route = createFileRoute("/api/tiktok/videos")({
               title: video.title || video.video_description || "TikTok Video",
               description: video.video_description || "",
               coverImageUrl: video.cover_image_url || null,
-              shareUrl: video.share_url || `https://www.tiktok.com/@/video/${video.id}`,
+              shareUrl: video.share_url || `https://www.tiktok.com/video/${video.id}`,
               duration: video.duration ?? null,
               createdAt: video.create_time ? new Date(video.create_time * 1000).toISOString() : null,
               views: video.view_count ?? 0,
