@@ -1,3 +1,30 @@
+
+export type TrustedWebSource = { title: string; url: string };
+
+/** Keep citations strictly limited to HTTPS sources actually returned by retrieval. */
+export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
+  if (!Array.isArray(sources)) return [];
+  const seen = new Set<string>();
+  const trusted: TrustedWebSource[] = [];
+  for (const source of sources) {
+    if (!source || typeof source !== "object") continue;
+    const item = source as Record<string, unknown>;
+    if (typeof item.title !== "string" || typeof item.url !== "string") continue;
+    const title = item.title.trim().slice(0, 240);
+    const url = item.url.trim();
+    if (!title || !url || url.length > 2048) continue;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) continue;
+    } catch { continue; }
+    if (seen.has(url)) continue;
+    seen.add(url);
+    trusted.push({ title, url });
+    if (trusted.length === 8) break;
+  }
+  return trusted;
+}
+
 export type AiOutputExpectation = {
   requiredKeys?: string[];
   exactKeys?: string[];
