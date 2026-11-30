@@ -100,7 +100,7 @@ function EditingPlanView({ value, language }: { value: string; language: ResultL
         flush();
         const tableLines = [line];
         while (i + 1 < items.length && items[i + 1].trim().startsWith("|")) tableLines.push(items[++i].trim());
-        const rows = tableLines.filter((row, ri) => !(ri === 1 && /^\|[\s:|\-]+\|$/.test(row))).map(row => row.split("|").slice(1, -1).map(cell => cell.trim()));
+        const rows = tableLines.filter((row, ri) => !(ri === 1 && /^\|[\s:|-]+\|$/.test(row))).map(row => row.split("|").slice(1, -1).map(cell => cell.trim()));
         if (rows.length) output.push(<div key={output.length} className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[420px] text-left text-sm"><tbody>{rows.map((row, ri) => <tr key={ri} className={ri === 0 ? "bg-primary/10 font-semibold" : "border-t border-border"}>{row.map((cell, ci) => ri === 0 ? <th key={ci} className="px-3 py-2">{inline(cell)}</th> : <td key={ci} className="px-3 py-2 leading-6">{inline(cell)}</td>)}</tr>)}</tbody></table></div>);
         continue;
       }
