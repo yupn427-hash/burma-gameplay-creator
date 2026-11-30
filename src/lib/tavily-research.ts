@@ -123,7 +123,7 @@ function safeImageUrl(value: unknown): value is string {
 export async function searchTavily(
   env: TavilyEnv,
   query: string,
-  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number } = {},
+  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number; signal?: AbortSignal } = {},
 ): Promise<TavilySearchResponse> {
   const normalizedQuery = query.trim().replace(/\\s+/g, " ").slice(0, 400);
   if (!env.TAVILY_API_KEY) {
@@ -165,7 +165,7 @@ export async function searchTavily(
       const response = await fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(8_000),
+        signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(8_000)]) : AbortSignal.timeout(8_000),
         body: JSON.stringify({
           api_key: env.TAVILY_API_KEY,
           query: normalizedQuery,
@@ -220,6 +220,7 @@ export async function searchTavily(
       console.info("Tavily search completed", { resultCount: results.length, imageCount: result.images.length, cached: false });
       return result;
     } catch (error) {
+      if (options.signal?.aborted) throw error;
       console.warn("Tavily search error", { errorName: error instanceof Error ? error.name : "UnknownError" });
       return { status: "unavailable", results: [], images: [], cached: false, creditsReserved: 1 };
     }
