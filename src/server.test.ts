@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getAiMaintenanceDiagnostics } from "./server";
+import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 
 describe("AI maintenance diagnostics", () => {
   it("reports binding presence without exposing secret values", () => {
@@ -22,6 +22,11 @@ describe("AI maintenance diagnostics", () => {
 
   it("reports missing bindings as false", () => {
     const result = getAiMaintenanceDiagnostics({});
+    expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
+  });
+
+  it("safely handles an undefined Worker environment", () => {
+    const result = getAiMaintenanceDiagnostics(undefined);
     expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
   });
 });
