@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { CalendarPlus, Check, Copy, Facebook, Save, Sparkles, Video } from "lucide-react";
 import { generateContentPackage, saveGeneratedResult, type ContentPackageItem, type ContentPlatform } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { useTask } from "@/lib/use-task";
+import { useTask, useCancelableAction } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/ideas")({
@@ -28,7 +28,8 @@ function Page() {
   const [plannerTime, setPlannerTime] = useState("19:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const task = useTask(generateContentPackage);
+  const task = useTask(generateContentPackage, "task:content-package");
+  const saveAction = useCancelableAction(saveGeneratedResult);
 
   useEffect(() => {
     const p = getCreatorPreferences();
@@ -58,10 +59,11 @@ function Page() {
     const id = `${index}-${item.title}`;
     setSavingId(id);
     try {
-      await saveGeneratedResult("content-package", `${game} · ${item.title}`, JSON.stringify(item, null, 2));
+      await saveAction.run("content-package", `${game} · ${item.title}`, JSON.stringify(item, null, 2));
       setSavedIds((current) => [...current, id]);
       toast.success(language === "en" ? "Content package saved to your account." : "Content Package ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ။");
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
       toast.error(error instanceof Error ? error.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ။"));
     } finally {
       setSavingId(null);
@@ -148,13 +150,13 @@ function Page() {
             </select>
           </label>
           <div className="flex items-end">
-            <RunButton status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} />
+            <RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} />
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
       </section>
 
-      <Result status={task.status} error={task.error} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
+      <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">{en ? "Your Content Packages" : "ဖန်တီးထားသော Content Package များ"}</h2><p className="text-xs text-muted-foreground">{task.data?.length ?? 0} {en ? "packages generated" : "ခု ဖန်တီးပြီးပါပြီ"}</p></div>
           <div className="flex flex-wrap items-center gap-2">
@@ -217,6 +219,7 @@ function Page() {
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                   <button type="button" className="btn btn-ghost text-xs" onClick={() => void copyText(packageText(item), en ? "Content package" : "Content Package")}><Copy className="h-4 w-4" />{en ? "Copy all" : "အားလုံးကူးရန်"}</button>
                   <button type="button" className="btn btn-ghost text-xs" disabled={savingId === id || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
+                  {savingId === id && <button type="button" className="btn btn-ghost text-xs" onClick={() => { saveAction.cancel(); setSavingId(null); }}>{en ? "Cancel save" : "သိမ်းမှုရပ်ရန်"}</button>}
                   <button type="button" className="btn btn-primary text-xs" onClick={() => addToPlanner(item)}><CalendarPlus className="h-4 w-4" />{en ? "Add to Planner" : "Planner ထဲထည့်ရန်"}</button>
                 </div>
               </article>

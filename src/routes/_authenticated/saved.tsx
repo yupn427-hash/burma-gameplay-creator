@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,23 +33,31 @@ function Page() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const loadController = useRef<AbortController | null>(null);
+  const deleteController = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
     setLoading(true);
     const { data, error } = await supabase
       .from("content_ideas")
       .select("id, game, idea, created_at")
-      .order("created_at", { ascending: false });
-    if (error) {
-      toast.error("သိမ်းထားသော အိုင်ဒီယာများကို ဖတ်၍ မရပါ: " + error.message);
-      setItems([]);
-    } else {
-      setItems((data ?? []) as SavedIdea[]);
+      .order("created_at", { ascending: false })
+      .abortSignal(controller.signal);
+    if (!controller.signal.aborted) {
+      if (error) {
+        toast.error("သိမ်းထားသော အိုင်ဒီယာများကို ဖတ်၍ မရပါ: " + error.message);
+        setItems([]);
+      } else {
+        setItems((data ?? []) as SavedIdea[]);
+      }
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { loadController.current?.abort(); deleteController.current?.abort(); }; }, [load]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
@@ -58,15 +66,19 @@ function Page() {
   }, [items, query]);
 
   const remove = async (id: string) => {
+    deleteController.current?.abort();
+    const controller = new AbortController();
+    deleteController.current = controller;
     setDeleting(id);
-    const { error } = await supabase.from("content_ideas").delete().eq("id", id);
-    if (error) {
-      toast.error("ဖျက်၍ မရပါ: " + error.message);
-    } else {
-      setItems((current) => current.filter((item) => item.id !== id));
-      toast.success("မှတ်တမ်းကို ဖျက်ပြီးပါပြီ");
+    const { error } = await supabase.from("content_ideas").delete().eq("id", id).abortSignal(controller.signal);
+    if (!controller.signal.aborted) {
+      if (error) toast.error("ဖျက်၍ မရပါ: " + error.message);
+      else {
+        setItems((current) => current.filter((item) => item.id !== id));
+        toast.success("မှတ်တမ်းကို ဖျက်ပြီးပါပြီ");
+      }
+      setDeleting(null);
     }
-    setDeleting(null);
   };
 
   return (
@@ -75,6 +87,8 @@ function Page() {
       <div className="panel flex flex-col gap-3 sm:flex-row">
         <input className="field flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={en ? "Search by type, title, or content..." : "အမျိုးအစား၊ ခေါင်းစဉ် သို့မဟုတ် အကြောင်းအရာဖြင့် ရှာရန်..."} />
         <button type="button" className="btn btn-ghost" onClick={() => void load()} disabled={loading}><RefreshCw className="mr-2 h-4 w-4" /> {en ? "Refresh" : "ပြန်ဖတ်ရန်"}</button>
+        {loading && <button type="button" className="btn btn-ghost" onClick={() => { loadController.current?.abort(); setLoading(false); }}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
+        {deleting && <button type="button" className="btn btn-ghost" onClick={() => { deleteController.current?.abort(); setDeleting(null); }}>{en ? "Cancel delete" : "ဖျက်မှုရပ်ရန်"}</button>}
       </div>
       {loading ? <div className="panel py-10 text-center text-sm text-muted-foreground">{en ? "Loading saved results..." : "မှတ်တမ်းများ ဖတ်နေသည်..."}</div>
         : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? (en ? "No saved results match your search." : "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။") : (en ? "No saved results yet. Use the Save button below an AI result to keep it here." : "သိမ်းထားသော ရလဒ် မရှိသေးပါ။ AI ရလဒ်တစ်ခုချင်းစီအောက်ရှိ သိမ်းရန် ခလုတ်ကို အသုံးပြုပါ။")}</div>

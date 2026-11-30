@@ -85,6 +85,11 @@ function Page() {
     platform: "both" as Post["platform"], details: "", reminder_minutes: 0,
   });
   const notified = useRef(new Set<string>());
+  const cloudController = useRef<AbortController | null>(null);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const beginCloud = () => { cloudController.current?.abort(); const controller = new AbortController(); cloudController.current = controller; setCloudBusy(true); return controller; };
+  const finishCloud = (controller: AbortController) => { if (cloudController.current === controller) { cloudController.current = null; setCloudBusy(false); } };
+  const cancelCloud = () => { cloudController.current?.abort(); cloudController.current = null; setCloudBusy(false); };
   const en = language === "en";
 
   useEffect(() => {
@@ -99,6 +104,7 @@ function Page() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(local));
 
     let alive = true;
+    const loadController = new AbortController();
     supabase.auth.getUser().then(async ({ data }) => {
       if (!alive || !data.user) { setCloudReady(true); return; }
       setUserId(data.user.id);
@@ -107,11 +113,11 @@ function Page() {
         const currentSubscription = await registration?.pushManager.getSubscription();
         if (currentSubscription) {
           const { data: pushRows } = await supabase.from("web_push_subscriptions")
-            .select("id").eq("user_id", data.user.id).eq("endpoint", currentSubscription.endpoint).limit(1);
+            .select("id").eq("user_id", data.user.id).eq("endpoint", currentSubscription.endpoint).limit(1).abortSignal(loadController.signal);
           if (alive && pushRows?.length) setPushReady(true);
         }
       }
-      const { data: rows, error } = await supabase.from("posting_plans").select("*").order("planned_date").order("planned_time");
+      const { data: rows, error } = await supabase.from("posting_plans").select("*").order("planned_date").order("planned_time").abortSignal(loadController.signal);
       if (!alive) return;
       if (error) { setCloudWarning(true); setCloudReady(true); return; }
       const remote = (rows ?? []).map((row) => normalizePost({
@@ -122,14 +128,14 @@ function Page() {
       const remoteIds = new Set(remote.map((p) => p.id));
       const localOnly = local.filter((p) => !remoteIds.has(p.id));
       if (localOnly.length) {
-        const { error: syncError } = await supabase.from("posting_plans").upsert(localOnly.map((p) => toRow(p, data.user!.id)));
+        const { error: syncError } = await supabase.from("posting_plans").upsert(localOnly.map((p) => toRow(p, data.user!.id))).abortSignal(loadController.signal);
         if (syncError) setCloudWarning(true);
       }
       setPosts([...remote, ...localOnly].sort((a, b) => (a.planned_date + a.planned_time).localeCompare(b.planned_date + b.planned_time)));
       localStorage.setItem(STORAGE_KEY, JSON.stringify([...remote, ...localOnly]));
       setCloudReady(true);
     }).catch(() => { if (alive) { setCloudWarning(true); setCloudReady(true); } });
-    return () => { alive = false; };
+    return () => { alive = false; loadController.abort(); };
   }, []);
 
   const persist = useCallback((next: Post[]) => {
@@ -144,8 +150,12 @@ function Page() {
     persist(next);
     setForm((v) => ({ ...v, title: "", details: "" }));
     if (userId) {
-      const { error } = await supabase.from("posting_plans").insert(toRow(post, userId));
-      if (error) { setCloudWarning(true); toast.warning(en ? "Saved on this device; cloud sync needs setup." : "ဒီဖုန်းမှာ သိမ်းပြီးပါပြီ။ Cloud Sync ကို စစ်ဆေးရန်လိုပါသည်။"); return; }
+      const controller = beginCloud();
+      try {
+        const { error } = await supabase.from("posting_plans").insert(toRow(post, userId)).abortSignal(controller.signal);
+        if (controller.signal.aborted) return;
+        if (error) { setCloudWarning(true); toast.warning(en ? "Saved on this device; cloud sync needs setup." : "ဒီဖုန်းမှာ သိမ်းပြီးပါပြီ။ Cloud Sync ကို စစ်ဆေးရန်လိုပါသည်။"); return; }
+      } finally { finishCloud(controller); }
     }
     toast.success(en ? "Plan added." : "အစီအစဉ် ထည့်ပြီးပါပြီ။");
   };
@@ -154,16 +164,22 @@ function Page() {
     const next = posts.map((p) => p.id === post.id ? { ...p, status } : p);
     persist(next);
     if (userId) {
-      const { error } = await supabase.from("posting_plans").update({ status }).eq("id", post.id);
-      if (error) setCloudWarning(true);
+      const controller = beginCloud();
+      try {
+        const { error } = await supabase.from("posting_plans").update({ status }).eq("id", post.id).abortSignal(controller.signal);
+        if (!controller.signal.aborted && error) setCloudWarning(true);
+      } finally { finishCloud(controller); }
     }
   };
 
   const remove = async (post: Post) => {
     persist(posts.filter((p) => p.id !== post.id));
     if (userId) {
-      const { error } = await supabase.from("posting_plans").delete().eq("id", post.id);
-      if (error) setCloudWarning(true);
+      const controller = beginCloud();
+      try {
+        const { error } = await supabase.from("posting_plans").delete().eq("id", post.id).abortSignal(controller.signal);
+        if (!controller.signal.aborted && error) setCloudWarning(true);
+      } finally { finishCloud(controller); }
     }
   };
 
@@ -197,6 +213,7 @@ function Page() {
       const serialized = subscription.toJSON();
       if (!serialized.keys?.p256dh || !serialized.keys.auth) throw new Error("Push subscription keys are unavailable.");
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const controller = beginCloud();
       const { error: saveError } = await supabase.from("web_push_subscriptions").upsert({
         user_id: authData.user.id,
         endpoint: subscription.endpoint,
@@ -204,11 +221,14 @@ function Page() {
         auth: serialized.keys.auth,
         timezone,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "endpoint" });
+      }, { onConflict: "endpoint" }).abortSignal(controller.signal);
+      finishCloud(controller);
+      if (controller.signal.aborted) return;
       if (saveError) throw saveError;
       setPushReady(true);
       toast.success(en ? "Background reminders are enabled on this device." : "ဒီ Device မှာ App ပိတ်ထားချိန် Reminder ရရှိရန် ဖွင့်ပြီးပါပြီ။");
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
       console.error("Web Push subscription setup failed:", error);
       toast.error(en ? "Could not enable background reminders. Please try again." : "Background Reminder ဖွင့်မရပါ။ ပြန်လည်စမ်းကြည့်ပါ။");
     }
@@ -222,14 +242,18 @@ function Page() {
       if (subscription) {
         await subscription.unsubscribe();
         if (authData.user) {
+          const controller = beginCloud();
           const { error } = await supabase.from("web_push_subscriptions").delete()
-            .eq("user_id", authData.user.id).eq("endpoint", subscription.endpoint);
+            .eq("user_id", authData.user.id).eq("endpoint", subscription.endpoint).abortSignal(controller.signal);
+          finishCloud(controller);
+          if (controller.signal.aborted) return;
           if (error) throw error;
         }
       }
       setPushReady(false);
       toast.success(en ? "Background reminders disabled on this device." : "ဒီ Device မှာ Background Reminder ပိတ်ပြီးပါပြီ။");
     } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
       console.error("Web Push unsubscribe failed:", error);
       toast.error(en ? "Could not disable background reminders." : "Background Reminder ပိတ်မရပါ။");
     }
@@ -277,6 +301,7 @@ function Page() {
     <div className="space-y-5">
       <PageHeader title={en ? "Posting Planner" : "နေ့စဉ် တင်ရန် အစီအစဉ်"} desc={en ? "Plan videos and receive scheduled reminders, even when the app is closed (with push enabled)." : "ဗီဒီယိုတင်မည့်အချိန် စီစဉ်ပြီး Push ဖွင့်ထားပါက App ပိတ်ထားချိန်မှာပါ Reminder ရယူပါ။"} />
       <DemoNotice>{en ? "Sign in and enable background reminders on each device. Push delivery depends on browser and device notification settings; posts are never published automatically." : "Device တစ်ခုချင်းစီမှာ အကောင့်ဝင်ပြီး Background Reminder ကို ဖွင့်ပါ။ Browser နှင့် Device Notification Settings ပေါ်မူတည်ပြီး Push ရရှိပါမည်။ Post ကို အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
+      {cloudBusy && <button type="button" className="btn btn-ghost" onClick={cancelCloud}>Cloud Sync ရပ်တန့်ရန်</button>}
       {cloudWarning && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{en ? "Cloud sync is not ready. Your plans remain saved on this device. Apply the latest Supabase migration and try again." : "Cloud Sync မပြည့်စုံသေးပါ။ အစီအစဉ်များကို ဒီဖုန်းမှာ သိမ်းထားပါတယ်။ Supabase Migration ကို Apply လုပ်ပြီး ပြန်စစ်ပါ။"}</p>}
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

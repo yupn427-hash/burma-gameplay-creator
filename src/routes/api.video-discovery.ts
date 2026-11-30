@@ -74,13 +74,13 @@ function envFrom(request: Request): WorkerEnv {
   return (request as RuntimeRequest).runtime?.cloudflare?.env ?? {};
 }
 
-async function readCache(env: WorkerEnv, cacheKey: string): Promise<DiscoveryVideo[] | null> {
+async function readCache(env: WorkerEnv, cacheKey: string, signal?: AbortSignal): Promise<DiscoveryVideo[] | null> {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
   const url = new URL("/rest/v1/moba_video_discovery_cache", env.SUPABASE_URL);
   url.searchParams.set("select", "payload,fetched_at");
   url.searchParams.set("cache_key", `eq.${cacheKey}`);
   url.searchParams.set("limit", "1");
-  const response = await fetch(url, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` } });
+  const response = await fetch(url, { headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` }, signal });
   if (!response.ok) return null;
   const rows = await response.json() as Array<{ payload: DiscoveryVideo[]; fetched_at: string }>;
   const row = rows[0];
@@ -88,7 +88,7 @@ async function readCache(env: WorkerEnv, cacheKey: string): Promise<DiscoveryVid
   return Array.isArray(row.payload) ? row.payload : null;
 }
 
-async function writeCache(env: WorkerEnv, cacheKey: string, videos: DiscoveryVideo[]): Promise<void> {
+async function writeCache(env: WorkerEnv, cacheKey: string, videos: DiscoveryVideo[], signal?: AbortSignal): Promise<void> {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
   const response = await fetch(new URL("/rest/v1/moba_video_discovery_cache", env.SUPABASE_URL), {
     method: "POST",
@@ -99,11 +99,12 @@ async function writeCache(env: WorkerEnv, cacheKey: string, videos: DiscoveryVid
       Prefer: "resolution=merge-duplicates,return=minimal",
     },
     body: JSON.stringify({ cache_key: cacheKey, payload: videos, fetched_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+    signal,
   });
   if (!response.ok) console.error("MOBA video cache write failed", response.status);
 }
 
-async function discoverVideos(apiKey: string, game: Game, hero: string): Promise<DiscoveryVideo[]> {
+async function discoverVideos(apiKey: string, game: Game, hero: string, signal?: AbortSignal): Promise<DiscoveryVideo[]> {
   const gameLabel = GAMES[game];
   const search = new URL("https://www.googleapis.com/youtube/v3/search");
   search.searchParams.set("part", "snippet");
@@ -117,7 +118,7 @@ async function discoverVideos(apiKey: string, game: Game, hero: string): Promise
   search.searchParams.set("relevanceLanguage", "en");
   search.searchParams.set("publishedAfter", new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString());
   search.searchParams.set("key", apiKey);
-  const searchResponse = await fetch(search, { headers: { "Cache-Control": "no-store" } });
+  const searchResponse = await fetch(search, { headers: { "Cache-Control": "no-store" }, signal });
   const searchData = await searchResponse.json() as {
     items?: Array<{ id?: { videoId?: string }; snippet?: { title?: string; description?: string; channelTitle?: string; publishedAt?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string }; default?: { url?: string } } } }>;
     error?: { message?: string };
@@ -129,7 +130,7 @@ async function discoverVideos(apiKey: string, game: Game, hero: string): Promise
   details.searchParams.set("part", "snippet,statistics,contentDetails,status");
   details.searchParams.set("id", ids.join(","));
   details.searchParams.set("key", apiKey);
-  const detailsResponse = await fetch(details, { headers: { "Cache-Control": "no-store" } });
+  const detailsResponse = await fetch(details, { headers: { "Cache-Control": "no-store" }, signal });
   const detailsData = await detailsResponse.json() as {
     items?: Array<{
       id: string; snippet?: { title?: string; description?: string; channelTitle?: string; publishedAt?: string; thumbnails?: { high?: { url?: string }; medium?: { url?: string }; default?: { url?: string } } };
@@ -173,6 +174,7 @@ export const Route = createFileRoute("/api/video-discovery")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const signal = request.signal;
         const url = new URL(request.url);
         const requestedGame = url.searchParams.get("game") ?? "all";
         const validGames = Object.keys(GAMES) as Game[];
@@ -185,7 +187,12 @@ export const Route = createFileRoute("/api/video-discovery")({
         const games: Game[] = requestedGame === "all" ? validGames : [requestedGame as Game];
         const heroKey = hero.toLocaleLowerCase().replace(/[^a-z0-9\u1000-\u109f]+/g, "-").slice(0, 50);
         const cacheKey = `youtube-moba-v4-${games.join("-")}-hero-${heroKey || "any"}`;
-        const cached = await readCache(env, cacheKey);
+        let cached: DiscoveryVideo[] | null = null;
+        try { cached = await readCache(env, cacheKey, signal); }
+        catch (error) {
+          if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
+          throw error;
+        }
         if (cached) return Response.json({ videos: cached, source: "youtube-data-api", cached: true, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         if (!env.YOUTUBE_API_KEY) {
           return Response.json({
@@ -194,11 +201,13 @@ export const Route = createFileRoute("/api/video-discovery")({
           }, { headers: { "Cache-Control": "no-store" } });
         }
         try {
-          const batches = await Promise.all(games.map(game => discoverVideos(env.YOUTUBE_API_KEY!, game, hero)));
+          const batches = await Promise.all(games.map(game => discoverVideos(env.YOUTUBE_API_KEY!, game, hero, signal)));
           const videos = batches.flat().sort((a, b) => b.viralScore - a.viralScore).slice(0, 60);
-          await writeCache(env, cacheKey, videos);
+          if (signal.aborted) return new Response(null, { status: 499 });
+          await writeCache(env, cacheKey, videos, signal);
           return Response.json({ videos, source: "youtube-data-api", cached: false, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         } catch (error) {
+          if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           console.error("MOBA video discovery failed", error);
           return Response.json({
             videos: [], source: "youtube-data-api",

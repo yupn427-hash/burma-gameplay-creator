@@ -203,7 +203,7 @@ QUALITY RULES:
 
 type ProviderError = Error & { httpStatus?: number; provider?: string };
 
-const AI_REQUEST_TIMEOUT_MS = 30_000;
+const AI_REQUEST_TIMEOUT_MS = 60_000;
 
 type TavilyImageResult = { url?: string; description?: string };
 type TavilySearchResult = {
@@ -224,7 +224,7 @@ function isHttpsImageUrl(value: string): boolean {
   catch { return false; }
 }
 
-async function getWebSearchContext(query: string, includeImages = false): Promise<WebSearchContext> {
+async function getWebSearchContext(query: string, includeImages = false, signal?: AbortSignal): Promise<WebSearchContext> {
   const apiKey = getAiRuntimeEnv().TAVILY_API_KEY;
   if (!apiKey) {
     console.warn("Tavily search skipped", { reason: "missing_api_key" });
@@ -235,6 +235,7 @@ async function getWebSearchContext(query: string, includeImages = false): Promis
     const response = await withAiTimeout(fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
       body: JSON.stringify({
         api_key: apiKey,
         query: query.slice(0, 400),
@@ -289,6 +290,7 @@ Use relevant retrieved sources to support the answer. Prefer official publisher/
       sources, images,
     };
   } catch (error) {
+    if (signal?.aborted) throw error;
     console.warn("Tavily search error", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
@@ -326,7 +328,7 @@ function hasValidImageSignature(contentType: string, bytes: Uint8Array): boolean
   return false;
 }
 
-async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
+async function persistVerifiedHeroImages<T>(value: T, signal?: AbortSignal): Promise<T> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
 
   const bucket = getAiRuntimeEnv().HERO_IMAGE_STORAGE;
@@ -369,7 +371,7 @@ async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
       const response = await fetch(url.toString(), {
         redirect: "manual",
         headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" },
-        signal: AbortSignal.timeout(8000),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
       });
       if (!response.ok || response.status >= 300 || !response.body) continue;
       const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
@@ -782,10 +784,11 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string },
+  options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; model: string }> {
   const config = getProviderConfig();
   const route = resolveAiModelRoute(name, input, config);
+  const providerSignal = options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS);
   const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
   const requestStartedAt = Date.now();
   console.info("Multi-AI request started", {
@@ -811,6 +814,7 @@ async function requestJson(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate.model)}:generateContent`,
           {
             method: "POST",
+            signal: providerSignal,
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -855,6 +859,7 @@ async function requestJson(
       } else if (candidate.provider === "openai") {
         response = await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
+          signal: providerSignal,
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
           body: JSON.stringify({
             model: candidate.model,
@@ -892,6 +897,7 @@ async function requestJson(
       } else if (candidate.provider === "openrouter") {
         response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
+          signal: providerSignal,
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
@@ -923,6 +929,7 @@ async function requestJson(
       } else {
         response = await fetch("https://api.anthropic.com/v1/messages", {
           method: "POST",
+          signal: providerSignal,
           headers: {
             "Content-Type": "application/json",
             "x-api-key": apiKey,
@@ -982,6 +989,7 @@ async function requestJson(
       });
       return { output, provider: candidate.provider, model: candidate.model };
     } catch (error) {
+      if (options?.signal?.aborted) throw error;
       lastError = error;
       const providerError = error as ProviderError;
       console.warn("AI provider attempt failed; checking fallback", {
@@ -1340,7 +1348,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
@@ -1350,7 +1358,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
     // request, when needed, receives the same bounded window.
-    const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions));
+    const request = (input: string) => withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal }));
     const cacheRouteConfig = getProviderConfig();
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
@@ -1386,7 +1394,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // This keeps Tavily from consuming credits on the Free-plan default.
     const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
     const webSearch = webSearchEnabled && options?.webSearchQuery
-      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true)
+      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
     if (options?.forceWebSearch && !webSearch.prompt.includes("WEB SEARCH RESULTS")) {
       throw new Error("Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily API key နှင့် Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
@@ -1425,7 +1433,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
-    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
+    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1461,7 +1469,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       );
       finalResponse = repairResponse;
       promptResponseReceived = true;
-      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
+      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
@@ -1493,6 +1501,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       return parsed;
 
   } catch (e) {
+    if (options?.signal?.aborted) throw e;
     if (promptResponseReceived) await recordPromptOutcome(name, activePrompt, false);
     console.error("AI request failed", e);
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };

@@ -8,6 +8,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const signal = request.signal;
         try {
           const env = tiktokEnv(request);
           const session = await readSession(request);
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           if (file.size < 1 || file.size > MAX_VIDEO_BYTES) {
             return Response.json({ error: "Video ဖိုင်သည် 50 MB အောက် ဖြစ်ရပါမည်။" }, { status: 400 });
           }
-          const token = await validAccessToken(session.id, session.token, env);
+          const token = await validAccessToken(session.id, session.token, env, signal);
           if (!token.scope.split(",").includes("video.upload")) {
             return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
           }
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
             method: "POST",
             headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
             body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: chunkSize, total_chunk_count: totalChunks } }),
+            signal,
           });
           const init = await initResponse.json() as { data?: { publish_id?: string; upload_url?: string }; error?: { code?: string; message?: string } };
           if (!initResponse.ok || init.error?.code !== "ok" || !init.data?.upload_url || !init.data.publish_id) {
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           }
 
           for (let index = 0; index < totalChunks; index++) {
+            if (signal.aborted) return new Response(null, { status: 499 });
             const start = index * chunkSize;
             const endExclusive = index === totalChunks - 1 ? file.size : start + chunkSize;
             const chunk = await file.slice(start, endExclusive).arrayBuffer();
@@ -54,19 +57,22 @@ export const Route = createFileRoute("/api/tiktok/upload")({
                 "Content-Range": `bytes ${start}-${endExclusive - 1}/${file.size}`,
               },
               body: chunk,
+              signal,
             });
             if (!uploadResponse.ok) {
               console.error("TikTok chunk upload failed", uploadResponse.status);
               return Response.json({ error: "TikTok သို့ Video ပို့ရာတွင် မအောင်မြင်ပါ။ ပြန်စမ်းပါ။" }, { status: 502 });
             }
           }
-          await saveSession(session.id, token, env);
+          if (signal.aborted) return new Response(null, { status: 499 });
+          await saveSession(session.id, token, env, signal);
           return Response.json({
             success: true,
             publishId: init.data.publish_id,
             message: "Video ကို TikTok Inbox သို့ Draft အဖြစ် ပို့ပြီးပါပြီ။ TikTok App ရှိ Inbox အသိပေးချက်မှ ဝင်ပြီး Edit လုပ်ကာ ကိုယ်တိုင် Post တင်ပါ။",
           });
         } catch (error) {
+          if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           console.error("TikTok upload error", error);
           return Response.json({ error: error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ။" }, { status: 500 });
         }

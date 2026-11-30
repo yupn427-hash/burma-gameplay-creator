@@ -25,6 +25,7 @@ export const Route = createFileRoute("/api/tiktok/status")({
         }, { headers: { "Cache-Control": "no-store" } });
       },
       DELETE: async ({ request }) => {
+        const signal = request.signal;
         const session = await readSession(request);
         const env = tiktokEnv(request);
         const kv = env.TIKTOK_SESSIONS;
@@ -36,11 +37,14 @@ export const Route = createFileRoute("/api/tiktok/status")({
                 method: "POST",
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, token: session.token.access_token }),
+                signal,
               });
             } catch { /* Local disconnect still clears the session. */ }
           }
+          if (signal.aborted) return new Response(null, { status: 499 });
           await kv.delete(`session:${session.id}`);
         }
+        if (signal.aborted) return new Response(null, { status: 499 });
         return Response.json({ connected: false }, {
           headers: { "Set-Cookie": clearCookie("tiktok_session"), "Cache-Control": "no-store" },
         });

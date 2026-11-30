@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2, MonitorPlay, Smartphone, Users, Globe2, Clapperboard, Play, BookOpen, ListChecks, Timer, Captions, AudioLines, Download, ShieldCheck, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
+import { useCancelableAction } from "@/lib/use-task";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { LanguageSwitch, ReadableAnswer, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/editing")({
 
 type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
+const PENDING_KEY = "burma-gameplay-editing-pending-v1";
 const editingApps = [
   { value: "CapCut", detail: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
   { value: "VN Video Editor", detail: "Mobile editing", icon: Film },
@@ -145,6 +147,10 @@ function Page() {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const saveAction = useCancelableAction(saveGeneratedResult);
+  const requestId = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
+
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
   useEffect(() => {
@@ -158,6 +164,36 @@ function Page() {
       }
     } catch {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* storage may be unavailable */ }
+    }
+  }, []);
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(PENDING_KEY);
+      if (!raw) return;
+      const pending = JSON.parse(raw) as { brief: string; question: string; history: Exchange[]; language: ResultLanguage };
+      if (!pending.brief || !pending.question || !Array.isArray(pending.history)) return;
+      const id = ++requestId.current;
+      const controller = new AbortController();
+      requestController.current = controller;
+      setStatus("loading");
+      setError(null);
+      void askEditing(pending.brief, pending.history, pending.language, controller.signal).then((result) => {
+        if (id !== requestId.current) return;
+        const next = [...pending.history, { question: pending.question, answer: result }].slice(-10);
+        setHistory(next); setAnswer(result); setAnswerQuestion(pending.brief); setStatus("success");
+        try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
+      }).catch((e) => {
+        if (id !== requestId.current) return;
+        setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+        setStatus("error");
+      }).finally(() => {
+        if (requestController.current === controller) {
+          requestController.current = null;
+          try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
+        }
+      });
+    } catch {
+      try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
     }
   }, []);
 
@@ -174,17 +210,42 @@ function Page() {
       `Creator request: ${userQuestion}`,
       "Please tailor the answer to this project context. If a setting depends on app version or device, say so. For a timeline request, give ordered segments with approximate durations that add up to the target length. For a hook/caption request, give usable examples. Never claim you inspected or edited the actual video file."
     ].join("\n");
+    const id = ++requestId.current;
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
     setStatus("loading"); setError(null); setAnswer(null);
     try {
-      const result = await askEditing(brief, history, language);
+      window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, question: userQuestion, history, language }));
+    } catch { /* Refresh recovery is best-effort when storage is unavailable. */ }
+    try {
+      const result = await askEditing(brief, history, language, controller.signal);
+      if (id !== requestId.current) return;
       const next = [...history, { question: userQuestion, answer: result }].slice(-10);
       setHistory(next); setAnswer(result); setAnswerQuestion(brief); setQ(""); setStatus("success");
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
+    } finally {
+      if (requestController.current === controller) requestController.current = null;
+      if (id === requestId.current) {
+        try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
+      }
     }
   };
+
+  const cancelRequest = () => {
+    requestId.current += 1;
+    requestController.current?.abort();
+    requestController.current = null;
+    setStatus("idle");
+    setError(null);
+    try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
+  };
+
+  useEffect(() => () => { requestId.current += 1; requestController.current?.abort(); }, []);
 
   const copyAnswer = async () => {
     if (!answer) return;
@@ -202,9 +263,9 @@ function Page() {
     if (!answer) return;
     setSaving(true);
     try {
-      await saveGeneratedResult("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `Project context and question:\n${answerQuestion}\n\nAnswer:\n${answer}`);
+      await saveAction.run("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `Project context and question:\n${answerQuestion}\n\nAnswer:\n${answer}`);
       toast.success("တည်းဖြတ်ရေး အဖြေကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
     finally { setSaving(false); }
   };
 
@@ -290,15 +351,15 @@ function Page() {
         <label htmlFor="editing-question" className="block text-sm font-medium">{language === "en" ? "What would you like to edit?" : "ဘာကို တည်းဖြတ်ချင်ပါသလဲ?"}</label>
         <div className="relative"><textarea id="editing-question" className="field min-h-32 resize-y pr-16" rows={4} maxLength={3000} placeholder={language === "en" ? "Example: Plan a 45-second PUBG clutch highlight with a strong opening hook and a clear timeline..." : "ဥပမာ - PUBG clutch gameplay ကို Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="pointer-events-none absolute bottom-3 right-3 text-[10px] tabular-nums text-muted-foreground">{q.length}/3000</span></div>
         <div className="flex flex-wrap items-center gap-3">
-          <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} />
+          <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} onCancel={cancelRequest} />
           <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
           <button type="button" className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>မှတ်တမ်းရှင်းရန်</button>
         </div>
         <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ အဖြေကို အကောင့်ထဲ သီးခြားသိမ်းနိုင်သည်။</p>
       </section>
 
-      <Result status={status} error={error} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
-        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
+      <Result status={status} error={error} onCancel={cancelRequest} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
+        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn btn-primary" disabled={saving || saveAction.loading} onClick={() => void saveAnswer()}>{saving || saveAction.loading ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>{saveAction.loading && <button type="button" className="btn btn-ghost" onClick={() => { saveAction.cancel(); setSaving(false); }}>သိမ်းမှုရပ်ရန်</button>}</div></>}
       </Result>
 
       {history.length > 0 && <section className="panel space-y-3"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}><span className="flex items-center gap-2"><HistoryIcon className="h-4 w-4 text-primary" /><span className="font-semibold">{language === "en" ? "Recent editing sessions" : "ယခင် Editing မှတ်တမ်း"}</span><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">{history.length}</span></span><span className="text-xs font-medium text-primary">{showHistory ? (language === "en" ? "Hide" : "ဖျောက်ရန်") : (language === "en" ? "Show history" : "မှတ်တမ်းကြည့်ရန်")}</span></button>{showHistory && <><div className="space-y-2">{history.slice().reverse().map((item, index) => <details key={history.length - index} className="group rounded-lg border border-border bg-background/50 p-3"><summary className="cursor-pointer list-none text-sm font-medium">{item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "").slice(0, 110)}<span className="ml-2 text-xs text-primary group-open:hidden">{language === "en" ? "View" : "ဖွင့်ရန်"}</span></summary><div className="mt-3 border-t border-border pt-3"><EditingPlanView value={item.answer} language={language} /></div></details>)}</div><button type="button" className="btn btn-ghost text-xs text-destructive" onClick={clearHistory}>{language === "en" ? "Clear all history" : "မှတ်တမ်းအားလုံး ရှင်းရန်"}</button></>}</section>}

@@ -97,14 +97,15 @@ export async function readSession(request: Request): Promise<{ id: string; token
   }
 }
 
-export async function saveSession(id: string, token: TikTokToken, env: TikTokEnv): Promise<void> {
+export async function saveSession(id: string, token: TikTokToken, env: TikTokEnv, signal?: AbortSignal): Promise<void> {
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) throw new Error("Cloudflare KV binding TIKTOK_SESSIONS မရှိသေးပါ");
+  if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
   const ttl = Math.max(60, Math.floor((token.refresh_expires_at - Date.now()) / 1000));
   await kv.put(`session:${id}`, JSON.stringify(token), { expirationTtl: ttl });
 }
 
-export async function validAccessToken(id: string, token: TikTokToken, env: TikTokEnv): Promise<TikTokToken> {
+export async function validAccessToken(id: string, token: TikTokToken, env: TikTokEnv, signal?: AbortSignal): Promise<TikTokToken> {
   if (token.expires_at > Date.now() + 5 * 60_000) return token;
   const { clientKey, clientSecret } = getTikTokCredentials(env, token.mode ?? "production");
   if (!clientKey || !clientSecret) throw new Error("TikTok API credentials မပြည့်စုံပါ");
@@ -119,6 +120,7 @@ export async function validAccessToken(id: string, token: TikTokToken, env: TikT
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded", "Cache-Control": "no-cache" },
     body: form,
+    signal,
   });
   const result = await response.json() as Record<string, unknown>;
   if (!response.ok || typeof result.access_token !== "string" || typeof result.refresh_token !== "string") {
@@ -133,7 +135,7 @@ export async function validAccessToken(id: string, token: TikTokToken, env: TikT
     scope: String(result.scope ?? token.scope),
     open_id: String(result.open_id ?? token.open_id),
   };
-  await saveSession(id, updated, env);
+  await saveSession(id, updated, env, signal);
   return updated;
 }
 

@@ -5,11 +5,12 @@ export const Route = createFileRoute("/api/tiktok/analyzer")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const signal = request.signal;
         try {
           const env = tiktokEnv(request);
           const session = await readSession(request);
           if (!session) return Response.json({ error: "TikTok အကောင့်ကို အရင် Login ဝင်ပြီး ချိတ်ဆက်ပါ။" }, { status: 401 });
-          const token = await validAccessToken(session.id, session.token, env);
+          const token = await validAccessToken(session.id, session.token, env, signal);
           const scopes = token.scope.split(",").map((scope) => scope.trim());
           const missing = ["user.info.basic", "user.info.profile", "user.info.stats"].filter((scope) => !scopes.includes(scope));
           if (missing.length) {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/api/tiktok/analyzer")({
           const fields = "open_id,display_name,avatar_url,is_verified,follower_count,following_count,likes_count,video_count";
           const response = await fetch(`https://open.tiktokapis.com/v2/user/info/?fields=${fields}`, {
             headers: { Authorization: `Bearer ${token.access_token}`, "Cache-Control": "no-store" },
+            signal,
           });
           const payload = await response.json() as {
             data?: { user?: {
@@ -33,7 +35,8 @@ export const Route = createFileRoute("/api/tiktok/analyzer")({
             console.error("TikTok analyzer API failed", payload.error?.code);
             return Response.json({ error: payload.error?.message ?? "TikTok Profile Statistics ရယူ၍ မရပါ။ ခွင့်ပြုချက်နှင့် App Review အခြေအနေကို စစ်ဆေးပါ။" }, { status: 502 });
           }
-          await saveSession(session.id, token, env);
+          if (signal.aborted) return new Response(null, { status: 499 });
+          await saveSession(session.id, token, env, signal);
           const user = payload.data.user;
           return Response.json({
             profile: {
@@ -51,6 +54,7 @@ export const Route = createFileRoute("/api/tiktok/analyzer")({
             fetchedAt: new Date().toISOString(),
           }, { headers: { "Cache-Control": "no-store" } });
         } catch (error) {
+          if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           console.error("TikTok analyzer error", error);
           return Response.json({ error: error instanceof Error ? error.message : "TikTok data ရယူ၍ မရပါ။" }, { status: 500 });
         }

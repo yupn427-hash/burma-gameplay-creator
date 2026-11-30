@@ -31,6 +31,8 @@ if (!config || typeof config !== "object" || Array.isArray(config)) {
 // Apply the canonical Worker name and the existing KV namespace here so they
 // are present in the exact file passed to "wrangler deploy".
 config.name = "burma-gameplay-creator";
+const compatibilityFlags = Array.isArray(config.compatibility_flags) ? config.compatibility_flags : [];
+config.compatibility_flags = [...new Set([...compatibilityFlags, "enable_request_signal"])];
 // Nitro emits the Cloudflare Worker entry bundle at .output/server/index.mjs.
 // The generated Wrangler config may omit `main`, which makes `wrangler deploy`
 // fail with "Missing entry-point" when deploying from this directory.
@@ -51,6 +53,9 @@ await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 const verified = JSON.parse(await readFile(configPath, "utf8"));
 if (verified.main !== "./index.mjs") {
   throw new Error("Failed to set the Cloudflare Worker entry point.");
+}
+if (!verified.compatibility_flags?.includes("enable_request_signal")) {
+  throw new Error("Failed to enable Cloudflare request cancellation signals.");
 }
 if (verified.name !== "burma-gameplay-creator") {
   throw new Error("Failed to set the canonical Cloudflare Worker name.");
