@@ -128,7 +128,7 @@ function Home() {
     <div className="space-y-8">
       <section className="esports-hero relative p-6 sm:p-9 lg:p-11">
         <CrossfadeHeroArtwork />
-        <div className="relative z-10 max-w-[86%] sm:max-w-[58%]">
+        <div className="relative z-10 max-w-full sm:max-w-[62%]">\n          <div className="esports-kicker mb-3">{en ? "GAMING CREATOR WORKSPACE" : "GAMING CREATOR WORKSPACE"}</div>
           <h1 className="mt-5 font-display text-3xl font-black leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-6xl">
             PLAY HARD.<br /><span className="text-primary">CREATE</span> SMART.
           </h1>
@@ -172,8 +172,8 @@ function Home() {
             {spotlightShown.map((item) => (
               <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0">
                 <div className="relative h-40 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                  {item.imageUrl ? (
-                    <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+                  {item.imageUrl && !failedSpotlightImages.has(item.game + "::" + item.hero) ? (
+                    <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-[1.04]" onError={() => setFailedSpotlightImages((current) => new Set(current).add(item.game + "::" + item.hero))} />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]">
                       <span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span>
