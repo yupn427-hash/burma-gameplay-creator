@@ -13,6 +13,7 @@ export const Route = createFileRoute("/editing")({
 
 type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
+const PENDING_KEY = "burma-gameplay-editing-pending-v1";
 const editingApps = [
   { value: "CapCut", detail: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
   { value: "VN Video Editor", detail: "Mobile editing", icon: Film },
@@ -146,7 +147,7 @@ function Page() {
   const [copied, setCopied] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const requestId = useRef(0);
-  const pendingKey = "burma-gameplay-editing-pending-v1";
+
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
   useEffect(() => {
@@ -164,7 +165,7 @@ function Page() {
   }, []);
   useEffect(() => {
     try {
-      const raw = window.sessionStorage.getItem(pendingKey);
+      const raw = window.sessionStorage.getItem(PENDING_KEY);
       if (!raw) return;
       const pending = JSON.parse(raw) as { brief: string; question: string; history: Exchange[]; language: ResultLanguage };
       if (!pending.brief || !pending.question || !Array.isArray(pending.history)) return;
@@ -181,10 +182,10 @@ function Page() {
         setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
         setStatus("error");
       }).finally(() => {
-        try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+        try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
       });
     } catch {
-      try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+      try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
     }
   }, []);
 
@@ -204,7 +205,7 @@ function Page() {
     const id = ++requestId.current;
     setStatus("loading"); setError(null); setAnswer(null);
     try {
-      window.sessionStorage.setItem(pendingKey, JSON.stringify({ brief, question: userQuestion, history, language }));
+      window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ brief, question: userQuestion, history, language }));
     } catch { /* Refresh recovery is best-effort when storage is unavailable. */ }
     try {
       const result = await askEditing(brief, history, language);
@@ -218,7 +219,7 @@ function Page() {
       setStatus("error");
     } finally {
       if (id === requestId.current) {
-        try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+        try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
       }
     }
   };
@@ -227,7 +228,7 @@ function Page() {
     requestId.current += 1;
     setStatus("idle");
     setError(null);
-    try { window.sessionStorage.removeItem(pendingKey); } catch { /* ignore storage errors */ }
+    try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
   };
 
   const copyAnswer = async () => {
