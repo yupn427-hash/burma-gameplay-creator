@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CLOUDFLARE_FREE_MODELS, resolveAiModelRoute } from "./ai-router";
-import { evaluateAiOutput, validateJsonSchema } from "./ai-evaluation";
+import { evaluateAiOutput, selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 
 describe("Multi-AI provider routing", () => {
   it("routes analytical tasks to the configured reasoning provider", () => {
@@ -178,5 +178,23 @@ describe("deterministic AI output evaluation", () => {
   it("rejects malformed JSON and wrong item counts", () => {
     expect(evaluateAiOutput("{bad json", {}).passed).toBe(false);
     expect(evaluateAiOutput(JSON.stringify({ items: [] }), { exactArrayLengths: { items: 16 } }).passed).toBe(false);
+  });
+});
+
+ 
+describe("retrieved-source citation grounding", () => {
+  it("keeps only unique HTTPS sources returned by retrieval", () => {
+    expect(selectTrustedWebSources([
+      { title: "Official patch notes", url: "https://game.example/patch" },
+      { title: "Duplicate", url: "https://game.example/patch" },
+      { title: "Insecure", url: "http://game.example/page" },
+      { title: "Credential URL", url: "https://user:pass@game.example/page" },
+      { title: "Missing URL" },
+    ])).toEqual([{ title: "Official patch notes", url: "https://game.example/patch" }]);
+  });
+
+  it("returns no citations when retrieval supplied no sources", () => {
+    expect(selectTrustedWebSources([])).toEqual([]);
+    expect(selectTrustedWebSources(undefined)).toEqual([]);
   });
 });
