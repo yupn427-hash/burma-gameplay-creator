@@ -42,20 +42,20 @@ export async function storeAiLearningLessons(
   suggestions: unknown,
   score: number,
 ): Promise<void> {
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !Array.isArray(suggestions)) return;
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY || !Array.isArray(suggestions) || score < 3) return;
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  const confidence = score >= 5 ? 0.82 : score >= 4 ? 0.72 : 0.60;
+  const confidence = score >= 5 ? 0.82 : score >= 4 ? 0.72 : 0.58;
   const lessons = [...new Set(suggestions.map(sanitizeLearningLesson).filter((item): item is string => Boolean(item)))].slice(0, 8);
   for (const lesson of lessons) {
     const memoryTask = isGeneralLesson(lesson) ? "*" : task.slice(0, 80);
     try {
       const response = await fetch(
-        `${base}/rest/v1/ai_learning_memories?on_conflict=task,lesson_hash`,
+        `${base}/rest/v1/rpc/record_ai_learning_memory`,
         {
           method: "POST",
-          headers: memoryHeaders(key, { Prefer: "resolution=ignore-duplicates,return=minimal" }),
-          body: JSON.stringify({ task: memoryTask, lesson, source: "automated_peer_review", confidence }),
+          headers: memoryHeaders(key),
+          body: JSON.stringify({ p_task: memoryTask, p_lesson: lesson, p_confidence: confidence }),
         },
       );
       if (!response.ok) throw new Error(`Learning memory write failed: ${response.status}`);
