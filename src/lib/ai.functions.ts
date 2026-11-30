@@ -86,7 +86,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `v5:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v6:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
       includeImages: true,
