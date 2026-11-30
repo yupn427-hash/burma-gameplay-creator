@@ -20,7 +20,7 @@ function headers(key: string, extra: Record<string, string> = {}) {
 }
 
 async function writeRun(env: MaintenanceEnv, path: string, init: RequestInit): Promise<Response> {
-  const base = env.SUPABASE_URL!.replace(/\\/$/, "");
+  const base = env.SUPABASE_URL!.endsWith("/") ? env.SUPABASE_URL!.slice(0, -1) : env.SUPABASE_URL!;
   return fetch(`${base}/rest/v1/ai_maintenance_runs${path}`, {
     ...init,
     headers: headers(env.SUPABASE_SERVICE_ROLE_KEY!, init.headers as Record<string, string> | undefined),
