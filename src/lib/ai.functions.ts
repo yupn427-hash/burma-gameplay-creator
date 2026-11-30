@@ -19,7 +19,7 @@ function enhanceGamingBrief(input: { game: string; topic: string; audience: stri
     `Output language: ${language}; use a lively, conversational gaming-creator voice with natural phrasing, energetic pacing, and clear explanations.`,
     "Infer only creative framing (format, pacing, story arc, and audience angle). Do not infer or fabricate gameplay events or game-specific facts. If details are missing, use an adaptable concept and state what footage the creator should capture.",
     "Optimize for a strong opening, clear payoff, rewatch-friendly structure, and authentic audience conversation. These are creative goals, not guarantees of virality or reach.",
-  ].join("\\n");
+  ].join("\n");
 }
 
 
