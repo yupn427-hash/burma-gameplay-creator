@@ -187,7 +187,12 @@ export const Route = createFileRoute("/api/video-discovery")({
         const games: Game[] = requestedGame === "all" ? validGames : [requestedGame as Game];
         const heroKey = hero.toLocaleLowerCase().replace(/[^a-z0-9\u1000-\u109f]+/g, "-").slice(0, 50);
         const cacheKey = `youtube-moba-v4-${games.join("-")}-hero-${heroKey || "any"}`;
-        const cached = await readCache(env, cacheKey, signal);
+        let cached: DiscoveryVideo[] | null = null;
+        try { cached = await readCache(env, cacheKey, signal); }
+        catch (error) {
+          if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
+          throw error;
+        }
         if (cached) return Response.json({ videos: cached, source: "youtube-data-api", cached: true, fetchedAt: new Date().toISOString() }, { headers: { "Cache-Control": "private, max-age=300" } });
         if (!env.YOUTUBE_API_KEY) {
           return Response.json({
