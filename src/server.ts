@@ -5,6 +5,7 @@ import { renderErrorPage } from "./lib/error-page";
 import { runPromptImprovement } from "./lib/ai-prompt-improver";
 import { runDailyAiReview } from "./lib/ai-review-queue";
 import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
+import { finishAiMaintenanceRun, startAiMaintenanceRun } from "./lib/ai-maintenance-runs";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -15,6 +16,10 @@ let manualAuditRunning = false;
 
 type ManualAuditEnv = {
   AI_CRON_TEST_TOKEN?: string;
+  TIKTOK_SESSIONS?: {
+    get(key: string): Promise<string | null>;
+    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  };
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
@@ -178,21 +183,56 @@ export default {
     const scheduledTime = typeof controller === "object" && controller !== null && "scheduledTime" in controller
       ? (controller as { scheduledTime?: number }).scheduledTime
       : undefined;
-    console.info("AI scheduled maintenance started", { scheduledTime });
+    const workerEnv = await resolveWorkerEnv(env);
+    const runId = await startAiMaintenanceRun(workerEnv, scheduledTime);
+    let criticStatus = "not_started";
+    let criticAudited = 0;
+    let criticBatches = 0;
+    let optimizerStatus = "not_started";
+    let optimizerTasks: string[] = [];
+    console.info("AI scheduled maintenance started", { scheduledTime, runId });
     try {
-      await runDailyAiReview(env);
+      const result = await runDailyAiReview(workerEnv);
+      criticStatus = result.skipped ? "skipped" : "completed";
+      criticAudited = result.audited;
+      criticBatches = result.batches;
     } catch (error) {
+      criticStatus = "failed";
       console.error("AI daily critic crashed; prompt improvement will still be attempted", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
     }
     try {
-      await runPromptImprovement(env);
+      const result = await runPromptImprovement(workerEnv);
+      optimizerStatus = result.skipped ? "skipped" : "completed";
+      optimizerTasks = result.selectedTasks;
     } catch (error) {
+      optimizerStatus = "failed";
       console.error("AI prompt improvement crashed", {
         errorName: error instanceof Error ? error.name : "UnknownError",
       });
     }
-    console.info("AI scheduled maintenance finished", { elapsedMs: Date.now() - startedAt });
+    const failed = criticStatus === "failed" || optimizerStatus === "failed";
+    const skipped = criticStatus === "skipped" || optimizerStatus === "skipped";
+    await finishAiMaintenanceRun(workerEnv, runId, {
+      status: failed ? "partial" : skipped ? "partial" : "completed",
+      finished_at: new Date().toISOString(),
+      duration_ms: Date.now() - startedAt,
+      critic_status: criticStatus,
+      critic_audited: criticAudited,
+      critic_batches: criticBatches,
+      optimizer_status: optimizerStatus,
+      optimizer_tasks: optimizerTasks,
+      optimizer_task_count: optimizerTasks.length,
+    });
+    console.info("AI scheduled maintenance finished", {
+      elapsedMs: Date.now() - startedAt,
+      criticStatus,
+      criticAudited,
+      criticBatches,
+      optimizerStatus,
+      optimizerTasks,
+      runId,
+    });
   },
 };
