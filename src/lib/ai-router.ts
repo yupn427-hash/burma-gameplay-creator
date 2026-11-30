@@ -53,6 +53,7 @@ function providerModels(provider: AiProvider, kind: AiRouteKind, env: AiRouterEn
       kind === "reasoning" ? env.OPENAI_MODEL_REASONING : env.OPENAI_MODEL_CREATIVE;
     return [configured?.trim() || env.OPENAI_MODEL?.trim() || ""].filter(Boolean);
   }
+  return [];
 }
 export function resolveAiModelRoute(task: string, input: string, env: AiRouterEnv): AiModelRoute {
   const normalizedTask = task.toLowerCase();
