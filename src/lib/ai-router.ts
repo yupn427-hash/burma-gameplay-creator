@@ -14,9 +14,10 @@ export type AiRouterEnv = {
 export type AiModelRoute = { kind: AiRouteKind; candidates: AiProviderCandidate[] };
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const CLOUDFLARE_FREE_MODELS = [
-  "@cf/zai-org/glm-4.7-flash",
   "@cf/google/gemma-4-26b-a4b-it",
+  "@cf/zai-org/glm-4.7-flash",
 ] as const;
+export const DEFAULT_OPENROUTER_MODEL = "google/gemma-4-26b-a4b-it:free";
 const PROVIDERS: AiProvider[] = ["gemini", "openai", "cloudflare", "openrouter"];
 function isProvider(value: string | undefined): value is AiProvider {
   return value === "gemini" || value === "openai" || value === "cloudflare" || value === "openrouter";
@@ -27,16 +28,8 @@ function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
-  }
-  return result;
-}
 function providerModels(provider: AiProvider, kind: AiRouteKind, env: AiRouterEnv): string[] {
-  if (provider === "cloudflare") return shuffle([...CLOUDFLARE_FREE_MODELS]);
+  if (provider === "cloudflare") return [...CLOUDFLARE_FREE_MODELS];
   if (provider === "gemini") {
     const configured = kind === "fast" ? env.GEMINI_MODEL_FAST || env.AI_MODEL_FAST :
       kind === "reasoning" ? env.GEMINI_MODEL_REASONING || env.AI_MODEL_REASONING :
@@ -46,7 +39,8 @@ function providerModels(provider: AiProvider, kind: AiRouteKind, env: AiRouterEn
   if (provider === "openrouter") {
     const configured = kind === "fast" ? env.OPENROUTER_MODEL_FAST :
       kind === "reasoning" ? env.OPENROUTER_MODEL_REASONING : env.OPENROUTER_MODEL_CREATIVE;
-    return [configured?.trim() || env.OPENROUTER_MODEL?.trim() || "openrouter/free"];
+    const selected = configured?.trim() || env.OPENROUTER_MODEL?.trim();
+    return [!selected || selected === "openrouter/free" ? DEFAULT_OPENROUTER_MODEL : selected];
   }
   if (provider === "openai") {
     const configured = kind === "fast" ? env.OPENAI_MODEL_FAST :
