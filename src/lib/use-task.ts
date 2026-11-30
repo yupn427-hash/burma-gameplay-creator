@@ -25,7 +25,6 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
-  const restored = useRef(false);
   const controller = useRef<AbortController | null>(null);
 
   const run = useCallback(async (...args: A) => {
@@ -86,8 +85,7 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
   }, [persistKey]);
 
   useEffect(() => {
-    if (!persistKey || restored.current) return;
-    restored.current = true;
+    if (!persistKey) return;
     const saved = readPersisted<T>(persistKey);
     if (!saved) return;
     if (saved.status === "success") {
