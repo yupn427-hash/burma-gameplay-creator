@@ -16,11 +16,11 @@ type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
 const PENDING_KEY = "burma-gameplay-editing-pending-v1";
 const editingApps = [
-  { value: "CapCut", detail: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
-  { value: "VN Video Editor", detail: "Mobile editing", icon: Film },
-  { value: "Adobe Premiere Pro", detail: "Professional", icon: Clapperboard },
-  { value: "DaVinci Resolve", detail: "Color & editing", icon: MonitorPlay },
-  { value: "အခြား / မသတ်မှတ်ရသေး", detail: "Other app", icon: Globe2 },
+  { value: "CapCut", detail: "Easy to use", detailMy: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
+  { value: "VN Video Editor", detail: "Mobile editing", detailMy: "မိုဘိုင်းဖြင့် တည်းဖြတ်ရန်", icon: Film },
+  { value: "Adobe Premiere Pro", detail: "Professional editing", detailMy: "ပရော်ဖက်ရှင်နယ် တည်းဖြတ်ရေး", icon: Clapperboard },
+  { value: "DaVinci Resolve", detail: "Color & editing", detailMy: "အရောင်နှင့် ဗီဒီယိုတည်းဖြတ်ရေး", icon: MonitorPlay },
+  { value: "Other / not specified", detail: "Other app", detailMy: "အခြား / မသတ်မှတ်ရသေး", icon: Globe2 },
 ];
 const publishingPlatforms = [
   { value: "TikTok", detail: "Short vertical video", icon: Smartphone },
@@ -38,18 +38,18 @@ const videoStyles = [
   { value: "Montage", detail: "အခန်းများကို ဆက်စပ်တင်ဆက်မှု", icon: Clapperboard },
 ];
 const videoRatios = [
-  { value: "16:9 Landscape", ratio: "16 / 9", detail: "YouTube ပုံမှန်ဗီဒီယို" },
-  { value: "9:16 Portrait", ratio: "9 / 16", detail: "TikTok / Shorts / Reels" },
-  { value: "1:1 Square", ratio: "1 / 1", detail: "Square Feed Post" },
-  { value: "မသိ / မသတ်မှတ်ရသေး", ratio: "auto", detail: "မူရင်းအချိုးကို စစ်ဆေးရန်" },
+  { value: "16:9 Landscape", ratio: "16 / 9", detail: "Standard YouTube video", detailMy: "YouTube ပုံမှန်ဗီဒီယို" },
+  { value: "9:16 Portrait", ratio: "9 / 16", detail: "TikTok / Shorts / Reels", detailMy: "TikTok / Shorts / Reels အတွက်" },
+  { value: "1:1 Square", ratio: "1 / 1", detail: "Square feed post", detailMy: "စတုရန်းပုံစံ ပို့စ်" },
+  { value: "Unknown / not specified", ratio: "auto", detail: "Check the source ratio", detailMy: "မူရင်းအချိုးကို စစ်ဆေးရန်" },
 ];
 const quick = [
-  "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။",
-  "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။",
-  "မြန်မာစာ Subtitle နဲ့ အသံဖတ်စာသား ပြင်ဆင်ပေးပါ။",
-  "16:9 Gameplay ကို TikTok အတွက် မဖြတ်တောက်ဘဲ တင်ဆက်နည်း ပြောပြပါ။",
-  "အသံ၊ ဂိမ်းသံနဲ့ နောက်ခံတေးဂီတကို ညှိနည်း ပြောပြပါ။",
-  "ဗီဒီယိုကို ပိုမိုရှင်းလင်းပြီး ကြည့်ရှုရလွယ်အောင် ပြင်ဆင်ပေးပါ။",
+  { my: "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။", en: "Write 5 engaging hooks for the first 3 seconds." },
+  { my: "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။", en: "Build a complete timeline for a gameplay highlight." },
+  { my: "မြန်မာစာ Subtitle နဲ့ အသံဖတ်စာသား ပြင်ဆင်ပေးပါ။", en: "Prepare subtitles and a voice-over script." },
+  { my: "16:9 Gameplay ကို TikTok အတွက် မဖြတ်တောက်ဘဲ တင်ဆက်နည်း ပြောပြပါ။", en: "Explain how to adapt 16:9 gameplay for TikTok without cropping." },
+  { my: "အသံ၊ ဂိမ်းသံနဲ့ နောက်ခံတေးဂီတကို ညှိနည်း ပြောပြပါ။", en: "Explain how to balance voice, game audio, and background music." },
+  { my: "ဗီဒီယိုကို ပိုမိုရှင်းလင်းပြီး ကြည့်ရှုရလွယ်အောင် ပြင်ဆင်ပေးပါ။", en: "Suggest edits that make the video clearer and easier to follow." },
 ];
 
 function EditingPlanView({ value, language }: { value: string; language: ResultLanguage }) {
@@ -139,7 +139,7 @@ export function EditingAssistantPanel() {
   const [destination, setDestination] = useState("TikTok");
   const [style, setStyle] = useState("Gameplay Highlight");
   const [footage, setFootage] = useState("16:9 Landscape");
-  const [duration, setDuration] = useState("30-60 စက္ကန့်");
+  const [duration, setDuration] = useState("30-60 seconds");
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -152,7 +152,16 @@ export function EditingAssistantPanel() {
   const requestController = useRef<AbortController | null>(null);
 
 
-  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
+  useEffect(() => {
+    const syncLanguage = () => setLanguage(getCreatorPreferences().language);
+    syncLanguage();
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
+  }, []);
   useEffect(() => {
     const syncSharedSettings = () => {
       try {
@@ -197,7 +206,7 @@ export function EditingAssistantPanel() {
         try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
       }).catch((e) => {
         if (id !== requestId.current) return;
-        setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+        setError(e instanceof Error ? e.message : (language === "en" ? "An unexpected error occurred." : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်"));
         setStatus("error");
       }).finally(() => {
         if (requestController.current === controller) {
@@ -239,7 +248,7 @@ export function EditingAssistantPanel() {
       try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* storage may be unavailable */ }
     } catch (e) {
       if (id !== requestId.current) return;
-      setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
+      setError(e instanceof Error ? e.message : (language === "en" ? "An unexpected error occurred." : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်"));
       setStatus("error");
     } finally {
       if (requestController.current === controller) requestController.current = null;
@@ -276,9 +285,9 @@ export function EditingAssistantPanel() {
     if (!answer) return;
     setSaving(true);
     try {
-      await saveAction.run("editing", answerQuestion || "တည်းဖြတ်ရေး မေး/ဖြေ", `Project context and question:\n${answerQuestion}\n\nAnswer:\n${answer}`);
-      toast.success("တည်းဖြတ်ရေး အဖြေကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
-    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+      await saveAction.run("editing", answerQuestion || (language === "en" ? "Editing Q&A" : "တည်းဖြတ်ရေး မေး/ဖြေ"), `Project context and question:\n${answerQuestion}\n\nAnswer:\n${answer}`);
+      toast.success(language === "en" ? "Editing answer saved to your account." : "တည်းဖြတ်ရေး အဖြေကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
+    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ")); }
     finally { setSaving(false); }
   };
 
@@ -294,26 +303,26 @@ export function EditingAssistantPanel() {
       <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.09] via-card to-card p-4 sm:p-6 space-y-3">
         <div><h2 className="font-semibold">{language === "en" ? "Editing-specific settings" : "Editing အတွက် သီးသန့် Setting များ"}</h2><p className="mt-1 text-xs text-muted-foreground">{language === "en" ? "Platform, content style and duration are shared from Content Creation. Choose only your editing app and source ratio here." : "Platform၊ Content Style နဲ့ Video ကြာချိန်ကို Content Creation မှ မျှဝေထားပါတယ်။ ဒီနေရာမှာ Editing App နဲ့ မူရင်း Video အချိုးကိုသာ ရွေးပါ။"}</p></div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Editing App" : "အသုံးပြုမည့် Editing App"}</label><div className="grid grid-cols-2 gap-2">{editingApps.map((item) => { const Icon = item.icon; const selected = app === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={"flex min-h-[72px] flex-col items-start justify-between rounded-xl border p-3 text-left " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="flex items-center gap-2 text-xs font-semibold"><Icon className="h-4 w-4 text-primary" />{item.value}</span><span className="text-[10px] text-muted-foreground">{item.detail}</span></button>; })}</div></div>
-          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><div className="grid grid-cols-2 gap-2">{videoRatios.map((item) => { const selected = footage === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setFootage(item.value)} className={"flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="text-xs font-bold">{item.value}</span><span className="text-[10px] text-muted-foreground">{item.detail}</span></button>; })}</div></div>
+          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Editing App" : "အသုံးပြုမည့် Editing App"}</label><div className="grid grid-cols-2 gap-2">{editingApps.map((item) => { const Icon = item.icon; const selected = app === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={"flex min-h-[72px] flex-col items-start justify-between rounded-xl border p-3 text-left " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="flex items-center gap-2 text-xs font-semibold"><Icon className="h-4 w-4 text-primary" />{item.value}</span><span className="text-[10px] text-muted-foreground">{(language === "en" ? item.detail : item.detailMy)}</span></button>; })}</div></div>
+          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><div className="grid grid-cols-2 gap-2">{videoRatios.map((item) => { const selected = footage === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setFootage(item.value)} className={"flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="text-xs font-bold">{item.value}</span><span className="text-[10px] text-muted-foreground">{(language === "en" ? item.detail : item.detailMy)}</span></button>; })}</div></div>
         </div>
       </section>
       <section className="panel space-y-3">
         <h2 className="font-semibold">{language === "en" ? "Quick Start" : "အမြန်စတင်ရန်"}</h2>
-        <div className="flex flex-wrap gap-2">{quick.map((item) => <button type="button" key={item} className="btn btn-ghost text-xs" onClick={() => setQ(item)}>{item}</button>)}</div>
+        <div className="flex flex-wrap gap-2">{quick.map((item) => <button type="button" key={item.en} className="btn btn-ghost text-xs" onClick={() => setQ(language === "en" ? item.en : item.my)}>{language === "en" ? item.en : item.my}</button>)}</div>
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); setAnswer(null); setError(null); setStatus("idle"); }} />
         <label htmlFor="editing-question" className="block text-sm font-medium">{language === "en" ? "What would you like to edit?" : "ဘာကို တည်းဖြတ်ချင်ပါသလဲ?"}</label>
         <div className="relative"><textarea id="editing-question" className="field min-h-32 resize-y pr-16" rows={4} maxLength={3000} placeholder={language === "en" ? "Example: Plan a 45-second PUBG clutch highlight with a strong opening hook and a clear timeline..." : "ဥပမာ - PUBG clutch gameplay ကို Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="pointer-events-none absolute bottom-3 right-3 text-[10px] tabular-nums text-muted-foreground">{q.length}/3000</span></div>
         <div className="flex flex-wrap items-center gap-3">
-          <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} onCancel={cancelRequest} />
-          <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
-          <button type="button" className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>မှတ်တမ်းရှင်းရန်</button>
+          <RunButton status={status} label={language === "en" ? "Get Editing Advice" : "Editing အကြံပြုချက် ရယူရန်"} disabled={!q.trim()} onClick={submit} onCancel={cancelRequest} />
+          <span className="text-xs text-muted-foreground">{language === "en" ? `History ${history.length}/10` : `မှတ်တမ်း ${history.length}/10 ခု`}</span>
+          <button type="button" className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>{language === "en" ? "Clear history" : "မှတ်တမ်းရှင်းရန်"}</button>
         </div>
-        <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ အဖြေကို အကောင့်ထဲ သီးခြားသိမ်းနိုင်သည်။</p>
+        <p className="text-xs text-muted-foreground">{language === "en" ? "Your Q&A history is stored only in this browser. You can save an answer separately to your account." : "မေး/ဖြေမှတ်တမ်းကို ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ အဖြေကို အကောင့်ထဲ သီးခြားသိမ်းနိုင်သည်။"}</p>
       </section>
 
       <Result status={status} error={error} onCancel={cancelRequest} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
-        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn btn-primary" disabled={saving || saveAction.loading} onClick={() => void saveAnswer()}>{saving || saveAction.loading ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button>{saveAction.loading && <button type="button" className="btn btn-ghost" onClick={() => { saveAction.cancel(); setSaving(false); }}>သိမ်းမှုရပ်ရန်</button>}</div></>}
+        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" className="btn btn-primary" disabled={saving || saveAction.loading} onClick={() => void saveAnswer()}>{saving || saveAction.loading ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save to account" : "အကောင့်ထဲ သိမ်းရန်")}</button>{saveAction.loading && <button type="button" className="btn btn-ghost" onClick={() => { saveAction.cancel(); setSaving(false); }}>{language === "en" ? "Cancel save" : "သိမ်းမှုရပ်ရန်"}</button>}</div></>}
       </Result>
 
       {history.length > 0 && <section className="panel space-y-3"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}><span className="flex items-center gap-2"><HistoryIcon className="h-4 w-4 text-primary" /><span className="font-semibold">{language === "en" ? "Recent editing sessions" : "ယခင် Editing မှတ်တမ်း"}</span><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">{history.length}</span></span><span className="text-xs font-medium text-primary">{showHistory ? (language === "en" ? "Hide" : "ဖျောက်ရန်") : (language === "en" ? "Show history" : "မှတ်တမ်းကြည့်ရန်")}</span></button>{showHistory && <><div className="space-y-2">{history.slice().reverse().map((item, index) => <details key={history.length - index} className="group rounded-lg border border-border bg-background/50 p-3"><summary className="cursor-pointer list-none text-sm font-medium">{item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "").slice(0, 110)}<span className="ml-2 text-xs text-primary group-open:hidden">{language === "en" ? "View" : "ဖွင့်ရန်"}</span></summary><div className="mt-3 border-t border-border pt-3"><EditingPlanView value={item.answer} language={language} /></div></details>)}</div><button type="button" className="btn btn-ghost text-xs text-destructive" onClick={clearHistory}>{language === "en" ? "Clear all history" : "မှတ်တမ်းအားလုံး ရှင်းရန်"}</button></>}</section>}

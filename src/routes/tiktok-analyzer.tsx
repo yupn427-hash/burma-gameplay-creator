@@ -9,19 +9,19 @@ import { useTask, useCancelableAction } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 type PlanStyle = "highlights" | "tutorials" | "funny" | "mixed";
-const goals = ["Followers တိုးရန်", "Views တိုးရန်", "Engagement တိုးရန်", "LIVE ကြည့်သူ တိုးရန်"];
+const goals = [{ value: "Grow followers", my: "Followers တိုးရန်" }, { value: "Grow views", my: "Views တိုးရန်" }, { value: "Increase engagement", my: "Engagement တိုးရန်" }, { value: "Grow LIVE viewers", my: "LIVE ကြည့်သူ တိုးရန်" }];
 type ConnectionStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; configuration?: { videoListEnabled?: boolean } };
 type TikTokVideoMetric = { id: string; title: string; description: string; coverImageUrl: string | null; shareUrl: string; duration: number | null; createdAt: string | null; views: number; likes: number; comments: number; shares: number };
 
 export const Route = createFileRoute("/tiktok-analyzer")({
-  head: () => seo("TikTok Creator Hub", "TikTok အကောင့်စစ်ဆေးခြင်းနှင့် Gaming Creator တိုးတက်ရေးကိရိယာများ"),
+  head: () => seo("TikTok Creator Hub", "TikTok account insights and gaming creator growth tools"),
   component: Page,
 });
 
 function Page() {
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
 
-  const [language, setLanguage] = useState<ResultLanguage>("my");
+  const [language, setLanguage] = useState<ResultLanguage>(() => getCreatorPreferences().language);
   const [connection, setConnection] = useState<ConnectionStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [videos, setVideos] = useState<TikTokVideoMetric[]>([]);
@@ -33,7 +33,7 @@ function Page() {
   const task = useTask(analyzeConnectedTikTok, "task:tiktok-connected");
   const manualTask = useTask(analyzeTikTok, "task:tiktok-manual");
   const [manual, setManual] = useState({ handle: "", followers: "", avgViews: "", avgLikes: "", posts: "", avgWatch: "" });
-  const [goal, setGoal] = useState(goals[0]);
+  const [goal, setGoal] = useState(goals[0].value);
   const [game, setGame] = useState("");
   const [style, setStyle] = useState<PlanStyle>("mixed");
   const [views, setViews] = useState("");
@@ -45,7 +45,18 @@ function Page() {
   const saveAction = useCancelableAction(saveGeneratedResult);
   const adviceTask = useTask(growthAdvice, "task:tiktok-growth-advice");
   const planTask = useTask(generateGamingGrowthPlan, "task:tiktok-growth-plan");
-  const videoMetric = (() => {
+
+  useEffect(() => {
+    const syncLanguage = () => setLanguage(getCreatorPreferences().language);
+    syncLanguage();
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
+  }, []);
+    const videoMetric = (() => {
     const v = Number(views);
     const total = Number(likes || 0) + Number(comments || 0) + Number(shares || 0);
     return views.trim() && Number.isFinite(v) && v > 0 ? { total, rate: total / v * 100 } : null;
@@ -79,7 +90,7 @@ function Page() {
     setVideoError(null);
     try {
       const { data } = await supabase.auth.getSession();
-      if (!data.session?.access_token) throw new Error("App အကောင့်ကို ပြန်ဝင်ပါ။");
+      if (!data.session?.access_token) throw new Error(language === "en" ? "Please sign in to the app again." : "App အကောင့်ကို ပြန်ဝင်ပါ။");
       if (controller.signal.aborted) return;
       const response = await fetch("/api/tiktok/videos", {
         method: "POST",
@@ -87,13 +98,13 @@ function Page() {
         signal: controller.signal,
       });
       const payload = await response.json() as { videos?: TikTokVideoMetric[]; historySaved?: boolean; error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "TikTok Video စာရင်းရယူ၍ မရပါ။");
+      if (!response.ok) throw new Error(payload.error ?? (language === "en" ? "Could not retrieve the TikTok video list." : "TikTok Video စာရင်းရယူ၍ မရပါ။"));
       if (controller.signal.aborted) return;
       setVideos(payload.videos ?? []);
       setVideoHistorySaved(Boolean(payload.historySaved));
     } catch (error) {
       if (controller.signal.aborted || (error instanceof Error && error.name === "AbortError")) return;
-      const message = error instanceof Error ? error.message : "TikTok Video စာရင်းရယူ၍ မရပါ။";
+      const message = error instanceof Error ? error.message : (language === "en" ? "Could not retrieve the TikTok video list." : "TikTok Video စာရင်းရယူ၍ မရပါ။");
       setVideoError(message);
       toast.error(message);
     } finally {
@@ -106,8 +117,8 @@ function Page() {
   const cards = stats ? [
     { label: "Followers", value: stats.followers, icon: Users },
     { label: "Following", value: stats.following, icon: UserPlus },
-    { label: "စုစုပေါင်း Likes", value: stats.likes, icon: Heart },
-    { label: "ဗီဒီယိုအရေအတွက်", value: stats.videos, icon: Video },
+    { label: language === "en" ? "Total likes" : "စုစုပေါင်း Likes", value: stats.likes, icon: Heart },
+    { label: language === "en" ? "Videos" : "ဗီဒီယိုအရေအတွက်", value: stats.videos, icon: Video },
   ] : [];
 
   const save = async () => {
@@ -128,10 +139,10 @@ function Page() {
         ...result.analysis.tips.map((tip, index) => `${index + 1}. ${tip}`),
       ].join("\n");
       await saveAction.run("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
-      toast.success("TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
+      toast.success(language === "en" ? "TikTok analysis saved to your account." : "TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
       if (e instanceof Error && e.name === "AbortError") return;
-      toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
+      toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ"));
     } finally {
       setSaving(false);
     }
@@ -142,8 +153,8 @@ function Page() {
     setSavingGrowth(true);
     try {
       await saveAction.run("tiktok-creator-growth", goal, adviceTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
-      toast.success("တိုးတက်ရေး အကြံပြုချက်များ သိမ်းပြီးပါပြီ");
-    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+      toast.success(language === "en" ? "Growth recommendations saved." : "တိုးတက်ရေး အကြံပြုချက်များ သိမ်းပြီးပါပြီ");
+    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ")); }
     finally { setSavingGrowth(false); }
   };
   const saveGrowthPlan = async () => {
@@ -151,15 +162,15 @@ function Page() {
     setSavingPlan(true);
     try {
       await saveAction.run("tiktok-creator-plan", `${game} · ${goal}`, planTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
-      toast.success("၇ ရက်စာအစီအစဉ် သိမ်းပြီးပါပြီ");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+      toast.success(language === "en" ? "7-day plan saved." : "၇ ရက်စာအစီအစဉ် သိမ်းပြီးပါပြီ");
+    } catch (e) { toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ")); }
     finally { setSavingPlan(false); }
   };
 
   return (
     <div>
       <PageHeader title="TikTok Creator Hub" desc="အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။" />
-      {saveAction.loading && <button type="button" className="btn btn-ghost" onClick={saveAction.cancel}>သိမ်းမှုရပ်ရန်</button>}
+      {saveAction.loading && <button type="button" className="btn btn-ghost" onClick={saveAction.cancel}>{language === "en" ? "Cancel save" : "သိမ်းမှုရပ်ရန်"}</button>}
       <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); manualTask.reset(); adviceTask.reset(); planTask.reset(); }} /></div>
       <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
@@ -206,7 +217,7 @@ function Page() {
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
-            <button type="button" className="btn btn-secondary" onClick={()=>void saveAction.run("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>{if (!(e instanceof Error && e.name === "AbortError")) toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ");})}>သိမ်းရန်</button>
+            <button type="button" className="btn btn-secondary" onClick={()=>void saveAction.run("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success(language === "en" ? "Manual audit saved." : "Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>{if (!(e instanceof Error && e.name === "AbortError")) toast.error(e instanceof Error ? e.message : (language === "en" ? "Could not save." : "သိမ်း၍ မရပါ"));})}>{language === "en" ? "Save" : "သိမ်းရန်"}</button>
           </div>}
         </Result>
       </section>
@@ -218,15 +229,15 @@ function Page() {
         <div className="panel space-y-3">
           <div className="flex items-center gap-2 font-semibold"><UserRound className="h-5 w-5 text-primary" />{language === "en" ? "TikTok account not connected" : "TikTok အကောင့် မချိတ်ဆက်ရသေးပါ"}</div>
           <p className="text-sm leading-6 text-muted-foreground">{language === "en" ? "Open Settings, choose Connect TikTok, and sign in to your account. After granting permission, return here to fetch your statistics." : "Settings ထဲက TikTok ချိတ်ဆက်ရန်ကို နှိပ်ပြီး ကိုယ့်အကောင့်နဲ့ Login ဝင်ပါ။ ခွင့်ပြုချက်ပေးပြီး ပြန်လာပါက ဒီနေရာမှာ Statistics တွေကို ရှာဖွေနိုင်ပါမယ်။"}</p>
-          <a className="btn btn-primary inline-flex" href="/settings"><Link2 className="h-4 w-4" />TikTok အကောင့် ချိတ်ဆက်ရန်</a>
+          <a className="btn btn-primary inline-flex" href="/settings"><Link2 className="h-4 w-4" />{language === "en" ? "Connect TikTok account" : "TikTok အကောင့် ချိတ်ဆက်ရန်"}</a>
         </div>
       ) : (
         <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             {connection.avatarUrl ? <img src={connection.avatarUrl} alt="" className="h-12 w-12 rounded-full" /> : <UserRound className="h-10 w-10 text-muted-foreground" />}
-            <div><p className="font-semibold">{connection.displayName || "TikTok အကောင့် ချိတ်ဆက်ပြီး"}</p><p className="text-xs text-success">TikTok Login ချိတ်ဆက်ထားသည်</p></div>
+            <div><p className="font-semibold">{connection.displayName || (language === "en" ? "TikTok account connected" : "TikTok အကောင့် ချိတ်ဆက်ပြီး")}</p><p className="text-xs text-success">{language === "en" ? "TikTok login connected" : "TikTok Login ချိတ်ဆက်ထားသည်"}</p></div>
           </div>
-          <RunButton onCancel={task.cancel} status={task.status} label="Statistics ရှာဖွေပြီး သုံးသပ်ရန်" onClick={() => task.run(language)} />
+          <RunButton onCancel={task.cancel} status={task.status} label={language === "en" ? "Fetch & analyze statistics" : "Statistics ရှာဖွေပြီး သုံးသပ်ရန်"} onClick={() => task.run(language)} />
         </div>
       )}
 
@@ -257,9 +268,9 @@ function Page() {
                 </div>
               ))}
             </div>
-            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>
-            <p className="text-xs text-muted-foreground">မှတ်ချက် — Profile Statistics နဲ့ Per-video Views, Likes, Comments, Shares တို့ကို သက်ဆိုင်ရာ TikTok ခွင့်ပြုချက်ရရှိမှသာ ပြသနိုင်ပါတယ်။ Display API မှာ Watch Time မပါဝင်ပါ။</p>
-            <button type="button" className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />ပြန်လည်စစ်ဆေးရန်</button>
+            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void save()}>{saving ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save" : "သိမ်းရန်")}</button>
+            <p className="text-xs text-muted-foreground">{language === "en" ? "Note: Profile statistics and per-video views, likes, comments, and shares are available only with the relevant TikTok permissions. Watch time is not included in the Display API." : "မှတ်ချက် — Profile Statistics နဲ့ Per-video Views, Likes, Comments, Shares တို့ကို သက်ဆိုင်ရာ TikTok ခွင့်ပြုချက်ရရှိမှသာ ပြသနိုင်ပါတယ်။ Display API မှာ Watch Time မပါဝင်ပါ။"}</p>
+            <button type="button" className="btn btn-ghost" onClick={() => { task.reset(); void refreshConnection(); }}><RefreshCw className="h-4 w-4" />{language === "en" ? "Refresh" : "ပြန်လည်စစ်ဆေးရန်"}</button>
           </div>
         )}
       </Result>
@@ -273,8 +284,8 @@ function Page() {
             {connection.configuration?.videoListEnabled && connection.scopes?.includes("video.list") && (
               <div className="flex flex-wrap gap-2"><button type="button" className="btn btn-primary" disabled={loadingVideos} onClick={() => void loadTikTokVideos()}>
                 <RefreshCw className={`h-4 w-4 ${loadingVideos ? "animate-spin" : ""}`} />
-                {loadingVideos ? "ရယူနေသည်..." : "Video စာရင်း ရယူရန်"}
-              </button>{loadingVideos && <button type="button" className="btn btn-ghost" onClick={() => { videoController.current?.abort(); setLoadingVideos(false); }}>ရပ်တန့်ရန်</button>}</div>
+                {loadingVideos ? (language === "en" ? "Loading..." : "ရယူနေသည်...") : (language === "en" ? "Fetch video list" : "Video စာရင်း ရယူရန်")}
+              </button>{loadingVideos && <button type="button" className="btn btn-ghost" onClick={() => { videoController.current?.abort(); setLoadingVideos(false); }}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button>}</div>
             )}
           </div>
           {!connection.configuration?.videoListEnabled ? (
@@ -317,36 +328,36 @@ function Page() {
       )}
       <section className="panel space-y-4">
         <div className="flex items-center gap-2 font-semibold"><TrendingUp className="h-5 w-5 text-primary"/>{language === "en" ? "Account Growth Recommendations" : "အကောင့်တိုးတက်ရေး အကြံပြုချက်"}</div>
-        <p className="text-sm text-muted-foreground">အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။</p>
-        <div className="flex flex-wrap gap-2">{goals.map((item) => <button type="button" key={item} onClick={() => { setGoal(item); adviceTask.reset(); }} className={`btn ${goal === item ? "btn-primary" : "btn-ghost"}`}>{item}</button>)}</div>
-        <RunButton onCancel={adviceTask.cancel} status={adviceTask.status} label="တိုးတက်ရေး အကြံပြုချက် ရယူရန်" onClick={() => adviceTask.run(goal, language)}/>
-        <Result status={adviceTask.status} error={adviceTask.error} onCancel={adviceTask.cancel} empty="ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။">
+        <p className="text-sm text-muted-foreground">{language === "en" ? "Choose a primary goal and get practical experiments to try. Results are not guaranteed." : "အဓိကပန်းတိုင်ကို ရွေးပြီး လက်တွေ့စမ်းသပ်နိုင်သော အကြံပြုချက်များ ရယူပါ။ အောင်မြင်မှုအာမခံချက် မဟုတ်ပါ။"}</p>
+        <div className="flex flex-wrap gap-2">{goals.map((item) => <button type="button" key={item.value} onClick={() => { setGoal(item.value); adviceTask.reset(); }} className={`btn ${goal === item.value ? "btn-primary" : "btn-ghost"}`}>{language === "en" ? item.value : item.my}</button>)}</div>
+        <RunButton onCancel={adviceTask.cancel} status={adviceTask.status} label={language === "en" ? "Get growth recommendations" : "တိုးတက်ရေး အကြံပြုချက် ရယူရန်"} onClick={() => adviceTask.run(goal, language)}/>
+        <Result status={adviceTask.status} error={adviceTask.error} onCancel={adviceTask.cancel} empty={language === "en" ? "Choose a goal to get recommendations." : "ပန်းတိုင်ရွေးပြီး အကြံပြုချက်ရယူပါ။"}>
           <ol className="space-y-2">{adviceTask.data?.map((item,index)=><li key={index} className="flex gap-3 border-t border-border pt-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
-          {adviceTask.data && <button type="button" className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
+          {adviceTask.data && <button type="button" className="btn btn-secondary mt-3" disabled={savingGrowth} onClick={() => void saveAdvice()}><Save className="h-4 w-4"/>{savingGrowth ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save" : "သိမ်းရန်")}</button>}
         </Result>
       </section>
       <section className="panel space-y-4">
         <div className="flex items-center gap-2 font-semibold"><CalendarDays className="h-5 w-5 text-primary"/>{language === "en" ? "7-Day Gaming Content Plan" : "၇ ရက်စာ Gaming Content Plan"}</div>
-        <p className="text-sm text-muted-foreground">ဂိမ်းအမည်၊ ပန်းတိုင်နဲ့ Video Style ကိုရွေးပြီး တစ်ပတ်စာအစီအစဉ် ဖန်တီးပါ။</p>
+        <p className="text-sm text-muted-foreground">{language === "en" ? "Choose a game, goal, and video style to create a 7-day plan." : "ဂိမ်းအမည်၊ ပန်းတိုင်နဲ့ Video Style ကိုရွေးပြီး တစ်ပတ်စာအစီအစဉ် ဖန်တီးပါ။"}</p>
         <input className="field w-full" value={game} onChange={(e)=>setGame(e.target.value)} placeholder={language === "en" ? "Game name — Mobile Legends, PUBG Mobile, Free Fire" : "ဂိမ်းအမည် — Mobile Legends, PUBG Mobile, Free Fire"} maxLength={100}/>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm">ပန်းတိုင်<select className="field mt-1 w-full" value={goal} onChange={(e)=>setGoal(e.target.value)}>{goals.map((item)=><option key={item}>{item}</option>)}</select></label>
-          <label className="block text-sm">Video Style<select className="field mt-1 w-full" value={style} onChange={(e)=>setStyle(e.target.value as PlanStyle)}><option value="mixed">အမျိုးအစားစုံ</option><option value="highlights">Gameplay Highlight</option><option value="tutorials">Tips / Tutorial</option><option value="funny">Funny Moments</option></select></label>
+          <label className="block text-sm">{language === "en" ? "Goal" : "ပန်းတိုင်"}<select className="field mt-1 w-full" value={goal} onChange={(e)=>setGoal(e.target.value)}>{goals.map((item)=><option key={item.value} value={item.value}>{language === "en" ? item.value : item.my}</option>)}</select></label>
+          <label className="block text-sm">{language === "en" ? "Video style" : "Video Style"}<select className="field mt-1 w-full" value={style} onChange={(e)=>setStyle(e.target.value as PlanStyle)}><option value="mixed">{language === "en" ? "Mixed" : "အမျိုးအစားစုံ"}</option><option value="highlights">Gameplay Highlight</option><option value="tutorials">Tips / Tutorial</option><option value="funny">Funny Moments</option></select></label>
         </div>
-        <RunButton onCancel={planTask.cancel} status={planTask.status} label="၇ ရက်စာ Plan ဖန်တီးရန်" disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
+        <RunButton onCancel={planTask.cancel} status={planTask.status} label={language === "en" ? "Create 7-day plan" : "၇ ရက်စာ Plan ဖန်တီးရန်"} disabled={!game.trim()} onClick={()=>planTask.run(game,goal,style,language)}/>
         <Result status={planTask.status} error={planTask.error} onCancel={planTask.cancel} empty={language === "en" ? "Enter a game name to create your plan." : "ဂိမ်းအမည်ထည့်ပြီး Plan ဖန်တီးပါ။"}>
           <ol className="space-y-3">{planTask.data?.map((item,index)=><li key={index} className="flex gap-3 rounded-lg border border-border p-3 text-sm leading-7"><span className="font-bold text-primary">{index+1}.</span><BilingualText value={item} language={language}/></li>)}</ol>
-          {planTask.data && <button type="button" className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button>}
+          {planTask.data && <button type="button" className="btn btn-primary" disabled={savingPlan} onClick={()=>void saveGrowthPlan()}><Save className="h-4 w-4"/>{savingPlan ? (language === "en" ? "Saving..." : "သိမ်းနေသည်...") : (language === "en" ? "Save" : "သိမ်းရန်")}</button>}
         </Result>
       </section>
       <section className="panel space-y-4">
         <div className="flex items-center gap-2 font-semibold"><BarChart3 className="h-5 w-5 text-primary"/>Video Performance Calculator</div>
-        <p className="text-sm text-muted-foreground">ဗီဒီယိုတစ်ခုချင်းစီရဲ့ Analytics ကိုဖြည့်ပြီး Interaction Rate တွက်ပါ။</p>
+        <p className="text-sm text-muted-foreground">{language === "en" ? "Enter video metrics to calculate the interaction rate." : "ဗီဒီယိုတစ်ခုချင်းစီရဲ့ Analytics ကိုဖြည့်ပြီး Interaction Rate တွက်ပါ။"}</p>
         <div className="grid grid-cols-2 gap-3">
           {([["views","Views",views,setViews],["likes","Likes",likes,setLikes],["comments","Comments",comments,setComments],["shares","Shares",shares,setShares]] as const).map(([key,label,value,setter])=><label key={key} className="block text-sm"><span className="mb-1 block">{label}{key==="views"?" *":""}</span><input className="field w-full" type="number" min={key==="views"?1:0} value={value} onChange={(e)=>setter(e.target.value)} placeholder="0"/></label>)}
         </div>
         {videoMetric && <div className="rounded-lg bg-secondary p-4"><p className="text-xs text-muted-foreground">Interaction Rate</p><p className="text-2xl font-bold text-primary">{videoMetric.rate.toFixed(2)}%</p><p className="text-xs text-muted-foreground">Interactions: {videoMetric.total.toLocaleString()} · (Likes + Comments + Shares) ÷ Views × 100</p></div>}
-        <p className="text-xs text-muted-foreground">ဤတွက်ချက်မှုသည် ကိုယ်တိုင်ဖြည့်ထားသော Video တစ်ခုအတွက်သာဖြစ်ပြီး TikTok တရားဝင် Analytics အားလုံးကို အစားမထိုးပါ။</p>
+        <p className="text-xs text-muted-foreground">{language === "en" ? "This calculation applies only to the video metrics you enter and does not replace TikTok official analytics." : "ဤတွက်ချက်မှုသည် ကိုယ်တိုင်ဖြည့်ထားသော Video တစ်ခုအတွက်သာဖြစ်ပြီး TikTok တရားဝင် Analytics အားလုံးကို အစားမထိုးပါ။"}</p>
       </section>
     </div>
   );

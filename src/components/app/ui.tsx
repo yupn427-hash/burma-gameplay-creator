@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import type { TaskStatus } from "@/lib/use-task";
-import { getCreatorPreferences } from "@/lib/creator-preferences";
+import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
 export type ResultLanguage = "my" | "en";
 
@@ -30,8 +30,8 @@ export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onC
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={value === "en" ? "Response language" : "ရလဒ်ဘာသာစကား"}>
       <span className="text-xs text-muted-foreground">{value === "en" ? "Language:" : "ဖတ်ရှုမည့်ဘာသာ:"}</span>
-      <button type="button" aria-pressed={value === "my"} onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
-      <button type="button" aria-pressed={value === "en"} onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+      <button type="button" aria-pressed={value === "my"} onClick={() => { setPreferredLanguage("my"); onChange("my"); }} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => { setPreferredLanguage("en"); onChange("en"); }} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function ReadableAnswer({ value, language }: { value: string; language: R
 export function PageHeader({ title, desc }: { title: string; desc: string }) {
   const en = useUiLanguage() === "en";
   const titles: Record<string, string> = {
-    "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
+    "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "Video Editing": "Video Editing", "Gaming Creator Studio": "Gaming Creator Studio", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
     "Smart Content Studio": "Smart Content Studio",
     "AI Usage & Limits": "AI Usage & Limits", "MOBA Video Discovery": "MOBA Video Discovery", "Posting Planner": "Posting Planner",
     "မြန်မာ Caption နှင့် Hashtag": "Captions & Hashtags", "Gaming Content အိုင်ဒီယာ": "Gaming Content Ideas",
@@ -74,6 +74,8 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
   };
   const descriptions: Record<string, string> = {
+    "Content ဖန်တီးခြင်းမှ Video Editing အထိ Project တစ်ခုတည်းနဲ့ ဆက်တိုက်လုပ်ဆောင်ပါ။": "Create and manage your gaming content and video editing in one project.",
+    "Content Creation မှ မျှဝေထားသော Project Settings ကို အသုံးပြုပြီး Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို အသေးစိတ်စီစဉ်ပါ။": "Use shared project settings from Content Creation to plan your timeline, subtitles, audio, and export workflow.",
     "ဂိမ်းအကြောင်းအရာတစ်ခုကနေ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform ပုံစံများကို တစ်နေရာတည်း ဖန်တီးပါ။": "Create ideas, scripts, captions, hashtags, and platform-specific versions from one gaming topic.",
     "ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။": "Enter a game name to generate video ideas.",
     "ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။": "Briefly describe your video to generate captions.",
