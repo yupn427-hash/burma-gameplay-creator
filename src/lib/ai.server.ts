@@ -3,6 +3,7 @@ import { resolveAiModelRoute } from "./ai-router";
 import { validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
+import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -15,6 +16,7 @@ type AiRuntimeEnv = {
   AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
   GEMINI_API_KEY?: string;
+  GEMINI_API_KEY_BACKUP?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
@@ -42,6 +44,8 @@ type AiRuntimeEnv = {
   AI_PEER_REVIEW_ENABLED?: string;
   AI_DAILY_REQUEST_LIMIT?: string;
   AI_MONTHLY_REQUEST_LIMIT?: string;
+  AI_ANON_MINUTE_LIMIT?: string;
+  AI_ANON_DAILY_LIMIT?: string;
   AI_USAGE_ADMIN_EMAILS?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
 };
@@ -76,6 +80,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_PROVIDER_CREATIVE: runtimeEnv?.AI_PROVIDER_CREATIVE ?? localEnv.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: runtimeEnv?.AI_FALLBACK_PROVIDERS ?? localEnv.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
+    GEMINI_API_KEY_BACKUP: runtimeEnv?.GEMINI_API_KEY_BACKUP ?? localEnv.GEMINI_API_KEY_BACKUP,
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
     ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
@@ -102,6 +107,8 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_PEER_REVIEW_ENABLED: runtimeEnv?.AI_PEER_REVIEW_ENABLED ?? localEnv.AI_PEER_REVIEW_ENABLED,
     AI_DAILY_REQUEST_LIMIT: runtimeEnv?.AI_DAILY_REQUEST_LIMIT ?? localEnv.AI_DAILY_REQUEST_LIMIT,
     AI_MONTHLY_REQUEST_LIMIT: runtimeEnv?.AI_MONTHLY_REQUEST_LIMIT ?? localEnv.AI_MONTHLY_REQUEST_LIMIT,
+    AI_ANON_MINUTE_LIMIT: runtimeEnv?.AI_ANON_MINUTE_LIMIT ?? localEnv.AI_ANON_MINUTE_LIMIT,
+    AI_ANON_DAILY_LIMIT: runtimeEnv?.AI_ANON_DAILY_LIMIT ?? localEnv.AI_ANON_DAILY_LIMIT,
     AI_USAGE_ADMIN_EMAILS: runtimeEnv?.AI_USAGE_ADMIN_EMAILS ?? localEnv.AI_USAGE_ADMIN_EMAILS,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
     AI: runtimeEnv?.AI,
@@ -297,7 +304,8 @@ function getProviderConfig() {
     AI_PROVIDER: env.AI_PROVIDER, AI_PROVIDER_FAST: env.AI_PROVIDER_FAST,
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
-    GEMINI_API_KEY: env.GEMINI_API_KEY, OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_API_KEY_BACKUP: env.GEMINI_API_KEY_BACKUP,
+    OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
     AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
@@ -370,7 +378,6 @@ function configuredRequestLimit(value: string | undefined, fallback: number): nu
  */
 async function enforceAiRequestLimits(): Promise<void> {
   const env = getAiRuntimeEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
 
   let request: Request;
   try {
@@ -378,8 +385,20 @@ async function enforceAiRequestLimits(): Promise<void> {
   } catch {
     return;
   }
+
   const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) return;
+  if (!authorization?.startsWith("Bearer ")) {
+    // Public pages can call AI too; never leave anonymous traffic unmetered.
+    await enforceAnonymousAiRateLimit(request, env.TIKTOK_SESSIONS, {
+      minuteLimit: configuredRequestLimit(env.AI_ANON_MINUTE_LIMIT, 10),
+      dailyLimit: configuredRequestLimit(env.AI_ANON_DAILY_LIMIT, 40),
+    });
+    return;
+  }
+
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("AI အသုံးပြုမှုကန့်သတ်ချက်ကို စစ်ဆေးရန် လိုအပ်သော Server Configuration မပြည့်စုံပါ။");
+  }
 
   const base = env.SUPABASE_URL.replace(/\/$/, "");
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
@@ -556,8 +575,12 @@ type ProviderResult = {
   thinkingTokens?: number;
 };
 
-function providerApiKey(provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter", config: ReturnType<typeof getProviderConfig>) {
-  if (provider === "gemini") return config.GEMINI_API_KEY;
+function providerApiKey(
+  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter",
+  config: ReturnType<typeof getProviderConfig>,
+  apiKeySlot: "primary" | "backup" = "primary",
+) {
+  if (provider === "gemini") return apiKeySlot === "backup" ? config.GEMINI_API_KEY_BACKUP : config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
   if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return config.OPENROUTER_API_KEY;
@@ -591,7 +614,6 @@ async function requestJson(
   taskInstructions?: string,
   options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; model: string }> {
-  await enforceAiRequestLimits();
   const config = getProviderConfig();
   const route = resolveAiModelRoute(name, input, config);
   const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
@@ -599,13 +621,14 @@ async function requestJson(
   console.info("Multi-AI request started", {
     route: route.kind,
     providers: route.candidates.map((candidate) => candidate.provider),
+    geminiCredentialSlots: route.candidates.filter((candidate) => candidate.provider === "gemini").map((candidate) => candidate.apiKeySlot ?? "primary"),
     task: name,
     inputChars: input.length,
   });
 
   let lastError: unknown;
   for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
-    const apiKey = providerApiKey(candidate.provider, config);
+    const apiKey = providerApiKey(candidate.provider, config, candidate.apiKeySlot);
     if (!apiKey) continue;
     console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
@@ -794,6 +817,7 @@ async function requestJson(
       console.warn("AI provider attempt failed; checking fallback", {
         provider: candidate.provider,
         model: candidate.model,
+        credentialSlot: candidate.provider === "gemini" ? candidate.apiKeySlot ?? "primary" : undefined,
         task: name,
         status: providerError.httpStatus,
         errorName: error instanceof Error ? error.name : "UnknownError",
@@ -1101,6 +1125,8 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
+    // Count every logical AI request before cache lookup so cached responses cannot bypass quotas.
+    await enforceAiRequestLimits();
     activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction

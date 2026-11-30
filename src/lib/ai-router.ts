@@ -1,11 +1,11 @@
 export type AiRouteKind = "fast" | "reasoning" | "creative";
 export type AiProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
-export type AiProviderCandidate = { provider: AiProvider; model: string };
+export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" | "backup" };
 export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string; OPENAI_API_KEY?: string; ANTHROPIC_API_KEY?: string; OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string; GEMINI_API_KEY_BACKUP?: string; OPENAI_API_KEY?: string; ANTHROPIC_API_KEY?: string; OPENROUTER_API_KEY?: string;
   AI?: unknown;
   GEMINI_MODEL?: string; GEMINI_MODEL_FAST?: string; GEMINI_MODEL_REASONING?: string; GEMINI_MODEL_CREATIVE?: string;
   OPENAI_MODEL?: string; OPENAI_MODEL_FAST?: string; OPENAI_MODEL_REASONING?: string; OPENAI_MODEL_CREATIVE?: string;
@@ -23,7 +23,7 @@ function isProvider(value: string | undefined): value is AiProvider {
   return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare" || value === "openrouter";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
-  if (provider === "gemini") return env.GEMINI_API_KEY;
+  if (provider === "gemini") return env.GEMINI_API_KEY || env.GEMINI_API_KEY_BACKUP;
   if (provider === "openai") return env.OPENAI_API_KEY;
   if (provider === "anthropic") return env.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
@@ -68,7 +68,7 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
     kind === "reasoning" ? env.AI_PROVIDER_REASONING || env.AI_PROVIDER : env.AI_PROVIDER_CREATIVE || env.AI_PROVIDER;
   const randomMode = configuredPreference?.trim().toLowerCase() === "random";
   const preferred: AiProvider = isProvider(configuredPreference) ? configuredPreference : "gemini";
-  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openai,anthropic,cloudflare,openrouter").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
+  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai,anthropic").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
   let order: AiProvider[];
   if (randomMode) {
     order = [...PROVIDERS];
@@ -77,10 +77,24 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
       [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
     }
   } else order = [preferred, ...fallbackOrder].filter((provider, index, all) => all.indexOf(provider) === index);
-  const candidates = order.flatMap((provider) => {
-    if (!providerKey(provider, env)?.trim()) return [];
-    return providerModels(provider, kind, env).map((model) => ({ provider, model }));
-  });
+  const candidates: AiProviderCandidate[] = [];
+  for (const provider of order) {
+    if (provider === "gemini") {
+      const keySlots: Array<"primary" | "backup"> = [];
+      if (env.GEMINI_API_KEY?.trim()) keySlots.push("primary");
+      if (env.GEMINI_API_KEY_BACKUP?.trim()) keySlots.push("backup");
+      for (const apiKeySlot of keySlots) {
+        for (const model of providerModels(provider, kind, env)) {
+          candidates.push({ provider, model, apiKeySlot });
+        }
+      }
+      continue;
+    }
+    if (!providerKey(provider, env)?.trim()) continue;
+    for (const model of providerModels(provider, kind, env)) {
+      candidates.push({ provider, model });
+    }
+  }
   if (!candidates.length) return { kind, candidates: [{ provider: preferred, model: providerModels(preferred, kind, env)[0] || "unconfigured-model" }] };
   return { kind, candidates };
 }

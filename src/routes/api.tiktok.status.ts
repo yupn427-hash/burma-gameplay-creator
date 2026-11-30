@@ -11,6 +11,7 @@ export const Route = createFileRoute("/api/tiktok/status")({
         const configuration = {
           productionConfigured: Boolean(production.clientKey && production.clientSecret && production.redirectUri && env.TIKTOK_SESSIONS),
           sandboxConfigured: Boolean(sandbox.clientKey && sandbox.clientSecret && sandbox.redirectUri && env.TIKTOK_SESSIONS),
+          videoListEnabled: (env as typeof env & { TIKTOK_VIDEO_LIST_ENABLED?: string }).TIKTOK_VIDEO_LIST_ENABLED === "true",
         };
         const session = await readSession(request);
         if (!session) return Response.json({ connected: false, configuration }, { headers: { "Cache-Control": "no-store" } });
