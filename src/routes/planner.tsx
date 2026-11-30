@@ -30,7 +30,7 @@ function urlBase64ToUint8Array(value: string): Uint8Array {
   return Uint8Array.from(raw, (character) => character.charCodeAt(0));
 }
 const STORAGE_KEY = "planner";
-const dayNames = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];
+const dayNames = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];\nconst dayNamesEn = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const statusLabels: Record<PostStatus, string> = {
   planned: "စီစဉ်ထားသည်", ready: "တင်ရန်အသင့်", posted: "တင်ပြီး", skipped: "မတင်ဖြစ်",
 };
@@ -294,7 +294,7 @@ function Page() {
   const count = (status: PostStatus) => posts.filter((p) => p.status === status).length;
   const dateLabel = (date: string) => {
     const d = new Date(`${date}T12:00:00`);
-    return `${date} · ${dayNames[d.getDay()]}`;
+    return `${date} · ${(en ? dayNamesEn : dayNames)[d.getDay()]}`;
   };
 
   return (
