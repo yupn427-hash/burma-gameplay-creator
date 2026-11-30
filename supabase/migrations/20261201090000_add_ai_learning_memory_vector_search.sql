@@ -61,7 +61,7 @@ as $$
   from public.ai_learning_memories m
   where m.is_active = true
     and m.embedding is not null
-    and (m.task = left(p_task, 80) or m.task = '*')
+    and (left(p_task, 80) = '*' or m.task = left(p_task, 80) or m.task = '*')
     and (1 - (m.embedding OPERATOR(extensions.<=>) p_embedding)) >= 0.25
   order by m.embedding OPERATOR(extensions.<=>) p_embedding asc
   limit least(greatest(coalesce(p_match_count, 8), 1), 12);
