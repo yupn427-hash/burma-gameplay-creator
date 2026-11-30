@@ -94,7 +94,7 @@ function Page() {
   const entry = task.data;
   const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game, entry.hero || hero) : [];
   const section = (title: string, englishTitle: string, items: string[]) => (
-    <section className="panel">
+    <section className="studio-result-card panel">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
       {items.length ? <ul className="space-y-2 text-sm leading-7">{items.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified information available yet." : "အတည်ပြုနိုင်သော အချက်အလက် မရှိသေးပါ။"}</p>}
     </section>
@@ -103,8 +103,8 @@ function Page() {
   return (
     <div className="space-y-5">
       <PageHeader title="Hero Encyclopedia" desc={language === "en" ? "Find a hero or character by game and explore its details." : "ဂိမ်းနာမည်နဲ့ Hero / Character နာမည်ကို ရှာပြီး အချက်အလက်အသေးစိတ် လေ့လာပါ။"} />
-      <div className="panel space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <div className="studio-module panel space-y-4">
+        <div className="mb-1 flex items-center gap-3"><span className="studio-module-icon"><BookOpen className="h-5 w-5"/></span><div><h2 className="text-sm font-extrabold">{language === "en" ? "HERO INTELLIGENCE" : "HERO INTELLIGENCE"}</h2><p className="text-xs leading-[1.8] text-muted-foreground">{language === "en" ? "Explore verified lore, abilities and strategic details." : "Hero ရဲ့ Lore၊ Skill နဲ့ အသုံးချနည်းတွေကို တစ်နေရာတည်း လေ့လာပါ။"}</p></div></div><div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Game name" : "ဂိမ်းအမည်"}</span>
             <input className="field w-full" value={game} onChange={(e) => setGame(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Mobile Legends, PUBG, Valorant, Genshin Impact" : "ဥပမာ - Mobile Legends, PUBG, Valorant, Genshin Impact"} />
@@ -126,7 +126,7 @@ function Page() {
 
       {entry && task.status === "success" && (
         <div className="space-y-4">
-          <div className="panel space-y-2">
+          <div className="studio-result-card panel space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
               <div className="relative aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50">
@@ -145,7 +145,7 @@ function Page() {
             </div>
           </div>
 
-          <section className="panel space-y-4">
+          <section className="studio-result-card panel space-y-4">
             <div>
               <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><Sparkles className="h-4 w-4 text-primary" /> Lore / Background</h3>
               <p className="text-sm leading-7">{entry.lore}</p>
