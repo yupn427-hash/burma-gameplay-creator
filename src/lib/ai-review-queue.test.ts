@@ -32,9 +32,10 @@ describe("automatic AI critic", () => {
         return new Response(JSON.stringify(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/ai_review_queue?select=")).length === 1 ? rows : []), { status: 200 });
       }
       if (url.includes("generativelanguage.googleapis.com")) {
-        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: rows.map((row) => ({ id: row.id, rating: 4, passed: true, issues: [], promptSuggestions: ["Clarify the opening"], summary: "Good structure" })) }) }] } }] }), { status: 200 });
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ items: rows.map((row) => ({ id: row.id, rating: 4, passed: true, issues: [], promptSuggestions: ["Always preserve the selected language and exact JSON output schema in every generated response."], summary: "Good structure" })) }) }] } }] }), { status: 200 });
       }
       if (url.includes("/rest/v1/ai_review_queue?id=eq.")) return new Response(null, { status: 204 });
+      if (url.includes("/rest/v1/rpc/record_ai_learning_memory")) return new Response(null, { status: 204 });
       if (url.includes("/rest/v1/ai_review_queue?created_at=lt.")) return new Response(null, { status: 204 });
       throw new Error("Unexpected request: " + url + " " + String(init?.method || "GET"));
     });
@@ -50,6 +51,7 @@ describe("automatic AI critic", () => {
     expect(result).toMatchObject({ audited: 2, batches: 1, limitReached: true });
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("generativelanguage.googleapis.com"))).toHaveLength(1);
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/ai_review_queue?id=eq."))).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/rpc/record_ai_learning_memory"))).toHaveLength(2);
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("?created_at=lt."))).toBe(true);
   });
 
