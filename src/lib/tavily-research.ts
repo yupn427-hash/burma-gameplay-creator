@@ -40,7 +40,7 @@ type TavilyPayload = {
 
 const DEFAULT_MONTHLY_LIMIT = 900;
 const inFlight = new Map<string, Promise<TavilySearchResponse>>();
-const localReservations = new Map<string, Promise<boolean>>();
+const localReservations = new Map<string, Promise<void>>();
 
 function monthKey(now: Date): string {
   return `tavily:credits:${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -81,26 +81,27 @@ async function reserveMonthlyCredit(env: TavilyEnv, now: Date): Promise<boolean>
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) return true; // Keep search usable in local/dev environments without KV.
   const key = monthKey(now);
-  const existing = localReservations.get(key);
-  if (existing) return existing;
-  const reservation = (async () => {
-    try {
-      const raw = await kv.get(key);
-      const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
-      if (used >= DEFAULT_MONTHLY_LIMIT) return false;
-      await kv.put(key, String(used + 1), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
-      return true;
-    } catch (error) {
-      // Fail closed when usage cannot be checked: an outage must not spend
-      // unmetered credits. The in-flight request still receives a safe fallback.
-      console.warn("Tavily monthly credit check unavailable", error instanceof Error ? error.name : "UnknownError");
-      return false;
-    } finally {
-      localReservations.delete(key);
-    }
-  })();
-  localReservations.set(key, reservation);
-  return reservation;
+  const previous = localReservations.get(key) ?? Promise.resolve();
+  let releaseTurn!: () => void;
+  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
+  const tail = previous.then(() => turn);
+  localReservations.set(key, tail);
+  await previous;
+  try {
+    const raw = await kv.get(key);
+    const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
+    if (used >= DEFAULT_MONTHLY_LIMIT) return false;
+    await kv.put(key, String(used + 1), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
+    return true;
+  } catch (error) {
+    // Fail closed when usage cannot be checked: an outage must not spend
+    // unmetered credits. The in-flight request still receives a safe fallback.
+    console.warn("Tavily monthly credit check unavailable", error instanceof Error ? error.name : "UnknownError");
+    return false;
+  } finally {
+    releaseTurn();
+    if (localReservations.get(key) === tail) localReservations.delete(key);
+  }
 }
 
 function safeImageUrl(value: unknown): value is string {
