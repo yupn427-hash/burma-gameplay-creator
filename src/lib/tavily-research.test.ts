@@ -29,7 +29,7 @@ describe("Tavily request caching and credit protection", () => {
       get: async (key: string) => store.get(key) ?? null,
       put: async (key: string, value: string) => { store.set(key, value); },
     };
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
       results: [{
         title: "Official game update",
         url: "https://publisher.example/patch",
