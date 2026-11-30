@@ -63,8 +63,26 @@ export default {
       });
     }
   },
-  async scheduled(_controller: unknown, env: unknown) {
-    await runDailyAiReview(env);
-    await runPromptImprovement(env);
+  async scheduled(controller: unknown, env: unknown) {
+    const startedAt = Date.now();
+    const scheduledTime = typeof controller === "object" && controller !== null && "scheduledTime" in controller
+      ? (controller as { scheduledTime?: number }).scheduledTime
+      : undefined;
+    console.info("AI scheduled maintenance started", { scheduledTime });
+    try {
+      await runDailyAiReview(env);
+    } catch (error) {
+      console.error("AI daily critic crashed; prompt improvement will still be attempted", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+    try {
+      await runPromptImprovement(env);
+    } catch (error) {
+      console.error("AI prompt improvement crashed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+    console.info("AI scheduled maintenance finished", { elapsedMs: Date.now() - startedAt });
   },
 };
