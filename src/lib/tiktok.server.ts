@@ -26,6 +26,7 @@ type TikTokEnv = {
   TIKTOK_SANDBOX_CLIENT_SECRET?: string;
   TIKTOK_SANDBOX_REDIRECT_URI?: string;
   TIKTOK_SESSIONS?: KVNamespaceLike;
+  TIKTOK_VIDEO_LIST_ENABLED?: string;
 };
 
 type NitroCloudflareRequest = Request & {
