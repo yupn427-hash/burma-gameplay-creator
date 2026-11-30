@@ -10,6 +10,45 @@ type ServerEntry = {
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
+let manualAuditRunning = false;
+
+type ManualAuditEnv = { AI_CRON_TEST_TOKEN?: string };
+
+async function matchesSecret(candidate: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [candidateHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(candidate)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  const a = new Uint8Array(candidateHash);
+  const b = new Uint8Array(expectedHash);
+  let mismatch = a.length ^ b.length;
+  for (let i = 0; i < Math.min(a.length, b.length); i += 1) mismatch |= a[i] ^ b[i];
+  return mismatch === 0;
+}
+
+async function handleManualAiAudit(request: Request, rawEnv: unknown): Promise<Response> {
+  if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
+  const env = rawEnv as ManualAuditEnv;
+  const expected = env.AI_CRON_TEST_TOKEN;
+  const authorization = request.headers.get("Authorization") || "";
+  const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!expected || !candidate || !(await matchesSecret(candidate, expected))) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  if (manualAuditRunning) return Response.json({ ok: false, error: "An audit is already running." }, { status: 409 });
+  manualAuditRunning = true;
+  try {
+    // Deliberately audit one five-record batch only. Prompt activation is not part of this test.
+    const result = await runDailyAiReview(rawEnv, 1);
+    return Response.json({ ok: !result.skipped, mode: "single-batch-critic-test", ...result }, { status: result.skipped ? 503 : 200 });
+  } catch (error) {
+    console.error("Manual AI critic test failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    return Response.json({ ok: false, error: "AI critic test failed. Check Worker logs." }, { status: 500 });
+  } finally {
+    manualAuditRunning = false;
+  }
+}
 
 async function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
@@ -51,6 +90,8 @@ function isH3SwallowedErrorBody(body: string): boolean {
 // twice and renders garbled.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const url = new URL(request.url);
+    if (url.pathname === "/internal/ai-maintenance/run") return handleManualAiAudit(request, env);
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
