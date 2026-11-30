@@ -28,11 +28,33 @@ const timeoutMs = Number(env.AI_BENCHMARK_TIMEOUT_MS || 45000);
 function modelFor(provider: Provider) {
   return env[modelNames[provider]] || (provider === "gemini" ? env.GEMINI_MODEL : provider === "openrouter" ? env.OPENROUTER_MODEL : defaults[provider]);
 }
-function parseResponse(provider: Provider, data: any) {
-  if (provider === "gemini") return { text: data?.candidates?.[0]?.content?.parts?.map((part: any) => part.text ?? "").join("") ?? "", input: data?.usageMetadata?.promptTokenCount, output: data?.usageMetadata?.candidatesTokenCount };
-  if (provider === "anthropic") return { text: data?.content?.filter((part: any) => part.type === "text").map((part: any) => part.text).join("") ?? "", input: data?.usage?.input_tokens, output: data?.usage?.output_tokens };
-  if (provider === "cloudflare") return { text: data?.result?.response ?? data?.result?.output_text ?? "", input: data?.result?.usage?.prompt_tokens, output: data?.result?.usage?.completion_tokens };
-  return { text: data?.choices?.[0]?.message?.content ?? "", input: data?.usage?.prompt_tokens, output: data?.usage?.completion_tokens };
+function asRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+function asArray(value: unknown): unknown[] { return Array.isArray(value) ? value : []; }
+function asText(value: unknown): string { return typeof value === "string" ? value : ""; }
+function asNumber(value: unknown): number | undefined { return typeof value === "number" ? value : undefined; }
+function parseResponse(provider: Provider, value: unknown) {
+  const data = asRecord(value);
+  if (provider === "gemini") {
+    const candidate = asRecord(asArray(data.candidates)[0]);
+    const content = asRecord(candidate.content);
+    const usage = asRecord(data.usageMetadata);
+    return { text: asArray(content.parts).map(part => asText(asRecord(part).text)).join(""), input: asNumber(usage.promptTokenCount), output: asNumber(usage.candidatesTokenCount) };
+  }
+  if (provider === "anthropic") {
+    const usage = asRecord(data.usage);
+    return { text: asArray(data.content).filter(part => asRecord(part).type === "text").map(part => asText(asRecord(part).text)).join(""), input: asNumber(usage.input_tokens), output: asNumber(usage.output_tokens) };
+  }
+  if (provider === "cloudflare") {
+    const result = asRecord(data.result);
+    const usage = asRecord(result.usage);
+    return { text: asText(result.response) || asText(result.output_text), input: asNumber(usage.prompt_tokens), output: asNumber(usage.completion_tokens) };
+  }
+  const choice = asRecord(asArray(data.choices)[0]);
+  const message = asRecord(choice.message);
+  const usage = asRecord(data.usage);
+  return { text: asText(message.content), input: asNumber(usage.prompt_tokens), output: asNumber(usage.completion_tokens) };
 }
 async function call(provider: Provider, model: string, prompt: string) {
   const controller = new AbortController();
