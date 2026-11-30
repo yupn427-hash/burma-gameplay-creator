@@ -142,6 +142,8 @@ export const aiContentPackage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => askJson<{
     items: {
       title: string;
+      titleOptions: string[];
+      thumbnailTexts: string[];
       concept: string;
       hook: string;
       audienceFit: string;
@@ -158,7 +160,9 @@ export const aiContentPackage = createServerFn({ method: "POST" })
       accuracyNote: string;
     }[];
   }>(
-    `Create exactly 5 complete, ready-to-record gaming short-video content packages.
+    `${enhanceGamingBrief({ ...data, platform: data.platform === "both" ? "TikTok and Facebook Reels" : data.platform === "tiktok" ? "TikTok" : "Facebook Reels" })}
+
+Create exactly 5 complete, ready-to-record gaming short-video content packages.
 Game: ${data.game}
 Topic / creator direction: ${data.topic}
 Target audience: ${data.audience}
@@ -206,6 +210,8 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
             type: "object",
             properties: {
               title: { type: "string" },
+              titleOptions: { type: "array", minItems: 5, maxItems: 5, items: { type: "string" } },
+              thumbnailTexts: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } },
               concept: { type: "string" },
               hook: { type: "string" },
               audienceFit: { type: "string" },
