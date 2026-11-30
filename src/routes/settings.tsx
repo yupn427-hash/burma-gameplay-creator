@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,6 +39,11 @@ function Page() {
   const [counts, setCounts] = useState<{ ideas: number | null; plans: number | null; highlights: number | null }>({ ideas: null, plans: null, highlights: null });
   const [dataBusy, setDataBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const activeController = useRef<AbortController | null>(null);
+  const [activeTask, setActiveTask] = useState<string | null>(null);
+  const beginTask = (name: string) => { activeController.current?.abort(); const controller = new AbortController(); activeController.current = controller; setActiveTask(name); return controller; };
+  const finishTask = (controller: AbortController) => { if (activeController.current === controller) { activeController.current = null; setActiveTask(null); } };
+  const cancelTask = () => { activeController.current?.abort(); activeController.current = null; setActiveTask(null); setProfileBusy(false); setDataBusy(false); setUploading(false); };
 
   const refreshTikTok = async () => {
     try {
@@ -94,54 +99,62 @@ function Page() {
   };
 
   const saveProfile = async () => {
+    const controller = beginTask("profile");
     setProfileBusy(true);
     const { data } = await supabase.auth.getUser();
-    if (!data.user) { setProfileBusy(false); toast.error("Profile သိမ်းရန် အကောင့်ဝင်ပါ"); return; }
+    if (!data.user) { finishTask(controller); setProfileBusy(false); toast.error("Profile သိမ်းရန် အကောင့်ဝင်ပါ"); return; }
     const { error } = await supabase.from("profiles").upsert({
       id: data.user.id,
       display_name: profile.displayName.trim() || null,
       channel_name: profile.channelName.trim() || null,
       avatar_url: profile.avatarUrl.trim() || null,
-    });
+    }).abortSignal(controller.signal);
+    finishTask(controller);
     setProfileBusy(false);
+    if (controller.signal.aborted) return;
     if (error) toast.error("Profile သိမ်း၍ မရပါ။ ပြန်ကြိုးစားပါ။");
     else toast.success("Creator Profile သိမ်းပြီးပါပြီ");
   };
 
   const uploadVideo = async () => {
     if (!video) { toast.error("TikTok သို့ပို့မည့် Video ဖိုင် ရွေးပါ"); return; }
+    const controller = beginTask("upload");
     setUploading(true);
     try {
       const body = new FormData(); body.set("video", video);
-      const response = await fetch("/api/tiktok/upload", { method: "POST", body });
+      const response = await fetch("/api/tiktok/upload", { method: "POST", body, signal: controller.signal });
       const result = await response.json() as { success?: boolean; message?: string; error?: string };
       if (!response.ok || !result.success) throw new Error(result.error ?? "Upload မအောင်မြင်ပါ");
       toast.success(result.message ?? "TikTok Inbox သို့ ပို့ပြီးပါပြီ"); setVideo(null);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ"); }
-    finally { setUploading(false); }
+    } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ"); }
+    finally { finishTask(controller); setUploading(false); }
   };
 
   const disconnect = async () => {
-    const response = await fetch("/api/tiktok/status", { method: "DELETE" });
+    const controller = beginTask("disconnect");
+    const response = await fetch("/api/tiktok/status", { method: "DELETE", signal: controller.signal });
+    finishTask(controller);
+    if (controller.signal.aborted) return;
     if (response.ok) { setAccount({ connected: false }); toast.success("TikTok အကောင့် ချိတ်ဆက်မှု ဖြုတ်ပြီးပါပြီ"); }
     else toast.error("ချိတ်ဆက်မှု ဖြုတ်၍ မရပါ");
   };
 
   const exportData = async () => {
+    const controller = beginTask("export");
     setDataBusy(true);
     try {
       const { data } = await supabase.auth.getUser();
       if (!data.user) throw new Error("ဒေတာ Export လုပ်ရန် အကောင့်ဝင်ပါ");
           const uid = data.user.id;
       const [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", uid),
-        supabase.from("content_ideas").select("*").eq("user_id", uid),
-        supabase.from("posting_plans").select("*").eq("user_id", uid),
-        supabase.from("saved_highlights").select("*").eq("user_id", uid),
-        supabase.from("gameplay_analyses").select("*").eq("user_id", uid),
-        supabase.from("video_reviews").select("*").eq("user_id", uid),
-        supabase.from("tiktok_accounts").select("*").eq("user_id", uid),
-        supabase.from("tiktok_video_stats").select("*").eq("user_id", uid),
+        supabase.from("profiles").select("*").eq("id", uid).abortSignal(controller.signal),
+        supabase.from("content_ideas").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("posting_plans").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("saved_highlights").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("gameplay_analyses").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("video_reviews").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("tiktok_accounts").select("*").eq("user_id", uid).abortSignal(controller.signal),
+        supabase.from("tiktok_video_stats").select("*").eq("user_id", uid).abortSignal(controller.signal),
       ]);
       const results = [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows];
       if (results.some((result) => result.error)) throw new Error("ဒေတာအချို့ကို Export မလုပ်နိုင်ပါ");
@@ -161,8 +174,8 @@ function Page() {
       const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "burma-gameplay-creator-data.json"; a.click(); URL.revokeObjectURL(url);
       toast.success("သင့်ဒေတာ Export လုပ်ပြီးပါပြီ");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Export မအောင်မြင်ပါ"); }
-    finally { setDataBusy(false); }
+    } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : "Export မအောင်မြင်ပါ"); }
+    finally { finishTask(controller); setDataBusy(false); }
   };
 
   const signOut = async () => {
