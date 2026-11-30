@@ -301,7 +301,7 @@ function Page() {
     <div className="space-y-5">
       <PageHeader title={en ? "Posting Planner" : "နေ့စဉ် တင်ရန် အစီအစဉ်"} desc={en ? "Plan videos and receive scheduled reminders, even when the app is closed (with push enabled)." : "ဗီဒီယိုတင်မည့်အချိန် စီစဉ်ပြီး Push ဖွင့်ထားပါက App ပိတ်ထားချိန်မှာပါ Reminder ရယူပါ။"} />
       <DemoNotice>{en ? "Sign in and enable background reminders on each device. Push delivery depends on browser and device notification settings; posts are never published automatically." : "Device တစ်ခုချင်းစီမှာ အကောင့်ဝင်ပြီး Background Reminder ကို ဖွင့်ပါ။ Browser နှင့် Device Notification Settings ပေါ်မူတည်ပြီး Push ရရှိပါမည်။ Post ကို အလိုအလျောက် မတင်ပါ။"}</DemoNotice>
-      {cloudBusy && <button type="button" className="btn btn-ghost" onClick={cancelCloud}>Cloud Sync ရပ်တန့်ရန်</button>}
+      {cloudBusy && <button type="button" className="btn btn-ghost" onClick={cancelCloud}>{en ? "Cancel cloud sync" : "Cloud Sync ရပ်တန့်ရန်"}</button>}
       {cloudWarning && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{en ? "Cloud sync is not ready. Your plans remain saved on this device. Apply the latest Supabase migration and try again." : "Cloud Sync မပြည့်စုံသေးပါ။ အစီအစဉ်များကို ဒီဖုန်းမှာ သိမ်းထားပါတယ်။ Supabase Migration ကို Apply လုပ်ပြီး ပြန်စစ်ပါ။"}</p>}
       <section className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -328,7 +328,7 @@ function Page() {
             <div className="min-w-0 flex-1">
               <p className="text-xs font-medium text-primary">{dateLabel(post.planned_date)} · {post.planned_time}</p>
               <h3 className={`mt-1 font-semibold ${post.status === "posted" ? "text-muted-foreground line-through" : ""}`}>{post.title}</h3>
-              <p className="mt-1 text-xs text-muted-foreground">{post.platform === "both" ? "TikTok + Facebook Reels" : post.platform === "tiktok" ? "TikTok" : "Facebook Reels"}{post.reminder_minutes ? ` · ${post.reminder_minutes} မိနစ် ကြိုသတိပေး` : ""}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{post.platform === "both" ? "TikTok + Facebook Reels" : post.platform === "tiktok" ? "TikTok" : "Facebook Reels"}{post.reminder_minutes ? (en ? ` · ${post.reminder_minutes} min reminder` : ` · ${post.reminder_minutes} မိနစ် ကြိုသတိပေး`) : ""}</p>
               {post.details && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{post.details}</p>}
             </div>
             <div className="flex items-center gap-2">
