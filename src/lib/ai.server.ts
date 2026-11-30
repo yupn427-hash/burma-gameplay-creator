@@ -1165,7 +1165,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       return false;
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
-    const finalResponse = await request(enrichedPrompt);
+    let finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
     let parsed = attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []);
     if (!hasWrongLanguageFormat(parsed)) {
