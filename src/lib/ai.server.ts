@@ -760,7 +760,7 @@ type ProviderResult = {
 };
 
 function providerApiKey(
-  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter",
+  provider: "gemini" | "openai" | "cloudflare" | "openrouter",
   config: ReturnType<typeof getProviderConfig>,
   apiKeySlot: "primary" | "backup" = "primary",
 ) {
@@ -783,8 +783,8 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal },
-): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; model: string }> {
+  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal },
+): Promise<{ output: string; provider: "gemini" | "openai" | "cloudflare" | "openrouter"; model: string }> {
   const config = getProviderConfig();
   const route = resolveAiModelRoute(name, input, config);
   const providerSignal = options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS);
@@ -977,7 +977,7 @@ async function requestJson(
 
 
 
-type ConsensusProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
+type ConsensusProvider = "gemini" | "openai" | "cloudflare" | "openrouter";
 
 /**
  * Pick one provider at random to draft the answer. Then ask every other
@@ -1158,7 +1158,7 @@ Return the corrected JSON only.`;
   }
 }
 
-type PeerReviewProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
+type PeerReviewProvider = "gemini" | "openai" | "cloudflare" | "openrouter";
 const peerReviewSchema = {
   type: "object",
   properties: {
