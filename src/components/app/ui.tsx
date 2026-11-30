@@ -30,8 +30,8 @@ export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onC
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={value === "en" ? "Response language" : "ရလဒ်ဘာသာစကား"}>
       <span className="text-xs text-muted-foreground">{value === "en" ? "Language:" : "ဖတ်ရှုမည့်ဘာသာ:"}</span>
-      <button type="button" aria-pressed={value === "my"} type="button" onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
-      <button type="button" aria-pressed={value === "en"} type="button" onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+      <button type="button" aria-pressed={value === "my"} onClick={() => onChange("my")} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => onChange("en")} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
     </div>
   );
 }
@@ -67,7 +67,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
   const en = useUiLanguage() === "en";
   const titles: Record<string, string> = {
     "တည်းဖြတ်ရေး အကူ": "Editing Assistant", "နေ့စဉ် တင်ရန် အစီအစဉ်": "Content Planner",
-    "Smart Content Studio": "Smart Content Studio", "Creator Control Center": "Creator Control Center",
+    "Smart Content Studio": "Smart Content Studio",
     "AI Usage & Limits": "AI Usage & Limits", "MOBA Video Discovery": "MOBA Video Discovery", "Posting Planner": "Posting Planner",
     "မြန်မာ Caption နှင့် Hashtag": "Captions & Hashtags", "Gaming Content အိုင်ဒီယာ": "Gaming Content Ideas",
     "သိမ်းထားသော မှတ်တမ်းများ": "Saved Results", "About — အကြောင်းအရာ": "About",
