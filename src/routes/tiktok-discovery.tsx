@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Bookmark, Check, ExternalLink, Play, RefreshCw, Search, Sparkles, WandSparkles, X } from "lucide-react";
 import { PageHeader } from "@/components/app/ui";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -58,6 +58,7 @@ function Page() {
   const [error, setError] = useState("");
   const [configured, setConfigured] = useState(true);
   const [cached, setCached] = useState(false);
+  const discoveryController = useRef<AbortController | null>(null);
   const en = language === "en";
 
   useEffect(() => {
@@ -77,13 +78,16 @@ function Page() {
 
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
+    discoveryController.current?.abort();
+    discoveryController.current = controller;
     const load = async () => {
       setLoading(true);
       setError("");
       try {
         const params = new URLSearchParams({ game });
         if (activeHero) params.set("hero", activeHero);
-        const response = await fetch(`/api/video-discovery?${params.toString()}`, { headers: { Accept: "application/json" } });
+        const response = await fetch(`/api/video-discovery?${params.toString()}`, { headers: { Accept: "application/json" }, signal: controller.signal });
         const data = await response.json() as DiscoveryResponse;
         if (!response.ok) throw new Error(data.message || "Video Discovery မအောင်မြင်ပါ။");
         if (!cancelled) {
@@ -93,13 +97,13 @@ function Page() {
           if (data.message) setError(data.message);
         }
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Video Discovery မအောင်မြင်ပါ။");
+        if (!cancelled && !(cause instanceof Error && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Video Discovery မအောင်မြင်ပါ။");
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
     void load();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); if (discoveryController.current === controller) discoveryController.current = null; };
   }, [game, activeHero]);
 
   const visibleVideos = useMemo(() => {
@@ -126,12 +130,15 @@ function Page() {
   };
   const compactNumber = (value: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
   const refreshVideos = async () => {
+    discoveryController.current?.abort();
+    const controller = new AbortController();
+    discoveryController.current = controller;
     setLoading(true);
     setError("");
     try {
       const params = new URLSearchParams({ game });
       if (activeHero) params.set("hero", activeHero);
-      const response = await fetch("/api/video-discovery?" + params.toString(), { cache: "no-store", headers: { Accept: "application/json" } });
+      const response = await fetch("/api/video-discovery?" + params.toString(), { cache: "no-store", headers: { Accept: "application/json" }, signal: controller.signal });
       const data = await response.json() as DiscoveryResponse;
       if (!response.ok) throw new Error(data.message || "Video Discovery မအောင်မြင်ပါ။");
       setVideos(Array.isArray(data.videos) ? data.videos : []);
@@ -139,11 +146,13 @@ function Page() {
       setCached(data.cached === true);
       if (data.message) setError(data.message);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Video Discovery မအောင်မြင်ပါ။");
+      if (!(cause instanceof Error && cause.name === "AbortError")) setError(cause instanceof Error ? cause.message : "Video Discovery မအောင်မြင်ပါ။");
     } finally {
-      setLoading(false);
+      if (discoveryController.current === controller) { discoveryController.current = null; setLoading(false); }
     }
   };
+
+  const cancelDiscovery = () => { discoveryController.current?.abort(); discoveryController.current = null; setLoading(false); };
 
   return (
     <div className="space-y-5">
@@ -157,6 +166,7 @@ function Page() {
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">{paused ? (en ? "AUTO ROTATE PAUSED" : "အလိုအလျောက်ပြောင်းမှု ရပ်ထားသည်") : (en ? "AUTO ROTATE · 30 SEC" : "စက္ကန့် ၃၀ တိုင်း အလှည့်ကျ")}</span>
             <button type="button" className="btn btn-secondary px-3 py-1.5 text-xs" onClick={() => void refreshVideos()} disabled={loading}><RefreshCw className="h-3.5 w-3.5" />{en ? "Reload" : "ပြန်တင်ရန်"}</button>
+            {loading && <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={cancelDiscovery}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
