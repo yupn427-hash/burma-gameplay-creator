@@ -13,6 +13,7 @@ type UsageEnv = {
   GEMINI_INPUT_USD_PER_MILLION?: string;
   GEMINI_OUTPUT_USD_PER_MILLION?: string;
   TAVILY_API_KEY?: string;
+  BRAVE_SEARCH_API_KEY?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null> };
 };
 function env(): UsageEnv {
@@ -30,6 +31,7 @@ function env(): UsageEnv {
     GEMINI_INPUT_USD_PER_MILLION: bindings.GEMINI_INPUT_USD_PER_MILLION ?? local.GEMINI_INPUT_USD_PER_MILLION,
     GEMINI_OUTPUT_USD_PER_MILLION: bindings.GEMINI_OUTPUT_USD_PER_MILLION ?? local.GEMINI_OUTPUT_USD_PER_MILLION,
     TAVILY_API_KEY: bindings.TAVILY_API_KEY ?? local.TAVILY_API_KEY,
+    BRAVE_SEARCH_API_KEY: bindings.BRAVE_SEARCH_API_KEY ?? local.BRAVE_SEARCH_API_KEY,
     TIKTOK_SESSIONS: bindings.TIKTOK_SESSIONS,
   };
 }
@@ -51,6 +53,7 @@ type UsageSummary = {
     byModel: Array<{ model: string; requests: number }>;
     recent: Array<{ email: string | null; model: string; task: string; totalTokens: number; createdAt: string }>;
     tavily: { configured: boolean; monthlyCreditsUsed: number | null; monthlyCreditLimit: number; remainingCredits: number | null };
+    brave: { configured: boolean; monthlyRequestsUsed: number | null; monthlyRequestLimit: number; remainingRequests: number | null };
   };
 };
 const numberSetting = (value?: string) => value && /^\d+$/.test(value) ? Number(value) : null;
@@ -123,6 +126,25 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
         unattributedRequests: monthAll.filter(e => !e.user_id).length,
         byModel: Object.entries(monthAll.reduce<Record<string, number>>((a,e) => { a[e.model]=(a[e.model]??0)+1; return a; }, {})).map(([model,requests])=>({model,requests})),
         recent: monthAll.slice(0,100).map(e => ({ email: e.user_email, model: e.model, task: e.task, totalTokens: e.total_tokens, createdAt: e.created_at })),
+        brave: await (async () => {
+          const now = new Date();
+          const key = "brave:requests:" + now.getUTCFullYear() + "-" + String(now.getUTCMonth() + 1).padStart(2, "0");
+          let monthlyRequestsUsed: number | null = null;
+          if (config.TIKTOK_SESSIONS) {
+            try {
+              const raw = await config.TIKTOK_SESSIONS.get(key);
+              monthlyRequestsUsed = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
+            } catch (error) {
+              console.warn("Brave usage dashboard read failed", error instanceof Error ? error.name : "UnknownError");
+            }
+          }
+          return {
+            configured: Boolean(config.BRAVE_SEARCH_API_KEY),
+            monthlyRequestsUsed,
+            monthlyRequestLimit: 900,
+            remainingRequests: monthlyRequestsUsed === null ? null : Math.max(0, 900 - monthlyRequestsUsed),
+          };
+        })(),
         tavily: await (async () => {
           const now = new Date();
           const key = "tavily:credits:" + now.getUTCFullYear() + "-" + String(now.getUTCMonth() + 1).padStart(2, "0");

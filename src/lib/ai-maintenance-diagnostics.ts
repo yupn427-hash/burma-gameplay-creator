@@ -4,6 +4,7 @@ type ManualAuditEnv = {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
   TAVILY_API_KEY?: string;
+  BRAVE_SEARCH_API_KEY?: string;
 };
 
 /** Report only whether required bindings exist; never return secret values. */
@@ -18,6 +19,7 @@ export function getAiMaintenanceDiagnostics(rawEnv: unknown) {
       supabaseServiceRoleKeyConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
       geminiApiKeyConfigured: Boolean(env.GEMINI_API_KEY),
       tavilyApiKeyConfigured: Boolean(env.TAVILY_API_KEY),
+      braveSearchApiKeyConfigured: Boolean(env.BRAVE_SEARCH_API_KEY),
     },
   };
 }
