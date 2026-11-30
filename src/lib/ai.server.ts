@@ -607,7 +607,6 @@ async function requestJson(
   taskInstructions?: string,
   options?: { onlyProvider?: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter"; model: string }> {
-  await enforceAiRequestLimits();
   const config = getProviderConfig();
   const route = resolveAiModelRoute(name, input, config);
   const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
@@ -1117,6 +1116,8 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
+    // Count every logical AI request before cache lookup so cached responses cannot bypass quotas.
+    await enforceAiRequestLimits();
     activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
