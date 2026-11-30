@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2 } from "lucide-react";
+import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2, MonitorPlay, Smartphone, Users, Globe2, Clapperboard, Play } from "lucide-react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -13,6 +13,20 @@ export const Route = createFileRoute("/editing")({
 
 type Exchange = { question: string; answer: string };
 const STORAGE_KEY = "burma-gameplay-editing-history-v1";
+const editingApps = [
+  { value: "CapCut", detail: "လွယ်ကူမြန်ဆန်", icon: Smartphone },
+  { value: "VN Video Editor", detail: "Mobile editing", icon: Film },
+  { value: "Adobe Premiere Pro", detail: "Professional", icon: Clapperboard },
+  { value: "DaVinci Resolve", detail: "Color & editing", icon: MonitorPlay },
+  { value: "အခြား / မသတ်မှတ်ရသေး", detail: "Other app", icon: Globe2 },
+];
+const publishingPlatforms = [
+  { value: "TikTok", detail: "Short vertical video", icon: Smartphone },
+  { value: "YouTube Shorts", detail: "Short-form video", icon: Play },
+  { value: "YouTube Gaming", detail: "Long-form gaming", icon: MonitorPlay },
+  { value: "Facebook Reels", detail: "Social video", icon: Users },
+  { value: "အခြား", detail: "Other platform", icon: Globe2 },
+];
 const quick = [
   "ပထမ ၃ စက္ကန့်အတွက် စိတ်ဝင်စားဖွယ် Hook ၅ မျိုး ရေးပေးပါ။",
   "Gameplay Highlight ကို အစမှအဆုံး Timeline အဖြစ် စီစဉ်ပေးပါ။",
@@ -116,8 +130,32 @@ function Page() {
           <span className="text-xs text-muted-foreground">{language === "en" ? "For more relevant recommendations" : "အကြံပြုချက် ပိုကိုက်ညီစေရန်"}</span>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label htmlFor="editing-app" className="mb-1 block text-sm font-medium">{language === "en" ? "Editing App" : "အသုံးပြုမည့် App"}</label><select id="editing-app" className="field" value={app} onChange={(e) => setApp(e.target.value)}><option>CapCut</option><option>VN Video Editor</option><option>Adobe Premiere Pro</option><option>DaVinci Resolve</option><option>အခြား / မသတ်မှတ်ရသေး</option></select></div>
-          <div><label htmlFor="editing-destination" className="mb-1 block text-sm font-medium">{language === "en" ? "Publishing Platform" : "တင်မည့် Platform"}</label><select id="editing-destination" className="field" value={destination} onChange={(e) => setDestination(e.target.value)}><option>TikTok</option><option>YouTube Shorts</option><option>YouTube Gaming</option><option>Facebook Reels</option><option>အခြား</option></select></div>
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Editing App" : "အသုံးပြုမည့် Editing App"}</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {editingApps.map((item) => {
+                const Icon = item.icon;
+                const selected = app === item.value;
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
+                  <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
+                </button>;
+              })}
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Publishing Platform" : "တင်မည့် Platform"}</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {publishingPlatforms.map((item) => {
+                const Icon = item.icon;
+                const selected = destination === item.value;
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setDestination(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
+                  <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
+                </button>;
+              })}
+            </div>
+          </div>
           <div><label htmlFor="editing-style" className="mb-1 block text-sm font-medium">{language === "en" ? "Video Style" : "Video ပုံစံ"}</label><select id="editing-style" className="field" value={style} onChange={(e) => setStyle(e.target.value)}><option>Gameplay Highlight</option><option>Funny Moments</option><option>Tutorial / Tips</option><option>Match Recap</option><option>Live Stream Clip</option><option>Montage</option></select></div>
           <div><label htmlFor="editing-footage" className="mb-1 block text-sm font-medium">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><select id="editing-footage" className="field" value={footage} onChange={(e) => setFootage(e.target.value)}><option>16:9 Landscape</option><option>9:16 Portrait</option><option>1:1 Square</option><option>မသိ / မသတ်မှတ်ရသေး</option></select></div>
           <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">{language === "en" ? "Target Video Duration" : "လိုချင်သည့် Video ကြာချိန်"}</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
