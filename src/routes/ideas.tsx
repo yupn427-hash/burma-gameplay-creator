@@ -6,6 +6,7 @@ import { generateContentPackage, saveGeneratedResult, type ContentPackageItem, t
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask, useCancelableAction } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
+import { EditingAssistantPanel } from "./editing";
 
 export const Route = createFileRoute("/ideas")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "" }),
@@ -18,6 +19,7 @@ const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${Str
 function Page() {
   const { game: presetGame } = Route.useSearch();
   const [game, setGame] = useState(presetGame);
+  const [studioTab, setStudioTab] = useState<"content" | "editing">("content");
   const [topic, setTopic] = useState("");
   const [audience, setAudience] = useState("");
   const [platform, setPlatform] = useState<ContentPlatform>("both");
@@ -37,6 +39,17 @@ function Page() {
     setGame(presetGame || p.game);
     setTone(p.tone === "friendly" ? "friendly" : p.tone);
   }, [presetGame]);
+
+  useEffect(() => {
+    const shared = {
+      game,
+      platform: platform === "both" ? "TikTok + Facebook Reels" : platform === "tiktok" ? "TikTok" : "Facebook Reels",
+      duration: duration + "s",
+      tone: tone === "competitive" ? "Hype / Competitive" : tone === "funny" ? "Funny" : tone === "professional" ? "Professional" : "Friendly",
+    };
+    try { localStorage.setItem("bgc:creator-studio-project:v1", JSON.stringify(shared)); } catch { /* Shared settings are best-effort. */ }
+    window.dispatchEvent(new Event("bgc:creator-studio-project-updated"));
+  }, [game, platform, duration, tone]);
 
   const generate = () => task.run({ game, topic, audience, platform, duration, tone, language });
 
@@ -96,10 +109,15 @@ function Page() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Smart Content Studio"
-        desc="ဂိမ်းအကြောင်းအရာတစ်ခုကနေ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform ပုံစံများကို တစ်နေရာတည်း ဖန်တီးပါ။"
+        title="Gaming Creator Studio"
+        desc="Content ဖန်တီးခြင်းမှ Video Editing အထိ Project တစ်ခုတည်းနဲ့ ဆက်တိုက်လုပ်ဆောင်ပါ။"
       />
-
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-border bg-card/70 p-1.5">
+        <button type="button" aria-pressed={studioTab === "content"} onClick={() => setStudioTab("content")} className={"flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-all " + (studioTab === "content" ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted")}><Sparkles className="h-4 w-4" />{en ? "Content Creation" : "Content ဖန်တီးရန်"}</button>
+        <button type="button" aria-pressed={studioTab === "editing"} onClick={() => setStudioTab("editing")} className={"flex min-h-12 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition-all " + (studioTab === "editing" ? "bg-primary text-primary-foreground shadow-md" : "text-muted-foreground hover:bg-muted")}><Video className="h-4 w-4" />{en ? "Video Editing" : "Video တည်းဖြတ်ရန်"}</button>
+      </div>
+      {studioTab === "content" ? (
+      <>
       <section className="studio-module panel space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -213,6 +231,8 @@ function Page() {
           })}
         </div>
       </Result>
+      </>
+      ) : <EditingAssistantPanel />}
     </div>
   );
 }
