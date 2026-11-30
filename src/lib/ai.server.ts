@@ -735,7 +735,11 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
       });
       if (!updateResponse.ok) throw new Error(`Prompt active-state update failed: HTTP ${updateResponse.status}`);
       const updated = await updateResponse.json() as Array<{ version_id: string }>;
-      if (!updated.length) continue;
+      // A stale success must not retry and clear a failure recorded meanwhile.
+      if (!updated.length) {
+        if (success) return;
+        continue;
+      }
 
       if (action?.type === "rollback") {
         const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
