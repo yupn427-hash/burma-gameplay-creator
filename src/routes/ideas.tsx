@@ -191,15 +191,15 @@ function Page() {
                 <details className="rounded-lg border border-border p-3" open>
                   <summary className="cursor-pointer text-sm font-bold">{en ? "Complete script" : "ဗီဒီယို Script"}</summary>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{item.script}</p>
-                  <button className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
                 </details>
 
                 <div className="space-y-2 rounded-lg bg-secondary/60 p-3">
                   <p className="text-xs font-bold text-primary">{en ? "Caption" : "Caption"}</p>
                   <p className="whitespace-pre-wrap text-sm leading-6">{item.caption}</p>
-                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.caption, "Caption")}><Copy className="h-3.5 w-3.5" />{en ? "Copy caption" : "Caption ကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.caption, "Caption")}><Copy className="h-3.5 w-3.5" />{en ? "Copy caption" : "Caption ကူးရန်"}</button>
                   <div className="flex flex-wrap gap-1.5">{item.hashtags.map((tag) => <span key={tag} className="rounded-full border border-primary/20 bg-background px-2 py-1 text-xs text-primary">{tag}</span>)}</div>
-                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.hashtags.join(" "), "Hashtags")}><Copy className="h-3.5 w-3.5" />{en ? "Copy hashtags" : "Hashtag ကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.hashtags.join(" "), "Hashtags")}><Copy className="h-3.5 w-3.5" />{en ? "Copy hashtags" : "Hashtag ကူးရန်"}</button>
                   <p className="text-sm"><strong>CTA:</strong> {item.cta}</p>
                 </div>
 
@@ -208,9 +208,9 @@ function Page() {
                 <p className="text-xs text-muted-foreground">{en ? "Accuracy check:" : "အချက်အလက် စစ်ဆေးရန်:"} {item.accuracyNote}</p>
 
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-                  <button className="btn btn-ghost text-xs" onClick={() => void copyText(packageText(item), en ? "Content package" : "Content Package")}><Copy className="h-4 w-4" />{en ? "Copy all" : "အားလုံးကူးရန်"}</button>
-                  <button className="btn btn-ghost text-xs" disabled={savingId === id || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
-                  <button className="btn btn-primary text-xs" onClick={() => addToPlanner(item)}><CalendarPlus className="h-4 w-4" />{en ? "Add to Planner" : "Planner ထဲထည့်ရန်"}</button>
+                  <button type="button" className="btn btn-ghost text-xs" onClick={() => void copyText(packageText(item), en ? "Content package" : "Content Package")}><Copy className="h-4 w-4" />{en ? "Copy all" : "အားလုံးကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost text-xs" disabled={savingId === id || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
+                  <button type="button" className="btn btn-primary text-xs" onClick={() => addToPlanner(item)}><CalendarPlus className="h-4 w-4" />{en ? "Add to Planner" : "Planner ထဲထည့်ရန်"}</button>
                 </div>
               </article>
             );
