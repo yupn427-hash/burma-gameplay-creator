@@ -10,6 +10,7 @@ export type TavilyImage = { url: string; description: string };
 
 export type TavilySearchResponse = {
   status: "ok" | "not_configured" | "credit_limit" | "unavailable";
+  errorCode?: string;
   results: TavilyResult[];
   images: TavilyImage[];
   cached: boolean;
@@ -104,6 +105,28 @@ async function reserveMonthlyCredit(env: TavilyEnv, now: Date): Promise<boolean>
   }
 }
 
+/** Refund a reservation when Tavily explicitly rejects the request. */
+async function refundMonthlyCredit(env: TavilyEnv, now: Date): Promise<void> {
+  const kv = env.TIKTOK_SESSIONS;
+  if (!kv) return;
+  const key = monthKey(now);
+  const previous = localReservations.get(key) ?? Promise.resolve();
+  let releaseTurn!: () => void;
+  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
+  const tail = previous.then(() => turn);
+  localReservations.set(key, tail);
+  await previous;
+  try {
+    const raw = await kv.get(key);
+    const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
+    await kv.put(key, String(Math.max(0, used - 1)), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
+  } catch (error) {
+    console.warn("Tavily credit reservation refund failed", error instanceof Error ? error.name : "UnknownError");
+  } finally {
+    releaseTurn();
+    if (localReservations.get(key) === tail) localReservations.delete(key);
+  }
+}
 function safeImageUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
@@ -173,14 +196,16 @@ export async function searchTavily(
           topic: "general",
           max_results: maxResults,
           include_answer: false,
+          include_published_date: true,
           include_raw_content: false,
           include_images: includeImages,
           include_image_descriptions: includeImages,
         }),
       });
       if (!response.ok) {
+        await refundMonthlyCredit(env, now);
         console.warn("Tavily search unavailable", { status: response.status });
-        return { status: "unavailable", results: [], images: [], cached: false, creditsReserved: 1 };
+        return { status: "unavailable", errorCode: String(response.status), results: [], images: [], cached: false, creditsReserved: 0 };
       }
 
       const payload = await response.json() as TavilyPayload;
