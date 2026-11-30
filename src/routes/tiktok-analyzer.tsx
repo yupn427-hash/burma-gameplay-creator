@@ -5,7 +5,7 @@ import { Link2, RefreshCw, ShieldCheck, UserRound, Users, Heart, Video, UserPlus
 import { supabase } from "@/integrations/supabase/client";
 import { analyzeConnectedTikTok, analyzeTikTok, growthAdvice, generateGamingGrowthPlan, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { useTask } from "@/lib/use-task";
+import { useTask, useCancelableAction } from "@/lib/use-task";
 import { BilingualText, LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 type PlanStyle = "highlights" | "tutorials" | "funny" | "mixed";
@@ -41,6 +41,7 @@ function Page() {
   const [shares, setShares] = useState("");
   const [savingGrowth, setSavingGrowth] = useState(false);
   const [savingPlan, setSavingPlan] = useState(false);
+  const saveAction = useCancelableAction(saveGeneratedResult);
   const adviceTask = useTask(growthAdvice, "task:tiktok-growth-advice");
   const planTask = useTask(generateGamingGrowthPlan, "task:tiktok-growth-plan");
   const videoMetric = (() => {
@@ -118,9 +119,10 @@ function Page() {
         "AI Recommendations:",
         ...result.analysis.tips.map((tip, index) => `${index + 1}. ${tip}`),
       ].join("\n");
-      await saveGeneratedResult("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
+      await saveAction.run("tiktok-analyzer", result.profile.displayName || "TikTok Account Analysis", content);
       toast.success("TikTok သုံးသပ်ချက်ကို အကောင့်ထဲ သိမ်းပြီးပါပြီ");
     } catch (e) {
+      if (e instanceof Error && e.name === "AbortError") return;
       toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ");
     } finally {
       setSaving(false);
@@ -131,16 +133,16 @@ function Page() {
     if (!adviceTask.data) return;
     setSavingGrowth(true);
     try {
-      await saveGeneratedResult("tiktok-creator-growth", goal, adviceTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
+      await saveAction.run("tiktok-creator-growth", goal, adviceTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
       toast.success("တိုးတက်ရေး အကြံပြုချက်များ သိမ်းပြီးပါပြီ");
-    } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
+    } catch (e) { if (e instanceof Error && e.name === "AbortError") return; toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
     finally { setSavingGrowth(false); }
   };
   const saveGrowthPlan = async () => {
     if (!planTask.data) return;
     setSavingPlan(true);
     try {
-      await saveGeneratedResult("tiktok-creator-plan", `${game} · ${goal}`, planTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
+      await saveAction.run("tiktok-creator-plan", `${game} · ${goal}`, planTask.data.map((item, i) => `${i + 1}. ${item}`).join("\n\n"));
       toast.success("၇ ရက်စာအစီအစဉ် သိမ်းပြီးပါပြီ");
     } catch (e) { toast.error(e instanceof Error ? e.message : "သိမ်း၍ မရပါ"); }
     finally { setSavingPlan(false); }
@@ -149,6 +151,7 @@ function Page() {
   return (
     <div>
       <PageHeader title="TikTok Creator Hub" desc="အကောင့်စစ်ဆေးခြင်း၊ စွမ်းဆောင်ရည်သုံးသပ်ခြင်းနှင့် Gaming Content တိုးတက်ရေးကို တစ်နေရာတည်းမှာ စီမံပါ။" />
+      {saveAction.loading && <button type="button" className="btn btn-ghost" onClick={saveAction.cancel}>သိမ်းမှုရပ်ရန်</button>}
       <div className="mb-3"><LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); manualTask.reset(); adviceTask.reset(); planTask.reset(); }} /></div>
       <div className="panel mb-5 flex items-start gap-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
@@ -195,7 +198,7 @@ function Page() {
           {manualTask.data && <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Engagement Rate</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.engagement}</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Views / Followers</p><p className="mt-1 text-xl font-bold text-primary">{manualTask.data.reach}</p></div></div>
             {manualTask.data.tips.map((tip,index)=><div key={index} className="border-t border-border pt-3 text-sm leading-7"><span className="mr-2 font-bold text-primary">{index+1}.</span><BilingualText value={tip} language={language}/></div>)}
-            <button type="button" className="btn btn-secondary" onClick={()=>void saveGeneratedResult("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ"))}>သိမ်းရန်</button>
+            <button type="button" className="btn btn-secondary" onClick={()=>void saveAction.run("tiktok-manual-audit",manual.handle||"TikTok Manual Audit",["Username: "+manual.handle,"Followers: "+manual.followers,"Average views: "+manual.avgViews,"Average likes: "+manual.avgLikes,"Posts: "+manual.posts,"Average watch: "+manual.avgWatch+"%","Engagement: "+manualTask.data!.engagement,"Reach: "+manualTask.data!.reach,...manualTask.data!.tips].join("\n")).then(()=>toast.success("Manual Audit ကို သိမ်းပြီးပါပြီ")).catch((e)=>{if (!(e instanceof Error && e.name === "AbortError")) toast.error(e instanceof Error?e.message:"သိမ်း၍ မရပါ");})}>သိမ်းရန်</button>
           </div>}
         </Result>
       </section>
