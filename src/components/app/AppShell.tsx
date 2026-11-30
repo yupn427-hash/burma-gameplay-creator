@@ -148,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell flex min-h-screen w-full">
       <a href="#main-content" className="skip-link">{language === "en" ? "Skip to main content" : "အဓိကအကြောင်းအရာသို့ ကျော်ရန်"}</a>
-      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} className="app-sidebar sticky top-0 hidden h-screen w-[286px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
+      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[286px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
         {brand}
         <div className="mx-5 h-px bg-gradient-to-r from-primary/30 via-sidebar-border to-transparent" />
         {side}
@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </aside>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div inert={open} className="flex min-w-0 flex-1 flex-col">
         <header className="app-topbar sticky top-0 z-30 flex items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
           <div className="flex items-center gap-3">
             <button ref={menuButtonRef} type="button" aria-label={language === "en" ? "Open menu" : "Menu ဖွင့်ရန်"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "mobile-navigation-drawer" : undefined} className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" aria-hidden="true" /></button>
