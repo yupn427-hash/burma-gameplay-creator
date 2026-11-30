@@ -29,6 +29,9 @@ export default defineConfig({
       observability: {
         enabled: true,
         head_sampling_rate: 1,
+        logs: {
+          invocation_logs: true,
+        },
       },
     },
   },
