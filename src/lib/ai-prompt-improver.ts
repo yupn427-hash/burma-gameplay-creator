@@ -74,7 +74,7 @@ function buildResearchQuery(task: string, evidence: NormalizedCriticEvidence[]):
 
 function isKnownOfficialGameDomain(url: string): boolean {
   try {
-    const host = new URL(url).hostname.toLowerCase().replace(/^www\\./, "");
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
     const officialDomains = [
       "moonton.com", "mobilelegends.com", "honorofkings.com", "levelinfinite.com",
       "pubgmobile.com", "pubg.com", "riotgames.com", "playvalorant.com",
