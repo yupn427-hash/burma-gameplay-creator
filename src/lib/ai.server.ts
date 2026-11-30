@@ -48,6 +48,10 @@ type AiRuntimeEnv = {
   AI_ANON_DAILY_LIMIT?: string;
   AI_USAGE_ADMIN_EMAILS?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
+  HERO_IMAGE_STORAGE?: {
+    head(key: string): Promise<unknown | null>;
+    put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string, string> }): Promise<unknown>;
+  };
 };
 
 type RuntimeRequest = Request & {
@@ -111,6 +115,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     AI_ANON_DAILY_LIMIT: runtimeEnv?.AI_ANON_DAILY_LIMIT ?? localEnv.AI_ANON_DAILY_LIMIT,
     AI_USAGE_ADMIN_EMAILS: runtimeEnv?.AI_USAGE_ADMIN_EMAILS ?? localEnv.AI_USAGE_ADMIN_EMAILS,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
+    HERO_IMAGE_STORAGE: runtimeEnv?.HERO_IMAGE_STORAGE,
     AI: runtimeEnv?.AI,
   };
 }
@@ -308,6 +313,81 @@ function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
   }
   return value;
 }
+async function persistVerifiedHeroImages<T>(value: T): Promise<T> {
+  const bucket = getAiRuntimeEnv().HERO_IMAGE_STORAGE;
+  if (!bucket || !value || typeof value !== "object" || Array.isArray(value)) return value;
+
+  const record = value as Record<string, unknown>;
+  const candidates: Array<{ target: Record<string, unknown>; field: "heroImageUrl" | "imageUrl" }> = [];
+  if (typeof record.heroImageUrl === "string" && isHttpsImageUrl(record.heroImageUrl)) {
+    candidates.push({ target: record, field: "heroImageUrl" });
+  }
+  for (const key of ["skills", "buildItems"]) {
+    if (!Array.isArray(record[key])) continue;
+    for (const entry of record[key] as unknown[]) {
+      if (entry && typeof entry === "object") {
+        const item = entry as Record<string, unknown>;
+        if (typeof item.imageUrl === "string" && isHttpsImageUrl(item.imageUrl)) {
+          candidates.push({ target: item, field: "imageUrl" });
+        }
+      }
+    }
+  }
+
+  for (const candidate of candidates) {
+    const source = candidate.target[candidate.field] as string;
+    try {
+      const url = new URL(source);
+      const host = url.hostname.toLowerCase();
+      if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")
+        || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")
+        || /^172\.(1[6-9]|2\d|3[01])\./.test(host) || host.includes(":")) continue;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+      const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+      if (await bucket.head(key)) {
+        candidate.target[candidate.field] = `/api/hero-image/${key}`;
+        continue;
+      }
+
+      const response = await fetch(url.toString(), { redirect: "manual", headers: { Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" } });
+      if (!response.ok || response.status >= 300 || !response.body) continue;
+      const contentType = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(contentType)) continue;
+      const declaredLength = Number(response.headers.get("content-length") ?? 0);
+      const maxBytes = 5 * 1024 * 1024;
+      if (declaredLength > maxBytes) { await response.body.cancel(); continue; }
+
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      let tooLarge = false;
+      while (true) {
+        const { done, value: chunk } = await reader.read();
+        if (done) break;
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          tooLarge = true;
+          await reader.cancel();
+          break;
+        }
+        chunks.push(chunk);
+      }
+      if (tooLarge || total === 0) continue;
+      const bytes = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+      await bucket.put(key, bytes, {
+        httpMetadata: { contentType, cacheControl: "public, max-age=31536000, immutable" },
+        customMetadata: { sourceHost: url.hostname },
+      });
+      candidate.target[candidate.field] = `/api/hero-image/${key}`;
+    } catch (error) {
+      console.warn("R2 image persistence skipped", { errorName: error instanceof Error ? error.name : "UnknownError" });
+    }
+  }
+  return value;
+}
+
 function hasHeroImageUrls(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
@@ -1298,7 +1378,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
-    let parsed = attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []);
+    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1334,7 +1414,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       );
       finalResponse = repairResponse;
       promptResponseReceived = true;
-      parsed = attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []);
+      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
