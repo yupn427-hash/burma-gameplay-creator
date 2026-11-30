@@ -3,6 +3,7 @@ import { resolveAiModelRoute } from "./ai-router";
 import { validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
+import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -370,7 +371,6 @@ function configuredRequestLimit(value: string | undefined, fallback: number): nu
  */
 async function enforceAiRequestLimits(): Promise<void> {
   const env = getAiRuntimeEnv();
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
 
   let request: Request;
   try {
@@ -378,10 +378,28 @@ async function enforceAiRequestLimits(): Promise<void> {
   } catch {
     return;
   }
-  const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) return;
 
-  const base = env.SUPABASE_URL.replace(/\/$/, "");
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    // Public pages can call AI too; never leave anonymous traffic unmetered.
+    await enforceAnonymousAiRateLimit(request, env.TIKTOK_SESSIONS, {
+      minuteLimit: configuredRequestLimit(
+        typeof process !== "undefined" ? process.env.AI_ANON_MINUTE_LIMIT : undefined,
+        10,
+      ),
+      dailyLimit: configuredRequestLimit(
+        typeof process !== "undefined" ? process.env.AI_ANON_DAILY_LIMIT : undefined,
+        40,
+      ),
+    });
+    return;
+  }
+
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("AI အသုံးပြုမှုကန့်သတ်ချက်ကို စစ်ဆေးရန် လိုအပ်သော Server Configuration မပြည့်စုံပါ။");
+  }
+
+  const base = env.SUPABASE_URL.replace(/\\/$/, "");
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
   const authResponse = await fetch(`${base}/auth/v1/user`, {
     headers: { apikey: serviceKey, Authorization: authorization },
@@ -434,7 +452,7 @@ async function enforceAiRequestLimits(): Promise<void> {
     if (!response.ok) {
       throw new Error("AI အသုံးပြုမှု Limit ကို စစ်ဆေးမရပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။");
     }
-    const total = response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1];
+    const total = response.headers.get("content-range")?.match(/\\/(\\d+)$/)?.[1];
     if (total === undefined) {
       throw new Error("AI အသုံးပြုမှု မှတ်တမ်းကို ဖတ်မရပါ။");
     }
