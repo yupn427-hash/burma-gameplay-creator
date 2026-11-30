@@ -101,3 +101,33 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
 
   return { status, data, error, run, reset, cancel };
 }
+
+
+/** Abortable one-off actions such as database saves. Unlike useTask, these are never replayed after refresh. */
+export function useCancelableAction<T, A extends unknown[]>(
+  fn: (...args: [...A, AbortSignal]) => Promise<T>,
+) {
+  const [loading, setLoading] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const run = useCallback(async (...args: A): Promise<T> => {
+    controller.current?.abort();
+    const current = new AbortController();
+    controller.current = current;
+    setLoading(true);
+    try {
+      return await fn(...args, current.signal);
+    } finally {
+      if (controller.current === current) {
+        controller.current = null;
+        setLoading(false);
+      }
+    }
+  }, [fn]);
+  const cancel = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    setLoading(false);
+  }, []);
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  return { loading, run, cancel };
+}
