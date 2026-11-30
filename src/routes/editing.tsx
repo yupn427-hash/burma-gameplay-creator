@@ -334,14 +334,14 @@ function Page() {
         <label htmlFor="editing-question" className="block text-sm font-medium">{language === "en" ? "What would you like to edit?" : "ဘာကို တည်းဖြတ်ချင်ပါသလဲ?"}</label>
         <div className="relative"><textarea id="editing-question" className="field min-h-32 resize-y pr-16" rows={4} maxLength={3000} placeholder={language === "en" ? "Example: Plan a 45-second PUBG clutch highlight with a strong opening hook and a clear timeline..." : "ဥပမာ - PUBG clutch gameplay ကို Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="pointer-events-none absolute bottom-3 right-3 text-[10px] tabular-nums text-muted-foreground">{q.length}/3000</span></div>
         <div className="flex flex-wrap items-center gap-3">
-          <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} />
+          <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} onCancel={cancelRequest} />
           <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
           <button type="button" className="btn btn-ghost text-xs" disabled={history.length === 0 && !answer} onClick={clearHistory}>မှတ်တမ်းရှင်းရန်</button>
         </div>
         <p className="text-xs text-muted-foreground">မေး/ဖြေမှတ်တမ်းကို ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ အဖြေကို အကောင့်ထဲ သီးခြားသိမ်းနိုင်သည်။</p>
       </section>
 
-      <Result status={status} error={error} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
+      <Result status={status} error={error} onCancel={cancelRequest} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
         {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><EditingPlanView value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
 
