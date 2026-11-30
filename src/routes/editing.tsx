@@ -9,7 +9,7 @@ import { LanguageSwitch, ReadableAnswer, PageHeader, Result, RunButton, seo, typ
 
 export const Route = createFileRoute("/editing")({
   head: () => seo("တည်းဖြတ်ရေး အကူ", "Gaming video များအတွက် AI editing workflow၊ timeline၊ hook၊ subtitle နှင့် audio အကြံပြုချက်များ"),
-  component: Page,
+  component: EditingAssistantPanel,
 });
 
 type Exchange = { question: string; answer: string };
@@ -131,7 +131,7 @@ function EditingPlanView({ value, language }: { value: string; language: ResultL
   </div>;
 }
 
-function Page() {
+export function EditingAssistantPanel() {
   const [q, setQ] = useState("");
   const [history, setHistory] = useState<Exchange[]>([]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
@@ -153,6 +153,19 @@ function Page() {
 
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
+  useEffect(() => {
+    const syncSharedSettings = () => {
+      try {
+        const value = JSON.parse(localStorage.getItem("bgc:creator-studio-project:v1") || "{}");
+        if (typeof value.platform === "string") setDestination(value.platform);
+        if (typeof value.tone === "string") setStyle(value.tone);
+        if (typeof value.duration === "string") setDuration(value.duration);
+      } catch { /* Keep defaults when shared settings are unavailable. */ }
+    };
+    syncSharedSettings();
+    window.addEventListener("bgc:creator-studio-project-updated", syncSharedSettings);
+    return () => window.removeEventListener("bgc:creator-studio-project-updated", syncSharedSettings);
+  }, []);
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -276,74 +289,15 @@ function Page() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="Gaming Video အတွက် Hook၊ Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို သင့် Editing App နှင့် Video ပုံစံအလိုက် အကြံပြုပေးမည့် AI နည်းပြ။" />
+      <PageHeader title="Video Editing" desc="Content Creation မှ မျှဝေထားသော Project Settings ကို အသုံးပြုပြီး Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို အသေးစိတ်စီစဉ်ပါ။" />
 
-      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.09] via-card to-card p-4 sm:p-6">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">{language === "en" ? "Editing Project Details" : "Editing Project အချက်အလက်"}</h2>
-          <span className="text-xs text-muted-foreground">{language === "en" ? "For more relevant recommendations" : "အကြံပြုချက် ပိုကိုက်ညီစေရန်"}</span>
+      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.09] via-card to-card p-4 sm:p-6 space-y-3">
+        <div><h2 className="font-semibold">{language === "en" ? "Editing-specific settings" : "Editing အတွက် သီးသန့် Setting များ"}</h2><p className="mt-1 text-xs text-muted-foreground">{language === "en" ? "Platform, content style and duration are shared from Content Creation. Choose only your editing app and source ratio here." : "Platform၊ Content Style နဲ့ Video ကြာချိန်ကို Content Creation မှ မျှဝေထားပါတယ်။ ဒီနေရာမှာ Editing App နဲ့ မူရင်း Video အချိုးကိုသာ ရွေးပါ။"}</p></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Editing App" : "အသုံးပြုမည့် Editing App"}</label><div className="grid grid-cols-2 gap-2">{editingApps.map((item) => { const Icon = item.icon; const selected = app === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={"flex min-h-[72px] flex-col items-start justify-between rounded-xl border p-3 text-left " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="flex items-center gap-2 text-xs font-semibold"><Icon className="h-4 w-4 text-primary" />{item.value}</span><span className="text-[10px] text-muted-foreground">{item.detail}</span></button>; })}</div></div>
+          <div><label className="mb-2 block text-sm font-semibold">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><div className="grid grid-cols-2 gap-2">{videoRatios.map((item) => { const selected = footage === item.value; return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setFootage(item.value)} className={"flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-xl border p-2 text-center " + (selected ? "border-primary bg-primary/10 ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50")}><span className="text-xs font-bold">{item.value}</span><span className="text-[10px] text-muted-foreground">{item.detail}</span></button>; })}</div></div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Editing App" : "အသုံးပြုမည့် Editing App"}</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {editingApps.map((item) => {
-                const Icon = item.icon;
-                const selected = app === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
-                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
-                  <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
-                </button>;
-              })}
-            </div>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Publishing Platform" : "တင်မည့် Platform"}</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {publishingPlatforms.map((item) => {
-                const Icon = item.icon;
-                const selected = destination === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setDestination(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
-                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
-                  <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
-                </button>;
-              })}
-            </div>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Video Style" : "Video ပုံစံ"}</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {videoStyles.map((item) => {
-                const Icon = item.icon;
-                const selected = style === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setStyle(item.value)} className={`group flex min-h-[76px] min-w-0 items-center gap-3 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
-                  <span className="min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-1 block text-[10px] leading-4 text-muted-foreground">{item.detail}</span></span>
-                </button>;
-              })}
-            </div>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="mb-2 block text-sm font-semibold">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {videoRatios.map((item) => {
-                const selected = footage === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setFootage(item.value)} className={`flex min-h-[112px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
-                  <span className="flex h-12 w-16 items-center justify-center">
-                    {item.ratio === "auto" ? <span className={`grid h-9 w-9 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"}`}><Film className="h-4 w-4" /></span> : <span className={`block max-h-11 rounded-[3px] border-2 ${selected ? "border-primary bg-primary/15" : "border-muted-foreground/70 bg-secondary"}`} style={{ aspectRatio: item.ratio, width: item.ratio === "9 / 16" ? "24px" : item.ratio === "1 / 1" ? "40px" : "64px", height: item.ratio === "9 / 16" ? "42px" : item.ratio === "1 / 1" ? "40px" : "36px" }} />}
-                  </span>
-                  <span className="block text-xs font-bold">{item.value}</span>
-                  <span className="block text-[10px] leading-4 text-muted-foreground">{item.detail}</span>
-                </button>;
-              })}
-            </div>
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{language === "en" ? "Choose the actual source video ratio. For another publishing format, ask for a separate non-destructive layout rather than stretching or cropping the original." : "သင့်မူရင်းဗီဒီယိုရဲ့ အချိုးကို ရွေးပါ။ တခြား Platform အတွက် ပြောင်းတင်လိုပါက မူရင်းကို မဖြတ်တောက်၊ မဆွဲဆန့်ဘဲ သီးခြား Layout ပြုလုပ်ရန် အကြံပြုချက်ရယူနိုင်ပါတယ်။"}</p>
-          </div>
-          <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">{language === "en" ? "Target Video Duration" : "လိုချင်သည့် Video ကြာချိန်"}</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
-        </div>
-        <div className="flex items-start gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-5 text-muted-foreground"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{language === "en" ? "Your original video is not changed. Advice is based on the project settings above." : "မူရင်းဗီဒီယိုကို ပြောင်းလဲမည်မဟုတ်ပါ။ အကြံပြုချက်များသည် အပေါ်က Project Setting များအပေါ် အခြေခံပါမည်။"}</span></div>
       </section>
-
       <section className="panel space-y-3">
         <h2 className="font-semibold">{language === "en" ? "Quick Start" : "အမြန်စတင်ရန်"}</h2>
         <div className="flex flex-wrap gap-2">{quick.map((item) => <button type="button" key={item} className="btn btn-ghost text-xs" onClick={() => setQ(item)}>{item}</button>)}</div>
