@@ -81,7 +81,7 @@ function isKnownOfficialGameDomain(url: string): boolean {
       "ea.com", "ubisoft.com", "steampowered.com", "epicgames.com",
       "playstation.com", "xbox.com", "nintendo.com", "supercell.com",
     ];
-    return officialDomains.some((domain) => host === domain || host.endsWith(`.\${domain}`));
+    return officialDomains.some((domain) => host === domain || host.endsWith("." + domain));
   } catch {
     return false;
   }
