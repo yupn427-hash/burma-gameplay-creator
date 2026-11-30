@@ -41,7 +41,7 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
       } catch { /* Storage may be unavailable or full. */ }
     }
     try {
-      const invoke = fn as (...callArgs: [...A, AbortSignal]) => Promise<T>;
+      const invoke = fn as (...callArgs: unknown[]) => Promise<T>;
       const result = await invoke(...args, abortController.signal);
       if (id !== requestId.current) return;
       setData(result);
@@ -66,6 +66,7 @@ export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, 
     controller.current?.abort();
     controller.current = null;
     setStatus("idle");
+    setData(null);
     setError(null);
     if (persistKey) {
       try { window.sessionStorage.removeItem(persistKey); } catch { /* Ignore storage failures. */ }
