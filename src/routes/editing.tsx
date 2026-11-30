@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Check, Clipboard, Clock3, Film, History as HistoryIcon, Sparkles, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { askEditing, saveGeneratedResult } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
@@ -35,6 +36,8 @@ function Page() {
   const [answer, setAnswer] = useState<string | null>(null);
   const [answerQuestion, setAnswerQuestion] = useState("");
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); }, []);
   useEffect(() => {
@@ -75,6 +78,18 @@ function Page() {
     }
   };
 
+  const copyAnswer = async () => {
+    if (!answer) return;
+    try {
+      await navigator.clipboard.writeText(answer);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+      toast.success(language === "en" ? "Answer copied" : "အဖြေကို ကူးယူပြီးပါပြီ");
+    } catch {
+      toast.error(language === "en" ? "Could not copy the answer" : "ကူးယူ၍ မရပါ။");
+    }
+  };
+
   const saveAnswer = async () => {
     if (!answer) return;
     setSaving(true);
@@ -94,7 +109,7 @@ function Page() {
     <div className="space-y-5">
       <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="Gaming Video အတွက် Hook၊ Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို သင့် Editing App နှင့် Video ပုံစံအလိုက် အကြံပြုပေးမည့် AI နည်းပြ။" />
 
-      <section className="panel space-y-4">
+      <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.09] via-card to-card p-4 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">{language === "en" ? "Editing Project Details" : "Editing Project အချက်အလက်"}</h2>
           <span className="text-xs text-muted-foreground">{language === "en" ? "For more relevant recommendations" : "အကြံပြုချက် ပိုကိုက်ညီစေရန်"}</span>
@@ -106,7 +121,7 @@ function Page() {
           <div><label htmlFor="editing-footage" className="mb-1 block text-sm font-medium">{language === "en" ? "Source Video Aspect Ratio" : "မူရင်းဗီဒီယို အချိုး"}</label><select id="editing-footage" className="field" value={footage} onChange={(e) => setFootage(e.target.value)}><option>16:9 Landscape</option><option>9:16 Portrait</option><option>1:1 Square</option><option>မသိ / မသတ်မှတ်ရသေး</option></select></div>
           <div className="sm:col-span-2"><label htmlFor="editing-duration" className="mb-1 block text-sm font-medium">{language === "en" ? "Target Video Duration" : "လိုချင်သည့် Video ကြာချိန်"}</label><select id="editing-duration" className="field" value={duration} onChange={(e) => setDuration(e.target.value)}><option>15-30 စက္ကန့်</option><option>30-60 စက္ကန့်</option><option>1-3 မိနစ်</option><option>3-5 မိနစ်</option><option>အရှည်မသတ်မှတ်ရသေး</option></select></div>
         </div>
-        <p className="text-xs text-muted-foreground">မူရင်း 16:9 Gameplay ကို မဖြတ်တောက်ဘဲ ထိန်းသိမ်းရန် ဦးစားပေးထားသည်။ Platform အတွက် အခြားအချိုးလိုအပ်ပါက မူရင်းဖိုင်ကို မပြောင်းဘဲ သီးခြား Copy ဖြင့် ပြင်ဆင်ရန် အကြံပြုပါမည်။</p>
+        <div className="flex items-start gap-2 rounded-lg bg-secondary/70 px-3 py-2 text-xs leading-5 text-muted-foreground"><Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{language === "en" ? "Your original video is not changed. Advice is based on the project settings above." : "မူရင်းဗီဒီယိုကို ပြောင်းလဲမည်မဟုတ်ပါ။ အကြံပြုချက်များသည် အပေါ်က Project Setting များအပေါ် အခြေခံပါမည်။"}</span></div>
       </section>
 
       <section className="panel space-y-3">
@@ -114,7 +129,7 @@ function Page() {
         <div className="flex flex-wrap gap-2">{quick.map((item) => <button type="button" key={item} className="btn btn-ghost text-xs" onClick={() => setQ(item)}>{item}</button>)}</div>
         <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); setAnswer(null); setError(null); setStatus("idle"); }} />
         <label htmlFor="editing-question" className="block text-sm font-medium">{language === "en" ? "What would you like to edit?" : "ဘာကို တည်းဖြတ်ချင်ပါသလဲ?"}</label>
-        <textarea id="editing-question" className="field" rows={4} maxLength={3000} placeholder="ဥပမာ - PUBG clutch gameplay ကို စစချင်း Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="relative"><textarea id="editing-question" className="field min-h-32 resize-y pr-16" rows={4} maxLength={3000} placeholder={language === "en" ? "Example: Plan a 45-second PUBG clutch highlight with a strong opening hook and a clear timeline..." : "ဥပမာ - PUBG clutch gameplay ကို Hook ကောင်းကောင်းနဲ့ ၄၅ စက္ကန့်စာ Timeline စီစဉ်ပေးပါ။"} value={q} onChange={(e) => setQ(e.target.value)} /><span className="pointer-events-none absolute bottom-3 right-3 text-[10px] tabular-nums text-muted-foreground">{q.length}/3000</span></div>
         <div className="flex flex-wrap items-center gap-3">
           <RunButton status={status} label="Editing အကြံပြုချက် ရယူရန်" disabled={!q.trim()} onClick={submit} />
           <span className="text-xs text-muted-foreground">မှတ်တမ်း {history.length}/10 ခု</span>
@@ -124,10 +139,10 @@ function Page() {
       </section>
 
       <Result status={status} error={error} empty={language === "en" ? "No answer yet. Choose your editing app and ask a question." : "အဖြေ မရှိသေးပါ။ Editing App နဲ့ လုပ်ချင်တာကို ရွေးပြီး မေးပါ။"}>
-        {answer && <><div className="panel"><ReadableAnswer value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "သိမ်းရန်"}</button></>}
+        {answer && <><div className="panel border-primary/20"><div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"><div className="flex items-center gap-2"><div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Sparkles className="h-4 w-4" /></div><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-primary">AI EDITING PLAN</p><p className="text-xs text-muted-foreground">{language === "en" ? "Prepared for your project" : "သင့် Project အတွက် ပြင်ဆင်ထားသည်"}</p></div></div><button type="button" className="btn btn-ghost px-3 py-2 text-xs" onClick={() => void copyAnswer()}>{copied ? <Check className="h-4 w-4" /> : <Clipboard className="h-4 w-4" />}{copied ? (language === "en" ? "Copied" : "ကူးယူပြီး") : (language === "en" ? "Copy answer" : "အဖြေကူးယူရန်")}</button></div><ReadableAnswer value={answer} language={language} /></div><button type="button" className="btn btn-primary mt-3" disabled={saving} onClick={() => void saveAnswer()}>{saving ? "သိမ်းနေသည်..." : "အကောင့်ထဲ သိမ်းရန်"}</button></>}
       </Result>
 
-      {history.length > 0 && <section className="space-y-3"><h2 className="font-semibold">ယခင် မေး/ဖြေမှတ်တမ်း</h2>{history.slice().reverse().map((item, index) => <div key={history.length - index} className="panel space-y-2 text-sm"><p className="font-medium">မေးခွန်း: {item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "")}</p><div className="text-muted-foreground"><ReadableAnswer value={item.answer} language={language} /></div></div>)}</section>}
+      {history.length > 0 && <section className="panel space-y-3"><button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={showHistory} onClick={() => setShowHistory((value) => !value)}><span className="flex items-center gap-2"><HistoryIcon className="h-4 w-4 text-primary" /><span className="font-semibold">{language === "en" ? "Recent editing sessions" : "ယခင် Editing မှတ်တမ်း"}</span><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] tabular-nums text-muted-foreground">{history.length}</span></span><span className="text-xs font-medium text-primary">{showHistory ? (language === "en" ? "Hide" : "ဖျောက်ရန်") : (language === "en" ? "Show history" : "မှတ်တမ်းကြည့်ရန်")}</span></button>{showHistory && <><div className="space-y-2">{history.slice().reverse().map((item, index) => <details key={history.length - index} className="group rounded-lg border border-border bg-background/50 p-3"><summary className="cursor-pointer list-none text-sm font-medium">{item.question.replace(/^Editing project context:[\s\S]*?Creator request: /, "").slice(0, 110)}<span className="ml-2 text-xs text-primary group-open:hidden">{language === "en" ? "View" : "ဖွင့်ရန်"}</span></summary><div className="mt-3 border-t border-border pt-3"><ReadableAnswer value={item.answer} language={language} /></div></details>)}</div><button type="button" className="btn btn-ghost text-xs text-destructive" onClick={clearHistory}>{language === "en" ? "Clear all history" : "မှတ်တမ်းအားလုံး ရှင်းရန်"}</button></>}</section>}
     </div>
   );
 }
