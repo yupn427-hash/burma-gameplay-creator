@@ -13,15 +13,6 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates[1]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
   });
 
-  it("routes creative tasks to Anthropic when configured", () => {
-    const route = resolveAiModelRoute("creator-script", "write a script", {
-      AI_PROVIDER_CREATIVE: "anthropic", ANTHROPIC_API_KEY: "test-key",
-      ANTHROPIC_MODEL_CREATIVE: "claude-creative",
-    });
-    expect(route.kind).toBe("creative");
-    expect(route.candidates[0]).toEqual({ provider: "anthropic", model: "claude-creative" });
-  });
-
   it("routes to Cloudflare Workers AI when its binding is available without an API key", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       AI_PROVIDER: "cloudflare",
@@ -116,12 +107,11 @@ describe("Multi-AI provider routing", () => {
 
   it("orders configured providers without duplicates", () => {
     const route = resolveAiModelRoute("creator-script", "script", {
-      AI_PROVIDER_CREATIVE: "anthropic", AI_FALLBACK_PROVIDERS: "openai,gemini,anthropic",
-      ANTHROPIC_API_KEY: "a", ANTHROPIC_MODEL: "claude",
+      AI_PROVIDER_CREATIVE: "openai", AI_FALLBACK_PROVIDERS: "openai,gemini",
       OPENAI_API_KEY: "o", OPENAI_MODEL: "gpt",
       GEMINI_API_KEY: "g", GEMINI_MODEL: "gemini",
     });
-    expect(route.candidates.map((candidate) => candidate.provider)).toEqual(["anthropic", "openai", "gemini"]);
+    expect(route.candidates.map((candidate) => candidate.provider)).toEqual(["openai", "gemini"]);
   });
 });
 

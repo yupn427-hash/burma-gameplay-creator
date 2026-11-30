@@ -1,15 +1,14 @@
 export type AiRouteKind = "fast" | "reasoning" | "creative";
-export type AiProvider = "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
+export type AiProvider = "gemini" | "openai" | "cloudflare" | "openrouter";
 export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" | "backup" };
 export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string; GEMINI_API_KEY_BACKUP?: string; OPENAI_API_KEY?: string; ANTHROPIC_API_KEY?: string; OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string; GEMINI_API_KEY_BACKUP?: string; OPENAI_API_KEY?: string; OPENROUTER_API_KEY?: string;
   AI?: unknown;
   GEMINI_MODEL?: string; GEMINI_MODEL_FAST?: string; GEMINI_MODEL_REASONING?: string; GEMINI_MODEL_CREATIVE?: string;
   OPENAI_MODEL?: string; OPENAI_MODEL_FAST?: string; OPENAI_MODEL_REASONING?: string; OPENAI_MODEL_CREATIVE?: string;
-  ANTHROPIC_MODEL?: string; ANTHROPIC_MODEL_FAST?: string; ANTHROPIC_MODEL_REASONING?: string; ANTHROPIC_MODEL_CREATIVE?: string;
   OPENROUTER_MODEL?: string; OPENROUTER_MODEL_FAST?: string; OPENROUTER_MODEL_REASONING?: string; OPENROUTER_MODEL_CREATIVE?: string;
 };
 export type AiModelRoute = { kind: AiRouteKind; candidates: AiProviderCandidate[] };
@@ -18,14 +17,13 @@ export const CLOUDFLARE_FREE_MODELS = [
   "@cf/zai-org/glm-4.7-flash",
   "@cf/google/gemma-4-26b-a4b-it",
 ] as const;
-const PROVIDERS: AiProvider[] = ["gemini", "openai", "anthropic", "cloudflare", "openrouter"];
+const PROVIDERS: AiProvider[] = ["gemini", "openai", "cloudflare", "openrouter"];
 function isProvider(value: string | undefined): value is AiProvider {
-  return value === "gemini" || value === "openai" || value === "anthropic" || value === "cloudflare" || value === "openrouter";
+  return value === "gemini" || value === "openai" || value === "cloudflare" || value === "openrouter";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
   if (provider === "gemini") return env.GEMINI_API_KEY || env.GEMINI_API_KEY_BACKUP;
   if (provider === "openai") return env.OPENAI_API_KEY;
-  if (provider === "anthropic") return env.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
@@ -55,9 +53,7 @@ function providerModels(provider: AiProvider, kind: AiRouteKind, env: AiRouterEn
       kind === "reasoning" ? env.OPENAI_MODEL_REASONING : env.OPENAI_MODEL_CREATIVE;
     return [configured?.trim() || env.OPENAI_MODEL?.trim() || ""].filter(Boolean);
   }
-  const configured = kind === "fast" ? env.ANTHROPIC_MODEL_FAST :
-    kind === "reasoning" ? env.ANTHROPIC_MODEL_REASONING : env.ANTHROPIC_MODEL_CREATIVE;
-  return [configured?.trim() || env.ANTHROPIC_MODEL?.trim() || ""].filter(Boolean);
+  return [];
 }
 export function resolveAiModelRoute(task: string, input: string, env: AiRouterEnv): AiModelRoute {
   const normalizedTask = task.toLowerCase();
@@ -68,7 +64,7 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
     kind === "reasoning" ? env.AI_PROVIDER_REASONING || env.AI_PROVIDER : env.AI_PROVIDER_CREATIVE || env.AI_PROVIDER;
   const randomMode = configuredPreference?.trim().toLowerCase() === "random";
   const preferred: AiProvider = isProvider(configuredPreference) ? configuredPreference : "gemini";
-  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai,anthropic").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
+  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
   let order: AiProvider[];
   if (randomMode) {
     order = [...PROVIDERS];
