@@ -136,8 +136,8 @@ function Page() {
               {editingApps.map((item) => {
                 const Icon = item.icon;
                 const selected = app === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={\`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 \${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}\`}>
-                  <span className={\`grid h-8 w-8 place-items-center rounded-lg \${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}\`}><Icon className="h-4 w-4" /></span>
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setApp(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
                   <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
                 </button>;
               })}
@@ -149,8 +149,8 @@ function Page() {
               {publishingPlatforms.map((item) => {
                 const Icon = item.icon;
                 const selected = destination === item.value;
-                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setDestination(item.value)} className={\`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 \${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}\`}>
-                  <span className={\`grid h-8 w-8 place-items-center rounded-lg \${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}\`}><Icon className="h-4 w-4" /></span>
+                return <button key={item.value} type="button" aria-pressed={selected} onClick={() => setDestination(item.value)} className={`group flex min-h-[88px] min-w-0 flex-col items-start justify-between rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selected ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/30" : "border-border bg-background/70 hover:border-primary/50 hover:bg-secondary/70"}`}>
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${selected ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground group-hover:text-foreground"}`}><Icon className="h-4 w-4" /></span>
                   <span className="mt-2 min-w-0"><span className="block truncate text-xs font-semibold">{item.value}</span><span className="mt-0.5 block truncate text-[10px] text-muted-foreground">{item.detail}</span></span>
                 </button>;
               })}
