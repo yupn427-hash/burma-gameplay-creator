@@ -28,7 +28,7 @@ function Page() {
   const [plannerTime, setPlannerTime] = useState("19:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
-  const task = useTask(generateContentPackage);
+  const task = useTask(generateContentPackage, "task:content-package");
 
   useEffect(() => {
     const p = getCreatorPreferences();
@@ -148,13 +148,13 @@ function Page() {
             </select>
           </label>
           <div className="flex items-end">
-            <RunButton status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} />
+            <RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} />
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
       </section>
 
-      <Result status={task.status} error={task.error} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
+      <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">{en ? "Your Content Packages" : "ဖန်တီးထားသော Content Package များ"}</h2><p className="text-xs text-muted-foreground">{task.data?.length ?? 0} {en ? "packages generated" : "ခု ဖန်တီးပြီးပါပြီ"}</p></div>
           <div className="flex flex-wrap items-center gap-2">
