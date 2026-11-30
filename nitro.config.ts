@@ -15,6 +15,13 @@ export default defineConfig({
       ai: {
         binding: "AI",
       },
+      // Private object storage for verified hero, skill, and item artwork.
+      r2_buckets: [
+        {
+          binding: "HERO_IMAGE_STORAGE",
+          bucket_name: "burma-gameplay-creator-images",
+        },
+      ],
       previews: {},
       triggers: { crons: ["17 3 * * *"] },
     },
