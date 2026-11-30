@@ -77,18 +77,24 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
       [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
     }
   } else order = [preferred, ...fallbackOrder].filter((provider, index, all) => all.indexOf(provider) === index);
-  const candidates = order.flatMap((provider) => {
+  const candidates: AiProviderCandidate[] = [];
+  for (const provider of order) {
     if (provider === "gemini") {
       const keySlots: Array<"primary" | "backup"> = [];
       if (env.GEMINI_API_KEY?.trim()) keySlots.push("primary");
       if (env.GEMINI_API_KEY_BACKUP?.trim()) keySlots.push("backup");
-      return keySlots.flatMap((apiKeySlot) =>
-        providerModels(provider, kind, env).map((model) => ({ provider, model, apiKeySlot }))
-      );
+      for (const apiKeySlot of keySlots) {
+        for (const model of providerModels(provider, kind, env)) {
+          candidates.push({ provider, model, apiKeySlot });
+        }
+      }
+      continue;
     }
-    if (!providerKey(provider, env)?.trim()) return [];
-    return providerModels(provider, kind, env).map((model) => ({ provider, model }));
-  });
+    if (!providerKey(provider, env)?.trim()) continue;
+    for (const model of providerModels(provider, kind, env)) {
+      candidates.push({ provider, model });
+    }
+  }
   if (!candidates.length) return { kind, candidates: [{ provider: preferred, model: providerModels(preferred, kind, env)[0] || "unconfigured-model" }] };
   return { kind, candidates };
 }
