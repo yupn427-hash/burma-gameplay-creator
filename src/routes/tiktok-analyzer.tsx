@@ -45,6 +45,17 @@ function Page() {
   const saveAction = useCancelableAction(saveGeneratedResult);
   const adviceTask = useTask(growthAdvice, "task:tiktok-growth-advice");
   const planTask = useTask(generateGamingGrowthPlan, "task:tiktok-growth-plan");
+
+  useEffect(() => {
+    const syncLanguage = () => setLanguage(getCreatorPreferences().language);
+    syncLanguage();
+    window.addEventListener("bgc-language-change", syncLanguage);
+    window.addEventListener("bgc:preferences-updated", syncLanguage);
+    return () => {
+      window.removeEventListener("bgc-language-change", syncLanguage);
+      window.removeEventListener("bgc:preferences-updated", syncLanguage);
+    };
+  }, []);
     const videoMetric = (() => {
     const v = Number(views);
     const total = Number(likes || 0) + Number(comments || 0) + Number(shares || 0);
