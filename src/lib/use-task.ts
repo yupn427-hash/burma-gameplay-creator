@@ -1,24 +1,92 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 
 export type TaskStatus = "idle" | "loading" | "success" | "error";
 
-/** Tracks one async action's status. Swap the passed function for a real server call later. */
-export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>) {
+type PersistedTask<T> =
+  | { status: "pending"; args: unknown[] }
+  | { status: "success"; data: T };
+
+const readPersisted = <T,>(key: string): PersistedTask<T> | null => {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) as PersistedTask<T> : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Tracks async work, ignores late responses after cancellation, and can resume
+ * the last task after a same-tab refresh when a persistence key is provided.
+ * A resumed task is re-submitted; it is not the original server request.
+ */
+export function useTask<T, A extends unknown[]>(fn: (...args: A) => Promise<T>, persistKey?: string) {
   const [status, setStatus] = useState<TaskStatus>("idle");
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const restored = useRef(false);
+
   const run = useCallback(async (...args: A) => {
+    const id = ++requestId.current;
     setStatus("loading");
     setError(null);
+    if (persistKey) {
+      try {
+        window.sessionStorage.setItem(persistKey, JSON.stringify({ status: "pending", args }));
+      } catch { /* Storage may be unavailable or full. */ }
+    }
     try {
-      const r = await fn(...args);
-      setData(r);
+      const result = await fn(...args);
+      if (id !== requestId.current) return;
+      setData(result);
       setStatus("success");
+      if (persistKey) {
+        try {
+          window.sessionStorage.setItem(persistKey, JSON.stringify({ status: "success", data: result }));
+        } catch { /* The result remains available in the current page. */ }
+      }
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
       setStatus("error");
+      if (persistKey) {
+        try { window.sessionStorage.removeItem(persistKey); } catch { /* Ignore storage failures. */ }
+      }
     }
-  }, [fn]);
-  const reset = () => { setStatus("idle"); setData(null); setError(null); };
-  return { status, data, error, run, reset };
+  }, [fn, persistKey]);
+
+  const cancel = useCallback(() => {
+    requestId.current += 1;
+    setStatus("idle");
+    setError(null);
+    if (persistKey) {
+      try { window.sessionStorage.removeItem(persistKey); } catch { /* Ignore storage failures. */ }
+    }
+  }, [persistKey]);
+
+  const reset = useCallback(() => {
+    requestId.current += 1;
+    setStatus("idle");
+    setData(null);
+    setError(null);
+    if (persistKey) {
+      try { window.sessionStorage.removeItem(persistKey); } catch { /* Ignore storage failures. */ }
+    }
+  }, [persistKey]);
+
+  useEffect(() => {
+    if (!persistKey || restored.current) return;
+    restored.current = true;
+    const saved = readPersisted<T>(persistKey);
+    if (!saved) return;
+    if (saved.status === "success") {
+      setData(saved.data);
+      setStatus("success");
+    } else if (Array.isArray(saved.args)) {
+      void run(...saved.args as A);
+    }
+  }, [persistKey, run]);
+
+  return { status, data, error, run, reset, cancel };
 }
