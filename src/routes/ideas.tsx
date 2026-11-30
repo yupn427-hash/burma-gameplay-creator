@@ -188,7 +188,7 @@ function Page() {
                   <p><strong>{en ? "Editing:" : "တည်းဖြတ်ရန်:"}</strong> {item.editing}</p>
                 </div>
 
-                <details className="rounded-lg border border-border p-3" open>
+                <details className="rounded-lg border border-border p-3">
                   <summary className="cursor-pointer text-sm font-bold">{en ? "Complete script" : "ဗီဒီယို Script"}</summary>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{item.script}</p>
                   <button type="button" className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
@@ -203,8 +203,15 @@ function Page() {
                   <p className="text-sm"><strong>CTA:</strong> {item.cta}</p>
                 </div>
 
-                {(platform === "both" || platform === "tiktok") && item.tiktokVersion && <div className="rounded-lg border border-border p-3"><p className="mb-1 flex items-center gap-2 text-xs font-bold"><Video className="h-4 w-4" /> TikTok</p><p className="whitespace-pre-wrap text-sm leading-6">{item.tiktokVersion}</p></div>}
-                {(platform === "both" || platform === "facebook") && item.facebookVersion && <div className="rounded-lg border border-border p-3"><p className="mb-1 flex items-center gap-2 text-xs font-bold"><Facebook className="h-4 w-4" /> Facebook Reels</p><p className="whitespace-pre-wrap text-sm leading-6">{item.facebookVersion}</p></div>}
+                {((platform === "both" || platform === "tiktok") && item.tiktokVersion) || ((platform === "both" || platform === "facebook") && item.facebookVersion) ? (
+                  <details className="rounded-lg border border-border p-3">
+                    <summary className="cursor-pointer text-sm font-semibold">{en ? "Platform versions" : "Platform အလိုက် စာသားများ"}</summary>
+                    <div className="mt-3 space-y-3">
+                      {(platform === "both" || platform === "tiktok") && item.tiktokVersion && <div><p className="mb-1 flex items-center gap-2 text-xs font-bold"><Video className="h-4 w-4" /> TikTok</p><p className="whitespace-pre-wrap text-sm leading-6">{item.tiktokVersion}</p></div>}
+                      {(platform === "both" || platform === "facebook") && item.facebookVersion && <div><p className="mb-1 flex items-center gap-2 text-xs font-bold"><Facebook className="h-4 w-4" /> Facebook Reels</p><p className="whitespace-pre-wrap text-sm leading-6">{item.facebookVersion}</p></div>}
+                    </div>
+                  </details>
+                ) : null}
                 <p className="text-xs text-muted-foreground">{en ? "Accuracy check:" : "အချက်အလက် စစ်ဆေးရန်:"} {item.accuracyNote}</p>
 
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3">
