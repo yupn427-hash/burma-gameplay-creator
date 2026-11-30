@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { BookOpen, Lightbulb, Hash, Wand2, UserSearch, TrendingUp, CalendarDays, Bookmark, ShieldCheck } from "lucide-react";
 import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 
