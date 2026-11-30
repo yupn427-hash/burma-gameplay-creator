@@ -107,8 +107,8 @@ function Page() {
     finishTask(controller);
     setProfileBusy(false);
     if (controller.signal.aborted) return;
-    if (error) toast.error("Profile သိမ်း၍ မရပါ။ ပြန်ကြိုးစားပါ။");
-    else toast.success("Creator Profile သိမ်းပြီးပါပြီ");
+    if (error) toast.error(en ? "Could not save your profile. Please try again." : "Profile သိမ်း၍ မရပါ။ ပြန်ကြိုးစားပါ။");
+    else toast.success(en ? "Creator profile saved." : "Creator Profile သိမ်းပြီးပါပြီ");
   };
 
   const uploadVideo = async () => {
