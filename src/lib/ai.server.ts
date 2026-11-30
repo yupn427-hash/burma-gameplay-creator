@@ -5,6 +5,7 @@ import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
+import { loadAiLearningMemoryContext, storeAiLearningLessons } from "./ai-learning-memory";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -1230,6 +1231,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
       body: JSON.stringify({ task: input.task, rating: score, feedback: JSON.stringify(feedback) }),
     });
     if (!response.ok) throw new Error(`Peer review feedback insert failed: ${response.status}`);
+    await storeAiLearningLessons(env, input.task, review.promptSuggestions, score);
     console.info("AI peer review recorded", { task: input.task, producer: input.producer.provider, reviewer: reviewResponse.provider, score, passed: feedback.passed });
   } catch (error) {
     console.warn("AI peer review failed; original answer remains available", {
@@ -1348,6 +1350,8 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         : "Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
     }
     const enrichedPrompt = webSearch.prompt ? `${prompt}\n\n${webSearch.prompt}` : prompt;
+    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(), name);
+    const memoryEnrichedPrompt = learningMemory ? `${enrichedPrompt}\n\n${learningMemory}` : enrichedPrompt;
 
     const language = options?.language ?? "my";
     const hasWrongLanguageFormat = (value: unknown, field = ""): boolean => {
@@ -1379,7 +1383,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       return false;
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
-    let finalResponse = await request(enrichedPrompt);
+    let finalResponse = await request(memoryEnrichedPrompt);
     let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
@@ -1412,7 +1416,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         ? `Rewrite ALL explanatory prose in fluent, natural Burmese. This includes overview, role, difficulty, lore, every loreDetails field, skill type/effect/usage, combos, build, item reasons, counters, threats, strengths, weaknesses, and patchNote. Do not leave English sentences or English paragraphs in any explanatory field. Keep only proper nouns, game/hero/skill/item names, short standard gaming terms, and URLs in their original form. If a fact cannot be expressed confidently, say it is unconfirmed in Burmese. Return valid JSON only, preserving the exact schema and all keys. Do not shorten by deleting required information.`
         : `Rewrite ALL explanatory prose in fluent, natural English. Do not leave Burmese sentences or Burmese paragraphs in explanatory fields. Keep proper nouns, game/hero/skill/item names, and URLs unchanged. Return valid JSON only, preserving the exact schema and all keys.`;
       const repairResponse = await request(
-        `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${prompt}\nJSON to repair:\n${repairInput}`
+        `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${memoryEnrichedPrompt}\nJSON to repair:\n${repairInput}`
       );
       finalResponse = repairResponse;
       parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
