@@ -1096,7 +1096,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; cacheKey?: string; cacheTtlSeconds?: number; skipConsensusReview?: boolean }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
@@ -1161,7 +1161,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       }
       return false;
     };
-    let finalResponse = await requestWithConsensus(enrichedPrompt, name, schema, activePrompt?.instructions);
+    // Encyclopedia responses are large and can take ~20 seconds. Skip the extra reviewer round-trip\n    // for this task to avoid exceeding the browser/Worker request window. Other tasks retain consensus.\n    let finalResponse = options?.skipConsensusReview\n      ? await request(enrichedPrompt)\n      : await requestWithConsensus(enrichedPrompt, name, schema, activePrompt?.instructions);
     promptResponseReceived = true;
     let parsed = attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []);
     if (!hasWrongLanguageFormat(parsed)) {
