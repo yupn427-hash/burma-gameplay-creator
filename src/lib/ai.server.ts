@@ -684,76 +684,80 @@ async function recordPromptOutcome(task: string, active: ActivePrompt | undefine
     const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" };
     const activeUrl = new URL(`${base}/rest/v1/ai_prompt_active`);
     activeUrl.search = new URLSearchParams({ select: "version_id,previous_version_id,failure_count", task: `eq.${task}`, limit: "1" }).toString();
-    const response = await fetch(activeUrl, { headers });
-    if (!response.ok) return;
-    const rows = await response.json() as Array<{ version_id: string; previous_version_id: string | null; failure_count: number }>;
-    const row = rows[0];
-    if (!row || row.version_id !== active.versionId) return;
-    // Use compare-and-set filters so a delayed request cannot overwrite a
-    // newer prompt version activated by the scheduled optimizer.
-    const activeUpdateUrl = new URL(activeUrl);
-    activeUpdateUrl.searchParams.set("version_id", `eq.${row.version_id}`);
     const updateHeaders = { ...headers, Prefer: "return=representation" };
-    const patchActive = async (body: Record<string, unknown>) => {
+
+    // Retry a compare-and-set against BOTH the prompt version and the observed
+    // failure counter. Concurrent failures can no longer overwrite increments.
+    // A bounded retry also prevents an unusually busy task from delaying AI replies.
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const response = await fetch(activeUrl, { headers });
+      if (!response.ok) throw new Error(`Prompt active-state read failed: HTTP ${response.status}`);
+      const rows = await response.json() as Array<{ version_id: string; previous_version_id: string | null; failure_count: number | null }>;
+      const row = rows[0];
+      if (!row || row.version_id !== active.versionId) return;
+
+      const currentFailureCount = row.failure_count ?? 0;
+      const activeUpdateUrl = new URL(activeUrl);
+      activeUpdateUrl.searchParams.set("version_id", `eq.${row.version_id}`);
+      activeUpdateUrl.searchParams.set("failure_count", row.failure_count === null ? "is.null" : `eq.${row.failure_count}`);
+
+      let body: Record<string, unknown>;
+      let action: ReturnType<typeof resolvePromptFailureAction> | undefined;
+      if (success) {
+        body = { failure_count: 0 };
+      } else {
+        action = resolvePromptFailureAction(currentFailureCount, row.previous_version_id);
+        if (action.type === "increment") {
+          body = { failure_count: action.failureCount };
+        } else if (action.type === "rollback") {
+          body = {
+            version_id: action.previousVersionId,
+            previous_version_id: null,
+            failure_count: action.failureCount,
+            updated_at: new Date().toISOString(),
+          };
+        } else {
+          const disableResponse = await fetch(activeUpdateUrl, { method: "DELETE", headers: updateHeaders });
+          if (!disableResponse.ok) throw new Error(`Prompt overlay disable failed: HTTP ${disableResponse.status}`);
+          const disabledRows = await disableResponse.json() as Array<{ version_id: string }>;
+          if (!disabledRows.length) continue;
+          const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
+            method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
+          });
+          if (!rejectedResponse.ok) console.warn("Disabled prompt version status update failed", { task, status: rejectedResponse.status });
+          console.warn("AI prompt overlay disabled after repeated failures", { task });
+          return;
+        }
+      }
+
       const updateResponse = await fetch(activeUpdateUrl, {
         method: "PATCH", headers: updateHeaders, body: JSON.stringify(body),
       });
-      if (!updateResponse.ok) {
-        throw new Error(`Prompt active-state update failed: HTTP ${updateResponse.status}`);
-      }
+      if (!updateResponse.ok) throw new Error(`Prompt active-state update failed: HTTP ${updateResponse.status}`);
       const updated = await updateResponse.json() as Array<{ version_id: string }>;
-      return updated.length > 0;
-    };
-    if (success) {
-      await patchActive({ failure_count: 0 });
-      return;
-    }
-    const action = resolvePromptFailureAction(row.failure_count ?? 0, row.previous_version_id);
-    if (action.type === "increment") {
-      await patchActive({ failure_count: action.failureCount });
-      return;
-    }
-    if (action.type === "rollback") {
-      const rolledBack = await patchActive({
-        version_id: action.previousVersionId,
-        previous_version_id: null,
-        failure_count: action.failureCount,
-        updated_at: new Date().toISOString(),
-      });
-      if (!rolledBack) {
-        console.info("AI prompt rollback skipped because the active version changed concurrently", { task });
-        return;
+      // A stale success must not retry and clear a failure recorded meanwhile.
+      if (!updated.length) {
+        if (success) return;
+        continue;
       }
-      const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
-        method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
-      });
-      const restoredResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${action.previousVersionId}`, {
-        method: "PATCH", headers, body: JSON.stringify({ status: "active" }),
-      });
-      if (!rejectedResponse.ok || !restoredResponse.ok) {
-        console.warn("AI prompt rollback completed with version-status reconciliation pending", {
-          task, rejectedStatus: rejectedResponse.status, restoredStatus: restoredResponse.status,
+
+      if (action?.type === "rollback") {
+        const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
+          method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
         });
+        const restoredResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${action.previousVersionId}`, {
+          method: "PATCH", headers, body: JSON.stringify({ status: "active" }),
+        });
+        if (!rejectedResponse.ok || !restoredResponse.ok) {
+          console.warn("AI prompt rollback completed with version-status reconciliation pending", {
+            task, rejectedStatus: rejectedResponse.status, restoredStatus: restoredResponse.status,
+          });
+        }
+        console.warn("AI prompt automatically rolled back after repeated failures", { task });
       }
-      console.warn("AI prompt automatically rolled back after repeated failures", { task });
-    } else {
-      const disableResponse = await fetch(activeUpdateUrl, { method: "DELETE", headers: updateHeaders });
-      if (!disableResponse.ok) {
-        throw new Error(`Prompt overlay disable failed: HTTP ${disableResponse.status}`);
-      }
-      const disabledRows = await disableResponse.json() as Array<{ version_id: string }>;
-      if (!disabledRows.length) {
-        console.info("AI prompt disable skipped because the active version changed concurrently", { task });
-        return;
-      }
-      const rejectedResponse = await fetch(`${base}/rest/v1/ai_prompt_versions?id=eq.${active.versionId}`, {
-        method: "PATCH", headers, body: JSON.stringify({ status: "rejected" }),
-      });
-      if (!rejectedResponse.ok) {
-        console.warn("Disabled prompt version status update failed", { task, status: rejectedResponse.status });
-      }
-      console.warn("AI prompt overlay disabled after repeated failures", { task });
+      return;
     }
+    console.warn("AI prompt outcome update deferred after repeated concurrent changes", { task });
   } catch (error) {
     console.warn("AI prompt outcome tracking failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
   }
