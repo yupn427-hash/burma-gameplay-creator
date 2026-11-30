@@ -50,7 +50,7 @@ function Page() {
   };
 
   const packageText = (item: ContentPackageItem) => [
-    item.title, "", "HOOK", item.hook, "", "SCRIPT", item.script, "",
+    item.title, "", "TITLE OPTIONS", ...item.titleOptions, "", "THUMBNAIL TEXT", ...item.thumbnailTexts, "", "HOOK", item.hook, "", "SCRIPT", item.script, "",
     "CAPTION", item.caption, "", "HASHTAGS", item.hashtags.join(" "), "",
     "CTA", item.cta, "", "TIKTOK", item.tiktokVersion, "", "FACEBOOK REELS", item.facebookVersion,
   ].filter((line) => line !== undefined).join("\n");
@@ -177,7 +177,7 @@ function Page() {
                   <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{platform === "both" ? "TikTok + Reels" : platform === "tiktok" ? "TikTok" : "Facebook Reels"}</span>
                 </div>
 
-                <div className="rounded-lg border border-primary/20 bg-primary/[.06] p-3">
+                <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Title options" : "ခေါင်းစဉ် အကြံပြုချက် ၅ ခု"}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">{item.titleOptions.map((title, i) => <li key={i}>{title}</li>)}</ol></div><div className="rounded-lg border border-border p-3"><p className="text-[10px] font-bold text-primary">{en ? "Thumbnail text" : "Thumbnail စာသား ၃ ခု"}</p><ul className="mt-2 space-y-1 text-sm">{item.thumbnailTexts.map((text, i) => <li key={i}>“{text}”</li>)}</ul></div></div>\n                <div className="rounded-lg border border-primary/20 bg-primary/[.06] p-3">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-primary">{en ? "Opening hook" : "စိတ်ဝင်စားစေမည့် အဖွင့်"}</p>
                   <p className="mt-1 text-sm font-semibold leading-6">{item.hook}</p>
                 </div>

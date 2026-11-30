@@ -5,6 +5,23 @@ import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } f
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
+/** Expand sparse creator inputs into a bounded production brief without an extra model call. */
+function enhanceGamingBrief(input: { game: string; topic: string; audience: string; duration: string; tone: string; platform: string; language: "my" | "en" }) {
+  const language = input.language === "my" ? "natural Burmese" : "natural English";
+  const audience = input.audience.trim() || "general gaming viewers, including casual and beginner players";
+  const topic = input.topic.trim();
+  return [
+    "CREATOR BRIEF ENHANCEMENT (derived only from supplied input; not new factual evidence):",
+    `Game / ruleset: ${input.game.trim()} (do not assume a specific hero, map, patch, match result, or mechanic unless supplied).`,
+    `Creator direction: ${topic || "Create a broadly useful gaming short-form concept for this game."}`,
+    `Audience: ${audience}.`,
+    `Platform: ${input.platform}; target duration: ${input.duration} seconds; tone: ${input.tone}.`,
+    `Output language: ${language}; use a lively, conversational gaming-creator voice with natural phrasing, energetic pacing, and clear explanations.`,
+    "Infer only creative framing (format, pacing, story arc, and audience angle). Do not infer or fabricate gameplay events or game-specific facts. If details are missing, use an adaptable concept and state what footage the creator should capture.",
+    "Optimize for a strong opening, clear payoff, rewatch-friendly structure, and authentic audience conversation. These are creative goals, not guarantees of virality or reach.",
+  ].join("\n");
+}
+
 
 
 export const aiHomeGameSpotlight = createServerFn({ method: "POST" })
@@ -125,6 +142,8 @@ export const aiContentPackage = createServerFn({ method: "POST" })
   .handler(async ({ data }) => askJson<{
     items: {
       title: string;
+      titleOptions: string[];
+      thumbnailTexts: string[];
       concept: string;
       hook: string;
       audienceFit: string;
@@ -141,7 +160,9 @@ export const aiContentPackage = createServerFn({ method: "POST" })
       accuracyNote: string;
     }[];
   }>(
-    `Create exactly 5 complete, ready-to-record gaming short-video content packages.
+    `${enhanceGamingBrief({ ...data, platform: data.platform === "both" ? "TikTok and Facebook Reels" : data.platform === "tiktok" ? "TikTok" : "Facebook Reels" })}
+
+Create exactly 5 complete, ready-to-record gaming short-video content packages.
 Game: ${data.game}
 Topic / creator direction: ${data.topic}
 Target audience: ${data.audience}
@@ -159,7 +180,7 @@ For each package, fill every schema field concisely:
 - sequence: exactly 3 short recording steps in order.
 - payoff: one sentence; never promise a win, kill, or viral result.
 - editing: one practical sentence. Preserve the source aspect ratio; do not crop 16:9 footage automatically.
-- script: natural spoken lines sized for the requested duration; avoid repeating the concept or hook verbatim.
+- script: write a complete ready-to-record script with three clearly labeled parts: HOOK (first 0-5 seconds; immediate curiosity and context), MAIN CONTENT (ordered spoken lines matching the sequence and duration), and CTA (one natural closing invitation). Use natural spoken language and avoid repeating the concept or hook verbatim.
 - caption: 1-2 short sentences.
 - hashtags: exactly 8 relevant, non-duplicate hashtags.
 - cta: one short question or action.
@@ -189,6 +210,8 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
             type: "object",
             properties: {
               title: { type: "string" },
+              titleOptions: { type: "array", minItems: 5, maxItems: 5, items: { type: "string" } },
+              thumbnailTexts: { type: "array", minItems: 3, maxItems: 3, items: { type: "string" } },
               concept: { type: "string" },
               hook: { type: "string" },
               audienceFit: { type: "string" },
@@ -204,7 +227,7 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
               facebookVersion: { type: "string" },
               accuracyNote: { type: "string" },
             },
-            required: ["title", "concept", "hook", "audienceFit", "format", "sequence", "payoff", "editing", "script", "caption", "hashtags", "cta", "tiktokVersion", "facebookVersion", "accuracyNote"],
+            required: ["title", "titleOptions", "thumbnailTexts", "concept", "hook", "audienceFit", "format", "sequence", "payoff", "editing", "script", "caption", "hashtags", "cta", "tiktokVersion", "facebookVersion", "accuracyNote"],
             additionalProperties: false,
           },
         },
