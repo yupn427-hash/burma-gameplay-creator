@@ -187,8 +187,10 @@ function Page() {
         setError(e instanceof Error ? e.message : "အမှားတစ်ခု ဖြစ်ပွားခဲ့သည်");
         setStatus("error");
       }).finally(() => {
-        if (requestController.current === controller) requestController.current = null;
-        try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
+        if (requestController.current === controller) {
+          requestController.current = null;
+          try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
+        }
       });
     } catch {
       try { window.sessionStorage.removeItem(PENDING_KEY); } catch { /* ignore storage errors */ }
