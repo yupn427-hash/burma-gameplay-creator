@@ -1,6 +1,6 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { resolveAiModelRoute } from "./ai-router";
-import { validateJsonSchema } from "./ai-evaluation";
+import { selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
@@ -440,21 +440,12 @@ function restoreHeroImageSnapshot<T>(value: T, snapshot: unknown): T {
 }
 
 function attachWebSearchSources<T>(value: T, sources: WebSearchSource[]): T {
-  if (!sources.length || !value || typeof value !== "object" || Array.isArray(value)) return value;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = value as Record<string, unknown>;
   if (!Array.isArray(record.sources)) return value;
-  const combined = [...record.sources, ...sources].filter((item): item is WebSearchSource =>
-    !!item && typeof item === "object"
-    && typeof (item as WebSearchSource).title === "string"
-    && typeof (item as WebSearchSource).url === "string"
-    && /^https:\/\//i.test((item as WebSearchSource).url)
-  );
-  const seen = new Set<string>();
-  record.sources = combined.filter((item) => {
-    if (seen.has(item.url)) return false;
-    seen.add(item.url);
-    return true;
-  }).slice(0, 8);
+  // Never trust model-authored citations: publish only exact URLs supplied by retrieval.
+  // An empty retrieval result intentionally clears any citations invented by the model.
+  record.sources = selectTrustedWebSources(sources);
   return value;
 }
 async function withAiTimeout<T>(operation: Promise<T>, timeoutMs = AI_REQUEST_TIMEOUT_MS): Promise<T> {
@@ -1364,7 +1355,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v9:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v10:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
     if (cache && cacheKey) {
       try {
