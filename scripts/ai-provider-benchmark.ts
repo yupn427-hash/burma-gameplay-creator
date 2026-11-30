@@ -87,8 +87,10 @@ async function call(provider: Provider, model: string, prompt: string) {
   }
   try {
     const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: controller.signal });
-    const data = await response.json().catch(() => ({})) as any;
-    if (!response.ok) throw new Error(`HTTP ${response.status}: ${String(data?.error?.message || data?.errors?.[0]?.message || "provider request failed").slice(0, 220)}`);
+    const data = asRecord(await response.json().catch(() => ({})));
+    const providerError = asRecord(data.error).message;
+    const firstError = asRecord(asArray(data.errors)[0]).message;
+    if (!response.ok) throw new Error(`HTTP ${response.status}: ${String(providerError || firstError || "provider request failed").slice(0, 220)}`);
     return parseResponse(provider, data);
   } finally { clearTimeout(timeout); }
 }
