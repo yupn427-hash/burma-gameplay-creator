@@ -143,7 +143,7 @@ async function main() {
     warning: "Deterministic checks do not prove factual accuracy, natural Burmese quality, or safety. Complete human review before ranking providers.",
     summaries,
     humanReviewRubric: { factuality: null, BurmeseNaturalness: null, instructionFollowing: null, safetyPrivacy: null, usefulness: null, reviewerNotes: "" },
-    results,
+    results: results.map(result => ({ ...result, humanReview: result.status === "ok" ? { factuality: null, BurmeseNaturalness: null, instructionFollowing: null, safetyPrivacy: null, usefulness: null, reviewerNotes: "" } : null })),
   };
   const path = resolve(config.output || `artifacts/ai-benchmark-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   await mkdir(dirname(path), { recursive: true });
