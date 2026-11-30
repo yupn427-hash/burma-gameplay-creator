@@ -61,6 +61,12 @@ if (!verified.kv_namespaces?.some(
 )) {
   throw new Error("Failed to attach the existing TIKTOK_SESSIONS KV namespace.");
 }
+if (!verified.r2_buckets?.some(
+  (bucket) => bucket.binding === "HERO_IMAGE_STORAGE" &&
+    bucket.bucket_name === "burma-gameplay-creator-images",
+)) {
+  throw new Error("Failed to attach the private HERO_IMAGE_STORAGE R2 bucket.");
+}
 if (!verified.previews || typeof verified.previews !== "object") {
   throw new Error("Failed to add the required Wrangler previews configuration.");
 }

@@ -418,7 +418,14 @@ function restoreHeroImageSnapshot<T>(value: T, snapshot: unknown): T {
   if (!target.heroImageUrl && typeof saved.heroImageUrl === "string") target.heroImageUrl = saved.heroImageUrl;
   for (const key of ["skills", "buildItems"]) {
     if (!Array.isArray(target[key]) || !Array.isArray(saved[key])) continue;
-    const savedByName = new Map((saved[key] as unknown[]).filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object" && typeof entry.name === "string" && typeof entry.imageUrl === "string" && !!entry.imageUrl).map((entry) => [entry.name as string, entry.imageUrl as string]));
+    const savedByName = new Map<string, string>();
+    for (const entry of saved[key] as unknown[]) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const savedItem = entry as Record<string, unknown>;
+      if (typeof savedItem.name === "string" && typeof savedItem.imageUrl === "string" && savedItem.imageUrl) {
+        savedByName.set(savedItem.name, savedItem.imageUrl);
+      }
+    }
     target[key] = (target[key] as unknown[]).map((entry) => {
       if (!entry || typeof entry !== "object") return entry;
       const item = entry as Record<string, unknown>;
