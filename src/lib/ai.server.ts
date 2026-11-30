@@ -200,14 +200,9 @@ type WebSearchSource = { title: string; url: string };
 type WebSearchImage = { url: string; description: string; sourceTitle?: string };
 type WebSearchContext = { prompt: string; sources: WebSearchSource[]; images: WebSearchImage[] };
 
-function isHttpsImageUrl(value: string): boolean {
-  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
-  catch { return false; }
-}
-
-async function getWebSearchContext(query: string, includeImages = false): Promise<WebSearchContext> {
+async function getWebSearchContext(query: string, includeImages = false, signal?: AbortSignal): Promise<WebSearchContext> {
   const env = getAiRuntimeEnv();
-  const result = await searchTavily(env, query, { includeImages, maxResults: 5 });
+  const result = await searchTavily(env, query, { includeImages, maxResults: 5, signal });
   if (result.status === "not_configured") {
     return { prompt: "WEB SEARCH STATUS: Not configured. No external sources were searched. Do not claim that facts were verified online; state uncertainty where current or game-specific facts cannot be confirmed.", sources: [], images: [] };
   }
@@ -1329,7 +1324,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // This keeps Tavily from consuming credits on the Free-plan default.
     const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
     const webSearch = webSearchEnabled && options?.webSearchQuery
-      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true)
+      ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
     if (options?.forceWebSearch && !webSearch.prompt.includes("WEB SEARCH RESULTS")) {
       throw new Error("Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily API key နှင့် Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
