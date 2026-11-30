@@ -59,10 +59,10 @@ GAME-SPECIALIST EVIDENCE RULES:
 - Clearly distinguish verified evidence, general game knowledge, practical recommendations and patch-dependent uncertainty.
 
 IMAGE DATA RULES:
-- heroImageUrl must be a direct HTTPS image URL only if you are genuinely certain it is an authentic image for this exact hero and game; otherwise return an empty string.
-- For every skill imageUrl and buildItems imageUrl, use a direct HTTPS image URL only when genuinely certain it is the exact in-game icon; otherwise return an empty string.
-- Never invent URLs, use search-result pages as image URLs, or substitute unrelated artwork.
-- buildItems should contain ordered, concise equipment recommendations with a reason for each; if the game has no item build, return an empty array.
+- heroImageUrl must be selected only from the supplied WEB IMAGE CANDIDATES, and only when its description clearly identifies this exact hero in this exact game. Otherwise return an empty string.
+- For every skill imageUrl and buildItems imageUrl, use only a supplied candidate that clearly matches that exact in-game skill/item icon for this game. Otherwise return an empty string.
+- Never copy a normal webpage URL into an image field, invent or alter image URLs, or substitute unrelated artwork. Image URLs not present in the supplied candidates will be discarded.
+- For games with a shop-based item system, buildItems should contain 4-6 core items in suggested purchase order, with one short reason each. Explain situational alternatives in the reason. If the game has no item build, return an empty array and explain the equivalent loadout in build.
 LORE DEPTH REQUIREMENTS (HIGH PRIORITY):
 - The lore section is a major part of this encyclopedia. Do not answer with only a short generic paragraph.
 - Keep lore as a concise overview, then complete every field in loreDetails with substantial, specific information when it is established in official game story.
@@ -86,9 +86,10 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     schemas.heroEncyclopedia,
     {
       language: data.language,
-      cacheKey: `v4:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v5:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
-      webSearchQuery: `${data.game} ${data.hero} official character abilities skills lore latest patch guide`,
+      webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
+      includeImages: true,
     }
   ));
 

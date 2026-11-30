@@ -129,7 +129,14 @@ function Page() {
           <div className="panel space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
-              {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full max-w-[220px] rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+              <div className="relative aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-muted-foreground">
+                  <BookOpen className="h-9 w-9 text-primary" />
+                  <span className="text-xs font-semibold">{entry.hero}</span>
+                  <span className="text-[10px]">{language === "en" ? "Image not available" : "Hero ပုံ မရရှိသေးပါ"}</span>
+                </div>
+                {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
+              </div>
               <div><h2 className="font-display text-2xl font-bold">{entry.hero}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{entry.overview}</p></div>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -196,7 +203,24 @@ function Page() {
 
           <div className="grid gap-3 md:grid-cols-2">
             {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos)}
-            {entry.buildItems?.length ? <section className="panel"><h3 className="mb-3 font-display text-base font-bold">{language === "en" ? "Build / Equipment" : "Build / ပစ္စည်းများ"}</h3><div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{entry.buildItems.map((item)=><div key={item.name} className="rounded-lg border border-border p-3">{item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" className="mx-auto mb-2 h-16 w-16 rounded-lg object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}<p className="text-sm font-semibold">{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p></div>)}</div></section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
+            {entry.buildItems?.length ? <section className="panel">
+              <div className="mb-3">
+                <h3 className="font-display text-base font-bold">{language === "en" ? "Item Build / Equipment" : "Item Build / ပစ္စည်းတည်ဆောက်ပုံ"}</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Suggested purchase order. Adjust for the current patch and match situation." : "အကြံပြု ဝယ်ယူသင့်သည့် အစီအစဉ်ဖြစ်ပြီး Patch နဲ့ ပွဲအခြေအနေအလိုက် ပြောင်းလဲနိုင်ပါတယ်။"}</p>
+              </div>
+              <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {entry.buildItems.map((item, i)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/50">
+                    <div className="absolute inset-0 grid place-items-center text-xs font-bold text-primary">{i + 1}</div>
+                    {item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{i + 1}</span><p className="text-sm font-semibold">{item.name}</p></div>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p>
+                  </div>
+                </li>)}
+              </ol>
+            </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
             {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters)}
             {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats)}
             {section("အားသာချက်များ", "Strengths", entry.strengths)}
