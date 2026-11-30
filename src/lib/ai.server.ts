@@ -313,27 +313,6 @@ function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
   }
   return value;
 }
-async function attachTargetedItemImages<T>(value: T, game: string, hero: string): Promise<T> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const record = value as Record<string, unknown>;
-  if (!Array.isArray(record.buildItems)) return value;
-  const items = (record.buildItems as unknown[]).filter((entry): entry is Record<string, unknown> =>
-    !!entry && typeof entry === "object" && !Array.isArray(entry)
-    && typeof (entry as Record<string, unknown>).name === "string"
-    && !(entry as Record<string, unknown>).imageUrl
-  ).slice(0, 6);
-  await Promise.all(items.map(async (item) => {
-    const itemName = String(item.name).trim();
-    if (!itemName) return;
-    const search = await getWebSearchContext(game + " " + hero + " " + itemName + " official in-game item icon artwork", true);
-    const normalize = (text: string) => text.toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
-    const exactName = normalize(itemName);
-    if (!exactName) return;
-    const match = search.images.find((candidate) => normalize(candidate.description + " " + (candidate.sourceTitle ?? "")).includes(exactName));
-    if (match) item.imageUrl = match.url;
-  }));
-  return value;
-}
 function isStoredHeroImageUrl(value: unknown): value is string {
   return typeof value === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(value);
 }
@@ -443,7 +422,7 @@ function hasHeroImageUrls(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const record = value as Record<string, unknown>;
   if (isStoredHeroImageUrl(record.heroImageUrl)) return true;
-  return ["skills", "buildItems"].some((key) => Array.isArray(record[key]) && (record[key] as unknown[]).some((entry) => !!entry && typeof entry === "object" && isStoredHeroImageUrl((entry as Record<string, unknown>).imageUrl)));
+  return false;
 }
 
 function getHeroImageSnapshot(value: unknown): Record<string, unknown> | null {
@@ -451,14 +430,6 @@ function getHeroImageSnapshot(value: unknown): Record<string, unknown> | null {
   const record = value as Record<string, unknown>;
   const snapshot: Record<string, unknown> = {};
   if (isStoredHeroImageUrl(record.heroImageUrl)) snapshot.heroImageUrl = record.heroImageUrl;
-  for (const key of ["skills", "buildItems"]) {
-    if (!Array.isArray(record[key])) continue;
-    snapshot[key] = (record[key] as unknown[]).map((entry) => {
-      if (!entry || typeof entry !== "object") return null;
-      const item = entry as Record<string, unknown>;
-      return { name: typeof item.name === "string" ? item.name : "", imageUrl: isStoredHeroImageUrl(item.imageUrl) ? item.imageUrl : "" };
-    });
-  }
   return hasHeroImageUrls(snapshot) ? snapshot : null;
 }
 
@@ -467,26 +438,6 @@ function restoreHeroImageSnapshot<T>(value: T, snapshot: unknown): T {
   const target = value as Record<string, unknown>;
   const saved = snapshot as Record<string, unknown>;
   if (!isStoredHeroImageUrl(target.heroImageUrl) && isStoredHeroImageUrl(saved.heroImageUrl)) target.heroImageUrl = saved.heroImageUrl;
-  for (const key of ["skills", "buildItems"]) {
-    if (!Array.isArray(target[key]) || !Array.isArray(saved[key])) continue;
-    const savedByName = new Map<string, string>();
-    for (const entry of saved[key] as unknown[]) {
-      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-      const savedItem = entry as Record<string, unknown>;
-      if (typeof savedItem.name === "string" && isStoredHeroImageUrl(savedItem.imageUrl)) {
-        savedByName.set(savedItem.name, savedItem.imageUrl);
-      }
-    }
-    target[key] = (target[key] as unknown[]).map((entry) => {
-      if (!entry || typeof entry !== "object") return entry;
-      const item = entry as Record<string, unknown>;
-      if (!isStoredHeroImageUrl(item.imageUrl) && typeof item.name === "string") {
-        const savedUrl = savedByName.get(item.name);
-        if (savedUrl) return { ...item, imageUrl: savedUrl };
-      }
-      return item;
-    });
-  }
   return value;
 }
 
@@ -1351,7 +1302,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; itemImageSearch?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptResponseReceived = false;
   try {
@@ -1366,7 +1317,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v7:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v9:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
     if (cache && cacheKey) {
       try {
@@ -1436,7 +1387,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(enrichedPrompt);
     promptResponseReceived = true;
-    let parsed = await persistVerifiedHeroImages(await attachTargetedItemImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.itemImageSearch?.game ?? "", options?.itemImageSearch?.hero ?? ""));
+    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1472,7 +1423,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       );
       finalResponse = repairResponse;
       promptResponseReceived = true;
-      parsed = await persistVerifiedHeroImages(await attachTargetedItemImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.itemImageSearch?.game ?? "", options?.itemImageSearch?.hero ?? ""));
+      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []));
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
