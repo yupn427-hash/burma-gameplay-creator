@@ -18,7 +18,6 @@ type AiRuntimeEnv = {
   GEMINI_API_KEY?: string;
   GEMINI_API_KEY_BACKUP?: string;
   OPENAI_API_KEY?: string;
-  ANTHROPIC_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   GEMINI_MODEL?: string;
@@ -29,10 +28,6 @@ type AiRuntimeEnv = {
   OPENAI_MODEL_FAST?: string;
   OPENAI_MODEL_REASONING?: string;
   OPENAI_MODEL_CREATIVE?: string;
-  ANTHROPIC_MODEL?: string;
-  ANTHROPIC_MODEL_FAST?: string;
-  ANTHROPIC_MODEL_REASONING?: string;
-  ANTHROPIC_MODEL_CREATIVE?: string;
   OPENROUTER_MODEL?: string;
   OPENROUTER_MODEL_FAST?: string;
   OPENROUTER_MODEL_REASONING?: string;
@@ -86,7 +81,6 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     GEMINI_API_KEY_BACKUP: runtimeEnv?.GEMINI_API_KEY_BACKUP ?? localEnv.GEMINI_API_KEY_BACKUP,
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
-    ANTHROPIC_API_KEY: runtimeEnv?.ANTHROPIC_API_KEY ?? localEnv.ANTHROPIC_API_KEY,
     OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
     GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
     GEMINI_MODEL_FAST: runtimeEnv?.GEMINI_MODEL_FAST ?? localEnv.GEMINI_MODEL_FAST,
@@ -96,10 +90,6 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     OPENAI_MODEL_FAST: runtimeEnv?.OPENAI_MODEL_FAST ?? localEnv.OPENAI_MODEL_FAST,
     OPENAI_MODEL_REASONING: runtimeEnv?.OPENAI_MODEL_REASONING ?? localEnv.OPENAI_MODEL_REASONING,
     OPENAI_MODEL_CREATIVE: runtimeEnv?.OPENAI_MODEL_CREATIVE ?? localEnv.OPENAI_MODEL_CREATIVE,
-    ANTHROPIC_MODEL: runtimeEnv?.ANTHROPIC_MODEL ?? localEnv.ANTHROPIC_MODEL,
-    ANTHROPIC_MODEL_FAST: runtimeEnv?.ANTHROPIC_MODEL_FAST ?? localEnv.ANTHROPIC_MODEL_FAST,
-    ANTHROPIC_MODEL_REASONING: runtimeEnv?.ANTHROPIC_MODEL_REASONING ?? localEnv.ANTHROPIC_MODEL_REASONING,
-    ANTHROPIC_MODEL_CREATIVE: runtimeEnv?.ANTHROPIC_MODEL_CREATIVE ?? localEnv.ANTHROPIC_MODEL_CREATIVE,
     OPENROUTER_MODEL: runtimeEnv?.OPENROUTER_MODEL ?? localEnv.OPENROUTER_MODEL,
     OPENROUTER_MODEL_FAST: runtimeEnv?.OPENROUTER_MODEL_FAST ?? localEnv.OPENROUTER_MODEL_FAST,
     OPENROUTER_MODEL_REASONING: runtimeEnv?.OPENROUTER_MODEL_REASONING ?? localEnv.OPENROUTER_MODEL_REASONING,
@@ -477,7 +467,7 @@ function getProviderConfig() {
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_API_KEY_BACKUP: env.GEMINI_API_KEY_BACKUP,
-    OPENAI_API_KEY: env.OPENAI_API_KEY, ANTHROPIC_API_KEY: env.ANTHROPIC_API_KEY,
+    OPENAI_API_KEY: env.OPENAI_API_KEY,
     OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
     AI: env.AI,
     GEMINI_MODEL: env.GEMINI_MODEL, GEMINI_MODEL_FAST: env.GEMINI_MODEL_FAST,
@@ -486,13 +476,11 @@ function getProviderConfig() {
     OPENAI_MODEL_REASONING: env.OPENAI_MODEL_REASONING, OPENAI_MODEL_CREATIVE: env.OPENAI_MODEL_CREATIVE,
     OPENROUTER_MODEL: env.OPENROUTER_MODEL, OPENROUTER_MODEL_FAST: env.OPENROUTER_MODEL_FAST,
     OPENROUTER_MODEL_REASONING: env.OPENROUTER_MODEL_REASONING, OPENROUTER_MODEL_CREATIVE: env.OPENROUTER_MODEL_CREATIVE,
-    ANTHROPIC_MODEL: env.ANTHROPIC_MODEL, ANTHROPIC_MODEL_FAST: env.ANTHROPIC_MODEL_FAST,
-    ANTHROPIC_MODEL_REASONING: env.ANTHROPIC_MODEL_REASONING, ANTHROPIC_MODEL_CREATIVE: env.ANTHROPIC_MODEL_CREATIVE,
     AI_PEER_REVIEW_ENABLED: env.AI_PEER_REVIEW_ENABLED,
   };
 }
 async function recordAiUsage(input: {
-  provider: "gemini" | "openai" | "anthropic" | "cloudflare" | "openrouter";
+  provider: "gemini" | "openai" | "cloudflare" | "openrouter";
   model: string; task: string; promptTokens: number; outputTokens: number;
   totalTokens: number; thinkingTokens?: number; durationMs: number;
 }) {
@@ -778,23 +766,10 @@ function providerApiKey(
 ) {
   if (provider === "gemini") return apiKeySlot === "backup" ? config.GEMINI_API_KEY_BACKUP : config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
-  if (provider === "anthropic") return config.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return config.OPENROUTER_API_KEY;
   return config.AI ? "cloudflare-workers-ai-binding" : undefined;
 }
 
-function anthropicCompatibleSchema(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(anthropicCompatibleSchema);
-  if (!value || typeof value !== "object") return value;
-  const source = value as Record<string, unknown>;
-  const result: Record<string, unknown> = {};
-  for (const [key, child] of Object.entries(source)) {
-    if (["minItems", "maxItems", "minimum", "maximum", "multipleOf", "minLength", "maxLength", "pattern"].includes(key)) continue;
-    result[key] = anthropicCompatibleSchema(child);
-  }
-  if (result.type === "object") result.additionalProperties = false;
-  return result;
-}
 
 async function readProviderError(response: Response, provider: string): Promise<ProviderError> {
   const error = new Error(`${provider} API request failed (HTTP ${response.status}).`) as ProviderError;
@@ -949,40 +924,6 @@ async function requestJson(
           promptTokens: payload.usage?.prompt_tokens ?? 0,
           outputTokens: payload.usage?.completion_tokens ?? 0,
           totalTokens: payload.usage?.total_tokens ?? ((payload.usage?.prompt_tokens ?? 0) + (payload.usage?.completion_tokens ?? 0)),
-        };
-      } else {
-        response = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          signal: providerSignal,
-          headers: {
-            "Content-Type": "application/json",
-            "x-api-key": apiKey,
-            "anthropic-version": "2023-06-01",
-          },
-          body: JSON.stringify({
-            model: candidate.model,
-            max_tokens: 8192,
-            system: systemPrompt,
-            messages: [{ role: "user", content: input }],
-            output_config: {
-              format: { type: "json_schema", schema: anthropicCompatibleSchema(schema) },
-              effort: route.kind === "reasoning" ? "high" : route.kind === "creative" ? "medium" : "low",
-            },
-          }),
-        });
-        if (!response.ok) throw await readProviderError(response, "Anthropic");
-        const payload = await response.json() as {
-          stop_reason?: string;
-          content?: Array<{ type?: string; text?: string }>;
-          usage?: { input_tokens?: number; output_tokens?: number };
-        };
-        if (payload.stop_reason === "max_tokens") throw new Error("Anthropic response reached the output token limit.");
-        output = payload.content?.filter((block) => block.type === "text").map((block) => block.text || "").join("") || "";
-        usage = {
-          output,
-          promptTokens: payload.usage?.input_tokens ?? 0,
-          outputTokens: payload.usage?.output_tokens ?? 0,
-          totalTokens: (payload.usage?.input_tokens ?? 0) + (payload.usage?.output_tokens ?? 0),
         };
       }
 
