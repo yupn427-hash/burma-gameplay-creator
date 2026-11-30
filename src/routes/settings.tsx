@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, Database, ShieldCheck, Download, LogOut, Save, RotateCcw } from "lucide-react";
+import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, ShieldCheck, LogOut, Save, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo } from "@/components/app/ui";
 import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
@@ -30,20 +30,18 @@ export const Route = createFileRoute("/settings")({
 
 function Page() {
   const [prefs, setPrefs] = useState<Preferences>(defaults);
-  const [profile, setProfile] = useState({ displayName: "", channelName: "", avatarUrl: "", email: "" });
+  const [profile, setProfile] = useState({ displayName: "", email: "" });
   const [profileBusy, setProfileBusy] = useState(false);
   const [tiktokStatus, setTiktokStatus] = useState<{ productionConfigured: boolean; sandboxConfigured: boolean } | null>(null);
   const [account, setAccount] = useState<TikTokStatus | null>(null);
   const [video, setVideo] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [counts, setCounts] = useState<{ ideas: number | null; plans: number | null; highlights: number | null }>({ ideas: null, plans: null, highlights: null });
-  const [dataBusy, setDataBusy] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const activeController = useRef<AbortController | null>(null);
   const [activeTask, setActiveTask] = useState<string | null>(null);
   const beginTask = (name: string) => { activeController.current?.abort(); const controller = new AbortController(); activeController.current = controller; setActiveTask(name); return controller; };
   const finishTask = (controller: AbortController) => { if (activeController.current === controller) { activeController.current = null; setActiveTask(null); } };
-  const cancelTask = () => { activeController.current?.abort(); activeController.current = null; setActiveTask(null); setProfileBusy(false); setDataBusy(false); setUploading(false); };
+  const cancelTask = () => { activeController.current?.abort(); activeController.current = null; setActiveTask(null); setProfileBusy(false); setUploading(false); };
 
   const refreshTikTok = async () => {
     try {
@@ -66,15 +64,9 @@ function Page() {
       const user = data.user;
       if (user) {
         setSignedIn(true);
-        setProfile({ displayName: "", channelName: "", avatarUrl: "", email: user.email ?? "" });
-        const { data: row } = await supabase.from("profiles").select("display_name, channel_name, avatar_url").eq("id", user.id).maybeSingle();
-        setProfile({ displayName: row?.display_name ?? String(user.user_metadata?.display_name ?? ""), channelName: row?.channel_name ?? "", avatarUrl: row?.avatar_url ?? "", email: user.email ?? "" });
-        const [ideas, plans, highlights] = await Promise.all([
-          supabase.from("content_ideas").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-          supabase.from("posting_plans").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-          supabase.from("saved_highlights").select("id", { count: "exact", head: true }).eq("user_id", user.id),
-        ]);
-        setCounts({ ideas: ideas.error ? null : ideas.count ?? 0, plans: plans.error ? null : plans.count ?? 0, highlights: highlights.error ? null : highlights.count ?? 0 });
+        setProfile({ displayName: "", email: user.email ?? "" });
+        const { data: row } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+        setProfile({ displayName: row?.display_name ?? String(user.user_metadata?.display_name ?? ""), email: user.email ?? "" });
       }
     };
     void load();
@@ -107,8 +99,6 @@ function Page() {
     const { error } = await supabase.from("profiles").upsert({
       id: data.user.id,
       display_name: profile.displayName.trim() || null,
-      channel_name: profile.channelName.trim() || null,
-      avatar_url: profile.avatarUrl.trim() || null,
     }).abortSignal(controller.signal);
     finishTask(controller);
     setProfileBusy(false);
@@ -143,45 +133,6 @@ function Page() {
     } finally { finishTask(controller); }
   };
 
-  const exportData = async () => {
-    const controller = beginTask("export");
-    setDataBusy(true);
-    try {
-      const { data } = await supabase.auth.getUser();
-      if (!data.user) throw new Error("ဒေတာ Export လုပ်ရန် အကောင့်ဝင်ပါ");
-          const uid = data.user.id;
-      const [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", uid).abortSignal(controller.signal),
-        supabase.from("content_ideas").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("posting_plans").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("saved_highlights").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("gameplay_analyses").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("video_reviews").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("tiktok_accounts").select("*").eq("user_id", uid).abortSignal(controller.signal),
-        supabase.from("tiktok_video_stats").select("*").eq("user_id", uid).abortSignal(controller.signal),
-      ]);
-      const results = [profileRows, ideaRows, planRows, highlightRows, analysisRows, reviewRows, tiktokRows, statsRows];
-      if (results.some((result) => result.error)) throw new Error("ဒေတာအချို့ကို Export မလုပ်နိုင်ပါ");
-      const output: Record<string, unknown> = {
-        exportedAt: new Date().toISOString(),
-        account: { id: uid, email: data.user.email },
-        preferences: prefs,
-        profiles: profileRows.data ?? [],
-        content_ideas: ideaRows.data ?? [],
-        posting_plans: planRows.data ?? [],
-        saved_highlights: highlightRows.data ?? [],
-        gameplay_analyses: analysisRows.data ?? [],
-        video_reviews: reviewRows.data ?? [],
-        tiktok_accounts: tiktokRows.data ?? [],
-        tiktok_video_stats: statsRows.data ?? [],
-      };
-      const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = "burma-gameplay-creator-data.json"; a.click(); URL.revokeObjectURL(url);
-      toast.success("သင့်ဒေတာ Export လုပ်ပြီးပါပြီ");
-    } catch (error) { if (!(error instanceof Error && error.name === "AbortError")) toast.error(error instanceof Error ? error.message : "Export မအောင်မြင်ပါ"); }
-    finally { finishTask(controller); setDataBusy(false); }
-  };
-
   const signOut = async () => {
     try {
       const { data: authData } = await supabase.auth.getUser();
@@ -209,86 +160,15 @@ function Page() {
       <PageHeader title="Creator Control Center" desc="Creator Profile၊ AI အပြုအမူ၊ Website ပုံစံ၊ အသိပေးချက်နှင့် သင့်ဒေတာများကို တစ်နေရာတည်းမှ စီမံပါ။" />
       {activeTask && <button type="button" className="btn btn-ghost" onClick={cancelTask}>လုပ်ဆောင်မှု ရပ်တန့်ရန်</button>}
 
-      <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary" /><h2 className="font-semibold">{en ? "Creator Profile" : "Creator Profile"}</h2></div>
-        {signedIn ? <>
-          <p className="text-xs text-muted-foreground">Account: {profile.email}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder={en ? "Your name" : "သင့်အမည်"} /></label>
-            <label className="text-sm">{en ? "Channel Name" : "Channel Name"}<input className="field mt-1" maxLength={80} value={profile.channelName} onChange={e=>setProfile({...profile,channelName:e.target.value})} placeholder={en ? "e.g. MM Gamer" : "ဥပမာ - MM Gamer"} /></label>
-            <label className="text-sm sm:col-span-2">{en ? "Profile Image URL" : "Profile ပုံ URL"}<input className="field mt-1" type="url" maxLength={500} value={profile.avatarUrl} onChange={e=>setProfile({...profile,avatarUrl:e.target.value})} placeholder="https://..." /></label>
-          </div>
-          <button type="button" className="btn btn-primary settings-action-btn" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
-        </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
-      </section>
-
-      <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><Brain className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Website & AI Preferences" : "Website နှင့် AI ဆက်တင်များ"}</h2></div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-medium">{en ? "Website Language" : "Website ဘာသာစကား"}<select className="field mt-1" value={prefs.language} onChange={e=>updatePref("language",e.target.value as Preferences["language"])}><option value="my">မြန်မာဘာသာ</option><option value="en">English</option></select></label>
-          <label className="text-sm">{en ? "Primary Game" : "အဓိကကစားသည့် Game"}<input className="field mt-1" maxLength={80} value={prefs.game} onChange={e=>updatePref("game",e.target.value)} placeholder={en ? "e.g. Mobile Legends" : "ဥပမာ - Mobile Legends"}/></label>
-          <label className="text-sm">{en ? "Content Tone" : "Content Tone"}<select className="field mt-1" value={prefs.tone} onChange={e=>updatePref("tone",e.target.value as Preferences["tone"])}><option value="competitive">Competitive</option><option value="funny">Funny</option><option value="professional">Professional</option><option value="friendly">Friendly</option></select></label>
+      {signedIn && <section className="panel flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account" : "အကောင့်"}</h2></div>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{profile.email}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{en ? "This language applies across the website interface and is also used as the default response language for AI tools. Your game and tone preferences are reused where relevant." : "ဤဘာသာစကားကို Website တစ်ခုလုံးရှိ ခေါင်းစဉ်၊ Menu နှင့် စာသားများတွင် အသုံးပြုမည်ဖြစ်ပြီး AI Tools များ၏ ပုံသေဖြေဆိုဘာသာစကားလည်း ဖြစ်ပါသည်။ Game နှင့် Tone ကို သက်ဆိုင်ရာနေရာများတွင် အလိုအလျောက် ဖြည့်ပေးပါသည်။"}</p>
-      </section>
-
-      <section className="panel space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><div className="flex items-center gap-2"><Palette className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Appearance & Theme" : "အသွင်အပြင်နှင့် Theme"}</h2></div>
-            <p className="mt-1 text-xs text-muted-foreground">{en ? "Choose a clean look. Changes preview instantly; save to keep them." : "ကိုယ်နှစ်သက်တဲ့ ပုံစံကို ရွေးချယ်ပါ။ ပြောင်းလဲမှုကို ချက်ချင်းမြင်ရပြီး သိမ်းဆည်းနိုင်ပါတယ်။"}</p></div>
-          <button type="button" className="btn btn-ghost settings-action-btn text-xs" onClick={() => savePreferences({ ...prefs, theme: "dark", accent: "lime", density: "comfortable", motion: true })}><RotateCcw className="h-4 w-4"/>{en ? "Restore defaults" : "မူလပုံစံ ပြန်ထားရန်"}</button>
-        </div>
-        <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">{en ? "Color mode" : "အလင်း / အမှောင် ပုံစံ"}</h3><p className="text-xs text-muted-foreground">{en ? "Choose your workspace surface." : "Website နောက်ခံပုံစံကို ရွေးချယ်ပါ။"}</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {([{id:"dark",title:en?"Dark esports":"Dark Esports",desc:en?"Deep contrast, low glare":"အမှောင်နောက်ခံ၊ မျက်စိသက်သာ",bg:"#0b1220",panel:"#1e293b"},{id:"light",title:en?"Light":"Light",desc:en?"Bright, clean surfaces":"တောက်ပပြီး ရှင်းလင်းသောပုံစံ",bg:"#f1f5f9",panel:"#ffffff"}] as const).map((item)=>(
-              <button key={item.id} type="button" aria-pressed={prefs.theme===item.id} onClick={()=>updateAppearanceDraft({theme:item.id})} className={`rounded-xl border-2 p-3 text-left transition ${prefs.theme===item.id?"border-primary bg-primary/5 ring-2 ring-primary/10":"border-border hover:border-primary/40"}`}>
-                <span className="mb-3 block rounded-lg border p-3" style={{background:item.bg,borderColor:item.panel}}><span className="flex gap-1.5"><span className="h-2 w-2 rounded-full bg-lime-400"/><span className="h-2 w-2 rounded-full bg-slate-400"/><span className="h-2 w-2 rounded-full bg-slate-500"/></span><span className="mt-3 block h-7 rounded-md" style={{background:item.panel}}/><span className="mt-2 block h-2 w-2/3 rounded bg-slate-400/50"/></span>
-                <span className="flex items-center justify-between text-sm font-semibold">{item.title}{prefs.theme===item.id&&<ShieldCheck className="h-4 w-4 text-primary"/>}</span><span className="mt-1 block text-xs text-muted-foreground">{item.desc}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">{en?"Accent color":"အဓိကအရောင်"}</h3><p className="text-xs text-muted-foreground">{en?"Buttons, highlights, and active states":"Button၊ Highlight နဲ့ ရွေးချယ်ထားတဲ့ Menu များအတွက်"}</p></div>
-          <div className="grid grid-cols-3 gap-2">
-            {([{id:"lime",name:en?"Neon lime":"Lime အစိမ်း",color:"#a3e635"},{id:"cyan",name:en?"Cyber cyan":"Cyan အပြာ",color:"#22d3ee"},{id:"violet",name:en?"Cyber violet":"Violet ခရမ်း",color:"#a78bfa"}] as const).map(item=>(
-              <button key={item.id} type="button" aria-pressed={prefs.accent===item.id} onClick={()=>updateAppearanceDraft({accent:item.id})} className={`flex min-w-0 items-center gap-2 rounded-xl border-2 p-3 text-left ${prefs.accent===item.id?"border-primary bg-primary/5":"border-border hover:border-primary/40"}`}>
-                <span className="h-5 w-5 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-background" style={{backgroundColor:item.color}}/><span className="min-w-0 truncate text-xs font-semibold">{item.name}</span>{prefs.accent===item.id&&<ShieldCheck className="ml-auto h-4 w-4 shrink-0 text-primary"/>}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">{en?"Layout spacing":"အကွက်အကွာအဝေး"}</h3><p className="text-xs text-muted-foreground">{en?"Choose the amount of space between elements":"အကြောင်းအရာတွေအကြား အကွာအဝေးကို ရွေးချယ်ပါ။"}</p></div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {([{id:"comfortable",title:en?"Comfortable":"သက်သောင့်သက်သာ",desc:en?"More space, easier to scan":"အကွာအဝေးပိုရှိပြီး ဖတ်ရလွယ်",gap:"space-y-2"},{id:"compact",title:en?"Compact":"ကျစ်လျစ်",desc:en?"Tighter layout, more on screen":"နေရာချွေတာပြီး အကြောင်းအရာပိုမြင်ရ",gap:"space-y-1"}] as const).map(item=>(
-              <button key={item.id} type="button" aria-pressed={prefs.density===item.id} onClick={()=>updateAppearanceDraft({density:item.id})} className={`rounded-xl border-2 p-3 text-left ${prefs.density===item.id?"border-primary bg-primary/5":"border-border hover:border-primary/40"}`}>
-                <span className={`mb-2 block rounded-lg bg-secondary/60 p-3 ${item.gap}`}><span className="block h-2 rounded bg-muted-foreground/30"/><span className="block h-2 rounded bg-muted-foreground/30"/><span className="block h-2 rounded bg-muted-foreground/30"/></span>
-                <span className="text-sm font-semibold">{item.title}</span><span className="mt-1 block text-xs text-muted-foreground">{item.desc}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-border bg-secondary/30 p-4"><span><span className="block text-sm font-semibold">{en?"Interface animations":"Interface Animation"}</span><span className="mt-1 block text-xs text-muted-foreground">{en?"Turn off motion for a calmer experience":"လှုပ်ရှားမှုများကို ပိတ်ပြီး ပိုငြိမ်သက်စွာ အသုံးပြုနိုင်ပါတယ်။"}</span></span><input type="checkbox" className="h-5 w-5 shrink-0 accent-[var(--primary)]" checked={prefs.motion} onChange={e=>updateAppearanceDraft({motion:e.target.checked})}/></label>
-        <GlobalBackgroundSettings language={prefs.language}/>
-        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4"><button type="button" className="btn btn-primary settings-action-btn" onClick={()=>savePreferences(prefs)}><Save className="h-4 w-4"/>{en?"Save":"သိမ်းရန်"}</button><span className="text-xs text-muted-foreground">{en?"Preview is instant. Save to keep after reopening.":"ရွေးချယ်မှုကို ချက်ချင်းမြင်ရပါမယ်။ နောက်တစ်ကြိမ်ဝင်တဲ့အခါ ဆက်သုံးနိုင်ဖို့ သိမ်းဆည်းပါ။"}</span></div>
-      </section>
-
-      <section className="panel space-y-4">
-        <div className="flex items-center gap-2"><Database className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "Account & Data" : "အကောင့်နှင့် ဒေတာ"}</h2></div>
-        <div className="grid grid-cols-3 gap-2">
-          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Saved Content" : "သိမ်းထားသော Content"}</p><p className="text-xl font-bold tabular-nums">{counts.ideas ?? "—"}</p></div>
-          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Planner" : "အစီအစဉ်"}</p><p className="text-xl font-bold tabular-nums">{counts.plans ?? "—"}</p></div>
-          <div className="min-w-0 rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{en ? "Highlights" : "Highlight များ"}</p><p className="text-xl font-bold tabular-nums">{counts.highlights ?? "—"}</p></div>
-        </div>
-        <p className="text-xs text-muted-foreground">{en ? "Saved record counts only; these are not AI request quotas." : "သိမ်းထားသော အချက်အလက်အရေအတွက်သာ ဖြစ်ပြီး AI အသုံးပြုခွင့် quota မဟုတ်ပါ။"}</p>
-        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
-          <button type="button" className="btn btn-primary settings-action-btn" onClick={exportData} disabled={!signedIn || dataBusy}>{dataBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Download className="h-4 w-4"/>} {en ? "Export Data" : "ဒေတာ Export လုပ်ရန်"}</button>
-          {signedIn && <button type="button" className="btn btn-ghost settings-action-btn" onClick={signOut}><LogOut className="h-4 w-4"/> {en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}</button>}
-        </div>
-        {!signedIn && <p className="text-xs text-muted-foreground">{en ? "Sign in to view account counts and export your data." : "အကောင့်ဝင်ထားမှ ဒေတာအရေအတွက်နှင့် Export ကို အသုံးပြုနိုင်ပါမည်။"}</p>}
-      </section>
+        <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-secondary/50 px-5 py-2.5 text-sm font-semibold transition hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" onClick={signOut}>
+          <LogOut className="h-4 w-4"/>{en ? "Sign out" : "အကောင့်မှ ထွက်ရန်"}
+        </button>
+      </section>}
 
       <section className="panel space-y-3">
         <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "TikTok Integration" : "TikTok ချိတ်ဆက်မှု"}</h2></div>
@@ -316,7 +196,6 @@ function Page() {
             <p className="mt-2">{en ? "Client Secrets and Access Tokens are never sent to the browser." : "Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။"}</p>
           </div>
         </div>
-        <a className="btn btn-ghost inline-flex" href="https://developers.tiktok.com/" target="_blank" rel="noreferrer">{en ? "Open TikTok for Developers" : "TikTok for Developers ဖွင့်ရန်"}</a>
       </section>
     </div>
   );
