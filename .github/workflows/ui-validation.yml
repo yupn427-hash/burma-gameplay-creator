@@ -8,6 +8,7 @@ on:
       - "src/components/app/**"
       - "src/components/ui/**"
       - "src/routes/**"
+      - "src/lib/**"
       - "src/styles.css"
       - "package.json"
       - "bun.lock"
