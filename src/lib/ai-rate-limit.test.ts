@@ -32,6 +32,24 @@ describe("anonymous AI rate limit", () => {
     await expect(enforceAnonymousAiRateLimit(second, store, options)).rejects.toThrow("ခဏအတွင်း");
   });
 
+  it("blocks requests after the daily allowance even when the minute window resets", async () => {
+    const store = new MemoryStore();
+    const request = new Request("https://example.test", { headers: { "cf-connecting-ip": "203.0.113.12" } });
+    await enforceAnonymousAiRateLimit(request, store, { minuteLimit: 5, dailyLimit: 1, now: 1_700_000_000_000 });
+    await expect(enforceAnonymousAiRateLimit(request, store, {
+      minuteLimit: 5,
+      dailyLimit: 1,
+      now: 1_700_000_061_000,
+    })).rejects.toThrow("နေ့စဉ် AI");
+  });
+
+  it("stores a hashed client identifier rather than the raw IP address", async () => {
+    const store = new MemoryStore();
+    const request = new Request("https://example.test", { headers: { "cf-connecting-ip": "203.0.113.13" } });
+    await enforceAnonymousAiRateLimit(request, store, { now: 1_700_000_000_000 });
+    expect([...store.values.keys()].join(" ")).not.toContain("203.0.113.13");
+  });
+
   it("fails closed when the KV store is unavailable", async () => {
     const request = new Request("https://example.test");
     await expect(enforceAnonymousAiRateLimit(request, undefined)).rejects.toThrow("လုံခြုံရေးစနစ်");
