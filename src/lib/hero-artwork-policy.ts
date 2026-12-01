@@ -13,6 +13,7 @@ export function selectHeroImageCandidate(
   hero: string,
   candidates: HeroImageCandidate[],
 ): string {
+  if (!normalizeArtworkText(game)) return "";
   const normalizedHero = normalizeArtworkText(hero);
   if (!normalizedHero) return "";
   const heroPhrase = ` ${normalizedHero} `;
