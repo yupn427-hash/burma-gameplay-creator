@@ -14,6 +14,45 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
     if (!issueMatch) continue;
     const comments = await getIssueComments(Number(issueMatch[1]));
+    const failureComment = [...comments].reverse().find((comment) =>
+      typeof comment.body === "string" && /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/.test(comment.body)
+    );
+    if (failureComment) {
+      const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
+      let failure;
+      try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }
+      catch { failure = { kind: "unknown_error", retry_after: null, message: "Invalid failure checkpoint payload." }; }
+      const kind = String(failure.kind || "unknown_error");
+      const updatedAt = new Date(now).toISOString();
+      task.last_error = String(failure.message || kind).slice(0, 1000);
+      task.failure_kind = kind;
+      task.checkpoint = "Agent failure classified as " + kind + "; no paid fallback was attempted.";
+      if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
+        task.status = "retry_wait";
+        task.retry_after = new Date(failure.retry_after).toISOString();
+        task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
+        task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
+      } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
+        if ((task.attempt_count ?? 0) >= 4) {
+          task.status = "blocked";
+          task.retry_after = null;
+          task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
+        } else {
+          const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+          task.status = "retry_wait";
+          task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
+            ? new Date(failure.retry_after).toISOString()
+            : new Date(now + hours * 3600_000).toISOString();
+        }
+      } else {
+        task.status = "blocked";
+        task.retry_after = null;
+        task.blocked_reason = "Non-retryable provider failure: " + task.last_error;
+      }
+      task.updated_at = updatedAt;
+      changed++;
+      continue;
+    }
     const prComment = [...comments].reverse().find((comment) =>
       typeof comment.body === "string" && /validated pull request:/i.test(comment.body)
     );
