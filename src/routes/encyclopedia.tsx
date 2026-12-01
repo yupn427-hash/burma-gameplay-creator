@@ -129,13 +129,13 @@ function Page() {
           <div className="studio-result-card panel space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
-              <div className="relative aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50">
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center text-muted-foreground">
-                  <BookOpen className="h-9 w-9 text-primary" />
-                  <span className="text-xs font-semibold">{entry.hero}</span>
-                  <span className="text-[10px]">{language === "en" ? "Image not available" : "Hero ပုံ မရရှိသေးပါ"}</span>
+              <div className="relative mx-auto aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50 sm:mx-0">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
+                  <BookOpen className="h-10 w-10 text-primary/80" />
+                  <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>
+                  <span className="text-[11px]">{language === "en" ? "Verified portrait will appear here" : "အတည်ပြုထားသော Hero ပုံကို ဒီနေရာတွင် ပြသပါမည်"}</span>
                 </div>
-                {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
+                {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 z-10 h-full w-full bg-muted/50 object-contain p-2" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
               </div>
               <div><h2 className="font-display text-2xl font-bold">{entry.hero}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{entry.overview}</p></div>
             </div>
