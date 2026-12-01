@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, Gamepad2, Radio, ChevronRight, Sparkles, Trophy, Circle, CheckCircle2 } from "lucide-react";
+import { Menu, X, UserRound, Bookmark, Settings, CircleHelp, Info, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -10,14 +10,6 @@ const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:n
 export function AppShell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<"my" | "en">("my");
-  const [missionDay, setMissionDay] = useState("");
-  const [completedMissions, setCompletedMissions] = useState<string[]>([]);
-  const [creatorXp, setCreatorXp] = useState(0);
-  const dailyMissions = [
-    { id: "ideas", to: "/ideas", xp: 100, en: "Create a content idea", my: "Content Idea တစ်ခု ဖန်တီးမယ်" },
-    { id: "hero", to: "/encyclopedia", xp: 50, en: "Explore a hero", my: "Hero တစ်ယောက် လေ့လာမယ်" },
-    { id: "editing", to: "/ideas", xp: 75, en: "Build a creator project", my: "Creator Project တစ်ခု ပြင်ဆင်မယ်" },
-  ];
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
@@ -85,36 +77,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [open]);
 
   useEffect(() => {
-    const today = new Date().toLocaleDateString("en-CA");
-    setMissionDay(today);
-    try {
-      const saved = JSON.parse(localStorage.getItem("bgc:creator-missions:v1") ?? "{}") as { day?: string; completed?: string[]; xp?: number };
-      setCompletedMissions(saved.day === today && Array.isArray(saved.completed) ? saved.completed : []);
-      setCreatorXp(Math.max(0, Number(saved.xp) || 0));
-    } catch {
-      setCompletedMissions([]);
-      setCreatorXp(0);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!missionDay) return;
-    try {
-      localStorage.setItem("bgc:creator-missions:v1", JSON.stringify({ day: missionDay, completed: completedMissions, xp: creatorXp }));
-    } catch {
-      // Keep the sidebar usable when browser storage is unavailable.
-    }
-  }, [missionDay, completedMissions, creatorXp]);
-
-  const toggleMission = (id: string, xp: number) => {
-    setCompletedMissions((current) => {
-      const isDone = current.includes(id);
-      setCreatorXp((total) => Math.max(0, total + (isDone ? -xp : xp)));
-      return isDone ? current.filter((item) => item !== id) : [...current, id];
-    });
-  };
-
-  useEffect(() => {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
     void applySavedGlobalBackground();
@@ -151,41 +113,41 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [path]);
 
   const side = (
-    <nav aria-label={language === "en" ? "Main navigation" : "အဓိက လမ်းညွှန်မီနူး"} className="flex flex-col gap-1.5 px-3 pb-5">
-      <p className="px-3 pb-2 pt-3 font-display text-[10px] font-bold uppercase tracking-[.22em] text-muted-foreground">{language === "en" ? "Command Center" : "ထိန်းချုပ်ရေး မီနူး"}</p>
-      {nav.map((n) => {
-        const active = isActive(n.to);
-        return (
-          <Link key={n.to} to={n.to} aria-current={active ? "page" : undefined} onClick={() => setOpen(false)}
-            className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-[13px] transition-all duration-200 " + (active ? "app-nav-link-active text-primary font-bold" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
-            <n.icon aria-hidden="true" className={"h-[17px] w-[17px] shrink-0 " + (active ? "text-primary" : "text-muted-foreground")} />
-            <span className="flex-1">{labels[n.to] ?? n.label}</span>
-            {active && <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 text-primary" />}
-          </Link>
-        );
-      })}
-      <div className="mx-1 mt-5 rounded-xl border border-primary/15 bg-primary/[.045] p-3">
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-primary"><Radio className="h-3 w-3" aria-hidden="true" /> {language === "en" ? "Creator Station" : "Creator နေရာ"}</div>
-        <p className="mt-2 text-xs leading-5 text-muted-foreground">{language === "en" ? "Manage your gaming content workflow in one place." : "Gaming content ဖန်တီးမှုကို တစ်နေရာတည်းမှာ စီမံပါ။"}</p>
+    <nav aria-label={language === "en" ? "Main navigation" : "အဓိက လမ်းညွှန်မီနူး"} className="flex flex-col gap-1 px-3 pb-5">
+      <p className="px-3 pb-2 pt-3 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Workspace" : "Workspace"}</p>
+      <Link to="/" aria-current={isActive("/") ? "page" : undefined} onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10"><ChevronRight className="h-4 w-4 text-primary" /></span>
+        <span>{language === "en" ? "Home" : "ပင်မစာမျက်နှာ"}</span>
+      </Link>
+      <Link to="/saved" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/saved") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        <Bookmark className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Saved Results" : "သိမ်းဆည်းထားသည်များ"}</span>
+      </Link>
+      <div className="my-3 h-px bg-sidebar-border" />
+      <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Account" : "အကောင့်"}</p>
+      <Link to="/settings" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/settings") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        <UserRound className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Profile & Settings" : "Profile နှင့် ဆက်တင်"}</span>
+      </Link>
+      <Link to="/contact" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/contact") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        <CircleHelp className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Help & Contact" : "အကူအညီနှင့် ဆက်သွယ်ရန်"}</span>
+      </Link>
+      <Link to="/about" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/about") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+        <Info className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "About" : "အကြောင်းအရာ"}</span>
+      </Link>
+      <div className="mx-2 mt-5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-3">
+        <p className="text-xs font-semibold text-foreground">{language === "en" ? "Creator tools live on Home" : "Creator Tools များကို ပင်မစာမျက်နှာတွင် ကြည့်ပါ"}</p>
+        <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{language === "en" ? "Open the home dashboard to launch your tools." : "Tool များကို ဖွင့်ရန် Home Dashboard ကို အသုံးပြုပါ။"}</p>
       </div>
     </nav>
   );
 
-  const creatorLevel = Math.floor(creatorXp / 1000) + 1;
-  const levelProgress = creatorXp % 1000;
   const brand = (
-    <section aria-label={language === "en" ? "Creator missions and progress" : "Creator Mission နှင့် တိုးတက်မှု"} className="mx-3 my-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.10] via-sidebar to-emerald-500/[.05] p-3 shadow-[0_8px_28px_rgba(0,0,0,.16)]">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[.17em] text-primary">
-          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-          {language === "en" ? "Daily Creator Missions" : "နေ့စဉ် Creator Mission"}
-        </div>
-        <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{completedMissions.length}/{dailyMissions.length}</span>
-      </div>
-      <div className="space-y-1.5">
-        {dailyMissions.map((mission) => {
-          const done = completedMissions.includes(mission.id);
-          return (
+    <div className="mx-4 mb-3 mt-4 flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/25 px-3 py-3">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></span>
+      <div className="min-w-0"><p className="truncate text-xs font-extrabold tracking-wide text-foreground">MY GAMING AI AGENT</p><p className="mt-0.5 text-[10px] text-muted-foreground">{language === "en" ? "Creator workspace" : "Creator Workspace"}</p></div>
+    </div>
+  );
+
+  return (
             <div key={mission.id} className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[.035]">
               <button type="button" onClick={() => toggleMission(mission.id, mission.xp)} aria-label={(done ? (language === "en" ? "Mark incomplete: " : "မပြီးသေးကြောင်း ပြရန်: ") : (language === "en" ? "Mark complete: " : "ပြီးမြောက်ကြောင်း မှတ်ရန်: ")) + (language === "en" ? mission.en : mission.my)} aria-pressed={done} className="shrink-0 rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {done ? <CheckCircle2 className="h-[17px] w-[17px]" /> : <Circle className="h-[17px] w-[17px] text-muted-foreground" />}
@@ -220,11 +182,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell flex min-h-screen w-full">
       <a href="#main-content" className="skip-link">{language === "en" ? "Skip to main content" : "အဓိကအကြောင်းအရာသို့ ကျော်ရန်"}</a>
-      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[286px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
+      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[224px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
         {brand}
-        <div className="mx-5 h-px bg-gradient-to-r from-primary/30 via-sidebar-border to-transparent" />
+        <div className="mx-5 h-px bg-sidebar-border" />
         {side}
-        <div className="px-6 pb-5 pt-2 text-[10px] font-medium tracking-wide text-muted-foreground/60">BURMA GAMEPLAY CREATOR · BETA</div>
+        <div className="px-5 pb-5 pt-2 text-[9px] font-medium tracking-wide text-muted-foreground/50">BURMA GAMEPLAY CREATOR</div>
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
