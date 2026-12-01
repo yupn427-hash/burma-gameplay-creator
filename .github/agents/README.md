@@ -46,3 +46,14 @@ The GitHub-connected client must have permission to create issues in this reposi
 - No production secrets are exposed to the model.
 - A failed first validation gets one Debugger attempt. If the repair still fails, the workflow fails and does not create a PR.
 - A successful validation still creates a PR; it does not auto-merge or deploy.
+
+## Autonomous organization foundation
+
+The long-term organization charter, staged capability roadmap and durable execution state are tracked in:
+- `.github/agents/PROJECT.md` — mission, roles, lifecycle and completion rules.
+- `.github/agents/ROADMAP.md` — staged implementation plan; unchecked items are not implemented yet.
+- `.github/agents/state.json` — current organization checkpoint and free-tier-only policy.
+- `.github/agents/tasks.json` — prioritized task queue.
+- `.github/agents/task-queue.mjs` — queue state machine for claiming, retrying, completing and recovering tasks.
+
+The task queue helper is a persistence primitive, not yet a fully autonomous scheduler. Scheduled dispatch, safe queue-to-agent execution, quota-aware resume and completion evidence integration remain roadmap work. Do not describe the team as fully autonomous until those stages are implemented and verified.
