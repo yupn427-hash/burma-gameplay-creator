@@ -1,0 +1,141 @@
+name: Autonomous Agent Queue Dispatcher
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: autonomous-agent-queue-dispatcher
+  cancel-in-progress: false
+
+jobs:
+  dispatch-one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out trusted queue definitions
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore durable queue checkpoint from the project issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100")"
+          STATE_COMMENT="$(printf '%s' "$COMMENTS" | jq -c '[.[] | select(.body | contains("<!-- agent-queue-state-v1:"))] | last // empty')"
+          if [ -n "$STATE_COMMENT" ]; then
+            ENCODED="$(printf '%s' "$STATE_COMMENT" | jq -r '.body' | sed -n 's/.*<!-- agent-queue-state-v1:\([A-Za-z0-9+/=]*\) -->.*/\1/p')"
+            test -n "$ENCODED"
+            printf '%s' "$ENCODED" | base64 --decode > /tmp/agent-queue-state.json
+            node --input-type=module <<'NODE'
+            import fs from 'node:fs/promises';
+            const saved=JSON.parse(await fs.readFile('/tmp/agent-queue-state.json','utf8'));
+            if(!saved || saved.schema_version!==1 || !saved.queue || !saved.state) throw new Error('Invalid durable queue checkpoint');
+            await fs.writeFile('.github/agents/tasks.json',JSON.stringify(saved.queue,null,2)+'\n');
+            await fs.writeFile('.github/agents/state.json',JSON.stringify(saved.state,null,2)+'\n');
+            NODE
+            echo "Restored durable queue checkpoint."
+          else
+            echo "No remote checkpoint exists; using reviewed repository seed queue."
+          fi
+
+      - name: Recover interrupted work and claim at most one task
+        id: claim
+        run: |
+          set -euo pipefail
+          node .github/agents/task-queue.mjs recover-stale
+          RESULT="$(node .github/agents/task-queue.mjs claim)"
+          printf '%s\n' "$RESULT"
+          if ! printf '%s' "$RESULT" | jq -e '.claimed == true' >/dev/null; then
+            echo "claimed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "claimed=true" >> "$GITHUB_OUTPUT"
+          echo "task_id=$(printf '%s' "$RESULT" | jq -r '.task.id')" >> "$GITHUB_OUTPUT"
+          echo "task_title=$(printf '%s' "$RESULT" | jq -r '.task.title')" >> "$GITHUB_OUTPUT"
+          { echo 'task_description<<TASK_EOF'; printf '%s\n' "$(printf '%s' "$RESULT" | jq -r '.task.description')"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: Reuse an existing task issue or create one
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          TASK_TITLE: ${{ steps.claim.outputs.task_title }}
+          TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "$TASK_ID in:body" --json number,url --jq '.[0] // empty')"
+          if [ -n "$EXISTING" ]; then
+            URL="$(printf '%s' "$EXISTING" | jq -r '.url')"
+            echo "Reusing existing task issue: $URL"
+          else
+            BODY="<!-- ai-agent-task -->
+          <!-- queue-task-id: $TASK_ID -->
+
+          $TASK_DESCRIPTION
+
+          Queue task: $TASK_ID"
+            URL="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "[Agent Queue] $TASK_TITLE" --body "$BODY")"
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Attach issue reference to the claimed task
+        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          ISSUE_URL: ${{ steps.issue.outputs.url }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          const file='.github/agents/tasks.json';
+          const queue=JSON.parse(await fs.readFile(file,'utf8'));
+          const task=queue.tasks.find(x=>x.id===process.env.TASK_ID);
+          if(!task) throw new Error('Claimed task disappeared from queue');
+          task.issue_url=process.env.ISSUE_URL;
+          task.checkpoint='Dispatched as a GitHub Issue; implementation and validation are pending.';
+          task.updated_at=new Date().toISOString();
+          queue.updated_at=task.updated_at;
+          await fs.writeFile(file,JSON.stringify(queue,null,2)+'\n');
+          NODE
+
+      - name: Persist queue checkpoint as an issue comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          const queue=JSON.parse(await fs.readFile('.github/agents/tasks.json','utf8'));
+          const state=JSON.parse(await fs.readFile('.github/agents/state.json','utf8'));
+          const snapshot={schema_version:1,queue,state};
+          await fs.writeFile('/tmp/agent-queue-state.json',JSON.stringify(snapshot));
+          NODE
+          ENCODED="$(base64 -w0 /tmp/agent-queue-state.json)"
+          BODY="<!-- agent-queue-state-v1:$ENCODED -->
+          **Autonomous Agent Queue checkpoint**
+          Updated: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+          This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually."
+          COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100")"
+          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.body | contains("<!-- agent-queue-state-v1:"))] | last.id // empty')"
+          if [ -n "$COMMENT_ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" --method PATCH -f body="$BODY" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/78/comments" --method POST -f body="$BODY" >/dev/null
+          fi
+          echo "Durable queue checkpoint saved."
