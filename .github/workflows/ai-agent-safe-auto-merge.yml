@@ -112,32 +112,41 @@ jobs:
 
           echo "PR passed the narrow UI-only auto-merge policy."
 
-      - name: Wait for the tested PR commit's UI validation
+      - name: Wait for all PR validation checks on the exact tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
         run: |
           set -euo pipefail
+          REQUIRED=("Validate UI changes" "Validate AI feature changes")
           for attempt in {1..24}; do
             CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
-            MATCH="$(printf '%s' "$CHECKS" | jq '[.[] | select(.name == "Validate UI changes")]')"
-            COUNT="$(printf '%s' "$MATCH" | jq 'length')"
-            if [ "$COUNT" -gt 0 ]; then
+            ALL_PASSED=true
+            for NAME in "${REQUIRED[@]}"; do
+              MATCH="$(printf '%s' "$CHECKS" | jq --arg name "$NAME" '[.[] | select(.name == $name)]')"
+              COUNT="$(printf '%s' "$MATCH" | jq 'length')"
+              if [ "$COUNT" -eq 0 ]; then
+                ALL_PASSED=false
+                continue
+              fi
               STATUS="$(printf '%s' "$MATCH" | jq -r 'map(select(.status == "completed")) | last.conclusion // "pending"')"
-              if [ "$STATUS" = "success" ]; then
-                echo "UI validation passed for the exact tested commit."
-                exit 0
+              if [ "$STATUS" != "success" ]; then
+                if [ "$STATUS" != "pending" ]; then
+                  echo "$NAME did not pass (conclusion: $STATUS). Refusing auto-merge."
+                  exit 1
+                fi
+                ALL_PASSED=false
               fi
-              if [ "$STATUS" != "pending" ]; then
-                echo "UI validation has not passed (conclusion: $STATUS). Refusing auto-merge."
-                exit 1
-              fi
+            done
+            if [ "$ALL_PASSED" = "true" ]; then
+              echo "All required PR validations passed for the exact tested commit."
+              exit 0
             fi
-            echo "Waiting for Validate UI changes on $TESTED_SHA (attempt $attempt/24)."
+            echo "Waiting for all required PR checks on $TESTED_SHA (attempt $attempt/24)."
             sleep 10
           done
-          echo "Timed out waiting for UI validation. Refusing auto-merge."
+          echo "Timed out waiting for required PR validations. Refusing auto-merge."
           exit 1
 
       - name: Merge eligible pull request
