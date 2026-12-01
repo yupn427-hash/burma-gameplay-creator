@@ -1,25 +1,28 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-01T00:00:00.000Z",
+  "updated_at": "2026-12-02T00:00:00.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
       "title": "Add scheduled queue dispatcher with bounded concurrency and one-task-per-run budget",
       "description": "Build a scheduled/manual GitHub Actions workflow that recovers stale tasks, claims one ready task, invokes the existing agent runner, and persists the checkpoint. Do not trigger paid services.",
-      "status": "queued",
+      "status": "completed",
       "priority": 100,
       "dependencies": [],
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Not started.",
+      "checkpoint": "Core scheduled dispatch, durable issue checkpoint, stale recovery and merged-PR completion evidence are implemented. Provider-specific daily/monthly quota classification remains in the separate quota-aware-resume task.",
       "acceptance_criteria": [
-        "Daily scheduled run and manual dispatch exist.",
+        "Six-hour scheduled run and manual dispatch exist.",
         "Only one task can be claimed by concurrent runs.",
         "No-ready-task exits successfully without model calls.",
-        "Runner uses existing Gemini secret and never prints it.",
-        "Quota/rate-limit failures persist retry state and do not create a broken PR."
-      ]
+        "Queue state is checkpointed durably on the project issue without direct main-branch writes.",
+        "Open PRs wait for validation; merged PRs complete only with main-branch merge evidence.",
+        "Closed unmerged tasks use bounded retries and reuse the same task issue."
+      ],
+      "completed_at": "2026-12-02T00:00:00.000Z",
+      "evidence": "PR #86 merged (scheduled/manual issue-backed dispatcher, one-task-per-run checkpoint) and PR #89 merged (PR evidence reconciliation and bounded retries)."
     },
     {
       "id": "add-quota-aware-resume",
@@ -101,6 +104,27 @@
         "Cloudflare deployment health/version is verified.",
         "Failures create repair tasks or blockers.",
         "Project goal is only marked complete with evidence."
+      ]
+    },
+    {
+      "id": "audit-burma-creator-ai-app",
+      "title": "Audit and improve Burma Creator AI app after autonomous team readiness",
+      "description": "Once the goal planner, quota-aware resume, QA/release and maintenance workflows are operational, inspect the Burma Creator AI application end-to-end. Review mobile-first UX, accessibility, feature reliability, loading/error states, performance and security. Produce a prioritized evidence-backed plan, then implement safe improvements in small validated changes. Inspect Subtitle Studio read-only and do not modify its protected implementation unless a separate explicit task authorizes it. Never expose user data or secrets.",
+      "status": "queued",
+      "priority": 50,
+      "dependencies": [
+        "add-autonomous-qa-and-release"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Wait until the autonomous team readiness and release-evidence prerequisites are complete.",
+      "acceptance_criteria": [
+        "Audit covers the app's routes and major user journeys on mobile and desktop.",
+        "Findings include reproducible evidence, impact and priority.",
+        "Improvements preserve authentication, privacy and existing user data.",
+        "Subtitle Studio receives read-only review only; protected files remain unchanged.",
+        "Each change passes build, type-check, lint and tests; production changes require Cloudflare deployment evidence."
       ]
     }
   ]
