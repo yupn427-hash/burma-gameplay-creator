@@ -1382,7 +1382,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(memoryEnrichedPrompt);
-    let parsed = await persistVerifiedHeroImages(await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : [])), options?.signal);
+    let parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, webSearch.sources), webSearch.images)) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1417,7 +1417,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${memoryEnrichedPrompt}\nJSON to repair:\n${repairInput}`
       );
       finalResponse = repairResponse;
-      parsed = await persistVerifiedHeroImages(await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : [])), options?.signal);
+      parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, webSearch.sources), webSearch.images)) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
