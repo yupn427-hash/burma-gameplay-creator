@@ -22,6 +22,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Download metadata from the exact originating agent run
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-pr-${{ github.event.workflow_run.id }}
+          path: /tmp/agent-pr
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
       - name: Find the pull request created by this agent run
         id: pr
         env:
@@ -30,19 +39,26 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          PRS="$(gh pr list --repo "$REPO" --state open --json number,headRefName,baseRefName,isDraft --jq "[.[] | select(.headRefName | endswith(\"-$RUN_ID\"))]")"
+          META="/tmp/agent-pr/agent-pr-metadata.json"
+          test -s "$META"
+          META_RUN_ID="$(jq -r '.run_id' "$META")"
+          BRANCH="$(jq -r '.branch' "$META")"
+          if [ "$META_RUN_ID" != "$RUN_ID" ] || [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]]; then
+            echo "Artifact does not match the originating run. No merge."
+            exit 1
+          fi
+          PRS="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,headRefName,baseRefName,isDraft)"
           COUNT="$(printf '%s' "$PRS" | jq 'length')"
           if [ "$COUNT" -ne 1 ]; then
-            echo "Expected exactly one open agent PR for run $RUN_ID; found $COUNT. No merge."
-            exit 0
+            echo "Expected exactly one open PR for the artifact branch; found $COUNT. No merge."
+            exit 1
           fi
           PR_NUMBER="$(printf '%s' "$PRS" | jq -r '.[0].number')"
-          BRANCH="$(printf '%s' "$PRS" | jq -r '.[0].headRefName')"
           BASE="$(printf '%s' "$PRS" | jq -r '.[0].baseRefName')"
           DRAFT="$(printf '%s' "$PRS" | jq -r '.[0].isDraft')"
-          if [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]] || [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ]; then
+          if [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ]; then
             echo "PR metadata is outside the safe policy. No merge."
-            exit 0
+            exit 1
           fi
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
@@ -53,7 +69,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
-          BRANCH: ${{ steps.pr.outputs.branch }}
         run: |
           set -euo pipefail
           PR_JSON="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"
