@@ -119,6 +119,11 @@ jobs:
           bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
           bunx eslint . --rule 'prettier/prettier: off'
           bun run test
+      - name: Validate agent maintenance modules and tests
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+          node --test .github/agents/*.test.mjs
       - name: Re-export the exact validated patch
         run: |
           git diff --binary -- src .github/agents > /tmp/validated-agent.patch
