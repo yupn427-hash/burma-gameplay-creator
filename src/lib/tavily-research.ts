@@ -42,8 +42,6 @@ type TavilyPayload = {
 };
 
 const DEFAULT_MONTHLY_LIMIT = 900;
-const inFlight = new Map<string, Promise<TavilySearchResponse>>();
-const localReservations = new Map<string, Promise<void>>();
 
 function monthKey(now: Date): string {
   return `tavily:credits:${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
@@ -84,26 +82,17 @@ async function reserveMonthlyCredit(env: TavilyEnv, now: Date): Promise<boolean>
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) return true; // Keep search usable in local/dev environments without KV.
   const key = monthKey(now);
-  const previous = localReservations.get(key) ?? Promise.resolve();
-  let releaseTurn!: () => void;
-  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
-  const tail = previous.then(() => turn);
-  localReservations.set(key, tail);
-  await previous;
   try {
     const raw = await kv.get(key);
     const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
     if (used >= DEFAULT_MONTHLY_LIMIT) return false;
+    // KV is eventually consistent. Do not share isolate-global Promise locks:
+    // promises created by one Worker request cannot safely be awaited by another.
     await kv.put(key, String(used + 1), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
     return true;
   } catch (error) {
-    // Fail closed when usage cannot be checked: an outage must not spend
-    // unmetered credits. The in-flight request still receives a safe fallback.
     console.warn("Tavily monthly credit check unavailable", error instanceof Error ? error.name : "UnknownError");
     return false;
-  } finally {
-    releaseTurn();
-    if (localReservations.get(key) === tail) localReservations.delete(key);
   }
 }
 
@@ -112,23 +101,15 @@ async function refundMonthlyCredit(env: TavilyEnv, now: Date): Promise<void> {
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) return;
   const key = monthKey(now);
-  const previous = localReservations.get(key) ?? Promise.resolve();
-  let releaseTurn!: () => void;
-  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
-  const tail = previous.then(() => turn);
-  localReservations.set(key, tail);
-  await previous;
   try {
     const raw = await kv.get(key);
     const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
     await kv.put(key, String(Math.max(0, used - 1)), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
   } catch (error) {
     console.warn("Tavily credit reservation refund failed", error instanceof Error ? error.name : "UnknownError");
-  } finally {
-    releaseTurn();
-    if (localReservations.get(key) === tail) localReservations.delete(key);
   }
 }
+
 function safeImageUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
   try {
@@ -140,9 +121,10 @@ function safeImageUrl(value: unknown): value is string {
 }
 
 /**
- * Basic Tavily Search with isolate-level request coalescing, KV response cache,
- * and a conservative monthly KV credit counter. KV is eventually consistent
- * across Worker isolates, so the monthly counter is a safety buffer, not a
+ * Basic Tavily Search with a KV response cache and a conservative monthly
+ * credit counter. Request-scoped Promises are deliberately never stored in
+ * isolate-global state because Cloudflare may reuse an isolate across requests.
+ * KV is eventually consistent, so the counter is a safety buffer, not a
  * transactional global quota.
  */
 export async function searchTavily(
@@ -177,9 +159,6 @@ export async function searchTavily(
       console.warn("Tavily cache read failed", error instanceof Error ? error.name : "UnknownError");
     }
   }
-
-  const currentFlight = inFlight.get(digest);
-  if (currentFlight) return currentFlight;
 
   const operation = (async (): Promise<TavilySearchResponse> => {
     const now = new Date();
@@ -253,12 +232,7 @@ export async function searchTavily(
     }
   })();
 
-  inFlight.set(digest, operation);
-  try {
-    return await operation;
-  } finally {
-    inFlight.delete(digest);
-  }
+  return await operation;
 }
 
 
@@ -273,7 +247,6 @@ type BravePayload = {
   };
 };
 
-const braveInFlight = new Map<string, Promise<TavilySearchResponse>>();
 const BRAVE_MONTHLY_LIMIT = 900;
 
 function braveMonthKey(now: Date): string {
@@ -285,12 +258,6 @@ async function reserveBraveRequest(env: TavilyEnv, now: Date): Promise<boolean> 
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) return true;
   const key = braveMonthKey(now);
-  const previous = localReservations.get(key) ?? Promise.resolve();
-  let releaseTurn!: () => void;
-  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
-  const tail = previous.then(() => turn);
-  localReservations.set(key, tail);
-  await previous;
   try {
     const raw = await kv.get(key);
     const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
@@ -300,9 +267,6 @@ async function reserveBraveRequest(env: TavilyEnv, now: Date): Promise<boolean> 
   } catch (error) {
     console.warn("Brave monthly request check unavailable", error instanceof Error ? error.name : "UnknownError");
     return false;
-  } finally {
-    releaseTurn();
-    if (localReservations.get(key) === tail) localReservations.delete(key);
   }
 }
 
@@ -310,21 +274,12 @@ async function refundBraveRequest(env: TavilyEnv, now: Date): Promise<void> {
   const kv = env.TIKTOK_SESSIONS;
   if (!kv) return;
   const key = braveMonthKey(now);
-  const previous = localReservations.get(key) ?? Promise.resolve();
-  let releaseTurn!: () => void;
-  const turn = new Promise<void>((resolve) => { releaseTurn = resolve; });
-  const tail = previous.then(() => turn);
-  localReservations.set(key, tail);
-  await previous;
   try {
     const raw = await kv.get(key);
     const used = Math.max(0, Number.parseInt(raw ?? "0", 10) || 0);
     await kv.put(key, String(Math.max(0, used - 1)), { expirationTtl: secondsUntilNextUtcMonth(now) + 86_400 });
   } catch (error) {
     console.warn("Brave request reservation refund failed", error instanceof Error ? error.name : "UnknownError");
-  } finally {
-    releaseTurn();
-    if (localReservations.get(key) === tail) localReservations.delete(key);
   }
 }
 
@@ -363,9 +318,6 @@ async function searchBrave(
       console.warn("Brave cache read failed", error instanceof Error ? error.name : "UnknownError");
     }
   }
-  const existing = braveInFlight.get(digest);
-  if (existing) return existing;
-
   const operation = (async (): Promise<TavilySearchResponse> => {
     const now = new Date();
     if (!await reserveBraveRequest(env, now)) {
@@ -422,12 +374,7 @@ async function searchBrave(
       return { status: "unavailable", results: [], images: [], cached: false, creditsReserved: 1, provider: "brave" };
     }
   })();
-  braveInFlight.set(digest, operation);
-  try {
-    return await operation;
-  } finally {
-    braveInFlight.delete(digest);
-  }
+  return await operation;
 }
 
 /**

@@ -9,6 +9,8 @@ on:
       - main
     paths:
       - "src/lib/ai.functions.ts"
+      - "src/lib/tavily-research.ts"
+      - "src/lib/tavily-research.test.ts"
       - "src/lib/ai-router.ts"
       - "src/lib/ai-router.test.ts"
       - "src/lib/ai.server.ts"
