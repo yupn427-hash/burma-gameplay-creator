@@ -1,13 +1,28 @@
 # AI Agent Team
 
-This repository includes a four-role AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
+This repository includes an AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
 
 1. **Chief** plans a small change from the task description.
 2. **Developer** proposes complete file updates on an isolated branch.
 3. **Tester** runs the same build, type-check, lint, and test commands used by the project validation pipeline.
 4. **Debugger** gets one repair attempt when validation fails, followed by a complete re-test.
 
-The workflow creates a pull request. It never pushes agent changes to `main` and never deploys to Cloudflare. Normal pull-request checks still apply.
+The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
+
+
+## Autonomous merge and deployment
+
+After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merge** workflow checks the PR created by that exact run. It uses metadata from the exact originating workflow artifact and rejects a PR if its head commit has changed since testing.
+
+The initial auto-merge policy is deliberately narrow:
+- Only changes under `src/components/ui/` or to `src/styles.css` are eligible.
+- The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
+- Added lines are screened for selected sensitive runtime capabilities.
+- Both **Validate UI changes** and **Validate AI feature changes** must pass on the exact tested commit.
+- GitHub merge rules are not bypassed. If GitHub refuses the merge, the PR remains open.
+- Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the current allowlist.
+
+When an eligible PR is merged to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. This is a staged policy, not unrestricted autonomous production access.
 
 ## One-time setup
 
@@ -35,7 +50,7 @@ The GitHub-connected client must have permission to create issues in this reposi
 1. Open **Actions → AI Agent Team**.
 2. Tap **Run workflow**, enter a specific task, then start it.
 3. Open the run to view the Chief plan and validation logs.
-4. If it succeeds, open the generated pull request and review its changed files and checks before merging.
+4. Eligible UI-only PRs may be merged automatically after exact-commit policy and CI checks. Other PRs remain open.
 
 ## Guardrails
 
@@ -45,7 +60,8 @@ The GitHub-connected client must have permission to create issues in this reposi
 - The workflow uses GitHub's short-lived workflow token rather than a personal access token.
 - No production secrets are exposed to the model.
 - A failed first validation gets one Debugger attempt. If the repair still fails, the workflow fails and does not create a PR.
-- A successful validation still creates a PR; it does not auto-merge or deploy.
+- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only merges a narrow UI-only allowlist after exact tested SHA and all required PR checks pass.
+- Agent validation runs without persisted checkout credentials. A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
 
 ## Autonomous organization foundation
 
