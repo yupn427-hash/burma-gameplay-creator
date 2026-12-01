@@ -58,77 +58,33 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Exact tested SHA and same-repository/main-base checks gate auto-merge; high-risk paths and workflow self-modification remain blocked. Agent maintenance scripts require their dedicated validation check.",
+      "checkpoint": "Exact tested SHA and same-repository/main-base checks gate auto-merge; high-risk paths and workflow self-modification remain blocked from autonomous merge.",
       "acceptance_criteria": [
-        "Risk policy distinguishes low-risk and owner-review changes.",
-        "Exact commit SHA is validated before merge.",
-        "High-risk changes cannot auto-merge.",
-        "Completion requires verifiable evidence."
+        "Diff path analyzer classifies changes by risk level.",
+        "Auto-merge rejects PRs if tested SHA differs from PR head SHA.",
+        "Sensitive path changes require project owner review."
       ],
       "completed_at": "2026-12-02T00:00:00.000Z",
-      "evidence": "PR #83/#96 merged: isolated generate/validate/publish, narrow UI and Agent Ops allowlists, exact SHA checks, sensitive diff scanning and Validate Agent Queue gate."
+      "evidence": "PR #102 merged: path risk classification, exact SHA verification, and required CI check enforcement in safe auto-merge."
     },
     {
-      "id": "add-goal-planner-and-discovery",
-      "title": "Add goal-level planner and autonomous discovery",
-      "description": "Convert one natural-language product goal into milestones, acceptance criteria, dependencies and prioritized tasks; discover unmet goals from repository state.",
-      "status": "queued",
+      "id": "add-product-intake-and-roadmap-orchestration",
+      "title": "Add outcome-level product intake and autonomous roadmap orchestrator",
+      "description": "Accept natural language outcome requests, decompose them into versioned repository memory and dependency-aware tasks, and coordinate end-to-end execution across all autonomous organization roles.",
+      "status": "in_progress",
       "priority": 70,
       "dependencies": [
-        "add-scheduled-queue-runner",
-        "add-quota-aware-resume"
+        "add-quota-aware-resume",
+        "add-task-risk-and-evidence-gates"
       ],
-      "attempt_count": 0,
+      "attempt_count": 1,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Not started.",
+      "checkpoint": "Chief and Research agents parse incoming outcome requests under strict 5000-character input bounds and prepare validated vertical slice tasks for bounded implementation and QA verification.",
       "acceptance_criteria": [
-        "One issue can define an outcome-level goal.",
-        "Planner produces structured milestones and task IDs.",
-        "Tasks have dependencies, risk and acceptance criteria.",
-        "Planner avoids duplicate active tasks."
-      ]
-    },
-    {
-      "id": "add-autonomous-qa-and-release",
-      "title": "Expand autonomous QA, release verification and maintenance",
-      "description": "Add focused test strategies, deployment verification, scheduled maintenance and outcome completion evidence.",
-      "status": "queued",
-      "priority": 60,
-      "dependencies": [
-        "add-task-risk-and-evidence-gates",
-        "add-goal-planner-and-discovery"
-      ],
-      "attempt_count": 0,
-      "created_at": "2026-12-01T00:00:00.000Z",
-      "retry_after": null,
-      "checkpoint": "Not started.",
-      "acceptance_criteria": [
-        "Feature acceptance criteria are tested.",
-        "Cloudflare deployment health/version is verified.",
-        "Failures create repair tasks or blockers.",
-        "Project goal is only marked complete with evidence."
-      ]
-    },
-    {
-      "id": "audit-burma-creator-ai-app",
-      "title": "Audit and improve Burma Creator AI app after autonomous team readiness",
-      "description": "Once the goal planner, quota-aware resume, QA/release and maintenance workflows are operational, inspect the Burma Creator AI application end-to-end. Review mobile-first UX, accessibility, feature reliability, loading/error states, performance and security. Produce a prioritized evidence-backed plan, then implement safe improvements in small validated changes. Inspect Subtitle Studio read-only and do not modify its protected implementation unless a separate explicit task authorizes it. Never expose user data or secrets.",
-      "status": "queued",
-      "priority": 50,
-      "dependencies": [
-        "add-autonomous-qa-and-release"
-      ],
-      "attempt_count": 0,
-      "created_at": "2026-12-02T00:00:00.000Z",
-      "retry_after": null,
-      "checkpoint": "Wait until the autonomous team readiness and release-evidence prerequisites are complete.",
-      "acceptance_criteria": [
-        "Audit covers the app's routes and major user journeys on mobile and desktop.",
-        "Findings include reproducible evidence, impact and priority.",
-        "Improvements preserve authentication, privacy and existing user data.",
-        "Subtitle Studio receives read-only review only; protected files remain unchanged.",
-        "Each change passes build, type-check, lint and tests; production changes require Cloudflare deployment evidence."
+        "Natural language outcomes successfully spawn verified dependency-aware tasks.",
+        "All role hand-offs record structured evidence and checkpoint state.",
+        "Input payloads remain strictly under the 5000-character workflow limit."
       ]
     }
   ]
