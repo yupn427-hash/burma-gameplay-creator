@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { classifyGeminiFailure } from "./quota-policy.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -61,7 +62,16 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     },
   );
   const payload = await response.json();
-  if (!response.ok) throw new Error(String(payload?.error?.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
+  if (!response.ok) {
+    const providerError = payload?.error || {};
+    const retryInfo = Array.isArray(providerError.details) ? providerError.details.find((item) => String(item?.["@type"] || "").includes("RetryInfo")) : null;
+    const retryDelay = String(retryInfo?.retryDelay || "").match(/^(\\d+(?:\\.\\d+)?)s$/);
+    const error = new Error(String(providerError.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
+    error.providerStatus = response.status;
+    error.providerCode = providerError.status || providerError.code || "";
+    error.retryDelaySeconds = retryDelay ? Number(retryDelay[1]) : 0;
+    throw error;
+  }
   const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (!output) throw new Error("The AI agent returned an empty response.");
   return JSON.parse(output);
@@ -73,6 +83,7 @@ const qaRole = "You are QA Agent. Derive concrete acceptance tests, edge cases a
 const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context, research, plan and UX notes. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. You may modify .github/agents scripts, tests, task definitions and docs only when the task is specifically about improving the Agent Team. Never modify .github/workflows. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
 const securityRole = "You are Security Review Agent. Review the proposed complete file contents for secrets, unsafe data handling, auth bypass, XSS, injection, dangerous dependencies, privacy leaks and scope violations. Do not edit files. Return JSON only: {\"approved\":true,\"findings\":[\"...\"]}. Set approved=false for any material concern or insufficient context.";
 const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. You may modify .github/agents scripts, tests, task definitions and docs only when the task is specifically about improving the Agent Team. Never modify .github/workflows. Do not add dependencies.";
+try {
 const context = await readProjectContext();
 let files;
 if (MODE === "debug") {
@@ -120,3 +131,18 @@ for (const entry of files) {
 const changed = execFileSync("git", ["status", "--short"], { encoding: "utf8" }).trim();
 if (!changed) throw new Error("Agent produced no repository changes.");
 console.log("CHANGED FILES\n" + changed);
+
+} catch (error) {
+  const safeMessage = String(error?.message || "Unknown agent failure").replace(API_KEY, "[REDACTED]").slice(0, 1000);
+  const failure = classifyGeminiFailure({
+    status: error?.providerStatus || 0,
+    code: error?.providerCode || "",
+    message: safeMessage,
+    retryDelaySeconds: error?.retryDelaySeconds || 0,
+    attemptCount: Number(process.env.AGENT_ATTEMPT_COUNT || 1),
+  });
+  const report = { ...failure, recorded_at: new Date().toISOString() };
+  await fs.writeFile(path.join(ROOT, ".github/agents/agent-error.json"), JSON.stringify(report, null, 2) + "\\n", { mode: 0o600 });
+  console.error("AGENT_FAILURE " + JSON.stringify(report));
+  process.exitCode = 1;
+}
