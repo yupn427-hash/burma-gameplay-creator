@@ -24,6 +24,29 @@ describe("official hero portrait resolver", () => {
     await expect(resolveOfficialHeroPortrait("Honor of Kings", "Unlisted Hero", fetcher)).resolves.toBe("");
   });
 
+  it("resolves MLBB portraits only from a hero-specific official Moonton page", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(
+      '<html><h1>Kalea</h1><img alt="painting" src="https://www.mobilelegends.com/assets/kalea.png"></html>',
+      { status: 200, headers: { "content-type": "text/html" } },
+    ));
+    const sources = [{ title: "Mobile Legends: Bang Bang - Kalea", url: "https://www.mobilelegends.com/en/hero/35" }];
+    await expect(resolveOfficialHeroPortrait("Mobile Legends: Bang Bang", "Kalea", fetcher, sources))
+      .resolves.toBe("https://www.mobilelegends.com/assets/kalea.png");
+  });
+
+  it("rejects MLBB pages that do not identify the requested hero or are not official", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(
+      '<html><h1>Claude</h1><img alt="painting" src="https://www.mobilelegends.com/assets/claude.png"></html>',
+      { status: 200 },
+    ));
+    await expect(resolveOfficialHeroPortrait("MLBB", "Kalea", fetcher, [
+      { title: "Kalea", url: "https://www.mobilelegends.com/en/hero/35" },
+    ])).resolves.toBe("");
+    await expect(resolveOfficialHeroPortrait("MLBB", "Claude", fetcher, [
+      { title: "Claude", url: "https://mobilelegends.com.attacker.example/en/hero/35" },
+    ])).resolves.toBe("");
+  });
+
   it("does not use AI or search image candidates for unsupported games", async () => {
     const fetcher = vi.fn();
     await expect(resolveOfficialHeroPortrait("Mobile Legends: Bang Bang", "Claude", fetcher)).resolves.toBe("");
