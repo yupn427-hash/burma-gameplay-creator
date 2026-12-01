@@ -135,7 +135,7 @@ function Page() {
                   <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>
                   <span className="text-[11px]">{language === "en" ? "Verified portrait will appear here" : "အတည်ပြုထားသော Hero ပုံကို ဒီနေရာတွင် ပြသပါမည်"}</span>
                 </div>
-                {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 z-10 h-full w-full bg-muted/50 object-contain p-2" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
+                {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="hero-face-portrait absolute inset-0 z-10 h-full w-full" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
               </div>
               <div><h2 className="font-display text-2xl font-bold">{entry.hero}</h2><p className="mt-2 text-sm leading-7 text-muted-foreground">{entry.overview}</p></div>
             </div>

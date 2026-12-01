@@ -562,3 +562,11 @@ html[lang="my"] .app-main :where(p,li) { letter-spacing:0; }
 @media (prefers-reduced-motion:reduce) {
   .studio-result-card,.studio-choice,.studio-pill { transition:none; }
 }
+
+/* Consistent face-focused framing for official hero portraits across games. */
+.hero-face-portrait {
+  object-fit: cover;
+  object-position: 50% 24%;
+  transform: scale(1.12);
+  transform-origin: 50% 24%;
+}
