@@ -1,6 +1,6 @@
 # AI Agent Team
 
-This repository includes a manually triggered, four-role AI coding workflow:
+This repository includes a four-role AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
 
 1. **Chief** plans a small change from the task description.
 2. **Developer** proposes complete file updates on an isolated branch.
@@ -13,18 +13,29 @@ The workflow creates a pull request. It never pushes agent changes to `main` and
 
 1. Create a Gemini API key in Google AI Studio using an account and plan whose current quota suits your usage.
 2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
-3. Name the secret `GEMINI_API_KEY` and paste the key into GitHub's secret field. Do not put it in source code, commits, issues, or chat.
+3. Name the secret `GEMINI_API_KEY` and paste the key into the GitHub secret field. Do not put it in source code, commits, issues, or chat.
 4. Ensure Actions are enabled for this repository.
 
 The workflow uses the existing project default model `gemini-3.5-flash-lite`. The model can be changed by editing the workflow environment or by adding a `GEMINI_MODEL` environment value in the workflow. Free API quotas and model availability are controlled by Google and can change; the workflow is not unlimited.
 
-## Run it from a phone
+## Start from ChatGPT or another GitHub-connected client
 
-1. Open this repository on GitHub.
-2. Tap **Actions** → **AI Agent Team**.
-3. Tap **Run workflow**, enter a specific task, then start it.
-4. Open the run to view the Chief plan and validation logs.
-5. If it succeeds, open the generated pull request and review its changed files and checks before merging.
+Create a new issue in this repository with the requested task as its body and include this exact marker on its own line at the end:
+
+```html
+<!-- ai-agent-task -->
+```
+
+When the issue is opened, GitHub Actions recognizes the marker and starts the agent workflow. Ordinary issues without the marker do not start the agents. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue.
+
+The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
+
+## Run it from GitHub Actions
+
+1. Open **Actions → AI Agent Team**.
+2. Tap **Run workflow**, enter a specific task, then start it.
+3. Open the run to view the Chief plan and validation logs.
+4. If it succeeds, open the generated pull request and review its changed files and checks before merging.
 
 ## Guardrails
 
