@@ -1,0 +1,279 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { AudioLines, Captions, Download, FileVideo, Languages, LoaderCircle, Play, Scissors, Square, Subtitles, Upload, Video } from "lucide-react";
+import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/subtitle-studio")({
+  head: () => seo("AI Subtitle Studio", "Burned-in subtitle ဖုံးကွယ်ပြီး AI subtitle အသစ်ထုတ်ပါ"),
+  component: Page,
+});
+
+type Segment = { start: number; end: number; text: string };
+type TargetLanguage = "none" | "my" | "en";
+
+function formatSrtTime(seconds: number) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const milli = ms % 1000;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(milli).padStart(3, "0")}`;
+}
+
+function Page() {
+  const en = useUiLanguage() === "en";
+  const [file, setFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState("");
+  const [target, setTarget] = useState<TargetLanguage>("my");
+  const [segments, setSegments] = useState<Segment[]>([]);
+  const [coverHeight, setCoverHeight] = useState(20);
+  const [busy, setBusy] = useState<"record" | "transcribe" | "render" | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [renderUrl, setRenderUrl] = useState("");
+  const [renderName, setRenderName] = useState("subtitle-video.webm");
+  const [progress, setProgress] = useState("");
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const animationRef = useRef<number>(0);
+
+  useEffect(() => () => {
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    if (renderUrl) URL.revokeObjectURL(renderUrl);
+    if (animationRef.current) cancelAnimationFrame(animationRef.current);
+    void audioContextRef.current?.close();
+  }, [videoUrl, renderUrl]);
+
+  const chooseFile = (next: File | null) => {
+    if (!next) return;
+    if (next.size > 250 * 1024 * 1024) {
+      toast.error(en ? "Please choose a video under 250 MB." : "Video ဖိုင် 250 MB အောက်ကို ရွေးပါ။");
+      return;
+    }
+    if (!next.type.startsWith("video/")) {
+      toast.error(en ? "Choose a video file." : "Video ဖိုင်ကို ရွေးပါ။");
+      return;
+    }
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    if (renderUrl) URL.revokeObjectURL(renderUrl);
+    setFile(next);
+    setVideoUrl(URL.createObjectURL(next));
+    setRenderUrl("");
+    setSegments([]);
+    setProgress("");
+  };
+
+  const getAudioCapture = async (video: HTMLVideoElement) => {
+    let context = audioContextRef.current;
+    if (!context) {
+      context = new AudioContext();
+      audioContextRef.current = context;
+      const source = context.createMediaElementSource(video);
+      const destination = context.createMediaStreamDestination();
+      source.connect(destination);
+      source.connect(context.destination);
+      sourceNodeRef.current = source;
+      audioDestinationRef.current = destination;
+    }
+    if (context.state === "suspended") await context.resume();
+    return audioDestinationRef.current!.stream;
+  };
+
+  const transcribe = async (audio: Blob, language: TargetLanguage) => {
+    setBusy("transcribe");
+    setProgress(en ? "Uploading audio and generating timed captions…" : "အသံဖိုင်ပို့ပြီး အချိန်ကိုက် Subtitle ထုတ်နေပါတယ်…");
+    try {
+      const form = new FormData();
+      form.append("audio", audio, "video-audio.webm");
+      form.append("target", language);
+      const response = await fetch("/api/subtitles", { method: "POST", body: form });
+      const result = await response.json() as { segments?: Segment[]; error?: string };
+      if (!response.ok) throw new Error(result.error || "Subtitle generation failed.");
+      setSegments(result.segments ?? []);
+      toast.success(en ? "Timed subtitles are ready." : "အချိန်ကိုက် Subtitle များ ရပါပြီ။");
+      setProgress("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Subtitle ထုတ်၍ မရပါ။");
+      setProgress("");
+    } finally { setBusy(null); }
+  };
+
+  const startTranscription = async () => {
+    const video = videoRef.current;
+    if (!video || !file) return;
+    if (!("MediaRecorder" in window) || !("AudioContext" in window)) {
+      toast.error(en ? "This browser does not support audio capture. Try Chrome." : "ဒီ Browser မှာ အသံဖမ်းခြင်း မထောက်ပံ့ပါ။ Chrome နဲ့ စမ်းပါ။");
+      return;
+    }
+    try {
+      const stream = await getAudioCapture(video);
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("Audio recording format is not supported in this browser.");
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 64000 });
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        setRecording(false);
+        const audio = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (audio.size > 24 * 1024 * 1024) {
+          toast.error(en ? "Extracted audio exceeds 24 MB. Try a lower-resolution or shorter video." : "အသံဖိုင် 24 MB ကျော်နေပါတယ်။ Video ကို အရည်အသွေးလျှော့ပြီး ပြန်စမ်းပါ။");
+          return;
+        }
+        void transcribe(audio, target);
+      };
+      video.currentTime = 0;
+      recorder.start();
+      setRecording(true);
+      setBusy("record");
+      setProgress(en ? "Playing the video once to capture its audio…" : "Video ကို တစ်ကြိမ်ဖွင့်ပြီး အသံဖမ်းနေပါတယ်…");
+      await video.play();
+      video.onended = () => { if (recorder.state !== "inactive") recorder.stop(); };
+    } catch (error) {
+      setBusy(null);
+      setRecording(false);
+      toast.error(error instanceof Error ? error.message : "အသံဖမ်း၍ မရပါ။");
+    }
+  };
+
+  const stopCapture = () => {
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    if (videoRef.current) videoRef.current.pause();
+    setBusy(null);
+  };
+
+  const downloadSrt = () => {
+    const content = segments.map((s, i) => `${i + 1}\n${formatSrtTime(s.start)} --> ${formatSrtTime(s.end)}\n${s.text}`).join("\n\n");
+    const url = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "subtitles.srt";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const renderVideo = async () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    const audioStream = audioDestinationRef.current?.stream;
+    if (!video || !canvas || !audioStream || !segments.length) {
+      toast.error(en ? "Generate subtitles first." : "အရင်ဆုံး Subtitle ထုတ်ပါ။");
+      return;
+    }
+    if (!("MediaRecorder" in window) || !canvas.captureStream) {
+      toast.error(en ? "Video export is not supported in this browser." : "ဒီ Browser မှာ Video Export မရပါ။ Chrome ကို သုံးကြည့်ပါ။");
+      return;
+    }
+    try {
+      if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas is unavailable.");
+      const canvasStream = canvas.captureStream(30);
+      const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioStream.getAudioTracks()]);
+      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error("WebM video export is not supported in this browser.");
+      const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        const output = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
+        setRenderUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(output); });
+        setRenderName((file?.name.replace(/\.[^.]+$/, "") || "video") + "-subtitled.webm");
+        setBusy(null);
+        setProgress("");
+        toast.success(en ? "Subtitled video is ready." : "Subtitle ပါတဲ့ Video အဆင်သင့်ဖြစ်ပါပြီ။");
+      };
+      const draw = () => {
+        if (!video || !ctx) return;
+        const w = canvas.width, h = canvas.height;
+        ctx.drawImage(video, 0, 0, w, h);
+        const coverY = h * (1 - coverHeight / 100);
+        ctx.fillStyle = "#080808";
+        ctx.fillRect(0, coverY, w, h - coverY);
+        const current = segments.find((s) => video.currentTime >= s.start && video.currentTime <= s.end);
+        if (current) {
+          const fontSize = Math.max(22, Math.round(w * 0.035));
+          ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#ffffff";
+          ctx.shadowColor = "#000000";
+          ctx.shadowBlur = 4;
+          const words = current.text.split(/\s+/);
+          const lines: string[] = [];
+          let line = "";
+          for (const word of words) {
+            const test = line ? line + " " + word : word;
+            if (ctx.measureText(test).width > w * 0.88 && line) { lines.push(line); line = word; }
+            else line = test;
+          }
+          if (line) lines.push(line);
+          const lineHeight = fontSize * 1.25;
+          const centerY = coverY + (h - coverY) / 2;
+          lines.slice(0, 3).forEach((text, index) => ctx.fillText(text, w / 2, centerY + (index - (Math.min(lines.length, 3) - 1) / 2) * lineHeight, w * 0.9));
+          ctx.shadowBlur = 0;
+        }
+        if (!video.paused && !video.ended) animationRef.current = requestAnimationFrame(draw);
+      };
+      recorder.start(1000);
+      setBusy("render");
+      setProgress(en ? "Rendering in real time. Keep this page open until it finishes…" : "Video ကို အချိန်နဲ့အမျှ Render လုပ်နေပါတယ်။ ပြီးတဲ့အထိ ဒီစာမျက်နှာကို ဖွင့်ထားပါ…");
+      video.currentTime = 0;
+      video.onended = () => { cancelAnimationFrame(animationRef.current); if (recorder.state !== "inactive") recorder.stop(); };
+      await video.play();
+      draw();
+    } catch (error) {
+      setBusy(null);
+      setProgress("");
+      toast.error(error instanceof Error ? error.message : "Video render မအောင်မြင်ပါ။");
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5 pb-8">
+      <PageHeader title="AI Subtitle Studio" desc={en ? "Cover hardcoded subtitles, transcribe speech, translate captions, and export a subtitled video." : "Video ပေါ်မှာ ကပ်နေတဲ့ Subtitle အဟောင်းကို ဖုံးပြီး AI နဲ့ စာတန်းအသစ်ထုတ်၊ ဘာသာပြန်ကာ Video ပြန်ထုတ်ပါ။"} />
+      <section className="panel space-y-4 p-4 sm:p-6">
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4 or WebM · up to 250 MB · around 10 minutes" : "MP4 / WebM · 250 MB အထိ · ၁၀ မိနစ်ဝန်းကျင်"}</p></div></div>
+        <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
+          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "The video stays in your browser during processing." : "လုပ်ဆောင်နေစဉ် Video ကို Browser ထဲမှာပဲ ထားပါမယ်။"}</span>
+          <input className="sr-only" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}/>
+        </label>
+        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        <div className="space-y-2"><label className="text-sm font-semibold">{en ? "Subtitle language" : "Subtitle ဘာသာစကား"}</label><select className="field w-full" value={target} onChange={(event) => setTarget(event.target.value as TargetLanguage)}><option value="my">မြန်မာဘာသာသို့ ဘာသာပြန်မည်</option><option value="en">Translate to English</option><option value="none">မူရင်းပြောတဲ့ဘာသာစကားအတိုင်း</option></select></div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void startTranscription()} disabled={!file || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & create subtitles" : "အသံဖမ်းပြီး Subtitle ထုတ်မယ်"}</button>
+          {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
+        </div>
+        {progress && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>{progress}</p>}
+      </section>
+
+      {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Captions className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Review subtitles" : "၀၂ · Subtitle စစ်ဆေးပါ"}</h2><p className="text-xs text-muted-foreground">{segments.length} {en ? "timed captions" : "ကြောင်း ရှိပါတယ်"}</p></div></div><button type="button" onClick={downloadSrt} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold"><Download className="h-4 w-4"/>SRT</button></div>
+        <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border p-3">{segments.map((s, i) => <div key={i} className="grid grid-cols-[88px_1fr] gap-3 border-b border-border/60 pb-2 text-sm last:border-0"><span className="font-mono text-[11px] text-muted-foreground">{formatSrtTime(s.start).slice(3, 8)}</span><p>{s.text}</p></div>)}</div>
+      </section>}
+
+      {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Scissors className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "03 · Cover old subtitles & export" : "၀၃ · Subtitle အဟောင်းဖုံးပြီး Video ထုတ်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "A solid band covers the old burned-in text. New translated captions appear over it." : "အောက်ခြေက အနက်ရောင်အကွက်နဲ့ စာတန်းအဟောင်းကို ဖုံးပြီး စာတန်းအသစ် ပြပေးပါမယ်။"}</p></div></div>
+        <label className="block space-y-2 text-sm">{en ? "Old subtitle cover height" : "စာတန်းအဟောင်းဖုံးမယ့် အမြင့်"} · {coverHeight}%
+          <input className="w-full accent-primary" type="range" min="10" max="35" step="1" value={coverHeight} onChange={(event) => setCoverHeight(Number(event.target.value))}/>
+        </label>
+        <p className="text-xs text-muted-foreground">{en ? "This covers the bottom strip; increase the height if the original subtitles sit higher. It does not reconstruct the hidden background pixels." : "အောက်ခြေက စာတန်းအဟောင်းနေရာကို ဖုံးပေးတာပါ။ မူရင်းစာတန်းက ပိုမြင့်နေရင် အမြင့်တိုးပါ။ စာတန်းအောက်က နောက်ခံပုံရိပ်ကို မူလအတိုင်း ပြန်ဖန်တီးတာ မဟုတ်ပါ။"}</p>
+        <button type="button" onClick={() => void renderVideo()} disabled={busy !== null} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><Video className="h-4 w-4"/>{en ? "Render subtitled video" : "Subtitle ပါတဲ့ Video ထုတ်မယ်"}</button>
+        <canvas ref={canvasRef} className="hidden"/>
+        {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">WebM format · {en ? "Original video audio is retained." : "မူရင်း Video အသံကို ထည့်ထားပါတယ်။"}</p></div>}
+      </section>}
+      <section className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-6 text-muted-foreground">
+        <p className="font-semibold text-foreground">{en ? "Important for free processing" : "Free Plan အသုံးပြုရာတွင် သတိပြုရန်"}</p>
+        <p>{en ? "Audio is captured while the video plays once, so a 10-minute video takes about 10 minutes to transcribe. Groq Free Tier currently limits direct audio uploads to 25 MB. Export also runs in real time in your browser and produces WebM, not MP4. Keep the screen awake and this page open. The old subtitle is covered by a solid strip; true AI background inpainting is not included because a reliable free 10-minute video inpainting API is not available." : "Video ကို တစ်ကြိမ်ဖွင့်ပြီး အသံဖမ်းတာကြောင့် ၁၀ မိနစ် Video ဆို ၁၀ မိနစ်ခန့် ကြာနိုင်ပါတယ်။ Groq Free Tier အသံ Upload က 25 MB အထိပါ။ Video Export ကလည်း Browser ထဲမှာ အချိန်နဲ့အမျှ လုပ်ဆောင်ပြီး WebM ဖိုင် ထုတ်ပေးပါတယ် (MP4 မဟုတ်ပါ)။ Screen မပိတ်ဘဲ ဒီစာမျက်နှာကို ဖွင့်ထားပါ။ စာတန်းအဟောင်းကို အကွက်နဲ့ ဖုံးပေးတာဖြစ်ပြီး AI နဲ့ နောက်ခံပုံရိပ်ကို ပြန်ဖော်ထုတ်ခြင်း မပါဝင်သေးပါ။"}</p>
+      </section>
+    </div>
+  );
+}
