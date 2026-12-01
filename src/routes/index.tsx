@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
-  ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, CheckCircle2,
+  ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, Captions, CheckCircle2,
   Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
   Target, WandSparkles, Zap,
 } from "lucide-react";
@@ -62,7 +62,8 @@ function CrossfadeHeroArtwork() {
 const TOOL_CARDS = [
   { to: "/ideas" as const, icon: WandSparkles, number: "01", titleMy: "Gaming Creator Studio", titleEn: "Gaming Creator Studio", descMy: "Idea၊ Script၊ Caption နဲ့ Hashtag ကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။", descEn: "Turn one gaming topic into ideas, scripts, captions, and hashtags.", iconTone: "text-lime-300" },
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
-  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
+  { to: "/subtitle-studio" as const, icon: Captions, number: "03", titleMy: "AI Subtitle Studio", titleEn: "AI Subtitle Studio", descMy: "Video ပေါ်က စာတန်းအဟောင်းဖုံးပြီး AI Subtitle အသစ်ထုတ်ပါ။", descEn: "Cover burned-in captions, translate speech, and export subtitled videos.", iconTone: "text-amber-300" },
+  { to: "/encyclopedia" as const, icon: BookOpen, number: "04", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
   { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "07", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
 ];
 
