@@ -57,3 +57,5 @@ The long-term organization charter, staged capability roadmap and durable execut
 - `.github/agents/task-queue.mjs` — queue state machine for claiming, retrying, completing and recovering tasks.
 
 The task queue helper is a persistence primitive, not yet a fully autonomous scheduler. Scheduled dispatch, safe queue-to-agent execution, quota-aware resume and completion evidence integration remain roadmap work. Do not describe the team as fully autonomous until those stages are implemented and verified.
+
+The queue helper is covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs`. The read-only `Validate Agent Queue` workflow syntax-checks the helper and runs those state-machine tests for pull requests touching agent files. Queue execution itself remains disabled until the scheduler milestone is implemented.
