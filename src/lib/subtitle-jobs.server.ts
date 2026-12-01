@@ -39,6 +39,7 @@ type JobRow = {
   target_language: string | null;
   progress: number;
   retry_count: number;
+  last_error?: string | null;
   metadata: Record<string, unknown>;
   result: Record<string, unknown>;
 };
