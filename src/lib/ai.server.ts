@@ -6,7 +6,7 @@ import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { loadAiLearningMemoryContext } from "./ai-learning-memory";
-import { clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
+import { attachMatchingHeroImageCandidate } from "./hero-artwork-policy";
 import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
 type AiRuntimeEnv = {
@@ -266,18 +266,33 @@ Use relevant retrieved sources to support the answer. Prefer official publisher/
   };
 }
 
-function attachVerifiedWebImages<T>(value: T, _images: WebSearchImage[]): T {
-  // A search-image URL being available does not prove that it depicts this exact
-  // hero, skill, or item. Keep all generated artwork hidden until curated attribution exists.
-  return clearUnverifiedHeroArtwork(value);
+function attachVerifiedWebImages<T>(
+  value: T,
+  images: WebSearchImage[],
+  identity?: { game: string; hero: string },
+): T {
+  // Search-image URLs are used only when their result description names the exact hero.
+  // Skills and build-item artwork remain cleared and text-only.
+  return attachMatchingHeroImageCandidate(value, images, identity);
 }
-async function attachOfficialHeroPortrait<T>(value: T, sources: WebSearchSource[]): Promise<T> {
+async function attachOfficialHeroPortrait<T>(
+  value: T,
+  sources: WebSearchSource[],
+  identity?: { game: string; hero: string },
+): Promise<T> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = value as Record<string, unknown>;
-  if (typeof record.game !== "string" || typeof record.hero !== "string") return value;
-  // AI and web-image candidates are never trusted for artwork identity.
-  // Resolve portraits only from a publisher-controlled roster or profile.
-  record.heroImageUrl = await resolveOfficialHeroPortrait(record.game, record.hero, fetch, sources);
+  const game = identity?.game ?? (typeof record.game === "string" ? record.game : "");
+  const hero = identity?.hero ?? (typeof record.hero === "string" ? record.hero : "");
+  if (!game || !hero) return value;
+  if (identity) {
+    record.game = game;
+    record.hero = hero;
+  }
+  // Prefer a publisher portrait when available; otherwise keep the matching image-search result.
+  const currentCandidate = typeof record.heroImageUrl === "string" ? record.heroImageUrl : "";
+  const officialPortrait = await resolveOfficialHeroPortrait(game, hero, fetch, sources);
+  record.heroImageUrl = officialPortrait || currentCandidate;
   return value;
 }
 
@@ -1288,7 +1303,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptRequestAttempted = false;
   try {
@@ -1308,7 +1323,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v11:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v12:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
     if (cache && cacheKey) {
       try {
@@ -1382,7 +1397,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(memoryEnrichedPrompt);
-    let parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, webSearch.sources), webSearch.images), webSearch.sources) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
+    let parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, webSearch.sources), webSearch.images, options?.heroIdentity), webSearch.sources, options?.heroIdentity) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1417,7 +1432,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${memoryEnrichedPrompt}\nJSON to repair:\n${repairInput}`
       );
       finalResponse = repairResponse;
-      parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, webSearch.sources), webSearch.images), webSearch.sources) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
+      parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, webSearch.sources), webSearch.images, options?.heroIdentity), webSearch.sources, options?.heroIdentity) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
