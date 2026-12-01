@@ -129,14 +129,17 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
             if (contentLength > subtitleUploadLimits.MAX_AUDIO_BYTES) return safeJson({ error: "Extracted audio သည် 24MB အောက် ဖြစ်ရပါမည်။" }, 413);
             const bytes = await request.arrayBuffer();
             if (bytes.byteLength < 1024 || bytes.byteLength > subtitleUploadLimits.MAX_AUDIO_BYTES || (contentLength > 0 && bytes.byteLength !== contentLength)) return safeJson({ error: "Audio အရွယ်အစား မကိုက်ညီပါ။" }, 400);
-            const audioKey = `subtitle-sources/${auth.id}/${jobId}/audio.webm`;
-            await storage.put(audioKey, bytes, { httpMetadata: { contentType: "audio/webm" } });
+            const audioMime = (request.headers.get("content-type") ?? "audio/webm").split(";")[0].trim().toLowerCase();
+            if (!["audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg"].includes(audioMime)) return safeJson({ error: "Audio format ကို မထောက်ပံ့ပါ။" }, 415);
+            const audioExtension = audioMime === "audio/mp4" ? "m4a" : audioMime === "audio/ogg" ? "ogg" : audioMime === "audio/mpeg" ? "mp3" : "webm";
+            const audioKey = `subtitle-sources/${auth.id}/${jobId}/audio.${audioExtension}`;
+            await storage.put(audioKey, bytes, { httpMetadata: { contentType: audioMime } });
             const { data: processing, error } = await auth.admin.from("subtitle_jobs").update({
               status: "processing",
               stage: "transcription",
               progress: 10,
               target_language: target,
-              metadata: { ...job.metadata, audioObjectKey: audioKey },
+              metadata: { ...job.metadata, audioObjectKey: audioKey, audioMimeType: audioMime },
               last_error: null,
               updated_at: new Date().toISOString(),
             }).eq("id", jobId).eq("user_id", auth.id).eq("status", "queued").select("id").maybeSingle();
