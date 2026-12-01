@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build, type-check, lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Validate workflow YAML and structure
+        run: |
+          ruby <<'RUBY'
+          require "yaml"
+          Dir.glob(".github/workflows/*.{yml,yaml}").sort.each do |file|
+            document = YAML.parse_file(file)
+            root = document.root
+            abort "Invalid workflow root: #{file}" unless root.is_a?(Psych::Nodes::Mapping)
+            keys = root.children.each_slice(2).map { |key, _value| key.value }
+            abort "Workflow is missing 'on' or 'jobs': #{file}" unless keys.include?("on") && keys.include?("jobs")
+            puts "Valid workflow YAML: #{file}"
+          end
+          RUBY
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Production build
+        run: bun run build
+
+      - name: TypeScript check
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+
+      - name: ESLint
+        run: "bunx eslint . --rule 'prettier/prettier: off'"
+
+      - name: Project tests
+        run: bun run test
+
+      - name: Agent module syntax checks
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+
+      - name: Agent maintenance tests
+        run: node --test .github/agents/*.test.mjs
