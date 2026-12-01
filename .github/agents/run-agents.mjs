@@ -22,7 +22,8 @@ function allowedFile(file) {
     "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
   ];
   if (blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
-  if (/(^|\\/)(auth|authentication|session|supabase|secrets?)(\\.|\\/|-|$)/i.test(normalized)) return false;
+  const segments = normalized.toLowerCase().split("/");
+  if (segments.some((segment) => /^(auth|authentication|session|supabase|secrets?)(\\.|-|$)/.test(segment))) return false;
   return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
