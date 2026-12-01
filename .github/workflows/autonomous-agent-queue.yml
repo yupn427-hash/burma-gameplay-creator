@@ -122,7 +122,8 @@ jobs:
           gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f task="$TASK_DESCRIPTION" \
             -f task_id="$TASK_ID" \
-            -f issue_number="$ISSUE_NUMBER"
+            -f issue_number="$ISSUE_NUMBER" \
+            -f attempt_count="${ATTEMPT_COUNT}"
           echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
 
       - name: Attach issue reference to the claimed task
