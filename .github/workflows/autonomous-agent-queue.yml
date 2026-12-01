@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: read
   issues: write
 
@@ -107,6 +108,22 @@ jobs:
             URL="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "[Agent Queue] $TASK_TITLE" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch the Agent Team explicitly
+        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          ISSUE_URL: ${{ steps.issue.outputs.url }}
+        run: |
+          set -euo pipefail
+          ISSUE_NUMBER="${ISSUE_URL##*/}"
+          gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f task="$TASK_DESCRIPTION" \
+            -f task_id="$TASK_ID" \
+            -f issue_number="$ISSUE_NUMBER"
+          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
 
       - name: Attach issue reference to the claimed task
         if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
