@@ -27,6 +27,7 @@ type SubtitleQuery = PromiseLike<{ data: unknown; error: unknown }> & {
   delete(): SubtitleQuery;
   eq(column: string, value: unknown): SubtitleQuery;
   lt(column: string, value: unknown): SubtitleQuery;
+  in(column: string, values: unknown[]): SubtitleQuery;
   order(column: string, options?: { ascending?: boolean }): SubtitleQuery;
   limit(count: number): SubtitleQuery;
   maybeSingle(): Promise<{ data: unknown; error: unknown }>;
