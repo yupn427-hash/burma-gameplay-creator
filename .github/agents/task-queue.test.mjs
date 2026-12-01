@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const SCRIPT = fileURLToPath(new URL("./task-queue.mjs", import.meta.url));
+const baseTask = (id, extra = {}) => ({
+  id, title: id, description: "test", status: "queued", priority: 1,
+  dependencies: [], attempt_count: 0, created_at: "2026-12-01T00:00:00.000Z",
+  retry_after: null, checkpoint: "initial", acceptance_criteria: ["works"], ...extra,
+});
+async function fixture(tasks) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-queue-"));
+  await fs.mkdir(path.join(root, ".github/agents"), { recursive: true });
+  await fs.writeFile(path.join(root, ".github/agents/tasks.json"), JSON.stringify({ schema_version: 1, tasks }));
+  await fs.writeFile(path.join(root, ".github/agents/state.json"), JSON.stringify({ schema_version: 1 }));
+  return root;
+}
+function run(root, ...args) {
+  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: "utf8" });
+}
+async function readQueue(root) {
+  return JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
+}
+test("claims the highest-priority task whose dependencies are complete", async (t) => {
+  const root = await fixture([
+    baseTask("parent-task", { status: "completed" }),
+    baseTask("blocked-child", { priority: 100, dependencies: ["parent-task-missing"] }),
+    baseTask("ready-low", { priority: 5, dependencies: ["parent-task"] }),
+    baseTask("ready-high", { priority: 20 }),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "claim");
+  assert.equal(result.status, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout.trim());
+  assert.equal(parsed.claimed, true);
+  assert.equal(parsed.task.id, "ready-high");
+  assert.equal((await readQueue(root)).tasks.find((x) => x.id === "ready-high").attempt_count, 1);
+});
+test("does not claim tasks with unfinished dependencies", async (t) => {
+  const root = await fixture([baseTask("parent-task"), baseTask("child-task", { dependencies: ["parent-task"] })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "claim");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout.trim()).claimed, true);
+  const second = run(root, "claim");
+  assert.equal(JSON.parse(second.stdout.trim()).claimed, false);
+});
+test("requires evidence before marking a task completed", async (t) => {
+  const root = await fixture([baseTask("evidence-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  assert.equal(run(root, "claim").status, 0);
+  const rejected = run(root, "complete", "evidence-task");
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /Completion requires evidence/);
+  const accepted = run(root, "complete", "evidence-task", "evidence=commit-abc123");
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "completed");
+  assert.equal(task.evidence, "commit-abc123");
+});
+test("applies bounded retry backoff and blocks after the maximum attempts", async (t) => {
+  const root = await fixture([baseTask("retry-task", { attempt_count: 3, status: "in_progress" })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "retry", "retry-task", "error=quota exhausted");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
+});
+test("recovers stale in-progress tasks to retry_wait", async (t) => {
+  const root = await fixture([baseTask("stale-task", { status: "in_progress", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "retry_wait");
+  assert.match(task.last_error, /Recovered stale/);
+});
