@@ -23,7 +23,7 @@ describe("Tavily research freshness", () => {
 describe("Tavily request caching and credit protection", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("coalesces duplicate requests and serves subsequent results from KV cache", async () => {
+  it("keeps concurrent requests independent and serves completed results from KV cache", async () => {
     const store = new Map<string, string>();
     const kv = {
       get: async (key: string) => store.get(key) ?? null,
@@ -50,7 +50,7 @@ describe("Tavily request caching and credit protection", () => {
     expect(first.results).toHaveLength(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ include_published_date: true });
     expect(duplicate.results).toHaveLength(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(cached.cached).toBe(true);
     expect(cached.creditsReserved).toBe(0);
   });
