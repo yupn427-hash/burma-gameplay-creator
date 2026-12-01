@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
-  ArrowRight, ArrowUpRight, BookOpen, BrainCircuit, CalendarDays, CheckCircle2,
+  ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, CalendarDays, CheckCircle2,
   Compass, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
   Target, TrendingUp, WandSparkles, Zap,
 } from "lucide-react";
@@ -61,11 +61,12 @@ function CrossfadeHeroArtwork() {
 
 const TOOL_CARDS = [
   { to: "/ideas" as const, icon: WandSparkles, number: "01", titleMy: "Gaming Creator Studio", titleEn: "Gaming Creator Studio", descMy: "Idea၊ Script၊ Caption နဲ့ Hashtag ကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။", descEn: "Turn one gaming topic into ideas, scripts, captions, and hashtags.", iconTone: "text-lime-300" },
-  { to: "/encyclopedia" as const, icon: BookOpen, number: "02", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
-  { to: "/tiktok-analyzer" as const, icon: TrendingUp, number: "03", titleMy: "TikTok Creator Hub", titleEn: "TikTok Creator Hub", descMy: "Account အခြေအနေ၊ Content performance နဲ့ Growth plan ကို လေ့လာပါ။", descEn: "Review account performance and build a creator growth plan.", iconTone: "text-violet-300" },
-  { to: "/planner" as const, icon: CalendarDays, number: "04", titleMy: "Content Planner", titleEn: "Content Planner", descMy: "ဘယ်နေ့ ဘာတင်မလဲဆိုတာ ကြိုတင်စီစဉ်ပြီး မှတ်သားပါ။", descEn: "Organize your upcoming posts and publishing schedule.", iconTone: "text-amber-300" },
-  { to: "/tiktok-discovery" as const, icon: Compass, number: "05", titleMy: "MOBA Video Discovery", titleEn: "MOBA Video Discovery", descMy: "Gaming video trend နဲ့ စိတ်ဝင်စားဖွယ် content တွေကို ရှာပါ။", descEn: "Discover gaming videos and content inspiration.", iconTone: "text-sky-300" },
-  { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "06", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
+  { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
+  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
+  { to: "/tiktok-analyzer" as const, icon: TrendingUp, number: "04", titleMy: "TikTok Creator Hub", titleEn: "TikTok Creator Hub", descMy: "Account အခြေအနေ၊ Content performance နဲ့ Growth plan ကို လေ့လာပါ။", descEn: "Review account performance and build a creator growth plan.", iconTone: "text-violet-300" },
+  { to: "/planner" as const, icon: CalendarDays, number: "05", titleMy: "Content Planner", titleEn: "Content Planner", descMy: "ဘယ်နေ့ ဘာတင်မလဲဆိုတာ ကြိုတင်စီစဉ်ပြီး မှတ်သားပါ။", descEn: "Organize your upcoming posts and publishing schedule.", iconTone: "text-amber-300" },
+  { to: "/tiktok-discovery" as const, icon: Compass, number: "06", titleMy: "MOBA Video Discovery", titleEn: "MOBA Video Discovery", descMy: "Gaming video trend နဲ့ စိတ်ဝင်စားဖွယ် content တွေကို ရှာပါ။", descEn: "Discover gaming videos and content inspiration.", iconTone: "text-sky-300" },
+  { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "07", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
 ];
 
 function Home() {
@@ -198,7 +199,7 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">6 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">7 WORKSPACES</span>
         </div>
         <div className="grid grid-cols-3 gap-x-2 gap-y-7 sm:gap-x-4 sm:gap-y-9">
           {TOOL_CARDS.map((tool) => (
