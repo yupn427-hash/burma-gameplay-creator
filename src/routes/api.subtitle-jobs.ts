@@ -103,14 +103,18 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
               return safeJson({ error: "Video အပိုင်းအားလုံး မတင်ရသေးပါ။" }, 409);
             }
             const completed = await storage.resumeMultipartUpload(job.source_object_key, uploadId).complete(parts);
-            const { error } = await auth.admin.from("subtitle_jobs").update({
+            const { data: queued, error } = await auth.admin.from("subtitle_jobs").update({
               status: "queued",
               stage: "audio_extraction",
               progress: 0,
               metadata: { ...job.metadata, sourceETag: completed.httpEtag, uploadedParts: parts },
               updated_at: new Date().toISOString(),
-            }).eq("id", jobId).eq("user_id", auth.id);
+            }).eq("id", jobId).eq("user_id", auth.id).eq("status", "uploading").select("id").maybeSingle();
             if (error) throw error;
+            if (!queued) {
+              await storage.delete(job.source_object_key);
+              return safeJson({ error: "Upload ကို ပယ်ဖျက်ထားသောကြောင့် အပြီးသတ်မရပါ။" }, 409);
+            }
             return safeJson({ success: true, jobId, status: "queued" }, 200);
           }
 
@@ -127,7 +131,7 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
             if (bytes.byteLength < 1024 || bytes.byteLength > subtitleUploadLimits.MAX_AUDIO_BYTES || (contentLength > 0 && bytes.byteLength !== contentLength)) return safeJson({ error: "Audio အရွယ်အစား မကိုက်ညီပါ။" }, 400);
             const audioKey = `subtitle-sources/${auth.id}/${jobId}/audio.webm`;
             await storage.put(audioKey, bytes, { httpMetadata: { contentType: "audio/webm" } });
-            const { error } = await auth.admin.from("subtitle_jobs").update({
+            const { data: processing, error } = await auth.admin.from("subtitle_jobs").update({
               status: "processing",
               stage: "transcription",
               progress: 10,
@@ -135,8 +139,12 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
               metadata: { ...job.metadata, audioObjectKey: audioKey },
               last_error: null,
               updated_at: new Date().toISOString(),
-            }).eq("id", jobId).eq("user_id", auth.id);
+            }).eq("id", jobId).eq("user_id", auth.id).eq("status", "queued").select("id").maybeSingle();
             if (error) throw error;
+            if (!processing) {
+              await storage.delete(audioKey);
+              return safeJson({ error: "ဒီ Job ကို ပယ်ဖျက်ထားခြင်း သို့မဟုတ် ပြောင်းလဲထားခြင်းကြောင့် Audio ကို မသိမ်းနိုင်ပါ။" }, 409);
+            }
             return safeJson({ success: true, jobId, status: "processing" }, 202);
           }
 
@@ -185,12 +193,13 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
           const uploaded = await subtitleStorage(env).resumeMultipartUpload(job.source_object_key, uploadId).uploadPart(partNumber, bytes);
           const current = Array.isArray(job.metadata?.uploadedParts) ? job.metadata.uploadedParts as Array<{ partNumber: number; etag: string }> : [];
           const updated = [...current.filter((p) => p.partNumber !== partNumber), { partNumber: uploaded.partNumber, etag: uploaded.etag }].sort((a, b) => a.partNumber - b.partNumber);
-          const { error } = await auth.admin.from("subtitle_jobs").update({
+          const { data: saved, error } = await auth.admin.from("subtitle_jobs").update({
             metadata: { ...job.metadata, uploadedParts: updated },
             progress: Math.min(99, Math.round(updated.length / totalParts * 100)),
             updated_at: new Date().toISOString(),
-          }).eq("id", jobId).eq("user_id", auth.id);
+          }).eq("id", jobId).eq("user_id", auth.id).eq("status", "uploading").select("id").maybeSingle();
           if (error) throw error;
+          if (!saved) return safeJson({ error: "Upload session ကို ပယ်ဖျက်ထားပါပြီ။" }, 409);
           return safeJson({ partNumber, etag: uploaded.etag, uploadedParts: updated.length, totalParts }, 200);
         } catch (error) {
           console.error("Subtitle part upload failed", error);
