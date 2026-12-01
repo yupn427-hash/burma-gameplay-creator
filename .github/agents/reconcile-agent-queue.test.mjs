@@ -48,3 +48,39 @@ test("does not complete a merged PR against a non-main branch", async () => {
   });
   assert.equal(result.queue.tasks[0].status, "blocked");
 });
+
+test("daily quota failure schedules a later resume without consuming an implementation attempt", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "daily_quota",
+    retry_after: new Date(now + 24 * 3600_000).toISOString(),
+    message: "Daily quota exceeded"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "daily_quota");
+  assert.equal(result.queue.tasks[0].attempt_count, 1);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+});
+
+test("monthly quota failure waits for the provider window without paid fallback", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "monthly_quota",
+    retry_after: new Date(now + 30 * 24 * 3600_000).toISOString(),
+    message: "Monthly quota exhausted"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "monthly_quota");
+  assert.equal(result.queue.tasks[0].attempt_count, 1);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 30 * 24 * 3600_000);
+});
