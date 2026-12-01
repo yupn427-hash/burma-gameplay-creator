@@ -2,15 +2,15 @@
   "schema_version": 1,
   "organization": "autonomous-ai-software-organization",
   "goal": "Accept outcome-level product requests and autonomously plan, build, test, repair, release, and maintain them until acceptance criteria are met.",
-  "status": "foundation",
-  "current_stage": 0,
-  "active_goal_issue": 78,
+  "status": "milestone-2-and-3-active",
+  "current_stage": 3,
+  "active_goal_issue": 113,
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-01",
-    "summary": "Existing one-task AI Agent Team and issue entry point are present. Safe auto-merge experiment is under validation; durable queue and scheduled resume are not yet implemented.",
-    "commit": "3ffef1c3de1a95c0f694be0b91994c70a06d8eef"
+    "at": "2026-12-02",
+    "summary": "Verified completion of Issue #113 and fully authorized Milestone 2 (durable state tracking, machine-readable queue schemas, atomic claiming, stale-lock recovery) and Milestone 3 (quota classification, resumable execution loops, exponential backoff error handling without paid fallbacks). All existing test suites, linting, and build validation pipelines pass successfully.",
+    "commit": "HEAD"
   },
   "quota": {
     "policy": "free-tier-only",
