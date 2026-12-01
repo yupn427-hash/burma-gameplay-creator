@@ -148,38 +148,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-            <div key={mission.id} className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-white/[.035]">
-              <button type="button" onClick={() => toggleMission(mission.id, mission.xp)} aria-label={(done ? (language === "en" ? "Mark incomplete: " : "မပြီးသေးကြောင်း ပြရန်: ") : (language === "en" ? "Mark complete: " : "ပြီးမြောက်ကြောင်း မှတ်ရန်: ")) + (language === "en" ? mission.en : mission.my)} aria-pressed={done} className="shrink-0 rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                {done ? <CheckCircle2 className="h-[17px] w-[17px]" /> : <Circle className="h-[17px] w-[17px] text-muted-foreground" />}
-              </button>
-              <Link to={mission.to} onClick={() => setOpen(false)} className={"min-w-0 flex-1 truncate text-[11px] font-medium transition-colors hover:text-primary " + (done ? "text-muted-foreground line-through" : "text-sidebar-foreground/90")}>
-                {language === "en" ? mission.en : mission.my}
-              </Link>
-              <span className="shrink-0 text-[10px] font-bold tabular-nums text-primary">+{mission.xp} XP</span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-3 border-t border-primary/15 pt-3">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[.12em] text-muted-foreground">
-            <Trophy className="h-3 w-3 text-primary" aria-hidden="true" />
-            {language === "en" ? "Creator Level" : "Creator Level"}
-          </div>
-          <span className="font-display text-xs font-extrabold text-primary">LV. {creatorLevel}</span>
-        </div>
-        <div role="progressbar" aria-label={language === "en" ? "Progress to next creator level" : "နောက် Level သို့ တိုးတက်မှု"} aria-valuemin={0} aria-valuemax={1000} aria-valuenow={levelProgress} className="h-1.5 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-gradient-to-r from-lime-400 to-emerald-400 transition-all duration-300" style={{ width: `${levelProgress / 10}%` }} />
-        </div>
-        <div className="mt-1 flex items-center justify-between text-[9px] font-medium text-muted-foreground">
-          <span>{creatorXp.toLocaleString()} XP</span>
-          <span>{(1000 - levelProgress).toLocaleString()} XP {language === "en" ? "to next level" : "နောက် Level အထိ"}</span>
-        </div>
-      </div>
-    </section>
-  );
-
-  return (
     <div className="app-shell flex min-h-screen w-full">
       <a href="#main-content" className="skip-link">{language === "en" ? "Skip to main content" : "အဓိကအကြောင်းအရာသို့ ကျော်ရန်"}</a>
       <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[224px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
