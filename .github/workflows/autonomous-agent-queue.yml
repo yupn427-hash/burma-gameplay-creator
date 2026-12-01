@@ -93,11 +93,6 @@ jobs:
             URL="$(printf '%s' "$EXISTING" | jq -r '.url')"
             ISSUE_NUMBER="${URL##*/}"
             echo "Reusing existing task issue: $URL"
-            if [ "$ATTEMPT_COUNT" -gt 1 ]; then
-              ISSUE_STATE="$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')"
-              if [ "$ISSUE_STATE" = "OPEN" ]; then gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --reason "not_planned"; fi
-              gh issue reopen "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
-            fi
           else
             BODY="<!-- ai-agent-task -->
           <!-- queue-task-id: $TASK_ID -->
