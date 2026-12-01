@@ -30,7 +30,8 @@ export const Route = createFileRoute("/api/subtitles")({
           if (audio.size > 24 * 1024 * 1024) return Response.json({ error: "အသံဖိုင် 24 MB ကျော်နေပါတယ်။ Video ကို အပိုင်းခွဲပြီး ပြန်လုပ်ပါ။" }, { status: 413 });
           const targetLanguage = target === "my" || target === "en" ? target : "none";
 
-          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS);
+          // One processing attempt is counted per submitted subtitle job. Retries consume the same daily budget.
+          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS, { minuteLimit: 3, dailyLimit: 5 });
           const upstream = new FormData();
           upstream.append("file", audio, audio.name || "video-audio.webm");
           upstream.append("model", "whisper-large-v3-turbo");
@@ -78,7 +79,9 @@ export const Route = createFileRoute("/api/subtitles")({
           return Response.json({ segments, sourceText: data.text ?? "" }, { headers: { "Cache-Control": "no-store" } });
         } catch (error) {
           console.error("Subtitle processing failed", error);
-          return Response.json({ error: error instanceof Error ? error.message : "Subtitle ပြုလုပ်ရာတွင် အမှားဖြစ်နေပါတယ်။" }, { status: 500 });
+          const message = error instanceof Error ? error.message : "Subtitle ပြုလုပ်ရာတွင် အမှားဖြစ်နေပါတယ်။";
+          const isRateLimited = /အသုံးပြုမှုများလွန်း|အသုံးပြုခွင့် ပြည့်/.test(message);
+          return Response.json({ error: message }, { status: isRateLimited ? 429 : 500 });
         }
       },
     },
