@@ -18,6 +18,7 @@ type R2Bucket = {
   resumeMultipartUpload(key: string, uploadId: string): R2Upload;
   put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  head(key: string): Promise<{ size: number; httpEtag: string } | null>;
   delete(key: string | string[]): Promise<void>;
 };
 type SubtitleQuery = PromiseLike<{ data: unknown; error: unknown }> & {
