@@ -103,3 +103,21 @@ test("newer successful PR evidence supersedes an older quota failure", async () 
   assert.equal(result.queue.tasks[0].status, "completed");
   assert.equal(result.queue.tasks[0].commit_sha, "merged123");
 });
+
+test("publish permission failure retries later without consuming implementation attempts", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "publish_error",
+    retry_after: new Date(now + 24 * 3600_000).toISOString(),
+    message: "Actions PR creation permission is disabled"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for publish failure"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "publish_error");
+  assert.equal(result.queue.tasks[0].attempt_count, 1);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+});
