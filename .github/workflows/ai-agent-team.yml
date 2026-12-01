@@ -61,8 +61,8 @@ jobs:
       - name: Export patch as inert data
         run: |
           set -euo pipefail
-          git add -N -- src
-          git diff --binary -- src > /tmp/agent.patch
+          git add -N -- src .github/agents
+          git diff --binary -- src .github/agents > /tmp/agent.patch
           test -s /tmp/agent.patch
           sha256sum /tmp/agent.patch | awk '{print $1}' > /tmp/agent.patch.sha256
       - uses: actions/upload-artifact@v4
@@ -100,12 +100,12 @@ jobs:
           git apply --check /tmp/agent-patch/agent.patch
           git apply /tmp/agent-patch/agent.patch
           git diff --check
-          COUNT="$(git diff --name-only -- src | wc -l | tr -d ' ')"
+          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
           test "$COUNT" -ge 1
           test "$COUNT" -le 5
           while IFS= read -r file; do
-            case "$file" in src/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
-          done < <(git diff --name-only -- src)
+            case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
+          done < <(git diff --name-only -- src .github/agents)
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -121,7 +121,7 @@ jobs:
           bun run test
       - name: Re-export the exact validated patch
         run: |
-          git diff --binary -- src > /tmp/validated-agent.patch
+          git diff --binary -- src .github/agents > /tmp/validated-agent.patch
           sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
       - uses: actions/upload-artifact@v4
         with:
@@ -163,12 +163,12 @@ jobs:
           git apply --check /tmp/validated-patch/validated-agent.patch
           git apply /tmp/validated-patch/validated-agent.patch
           git diff --check
-          if [ -z "$(git status --porcelain -- src)" ]; then echo "No generated changes."; exit 1; fi
+          if [ -z "$(git status --porcelain -- src .github/agents)" ]; then echo "No generated changes."; exit 1; fi
           BRANCH="agents/task-${GITHUB_RUN_ID}"
           git switch -c "$BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src
+          git add src .github/agents
           git commit -m "feat(agents): validated task update"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
