@@ -14,6 +14,7 @@ export async function resolveOfficialHeroPortrait(
   gameName: string,
   heroName: string,
   fetcher: FetchLike = fetch,
+  officialSources: Array<{ title: string; url: string }> = [],
 ): Promise<string> {
   const game = normalize(gameName);
   const hero = normalize(heroName);
@@ -76,7 +77,49 @@ export async function resolveOfficialHeroPortrait(
     }
   }
 
-  // MLBB's official lore client is JavaScript-rendered and does not expose a
-  // stable, verified portrait URL in its public HTML response yet.
+  if (game === "mobile legends bang bang" || game === "mlbb" || game === "mobile legends") {
+    // Only accept an official, hero-specific Moonton page supplied by web
+    // retrieval. The page itself must identify the requested hero in a heading
+    // and expose its portrait as an image explicitly labelled "painting".
+    const officialPage = officialSources.find((source) => {
+      try {
+        const url = new URL(source.url);
+        return (url.hostname === "mobilelegends.com" || url.hostname === "www.mobilelegends.com") &&
+          /^\\/en\\/hero\\/\\d+\\/?$/.test(url.pathname);
+      } catch {
+        return false;
+      }
+    });
+    if (!officialPage) return "";
+    try {
+      const pageUrl = new URL(officialPage.url);
+      const response = await fetcher(pageUrl.toString(), {
+        headers: { Accept: "text/html" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!response.ok || response.status >= 300) return "";
+      const html = await response.text();
+      const headings = [...html.matchAll(/<h[1-3]\\b[^>]*>([\\s\\S]*?)<\\/h[1-3]>/gi)]
+        .map((match) => normalize((match[1] ?? "").replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&")));
+      if (!headings.includes(hero)) return "";
+
+      const imageTags = html.match(/<img\\b[^>]*>/gi) ?? [];
+      for (const tag of imageTags) {
+        const alt = tag.match(/\\balt=["']([^"']*)["']/i)?.[1] ?? "";
+        if (normalize(alt) !== "painting") continue;
+        const source = tag.match(/(?:src|data-src)=["']([^"']+)["']/i)?.[1];
+        if (!source) continue;
+        const imageUrl = new URL(source, pageUrl);
+        if (imageUrl.protocol !== "https:" || imageUrl.username || imageUrl.password) continue;
+        if (imageUrl.hostname === "localhost" || imageUrl.hostname.endsWith(".local")) continue;
+        return imageUrl.toString();
+      }
+      return "";
+    } catch {
+      return "";
+    }
+  }
+
   return "";
 }
