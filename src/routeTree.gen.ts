@@ -11,18 +11,31 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as AnalyzerRouteImport } from './routes/analyzer'
+import { Route as AboutRouteImport } from './routes/about'
+import { Route as AiLearningMemoryRouteImport } from './routes/ai-learning-memory'
+import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CaptionsRouteImport } from './routes/captions'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as EditingRouteImport } from './routes/editing'
+import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
 import { Route as GrowthRouteImport } from './routes/growth'
-import { Route as HighlightsRouteImport } from './routes/highlights'
 import { Route as IdeasRouteImport } from './routes/ideas'
-import { Route as ManualHighlightsRouteImport } from './routes/manual-highlights'
-import { Route as PlannerRouteImport } from './routes/planner'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as TiktokAnalyzerRouteImport } from './routes/tiktok-analyzer'
+import { Route as SubtitleStudioRouteImport } from './routes/subtitle-studio'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
+import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
+import { Route as ApiSubtitleJobsRouteImport } from './routes/api.subtitle-jobs'
+import { Route as ApiSubtitlesRouteImport } from './routes/api.subtitles'
+import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
+import { Route as ApiHeroImageKeyRouteImport } from './routes/api.hero-image.$key'
+import { Route as ApiTiktokCallbackRouteImport } from './routes/api.tiktok.callback'
+import { Route as ApiTiktokOauthRouteImport } from './routes/api.tiktok.oauth'
+import { Route as ApiTiktokStatusRouteImport } from './routes/api.tiktok.status'
+import { Route as ApiTiktokUploadRouteImport } from './routes/api.tiktok.upload'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -33,9 +46,19 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AnalyzerRoute = AnalyzerRouteImport.update({
-  id: '/analyzer',
-  path: '/analyzer',
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiLearningMemoryRoute = AiLearningMemoryRouteImport.update({
+  id: '/ai-learning-memory',
+  path: '/ai-learning-memory',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AiUsageRoute = AiUsageRouteImport.update({
+  id: '/ai-usage',
+  path: '/ai-usage',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -48,9 +71,19 @@ const CaptionsRoute = CaptionsRouteImport.update({
   path: '/captions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EditingRoute = EditingRouteImport.update({
   id: '/editing',
   path: '/editing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EncyclopediaRoute = EncyclopediaRouteImport.update({
+  id: '/encyclopedia',
+  path: '/encyclopedia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GrowthRoute = GrowthRouteImport.update({
@@ -58,24 +91,14 @@ const GrowthRoute = GrowthRouteImport.update({
   path: '/growth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const HighlightsRoute = HighlightsRouteImport.update({
-  id: '/highlights',
-  path: '/highlights',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const IdeasRoute = IdeasRouteImport.update({
   id: '/ideas',
   path: '/ideas',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ManualHighlightsRoute = ManualHighlightsRouteImport.update({
-  id: '/manual-highlights',
-  path: '/manual-highlights',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PlannerRoute = PlannerRouteImport.update({
-  id: '/planner',
-  path: '/planner',
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -83,9 +106,19 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TiktokAnalyzerRoute = TiktokAnalyzerRouteImport.update({
-  id: '/tiktok-analyzer',
-  path: '/tiktok-analyzer',
+const SubtitleStudioRoute = SubtitleStudioRouteImport.update({
+  id: '/subtitle-studio',
+  path: '/subtitle-studio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VoiceoverRoute = VoiceoverRouteImport.update({
+  id: '/voiceover',
+  path: '/voiceover',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
@@ -93,117 +126,252 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSavedRoute = AuthenticatedSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiSubtitleJobsRoute = ApiSubtitleJobsRouteImport.update({
+  id: '/api/subtitle-jobs',
+  path: '/api/subtitle-jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSubtitlesRoute = ApiSubtitlesRouteImport.update({
+  id: '/api/subtitles',
+  path: '/api/subtitles',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVoiceoverRoute = ApiVoiceoverRouteImport.update({
+  id: '/api/voiceover',
+  path: '/api/voiceover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHeroImageKeyRoute = ApiHeroImageKeyRouteImport.update({
+  id: '/api/hero-image/$key',
+  path: '/api/hero-image/$key',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTiktokCallbackRoute = ApiTiktokCallbackRouteImport.update({
+  id: '/api/tiktok/callback',
+  path: '/api/tiktok/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTiktokOauthRoute = ApiTiktokOauthRouteImport.update({
+  id: '/api/tiktok/oauth',
+  path: '/api/tiktok/oauth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTiktokStatusRoute = ApiTiktokStatusRouteImport.update({
+  id: '/api/tiktok/status',
+  path: '/api/tiktok/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTiktokUploadRoute = ApiTiktokUploadRouteImport.update({
+  id: '/api/tiktok/upload',
+  path: '/api/tiktok/upload',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/analyzer': typeof AnalyzerRoute
+  '/about': typeof AboutRoute
+  '/ai-learning-memory': typeof AiLearningMemoryRoute
+  '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
+  '/contact': typeof ContactRoute
   '/editing': typeof EditingRoute
+  '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/highlights': typeof HighlightsRoute
   '/ideas': typeof IdeasRoute
-  '/manual-highlights': typeof ManualHighlightsRoute
-  '/planner': typeof PlannerRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
+  '/subtitle-studio': typeof SubtitleStudioRoute
+  '/terms': typeof TermsRoute
+  '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/saved': typeof AuthenticatedSavedRoute
+  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
+  '/api/subtitles': typeof ApiSubtitlesRoute
+  '/api/voiceover': typeof ApiVoiceoverRoute
+  '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
+  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
+  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
+  '/api/tiktok/status': typeof ApiTiktokStatusRoute
+  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/analyzer': typeof AnalyzerRoute
+  '/about': typeof AboutRoute
+  '/ai-learning-memory': typeof AiLearningMemoryRoute
+  '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
+  '/contact': typeof ContactRoute
   '/editing': typeof EditingRoute
+  '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/highlights': typeof HighlightsRoute
   '/ideas': typeof IdeasRoute
-  '/manual-highlights': typeof ManualHighlightsRoute
-  '/planner': typeof PlannerRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
+  '/subtitle-studio': typeof SubtitleStudioRoute
+  '/terms': typeof TermsRoute
+  '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
+  '/saved': typeof AuthenticatedSavedRoute
+  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
+  '/api/subtitles': typeof ApiSubtitlesRoute
+  '/api/voiceover': typeof ApiVoiceoverRoute
+  '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
+  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
+  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
+  '/api/tiktok/status': typeof ApiTiktokStatusRoute
+  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/analyzer': typeof AnalyzerRoute
+  '/about': typeof AboutRoute
+  '/ai-learning-memory': typeof AiLearningMemoryRoute
+  '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
+  '/contact': typeof ContactRoute
   '/editing': typeof EditingRoute
+  '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/highlights': typeof HighlightsRoute
   '/ideas': typeof IdeasRoute
-  '/manual-highlights': typeof ManualHighlightsRoute
-  '/planner': typeof PlannerRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/tiktok-analyzer': typeof TiktokAnalyzerRoute
+  '/subtitle-studio': typeof SubtitleStudioRoute
+  '/terms': typeof TermsRoute
+  '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
+  '/_authenticated/saved': typeof AuthenticatedSavedRoute
+  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
+  '/api/subtitles': typeof ApiSubtitlesRoute
+  '/api/voiceover': typeof ApiVoiceoverRoute
+  '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
+  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
+  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
+  '/api/tiktok/status': typeof ApiTiktokStatusRoute
+  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/analyzer'
+    | '/about'
+    | '/ai-learning-memory'
+    | '/ai-usage'
     | '/auth'
     | '/captions'
+    | '/contact'
     | '/editing'
+    | '/encyclopedia'
     | '/growth'
-    | '/highlights'
     | '/ideas'
-    | '/manual-highlights'
-    | '/planner'
+    | '/privacy'
     | '/settings'
-    | '/tiktok-analyzer'
+    | '/subtitle-studio'
+    | '/terms'
+    | '/voiceover'
     | '/account'
+    | '/saved'
+    | '/api/subtitle-jobs'
+    | '/api/subtitles'
+    | '/api/voiceover'
+    | '/api/hero-image/$key'
+    | '/api/tiktok/callback'
+    | '/api/tiktok/oauth'
+    | '/api/tiktok/status'
+    | '/api/tiktok/upload'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/analyzer'
+    | '/about'
+    | '/ai-learning-memory'
+    | '/ai-usage'
     | '/auth'
     | '/captions'
+    | '/contact'
     | '/editing'
+    | '/encyclopedia'
     | '/growth'
-    | '/highlights'
     | '/ideas'
-    | '/manual-highlights'
-    | '/planner'
+    | '/privacy'
     | '/settings'
-    | '/tiktok-analyzer'
+    | '/subtitle-studio'
+    | '/terms'
+    | '/voiceover'
     | '/account'
+    | '/saved'
+    | '/api/subtitle-jobs'
+    | '/api/subtitles'
+    | '/api/voiceover'
+    | '/api/hero-image/$key'
+    | '/api/tiktok/callback'
+    | '/api/tiktok/oauth'
+    | '/api/tiktok/status'
+    | '/api/tiktok/upload'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
-    | '/analyzer'
+    | '/about'
+    | '/ai-learning-memory'
+    | '/ai-usage'
     | '/auth'
     | '/captions'
+    | '/contact'
     | '/editing'
+    | '/encyclopedia'
     | '/growth'
-    | '/highlights'
     | '/ideas'
-    | '/manual-highlights'
-    | '/planner'
+    | '/privacy'
     | '/settings'
-    | '/tiktok-analyzer'
+    | '/subtitle-studio'
+    | '/terms'
+    | '/voiceover'
     | '/_authenticated/account'
+    | '/_authenticated/saved'
+    | '/api/subtitle-jobs'
+    | '/api/subtitles'
+    | '/api/voiceover'
+    | '/api/hero-image/$key'
+    | '/api/tiktok/callback'
+    | '/api/tiktok/oauth'
+    | '/api/tiktok/status'
+    | '/api/tiktok/upload'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  AnalyzerRoute: typeof AnalyzerRoute
+  AboutRoute: typeof AboutRoute
+  AiLearningMemoryRoute: typeof AiLearningMemoryRoute
+  AiUsageRoute: typeof AiUsageRoute
   AuthRoute: typeof AuthRoute
   CaptionsRoute: typeof CaptionsRoute
+  ContactRoute: typeof ContactRoute
   EditingRoute: typeof EditingRoute
+  EncyclopediaRoute: typeof EncyclopediaRoute
   GrowthRoute: typeof GrowthRoute
-  HighlightsRoute: typeof HighlightsRoute
   IdeasRoute: typeof IdeasRoute
-  ManualHighlightsRoute: typeof ManualHighlightsRoute
-  PlannerRoute: typeof PlannerRoute
+  PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
-  TiktokAnalyzerRoute: typeof TiktokAnalyzerRoute
+  SubtitleStudioRoute: typeof SubtitleStudioRoute
+  TermsRoute: typeof TermsRoute
+  VoiceoverRoute: typeof VoiceoverRoute
+  ApiSubtitleJobsRoute: typeof ApiSubtitleJobsRoute
+  ApiSubtitlesRoute: typeof ApiSubtitlesRoute
+  ApiVoiceoverRoute: typeof ApiVoiceoverRoute
+  ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
+  ApiTiktokCallbackRoute: typeof ApiTiktokCallbackRoute
+  ApiTiktokOauthRoute: typeof ApiTiktokOauthRoute
+  ApiTiktokStatusRoute: typeof ApiTiktokStatusRoute
+  ApiTiktokUploadRoute: typeof ApiTiktokUploadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -222,11 +390,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/analyzer': {
-      id: '/analyzer'
-      path: '/analyzer'
-      fullPath: '/analyzer'
-      preLoaderRoute: typeof AnalyzerRouteImport
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-learning-memory': {
+      id: '/ai-learning-memory'
+      path: '/ai-learning-memory'
+      fullPath: '/ai-learning-memory'
+      preLoaderRoute: typeof AiLearningMemoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ai-usage': {
+      id: '/ai-usage'
+      path: '/ai-usage'
+      fullPath: '/ai-usage'
+      preLoaderRoute: typeof AiUsageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -243,11 +425,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CaptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/editing': {
       id: '/editing'
       path: '/editing'
       fullPath: '/editing'
       preLoaderRoute: typeof EditingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/encyclopedia': {
+      id: '/encyclopedia'
+      path: '/encyclopedia'
+      fullPath: '/encyclopedia'
+      preLoaderRoute: typeof EncyclopediaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/growth': {
@@ -257,13 +453,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GrowthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/highlights': {
-      id: '/highlights'
-      path: '/highlights'
-      fullPath: '/highlights'
-      preLoaderRoute: typeof HighlightsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/ideas': {
       id: '/ideas'
       path: '/ideas'
@@ -271,18 +460,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IdeasRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/manual-highlights': {
-      id: '/manual-highlights'
-      path: '/manual-highlights'
-      fullPath: '/manual-highlights'
-      preLoaderRoute: typeof ManualHighlightsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/planner': {
-      id: '/planner'
-      path: '/planner'
-      fullPath: '/planner'
-      preLoaderRoute: typeof PlannerRouteImport
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -292,11 +474,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tiktok-analyzer': {
-      id: '/tiktok-analyzer'
-      path: '/tiktok-analyzer'
-      fullPath: '/tiktok-analyzer'
-      preLoaderRoute: typeof TiktokAnalyzerRouteImport
+    '/subtitle-studio': {
+      id: '/subtitle-studio'
+      path: '/subtitle-studio'
+      fullPath: '/subtitle-studio'
+      preLoaderRoute: typeof SubtitleStudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/voiceover': {
+      id: '/voiceover'
+      path: '/voiceover'
+      fullPath: '/voiceover'
+      preLoaderRoute: typeof VoiceoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/account': {
@@ -306,15 +502,80 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/saved': {
+      id: '/_authenticated/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof AuthenticatedSavedRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/subtitle-jobs': {
+      id: '/api/subtitle-jobs'
+      path: '/api/subtitle-jobs'
+      fullPath: '/api/subtitle-jobs'
+      preLoaderRoute: typeof ApiSubtitleJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/subtitles': {
+      id: '/api/subtitles'
+      path: '/api/subtitles'
+      fullPath: '/api/subtitles'
+      preLoaderRoute: typeof ApiSubtitlesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/voiceover': {
+      id: '/api/voiceover'
+      path: '/api/voiceover'
+      fullPath: '/api/voiceover'
+      preLoaderRoute: typeof ApiVoiceoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/hero-image/$key': {
+      id: '/api/hero-image/$key'
+      path: '/api/hero-image/$key'
+      fullPath: '/api/hero-image/$key'
+      preLoaderRoute: typeof ApiHeroImageKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tiktok/callback': {
+      id: '/api/tiktok/callback'
+      path: '/api/tiktok/callback'
+      fullPath: '/api/tiktok/callback'
+      preLoaderRoute: typeof ApiTiktokCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tiktok/oauth': {
+      id: '/api/tiktok/oauth'
+      path: '/api/tiktok/oauth'
+      fullPath: '/api/tiktok/oauth'
+      preLoaderRoute: typeof ApiTiktokOauthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tiktok/status': {
+      id: '/api/tiktok/status'
+      path: '/api/tiktok/status'
+      fullPath: '/api/tiktok/status'
+      preLoaderRoute: typeof ApiTiktokStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tiktok/upload': {
+      id: '/api/tiktok/upload'
+      path: '/api/tiktok/upload'
+      fullPath: '/api/tiktok/upload'
+      preLoaderRoute: typeof ApiTiktokUploadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
+  AuthenticatedSavedRoute: typeof AuthenticatedSavedRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
+  AuthenticatedSavedRoute: AuthenticatedSavedRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -323,17 +584,29 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  AnalyzerRoute: AnalyzerRoute,
+  AboutRoute: AboutRoute,
+  AiLearningMemoryRoute: AiLearningMemoryRoute,
+  AiUsageRoute: AiUsageRoute,
   AuthRoute: AuthRoute,
   CaptionsRoute: CaptionsRoute,
+  ContactRoute: ContactRoute,
   EditingRoute: EditingRoute,
+  EncyclopediaRoute: EncyclopediaRoute,
   GrowthRoute: GrowthRoute,
-  HighlightsRoute: HighlightsRoute,
   IdeasRoute: IdeasRoute,
-  ManualHighlightsRoute: ManualHighlightsRoute,
-  PlannerRoute: PlannerRoute,
+  PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
-  TiktokAnalyzerRoute: TiktokAnalyzerRoute,
+  SubtitleStudioRoute: SubtitleStudioRoute,
+  TermsRoute: TermsRoute,
+  VoiceoverRoute: VoiceoverRoute,
+  ApiSubtitleJobsRoute: ApiSubtitleJobsRoute,
+  ApiSubtitlesRoute: ApiSubtitlesRoute,
+  ApiVoiceoverRoute: ApiVoiceoverRoute,
+  ApiHeroImageKeyRoute: ApiHeroImageKeyRoute,
+  ApiTiktokCallbackRoute: ApiTiktokCallbackRoute,
+  ApiTiktokOauthRoute: ApiTiktokOauthRoute,
+  ApiTiktokStatusRoute: ApiTiktokStatusRoute,
+  ApiTiktokUploadRoute: ApiTiktokUploadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
