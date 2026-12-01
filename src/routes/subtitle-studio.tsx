@@ -45,6 +45,7 @@ function Page() {
   const [uploading, setUploading] = useState(false);
   const [uploadPaused, setUploadPaused] = useState(false);
   const [serverJobStatus, setServerJobStatus] = useState("");
+  const [processingProgress, setProcessingProgress] = useState(0);
   const [serverJobError, setServerJobError] = useState("");
   const uploadPauseRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -116,6 +117,7 @@ function Page() {
     if (!response.ok) throw new Error(result.error || "Could not read subtitle job.");
     setServerJobStatus(result.status || "");
     setServerJobError(result.error || "");
+    if (typeof result.progress === "number") setProcessingProgress(result.progress);
     if (["queued", "processing", "ready", "completed"].includes(result.status || "")) setUploadProgress(100);
     else if (result.status === "uploading" && typeof result.progress === "number") setUploadProgress(result.progress);
     if (result.status === "ready" && Array.isArray(result.result?.segments)) {
@@ -445,7 +447,7 @@ function Page() {
         <div className="space-y-3 rounded-xl border border-border p-3">
           <div className="flex items-center justify-between text-xs"><span className="font-semibold">{en ? "Resumable upload" : "ပြန်ဆက်တင်နိုင်သော Upload"}</span><span className="tabular-nums">{uploadProgress}%</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{ width: uploadProgress + "%" }}/></div>
-          <p className="text-xs text-muted-foreground">{serverJobStatus === "processing" ? (en ? "Server is processing the audio in the background." : "Server က အသံကို နောက်ကွယ်မှာ လုပ်ဆောင်နေပါတယ်။") : serverJobStatus === "ready" ? (en ? "Subtitles are ready." : "Subtitle အဆင်သင့်ဖြစ်ပါပြီ။") : en ? "8 MiB chunks are saved individually. If the browser pauses, resume after reopening the page and selecting the same file." : "8MiB အပိုင်းတစ်ခုချင်းစီကို သီးခြားသိမ်းပါတယ်။ Browser ရပ်သွားလျှင် စာမျက်နှာပြန်ဖွင့်ပြီး ဖိုင်တူကိုရွေးကာ Resume လုပ်ပါ။"}</p>
+          <p className="text-xs text-muted-foreground">{serverJobStatus === "processing" || serverJobStatus === "transcribing" || serverJobStatus === "translating" ? (en ? "Background AI progress: " + processingProgress + "% · the server continues after you leave." : "နောက်ကွယ် AI လုပ်ဆောင်မှု: " + processingProgress + "% · စာမျက်နှာထွက်သွားလည်း Server က ဆက်လုပ်ပါမယ်။") : serverJobStatus === "ready" ? (en ? "Subtitles are ready." : "Subtitle အဆင်သင့်ဖြစ်ပါပြီ။") : en ? "8 MiB chunks are saved individually. If the browser pauses, resume after reopening the page and selecting the same file." : "8MiB အပိုင်းတစ်ခုချင်းစီကို သီးခြားသိမ်းပါတယ်။ Browser ရပ်သွားလျှင် စာမျက်နှာပြန်ဖွင့်ပြီး ဖိုင်တူကိုရွေးကာ Resume လုပ်ပါ။"}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void startUpload()} disabled={!file || uploading || uploadProgress >= 100} className="esports-action rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50">{uploading ? (en ? "Uploading…" : "တင်နေသည်…") : uploadPaused || uploadJobId ? (en ? "Resume upload" : "ဆက်တင်မည်") : (en ? "Upload video" : "Video တင်မည်")}</button>
             <button type="button" onClick={pauseUpload} disabled={!uploading} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">{en ? "Pause" : "ခဏရပ်"}</button>
