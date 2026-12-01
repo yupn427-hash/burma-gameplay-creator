@@ -248,7 +248,7 @@ function Page() {
     try {
       const token = await getAccessToken();
       const audioResponse = await fetch("/api/subtitle-jobs?action=audio&jobId=" + encodeURIComponent(uploadJobId) + "&target=" + language, {
-        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "audio/webm" }, body: audio,
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": audio.type || "audio/webm" }, body: audio,
       });
       const audioResult = await audioResponse.json() as { error?: string };
       if (!audioResponse.ok) throw new Error(audioResult.error || "Audio upload မအောင်မြင်ပါ။");
