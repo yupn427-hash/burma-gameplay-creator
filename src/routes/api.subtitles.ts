@@ -31,7 +31,7 @@ export const Route = createFileRoute("/api/subtitles")({
           const targetLanguage = target === "my" || target === "en" ? target : "none";
 
           // Keep a short burst limit, but do not impose a daily processing cap.
-          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS, { minuteLimit: 3 });
+          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS, { minuteLimit: 3, dailyLimit: null });
           const upstream = new FormData();
           upstream.append("file", audio, audio.name || "video-audio.webm");
           upstream.append("model", "whisper-large-v3-turbo");
