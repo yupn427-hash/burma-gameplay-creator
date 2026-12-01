@@ -7,7 +7,7 @@ import {
   subtitleUploadLimits,
 } from "@/lib/subtitle-jobs.server";
 
-const safeJson = (value: unknown) => Response.json(value, { headers: { "Cache-Control": "no-store" } });
+const safeJson = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 
 export const Route = createFileRoute("/api/subtitle-jobs")({
   server: {
