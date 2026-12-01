@@ -159,8 +159,10 @@ export async function processNextSubtitleJob(env: RuntimeEnv) {
       if (!audioObject) throw new Error("R2 တွင် Audio ဖိုင် မတွေ့ပါ။");
       const audioBytes = await audioObject.arrayBuffer();
       if (audioBytes.byteLength < 1024 || audioBytes.byteLength > MAX_AUDIO_BYTES) throw new Error("Audio ဖိုင်အရွယ်အစား မမှန်ကန်ပါ။");
+      const audioMime = typeof row.metadata?.audioMimeType === "string" ? row.metadata.audioMimeType : "audio/webm";
+      const audioExtension = audioMime === "audio/mp4" ? "m4a" : audioMime === "audio/ogg" ? "ogg" : audioMime === "audio/mpeg" ? "mp3" : "webm";
       const form = new FormData();
-      form.append("file", new File([audioBytes], "video-audio.webm", { type: "audio/webm" }));
+      form.append("file", new File([audioBytes], "video-audio." + audioExtension, { type: audioMime }));
       form.append("model", "whisper-large-v3-turbo");
       form.append("response_format", "verbose_json");
       form.append("timestamp_granularities[]", "segment");
