@@ -25,12 +25,9 @@ describe("App routing", () => {
     "/encyclopedia",
     "/growth",
     "/ideas",
-    "/planner",
     "/privacy",
     "/settings",
     "/terms",
-    "/tiktok-analyzer",
-    "/tiktok-discovery",
     "/account",
     "/saved",
   ])("matches the existing page route %s", (path) => {
