@@ -148,7 +148,7 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.url }}
           BRANCH: ${{ steps.commit.outputs.branch }}
         run: |
-          printf '{"pr_url":"%s","branch":"%s","run_id":"%s"}\\n' "$PR_URL" "$BRANCH" "$GITHUB_RUN_ID" > /tmp/agent-pr-metadata.json
+          printf '{"pr_url":"%s","branch":"%s","run_id":"%s"}\n' "$PR_URL" "$BRANCH" "$GITHUB_RUN_ID" > /tmp/agent-pr-metadata.json
 
       - name: Upload pull request metadata
         uses: actions/upload-artifact@v4
