@@ -5,10 +5,12 @@ export type AiRateLimitStore = {
 
 export type AnonymousAiRateLimitOptions = {
   minuteLimit?: number;
+  dailyLimit?: number | null;
   now?: number;
 };
 
 const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
 
 async function fingerprint(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -31,7 +33,9 @@ export async function enforceAnonymousAiRateLimit(
   }
 
   const minuteLimit = options.minuteLimit ?? 10;
-  if (!Number.isInteger(minuteLimit) || minuteLimit < 1) {
+  const dailyLimit = options.dailyLimit === null ? null : options.dailyLimit ?? 40;
+  if (!Number.isInteger(minuteLimit) || minuteLimit < 1 ||
+      (dailyLimit !== null && (!Number.isInteger(dailyLimit) || dailyLimit < 1))) {
     throw new Error("AI rate limit configuration is invalid.");
   }
 
@@ -42,6 +46,7 @@ export async function enforceAnonymousAiRateLimit(
   const now = options.now ?? Date.now();
   const windows = [
     { name: "minute", duration: MINUTE_MS, limit: minuteLimit, message: "ခဏအတွင်း AI အသုံးပြုမှုများလွန်းနေပါသည်။ တစ်မိနစ်အကြာ ပြန်ကြိုးစားပါ။" },
+    ...(dailyLimit === null ? [] : [{ name: "day", duration: DAY_MS, limit: dailyLimit, message: "အမည်မသိအသုံးပြုသူအတွက် နေ့စဉ် AI အသုံးပြုခွင့် ပြည့်သွားပါပြီ။ နောက်နေ့မှ ပြန်ကြိုးစားပါ။" }]),
   ];
 
   for (const window of windows) {
