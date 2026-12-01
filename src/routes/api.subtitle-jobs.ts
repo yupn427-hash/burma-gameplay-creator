@@ -75,8 +75,10 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
             if (insertError || !insertedRow?.id) throw new Error("Subtitle Job ကို ဖန်တီးမရပါ။");
             const jobId = insertedRow.id;
             const objectKey = `subtitle-sources/${auth.id}/${jobId}/source`;
+            let createdUploadId = "";
             try {
               const upload = await storage.createMultipartUpload(objectKey, { httpMetadata: { contentType: mimeType } });
+              createdUploadId = upload.uploadId;
               const { error } = await auth.admin.from("subtitle_jobs").update({
                 source_object_key: objectKey,
                 metadata: { mimeType, uploadId: upload.uploadId, uploadedParts: [], partSize: subtitleUploadLimits.PART_BYTES },
@@ -85,6 +87,9 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
               if (error) throw error;
               return safeJson({ jobId, uploadId: upload.uploadId, partSize: subtitleUploadLimits.PART_BYTES, totalParts: Math.ceil(fileSize / subtitleUploadLimits.PART_BYTES) }, 201);
             } catch (error) {
+              if (createdUploadId) {
+                try { await storage.resumeMultipartUpload(objectKey, createdUploadId).abort(); } catch { /* Best-effort cleanup for a failed init. */ }
+              }
               await auth.admin.from("subtitle_jobs").delete().eq("id", jobId).eq("user_id", auth.id);
               throw error;
             }
