@@ -14,6 +14,33 @@ describe("official hero portrait resolver", () => {
     await expect(resolveOfficialHeroPortrait("Dota 2", "Axe the Unverified", fetcher)).resolves.toBe("");
   });
 
+  it("resolves League of Legends portraits only after an exact Riot Data Dragon champion match", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(["16.23.1", "16.22.1"]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: {
+          Aatrox: { id: "Aatrox", name: "Aatrox", image: { full: "Aatrox.png" } },
+          Ahri: { id: "Ahri", name: "Ahri", image: { full: "Ahri.png" } },
+        },
+      }), { status: 200 }));
+    await expect(resolveOfficialHeroPortrait("League of Legends", "Aatrox", fetcher))
+      .resolves.toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Aatrox.png");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects unknown League of Legends champions and malformed Data Dragon assets", async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(["16.23.1"]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        data: { Aatrox: { id: "Aatrox", name: "Aatrox", image: { full: "https://bad.example/portrait.png" } } },
+      }), { status: 200 }));
+    await expect(resolveOfficialHeroPortrait("LoL", "Aatrox", fetcher)).resolves.toBe("");
+    const unknownFetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(["16.23.1"]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: {} }), { status: 200 }));
+    await expect(resolveOfficialHeroPortrait("LoL", "Unknown Champion", unknownFetcher)).resolves.toBe("");
+  });
+
   it("resolves Honor of Kings only from an individually checked official registry entry and labelled official image", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(
       '<h1>Champion Details LIAN PO</h1><img alt="HERO DATA-LIAN PO" src="/zlkdatasys/ip/hero/en/image/20261129/portrait.png">',

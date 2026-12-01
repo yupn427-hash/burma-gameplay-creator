@@ -77,6 +77,46 @@ export async function resolveOfficialHeroPortrait(
     }
   }
 
+  if (game === "league of legends" || game === "lol") {
+    // Riot Data Dragon publishes the current patch roster and square champion assets.
+    // Resolve the requested champion against the official roster before building its image URL.
+    try {
+      const versionsResponse = await fetcher("https://ddragon.leagueoflegends.com/api/versions.json", {
+        headers: { Accept: "application/json" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!versionsResponse.ok || versionsResponse.status >= 300) return "";
+      const versions = await versionsResponse.json() as unknown;
+      if (!Array.isArray(versions) || typeof versions[0] !== "string" || !/^\d+\.\d+\.\d+$/.test(versions[0])) return "";
+      const version = versions[0];
+
+      const rosterResponse = await fetcher(
+        `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion.json`,
+        {
+          headers: { Accept: "application/json" },
+          redirect: "manual",
+          signal: AbortSignal.timeout(7000),
+        },
+      );
+      if (!rosterResponse.ok || rosterResponse.status >= 300) return "";
+      const payload = await rosterResponse.json() as {
+        data?: Record<string, { id?: string; name?: string; image?: { full?: string } }>;
+      };
+      const champions = Object.values(payload.data ?? {});
+      const match = champions.find((champion) =>
+        typeof champion.name === "string" && normalize(champion.name) === hero &&
+        typeof champion.id === "string" &&
+        typeof champion.image?.full === "string",
+      );
+      if (!match?.id || !match.image?.full) return "";
+      if (!/^[A-Za-z0-9]+$/.test(match.id) || match.image.full !== `${match.id}.png`) return "";
+      return `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${match.image.full}`;
+    } catch {
+      return "";
+    }
+  }
+
   if (game === "mobile legends bang bang" || game === "mlbb" || game === "mobile legends") {
     // Use only a hero-specific page on Moonton's official site returned by search.
     // The page must identify this exact hero in a heading and label its portrait.
