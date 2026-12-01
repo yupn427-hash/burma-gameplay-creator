@@ -112,6 +112,34 @@ jobs:
 
           echo "PR passed the narrow UI-only auto-merge policy."
 
+      - name: Wait for the tested PR commit's UI validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..24}; do
+            CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
+            MATCH="$(printf '%s' "$CHECKS" | jq '[.[] | select(.name == "Validate UI changes")]')"
+            COUNT="$(printf '%s' "$MATCH" | jq 'length')"
+            if [ "$COUNT" -gt 0 ]; then
+              STATUS="$(printf '%s' "$MATCH" | jq -r 'map(select(.status == "completed")) | last.conclusion // "pending"')"
+              if [ "$STATUS" = "success" ]; then
+                echo "UI validation passed for the exact tested commit."
+                exit 0
+              fi
+              if [ "$STATUS" != "pending" ]; then
+                echo "UI validation has not passed (conclusion: $STATUS). Refusing auto-merge."
+                exit 1
+              fi
+            fi
+            echo "Waiting for Validate UI changes on $TESTED_SHA (attempt $attempt/24)."
+            sleep 10
+          done
+          echo "Timed out waiting for UI validation. Refusing auto-merge."
+          exit 1
+
       - name: Merge eligible pull request
         if: steps.pr.outputs.number != ''
         env:
