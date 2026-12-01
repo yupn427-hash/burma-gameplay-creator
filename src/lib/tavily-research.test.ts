@@ -29,15 +29,20 @@ describe("Tavily request caching and credit protection", () => {
       get: async (key: string) => store.get(key) ?? null,
       put: async (key: string, value: string) => { store.set(key, value); },
     };
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({
-      results: [{
-        title: "Official game update",
-        url: "https://publisher.example/patch",
-        content: "Patch details",
-        published_date: "2026-11-20",
-        score: 0.95,
-      }],
-    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      // Keep the first upstream call pending so the second request also passes
+      // its KV cache read before either response can populate the cache.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return new Response(JSON.stringify({
+        results: [{
+          title: "Official game update",
+          url: "https://publisher.example/patch",
+          content: "Patch details",
+          published_date: "2026-11-20",
+          score: 0.95,
+        }],
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const env = { TAVILY_API_KEY: "test-key", TIKTOK_SESSIONS: kv };
