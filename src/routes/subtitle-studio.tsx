@@ -353,7 +353,7 @@ function Page() {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     let audioStream = audioDestinationRef.current?.stream;
-    if (!audioStream && video) audioStream = (await getAudioCapture(video)).getAudioTracks().length ? audioDestinationRef.current?.stream : undefined;
+    if (!audioStream && video) audioStream = await getAudioCapture(video);
     if (!video || !canvas || !audioStream || !segments.length) {
       toast.error(en ? "Generate subtitles first." : "အရင်ဆုံး Subtitle ထုတ်ပါ။");
       return;
