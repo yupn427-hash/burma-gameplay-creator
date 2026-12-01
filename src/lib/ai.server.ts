@@ -7,7 +7,6 @@ import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { loadAiLearningMemoryContext } from "./ai-learning-memory";
 import { clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
-import { clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
