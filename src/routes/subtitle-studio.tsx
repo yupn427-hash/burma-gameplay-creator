@@ -79,7 +79,7 @@ function Page() {
     setFile(next);
     setVideoDuration(0);
     const saved = localStorage.getItem("subtitle-upload-session");
-    if (saved) { try { const session = JSON.parse(saved) as { jobId?: string; filename?: string; fileSize?: number }; if (session.filename === next.name && session.fileSize === next.size && session.jobId) setUploadJobId(session.jobId); else { setUploadJobId(null); setUploadProgress(0); } } catch { setUploadJobId(null); } }
+    if (saved) { try { const session = JSON.parse(saved) as { jobId?: string; filename?: string; fileSize?: number; lastModified?: number }; if (session.filename === next.name && session.fileSize === next.size && session.lastModified === next.lastModified && session.jobId) setUploadJobId(session.jobId); else { setUploadJobId(null); setUploadProgress(0); } } catch { setUploadJobId(null); } }
     else { setUploadJobId(null); setUploadProgress(0); }
     setVideoUrl(URL.createObjectURL(next));
     setRenderUrl("");
@@ -149,7 +149,7 @@ function Page() {
         if (!init.ok || !created.jobId) throw new Error(created.error || "Upload session မစတင်နိုင်ပါ။");
         jobId = created.jobId;
         setUploadJobId(jobId);
-        localStorage.setItem("subtitle-upload-session", JSON.stringify({ jobId, filename: file.name, fileSize: file.size }));
+        localStorage.setItem("subtitle-upload-session", JSON.stringify({ jobId, filename: file.name, fileSize: file.size, lastModified: file.lastModified }));
       }
       const status = await refreshSubtitleJob(jobId, token);
       if (status.status === "queued" || status.status === "processing" || status.status === "ready") {
