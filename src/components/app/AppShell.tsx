@@ -150,7 +150,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell flex min-h-screen w-full">
       <a href="#main-content" className="skip-link">{language === "en" ? "Skip to main content" : "အဓိကအကြောင်းအရာသို့ ကျော်ရန်"}</a>
-      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[224px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
+      <aside aria-label={language === "en" ? "Desktop sidebar" : "Desktop လမ်းညွှန်"} inert={open} className="app-sidebar sticky top-0 hidden h-screen w-[220px] shrink-0 overflow-y-auto border-r border-sidebar-border lg:block">
         {brand}
         <div className="mx-5 h-px bg-sidebar-border" />
         {side}
