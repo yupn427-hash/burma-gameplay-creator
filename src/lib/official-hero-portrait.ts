@@ -78,14 +78,13 @@ export async function resolveOfficialHeroPortrait(
   }
 
   if (game === "mobile legends bang bang" || game === "mlbb" || game === "mobile legends") {
-    // Only accept an official, hero-specific Moonton page supplied by web
-    // retrieval. The page itself must identify the requested hero in a heading
-    // and expose its portrait as an image explicitly labelled "painting".
+    // Use only a hero-specific page on Moonton's official site returned by search.
+    // The page must identify this exact hero in a heading and label its portrait.
     const officialPage = officialSources.find((source) => {
       try {
         const url = new URL(source.url);
         return (url.hostname === "mobilelegends.com" || url.hostname === "www.mobilelegends.com") &&
-          /^\\/en\\/hero\\/\\d+\\/?$/.test(url.pathname);
+          /^\/en\/hero\/\d+\/?$/.test(url.pathname);
       } catch {
         return false;
       }
@@ -100,13 +99,13 @@ export async function resolveOfficialHeroPortrait(
       });
       if (!response.ok || response.status >= 300) return "";
       const html = await response.text();
-      const headings = [...html.matchAll(/<h[1-3]\\b[^>]*>([\\s\\S]*?)<\\/h[1-3]>/gi)]
+      const headings = [...html.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)]
         .map((match) => normalize((match[1] ?? "").replace(/<[^>]*>/g, " ").replace(/&amp;/gi, "&")));
       if (!headings.includes(hero)) return "";
 
-      const imageTags = html.match(/<img\\b[^>]*>/gi) ?? [];
+      const imageTags = html.match(/<img\b[^>]*>/gi) ?? [];
       for (const tag of imageTags) {
-        const alt = tag.match(/\\balt=["']([^"']*)["']/i)?.[1] ?? "";
+        const alt = tag.match(/\balt=["']([^"']*)["']/i)?.[1] ?? "";
         if (normalize(alt) !== "painting") continue;
         const source = tag.match(/(?:src|data-src)=["']([^"']+)["']/i)?.[1];
         if (!source) continue;
