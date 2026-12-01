@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } from "./ai.server";
 import { hasVerifiedSpotlightIdentity } from "./hero-spotlight-verification";
+import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
@@ -101,6 +102,11 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     // silently move a character into another game in the encyclopedia or Spotlight feed.
     result.game = data.game;
     result.hero = data.hero;
+
+    // Resolve the face portrait on the server from the publisher's official game roster.
+    // The model's image candidates are intentionally disabled; this verified resolver is the
+    // sole source for the portrait shown in the encyclopedia placeholder.
+    result.heroImageUrl = await resolveOfficialHeroPortrait(data.game, data.hero, fetch, result.sources);
     // Fail closed: require a matching first-party hero profile before adding a shared Spotlight card.
     if (hasVerifiedSpotlightIdentity(data.game, data.hero, result.sources)) {
       await rememberHeroForSpotlight({ game: data.game, hero: data.hero, role: result.role, overview: result.overview });
