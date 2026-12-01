@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "organization": "autonomous-ai-software-organization",
+  "goal": "Accept outcome-level product requests and autonomously plan, build, test, repair, release, and maintain them until acceptance criteria are met.",
+  "status": "foundation",
+  "current_stage": 0,
+  "active_goal_issue": 78,
+  "queue": [],
+  "active_task": null,
+  "last_checkpoint": {
+    "at": "2026-12-01",
+    "summary": "Existing one-task AI Agent Team and issue entry point are present. Safe auto-merge experiment is under validation; durable queue and scheduled resume are not yet implemented.",
+    "commit": "3ffef1c3de1a95c0f694be0b91994c70a06d8eef"
+  },
+  "quota": {
+    "policy": "free-tier-only",
+    "daily_exhaustion": "persist-checkpoint-and-resume-on-next-scheduled-run",
+    "monthly_exhaustion": "wait-for-provider-reset-without-paid-fallback",
+    "last_error": null,
+    "retry_after": null
+  },
+  "safety": {
+    "auto_merge": "narrow-allowlist-only-until-branch-protection-and-check-policy-verified",
+    "owner_review_required_for": [
+      "authentication",
+      "secrets",
+      "permissions",
+      "destructive-data-changes",
+      "billing",
+      "production-access",
+      "security-controls"
+    ]
+  }
+}
