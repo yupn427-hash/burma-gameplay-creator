@@ -28,7 +28,8 @@ async function readQueue(root) {
 test("claims the highest-priority task whose dependencies are complete", async (t) => {
   const root = await fixture([
     baseTask("parent-task", { status: "completed" }),
-    baseTask("blocked-child", { priority: 100, dependencies: ["parent-task-missing"] }),
+    baseTask("waiting-parent"),
+    baseTask("blocked-child", { priority: 100, dependencies: ["waiting-parent"] }),
     baseTask("ready-low", { priority: 5, dependencies: ["parent-task"] }),
     baseTask("ready-high", { priority: 20 }),
   ]);
