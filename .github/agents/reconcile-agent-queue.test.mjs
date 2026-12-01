@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reconcileQueue } from "./reconcile-agent-queue.mjs";
+
+function queueWith(status = "in_progress") {
+  return { schema_version: 1, tasks: [{
+    id: "sample-task", status, issue_url: "https://github.com/acme/repo/issues/42",
+    attempt_count: 2, updated_at: "2026-12-01T00:00:00.000Z"
+  }] };
+}
+const comments = [{ body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
+
+test("marks a task completed only when its PR is merged into main", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "main" } }),
+    now: Date.parse("2026-12-02T00:00:00.000Z")
+  });
+  assert.equal(result.changed, 1);
+  assert.equal(result.queue.tasks[0].status, "completed");
+  assert.match(result.queue.tasks[0].evidence, /abc123/);
+});
+
+test("keeps an open PR in awaiting_validation", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "open", head: { sha: "def456" }, base: { ref: "main" } })
+  });
+  assert.equal(result.queue.tasks[0].status, "awaiting_validation");
+  assert.equal(result.queue.tasks[0].commit_sha, "def456");
+});
+
+test("uses bounded retry backoff for a closed unmerged PR", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const result = await reconcileQueue(queueWith("awaiting_validation"), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 4 * 3600_000);
+});
+
+test("does not complete a merged PR against a non-main branch", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "develop" } })
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+});
