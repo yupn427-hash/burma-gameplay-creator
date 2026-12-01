@@ -248,13 +248,21 @@ function Page() {
     void (async () => {
       try {
         const token = await getAccessToken();
-        const result = await refreshSubtitleJob(uploadJobId, token);
+        let result = await refreshSubtitleJob(uploadJobId, token);
         if (active && result.status === "uploading" && Array.isArray(result.uploadedParts) && file?.size) {
           setUploadProgress(Math.round(result.uploadedParts.length / Math.ceil(file.size / (8 * 1024 * 1024)) * 100));
+        }
+        for (let attempt = 0; active && result.status === "processing" || (active && result.status === "transcribing") || (active && result.status === "translating"); attempt++) {
+          if (attempt >= 180) break;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          if (!active) break;
+          result = await refreshSubtitleJob(uploadJobId, token);
         }
       } catch { /* A signed-out user can sign in and refresh this job later. */ }
     })();
     return () => { active = false; };
+    // refreshSubtitleJob is local to this component; job ID changes are the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uploadJobId]);
 
 
