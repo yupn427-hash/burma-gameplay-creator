@@ -1,0 +1,162 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const ROOT = process.cwd();
+const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
+const STATE_PATH = path.join(ROOT, ".github/agents/state.json");
+const LOCK_PATH = path.join(ROOT, ".github/agents/.task-queue.lock");
+const MAX_ATTEMPTS = 4;
+const STALE_MINUTES = 90;
+
+async function readJson(file, fallback) {
+  try { return JSON.parse(await fs.readFile(file, "utf8")); }
+  catch (error) { if (error.code === "ENOENT") return structuredClone(fallback); throw error; }
+}
+async function atomicWrite(file, value) {
+  const temp = file + "." + process.pid + ".tmp";
+  await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
+  await fs.rename(temp, file);
+}
+async function withLock(fn) {
+  await fs.mkdir(path.dirname(LOCK_PATH), { recursive: true });
+  let handle;
+  try {
+    try { handle = await fs.open(LOCK_PATH, "wx", 0o600); }
+    catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      const stat = await fs.stat(LOCK_PATH).catch(() => null);
+      if (stat && Date.now() - stat.mtimeMs > 5 * 60_000) {
+        await fs.rm(LOCK_PATH, { force: true });
+        handle = await fs.open(LOCK_PATH, "wx", 0o600);
+      } else {
+        throw new Error("Task queue is locked by another run; retry later.");
+      }
+    }
+    await handle.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
+    return await fn();
+  } finally {
+    await handle?.close().catch(() => {});
+    await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
+  }
+}
+function validate(queue) {
+  if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid task queue schema.");
+  const ids = new Set();
+  for (const task of queue.tasks) {
+    if (!task || typeof task.id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.id)) throw new Error("Invalid task id.");
+    if (ids.has(task.id)) throw new Error("Duplicate task id: " + task.id);
+    ids.add(task.id);
+    if (!["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"].includes(task.status)) throw new Error("Invalid status for " + task.id);
+    if (!Array.isArray(task.dependencies) || !Array.isArray(task.acceptance_criteria)) throw new Error("Invalid task fields for " + task.id);
+  }
+  for (const task of queue.tasks) for (const dep of task.dependencies) if (!ids.has(dep)) throw new Error("Unknown dependency " + dep + " for " + task.id);
+}
+async function load() {
+  const queue = await readJson(QUEUE_PATH, { schema_version: 1, updated_at: new Date().toISOString(), tasks: [] });
+  validate(queue);
+  return queue;
+}
+async function save(queue) {
+  queue.updated_at = new Date().toISOString();
+  await atomicWrite(QUEUE_PATH, queue);
+}
+async function stateUpdate(patch) {
+  const state = await readJson(STATE_PATH, { schema_version: 1 });
+  Object.assign(state, patch);
+  state.last_checkpoint = { at: new Date().toISOString(), summary: patch.checkpoint_summary || "Task queue state updated." };
+  delete state.checkpoint_summary;
+  await atomicWrite(STATE_PATH, state);
+}
+function ready(task, queue, now) {
+  if (!["queued", "retry_wait"].includes(task.status)) return false;
+  if (task.retry_after && Date.parse(task.retry_after) > now) return false;
+  return task.dependencies.every((id) => queue.tasks.find((item) => item.id === id)?.status === "completed");
+}
+async function claim() {
+  return withLock(async () => {
+    const queue = await load();
+    const now = Date.now();
+    const candidate = queue.tasks
+      .filter((task) => ready(task, queue, now))
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0) || String(a.created_at).localeCompare(String(b.created_at)))[0];
+    if (!candidate) {
+      console.log(JSON.stringify({ claimed: false, reason: "No task is currently ready." }));
+      return;
+    }
+    candidate.status = "in_progress";
+    candidate.attempt_count = (candidate.attempt_count ?? 0) + 1;
+    candidate.started_at = new Date(now).toISOString();
+    candidate.updated_at = candidate.started_at;
+    candidate.claimed_by = process.env.GITHUB_RUN_ID ? "github-actions:" + process.env.GITHUB_RUN_ID : "local:" + process.pid;
+    candidate.checkpoint = candidate.checkpoint || "Task claimed; implementation not yet started.";
+    await save(queue);
+    await stateUpdate({ active_task: candidate.id, status: "executing", checkpoint_summary: "Claimed task " + candidate.id + "." });
+    console.log(JSON.stringify({ claimed: true, task: candidate }));
+  });
+}
+async function transition(id, status, details = {}) {
+  if (!id) throw new Error("Task id is required.");
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress" && task.status !== "awaiting_validation") throw new Error("Task is not active: " + task.status);
+    const now = new Date();
+    task.status = status;
+    task.updated_at = now.toISOString();
+    task.checkpoint = String(details.checkpoint || "").slice(0, 2000);
+    if (status === "completed") {
+      if (!details.evidence) throw new Error("Completion requires evidence (commit, PR, CI, or deployment reference).");
+      task.evidence = String(details.evidence).slice(0, 2000);
+      task.completed_at = now.toISOString();
+      task.retry_after = null;
+    } else if (status === "retry_wait") {
+      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+      task.retry_after = new Date(now.getTime() + delayHours * 3600_000).toISOString();
+      task.last_error = String(details.error || "Task did not complete.").slice(0, 1000);
+      if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+        task.status = "blocked";
+        task.blocked_reason = "Maximum automatic attempts reached: " + task.last_error;
+      }
+    } else if (status === "awaiting_validation") {
+      task.pr_url = details.pr_url || null;
+      task.commit_sha = details.commit_sha || null;
+    }
+    await save(queue);
+    await stateUpdate({ active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
+    console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
+  });
+}
+async function recoverStale() {
+  return withLock(async () => {
+    const queue = await load();
+    const cutoff = Date.now() - STALE_MINUTES * 60_000;
+    let recovered = 0;
+    for (const task of queue.tasks) {
+      if (task.status === "in_progress" && Date.parse(task.updated_at || task.started_at || 0) < cutoff) {
+        task.status = (task.attempt_count ?? 0) >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
+        task.retry_after = task.status === "retry_wait" ? new Date().toISOString() : null;
+        task.last_error = "Recovered stale in-progress task after runner interruption.";
+        task.updated_at = new Date().toISOString();
+        recovered++;
+      }
+    }
+    await save(queue);
+    console.log(JSON.stringify({ recovered }));
+  });
+}
+async function main() {
+  const [command, id, ...rest] = process.argv.slice(2);
+  const args = Object.fromEntries(rest.map((arg) => { const i = arg.indexOf("="); return [arg.slice(0, i), arg.slice(i + 1)]; }));
+  if (command === "claim") return claim();
+  if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
+  if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
+  if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
+  if (command === "recover-stale") return recoverStale();
+  if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
+  throw new Error("Usage: node task-queue.mjs <claim|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+}
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+}
