@@ -19,6 +19,21 @@ type R2Bucket = {
   get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
   delete(key: string | string[]): Promise<void>;
 };
+type SubtitleQuery = PromiseLike<{ data: unknown; error: unknown }> & {
+  select(columns: string): SubtitleQuery;
+  insert(values: Record<string, unknown>): SubtitleQuery;
+  update(values: Record<string, unknown>): SubtitleQuery;
+  delete(): SubtitleQuery;
+  eq(column: string, value: unknown): SubtitleQuery;
+  order(column: string, options?: { ascending?: boolean }): SubtitleQuery;
+  limit(count: number): SubtitleQuery;
+  maybeSingle(): Promise<{ data: unknown; error: unknown }>;
+  single(): Promise<{ data: unknown; error: unknown }>;
+};
+type SubtitleAdmin = {
+  auth: { getUser(token: string): Promise<{ data: { user: { id: string } | null }; error: unknown }> };
+  from(table: "subtitle_jobs"): SubtitleQuery;
+};
 type RuntimeEnv = {
   VIDEO_STORAGE?: R2Bucket;
   SUPABASE_URL?: string;
@@ -59,13 +74,13 @@ export function subtitleRuntimeEnv(request?: Request): RuntimeEnv {
   };
 }
 
-export function getSubtitleAdmin(env: RuntimeEnv) {
+export function getSubtitleAdmin(env: RuntimeEnv): SubtitleAdmin {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error("Subtitle Job အတွက် Supabase server credentials မသတ်မှတ်ရသေးပါ။");
   }
-  return createClient<any>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
-  });
+  }) as unknown as SubtitleAdmin;
 }
 
 export async function authenticateSubtitleUser(request: Request, env: RuntimeEnv) {
