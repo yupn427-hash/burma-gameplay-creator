@@ -8,7 +8,7 @@ on:
         required: true
         type: string
   issues:
-    types: [opened]
+    types: [opened, reopened]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   generate:
     name: Generate proposed patch (secret-isolated)
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.action == 'opened' && contains(github.event.issue.body, '<!-- ai-agent-task -->')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'reopened') && contains(github.event.issue.body, '<!-- ai-agent-task -->')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
