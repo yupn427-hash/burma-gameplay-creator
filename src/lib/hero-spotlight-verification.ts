@@ -16,7 +16,7 @@ export function hasVerifiedSpotlightIdentity(gameName: string, heroName: string,
       const host = parsed.hostname.toLowerCase();
       const segments = parsed.pathname.split("/").filter(Boolean);
       const last = (segments.at(-1) ?? "").replace(/\\.html?$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      if (game.includes("dota") && (host === "www.dota2.com" || host === "dota2.com") && segments[0]?.toLowerCase() === "heroes") return last === hero;
+      if (game.includes("dota") && (host === "www.dota2.com" || host === "dota2.com") && ["hero", "heroes"].includes(segments[0]?.toLowerCase() ?? "")) return last === hero;
       if ((game.includes("mobile legends") || game === "mlbb") && host === "play.mobilelegends.com" && segments.some((part, index) => part.toLowerCase() === "lore" && segments[index + 1]?.toLowerCase() === "hero")) return last === hero;
       return false;
     } catch {
