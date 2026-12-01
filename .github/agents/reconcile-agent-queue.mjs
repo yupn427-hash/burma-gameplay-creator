@@ -14,9 +14,13 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
     if (!issueMatch) continue;
     const comments = await getIssueComments(Number(issueMatch[1]));
-    const failureComment = [...comments].reverse().find((comment) =>
+    const failureIndex = comments.findLastIndex((comment) =>
       typeof comment.body === "string" && /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/.test(comment.body)
     );
+    const prIndex = comments.findLastIndex((comment) =>
+      typeof comment.body === "string" && /validated pull request:/i.test(comment.body)
+    );
+    const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
     if (failureComment) {
       const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
       let failure;
