@@ -1,0 +1,195 @@
+import { createClient } from "@supabase/supabase-js";
+
+const MAX_VIDEO_BYTES = 1024 * 1024 * 1024;
+const PART_BYTES = 8 * 1024 * 1024;
+const MAX_PARTS = Math.ceil(MAX_VIDEO_BYTES / PART_BYTES);
+const MAX_AUDIO_BYTES = 24 * 1024 * 1024;
+
+type UploadedPart = { partNumber: number; etag: string };
+type R2Upload = {
+  uploadId: string;
+  uploadPart(partNumber: number, value: ArrayBuffer): Promise<{ partNumber: number; etag: string }>;
+  complete(parts: UploadedPart[]): Promise<{ httpEtag: string; size: number }>;
+  abort(): Promise<void>;
+};
+type R2Bucket = {
+  createMultipartUpload(key: string, options?: { httpMetadata?: { contentType?: string } }): Promise<R2Upload>;
+  resumeMultipartUpload(key: string, uploadId: string): R2Upload;
+  put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  delete(key: string | string[]): Promise<void>;
+};
+type RuntimeEnv = {
+  VIDEO_STORAGE?: R2Bucket;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
+  GROQ_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+};
+type JobRow = {
+  id: string;
+  user_id: string;
+  status: string;
+  stage: string;
+  source_object_key: string | null;
+  file_size_bytes: number | null;
+  duration_seconds: number | null;
+  original_filename: string | null;
+  target_language: string | null;
+  progress: number;
+  retry_count: number;
+  metadata: Record<string, unknown>;
+  result: Record<string, unknown>;
+};
+type RequestWithRuntime = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
+
+export function subtitleRuntimeEnv(request?: Request): RuntimeEnv {
+  const runtime = request as RequestWithRuntime | undefined;
+  const workerEnv = runtime?.runtime?.cloudflare?.env ?? {};
+  const local = typeof process !== "undefined" ? process.env : {};
+  return {
+    VIDEO_STORAGE: workerEnv.VIDEO_STORAGE ?? (local as RuntimeEnv).VIDEO_STORAGE,
+    SUPABASE_URL: workerEnv.SUPABASE_URL ?? local.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: workerEnv.SUPABASE_SERVICE_ROLE_KEY ?? local.SUPABASE_SERVICE_ROLE_KEY,
+    SUPABASE_PUBLISHABLE_KEY: workerEnv.SUPABASE_PUBLISHABLE_KEY ?? local.SUPABASE_PUBLISHABLE_KEY,
+    GROQ_API_KEY: workerEnv.GROQ_API_KEY ?? local.GROQ_API_KEY,
+    GEMINI_API_KEY: workerEnv.GEMINI_API_KEY ?? local.GEMINI_API_KEY,
+  };
+}
+
+export function getSubtitleAdmin(env: RuntimeEnv) {
+  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Subtitle Job အတွက် Supabase server credentials မသတ်မှတ်ရသေးပါ။");
+  }
+  return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function authenticateSubtitleUser(request: Request, env: RuntimeEnv) {
+  const authorization = request.headers.get("authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return null;
+  const token = authorization.slice(7).trim();
+  if (!token) return null;
+  const admin = getSubtitleAdmin(env);
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, admin };
+}
+
+export function subtitleStorage(env: RuntimeEnv) {
+  if (!env.VIDEO_STORAGE) throw new Error("VIDEO_STORAGE R2 binding မရရှိပါ။");
+  return env.VIDEO_STORAGE;
+}
+
+export async function getOwnedSubtitleJob(admin: ReturnType<typeof getSubtitleAdmin>, jobId: string, userId: string) {
+  const { data, error } = await admin.from("subtitle_jobs").select("*").eq("id", jobId).eq("user_id", userId).maybeSingle();
+  if (error) throw new Error("Subtitle Job အချက်အလက်ကို ဖတ်မရပါ။");
+  return data as JobRow | null;
+}
+
+export async function processNextSubtitleJob(env: RuntimeEnv) {
+  const admin = getSubtitleAdmin(env);
+  const storage = subtitleStorage(env);
+  const { data: job, error } = await admin.from("subtitle_jobs")
+    .select("*")
+    .eq("status", "processing")
+    .eq("stage", "transcription")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Subtitle Job queue ကို ဖတ်မရပါ۔");
+  if (!job) return { processed: false };
+  const row = job as JobRow;
+  const audioKey = typeof row.metadata?.audioObjectKey === "string" ? row.metadata.audioObjectKey : "";
+  if (!audioKey) {
+    await admin.from("subtitle_jobs").update({
+      status: "failed", last_error: "Audio upload မတွေ့ပါ။", updated_at: new Date().toISOString(),
+    }).eq("id", row.id);
+    return { processed: true, jobId: row.id, failed: true };
+  }
+  if (!env.GROQ_API_KEY) {
+    await admin.from("subtitle_jobs").update({
+      status: "failed", last_error: "GROQ_API_KEY မသတ်မှတ်ရသေးပါ။", updated_at: new Date().toISOString(),
+    }).eq("id", row.id);
+    return { processed: true, jobId: row.id, failed: true };
+  }
+
+  try {
+    const audioObject = await storage.get(audioKey);
+    if (!audioObject) throw new Error("R2 တွင် Audio ဖိုင် မတွေ့ပါ။");
+    const audioBytes = await audioObject.arrayBuffer();
+    if (audioBytes.byteLength < 1024 || audioBytes.byteLength > MAX_AUDIO_BYTES) {
+      throw new Error("Audio ဖိုင်အရွယ်အစား မမှန်ကန်ပါ။");
+    }
+    const form = new FormData();
+    form.append("file", new File([audioBytes], "video-audio.webm", { type: "audio/webm" }));
+    form.append("model", "whisper-large-v3-turbo");
+    form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "segment");
+    form.append("temperature", "0");
+    const groq = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
+      body: form,
+    });
+    if (!groq.ok) {
+      const detail = (await groq.text()).slice(0, 300);
+      throw new Error(groq.status === 429 ? "Groq quota ပြည့်နေပါသည်။ နောက်မှ Retry လုပ်ပါ။" : `Groq transcription မအောင်မြင်ပါ (HTTP ${groq.status}) ${detail}`);
+    }
+    const transcript = await groq.json() as { text?: string; segments?: Array<{ start?: number; end?: number; text?: string }> };
+    const segments = (transcript.segments ?? [])
+      .filter((s) => typeof s.start === "number" && typeof s.end === "number" && typeof s.text === "string" && s.text.trim())
+      .slice(0, 600)
+      .map((s) => ({ start: Math.max(0, s.start!), end: Math.max(s.start!, s.end!), text: s.text!.trim() }));
+    if (!segments.length && transcript.text?.trim()) segments.push({ start: 0, end: 5, text: transcript.text.trim() });
+    if (!segments.length) throw new Error("အသံထဲမှ စကားပြောစာသား မတွေ့ပါ။");
+
+    await admin.from("subtitle_jobs").update({
+      stage: "translation", progress: 65, updated_at: new Date().toISOString(),
+    }).eq("id", row.id);
+
+    const target = row.target_language === "my" || row.target_language === "en" ? row.target_language : "none";
+    if (target !== "none") {
+      const { askJson } = await import("@/lib/ai.server");
+      const schema = {
+        type: "object",
+        properties: { translations: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 60 } },
+        required: ["translations"],
+        additionalProperties: false,
+      };
+      const translatedLines: string[] = [];
+      for (let offset = 0; offset < segments.length; offset += 60) {
+        const batch = segments.slice(offset, offset + 60);
+        const translated = await askJson<{ translations: string[] }>(
+          `Translate these timed subtitle lines into ${target === "my" ? "natural, concise Burmese" : "natural, concise English"}. Keep meaning, names, game terms and line order. Do not add explanations. Return exactly one translated string for each numbered line.\n\n${batch.map((s, i) => `${i + 1}. ${s.text}`).join("\n")}`,
+          "subtitle-translation", schema, { language: target, cacheTtlSeconds: 0 },
+        );
+        if (translated.translations.length !== batch.length) throw new Error("ဘာသာပြန်စာကြောင်းအရေအတွက် မကိုက်ညီပါ။");
+        translatedLines.push(...translated.translations);
+      }
+      segments.forEach((segment, index) => { segment.text = translatedLines[index] || segment.text; });
+    }
+
+    await admin.from("subtitle_jobs").update({
+      status: "ready",
+      stage: "editing",
+      progress: 100,
+      result: { segments, sourceText: transcript.text ?? "" },
+      last_error: null,
+      updated_at: new Date().toISOString(),
+      completed_at: new Date().toISOString(),
+    }).eq("id", row.id);
+    await storage.delete(audioKey);
+    return { processed: true, jobId: row.id, failed: false };
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 500) : "Subtitle processing မအောင်မြင်ပါ။";
+    await admin.from("subtitle_jobs").update({
+      status: "failed", last_error: message, updated_at: new Date().toISOString(),
+    }).eq("id", row.id);
+    return { processed: true, jobId: row.id, failed: true, error: message };
+  }
+}
+
+export const subtitleUploadLimits = { MAX_VIDEO_BYTES, PART_BYTES, MAX_PARTS, MAX_AUDIO_BYTES };
