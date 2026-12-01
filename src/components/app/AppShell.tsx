@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, UserRound, Bookmark, Settings, CircleHelp, Info, ChevronRight } from "lucide-react";
+import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
