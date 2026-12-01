@@ -29,7 +29,7 @@ export default defineConfig({
         },
       ],
       previews: {},
-      triggers: { crons: ["17 3 * * *"] },
+      triggers: { crons: ["17 3 * * *", "* * * * *"] },
       // Persist Worker invocation logs so production errors can be diagnosed in Observability.
       observability: {
         enabled: true,

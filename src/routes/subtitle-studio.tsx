@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { AudioLines, Captions, Download, FileVideo, LoaderCircle, Scissors, Square, Upload, Video } from "lucide-react";
 import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -38,6 +39,15 @@ function Page() {
   const [renderUrl, setRenderUrl] = useState("");
   const [renderName, setRenderName] = useState("subtitle-video.webm");
   const [progress, setProgress] = useState("");
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [uploadJobId, setUploadJobId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploading, setUploading] = useState(false);
+  const [uploadPaused, setUploadPaused] = useState(false);
+  const [serverJobStatus, setServerJobStatus] = useState("");
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [serverJobError, setServerJobError] = useState("");
+  const uploadPauseRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -47,6 +57,7 @@ function Page() {
   const animationRef = useRef<number>(0);
 
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
+  useEffect(() => { const saved = localStorage.getItem("subtitle-upload-session"); if (!saved) return; try { const session = JSON.parse(saved) as { jobId?: string }; if (session.jobId) setUploadJobId(session.jobId); } catch { localStorage.removeItem("subtitle-upload-session"); } }, []);
   useEffect(() => () => { if (renderUrl) URL.revokeObjectURL(renderUrl); }, [renderUrl]);
   useEffect(() => () => {
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
@@ -55,8 +66,8 @@ function Page() {
 
   const chooseFile = (next: File | null) => {
     if (!next) return;
-    if (next.size > 250 * 1024 * 1024) {
-      toast.error(en ? "Please choose a video under 250 MB." : "Video ဖိုင် 250 MB အောက်ကို ရွေးပါ။");
+    if (next.size > 1024 * 1024 * 1024) {
+      toast.error(en ? "Please choose a video up to 1 GB." : "Video ဖိုင် 1GB အောက်ကို ရွေးပါ။");
       return;
     }
     if (!next.type.startsWith("video/")) {
@@ -66,6 +77,10 @@ function Page() {
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     if (renderUrl) URL.revokeObjectURL(renderUrl);
     setFile(next);
+    setVideoDuration(0);
+    const saved = localStorage.getItem("subtitle-upload-session");
+    if (saved) { try { const session = JSON.parse(saved) as { jobId?: string; filename?: string; fileSize?: number; lastModified?: number }; if (session.filename === next.name && session.fileSize === next.size && session.lastModified === next.lastModified && session.jobId) setUploadJobId(session.jobId); else { setUploadJobId(null); setUploadProgress(0); } } catch { setUploadJobId(null); } }
+    else { setUploadJobId(null); setUploadProgress(0); }
     setVideoUrl(URL.createObjectURL(next));
     setRenderUrl("");
     setSegments([]);
@@ -87,24 +102,197 @@ function Page() {
     return audioDestinationRef.current!.stream;
   };
 
-  const transcribe = async (audio: Blob, language: TargetLanguage) => {
-    setBusy("transcribe");
-    setProgress(en ? "Uploading audio and generating timed captions…" : "အသံဖိုင်ပို့ပြီး အချိန်ကိုက် Subtitle ထုတ်နေပါတယ်…");
-    try {
-      const form = new FormData();
-      form.append("audio", audio, "video-audio.webm");
-      form.append("target", language);
-      const response = await fetch("/api/subtitles", { method: "POST", body: form });
-      const result = await response.json() as { segments?: Segment[]; error?: string };
-      if (!response.ok) throw new Error(result.error || "Subtitle generation failed.");
-      setSegments(result.segments ?? []);
-      toast.success(en ? "Timed subtitles are ready." : "အချိန်ကိုက် Subtitle များ ရပါပြီ။");
+
+  const getAccessToken = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) throw new Error(en ? "Please sign in again." : "အကောင့်ကို ပြန်ဝင်ပါ။");
+    return data.session.access_token;
+  };
+
+  const refreshSubtitleJob = async (jobId: string, token: string) => {
+    const response = await fetch("/api/subtitle-jobs?jobId=" + encodeURIComponent(jobId), {
+      headers: { Authorization: "Bearer " + token }, cache: "no-store",
+    });
+    const result = await response.json() as { status?: string; progress?: number; result?: { segments?: Segment[] }; error?: string; uploadedParts?: Array<{ partNumber: number }> };
+    if (!response.ok) throw new Error(result.error || "Could not read subtitle job.");
+    setServerJobStatus(result.status || "");
+    setServerJobError(result.error || "");
+    if (typeof result.progress === "number") setProcessingProgress(result.progress);
+    if (["queued", "processing", "ready", "completed"].includes(result.status || "")) setUploadProgress(100);
+    else if (result.status === "uploading" && typeof result.progress === "number") setUploadProgress(result.progress);
+    if (result.status === "ready" && Array.isArray(result.result?.segments)) {
+      setSegments(result.result.segments);
       setProgress("");
+      toast.success(en ? "Background transcription is ready." : "နောက်ကွယ်မှာ Subtitle ထုတ်ပြီးပါပြီ။");
+    }
+    return result;
+  };
+
+  const startUpload = async () => {
+    if (!file) return;
+    if (!videoDuration || videoDuration > 600) {
+      toast.error(en ? "Wait for video details to load. Videos must be 10 minutes or shorter." : "Video အချက်အလက် ဖတ်ပြီးသည်အထိ စောင့်ပါ။ ၁၀ မိနစ်အောက် ဖြစ်ရပါမယ်။");
+      return;
+    }
+    uploadPauseRef.current = false;
+    setUploadPaused(false);
+    setUploading(true);
+    try {
+      const token = await getAccessToken();
+      let jobId = uploadJobId;
+      if (!jobId) {
+        const init = await fetch("/api/subtitle-jobs?action=init", {
+          method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+          body: JSON.stringify({ filename: file.name, fileSize: file.size, mimeType: file.type || "video/mp4", duration: videoDuration }),
+        });
+        const created = await init.json() as { jobId?: string; error?: string };
+        if (!init.ok || !created.jobId) throw new Error(created.error || "Upload session မစတင်နိုင်ပါ။");
+        jobId = created.jobId;
+        setUploadJobId(jobId);
+        localStorage.setItem("subtitle-upload-session", JSON.stringify({ jobId, filename: file.name, fileSize: file.size, lastModified: file.lastModified }));
+      }
+      const status = await refreshSubtitleJob(jobId, token);
+      if (status.status === "queued" || status.status === "processing" || status.status === "ready") {
+        setUploadProgress(100);
+        return;
+      }
+      if (status.status !== "uploading") throw new Error(status.error || "Upload session သက်တမ်းကုန်သွားပါပြီ။");
+      const partSize = 8 * 1024 * 1024;
+      const totalParts = Math.ceil(file.size / partSize);
+      const uploaded = new Set((status.uploadedParts || []).map((part) => part.partNumber));
+      setUploadProgress(Math.round(uploaded.size / totalParts * 100));
+      for (let partNumber = 1; partNumber <= totalParts; partNumber++) {
+        if (uploadPauseRef.current) break;
+        if (uploaded.has(partNumber)) continue;
+        const start = (partNumber - 1) * partSize;
+        const chunk = file.slice(start, Math.min(file.size, start + partSize));
+        const response = await fetch("/api/subtitle-jobs?action=part&jobId=" + encodeURIComponent(jobId) + "&partNumber=" + partNumber, {
+          method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/octet-stream" }, body: chunk,
+        });
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error || "Upload part " + partNumber + " မအောင်မြင်ပါ။");
+        uploaded.add(partNumber);
+        setUploadProgress(Math.round(uploaded.size / totalParts * 100));
+      }
+      if (uploadPauseRef.current) {
+        setUploadPaused(true);
+        setProgress(en ? "Upload paused. Resume when you are ready." : "Upload ကို ခဏရပ်ထားပါတယ်။ Resume ကို နှိပ်ပြီး ဆက်တင်နိုင်ပါတယ်။");
+        return;
+      }
+      const complete = await fetch("/api/subtitle-jobs?action=complete", {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId }),
+      });
+      const completed = await complete.json() as { error?: string };
+      if (!complete.ok) throw new Error(completed.error || "Upload ကို အပြီးသတ်မရပါ။");
+      setUploadProgress(100);
+      setServerJobStatus("queued");
+      setProgress(en ? "Video uploaded. Capture its audio to start background transcription." : "Video တင်ပြီးပါပြီ။ Background Subtitle စတင်ရန် အသံဖမ်းပါ။");
+      toast.success(en ? "Video upload complete." : "Video Upload ပြီးပါပြီ။");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ။");
+      setProgress(en ? "Upload interrupted. Resume to continue from saved parts." : "Upload ပြတ်တောက်သွားပါတယ်။ တင်ပြီးသားအပိုင်းတွေကို ထိန်းထားပြီး Resume လုပ်နိုင်ပါတယ်။");
+    } finally { setUploading(false); }
+  };
+
+  const retryBackgroundJob = async () => {
+    if (!uploadJobId) return;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/subtitle-jobs?action=retry", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: uploadJobId }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Retry မအောင်မြင်ပါ။");
+      setServerJobStatus("processing");
+      setServerJobError("");
+      setProgress(en ? "Retry queued. The server will continue processing." : "Retry စတင်ပါပြီ။ Server က ဆက်လက်လုပ်ဆောင်ပါမယ်။");
+      toast.success(en ? "Retry queued." : "ပြန်လည်လုပ်ဆောင်ရန် တန်းစီပြီးပါပြီ။");
+      for (let attempt = 0; attempt < 180; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const status = await refreshSubtitleJob(uploadJobId, token);
+        if (status.status === "ready") return;
+        if (status.status === "failed") throw new Error(status.error || "Background retry မအောင်မြင်ပါ။");
+      }
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Retry မအောင်မြင်ပါ။"); }
+  };
+
+  const pauseUpload = () => { uploadPauseRef.current = true; setUploadPaused(true); };
+
+  const cancelUpload = async () => {
+    if (!uploadJobId) return;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/subtitle-jobs?jobId=" + encodeURIComponent(uploadJobId), {
+        method: "DELETE", headers: { Authorization: "Bearer " + token },
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Cancel မအောင်မြင်ပါ။");
+      localStorage.removeItem("subtitle-upload-session");
+      uploadPauseRef.current = true;
+      setUploadJobId(null);
+      setUploadProgress(0);
+      setServerJobStatus("cancelled");
+      setProgress("");
+      toast.success(en ? "Upload cancelled." : "Upload ကို ပယ်ဖျက်ပြီးပါပြီ။");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Upload ကို ပယ်ဖျက်မရပါ။"); }
+  };
+
+  const transcribe = async (audio: Blob, language: TargetLanguage) => {
+    if (!uploadJobId || uploadProgress < 100) {
+      toast.error(en ? "Upload the video first." : "အရင်ဆုံး Video ကို R2 သို့ Upload လုပ်ပါ။");
+      return;
+    }
+    setBusy("transcribe");
+    setProgress(en ? "Uploading extracted audio. Background transcription will continue on the server…" : "အသံဖိုင်ကို Server သို့ ပို့နေပါတယ်။ ပြီးလျှင် AI က နောက်ကွယ်မှာ ဆက်လုပ်ပါမယ်…");
+    try {
+      const token = await getAccessToken();
+      const audioResponse = await fetch("/api/subtitle-jobs?action=audio&jobId=" + encodeURIComponent(uploadJobId) + "&target=" + language, {
+        method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": audio.type || "audio/webm" }, body: audio,
+      });
+      const audioResult = await audioResponse.json() as { error?: string };
+      if (!audioResponse.ok) throw new Error(audioResult.error || "Audio upload မအောင်မြင်ပါ။");
+      setServerJobStatus("processing");
+      setProgress(en ? "Audio saved. You can leave this page; the server is processing it." : "အသံဖိုင် Server မှာ သိမ်းပြီးပါပြီ။ ဒီစာမျက်နှာက ထွက်သွားလည်း Server က ဆက်လုပ်ပါမယ်။");
+      for (let attempt = 0; attempt < 180; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const result = await refreshSubtitleJob(uploadJobId, token);
+        if (result.status === "ready") return;
+        if (result.status === "failed") throw new Error(result.error || (en ? "Background transcription failed." : "နောက်ကွယ်မှာ Subtitle ထုတ်ရာ မအောင်မြင်ပါ။"));
+        if (result.status === "cancelled") throw new Error(en ? "Job was cancelled." : "Job ကို ပယ်ဖျက်ထားပါတယ်။");
+      }
+      setProgress(en ? "Still processing. You can return later to view the saved result." : "လုပ်ဆောင်နေဆဲပါ။ နောက်မှ ပြန်ဝင်ကြည့်လည်း ရလဒ်ကို သိမ်းထားပါမယ်။");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Subtitle ထုတ်၍ မရပါ။");
       setProgress("");
     } finally { setBusy(null); }
   };
+
+  useEffect(() => {
+    if (!uploadJobId) return;
+    let active = true;
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        let result = await refreshSubtitleJob(uploadJobId, token);
+        if (active && result.status === "uploading" && Array.isArray(result.uploadedParts) && file?.size) {
+          setUploadProgress(Math.round(result.uploadedParts.length / Math.ceil(file.size / (8 * 1024 * 1024)) * 100));
+        }
+        for (let attempt = 0; active && ["processing", "transcribing", "translating"].includes(result.status || ""); attempt++) {
+          if (attempt >= 180) break;
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          if (!active) break;
+          result = await refreshSubtitleJob(uploadJobId, token);
+        }
+      } catch { /* A signed-out user can sign in and refresh this job later. */ }
+    })();
+    return () => { active = false; };
+    // refreshSubtitleJob is local to this component; job ID changes are the trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadJobId]);
+
 
   const startTranscription = async () => {
     const video = videoRef.current;
@@ -164,7 +352,8 @@ function Page() {
   const renderVideo = async () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    const audioStream = audioDestinationRef.current?.stream;
+    let audioStream = audioDestinationRef.current?.stream;
+    if (!audioStream && video) audioStream = await getAudioCapture(video);
     if (!video || !canvas || !audioStream || !segments.length) {
       toast.error(en ? "Generate subtitles first." : "အရင်ဆုံး Subtitle ထုတ်ပါ။");
       return;
@@ -250,15 +439,27 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <PageHeader title="AI Subtitle Studio" desc={en ? "Cover hardcoded subtitles, transcribe speech, translate captions, and export a subtitled video." : "Video ပေါ်မှာ ကပ်နေတဲ့ Subtitle အဟောင်းကို ဖုံးပြီး AI နဲ့ စာတန်းအသစ်ထုတ်၊ ဘာသာပြန်ကာ Video ပြန်ထုတ်ပါ။"} />
       <section className="panel space-y-4 p-4 sm:p-6">
-        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4 or WebM · up to 250 MB · around 10 minutes" : "MP4 / WebM · 250 MB အထိ · ၁၀ မိနစ်ဝန်းကျင်"}</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4, WebM or MOV · up to 1 GB · 10 minutes max" : "MP4 / WebM / MOV · 1GB အထိ · ၁၀ မိနစ်အများဆုံး"}</p></div></div>
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
-          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "The video stays in your browser during processing." : "လုပ်ဆောင်နေစဉ် Video ကို Browser ထဲမှာပဲ ထားပါမယ်။"}</span>
+          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "If upload is interrupted, choose the same file again to resume saved parts." : "Upload ပြတ်သွားပါက တူညီသောဖိုင်ကို ပြန်ရွေးပြီး တင်ပြီးသားအပိုင်းမှ ဆက်တင်နိုင်ပါတယ်။"}</span>
           <input className="sr-only" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}/>
         </label>
-        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline onLoadedMetadata={() => setVideoDuration(videoRef.current?.duration ?? 0)} className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <div className="flex items-center justify-between text-xs"><span className="font-semibold">{en ? "Resumable upload" : "ပြန်ဆက်တင်နိုင်သော Upload"}</span><span className="tabular-nums">{uploadProgress}%</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{ width: uploadProgress + "%" }}/></div>
+          <p className="text-xs text-muted-foreground">{serverJobStatus === "processing" || serverJobStatus === "transcribing" || serverJobStatus === "translating" ? (en ? "Background AI progress: " + processingProgress + "% · the server continues after you leave." : "နောက်ကွယ် AI လုပ်ဆောင်မှု: " + processingProgress + "% · စာမျက်နှာထွက်သွားလည်း Server က ဆက်လုပ်ပါမယ်။") : serverJobStatus === "ready" ? (en ? "Subtitles are ready." : "Subtitle အဆင်သင့်ဖြစ်ပါပြီ။") : en ? "8 MiB chunks are saved individually. If the browser pauses, resume after reopening the page and selecting the same file." : "8MiB အပိုင်းတစ်ခုချင်းစီကို သီးခြားသိမ်းပါတယ်။ Browser ရပ်သွားလျှင် စာမျက်နှာပြန်ဖွင့်ပြီး ဖိုင်တူကိုရွေးကာ Resume လုပ်ပါ။"}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void startUpload()} disabled={!file || uploading || uploadProgress >= 100} className="esports-action rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50">{uploading ? (en ? "Uploading…" : "တင်နေသည်…") : uploadPaused || uploadJobId ? (en ? "Resume upload" : "ဆက်တင်မည်") : (en ? "Upload video" : "Video တင်မည်")}</button>
+            <button type="button" onClick={pauseUpload} disabled={!uploading} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">{en ? "Pause" : "ခဏရပ်"}</button>
+            <button type="button" onClick={() => void cancelUpload()} disabled={!uploadJobId || uploading || serverJobStatus === "ready"} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40">{en ? "Cancel upload" : "Upload ပယ်ဖျက်"}</button>
+          </div>
+        </div>
+        {serverJobError && <p className="text-xs text-destructive">{serverJobError}</p>}
+        {serverJobStatus === "failed" && <button type="button" onClick={() => void retryBackgroundJob()} disabled={busy !== null} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive">{en ? "Retry background processing" : "Background Processing ပြန်စမ်းမည်"}</button>}
         <div className="space-y-2"><label className="text-sm font-semibold">{en ? "Subtitle language" : "Subtitle ဘာသာစကား"}</label><select className="field w-full" value={target} onChange={(event) => setTarget(event.target.value as TargetLanguage)}><option value="my">မြန်မာဘာသာသို့ ဘာသာပြန်မည်</option><option value="en">Translate to English</option><option value="none">မူရင်းပြောတဲ့ဘာသာစကားအတိုင်း</option></select></div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void startTranscription()} disabled={!file || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & create subtitles" : "အသံဖမ်းပြီး Subtitle ထုတ်မယ်"}</button>
+          <button type="button" onClick={() => void startTranscription()} disabled={!file || !uploadJobId || uploadProgress < 100 || serverJobStatus !== "queued" || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & start background subtitles" : "အသံဖမ်းပြီး Background Subtitle စမယ်"}</button>
           {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
         </div>
         {progress && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>{progress}</p>}

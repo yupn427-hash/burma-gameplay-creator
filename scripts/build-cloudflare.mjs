@@ -66,7 +66,7 @@ config.r2_buckets = [
 config.previews = config.previews ?? {};
 config.triggers = config.triggers ?? {};
 const cronTriggers = Array.isArray(config.triggers.crons) ? config.triggers.crons : [];
-config.triggers.crons = [...new Set([...cronTriggers, "17 3 * * *"])];
+config.triggers.crons = [...new Set([...cronTriggers, "17 3 * * *", "* * * * *"])];
 await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
@@ -101,5 +101,8 @@ if (!verified.previews || typeof verified.previews !== "object") {
 if (!verified.triggers?.crons?.includes("17 3 * * *")) {
   throw new Error("Failed to configure the daily automatic AI critic and prompt improvement Cron.");
 }
+if (!verified.triggers?.crons?.includes("* * * * *")) {
+  throw new Error("Failed to configure the Subtitle Studio background processing Cron.");
+}
 
-console.log("Verified Wrangler Worker name, KV and both private R2 bindings, Preview configuration, and daily AI Cron.");
+console.log("Verified Wrangler Worker name, KV and both private R2 bindings, Preview configuration, daily AI Cron, and minute Subtitle Studio background Cron.");
