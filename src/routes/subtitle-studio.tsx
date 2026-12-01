@@ -252,7 +252,7 @@ function Page() {
         if (active && result.status === "uploading" && Array.isArray(result.uploadedParts) && file?.size) {
           setUploadProgress(Math.round(result.uploadedParts.length / Math.ceil(file.size / (8 * 1024 * 1024)) * 100));
         }
-        for (let attempt = 0; active && result.status === "processing" || (active && result.status === "transcribing") || (active && result.status === "translating"); attempt++) {
+        for (let attempt = 0; active && ["processing", "transcribing", "translating"].includes(result.status || ""); attempt++) {
           if (attempt >= 180) break;
           await new Promise((resolve) => setTimeout(resolve, 3000));
           if (!active) break;
