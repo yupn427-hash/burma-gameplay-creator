@@ -24,7 +24,7 @@ type GitHubIssue = {
 type GitHubComment = { body?: string | null; created_at: string; html_url?: string };
 type GitHubPull = { html_url: string; state: string; merged_at?: string | null };
 class GitHubApiError extends Error {
-  constructor(readonly status: number) { super("GitHub API request failed: " + status); }
+  constructor(readonly status: number, readonly message: string, readonly retryAfter: string | null, readonly rateLimitRemaining: string | null) { super("GitHub API request failed: " + status); }
 }
 
 async function github<T>(token: string, path: string, init?: RequestInit): Promise<T> {
@@ -37,7 +37,14 @@ async function github<T>(token: string, path: string, init?: RequestInit): Promi
       ...(init?.headers ?? {}),
     },
   });
-  if (!response.ok) throw new GitHubApiError(response.status);
+  if (!response.ok) {
+    let message = "";
+    try {
+      const payload = await response.json() as { message?: unknown };
+      if (typeof payload.message === "string") message = payload.message.slice(0, 300);
+    } catch { /* Ignore non-JSON upstream errors. */ }
+    throw new GitHubApiError(response.status, message, response.headers.get("retry-after"), response.headers.get("x-ratelimit-remaining"));
+  }
   return await response.json() as T;
 }
 
@@ -152,14 +159,21 @@ export const Route = createFileRoute("/api/agent-tasks")({
         } catch (error) {
           if (error instanceof GitHubApiError) {
             console.error("Agent task GitHub API failure", error.status);
-            const messages: Record<number, string> = {
-              401: "GitHub Token ကို အတည်မပြုနိုင်ပါ။ Cloudflare Secret ထဲက Token ကို ပြန်စစ်ပါ။",
-              403: "GitHub က ခွင့်ပြုချက်မပေးပါ။ Token Permission သို့မဟုတ် Organization approval ကို စစ်ဆေးပါ။",
-              404: "GitHub Repository ကို မတွေ့ပါ သို့မဟုတ် Token မှ ဝင်ခွင့်မရှိပါ။ Repository access ကို စစ်ပါ။",
-              422: "GitHub က Task အချက်အလက်ကို လက်မခံပါ။ ထပ်တူ Task သို့မဟုတ် Validation ပြဿနာ ဖြစ်နိုင်ပါသည်။",
-              429: "GitHub API အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ နောက်မှ ပြန်ကြိုးစားပါ။",
-            };
-            return json({ error: messages[error.status] ?? "GitHub ချိတ်ဆက်မှု မအောင်မြင်ပါ။ HTTP " + error.status }, 502);
+            const rateLimited = error.status === 403 && (error.retryAfter !== null || error.rateLimitRemaining === "0" || /rate limit|abuse detection|secondary rate/i.test(error.message));
+            const errorMessage = rateLimited
+              ? "GitHub API အသုံးပြုမှုကန့်သတ်ချက်ကြောင့် ခေတ္တပိတ်ထားပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။"
+              : error.status === 403
+                ? "GitHub က ခွင့်ပြုချက်ကို ငြင်းပယ်ထားပါသည်။ GitHub ပြန်ပေးသော အကြောင်းရင်း: " + (error.message || "အသေးစိတ် မရရှိပါ")
+                : error.status === 401
+                  ? "GitHub Token ကို အတည်မပြုနိုင်ပါ။ Cloudflare Secret ထဲက Token ကို ပြန်စစ်ပါ။"
+                  : error.status === 404
+                    ? "GitHub Repository ကို မတွေ့ပါ သို့မဟုတ် Token မှ ဝင်ခွင့်မရှိပါ။ Repository access ကို စစ်ပါ။"
+                    : error.status === 422
+                      ? "GitHub က Task အချက်အလက်ကို လက်မခံပါ။ GitHub ပြန်ပေးသော အကြောင်းရင်း: " + (error.message || "Validation error")
+                      : error.status === 429
+                        ? "GitHub API အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ နောက်မှ ပြန်ကြိုးစားပါ။"
+                        : "GitHub ချိတ်ဆက်မှု မအောင်မြင်ပါ။ HTTP " + error.status;
+            return json({ error: errorMessage }, 502);
           }
           console.error("Agent task submission failed", error instanceof Error ? error.message : "Unknown error");
           return json({ error: "Server သို့မဟုတ် အကောင့်အတည်ပြုမှု ပြဿနာ ဖြစ်နေပါသည်။ Cloudflare Logs ကို စစ်ဆေးရန် လိုအပ်ပါသည်။" }, 502);
