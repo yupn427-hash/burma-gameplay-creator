@@ -47,11 +47,27 @@ config.kv_namespaces = [
   },
 ];
 
+// Keep both private R2 buckets in the final generated config consumed by Wrangler.
+// This explicit merge prevents build adapters from silently dropping a binding
+// declared in nitro.config.ts.
+const r2Buckets = Array.isArray(config.r2_buckets) ? config.r2_buckets : [];
+config.r2_buckets = [
+  ...r2Buckets.filter((bucket) => !["HERO_IMAGE_STORAGE", "VIDEO_STORAGE"].includes(bucket?.binding)),
+  {
+    binding: "HERO_IMAGE_STORAGE",
+    bucket_name: "burma-gameplay-creator-images",
+  },
+  {
+    binding: "VIDEO_STORAGE",
+    bucket_name: "burma-gameplay-videos",
+  },
+];
+
 config.previews = config.previews ?? {};
 config.triggers = config.triggers ?? {};
 const cronTriggers = Array.isArray(config.triggers.crons) ? config.triggers.crons : [];
 config.triggers.crons = [...new Set([...cronTriggers, "17 3 * * *"])];
-await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
+await writeFile(configPath, `${JSON.stringify(config, null, 2)}\\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
 if (verified.main !== "./index.mjs") {
@@ -69,11 +85,15 @@ if (!verified.kv_namespaces?.some(
 )) {
   throw new Error("Failed to attach the existing TIKTOK_SESSIONS KV namespace.");
 }
-if (!verified.r2_buckets?.some(
-  (bucket) => bucket.binding === "HERO_IMAGE_STORAGE" &&
-    bucket.bucket_name === "burma-gameplay-creator-images",
-)) {
-  throw new Error("Failed to attach the private HERO_IMAGE_STORAGE R2 bucket.");
+for (const expected of [
+  { binding: "HERO_IMAGE_STORAGE", bucket_name: "burma-gameplay-creator-images" },
+  { binding: "VIDEO_STORAGE", bucket_name: "burma-gameplay-videos" },
+]) {
+  if (!verified.r2_buckets?.some(
+    (bucket) => bucket.binding === expected.binding && bucket.bucket_name === expected.bucket_name,
+  )) {
+    throw new Error(`Failed to attach the private ${expected.binding} R2 bucket.`);
+  }
 }
 if (!verified.previews || typeof verified.previews !== "object") {
   throw new Error("Failed to add the required Wrangler previews configuration.");
@@ -82,4 +102,4 @@ if (!verified.triggers?.crons?.includes("17 3 * * *")) {
   throw new Error("Failed to configure the daily automatic AI critic and prompt improvement Cron.");
 }
 
-console.log("Verified Wrangler Worker name, TIKTOK_SESSIONS KV binding, Preview configuration, and daily AI Cron.");
+console.log("Verified Wrangler Worker name, KV and both private R2 bindings, Preview configuration, and daily AI Cron.");
