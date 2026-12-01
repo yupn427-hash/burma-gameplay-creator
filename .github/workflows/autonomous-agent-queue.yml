@@ -53,6 +53,12 @@ jobs:
             echo "No remote checkpoint exists; using reviewed repository seed queue."
           fi
 
+      - name: Reconcile previous task issues with PR merge evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node .github/agents/reconcile-agent-queue.mjs
+
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |
