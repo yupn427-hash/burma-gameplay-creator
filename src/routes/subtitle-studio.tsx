@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Captions, Download, FileVideo, Languages, LoaderCircle, Play, Scissors, Square, Subtitles, Upload, Video } from "lucide-react";
+import { AudioLines, Captions, Download, FileVideo, LoaderCircle, Scissors, Square, Upload, Video } from "lucide-react";
 import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 import { toast } from "sonner";
 
@@ -38,16 +38,15 @@ function Page() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
-  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const animationRef = useRef<number>(0);
 
+  useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
+  useEffect(() => () => { if (renderUrl) URL.revokeObjectURL(renderUrl); }, [renderUrl]);
   useEffect(() => () => {
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
-    if (renderUrl) URL.revokeObjectURL(renderUrl);
     if (animationRef.current) cancelAnimationFrame(animationRef.current);
     void audioContextRef.current?.close();
-  }, [videoUrl, renderUrl]);
+  }, []);
 
   const chooseFile = (next: File | null) => {
     if (!next) return;
@@ -77,7 +76,6 @@ function Page() {
       const destination = context.createMediaStreamDestination();
       source.connect(destination);
       source.connect(context.destination);
-      sourceNodeRef.current = source;
       audioDestinationRef.current = destination;
     }
     if (context.state === "suspended") await context.resume();
