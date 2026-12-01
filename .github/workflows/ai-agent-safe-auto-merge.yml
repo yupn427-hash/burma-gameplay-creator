@@ -43,11 +43,12 @@ jobs:
           test -s "$META"
           META_RUN_ID="$(jq -r '.run_id' "$META")"
           BRANCH="$(jq -r '.branch' "$META")"
-          if [ "$META_RUN_ID" != "$RUN_ID" ] || [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]]; then
+          TESTED_SHA="$(jq -r '.head_sha' "$META")"
+          if [ "$META_RUN_ID" != "$RUN_ID" ] || [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]] || [[ ! "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "Artifact does not match the originating run. No merge."
             exit 1
           fi
-          PRS="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,headRefName,baseRefName,isDraft)"
+          PRS="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,headRefName,headRefOid,baseRefName,isDraft)"
           COUNT="$(printf '%s' "$PRS" | jq 'length')"
           if [ "$COUNT" -ne 1 ]; then
             echo "Expected exactly one open PR for the artifact branch; found $COUNT. No merge."
@@ -56,12 +57,14 @@ jobs:
           PR_NUMBER="$(printf '%s' "$PRS" | jq -r '.[0].number')"
           BASE="$(printf '%s' "$PRS" | jq -r '.[0].baseRefName')"
           DRAFT="$(printf '%s' "$PRS" | jq -r '.[0].isDraft')"
-          if [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ]; then
+          CURRENT_SHA="$(printf '%s' "$PRS" | jq -r '.[0].headRefOid')"
+          if [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ] || [ "$CURRENT_SHA" != "$TESTED_SHA" ]; then
             echo "PR metadata is outside the safe policy. No merge."
             exit 1
           fi
           echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "tested_sha=$TESTED_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Enforce the low-risk file and diff policy
         if: steps.pr.outputs.number != ''
