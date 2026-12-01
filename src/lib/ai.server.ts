@@ -1242,7 +1242,7 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
 
 export type DiscoveredHeroSpotlight = { game: string; genre: string; hero: string; description: string; imageUrl: string; updatedAt: number };
 
-const HERO_SPOTLIGHT_MEMORY_KEY = "home-spotlight:discovered-heroes:v1";
+// v2 intentionally starts a clean cache so legacy cross-game entries cannot leak into Spotlight.\nconst HERO_SPOTLIGHT_MEMORY_KEY = "home-spotlight:discovered-heroes:v2";
 
 export async function rememberHeroForSpotlight(entry: { game: string; hero: string; role?: string; overview?: string; heroImageUrl?: string }): Promise<void> {
   const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
