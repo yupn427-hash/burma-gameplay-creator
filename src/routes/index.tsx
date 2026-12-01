@@ -2,15 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
-  ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, CalendarDays, CheckCircle2,
-  Compass, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
-  Target, TrendingUp, WandSparkles, Zap,
+  ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, CheckCircle2,
+  Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
+  Target, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({
-  head: () => seo("ပင်မ Dashboard", "Gaming Content နှင့် TikTok တိုးတက်ရေး Dashboard"),
+  head: () => seo("ပင်မ Dashboard", "Gaming Content ဖန်တီးရေး Dashboard"),
   component: Home,
 });
 
@@ -63,9 +63,6 @@ const TOOL_CARDS = [
   { to: "/ideas" as const, icon: WandSparkles, number: "01", titleMy: "Gaming Creator Studio", titleEn: "Gaming Creator Studio", descMy: "Idea၊ Script၊ Caption နဲ့ Hashtag ကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။", descEn: "Turn one gaming topic into ideas, scripts, captions, and hashtags.", iconTone: "text-lime-300" },
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
   { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
-  { to: "/tiktok-analyzer" as const, icon: TrendingUp, number: "04", titleMy: "TikTok Creator Hub", titleEn: "TikTok Creator Hub", descMy: "Account အခြေအနေ၊ Content performance နဲ့ Growth plan ကို လေ့လာပါ။", descEn: "Review account performance and build a creator growth plan.", iconTone: "text-violet-300" },
-  { to: "/planner" as const, icon: CalendarDays, number: "05", titleMy: "Content Planner", titleEn: "Content Planner", descMy: "ဘယ်နေ့ ဘာတင်မလဲဆိုတာ ကြိုတင်စီစဉ်ပြီး မှတ်သားပါ။", descEn: "Organize your upcoming posts and publishing schedule.", iconTone: "text-amber-300" },
-  { to: "/tiktok-discovery" as const, icon: Compass, number: "06", titleMy: "MOBA Video Discovery", titleEn: "MOBA Video Discovery", descMy: "Gaming video trend နဲ့ စိတ်ဝင်စားဖွယ် content တွေကို ရှာပါ။", descEn: "Discover gaming videos and content inspiration.", iconTone: "text-sky-300" },
   { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "07", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
 ];
 
@@ -161,15 +158,11 @@ function Home() {
               <Link to="/ideas" search={{ game: "" }} className="esports-action group inline-flex items-center gap-2 px-5 py-3.5 text-sm font-extrabold shadow-lg shadow-primary/15">
                 <Sparkles className="h-4 w-4" /> {en ? "Create with AI" : "AI နဲ့ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
-              <Link to="/tiktok-analyzer" className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/[.07] px-4 py-3.5 text-sm font-bold text-white backdrop-blur transition hover:border-white/40 hover:bg-white/[.12]">
-                <TrendingUp className="h-4 w-4 text-cyan-300" /> {en ? "Creator growth" : "Creator တိုးတက်မှု"} <ArrowRight className="h-4 w-4" />
-              </Link>
             </div>
           </div>
           <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/15 pt-5 text-[10px] font-bold tracking-[.15em] text-slate-300 sm:mt-5">
             <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> IDEAS & SCRIPTS</span>
             <span className="inline-flex items-center gap-2"><Gamepad2 className="h-4 w-4 text-cyan-300" /> HERO KNOWLEDGE</span>
-            <span className="inline-flex items-center gap-2"><TrendingUp className="h-4 w-4 text-violet-300" /> CREATOR GROWTH</span>
           </div>
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute bottom-12 right-7 z-[2] hidden h-28 w-28 items-center justify-center rounded-full border border-white/10 bg-slate-950/25 shadow-[0_0_70px_rgba(163,230,53,.1)] backdrop-blur-sm xl:flex">
@@ -199,7 +192,7 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">7 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
         </div>
         <div className="grid grid-cols-3 gap-x-2 gap-y-7 sm:gap-x-4 sm:gap-y-9">
           {TOOL_CARDS.map((tool) => (
@@ -272,7 +265,7 @@ function Home() {
           <ol className="mt-5 grid gap-3 sm:grid-cols-3">
             <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Pick your angle" : "အကြောင်းအရာရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Choose a game, hero, and audience." : "Game၊ Hero နဲ့ ပရိသတ်ကို သတ်မှတ်ပါ။"}</p></li>
             <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 02</span><Sparkles className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Build with AI" : "AI နဲ့ဖန်တီးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Generate a hook, script, and caption." : "Hook၊ Script နဲ့ Caption ဖန်တီးပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 03</span><CheckCircle2 className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review & schedule" : "စစ်ဆေးပြီး အချိန်ဇယားဆွဲပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Polish your edit and plan the post." : "ပြန်လည်စစ်ဆေးပြီး တင်မည့်အချိန် စီစဉ်ပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 03</span><CheckCircle2 className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review & publish" : "စစ်ဆေးပြီး တင်ဆက်ပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Polish your edit and plan the post." : "ပြန်လည်စစ်ဆေးပြီး တင်မည့်အချိန် စီစဉ်ပါ။"}</p></li>
           </ol>
         </div>
         <div className="esports-panel flex flex-col p-5 sm:p-6">
@@ -285,7 +278,7 @@ function Home() {
                 <item.icon className="h-4 w-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">{en ? ({
                   "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant",
-                  "/tiktok-analyzer": "TikTok Creator Hub", "/planner": "Content Planner", "/saved": "Saved Results", "/settings": "Settings",
+                  "/saved": "Saved Results", "/settings": "Settings",
                 } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
                 <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">{item.visits}</span>
               </Link>
