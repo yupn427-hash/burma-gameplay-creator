@@ -185,7 +185,7 @@ export async function processNextSubtitleJob(env: RuntimeEnv) {
         const batch = segments.slice(offset, offset + 60);
         const translated = await askJson<{ translations: string[] }>(
           `Translate these timed subtitle lines into ${target === "my" ? "natural, concise Burmese" : "natural, concise English"}. Keep meaning, names, game terms and line order. Do not add explanations. Return exactly one translated string for each numbered line.\n\n${batch.map((s, i) => `${i + 1}. ${s.text}`).join("\n")}`,
-          "subtitle-translation", schema, { language: target, cacheTtlSeconds: 0 },
+          "subtitle-translation", schema, { language: target, cacheTtlSeconds: 0, runtimeEnv: env },
         );
         if (translated.translations.length !== batch.length) throw new Error("ဘာသာပြန်စာကြောင်းအရေအတွက် မကိုက်ညီပါ။");
         translatedLines.push(...translated.translations);
