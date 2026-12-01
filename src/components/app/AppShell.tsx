@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/encyclopedia": "Hero Encyclopedia", "/tiktok-analyzer": "TikTok Creator Hub",
+    "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/voiceover": "AI Voice-over Studio", "/encyclopedia": "Hero Encyclopedia", "/tiktok-analyzer": "TikTok Creator Hub",
     "/tiktok-discovery": "TikTok MOBA Discovery", "/planner": "Content Planner",
     "/settings": "Settings", "/ai-usage": "AI Usage & Limits", "/about": "About",
     "/contact": "Contact Us · AI Help", "/growth": "Creator Growth",
