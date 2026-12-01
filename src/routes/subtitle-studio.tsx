@@ -45,6 +45,7 @@ function Page() {
   const [uploading, setUploading] = useState(false);
   const [uploadPaused, setUploadPaused] = useState(false);
   const [serverJobStatus, setServerJobStatus] = useState("");
+  const [serverJobError, setServerJobError] = useState("");
   const uploadPauseRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -114,6 +115,7 @@ function Page() {
     const result = await response.json() as { status?: string; progress?: number; result?: { segments?: Segment[] }; error?: string; uploadedParts?: Array<{ partNumber: number }> };
     if (!response.ok) throw new Error(result.error || "Could not read subtitle job.");
     setServerJobStatus(result.status || "");
+    setServerJobError(result.error || "");
     if (["queued", "processing", "ready", "completed"].includes(result.status || "")) setUploadProgress(100);
     else if (result.status === "uploading" && typeof result.progress === "number") setUploadProgress(result.progress);
     if (result.status === "ready" && Array.isArray(result.result?.segments)) {
@@ -189,6 +191,24 @@ function Page() {
       toast.error(error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ။");
       setProgress(en ? "Upload interrupted. Resume to continue from saved parts." : "Upload ပြတ်တောက်သွားပါတယ်။ တင်ပြီးသားအပိုင်းတွေကို ထိန်းထားပြီး Resume လုပ်နိုင်ပါတယ်။");
     } finally { setUploading(false); }
+  };
+
+  const retryBackgroundJob = async () => {
+    if (!uploadJobId) return;
+    try {
+      const token = await getAccessToken();
+      const response = await fetch("/api/subtitle-jobs?action=retry", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: uploadJobId }),
+      });
+      const result = await response.json() as { error?: string };
+      if (!response.ok) throw new Error(result.error || "Retry မအောင်မြင်ပါ။");
+      setServerJobStatus("processing");
+      setServerJobError("");
+      setProgress(en ? "Retry queued. The server will continue processing." : "Retry စတင်ပါပြီ။ Server က ဆက်လက်လုပ်ဆောင်ပါမယ်။");
+      toast.success(en ? "Retry queued." : "ပြန်လည်လုပ်ဆောင်ရန် တန်းစီပြီးပါပြီ။");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Retry မအောင်မြင်ပါ။"); }
   };
 
   const pauseUpload = () => { uploadPauseRef.current = true; setUploadPaused(true); };
