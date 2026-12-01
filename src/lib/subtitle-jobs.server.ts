@@ -111,99 +111,110 @@ export async function processNextSubtitleJob(env: RuntimeEnv) {
   const { data: job, error } = await admin.from("subtitle_jobs")
     .select("*")
     .eq("status", "processing")
-    .eq("stage", "transcription")
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  if (error) throw new Error("Subtitle Job queue ကို ဖတ်မရပါ۔");
+  if (error) throw new Error("Subtitle Job queue ကို ဖတ်မရပါ။");
   if (!job) return { processed: false };
   const row = job as JobRow;
+  if (row.stage !== "transcription" && row.stage !== "translation") return { processed: false };
+  const claimedStatus = row.stage === "transcription" ? "transcribing" : "translating";
   const { data: claimed, error: claimError } = await admin.from("subtitle_jobs").update({
-    status: "transcribing", updated_at: new Date().toISOString(),
-  }).eq("id", row.id).eq("status", "processing").eq("stage", "transcription").select("id").maybeSingle();
+    status: claimedStatus, updated_at: new Date().toISOString(),
+  }).eq("id", row.id).eq("status", "processing").eq("stage", row.stage).select("id").maybeSingle();
   if (claimError) throw new Error("Subtitle Job ကို claim လုပ်မရပါ။");
   if (!claimed) return { processed: false };
-  const audioKey = typeof row.metadata?.audioObjectKey === "string" ? row.metadata.audioObjectKey : "";
-  if (!audioKey) {
-    await admin.from("subtitle_jobs").update({
-      status: "failed", last_error: "Audio upload မတွေ့ပါ။", updated_at: new Date().toISOString(),
-    }).eq("id", row.id);
-    return { processed: true, jobId: row.id, failed: true };
-  }
-  if (!env.GROQ_API_KEY) {
-    await admin.from("subtitle_jobs").update({
-      status: "failed", last_error: "GROQ_API_KEY မသတ်မှတ်ရသေးပါ။", updated_at: new Date().toISOString(),
-    }).eq("id", row.id);
-    return { processed: true, jobId: row.id, failed: true };
-  }
 
   try {
-    const audioObject = await storage.get(audioKey);
-    if (!audioObject) throw new Error("R2 တွင် Audio ဖိုင် မတွေ့ပါ။");
-    const audioBytes = await audioObject.arrayBuffer();
-    if (audioBytes.byteLength < 1024 || audioBytes.byteLength > MAX_AUDIO_BYTES) {
-      throw new Error("Audio ဖိုင်အရွယ်အစား မမှန်ကန်ပါ။");
-    }
-    const form = new FormData();
-    form.append("file", new File([audioBytes], "video-audio.webm", { type: "audio/webm" }));
-    form.append("model", "whisper-large-v3-turbo");
-    form.append("response_format", "verbose_json");
-    form.append("timestamp_granularities[]", "segment");
-    form.append("temperature", "0");
-    const groq = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: form,
-    });
-    if (!groq.ok) {
-      const detail = (await groq.text()).slice(0, 300);
-      throw new Error(groq.status === 429 ? "Groq quota ပြည့်နေပါသည်။ နောက်မှ Retry လုပ်ပါ။" : `Groq transcription မအောင်မြင်ပါ (HTTP ${groq.status}) ${detail}`);
-    }
-    const transcript = await groq.json() as { text?: string; segments?: Array<{ start?: number; end?: number; text?: string }> };
-    const segments = (transcript.segments ?? [])
-      .filter((s) => typeof s.start === "number" && typeof s.end === "number" && typeof s.text === "string" && s.text.trim())
-      .slice(0, 600)
-      .map((s) => ({ start: Math.max(0, s.start!), end: Math.max(s.start!, s.end!), text: s.text!.trim() }));
-    if (!segments.length && transcript.text?.trim()) segments.push({ start: 0, end: 5, text: transcript.text.trim() });
-    if (!segments.length) throw new Error("အသံထဲမှ စကားပြောစာသား မတွေ့ပါ။");
+    if (row.stage === "transcription") {
+      const audioKey = typeof row.metadata?.audioObjectKey === "string" ? row.metadata.audioObjectKey : "";
+      if (!audioKey) throw new Error("Audio upload မတွေ့ပါ။");
+      if (!env.GROQ_API_KEY) throw new Error("GROQ_API_KEY မသတ်မှတ်ရသေးပါ။");
+      const audioObject = await storage.get(audioKey);
+      if (!audioObject) throw new Error("R2 တွင် Audio ဖိုင် မတွေ့ပါ။");
+      const audioBytes = await audioObject.arrayBuffer();
+      if (audioBytes.byteLength < 1024 || audioBytes.byteLength > MAX_AUDIO_BYTES) throw new Error("Audio ဖိုင်အရွယ်အစား မမှန်ကန်ပါ။");
+      const form = new FormData();
+      form.append("file", new File([audioBytes], "video-audio.webm", { type: "audio/webm" }));
+      form.append("model", "whisper-large-v3-turbo");
+      form.append("response_format", "verbose_json");
+      form.append("timestamp_granularities[]", "segment");
+      form.append("temperature", "0");
+      const groq = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST", headers: { Authorization: "Bearer " + env.GROQ_API_KEY }, body: form,
+      });
+      if (!groq.ok) {
+        const detail = (await groq.text()).slice(0, 300);
+        throw new Error(groq.status === 429 ? "Groq quota ပြည့်နေပါသည်။ နောက်မှ Retry လုပ်ပါ။" : "Groq transcription မအောင်မြင်ပါ (HTTP " + groq.status + ") " + detail);
+      }
+      const transcript = await groq.json() as { text?: string; segments?: Array<{ start?: number; end?: number; text?: string }> };
+      const segments: Segment[] = (transcript.segments ?? [])
+        .filter((item) => typeof item.start === "number" && typeof item.end === "number" && typeof item.text === "string" && item.text.trim())
+        .slice(0, 600)
+        .map((item) => ({ start: Math.max(0, item.start!), end: Math.max(item.start!, item.end!), text: item.text!.trim() }));
+      if (!segments.length && transcript.text?.trim()) segments.push({ start: 0, end: 5, text: transcript.text.trim() });
+      if (!segments.length) throw new Error("အသံထဲမှ စကားပြောစာသား မတွေ့ပါ။");
 
-    await admin.from("subtitle_jobs").update({
-      status: "translating", stage: "translation", progress: 65, updated_at: new Date().toISOString(),
-    }).eq("id", row.id);
+      const target = row.target_language === "my" || row.target_language === "en" ? row.target_language : "none";
+      if (target === "none") {
+        await admin.from("subtitle_jobs").update({
+          status: "ready", stage: "editing", progress: 100,
+          result: { segments, sourceText: transcript.text ?? "" },
+          last_error: null, updated_at: new Date().toISOString(), completed_at: new Date().toISOString(),
+        }).eq("id", row.id);
+        await storage.delete(audioKey);
+      } else {
+        await admin.from("subtitle_jobs").update({
+          status: "processing", stage: "translation", progress: 60,
+          result: { segments, sourceText: transcript.text ?? "" },
+          metadata: { ...row.metadata, translationOffset: 0 },
+          updated_at: new Date().toISOString(),
+        }).eq("id", row.id);
+      }
+      return { processed: true, jobId: row.id, stage: "transcription" };
+    }
 
     const target = row.target_language === "my" || row.target_language === "en" ? row.target_language : "none";
-    if (target !== "none") {
-      const { askJson } = await import("@/lib/ai.server");
-      const schema = {
-        type: "object",
-        properties: { translations: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 60 } },
-        required: ["translations"],
-        additionalProperties: false,
-      };
-      const translatedLines: string[] = [];
-      for (let offset = 0; offset < segments.length; offset += 60) {
-        const batch = segments.slice(offset, offset + 60);
-        const translated = await askJson<{ translations: string[] }>(
-          `Translate these timed subtitle lines into ${target === "my" ? "natural, concise Burmese" : "natural, concise English"}. Keep meaning, names, game terms and line order. Do not add explanations. Return exactly one translated string for each numbered line.\n\n${batch.map((s, i) => `${i + 1}. ${s.text}`).join("\n")}`,
-          "subtitle-translation", schema, { language: target, cacheTtlSeconds: 0, runtimeEnv: env },
-        );
-        if (translated.translations.length !== batch.length) throw new Error("ဘာသာပြန်စာကြောင်းအရေအတွက် မကိုက်ညီပါ။");
-        translatedLines.push(...translated.translations);
-      }
-      segments.forEach((segment, index) => { segment.text = translatedLines[index] || segment.text; });
+    const savedSegments = Array.isArray(row.result?.segments) ? row.result.segments as Segment[] : [];
+    const offset = Number.isInteger(row.metadata?.translationOffset) ? Number(row.metadata.translationOffset) : 0;
+    if (target === "none" || !savedSegments.length || offset < 0 || offset >= savedSegments.length) {
+      throw new Error("ဘာသာပြန်ရန် Subtitle အချက်အလက် မရှိပါ။");
     }
-
+    const batch = savedSegments.slice(offset, offset + 60);
+    const { askJson } = await import("@/lib/ai.server");
+    const schema = {
+      type: "object",
+      properties: { translations: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 60 } },
+      required: ["translations"],
+      additionalProperties: false,
+    };
+    const translated = await askJson<{ translations: string[] }>(
+      "Translate these timed subtitle lines into " + (target === "my" ? "natural, concise Burmese" : "natural, concise English") +
+      ". Keep meaning, names, game terms and line order. Do not add explanations. Return exactly one translated string for each numbered line.\n\n" +
+      batch.map((item, index) => (index + 1) + ". " + item.text).join("\n"),
+      "subtitle-translation", schema,
+      { language: target, cacheTtlSeconds: 0, runtimeEnv: env },
+    );
+    if (translated.translations.length !== batch.length) throw new Error("ဘာသာပြန်စာကြောင်းအရေအတွက် မကိုက်ညီပါ။");
+    const updatedSegments = savedSegments.map((item, index) => index >= offset && index < offset + batch.length
+      ? { ...item, text: translated.translations[index - offset] || item.text }
+      : item);
+    const nextOffset = offset + batch.length;
+    const finished = nextOffset >= savedSegments.length;
     await admin.from("subtitle_jobs").update({
-      status: "ready",
-      stage: "editing",
-      progress: 100,
-      result: { segments, sourceText: transcript.text ?? "" },
+      status: finished ? "ready" : "processing",
+      stage: finished ? "editing" : "translation",
+      progress: finished ? 100 : Math.min(95, 60 + Math.round(nextOffset / savedSegments.length * 35)),
+      result: { ...row.result, segments: updatedSegments },
+      metadata: { ...row.metadata, translationOffset: nextOffset },
       last_error: null,
       updated_at: new Date().toISOString(),
-      completed_at: new Date().toISOString(),
+      ...(finished ? { completed_at: new Date().toISOString() } : {}),
     }).eq("id", row.id);
-    await storage.delete(audioKey);
-    return { processed: true, jobId: row.id, failed: false };
+    if (finished && typeof row.metadata?.audioObjectKey === "string") {
+      await storage.delete(row.metadata.audioObjectKey);
+    }
+    return { processed: true, jobId: row.id, stage: "translation", translated: nextOffset, total: savedSegments.length, finished };
   } catch (error) {
     const message = error instanceof Error ? error.message.slice(0, 500) : "Subtitle processing မအောင်မြင်ပါ။";
     await admin.from("subtitle_jobs").update({
