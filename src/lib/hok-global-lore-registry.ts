@@ -7,6 +7,7 @@ export type HokGlobalLoreEntry = {
   url: string;
   verifiedOn?: string;
   officialPageName?: string;
+  portraitUrl?: string;
   verification:
     | "official-page-name-checked"
     | "official-page-name-checked-alias"
