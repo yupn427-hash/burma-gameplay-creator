@@ -149,7 +149,7 @@ jobs:
           BRANCH: ${{ steps.commit.outputs.branch }}
         run: |
           HEAD_SHA="$(git rev-parse HEAD)"
-          printf '{"pr_url":"%s","branch":"%s","run_id":"%s","head_sha":"%s"}\\n' "$PR_URL" "$BRANCH" "$GITHUB_RUN_ID" "$HEAD_SHA" > /tmp/agent-pr-metadata.json
+          printf '{"pr_url":"%s","branch":"%s","run_id":"%s","head_sha":"%s"}\n' "$PR_URL" "$BRANCH" "$GITHUB_RUN_ID" "$HEAD_SHA" > /tmp/agent-pr-metadata.json
 
       - name: Upload pull request metadata
         uses: actions/upload-artifact@v4
