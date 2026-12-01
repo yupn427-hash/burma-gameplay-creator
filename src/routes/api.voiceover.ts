@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
+import { enforceAnonymousAiRateLimit, type AiRateLimitStore } from "@/lib/ai-rate-limit";
 
-type RuntimeEnv = { GEMINI_API_KEY?: string };
+type RuntimeEnv = { GEMINI_API_KEY?: string; TIKTOK_SESSIONS?: AiRateLimitStore };
 type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
 
 function getGeminiKey(request: Request) {
@@ -45,6 +46,8 @@ export const Route = createFileRoute("/api/voiceover")({
           if (text.length < 2 || text.length > 2400) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၄၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
+          const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
+          await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
           const apiKey = getGeminiKey(request);
           if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
 
