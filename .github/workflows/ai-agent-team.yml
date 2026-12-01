@@ -98,8 +98,8 @@ jobs:
 
   report-failure:
     name: Report quota or provider failure to task issue
-    needs: [generate]
-    if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    needs: [generate, validate, publish]
+    if: ${{ always() && (needs.generate.result == 'failure' || needs.validate.result == 'failure' || needs.publish.result == 'failure') && (inputs.issue_number != '' || github.event.issue.number != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -117,12 +117,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ID: ${{ inputs.task_id }}
+          FAILURE_STAGE: ${{ needs.publish.result == 'failure' && 'publish' || needs.validate.result == 'failure' && 'validate' || 'generate' }}
         run: |
           set -euo pipefail
-          if [ -s /tmp/agent-error/agent-error.json ]; then
+          if [ "$FAILURE_STAGE" = "publish" ]; then
+            RETRY_AFTER="$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg retry "$RETRY_AFTER" '{kind:"publish_error",retry_after:$retry,message:"Validated patch could not be published as a pull request. Check repository Actions pull-request creation permission; no policy bypass was attempted."}' > /tmp/agent-error.json
+          elif [ "$FAILURE_STAGE" = "validate" ]; then
+            RETRY_AFTER="$(date -u -d '+6 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg retry "$RETRY_AFTER" '{kind:"validation_error",retry_after:$retry,message:"Generated patch did not pass isolated validation; retry is delayed and bounded."}' > /tmp/agent-error.json
+          elif [ -s /tmp/agent-error/agent-error.json ]; then
             cp /tmp/agent-error/agent-error.json /tmp/agent-error.json
           else
-            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent workflow failed before a structured provider error was recorded."}' > /tmp/agent-error.json
+            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent generation failed before a structured provider error was recorded."}' > /tmp/agent-error.json
           fi
           ENCODED="$(base64 -w0 /tmp/agent-error.json)"
           KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
