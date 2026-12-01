@@ -6,7 +6,7 @@ import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { loadAiLearningMemoryContext } from "./ai-learning-memory";
-import { attachMatchingHeroImageCandidate, clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
+import { attachMatchingHeroImageCandidate } from "./hero-artwork-policy";
 import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
 type AiRuntimeEnv = {
