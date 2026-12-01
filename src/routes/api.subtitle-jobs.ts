@@ -206,7 +206,13 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
           if (!/^[0-9a-f-]{36}$/i.test(jobId)) return safeJson({ error: "Job ID မမှန်ကန်ပါ။" }, 400);
           const job = await getOwnedSubtitleJob(auth.admin, jobId, auth.id);
           if (!job) return safeJson({ error: "Job ကို မတွေ့ပါ။" }, 404);
-          if (job.status === "transcribing" || job.status === "translating") return safeJson({ error: "AI က လုပ်ဆောင်နေစဉ် Cancel မလုပ်နိုင်ပါ။ ပြီးသည်အထိ စောင့်ပါ။" }, 409);
+          const { data: cancelled, error: cancelError } = await auth.admin.from("subtitle_jobs").update({
+            status: "cancelled", stage: "complete", last_error: null, updated_at: new Date().toISOString(),
+          }).eq("id", jobId).eq("user_id", auth.id)
+            .in("status", ["uploading", "queued", "processing", "failed", "ready"])
+            .select("id").maybeSingle();
+          if (cancelError) throw cancelError;
+          if (!cancelled) return safeJson({ error: "AI က လုပ်ဆောင်နေစဉ် Cancel မလုပ်နိုင်ပါ။ ပြီးသည်အထိ စောင့်ပါ။" }, 409);
           const storage = subtitleStorage(env);
           const uploadId = typeof job.metadata?.uploadId === "string" ? job.metadata.uploadId : "";
           if (job.status === "uploading" && uploadId && job.source_object_key) {
@@ -214,10 +220,6 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
           }
           const keys = [job.source_object_key, typeof job.metadata?.audioObjectKey === "string" ? job.metadata.audioObjectKey : null].filter((key): key is string => Boolean(key));
           if (keys.length) await storage.delete(keys);
-          const { error } = await auth.admin.from("subtitle_jobs").update({
-            status: "cancelled", stage: "complete", last_error: null, updated_at: new Date().toISOString(),
-          }).eq("id", jobId).eq("user_id", auth.id);
-          if (error) throw error;
           return safeJson({ success: true, jobId }, 200);
         } catch (error) {
           console.error("Subtitle job cancellation failed", error);
