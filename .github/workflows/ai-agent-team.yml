@@ -207,4 +207,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
-        run: gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
