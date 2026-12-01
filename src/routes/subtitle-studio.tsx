@@ -28,6 +28,11 @@ function Page() {
   const [target, setTarget] = useState<TargetLanguage>("my");
   const [segments, setSegments] = useState<Segment[]>([]);
   const [coverHeight, setCoverHeight] = useState(20);
+  const [subtitleFontSize, setSubtitleFontSize] = useState(36);
+  const [subtitleColor, setSubtitleColor] = useState("#ffffff");
+  const [subtitleOutline, setSubtitleOutline] = useState("#000000");
+  const [subtitlePosition, setSubtitlePosition] = useState<"upper" | "middle" | "lower">("lower");
+  const [subtitleBackground, setSubtitleBackground] = useState(55);
   const [busy, setBusy] = useState<"record" | "transcribe" | "render" | null>(null);
   const [recording, setRecording] = useState(false);
   const [renderUrl, setRenderUrl] = useState("");
@@ -198,11 +203,14 @@ function Page() {
         ctx.fillRect(0, coverY, w, h - coverY);
         const current = segments.find((s) => video.currentTime >= s.start && video.currentTime <= s.end);
         if (current) {
-          const fontSize = Math.max(22, Math.round(w * 0.035));
+          const fontSize = Math.max(16, Math.round(Math.min(subtitleFontSize, 72) * w / 1280));
           ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = subtitleColor;
+          ctx.strokeStyle = subtitleOutline;
+          ctx.lineWidth = Math.max(2, fontSize * 0.09);
+          ctx.lineJoin = "round";
           ctx.shadowColor = "#000000";
           ctx.shadowBlur = 4;
           const words = current.text.split(/\s+/);
@@ -215,8 +223,11 @@ function Page() {
           }
           if (line) lines.push(line);
           const lineHeight = fontSize * 1.25;
-          const centerY = coverY + (h - coverY) / 2;
-          lines.slice(0, 3).forEach((text, index) => ctx.fillText(text, w / 2, centerY + (index - (Math.min(lines.length, 3) - 1) / 2) * lineHeight, w * 0.9));
+          const bandHeight = Math.min(h * 0.28, lineHeight * Math.min(lines.length, 3) + fontSize * 0.8);
+          const centerY = subtitlePosition === "upper" ? coverY + bandHeight / 2 : subtitlePosition === "middle" ? coverY + (h - coverY) / 2 : h - bandHeight / 2;
+          ctx.fillStyle = `rgba(0, 0, 0, ${subtitleBackground / 100})`;
+          ctx.fillRect(w * 0.04, centerY - bandHeight / 2, w * 0.92, bandHeight);
+          lines.slice(0, 3).forEach((text, index) => { const y = centerY + (index - (Math.min(lines.length, 3) - 1) / 2) * lineHeight; ctx.strokeText(text, w / 2, y, w * 0.9); ctx.fillStyle = subtitleColor; ctx.fillText(text, w / 2, y, w * 0.9); });
           ctx.shadowBlur = 0;
         }
         if (!video.paused && !video.ended) animationRef.current = requestAnimationFrame(draw);
@@ -255,7 +266,7 @@ function Page() {
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Captions className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Review subtitles" : "၀၂ · Subtitle စစ်ဆေးပါ"}</h2><p className="text-xs text-muted-foreground">{segments.length} {en ? "timed captions" : "ကြောင်း ရှိပါတယ်"}</p></div></div><button type="button" onClick={downloadSrt} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold"><Download className="h-4 w-4"/>SRT</button></div>
-        <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border p-3">{segments.map((s, i) => <div key={i} className="grid grid-cols-[88px_1fr] gap-3 border-b border-border/60 pb-2 text-sm last:border-0"><span className="font-mono text-[11px] text-muted-foreground">{formatSrtTime(s.start).slice(3, 8)}</span><p>{s.text}</p></div>)}</div>
+        <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border p-3">{segments.map((s, i) => <div key={i} className="grid grid-cols-[88px_1fr] gap-3 border-b border-border/60 pb-2 text-sm last:border-0"><span className="font-mono text-[11px] text-muted-foreground">{formatSrtTime(s.start).slice(3, 8)}</span><div className="min-w-0 space-y-2"><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-muted-foreground">Start (sec)<input aria-label={`Caption ${i + 1} start time`} type="number" min="0" step="0.1" value={s.start} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, start: Number.isFinite(value) ? Math.max(0, value) : 0 } : item)); }} className="field mt-1 w-full text-xs"/></label><label className="text-[10px] text-muted-foreground">End (sec)<input aria-label={`Caption ${i + 1} end time`} type="number" min="0" step="0.1" value={s.end} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, end: Number.isFinite(value) ? Math.max(item.start, value) : item.start } : item)); }} className="field mt-1 w-full text-xs"/></label></div><textarea aria-label={`Caption ${i + 1} text`} value={s.text} onChange={(event) => setSegments((old) => old.map((item, index) => index === i ? { ...item, text: event.target.value } : item))} rows={2} className="field w-full resize-y text-sm"/></div></div>)}</div>
       </section>}
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
@@ -264,6 +275,16 @@ function Page() {
           <input className="w-full accent-primary" type="range" min="10" max="35" step="1" value={coverHeight} onChange={(event) => setCoverHeight(Number(event.target.value))}/>
         </label>
         <p className="text-xs text-muted-foreground">{en ? "This covers the bottom strip; increase the height if the original subtitles sit higher. It does not reconstruct the hidden background pixels." : "အောက်ခြေက စာတန်းအဟောင်းနေရာကို ဖုံးပေးတာပါ။ မူရင်းစာတန်းက ပိုမြင့်နေရင် အမြင့်တိုးပါ။ စာတန်းအောက်က နောက်ခံပုံရိပ်ကို မူလအတိုင်း ပြန်ဖန်တီးတာ မဟုတ်ပါ။"}</p>
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <p className="text-sm font-semibold">{en ? "Subtitle appearance" : "Subtitle ပုံစံပြင်ဆင်ရန်"}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs">{en ? "Font size" : "စာလုံးအရွယ်"} · {subtitleFontSize}px<input className="w-full accent-primary" type="range" min="18" max="72" value={subtitleFontSize} onChange={(event) => setSubtitleFontSize(Number(event.target.value))}/></label>
+            <label className="space-y-1 text-xs">{en ? "Background opacity" : "နောက်ခံအလင်းပိတ်မှု"} · {subtitleBackground}%<input className="w-full accent-primary" type="range" min="0" max="100" value={subtitleBackground} onChange={(event) => setSubtitleBackground(Number(event.target.value))}/></label>
+            <label className="space-y-1 text-xs">{en ? "Text color" : "စာလုံးအရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleColor} onChange={(event) => setSubtitleColor(event.target.value)}/></label>
+            <label className="space-y-1 text-xs">{en ? "Outline color" : "စာလုံးဘောင်အရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleOutline} onChange={(event) => setSubtitleOutline(event.target.value)}/></label>
+          </div>
+          <label className="block space-y-1 text-xs">{en ? "Subtitle position" : "စာတန်းနေရာ"}<select className="field w-full" value={subtitlePosition} onChange={(event) => setSubtitlePosition(event.target.value as "upper" | "middle" | "lower")}><option value="upper">{en ? "Upper" : "အပေါ်ပိုင်း"}</option><option value="middle">{en ? "Middle" : "အလယ်"}</option><option value="lower">{en ? "Lower" : "အောက်ပိုင်း"}</option></select></label>
+        </div>
         <button type="button" onClick={() => void renderVideo()} disabled={busy !== null} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><Video className="h-4 w-4"/>{en ? "Render subtitled video" : "Subtitle ပါတဲ့ Video ထုတ်မယ်"}</button>
         <canvas ref={canvasRef} className="hidden"/>
         {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">WebM format · {en ? "Original video audio is retained." : "မူရင်း Video အသံကို ထည့်ထားပါတယ်။"}</p></div>}
