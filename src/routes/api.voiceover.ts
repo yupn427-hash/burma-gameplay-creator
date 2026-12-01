@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getRequest } from "@tanstack/react-start/server";
 import { askJson } from "@/lib/ai.server";
 
 type RuntimeEnv = { GEMINI_API_KEY?: string };
