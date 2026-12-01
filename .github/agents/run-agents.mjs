@@ -28,7 +28,7 @@ function allowedFile(file) {
   const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
   const segments = normalized.toLowerCase().split("/");
   if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
-  return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
+  return inAgentOps ? /\.(mjs|js|json|md)$/.test(normalized) : /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
   const tracked = execFileSync("git", ["ls-files", "src", ".github/agents"], { encoding: "utf8" }).split("\n").filter(Boolean);
