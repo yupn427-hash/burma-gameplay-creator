@@ -449,7 +449,7 @@ function Page() {
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => void startUpload()} disabled={!file || uploading || uploadProgress >= 100} className="esports-action rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50">{uploading ? (en ? "Uploading…" : "တင်နေသည်…") : uploadPaused || uploadJobId ? (en ? "Resume upload" : "ဆက်တင်မည်") : (en ? "Upload video" : "Video တင်မည်")}</button>
             <button type="button" onClick={pauseUpload} disabled={!uploading} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">{en ? "Pause" : "ခဏရပ်"}</button>
-            <button type="button" onClick={() => void cancelUpload()} disabled={!uploadJobId || uploading} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40">{en ? "Cancel upload" : "Upload ပယ်ဖျက်"}</button>
+            <button type="button" onClick={() => void cancelUpload()} disabled={!uploadJobId || uploading || serverJobStatus === "ready"} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40">{en ? "Cancel upload" : "Upload ပယ်ဖျက်"}</button>
           </div>
         </div>
         {serverJobError && <p className="text-xs text-destructive">{serverJobError}</p>}
