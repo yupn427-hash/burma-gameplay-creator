@@ -20,7 +20,7 @@ type HelpItem = {
   answerEn: string;
   steps: string[];
   stepsEn: string[];
-  route?: "/ideas" | "/encyclopedia" | "/editing" | "/tiktok-analyzer" | "/planner" | "/settings";
+  route?: "/ideas" | "/encyclopedia" | "/editing" | "/settings";
   routeLabel?: string;
   routeLabelEn?: string;
 };
@@ -79,33 +79,6 @@ const faq: HelpItem[] = [
     route: "/encyclopedia", routeLabel: "Hero Encyclopedia ဖွင့်ရန်", routeLabelEn: "Open Hero Encyclopedia",
   },
   {
-    id: "planner", category: "Planner", categoryEn: "Planner",
-    question: "Content Planner မှာ အစီအစဉ် ဘယ်လိုထည့်မလဲ။", questionEn: "How do I add an item to Content Planner?",
-    answer: "Content Studio ရလဒ်များမှ Planner ထဲသို့ ထည့်နိုင်ပြီး Planner စာမျက်နှာမှာလည်း အစီအစဉ်များကို စီမံနိုင်ပါတယ်။",
-    answerEn: "You can add items from Content Studio results and manage your schedule on the Planner page.",
-    steps: ["Content Studio ရလဒ်ထဲက Planner သို့ထည့်ရန် လုပ်ဆောင်ချက်ကို အသုံးပြုပါ။", "Planner ကိုဖွင့်ပြီး ထည့်ထားတဲ့ အစီအစဉ်ကို စစ်ဆေးပါ။", "လက်ရှိသိမ်းဆည်းမှုသည် ဒီ Browser ပေါ်မူတည်နိုင်သောကြောင့် အရေးကြီးတဲ့ အစီအစဉ်တွေကို သီးခြားမှတ်တမ်းထားပါ။"],
-    stepsEn: ["Use the add-to-planner action on a Content Studio result.", "Open Planner and review the scheduled item.", "Because current storage may be browser-based, keep a separate copy of important plans."],
-    route: "/planner", routeLabel: "Planner ဖွင့်ရန်", routeLabelEn: "Open Planner",
-  },
-  {
-    id: "tiktok", category: "TikTok & Growth", categoryEn: "TikTok & Growth",
-    question: "TikTok အကောင့်ချိတ်ဖို့ Password ထည့်ရမလား။", questionEn: "Should I enter my TikTok password here?",
-    answer: "မထည့်ပါနဲ့။ Password သို့မဟုတ် Verification Code ကို Website Help Chat မှာ မပေးပါနဲ့။ တရားဝင် OAuth ချိတ်ဆက်မှုရှိပါက TikTok ရဲ့ ကိုယ်ပိုင် Login စာမျက်နှာမှာသာ ခွင့်ပြုပါ။",
-    answerEn: "No. Never share your password or verification code in this website's help chat. If an official OAuth connection is available, authorize it only on TikTok's own sign-in page.",
-    steps: ["TikTok Creator Hub ကိုဖွင့်ပါ။", "တရားဝင် Connect လုပ်ဆောင်ချက်ရှိပါက TikTok ရဲ့ ကိုယ်ပိုင်စာမျက်နှာတွင်သာ ခွင့်ပြုပါ။", "မချိတ်ဆက်လိုပါက ကိုယ်တိုင်သိထားသော ကိန်းဂဏန်းများဖြင့် Manual Audit ကို အသုံးပြုနိုင်ပါတယ်။"],
-    stepsEn: ["Open TikTok Creator Hub.", "If an official connection is offered, authorize it only on TikTok's own page.", "If you do not connect, use Manual Audit with metrics you already know."],
-    route: "/tiktok-analyzer", routeLabel: "TikTok Creator Hub ဖွင့်ရန်", routeLabelEn: "Open TikTok Creator Hub",
-  },
-  {
-    id: "analytics", category: "TikTok & Growth", categoryEn: "TikTok & Growth",
-    question: "TikTok အချက်အလက်တွေကို AI က အလိုအလျောက်ရယူသလား။", questionEn: "Does AI automatically retrieve my TikTok analytics?",
-    answer: "မဟုတ်ပါ။ Manual Audit မှာ ကိုယ်တိုင်ထည့်တဲ့ အချက်အလက်ကိုသာ သုံးသပ်နိုင်ပြီး တရားဝင်ချိတ်ဆက်မှုမှ ရရှိတဲ့ အချက်အလက်ကိုလည်း ခွင့်ပြုချက်နဲ့သာ ရယူသင့်ပါတယ်။",
-    answerEn: "No. Manual Audit reviews the metrics you enter. Data from an official connection should only be accessed with your authorization.",
-    steps: ["TikTok Creator Hub ကိုဖွင့်ပါ။", "Manual Audit ကိုရွေးပြီး ကိုယ်တိုင်သိထားတဲ့ Metrics တွေကို ဖြည့်ပါ။", "Run Manual Audit ကိုနှိပ်ပြီး ရလဒ်ကို သုံးသပ်ပါ။"],
-    stepsEn: ["Open TikTok Creator Hub.", "Choose Manual Audit and enter metrics you know.", "Select Run Manual Audit and review the result."],
-    route: "/tiktok-analyzer", routeLabel: "Manual Audit သို့သွားရန်", routeLabelEn: "Go to Manual Audit",
-  },
-  {
     id: "settings", category: "အကောင့်နှင့် Settings", categoryEn: "Account & Settings",
     question: "ဘာသာစကားနဲ့ Theme ကို ဘယ်လိုပြောင်းမလဲ။", questionEn: "How do I change the language and theme?",
     answer: "Settings စာမျက်နှာမှာ ရရှိနိုင်တဲ့ Language၊ Theme၊ Accent နဲ့ Appearance ရွေးချယ်စရာတွေကို ပြင်ဆင်နိုင်ပါတယ်။",
@@ -138,8 +111,6 @@ const categories = [
   { id: "Creator Tools", my: "Creator Tools", en: "Creator Tools" },
   { id: "Editing", my: "Editing", en: "Editing" },
   { id: "သိမ်းဆည်းထားသော ရလဒ်များ", my: "သိမ်းဆည်းမှု", en: "Saving & Results" },
-  { id: "Planner", my: "Planner", en: "Planner" },
-  { id: "TikTok & Growth", my: "TikTok & Growth", en: "TikTok & Growth" },
   { id: "အကောင့်နှင့် Settings", my: "အကောင့်နှင့် Settings", en: "Account & Settings" },
   { id: "AI နှင့် ပြဿနာဖြေရှင်းခြင်း", my: "AI / ပြဿနာဖြေရှင်းခြင်း", en: "AI & Troubleshooting" },
 ];
@@ -194,8 +165,8 @@ function ContactPage() {
 
   const en = language === "en";
   const suggestions = en
-    ? ["How do I create a content package?", "Where can I find saved results?", "How can I use TikTok Manual Audit?"]
-    : ["Content Package ဘယ်လိုဖန်တီးမလဲ။", "သိမ်းထားတဲ့ ရလဒ်တွေ ဘယ်မှာကြည့်မလဲ။", "TikTok Manual Audit ကို ဘယ်လိုသုံးမလဲ။"];
+    ? ["How do I create a content package?", "Where can I find saved results?", "How do I use AI Voice-over Studio?"]
+    : ["Content Package ဘယ်လိုဖန်တီးမလဲ။", "သိမ်းထားတဲ့ ရလဒ်တွေ ဘယ်မှာကြည့်မလဲ။", "AI Voice-over Studio ကို ဘယ်လိုသုံးမလဲ။"];
 
   return (
     <div className="space-y-5">
