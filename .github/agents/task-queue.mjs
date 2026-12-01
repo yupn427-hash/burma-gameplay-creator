@@ -27,15 +27,8 @@ async function withLock(fn) {
       handle = await fs.open(LOCK_PATH, "wx", 0o600);
       acquired = true;
     } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-      const stat = await fs.stat(LOCK_PATH).catch(() => null);
-      if (stat && Date.now() - stat.mtimeMs > 5 * 60_000) {
-        await fs.rm(LOCK_PATH, { force: true });
-        handle = await fs.open(LOCK_PATH, "wx", 0o600);
-        acquired = true;
-      } else {
-        throw new Error("Task queue is locked by another run; retry later.");
-      }
+      if (error.code === "EEXIST") throw new Error("Task queue is locked by another run; retry later.");
+      throw error;
     }
     await handle.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
     return await fn();
