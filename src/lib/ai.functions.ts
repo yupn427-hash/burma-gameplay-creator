@@ -2,9 +2,32 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } from "./ai.server";
+import { findHokGlobalLoreEntry } from "./hok-global-lore-registry";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
+/**
+ * Spotlight is stricter than free-form encyclopedia generation: only save a hero when
+ * a game-specific official profile can be matched to the requested hero.
+ */
+function hasVerifiedSpotlightIdentity(gameName: string, heroName: string, sources: { title: string; url: string }[]) {
+  const game = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const hero = heroName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (!hero || !Array.isArray(sources)) return false;
+  if (game === "hok" || game.includes("honor of kings")) return Boolean(findHokGlobalLoreEntry(heroName));
+  return sources.some(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.toLowerCase();
+      const segments = parsed.pathname.split("/").filter(Boolean);
+      const last = (segments.at(-1) ?? "").replace(/\\.html?$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (game.includes("dota") && (host === "www.dota2.com" || host === "dota2.com") && segments[0]?.toLowerCase() === "heroes") return last === hero;
+      if ((game.includes("mobile legends") || game === "mlbb") && host === "play.mobilelegends.com" && segments.some((part, index) => part.toLowerCase() === "lore" && segments[index + 1]?.toLowerCase() === "hero")) return last === hero;
+      return false;
+    } catch { return false; }
+  });
+}
+
 /** Expand sparse creator inputs into a bounded production brief without an extra model call. */
 function enhanceGamingBrief(input: { game: string; topic: string; audience: string; duration: string; tone: string; platform: string; language: "my" | "en" }) {
   const language = input.language === "my" ? "natural Burmese" : "natural English";
@@ -100,7 +123,10 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     // silently move a character into another game in the encyclopedia or Spotlight feed.
     result.game = data.game;
     result.hero = data.hero;
-    await rememberHeroForSpotlight({ game: data.game, hero: data.hero, role: result.role, overview: result.overview, heroImageUrl: result.heroImageUrl });
+    // Fail closed: require a matching first-party hero profile before adding a shared Spotlight card.
+    if (hasVerifiedSpotlightIdentity(data.game, data.hero, result.sources)) {
+      await rememberHeroForSpotlight({ game: data.game, hero: data.hero, role: result.role, overview: result.overview });
+    }
     return result;
   });
 
