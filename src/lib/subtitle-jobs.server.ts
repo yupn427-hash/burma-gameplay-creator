@@ -5,6 +5,7 @@ const PART_BYTES = 8 * 1024 * 1024;
 const MAX_PARTS = Math.ceil(MAX_VIDEO_BYTES / PART_BYTES);
 const MAX_AUDIO_BYTES = 24 * 1024 * 1024;
 
+type Segment = { start: number; end: number; text: string };
 type UploadedPart = { partNumber: number; etag: string };
 type R2Upload = {
   uploadId: string;
