@@ -7,6 +7,7 @@ import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { loadAiLearningMemoryContext } from "./ai-learning-memory";
 import { clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
+import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -270,6 +271,16 @@ function attachVerifiedWebImages<T>(value: T, _images: WebSearchImage[]): T {
   // hero, skill, or item. Keep all generated artwork hidden until curated attribution exists.
   return clearUnverifiedHeroArtwork(value);
 }
+async function attachOfficialHeroPortrait<T>(value: T, sources: WebSearchSource[]): Promise<T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const record = value as Record<string, unknown>;
+  if (typeof record.game !== "string" || typeof record.hero !== "string") return value;
+  // AI and web-image candidates are never trusted for artwork identity.
+  // Resolve portraits only from a publisher-controlled roster or profile.
+  record.heroImageUrl = await resolveOfficialHeroPortrait(record.game, record.hero, fetch, sources);
+  return value;
+}
+
 function isStoredHeroImageUrl(value: unknown): value is string {
   return typeof value === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(value);
 }
@@ -1371,7 +1382,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     };
     // User-facing requests return the producer response directly. Reviews run in the daily scheduled audit.
     let finalResponse = await request(memoryEnrichedPrompt);
-    let parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
+    let parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, webSearch.sources), webSearch.images), webSearch.sources) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
       await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
@@ -1406,7 +1417,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         `The previous response failed the selected-language validation. ${repairInstruction}\nOriginal task:\n${memoryEnrichedPrompt}\nJSON to repair:\n${repairInput}`
       );
       finalResponse = repairResponse;
-      parsed = await persistVerifiedHeroImages(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
+      parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, webSearch.sources), webSearch.images), webSearch.sources) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(repairResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
       if (!hasWrongLanguageFormat(parsed)) {
         repaired = true;
         break;
