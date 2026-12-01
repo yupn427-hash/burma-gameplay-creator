@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-01T00:00:00.000Z",
+  "tasks": [
+    {
+      "id": "add-scheduled-queue-runner",
+      "title": "Add scheduled queue dispatcher with bounded concurrency and one-task-per-run budget",
+      "description": "Build a scheduled/manual GitHub Actions workflow that recovers stale tasks, claims one ready task, invokes the existing agent runner, and persists the checkpoint. Do not trigger paid services.",
+      "status": "queued",
+      "priority": 100,
+      "dependencies": [],
+      "attempt_count": 0,
+      "created_at": "2026-12-01T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started.",
+      "acceptance_criteria": [
+        "Daily scheduled run and manual dispatch exist.",
+        "Only one task can be claimed by concurrent runs.",
+        "No-ready-task exits successfully without model calls.",
+        "Runner uses existing Gemini secret and never prints it.",
+        "Quota/rate-limit failures persist retry state and do not create a broken PR."
+      ]
+    },
+    {
+      "id": "add-quota-aware-resume",
+      "title": "Implement quota-aware checkpoint and resume",
+      "description": "Classify Gemini quota/rate-limit errors, preserve task progress, and resume from the next scheduled opportunity without paid fallback.",
+      "status": "queued",
+      "priority": 90,
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-01T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started.",
+      "acceptance_criteria": [
+        "Daily exhaustion saves a checkpoint and retries on next scheduled run.",
+        "Monthly exhaustion waits without tight-loop retries or paid fallback.",
+        "Transient errors use bounded exponential backoff.",
+        "Resume is idempotent."
+      ]
+    },
+    {
+      "id": "add-task-risk-and-evidence-gates",
+      "title": "Add risk classification and release evidence gates",
+      "description": "Classify paths and changes, require exact tested SHA and all applicable checks, and record PR/CI/deploy evidence.",
+      "status": "queued",
+      "priority": 80,
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-01T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started.",
+      "acceptance_criteria": [
+        "Risk policy distinguishes low-risk and owner-review changes.",
+        "Exact commit SHA is validated before merge.",
+        "High-risk changes cannot auto-merge.",
+        "Completion requires verifiable evidence."
+      ]
+    },
+    {
+      "id": "add-goal-planner-and-discovery",
+      "title": "Add goal-level planner and autonomous discovery",
+      "description": "Convert one natural-language product goal into milestones, acceptance criteria, dependencies and prioritized tasks; discover unmet goals from repository state.",
+      "status": "queued",
+      "priority": 70,
+      "dependencies": [
+        "add-scheduled-queue-runner",
+        "add-quota-aware-resume"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-01T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started.",
+      "acceptance_criteria": [
+        "One issue can define an outcome-level goal.",
+        "Planner produces structured milestones and task IDs.",
+        "Tasks have dependencies, risk and acceptance criteria.",
+        "Planner avoids duplicate active tasks."
+      ]
+    },
+    {
+      "id": "add-autonomous-qa-and-release",
+      "title": "Expand autonomous QA, release verification and maintenance",
+      "description": "Add focused test strategies, deployment verification, scheduled maintenance and outcome completion evidence.",
+      "status": "queued",
+      "priority": 60,
+      "dependencies": [
+        "add-task-risk-and-evidence-gates",
+        "add-goal-planner-and-discovery"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-01T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started.",
+      "acceptance_criteria": [
+        "Feature acceptance criteria are tested.",
+        "Cloudflare deployment health/version is verified.",
+        "Failures create repair tasks or blockers.",
+        "Project goal is only marked complete with evidence."
+      ]
+    }
+  ]
+}
