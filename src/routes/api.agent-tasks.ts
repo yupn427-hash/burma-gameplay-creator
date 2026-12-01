@@ -1,0 +1,156 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { authenticateSubtitleUser, subtitleRuntimeEnv } from "@/lib/subtitle-jobs.server";
+
+const REPOSITORY = "yupn427-hash/burma-gameplay-creator";
+const TASK_MARKER = "<!-- ai-agent-task -->";
+const json = (value: unknown, status = 200) => Response.json(value, {
+  status,
+  headers: { "Cache-Control": "no-store" },
+});
+
+type AgentEnv = { GITHUB_AGENT_TOKEN?: string };
+type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: AgentEnv } } };
+type GitHubIssue = {
+  number: number;
+  title: string;
+  body?: string | null;
+  state: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+  comments_url: string;
+  closed_at?: string | null;
+};
+type GitHubComment = { body?: string | null; created_at: string; html_url?: string };
+type GitHubPull = { html_url: string; state: string; merged_at?: string | null };
+
+async function github<T>(token: string, path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch("https://api.github.com/repos/" + REPOSITORY + path, {
+    ...init,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: "Bearer " + token,
+      "X-GitHub-Api-Version": "2022-11-28",
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!response.ok) throw new Error("GitHub request failed: " + response.status);
+  return await response.json() as T;
+}
+
+async function authorize(request: Request) {
+  const auth = await authenticateSubtitleUser(request, subtitleRuntimeEnv(request));
+  if (!auth) return { response: json({ error: "အကောင့်ဝင်ပြီးမှ အသုံးပြုနိုင်ပါသည်။" }, 401) } as const;
+  const env = (request as RuntimeRequest).runtime?.cloudflare?.env ?? {};
+  if (!env.GITHUB_AGENT_TOKEN) {
+    return { response: json({ error: "Agent Task ချိတ်ဆက်မှု မပြီးသေးပါ။ Server မှာ GITHUB_AGENT_TOKEN ကို သတ်မှတ်ရန် လိုအပ်ပါသည်။" }, 503) } as const;
+  }
+  return { auth, token: env.GITHUB_AGENT_TOKEN } as const;
+}
+
+export const Route = createFileRoute("/api/agent-tasks")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        try {
+          const access = await authorize(request);
+          if ("response" in access) return access.response;
+          const issues = await github<GitHubIssue[]>(access.token, "/issues?state=all&per_page=30&sort=created&direction=desc");
+          const marker = "<!-- app-agent-task-user:" + access.auth.id + " -->";
+          const ownTasks = issues.filter((issue) => !("pull_request" in issue) && (issue.body ?? "").includes(marker)).slice(0, 12);
+          const reports = await Promise.all(ownTasks.map(async (issue) => {
+            const comments = await github<GitHubComment[]>(access.token, "/issues/" + issue.number + "/comments?per_page=30");
+            const latest = comments.at(-1);
+            const latestBody = latest?.body ?? "";
+            const failure = latestBody.includes("Agent task failure checkpoint");
+            const prUrl = latestBody.match(/https:\/\/github\.com\/[^\s)]+\/pull\/\d+/)?.[0]
+              ?? (issue.body ?? "").match(/https:\/\/github\.com\/[^\s)]+\/pull\/\d+/)?.[0]
+              ?? null;
+            let merged = false;
+            let prState: string | null = null;
+            if (prUrl) {
+              const match = prUrl.match(/\/pull\/(\d+)/);
+              if (match) {
+                try {
+                  const pr = await github<GitHubPull>(access.token, "/pulls/" + match[1]);
+                  merged = Boolean(pr.merged_at);
+                  prState = pr.state;
+                } catch { /* The report remains useful if PR metadata is temporarily unavailable. */ }
+              }
+            }
+            const status = issue.state === "closed"
+              ? "Task ပိတ်ထားသည်"
+              : merged
+                ? "ပြင်ဆင်မှု Merge ပြီးစီး"
+                : prUrl && prState === "open"
+                  ? "ပြင်ဆင်ချက် PR ဖွင့်ပြီး စစ်ဆေးရန် အသင့်"
+                  : failure
+                    ? "Quota သို့မဟုတ် Error ကြောင့် ခေတ္တရပ်နား"
+                    : "Task လက်ခံပြီး Agent Team လုပ်ဆောင်မှုကို စောင့်ကြည့်နေသည်";
+            const detail = failure
+              ? (latestBody.match(/Detail:\s*(.+)/)?.[1] ?? "Agent workflow မှ အမှားမှတ်တမ်း ရရှိထားပါသည်။").slice(0, 240)
+              : prUrl
+                ? "Agent Team က ပြင်ဆင်ချက် PR ဖွင့်ထားပါသည်။"
+                : latestBody.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim().slice(0, 240);
+            return {
+              number: issue.number,
+              title: issue.title,
+              status,
+              detail: detail || "Task ကို Agent Team သို့ ပို့ထားပါသည်။",
+              createdAt: issue.created_at,
+              updatedAt: latest?.created_at ?? issue.updated_at,
+              issueUrl: issue.html_url,
+              pullRequestUrl: prUrl,
+            };
+          }));
+          return json({ tasks: reports });
+        } catch (error) {
+          console.error("Agent task report request failed", error instanceof Error ? error.message : "Unknown error");
+          return json({ error: "Task အခြေအနေကို ယခုဖတ်မရပါ။ ခဏနေပြီး ပြန်ကြိုးစားပါ။" }, 502);
+        }
+      },
+      POST: async ({ request }) => {
+        try {
+          const access = await authorize(request);
+          if ("response" in access) return access.response;
+          const body = await request.json() as { task?: unknown };
+          const task = typeof body.task === "string" ? body.task.trim() : "";
+          if (task.length < 5 || task.length > 4000) {
+            return json({ error: "Task ကို အနည်းဆုံး ၅ လုံးနှင့် အများဆုံး ၄,၀၀၀ လုံးအတွင်း ရေးပေးပါ။" }, 400);
+          }
+          const issues = await github<GitHubIssue[]>(access.token, "/issues?state=all&per_page=100&sort=created&direction=desc");
+          const marker = "<!-- app-agent-task-user:" + access.auth.id + " -->";
+          const recentCount = issues.filter((issue) => (issue.body ?? "").includes(marker)
+            && Date.now() - Date.parse(issue.created_at) < 60 * 60 * 1000).length;
+          if (recentCount >= 3) return json({ error: "တစ်နာရီအတွင်း Task ၃ ခုသာ ပို့နိုင်ပါသည်။ နောက်မှ ထပ်ကြိုးစားပါ။" }, 429);
+          const firstLine = task.split("\n").map((line) => line.trim()).find(Boolean) ?? "New Agent Task";
+          const title = "[App Task] " + firstLine.replace(/[\r\t]+/g, " ").slice(0, 90);
+          const issue = await github<GitHubIssue>(access.token, "/issues", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title,
+              body: TASK_MARKER + "\n" + marker + "\n\n## App မှ ပေးပို့သော Task\n\n" + task
+                + "\n\n---\nဤ Task ကို Burma Creator AI App မှ ပေးပို့ထားပါသည်။ လျှို့ဝှက်အချက်အလက်များ မထည့်သွင်းပါ။",
+            }),
+          });
+          return json({
+            task: {
+              number: issue.number,
+              title: issue.title,
+              status: "Task လက်ခံပြီး Agent Team သို့ ပို့ပြီးပါပြီ",
+              detail: "GitHub Actions က Agent Team workflow ကို အလိုအလျောက် စတင်စေပါမည်။",
+              createdAt: issue.created_at,
+              updatedAt: issue.updated_at,
+              issueUrl: issue.html_url,
+              pullRequestUrl: null,
+            },
+          }, 201);
+        } catch (error) {
+          console.error("Agent task submission failed", error instanceof Error ? error.message : "Unknown error");
+          return json({ error: "Task ကို ပို့မရပါ။ Server ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။" }, 502);
+        }
+      },
+    },
+  },
+});
