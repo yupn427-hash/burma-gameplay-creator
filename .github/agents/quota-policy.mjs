@@ -1,0 +1,28 @@
+export function classifyGeminiFailure({ status = 0, code = "", message = "", retryDelaySeconds = 0, now = Date.now(), attemptCount = 1 } = {}) {
+  const text = String(message || "").slice(0, 1000);
+  const normalized = (String(code) + " " + text).toLowerCase();
+  const delay = Number.isFinite(Number(retryDelaySeconds)) && Number(retryDelaySeconds) > 0
+    ? Math.min(Number(retryDelaySeconds), 30 * 24 * 3600)
+    : 0;
+  const result = (kind, waitMs, reason) => ({
+    kind,
+    retry_after: waitMs === null ? null : new Date(now + waitMs).toISOString(),
+    message: reason.slice(0, 1000),
+    provider_status: Number(status) || null,
+  });
+  if (/monthly|per month|monthly limit|month quota/.test(normalized)) {
+    return result("monthly_quota", delay ? delay * 1000 : 30 * 24 * 3600_000, text || "Gemini monthly quota exhausted.");
+  }
+  if (/daily|per day|daily limit|day quota/.test(normalized)) {
+    return result("daily_quota", delay ? delay * 1000 : 24 * 3600_000, text || "Gemini daily quota exhausted.");
+  }
+  if (Number(status) === 429 || /resource_exhausted|rate.?limit|too many requests|quota exceeded/.test(normalized)) {
+    const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 30_000 * (2 ** Math.max(0, Math.min(10, Number(attemptCount) - 1))));
+    return result("rate_limit", backoff, text || "Gemini rate limit reached.");
+  }
+  if (Number(status) >= 500 || Number(status) === 408) {
+    const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1))));
+    return result("transient_error", backoff, text || "Temporary Gemini service error.");
+  }
+  return result("provider_error", null, text || "Gemini rejected the request.");
+}

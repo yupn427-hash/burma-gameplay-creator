@@ -15,6 +15,10 @@ on:
         description: "Originating queue issue number (set by the dispatcher)"
         required: false
         type: string
+      attempt_count:
+        description: "Current bounded queue attempt count"
+        required: false
+        type: string
   issues:
     types: [opened, reopened]
 
@@ -65,7 +69,17 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
         run: node .github/agents/run-agents.mjs build
+      - name: Upload structured agent failure checkpoint
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-error-${{ github.run_id }}
+          path: .github/agents/agent-error.json
+          if-no-files-found: ignore
+          retention-days: 2
+
       - name: Export patch as inert data
         run: |
           set -euo pipefail
@@ -81,6 +95,46 @@ jobs:
             /tmp/agent.patch.sha256
           if-no-files-found: error
           retention-days: 2
+
+  report-failure:
+    name: Report quota or provider failure to task issue
+    needs: [generate]
+    if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - name: Download structured failure checkpoint when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-error-${{ github.run_id }}
+          path: /tmp/agent-error
+      - name: Comment failure checkpoint on originating task issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id }}
+        run: |
+          set -euo pipefail
+          if [ -s /tmp/agent-error/agent-error.json ]; then
+            cp /tmp/agent-error/agent-error.json /tmp/agent-error.json
+          else
+            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent workflow failed before a structured provider error was recorded."}' > /tmp/agent-error.json
+          fi
+          ENCODED="$(base64 -w0 /tmp/agent-error.json)"
+          KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
+          RETRY_AFTER="$(jq -r '.retry_after // "not scheduled"' /tmp/agent-error.json)"
+          MESSAGE="$(jq -r '.message // "No provider detail available."' /tmp/agent-error.json)"
+          gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-task-failure:$ENCODED -->
+          **Agent task failure checkpoint**
+          Task: $TASK_ID
+          Classification: $KIND
+          Retry after: $RETRY_AFTER
+          Detail: $MESSAGE
+          No paid fallback was attempted."
 
   validate:
     name: Validate generated patch (no secrets or write token)
