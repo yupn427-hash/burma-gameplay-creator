@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyGeminiFailure } from "./quota-policy.mjs";
+
+const now = Date.parse("2026-12-02T00:00:00.000Z");
+
+test("daily quota defers for 24 hours without consuming provider reset details", () => {
+  const result = classifyGeminiFailure({ status: 429, message: "Daily quota exceeded", now });
+  assert.equal(result.kind, "daily_quota");
+  assert.equal(Date.parse(result.retry_after), now + 24 * 3600_000);
+});
+
+test("monthly quota defers for 30 days and never recommends a paid fallback", () => {
+  const result = classifyGeminiFailure({ status: 429, message: "Monthly limit reached", now });
+  assert.equal(result.kind, "monthly_quota");
+  assert.equal(Date.parse(result.retry_after), now + 30 * 24 * 3600_000);
+});
+
+test("transient rate limits honor provider retry delay", () => {
+  const result = classifyGeminiFailure({ status: 429, code: "RESOURCE_EXHAUSTED", message: "Too many requests", retryDelaySeconds: 90, now });
+  assert.equal(result.kind, "rate_limit");
+  assert.equal(Date.parse(result.retry_after), now + 90_000);
+});
+
+test("server errors use bounded exponential backoff", () => {
+  const result = classifyGeminiFailure({ status: 503, message: "Service unavailable", attemptCount: 4, now });
+  assert.equal(result.kind, "transient_error");
+  assert.equal(Date.parse(result.retry_after), now + 8 * 60_000);
+});
+
+test("non-retryable provider errors are blocked", () => {
+  const result = classifyGeminiFailure({ status: 400, message: "Invalid model name", now });
+  assert.equal(result.kind, "provider_error");
+  assert.equal(result.retry_after, null);
+});
