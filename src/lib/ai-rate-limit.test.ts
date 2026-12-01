@@ -43,6 +43,14 @@ describe("anonymous AI rate limit", () => {
     })).rejects.toThrow("နေ့စဉ် AI");
   });
 
+  it("allows requests beyond the daily window when dailyLimit is disabled", async () => {
+    const store = new MemoryStore();
+    const request = new Request("https://example.test", { headers: { "cf-connecting-ip": "203.0.113.14" } });
+    await enforceAnonymousAiRateLimit(request, store, { minuteLimit: 2, dailyLimit: null, now: 1_700_000_000_000 });
+    await enforceAnonymousAiRateLimit(request, store, { minuteLimit: 2, dailyLimit: null, now: 1_700_000_061_000 });
+    expect([...store.values.keys()].some((key) => key.includes(":day:"))).toBe(false);
+  });
+
   it("stores a hashed client identifier rather than the raw IP address", async () => {
     const store = new MemoryStore();
     const request = new Request("https://example.test", { headers: { "cf-connecting-ip": "203.0.113.13" } });
