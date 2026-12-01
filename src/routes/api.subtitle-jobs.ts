@@ -71,8 +71,9 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
               metadata: { mimeType, uploadedParts: [] },
               expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             }).select("id").single();
-            if (insertError || !inserted?.id) throw new Error("Subtitle Job ကို ဖန်တီးမရပါ။");
-            const jobId = inserted.id as string;
+            const insertedRow = inserted as { id?: string } | null;
+            if (insertError || !insertedRow?.id) throw new Error("Subtitle Job ကို ဖန်တီးမရပါ။");
+            const jobId = insertedRow.id;
             const objectKey = `subtitle-sources/${auth.id}/${jobId}/source`;
             try {
               const upload = await storage.createMultipartUpload(objectKey, { httpMetadata: { contentType: mimeType } });
