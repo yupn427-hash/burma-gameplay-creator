@@ -145,11 +145,12 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
             const job = body.jobId ? await getOwnedSubtitleJob(auth.admin, body.jobId, auth.id) : null;
             if (!job || job.status !== "failed" || typeof job.metadata?.audioObjectKey !== "string") return safeJson({ error: "ပြန်စမ်းနိုင်သော Job မတွေ့ပါ။" }, 404);
             if (job.retry_count >= 4) return safeJson({ error: "Retry အကြိမ်ရေ ပြည့်သွားပါပြီ။ Audio ကို ပြန်တင်ပါ။" }, 409);
-            const { error } = await auth.admin.from("subtitle_jobs").update({
+            const { data: retried, error } = await auth.admin.from("subtitle_jobs").update({
               status: "processing", stage: "transcription", progress: 10,
               retry_count: job.retry_count + 1, last_error: null, updated_at: new Date().toISOString(),
-            }).eq("id", job.id).eq("user_id", auth.id);
+            }).eq("id", job.id).eq("user_id", auth.id).eq("status", "failed").select("id").maybeSingle();
             if (error) throw error;
+            if (!retried) return safeJson({ error: "ဒီ Job ကို ပြန်စရန် အခြေအနေ မမှန်တော့ပါ။" }, 409);
             return safeJson({ success: true, jobId: job.id }, 202);
           }
 
