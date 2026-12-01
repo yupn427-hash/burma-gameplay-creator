@@ -24,7 +24,7 @@ type GitHubIssue = {
 type GitHubComment = { body?: string | null; created_at: string; html_url?: string };
 type GitHubPull = { html_url: string; state: string; merged_at?: string | null };
 class GitHubApiError extends Error {
-  constructor(readonly status: number, readonly message: string, readonly retryAfter: string | null, readonly rateLimitRemaining: string | null) { super("GitHub API request failed: " + status); }
+  constructor(readonly status: number, readonly message: string, readonly retryAfter: string | null, readonly rateLimitRemaining: string | null, readonly requestId: string | null, readonly contentType: string | null, readonly path: string) { super("GitHub API request failed: " + status); }
 }
 
 async function github<T>(token: string, path: string, init?: RequestInit): Promise<T> {
@@ -40,10 +40,16 @@ async function github<T>(token: string, path: string, init?: RequestInit): Promi
   if (!response.ok) {
     let message = "";
     try {
-      const payload = await response.json() as { message?: unknown };
-      if (typeof payload.message === "string") message = payload.message.slice(0, 300);
-    } catch { /* Ignore non-JSON upstream errors. */ }
-    throw new GitHubApiError(response.status, message, response.headers.get("retry-after"), response.headers.get("x-ratelimit-remaining"));
+      const raw = await response.text();
+      try {
+        const payload = JSON.parse(raw) as { message?: unknown; documentation_url?: unknown };
+        if (typeof payload.message === "string") message = payload.message.slice(0, 300);
+        if (!message && typeof payload.documentation_url === "string") message = payload.documentation_url.slice(0, 200);
+      } catch {
+        message = raw.replace(/\s+/g, " ").trim().slice(0, 200);
+      }
+    } catch { /* Keep diagnostics metadata when the upstream body is unavailable. */ }
+    throw new GitHubApiError(response.status, message, response.headers.get("retry-after"), response.headers.get("x-ratelimit-remaining"), response.headers.get("x-github-request-id"), response.headers.get("content-type"), path);
   }
   return await response.json() as T;
 }
@@ -158,12 +164,12 @@ export const Route = createFileRoute("/api/agent-tasks")({
           }, 201);
         } catch (error) {
           if (error instanceof GitHubApiError) {
-            console.error("Agent task GitHub API failure", error.status);
+            console.error("Agent task GitHub API failure", { status: error.status, path: error.path, requestId: error.requestId, contentType: error.contentType, rateLimitRemaining: error.rateLimitRemaining });
             const rateLimited = error.status === 403 && (error.retryAfter !== null || error.rateLimitRemaining === "0" || /rate limit|abuse detection|secondary rate/i.test(error.message));
             const errorMessage = rateLimited
               ? "GitHub API အသုံးပြုမှုကန့်သတ်ချက်ကြောင့် ခေတ္တပိတ်ထားပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။"
               : error.status === 403
-                ? "GitHub က ခွင့်ပြုချက်ကို ငြင်းပယ်ထားပါသည်။ GitHub ပြန်ပေးသော အကြောင်းရင်း: " + (error.message || "အသေးစိတ် မရရှိပါ")
+                ? "GitHub က ခွင့်ပြုချက်ကို ငြင်းပယ်ထားပါသည်။ API အဆင့်: " + error.path + "။ အကြောင်းရင်း: " + (error.message || "GitHub က တုံ့ပြန်စာသား မပေးပါ။ Request ID: " + (error.requestId ?? "မရရှိပါ") + "။ Content-Type: " + (error.contentType ?? "မရရှိပါ"))
                 : error.status === 401
                   ? "GitHub Token ကို အတည်မပြုနိုင်ပါ။ Cloudflare Secret ထဲက Token ကို ပြန်စစ်ပါ။"
                   : error.status === 404
