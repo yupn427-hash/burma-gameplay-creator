@@ -26,5 +26,9 @@ jobs:
         run: node --check .github/agents/run-agents.mjs
       - name: Check queue helper syntax
         run: node --check .github/agents/task-queue.mjs
+      - name: Check queue reconciler syntax
+        run: node --check .github/agents/reconcile-agent-queue.mjs
+      - name: Check queue reconciler tests syntax
+        run: node --check .github/agents/reconcile-agent-queue.test.mjs
       - name: Run queue state-machine tests
-        run: node --test .github/agents/task-queue.test.mjs
+        run: node --test .github/agents/task-queue.test.mjs .github/agents/reconcile-agent-queue.test.mjs
