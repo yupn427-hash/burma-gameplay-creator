@@ -21,14 +21,18 @@ async function atomicWrite(file, value) {
 async function withLock(fn) {
   await fs.mkdir(path.dirname(LOCK_PATH), { recursive: true });
   let handle;
+  let acquired = false;
   try {
-    try { handle = await fs.open(LOCK_PATH, "wx", 0o600); }
-    catch (error) {
+    try {
+      handle = await fs.open(LOCK_PATH, "wx", 0o600);
+      acquired = true;
+    } catch (error) {
       if (error.code !== "EEXIST") throw error;
       const stat = await fs.stat(LOCK_PATH).catch(() => null);
       if (stat && Date.now() - stat.mtimeMs > 5 * 60_000) {
         await fs.rm(LOCK_PATH, { force: true });
         handle = await fs.open(LOCK_PATH, "wx", 0o600);
+        acquired = true;
       } else {
         throw new Error("Task queue is locked by another run; retry later.");
       }
@@ -37,7 +41,7 @@ async function withLock(fn) {
     return await fn();
   } finally {
     await handle?.close().catch(() => {});
-    await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
+    if (acquired) await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
   }
 }
 function validate(queue) {
