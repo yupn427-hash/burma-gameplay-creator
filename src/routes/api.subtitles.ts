@@ -30,8 +30,8 @@ export const Route = createFileRoute("/api/subtitles")({
           if (audio.size > 24 * 1024 * 1024) return Response.json({ error: "အသံဖိုင် 24 MB ကျော်နေပါတယ်။ Video ကို အပိုင်းခွဲပြီး ပြန်လုပ်ပါ။" }, { status: 413 });
           const targetLanguage = target === "my" || target === "en" ? target : "none";
 
-          // One processing attempt is counted per submitted subtitle job. Retries consume the same daily budget.
-          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS, { minuteLimit: 3, dailyLimit: 5 });
+          // Keep a short burst limit, but do not impose a daily processing cap.
+          await enforceAnonymousAiRateLimit(request, env?.TIKTOK_SESSIONS, { minuteLimit: 3 });
           const upstream = new FormData();
           upstream.append("file", audio, audio.name || "video-audio.webm");
           upstream.append("model", "whisper-large-v3-turbo");
