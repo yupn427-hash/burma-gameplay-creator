@@ -1243,13 +1243,11 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
 export type DiscoveredHeroSpotlight = { game: string; genre: string; hero: string; description: string; imageUrl: string; updatedAt: number };
 
 // v2 intentionally starts a clean cache so legacy cross-game entries cannot leak into Spotlight.
-const HERO_SPOTLIGHT_MEMORY_KEY = "home-spotlight:discovered-heroes:v2";
-
 export async function rememberHeroForSpotlight(entry: { game: string; hero: string; role?: string; overview?: string; heroImageUrl?: string }): Promise<void> {
   const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
   if (!kv || !entry.game.trim() || !entry.hero.trim()) return;
   try {
-    const saved = await kv.get(HERO_SPOTLIGHT_MEMORY_KEY);
+    const saved = await kv.get("home-spotlight:discovered-heroes:v2");
     const items = saved ? JSON.parse(saved) as DiscoveredHeroSpotlight[] : [];
     const key = (value: { game: string; hero: string }) => `${value.game.trim().toLocaleLowerCase()}|${value.hero.trim().toLocaleLowerCase()}`;
     const previous = items.find((item) => key(item) === key(entry));
@@ -1270,7 +1268,7 @@ export async function rememberHeroForSpotlight(entry: { game: string; hero: stri
       imageUrl: incomingImage || previousImage,
       updatedAt: Date.now(),
     });
-    await kv.put(HERO_SPOTLIGHT_MEMORY_KEY, JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
+    await kv.put("home-spotlight:discovered-heroes:v2", JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
   } catch (error) {
     console.warn("Could not update discovered hero spotlight memory", { errorName: error instanceof Error ? error.name : "UnknownError" });
   }
@@ -1280,7 +1278,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
   if (!kv) return [];
   try {
-    const saved = await kv.get(HERO_SPOTLIGHT_MEMORY_KEY);
+    const saved = await kv.get("home-spotlight:discovered-heroes:v2");
     if (!saved) return [];
     const items = JSON.parse(saved) as DiscoveredHeroSpotlight[];
     return Array.isArray(items) ? items.filter((item) => item && typeof item.game === "string" && typeof item.hero === "string").slice(0, 100) : [];
