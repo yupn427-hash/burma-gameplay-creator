@@ -13,7 +13,7 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: ai-agent-team-\${{ github.ref }}
+  group: ai-agent-team-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -39,17 +39,17 @@ jobs:
       - name: Create isolated agent branch
         id: branch
         env:
-          TASK: \${{ inputs.task }}
+          TASK: ${{ inputs.task }}
         run: |
           SLUG="$(printf '%s' "$TASK" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c1-28 | sed 's/-$//')"
-          BRANCH="agents/\${SLUG}-\${GITHUB_RUN_ID}"
+          BRANCH="agents/${SLUG}-${GITHUB_RUN_ID}"
           git switch -c "$BRANCH"
           echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Chief plans and Developer implements
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          AGENT_TASK: \${{ inputs.task }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ inputs.task }}
         run: node .github/agents/run-agents.mjs build
 
       - name: Tester runs build, type-check, lint, and tests
@@ -65,8 +65,8 @@ jobs:
       - name: Debugger repairs validation failures once
         if: steps.first_test.outcome == 'failure'
         env:
-          GEMINI_API_KEY: \${{ secrets.GEMINI_API_KEY }}
-          AGENT_TASK: \${{ inputs.task }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ inputs.task }}
         run: AGENT_FAILURE_LOG="$(tail -c 18000 /tmp/agent-validation.log)" node .github/agents/run-agents.mjs debug
 
       - name: Tester reruns full validation after repair
@@ -80,7 +80,7 @@ jobs:
       - name: Verify changes and create commit
         id: commit
         env:
-          BRANCH: \${{ steps.branch.outputs.name }}
+          BRANCH: ${{ steps.branch.outputs.name }}
         run: |
           if git diff --quiet; then
             echo "No changes were produced."
@@ -89,16 +89,16 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src
-          git commit -m "feat(agents): \${{ github.run_id }} automated project update"
+          git commit -m "feat(agents): ${{ github.run_id }} automated project update"
           git push --set-upstream origin "$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Create pull request
         env:
-          GH_TOKEN: \${{ github.token }}
-          BRANCH: \${{ steps.commit.outputs.branch }}
-          TASK: \${{ inputs.task }}
-          FIRST_TEST: \${{ steps.first_test.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+          TASK: ${{ inputs.task }}
+          FIRST_TEST: ${{ steps.first_test.outcome }}
         run: |
           gh pr create \
             --base main \
