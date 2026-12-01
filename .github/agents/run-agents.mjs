@@ -1,0 +1,94 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const API_KEY = process.env.GEMINI_API_KEY;
+const TASK = process.env.AGENT_TASK || "";
+const MODE = process.argv[2] || "build";
+const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
+if (!API_KEY) throw new Error("Missing GEMINI_API_KEY repository secret.");
+if (!TASK.trim()) throw new Error("A task description is required.");
+if (TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
+
+const ROOT = process.cwd();
+function allowedFile(file) {
+  if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
+  const normalized = path.posix.normalize(file);
+  if (normalized !== file || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) return false;
+  if (!normalized.startsWith("src/")) return false;
+  const blocked = [
+    "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
+    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
+  ];
+  if (blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
+  const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
+  const segments = normalized.toLowerCase().split("/");
+  if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
+  return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
+}
+async function readProjectContext() {
+  const tracked = execFileSync("git", ["ls-files", "src"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const selected = tracked.filter((file) =>
+    /(^src\/(routes|lib)\/[^/]+\.(tsx?|ts)$)|(^src\/components\/[^/]+\.(tsx?|ts)$)/.test(file) &&
+    !file.toLowerCase().includes("subtitle")
+  ).slice(0, 70);
+  const chunks = await Promise.all(selected.map(async (file) => {
+    try { return "\n--- " + file + " ---\n" + (await fs.readFile(path.join(ROOT, file), "utf8")).slice(0, 3500); }
+    catch { return ""; }
+  }));
+  return chunks.join("\n");
+}
+async function askAgent(role, prompt, context, maxTokens = 12000) {
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: role }] },
+        contents: [{ role: "user", parts: [{ text: prompt + "\n\nPROJECT CONTEXT:\n" + context }] }],
+        generationConfig: { temperature: 0.15, maxOutputTokens: maxTokens, responseMimeType: "application/json" },
+      }),
+    },
+  );
+  const payload = await response.json();
+  if (!response.ok) throw new Error(String(payload?.error?.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
+  const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
+  if (!output) throw new Error("The AI agent returned an empty response.");
+  return JSON.parse(output);
+}
+const chiefRole = "You are Chief Agent, project manager for a production web application. Plan a small, safe, verifiable change. Respect exact task scope. Never request secrets, weaken security, invent test results, or expand scope. Return JSON only: {\"summary\":\"...\",\"plan\":[\"...\"],\"risks\":[\"...\"],\"files_to_change\":[\"...\"]}.";
+const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
+const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies.";
+const context = await readProjectContext();
+let files;
+if (MODE === "debug") {
+  if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
+  const result = await askAgent(debuggerRole,
+    "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG.slice(-18000) + "\n\nReturn minimal complete-file repairs.", context);
+  files = result.files;
+} else {
+  const plan = await askAgent(chiefRole, "User task:\n" + TASK + "\n\nMake a concise implementation plan. Do not implement yet.", context, 2500);
+  console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
+  const result = await askAgent(developerRole,
+    "User task:\n" + TASK + "\n\nChief plan:\n" + JSON.stringify(plan) + "\n\nImplement the plan. Return complete contents of changed files only.", context);
+  console.log("DEVELOPER NOTES\n" + JSON.stringify(result.notes || [], null, 2));
+  files = result.files;
+}
+if (!Array.isArray(files) || files.length === 0) throw new Error("No safe code changes were returned by the agent.");
+if (files.length > 5) throw new Error("Agent returned more than 5 files.");
+for (const entry of files) {
+  if (!entry || !allowedFile(entry.path) || typeof entry.content !== "string") {
+    throw new Error("Agent returned a disallowed or malformed file: " + String(entry?.path));
+  }
+  if (entry.content.length > 70000) throw new Error("File is too large: " + entry.path);
+  const destination = path.resolve(ROOT, entry.path);
+  if (!destination.startsWith(ROOT + path.sep)) throw new Error("Path traversal was blocked.");
+  await fs.mkdir(path.dirname(destination), { recursive: true });
+  await fs.writeFile(destination, entry.content, "utf8");
+  console.log((MODE === "debug" ? "DEBUGGER" : "DEVELOPER") + " updated " + entry.path);
+}
+const changed = execFileSync("git", ["status", "--short"], { encoding: "utf8" }).trim();
+if (!changed) throw new Error("Agent produced no repository changes.");
+console.log("CHANGED FILES\n" + changed);
