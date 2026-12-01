@@ -161,6 +161,9 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git apply --check /tmp/agent-patch/agent.patch
           git apply /tmp/agent-patch/agent.patch
+          # New files are untracked after applying an inert patch. Mark allowed
+          # paths intent-to-add so git diff includes them in scope validation.
+          git add -N -- src .github/agents
           git diff --check
           COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
           test "$COUNT" -ge 1
