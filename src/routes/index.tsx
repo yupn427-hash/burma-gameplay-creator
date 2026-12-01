@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { nav } from "@/components/app/nav";
 import {
   ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, Captions, CheckCircle2,
@@ -66,6 +67,117 @@ const TOOL_CARDS = [
   { to: "/encyclopedia" as const, icon: BookOpen, number: "04", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
   { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "07", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
 ];
+
+
+type AgentTaskReport = {
+  number: number; title: string; status: string; detail: string;
+  createdAt: string; updatedAt: string; issueUrl: string; pullRequestUrl: string | null;
+};
+
+function AgentTaskCenter() {
+  const en = useUiLanguage() === "en";
+  const [taskText, setTaskText] = useState("");
+  const [tasks, setTasks] = useState<AgentTaskReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [message, setMessage] = useState("");
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setSignedIn(false); setTasks([]); return; }
+      setSignedIn(true);
+      const response = await fetch("/api/agent-tasks", { headers: { Authorization: "Bearer " + token } });
+      const payload = await response.json() as { tasks?: AgentTaskReport[]; error?: string };
+      if (!response.ok) throw new Error(payload.error || "Task အခြေအနေကို ဖတ်မရပါ။");
+      setTasks(payload.tasks ?? []);
+      setMessage("");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Task အခြေအနေကို ဖတ်မရပါ။");
+    } finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void loadTasks(); }, [loadTasks]);
+
+  const submitTask = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (sending || taskText.trim().length < 5) return;
+    setSending(true);
+    setMessage("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) { setSignedIn(false); throw new Error(en ? "Sign in to send an Agent task." : "Task ပို့ရန် အကောင့်ဝင်ပေးပါ။"); }
+      const response = await fetch("/api/agent-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ task: taskText.trim() }),
+      });
+      const payload = await response.json() as { task?: AgentTaskReport; error?: string };
+      if (!response.ok || !payload.task) throw new Error(payload.error || "Task ပို့မရပါ။");
+      setTasks((current) => [payload.task!, ...current.filter((item) => item.number !== payload.task!.number)]);
+      setTaskText("");
+      setMessage(en ? "Task sent to your Agent Team." : "Task ကို Agent Team ဆီ ပို့ပြီးပါပြီ။");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Task ပို့မရပါ။");
+    } finally { setSending(false); }
+  };
+
+  return (
+    <section className="esports-panel space-y-4 p-4 sm:p-6" aria-labelledby="agent-task-center-heading">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="esports-kicker">TASK COMMAND & REPORTS</div>
+          <h2 id="agent-task-center-heading" className="mt-1 text-lg font-extrabold text-foreground sm:text-xl">{en ? "Give your Agent Team a task" : "Agent Team ကို Task ပေးရန်"}</h2>
+          <p className="mt-1 text-xs leading-6 text-muted-foreground">{en ? "Write the outcome you want. Read progress and results in plain language—no code required." : "လိုချင်တဲ့ရလဒ်ကို စာနဲ့ရေးပို့ပါ။ Code တွေမကြည့်ဘဲ လုပ်ဆောင်မှုအခြေအနေနဲ့ ရလဒ်ကို မြန်မာလို ဖတ်နိုင်ပါမယ်။"}</p>
+        </div>
+        <button type="button" onClick={() => void loadTasks()} disabled={loading} className="esports-outline inline-flex min-h-9 items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground disabled:opacity-50">
+          <RefreshCw className={"h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} /> {en ? "Refresh" : "အသစ်ပြန်ဖတ်ရန်"}
+        </button>
+      </div>
+      <form onSubmit={submitTask} className="space-y-3">
+        <label htmlFor="agent-task-input" className="block text-xs font-bold text-foreground">{en ? "What should the Agent Team do?" : "Agent Team ကို ဘာလုပ်စေချင်ပါသလဲ။"}</label>
+        <textarea id="agent-task-input" value={taskText} onChange={(event) => setTaskText(event.target.value)} maxLength={4000} rows={4}
+          placeholder={en ? "Example: Review my app and improve the mobile experience, accessibility and reliability." : "ဥပမာ - ကျွန်ုပ်၏ App ကို စစ်ဆေးပြီး Mobile အသုံးပြုရလွယ်ကူမှု၊ လုံခြုံမှုနဲ့ အမှားကင်းမှုတွေ ပိုကောင်းအောင် ပြုပြင်ပါ။"}
+          className="field min-h-28 w-full resize-y rounded-xl p-3 text-sm leading-6" disabled={sending} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-muted-foreground">{en ? "Do not include passwords, API keys or private credentials." : "Password၊ API Key နဲ့ လျှို့ဝှက်အချက်အလက်တွေ မထည့်ပါနဲ့။"} · {taskText.length}/4000</p>
+          <button type="submit" disabled={!signedIn || sending || taskText.trim().length < 5} className="esports-action inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-50">
+            <Bot className="h-4 w-4" /> {sending ? (en ? "Sending..." : "ပို့နေသည်...") : (en ? "Send task" : "Task ပို့မည်")}
+          </button>
+        </div>
+      </form>
+      {signedIn === false && <p className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-200">{en ? "Sign in to this app to submit tasks and view your reports." : "Task ပို့ရန်နဲ့ အစီရင်ခံစာကြည့်ရန် App အကောင့်ဝင်ပေးပါ။"}</p>}
+      {message && <p role="status" className="rounded-lg border border-border bg-background/50 p-3 text-xs text-foreground">{message}</p>}
+      <div className="space-y-3 border-t border-border pt-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-foreground">{en ? "Task progress reports" : "Task တိုးတက်မှု အစီရင်ခံစာများ"}</h3>
+          <span className="text-[10px] text-muted-foreground">{tasks.length} {en ? "recent tasks" : "ခု"}</span>
+        </div>
+        {loading ? <p className="rounded-lg bg-background/40 p-4 text-xs text-muted-foreground">{en ? "Loading reports..." : "အစီရင်ခံစာများ ဖတ်နေသည်..."}</p>
+          : tasks.length === 0 ? <p className="rounded-lg bg-background/40 p-4 text-xs leading-6 text-muted-foreground">{en ? "No tasks yet. Send your first task above and its plain-language report will appear here." : "Task မရှိသေးပါ။ အပေါ်မှာ ပထမဆုံး Task ပို့လိုက်ပါ။ လုပ်ဆောင်မှုအစီရင်ခံစာကို ဒီနေရာမှာ ဖတ်နိုင်ပါမယ်။"}</p>
+          : <div className="space-y-2">{tasks.map((task) => (
+            <article key={task.number} className="rounded-xl border border-border bg-background/35 p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h4 className="min-w-0 flex-1 text-sm font-bold text-foreground">{task.title}</h4>
+                <span className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold text-primary">{task.status}</span>
+              </div>
+              <p className="mt-2 text-xs leading-6 text-muted-foreground">{task.detail}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] text-muted-foreground">
+                <span>#{task.number}</span>
+                <span>{en ? "Updated" : "နောက်ဆုံးပြင်ဆင်ချိန်"}: {new Date(task.updatedAt).toLocaleString(en ? "en-US" : "my-MM", { dateStyle: "medium", timeStyle: "short" })}</span>
+                <a href={task.issueUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">{en ? "Task details" : "အသေးစိတ်ဖတ်ရန်"}</a>
+                {task.pullRequestUrl && <a href={task.pullRequestUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">{en ? "Review result" : "ပြင်ဆင်ချက်ကြည့်ရန်"}</a>}
+              </div>
+            </article>
+          ))}</div>}
+      </div>
+    </section>
+  );
+}
 
 function Home() {
   const en = useUiLanguage() === "en";
@@ -212,6 +324,8 @@ function Home() {
           </div>
         </div>
       </section>
+
+      <AgentTaskCenter />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
