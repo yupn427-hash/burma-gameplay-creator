@@ -50,7 +50,7 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
 
           if (action === "init") {
             const body = await request.json() as { filename?: string; fileSize?: number; mimeType?: string; duration?: number };
-            const filename = typeof body.filename === "string" ? body.filename.replace(/[\\/\u0000-\u001f]/g, "_").slice(0, 180) : "";
+            const filename = typeof body.filename === "string" ? Array.from(body.filename).map((char) => char === "/" || char === "\\" || char.charCodeAt(0) < 32 ? "_" : char).join("").slice(0, 180) : "";
             const fileSize = Number(body.fileSize);
             const duration = Number(body.duration);
             const mimeType = body.mimeType ?? "";
