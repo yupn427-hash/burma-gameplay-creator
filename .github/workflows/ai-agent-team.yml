@@ -7,6 +7,14 @@ on:
         description: "Describe the change for Chief and Developer agents"
         required: true
         type: string
+      task_id:
+        description: "Stable queue task ID (set by the dispatcher)"
+        required: false
+        type: string
+      issue_number:
+        description: "Originating queue issue number (set by the dispatcher)"
+        required: false
+        type: string
   issues:
     types: [opened, reopened]
 
@@ -184,7 +192,8 @@ jobs:
           BRANCH: ${{ steps.commit.outputs.branch }}
           HEAD_SHA: ${{ steps.commit.outputs.sha }}
           TASK: ${{ inputs.task || github.event.issue.title }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: |
           set -euo pipefail
           gh auth setup-git
@@ -200,7 +209,7 @@ jobs:
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           PR_NUMBER="${URL##*/}"
           mkdir -p /tmp/agent-meta
-          printf '{"run_id":%s,"branch":"%s","head_sha":"%s","pr_number":%s}\n' "$GITHUB_RUN_ID" "$BRANCH" "$HEAD_SHA" "$PR_NUMBER" > /tmp/agent-meta/agent-pr-metadata.json
+          printf '{"run_id":%s,"branch":"%s","head_sha":"%s","pr_number":%s,"task_id":"%s","issue_number":"%s"}\n' "$GITHUB_RUN_ID" "$BRANCH" "$HEAD_SHA" "$PR_NUMBER" "$TASK_ID" "$ISSUE_NUMBER" > /tmp/agent-meta/agent-pr-metadata.json
       - name: Upload exact PR metadata for guarded merge workflow
         uses: actions/upload-artifact@v4
         with:
@@ -209,10 +218,10 @@ jobs:
           if-no-files-found: error
           retention-days: 2
       - name: Reply to originating task issue
-        if: ${{ github.event_name == 'issues' && steps.pr.outputs.url != '' }}
+        if: ${{ steps.pr.outputs.url != '' && (github.event_name == 'issues' || inputs.issue_number != '') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
