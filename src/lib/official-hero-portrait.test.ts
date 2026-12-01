@@ -51,6 +51,15 @@ describe("official hero portrait resolver", () => {
     await expect(resolveOfficialHeroPortrait("Honor of Kings", "Unlisted Hero", fetcher)).resolves.toBe("");
   });
 
+  it("resolves Honor of Kings portraits from lazy-loaded official image anchors", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(
+      '<h1>Champion Details LIAN PO</h1><a href="/zlkdatasys/ip/hero/en/image/20230228/16775746909781.png"><img alt="HERO DATA-LIAN PO" data-original="data:image/gif;base64,placeholder"></a>',
+      { status: 200, headers: { "content-type": "text/html" } },
+    ));
+    await expect(resolveOfficialHeroPortrait("Honor of Kings", "Lian Po", fetcher))
+      .resolves.toBe("https://world.honorofkings.com/zlkdatasys/ip/hero/en/image/20230228/16775746909781.png");
+  });
+
   it("resolves MLBB portraits only from a hero-specific official Moonton page", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(
       '<html><h1>Kalea</h1><img alt="painting" src="https://www.mobilelegends.com/assets/kalea.png"></html>',
