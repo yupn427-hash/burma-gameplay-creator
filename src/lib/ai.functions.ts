@@ -90,11 +90,11 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v10:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v11:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
       forceWebSearch: true,
-      includeImages: true,
+      includeImages: false,
     }
     );
     // Keep the user-selected game and hero as the source of truth. Never let model-generated labels
