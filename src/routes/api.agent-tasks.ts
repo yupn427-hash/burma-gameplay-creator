@@ -32,6 +32,7 @@ async function github<T>(token: string, path: string, init?: RequestInit): Promi
     ...init,
     headers: {
       Accept: "application/vnd.github+json",
+      "User-Agent": "Burma-Gameplay-Creator-Agent/1.0",
       Authorization: "Bearer " + token,
       "X-GitHub-Api-Version": "2022-11-28",
       ...(init?.headers ?? {}),
