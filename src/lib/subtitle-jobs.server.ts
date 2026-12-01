@@ -76,11 +76,24 @@ export function subtitleRuntimeEnv(request?: Request): RuntimeEnv {
   };
 }
 
+function createSubtitleSupabaseFetch(key: string): typeof fetch {
+  return (input, init) => {
+    const headers = new Headers(typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined);
+    if (init?.headers) new Headers(init.headers).forEach((value, name) => headers.set(name, value));
+    if ((key.startsWith("sb_publishable_") || key.startsWith("sb_secret_")) && headers.get("Authorization") === "Bearer " + key) {
+      headers.delete("Authorization");
+    }
+    headers.set("apikey", key);
+    return fetch(input, { ...init, headers });
+  };
+}
+
 export function getSubtitleAdmin(env: RuntimeEnv): SubtitleAdmin {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error("Subtitle Job အတွက် Supabase server credentials မသတ်မှတ်ရသေးပါ။");
   }
   return createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    global: { fetch: createSubtitleSupabaseFetch(env.SUPABASE_SERVICE_ROLE_KEY) },
     auth: { persistSession: false, autoRefreshToken: false },
   }) as unknown as SubtitleAdmin;
 }
