@@ -17,8 +17,12 @@ function allowedFile(file) {
   const normalized = path.posix.normalize(file);
   if (normalized !== file || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) return false;
   if (!normalized.startsWith("src/")) return false;
-  const blocked = ["src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle"];
+  const blocked = [
+    "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
+    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
+  ];
   if (blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
+  if (/(^|\\/)(auth|authentication|session|supabase|secrets?)(\\.|\\/|-|$)/i.test(normalized)) return false;
   return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
