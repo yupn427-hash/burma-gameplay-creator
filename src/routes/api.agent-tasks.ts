@@ -23,6 +23,9 @@ type GitHubIssue = {
 };
 type GitHubComment = { body?: string | null; created_at: string; html_url?: string };
 type GitHubPull = { html_url: string; state: string; merged_at?: string | null };
+class GitHubApiError extends Error {
+  constructor(readonly status: number) { super("GitHub API request failed: " + status); }
+}
 
 async function github<T>(token: string, path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("https://api.github.com/repos/" + REPOSITORY + path, {
@@ -34,7 +37,7 @@ async function github<T>(token: string, path: string, init?: RequestInit): Promi
       ...(init?.headers ?? {}),
     },
   });
-  if (!response.ok) throw new Error("GitHub request failed: " + response.status);
+  if (!response.ok) throw new GitHubApiError(response.status);
   return await response.json() as T;
 }
 
@@ -147,8 +150,19 @@ export const Route = createFileRoute("/api/agent-tasks")({
             },
           }, 201);
         } catch (error) {
+          if (error instanceof GitHubApiError) {
+            console.error("Agent task GitHub API failure", error.status);
+            const messages: Record<number, string> = {
+              401: "GitHub Token ကို အတည်မပြုနိုင်ပါ။ Cloudflare Secret ထဲက Token ကို ပြန်စစ်ပါ။",
+              403: "GitHub က ခွင့်ပြုချက်မပေးပါ။ Token Permission သို့မဟုတ် Organization approval ကို စစ်ဆေးပါ။",
+              404: "GitHub Repository ကို မတွေ့ပါ သို့မဟုတ် Token မှ ဝင်ခွင့်မရှိပါ။ Repository access ကို စစ်ပါ။",
+              422: "GitHub က Task အချက်အလက်ကို လက်မခံပါ။ ထပ်တူ Task သို့မဟုတ် Validation ပြဿနာ ဖြစ်နိုင်ပါသည်။",
+              429: "GitHub API အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ နောက်မှ ပြန်ကြိုးစားပါ။",
+            };
+            return json({ error: messages[error.status] ?? "GitHub ချိတ်ဆက်မှု မအောင်မြင်ပါ။ HTTP " + error.status }, 502);
+          }
           console.error("Agent task submission failed", error instanceof Error ? error.message : "Unknown error");
-          return json({ error: "Task ကို ပို့မရပါ။ Server ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။" }, 502);
+          return json({ error: "Server သို့မဟုတ် အကောင့်အတည်ပြုမှု ပြဿနာ ဖြစ်နေပါသည်။ Cloudflare Logs ကို စစ်ဆေးရန် လိုအပ်ပါသည်။" }, 502);
         }
       },
     },
