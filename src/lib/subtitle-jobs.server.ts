@@ -103,6 +103,11 @@ export async function processNextSubtitleJob(env: RuntimeEnv) {
   if (error) throw new Error("Subtitle Job queue ကို ဖတ်မရပါ۔");
   if (!job) return { processed: false };
   const row = job as JobRow;
+  const { data: claimed, error: claimError } = await admin.from("subtitle_jobs").update({
+    status: "transcribing", updated_at: new Date().toISOString(),
+  }).eq("id", row.id).eq("status", "processing").eq("stage", "transcription").select("id").maybeSingle();
+  if (claimError) throw new Error("Subtitle Job ကို claim လုပ်မရပါ။");
+  if (!claimed) return { processed: false };
   const audioKey = typeof row.metadata?.audioObjectKey === "string" ? row.metadata.audioObjectKey : "";
   if (!audioKey) {
     await admin.from("subtitle_jobs").update({
@@ -148,7 +153,7 @@ export async function processNextSubtitleJob(env: RuntimeEnv) {
     if (!segments.length) throw new Error("အသံထဲမှ စကားပြောစာသား မတွေ့ပါ။");
 
     await admin.from("subtitle_jobs").update({
-      stage: "translation", progress: 65, updated_at: new Date().toISOString(),
+      status: "translating", stage: "translation", progress: 65, updated_at: new Date().toISOString(),
     }).eq("id", row.id);
 
     const target = row.target_language === "my" || row.target_language === "en" ? row.target_language : "none";
