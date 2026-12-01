@@ -22,8 +22,9 @@ function allowedFile(file) {
     "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
   ];
   if (blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
+  const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
   const segments = normalized.toLowerCase().split("/");
-  if (segments.some((segment) => /^(auth|authentication|session|supabase|secrets?)(\\.|-|$)/.test(segment))) return false;
+  if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
   return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
