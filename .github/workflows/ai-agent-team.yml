@@ -82,7 +82,7 @@ jobs:
         env:
           BRANCH: ${{ steps.branch.outputs.name }}
         run: |
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then
             echo "No changes were produced."
             exit 1
           fi
