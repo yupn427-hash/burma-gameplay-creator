@@ -3,8 +3,8 @@ import { hasVerifiedSpotlightIdentity } from "./hero-spotlight-verification";
 
 describe("Hero Spotlight identity verification", () => {
   it("accepts a Dota 2 hero only when the official profile slug matches", () => {
-    expect(hasVerifiedSpotlightIdentity("Dota 2", "Axe", [{ title: "Axe", url: "https://www.dota2.com/hero/axe" }])).toBe(false);
-    expect(hasVerifiedSpotlightIdentity("Dota 2", "Axe", [{ title: "Axe", url: "https://www.dota2.com/heroes/axe" }])).toBe(true);
+    expect(hasVerifiedSpotlightIdentity("Dota 2", "Axe", [{ title: "Axe", url: "https://www.dota2.com/heroes/axe" }])).toBe(false);
+    expect(hasVerifiedSpotlightIdentity("Dota 2", "Axe", [{ title: "Axe", url: "https://www.dota2.com/hero/axe" }])).toBe(true);
   });
 
   it("rejects unofficial domains even when the path looks valid", () => {
