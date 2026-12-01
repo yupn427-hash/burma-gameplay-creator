@@ -53,6 +53,12 @@ jobs:
             echo "No remote checkpoint exists; using reviewed repository seed queue."
           fi
 
+      - name: Reconcile previous task issues with PR merge evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node .github/agents/reconcile-agent-queue.mjs
+
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |
@@ -67,6 +73,7 @@ jobs:
           echo "claimed=true" >> "$GITHUB_OUTPUT"
           echo "task_id=$(printf '%s' "$RESULT" | jq -r '.task.id')" >> "$GITHUB_OUTPUT"
           echo "task_title=$(printf '%s' "$RESULT" | jq -r '.task.title')" >> "$GITHUB_OUTPUT"
+          echo "attempt_count=$(printf '%s' "$RESULT" | jq -r '.task.attempt_count')" >> "$GITHUB_OUTPUT"
           { echo 'task_description<<TASK_EOF'; printf '%s\n' "$(printf '%s' "$RESULT" | jq -r '.task.description')"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
 
       - name: Reuse an existing task issue or create one
@@ -77,12 +84,19 @@ jobs:
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           TASK_TITLE: ${{ steps.claim.outputs.task_title }}
           TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
+          ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count }}
         run: |
           set -euo pipefail
           EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "$TASK_ID in:body" --json number,url --jq '.[0] // empty')"
           if [ -n "$EXISTING" ]; then
             URL="$(printf '%s' "$EXISTING" | jq -r '.url')"
+            ISSUE_NUMBER="${URL##*/}"
             echo "Reusing existing task issue: $URL"
+            if [ "$ATTEMPT_COUNT" -gt 1 ]; then
+              ISSUE_STATE="$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')"
+              if [ "$ISSUE_STATE" = "OPEN" ]; then gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --reason "not_planned"; fi
+              gh issue reopen "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+            fi
           else
             BODY="<!-- ai-agent-task -->
           <!-- queue-task-id: $TASK_ID -->
