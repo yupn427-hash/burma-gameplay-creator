@@ -107,7 +107,10 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
             if (!uploadId || parts.length !== expected || parts.some((p, i) => p.partNumber !== i + 1 || typeof p.etag !== "string")) {
               return safeJson({ error: "Video အပိုင်းအားလုံး မတင်ရသေးပါ။" }, 409);
             }
-            const completed = await storage.resumeMultipartUpload(job.source_object_key, uploadId).complete(parts);
+            const existingObject = await storage.head(job.source_object_key);
+            const completed = existingObject?.size === job.file_size_bytes
+              ? existingObject
+              : await storage.resumeMultipartUpload(job.source_object_key, uploadId).complete(parts);
             const { data: queued, error } = await auth.admin.from("subtitle_jobs").update({
               status: "queued",
               stage: "audio_extraction",
