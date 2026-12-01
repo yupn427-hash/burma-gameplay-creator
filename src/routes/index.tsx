@@ -200,18 +200,13 @@ function Home() {
           </div>
           <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">6 WORKSPACES</span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-3 gap-x-2 gap-y-7 sm:gap-x-4 sm:gap-y-9">
           {TOOL_CARDS.map((tool) => (
-            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="group esports-panel relative flex min-h-[174px] flex-col overflow-hidden p-4 transition duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5 sm:p-5">
-              <div className={"pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-gradient-to-br opacity-70 blur-2xl transition group-hover:opacity-100 " + tool.tone} />
-              <div className="relative flex items-start justify-between">
-                <div className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[.045] text-primary transition group-hover:border-primary/30 group-hover:bg-primary/10"><tool.icon className="h-5 w-5" /></div>
-                <span className="font-display text-xs font-bold tracking-[.2em] text-muted-foreground/60">{tool.number}</span>
-              </div>
-              <div className="relative mt-5 flex items-end justify-between gap-3">
-                <div className="min-w-0"><h3 className="text-sm font-extrabold text-foreground">{en ? tool.titleEn : tool.titleMy}</h3><p className="mt-1.5 text-xs leading-5 text-muted-foreground">{en ? tool.descEn : tool.descMy}</p></div>
-                <span className="mb-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border bg-background/60 text-muted-foreground transition group-hover:border-primary/40 group-hover:bg-primary group-hover:text-primary-foreground"><ArrowUpRight className="h-4 w-4" /></span>
-              </div>
+            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="group flex min-h-[124px] flex-col items-center justify-start rounded-2xl px-2 py-4 text-center transition duration-200 hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[142px] sm:py-5">
+              <span className="grid h-14 w-14 place-items-center rounded-2xl border border-border/70 bg-secondary/40 text-foreground transition duration-200 group-hover:-translate-y-1 group-hover:border-primary/40 group-hover:bg-primary/10 group-hover:text-primary sm:h-16 sm:w-16">
+                <tool.icon className="h-7 w-7 sm:h-8 sm:w-8" strokeWidth={1.8} />
+              </span>
+              <h3 className="mt-3 max-w-full text-xs font-bold leading-5 text-foreground sm:mt-4 sm:text-sm">{en ? tool.titleEn : tool.titleMy}</h3>
             </Link>
           ))}
         </div>
