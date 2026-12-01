@@ -62,38 +62,38 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   if (!output) throw new Error("The AI agent returned an empty response.");
   return JSON.parse(output);
 }
-const researchRole = "You are Research Agent. Analyze the requested outcome against the supplied repository context. Identify existing reusable capabilities, likely user needs, technical constraints and risks. Do not invent files or claim external research. Return JSON only: {\\"findings\\":[\\"...\\"],\\"constraints\\":[\\"...\\"],\\"recommendations\\":[\\"...\\"]}.";
-const chiefRole = "You are Chief Agent and project manager. Create a small, safe, verifiable plan with acceptance criteria and role handoffs. Respect exact task scope. Never request secrets, weaken security, invent test results, or expand scope. Return JSON only: {\\"summary\\":\\"...\\",\\"plan\\":[\\"...\\"],\\"acceptance_criteria\\":[\\"...\\"],\\"risks\\":[\\"...\\"]}.";
-const uxRole = "You are Product and UX Agent. Review the task and research. Recommend accessible, mobile-first user flows and visual behavior consistent with the existing application. Do not invent APIs or request dependencies. Return JSON only: {\\"user_flow\\":[\\"...\\"],\\"ui_requirements\\":[\\"...\\"],\\"accessibility\\":[\\"...\\"]}.";
-const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context, research, plan and UX notes. Return JSON only: {\\"files\\":[{\\"path\\":\\"src/example.ts\\",\\"content\\":\\"complete UTF-8 file content\\"}],\\"notes\\":[\\"...\\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
-const securityRole = "You are Security Review Agent. Review the proposed complete file contents for secrets, unsafe data handling, auth bypass, XSS, injection, dangerous dependencies, privacy leaks and scope violations. Do not edit files. Return JSON only: {\\"approved\\":true,\\"findings\\":[\\"...\\"]}. Set approved=false for any material concern or insufficient context.";
-const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\\"files\\":[{\\"path\\":\\"src/example.ts\\",\\"content\\":\\"complete UTF-8 file content\\"}],\\"notes\\":[\\"...\\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies.";
+const researchRole = "You are Research Agent. Analyze the requested outcome against the supplied repository context. Identify existing reusable capabilities, likely user needs, technical constraints and risks. Do not invent files or claim external research. Return JSON only: {\"findings\":[\"...\"],\"constraints\":[\"...\"],\"recommendations\":[\"...\"]}.";
+const chiefRole = "You are Chief Agent and project manager. Create a small, safe, verifiable plan with acceptance criteria and role handoffs. Respect exact task scope. Never request secrets, weaken security, invent test results, or expand scope. Return JSON only: {\"summary\":\"...\",\"plan\":[\"...\"],\"acceptance_criteria\":[\"...\"],\"risks\":[\"...\"]}.";
+const uxRole = "You are Product and UX Agent. Review the task and research. Recommend accessible, mobile-first user flows and visual behavior consistent with the existing application. Do not invent APIs or request dependencies. Return JSON only: {\"user_flow\":[\"...\"],\"ui_requirements\":[\"...\"],\"accessibility\":[\"...\"]}.";
+const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context, research, plan and UX notes. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
+const securityRole = "You are Security Review Agent. Review the proposed complete file contents for secrets, unsafe data handling, auth bypass, XSS, injection, dangerous dependencies, privacy leaks and scope violations. Do not edit files. Return JSON only: {\"approved\":true,\"findings\":[\"...\"]}. Set approved=false for any material concern or insufficient context.";
+const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies.";
 const context = await readProjectContext();
 let files;
 if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
   const result = await askAgent(debuggerRole,
-    "Original task:\\n" + TASK + "\\n\\nValidation failure log:\\n" + FAILURE_LOG.slice(-18000) + "\\n\\nReturn minimal complete-file repairs.", context);
+    "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG.slice(-18000) + "\n\nReturn minimal complete-file repairs.", context);
   files = result.files;
 } else {
-  const research = await askAgent(researchRole, "User task:\\n" + TASK + "\\n\\nResearch the current repository context.", context, 2500);
-  console.log("RESEARCH FINDINGS\\n" + JSON.stringify(research, null, 2));
+  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.", context, 2500);
+  console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
   await agentCooldown("Chief Agent");
-  const plan = await askAgent(chiefRole, "User task:\\n" + TASK + "\\n\\nResearch:\\n" + JSON.stringify(research) + "\\n\\nCreate a concise implementation plan with acceptance criteria.", context, 3000);
-  console.log("CHIEF PLAN\\n" + JSON.stringify(plan, null, 2));
+  const plan = await askAgent(chiefRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nCreate a concise implementation plan with acceptance criteria.", context, 3000);
+  console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
   await agentCooldown("Product/UX Agent");
-  const ux = await askAgent(uxRole, "User task:\\n" + TASK + "\\n\\nResearch:\\n" + JSON.stringify(research) + "\\n\\nChief plan:\\n" + JSON.stringify(plan), context, 2500);
-  console.log("UX REQUIREMENTS\\n" + JSON.stringify(ux, null, 2));
+  const ux = await askAgent(uxRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nChief plan:\n" + JSON.stringify(plan), context, 2500);
+  console.log("UX REQUIREMENTS\n" + JSON.stringify(ux, null, 2));
   await agentCooldown("Developer Agent");
   const result = await askAgent(developerRole,
-    "User task:\\n" + TASK + "\\n\\nResearch:\\n" + JSON.stringify(research) + "\\n\\nChief plan:\\n" + JSON.stringify(plan) + "\\n\\nUX requirements:\\n" + JSON.stringify(ux) + "\\n\\nImplement. Return complete contents of changed files only.", context);
-  console.log("DEVELOPER NOTES\\n" + JSON.stringify(result.notes || [], null, 2));
+    "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nChief plan:\n" + JSON.stringify(plan) + "\n\nUX requirements:\n" + JSON.stringify(ux) + "\n\nImplement. Return complete contents of changed files only.", context);
+  console.log("DEVELOPER NOTES\n" + JSON.stringify(result.notes || [], null, 2));
   files = result.files;
   if (!Array.isArray(files) || files.length === 0 || files.length > 5) throw new Error("Developer returned no changes or exceeded the 5-file limit.");
   const proposed = files.map((entry) => ({path:entry.path,content:entry.content}));
   await agentCooldown("Security Review Agent");
-  const review = await askAgent(securityRole, "Task:\\n" + TASK + "\\n\\nReview these proposed files:\\n" + JSON.stringify(proposed), context, 2500);
-  console.log("SECURITY REVIEW\\n" + JSON.stringify(review, null, 2));
+  const review = await askAgent(securityRole, "Task:\n" + TASK + "\n\nReview these proposed files:\n" + JSON.stringify(proposed), context, 2500);
+  console.log("SECURITY REVIEW\n" + JSON.stringify(review, null, 2));
   if (review.approved !== true) throw new Error("Security Review Agent did not approve the proposed patch; no files were written.");
 }
 if (!Array.isArray(files) || files.length === 0) throw new Error("No safe code changes were returned by the agent.");
