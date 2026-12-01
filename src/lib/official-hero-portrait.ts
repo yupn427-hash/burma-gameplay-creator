@@ -88,7 +88,7 @@ export async function resolveOfficialHeroPortrait(
       });
       if (!versionsResponse.ok || versionsResponse.status >= 300) return "";
       const versions = await versionsResponse.json() as unknown;
-      if (!Array.isArray(versions) || typeof versions[0] !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(versions[0])) return "";
+      if (!Array.isArray(versions) || typeof versions[0] !== "string" || !/^\d+\.\d+\.\d+$/.test(versions[0])) return "";
       const version = versions[0];
 
       const rosterResponse = await fetcher(
