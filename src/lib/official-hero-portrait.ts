@@ -58,6 +58,17 @@ export async function resolveOfficialHeroPortrait(
       const html = await response.text();
       const titleText = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
       if (!titleText.toLowerCase().includes(entry.name.toLowerCase())) return "";
+      // Prefer the individually checked publisher image when available.
+      if (entry.portraitUrl) {
+        try {
+          const portrait = new URL(entry.portraitUrl);
+          if (portrait.protocol === "https:" && portrait.hostname === "world.honorofkings.com" &&
+            portrait.pathname.startsWith("/zlkdatasys/ip/hero/en/image/") &&
+            /\.(png|webp|jpe?g)$/i.test(portrait.pathname)) return portrait.toString();
+        } catch {
+          // Fall through to the labelled-image parser.
+        }
+      }
 
       // The live HoK portal lazy-loads some artwork and may expose the
       // portrait as the enclosing anchor's href rather than img.src. Accept
