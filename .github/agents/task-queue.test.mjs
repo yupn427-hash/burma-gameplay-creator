@@ -64,7 +64,7 @@ test("requires evidence before marking a task completed", async (t) => {
   assert.equal(task.evidence, "commit-abc123");
 });
 test("applies bounded retry backoff and blocks after the maximum attempts", async (t) => {
-  const root = await fixture([baseTask("retry-task", { attempt_count: 3, status: "in_progress" })]);
+  const root = await fixture([baseTask("retry-task", { attempt_count: 4, status: "in_progress" })]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const result = run(root, "retry", "retry-task", "error=quota exhausted");
   assert.equal(result.status, 0, result.stderr);
