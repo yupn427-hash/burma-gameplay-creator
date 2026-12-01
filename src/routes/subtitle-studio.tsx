@@ -114,7 +114,8 @@ function Page() {
     const result = await response.json() as { status?: string; progress?: number; result?: { segments?: Segment[] }; error?: string; uploadedParts?: Array<{ partNumber: number }> };
     if (!response.ok) throw new Error(result.error || "Could not read subtitle job.");
     setServerJobStatus(result.status || "");
-    if (result.status === "uploading" && typeof result.progress === "number") setUploadProgress(result.progress);
+    if (["queued", "processing", "ready", "completed"].includes(result.status || "")) setUploadProgress(100);
+    else if (result.status === "uploading" && typeof result.progress === "number") setUploadProgress(result.progress);
     if (result.status === "ready" && Array.isArray(result.result?.segments)) {
       setSegments(result.result.segments);
       setProgress("");
@@ -403,13 +404,23 @@ function Page() {
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4 or WebM · up to 250 MB · around 10 minutes" : "MP4 / WebM · 250 MB အထိ · ၁၀ မိနစ်ဝန်းကျင်"}</p></div></div>
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
-          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "The video stays in your browser during processing." : "လုပ်ဆောင်နေစဉ် Video ကို Browser ထဲမှာပဲ ထားပါမယ်။"}</span>
+          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "If upload is interrupted, choose the same file again to resume saved parts." : "Upload ပြတ်သွားပါက တူညီသောဖိုင်ကို ပြန်ရွေးပြီး တင်ပြီးသားအပိုင်းမှ ဆက်တင်နိုင်ပါတယ်။"}</span>
           <input className="sr-only" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}/>
         </label>
-        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline onLoadedMetadata={() => setVideoDuration(videoRef.current?.duration ?? 0)} className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <div className="flex items-center justify-between text-xs"><span className="font-semibold">{en ? "Resumable upload" : "ပြန်ဆက်တင်နိုင်သော Upload"}</span><span className="tabular-nums">{uploadProgress}%</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{ width: uploadProgress + "%" }}/></div>
+          <p className="text-xs text-muted-foreground">{serverJobStatus === "processing" ? (en ? "Server is processing the audio in the background." : "Server က အသံကို နောက်ကွယ်မှာ လုပ်ဆောင်နေပါတယ်။") : serverJobStatus === "ready" ? (en ? "Subtitles are ready." : "Subtitle အဆင်သင့်ဖြစ်ပါပြီ။") : en ? "8 MiB chunks are saved individually. If the browser pauses, resume after reopening the page and selecting the same file." : "8MiB အပိုင်းတစ်ခုချင်းစီကို သီးခြားသိမ်းပါတယ်။ Browser ရပ်သွားလျှင် စာမျက်နှာပြန်ဖွင့်ပြီး ဖိုင်တူကိုရွေးကာ Resume လုပ်ပါ။"}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void startUpload()} disabled={!file || uploading || uploadProgress >= 100} className="esports-action rounded-lg px-3 py-2 text-xs font-bold disabled:opacity-50">{uploading ? (en ? "Uploading…" : "တင်နေသည်…") : uploadJobId ? (en ? "Resume upload" : "ဆက်တင်မည်") : (en ? "Upload video" : "Video တင်မည်")}</button>
+            <button type="button" onClick={pauseUpload} disabled={!uploading} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">{en ? "Pause" : "ခဏရပ်"}</button>
+            <button type="button" onClick={() => void cancelUpload()} disabled={!uploadJobId || uploading} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40">{en ? "Cancel upload" : "Upload ပယ်ဖျက်"}</button>
+          </div>
+        </div>
         <div className="space-y-2"><label className="text-sm font-semibold">{en ? "Subtitle language" : "Subtitle ဘာသာစကား"}</label><select className="field w-full" value={target} onChange={(event) => setTarget(event.target.value as TargetLanguage)}><option value="my">မြန်မာဘာသာသို့ ဘာသာပြန်မည်</option><option value="en">Translate to English</option><option value="none">မူရင်းပြောတဲ့ဘာသာစကားအတိုင်း</option></select></div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => void startTranscription()} disabled={!file || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & create subtitles" : "အသံဖမ်းပြီး Subtitle ထုတ်မယ်"}</button>
+          <button type="button" onClick={() => void startTranscription()} disabled={!file || !uploadJobId || uploadProgress < 100 || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & start background subtitles" : "အသံဖမ်းပြီး Background Subtitle စမယ်"}</button>
           {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
         </div>
         {progress && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>{progress}</p>}
