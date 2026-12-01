@@ -16,23 +16,27 @@ function allowedFile(file) {
   if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
   const normalized = path.posix.normalize(file);
   if (normalized !== file || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) return false;
-  if (!normalized.startsWith("src/")) return false;
+  const inSource = normalized.startsWith("src/");
+  const inAgentOps = normalized.startsWith(".github/agents/");
+  if (!inSource && !inAgentOps) return false;
+  if (inAgentOps && !/\.(mjs|js|json|md)$/.test(normalized)) return false;
   const blocked = [
     "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
     "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
   ];
-  if (blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
+  if (inSource && blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
   const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
   const segments = normalized.toLowerCase().split("/");
   if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
   return /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
-  const tracked = execFileSync("git", ["ls-files", "src"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  const selected = tracked.filter((file) =>
-    /(^src\/(routes|lib)\/[^/]+\.(tsx?|ts)$)|(^src\/components\/[^/]+\.(tsx?|ts)$)/.test(file) &&
-    !file.toLowerCase().includes("subtitle")
-  ).slice(0, 70);
+  const tracked = execFileSync("git", ["ls-files", "src", ".github/agents"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const selected = tracked.filter((file) => {
+    const sourceContext = /(^src\/(routes|lib)\/[^/]+\.(tsx?|ts)$)|(^src\/components\/[^/]+\.(tsx?|ts)$)/.test(file);
+    const agentContext = /^\.github\/agents\/.*\.(mjs|js|json|md)$/.test(file);
+    return (sourceContext || agentContext) && !file.toLowerCase().includes("subtitle");
+  }).slice(0, 90);
   const chunks = await Promise.all(selected.map(async (file) => {
     try { return "\n--- " + file + " ---\n" + (await fs.readFile(path.join(ROOT, file), "utf8")).slice(0, 3500); }
     catch { return ""; }
@@ -65,9 +69,9 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
 const researchRole = "You are Research Agent. Analyze the requested outcome against the supplied repository context. Identify existing reusable capabilities, likely user needs, technical constraints and risks. Do not invent files or claim external research. Return JSON only: {\"findings\":[\"...\"],\"constraints\":[\"...\"],\"recommendations\":[\"...\"]}.";
 const chiefRole = "You are Chief Agent and project manager. Create a small, safe, verifiable plan with acceptance criteria and role handoffs. Respect exact task scope. Never request secrets, weaken security, invent test results, or expand scope. Return JSON only: {\"summary\":\"...\",\"plan\":[\"...\"],\"acceptance_criteria\":[\"...\"],\"risks\":[\"...\"]}.";
 const uxRole = "You are Product and UX Agent. Review the task and research. Recommend accessible, mobile-first user flows and visual behavior consistent with the existing application. Do not invent APIs or request dependencies. Return JSON only: {\"user_flow\":[\"...\"],\"ui_requirements\":[\"...\"],\"accessibility\":[\"...\"]}.";
-const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context, research, plan and UX notes. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
+const developerRole = "You are Developer Agent. Implement only the requested task using supplied project context, research, plan and UX notes. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Return complete file contents, not diffs. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. You may modify .github/agents scripts, tests, task definitions and docs only when the task is specifically about improving the Agent Team. Never modify .github/workflows. Do not add dependencies. If unsafe or lacking context, return an empty files array.";
 const securityRole = "You are Security Review Agent. Review the proposed complete file contents for secrets, unsafe data handling, auth bypass, XSS, injection, dangerous dependencies, privacy leaks and scope violations. Do not edit files. Return JSON only: {\"approved\":true,\"findings\":[\"...\"]}. Set approved=false for any material concern or insufficient context.";
-const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. Do not add dependencies.";
+const debuggerRole = "You are Debugger Agent. Fix only errors shown in the build/test log while preserving requested feature and behavior. Return JSON only: {\"files\":[{\"path\":\"src/example.ts\",\"content\":\"complete UTF-8 file content\"}],\"notes\":[\"...\"]}. Change at most 5 files. Never change Subtitle Studio, secrets, deployment workflows, auth safeguards, database migrations, or generated files. You may modify .github/agents scripts, tests, task definitions and docs only when the task is specifically about improving the Agent Team. Never modify .github/workflows. Do not add dependencies.";
 const context = await readProjectContext();
 let files;
 if (MODE === "debug") {
