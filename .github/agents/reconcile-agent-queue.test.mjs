@@ -84,3 +84,22 @@ test("monthly quota failure waits for the provider window without paid fallback"
   assert.equal(result.queue.tasks[0].attempt_count, 1);
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 30 * 24 * 3600_000);
 });
+
+test("newer successful PR evidence supersedes an older quota failure", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "daily_quota",
+    retry_after: new Date(now + 24 * 3600_000).toISOString(),
+    message: "Daily quota exceeded"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [
+      { body: "<!-- agent-task-failure:" + payload + " -->" },
+      { body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }
+    ],
+    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "merged123", base: { ref: "main" } }),
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "completed");
+  assert.equal(result.queue.tasks[0].commit_sha, "merged123");
+});
