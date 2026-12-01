@@ -14,7 +14,7 @@ type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fil
 
 function Page() {
   const en = useUiLanguage() === "en";
-  const [language, setLanguage] = useState<Language>("my");
+  const [language, setLanguage] = useState<Language>(en ? "en" : "my");
   const [prompt, setPrompt] = useState("");
   const [script, setScript] = useState("");
   const [voice, setVoice] = useState("Kore");
@@ -24,6 +24,7 @@ function Page() {
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const audioRef = useRef<HTMLAudioElement>(null);
 
+  useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
   const callApi = async (body: Record<string, string>) => {
