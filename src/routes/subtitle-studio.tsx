@@ -208,6 +208,12 @@ function Page() {
       setServerJobError("");
       setProgress(en ? "Retry queued. The server will continue processing." : "Retry စတင်ပါပြီ။ Server က ဆက်လက်လုပ်ဆောင်ပါမယ်။");
       toast.success(en ? "Retry queued." : "ပြန်လည်လုပ်ဆောင်ရန် တန်းစီပြီးပါပြီ။");
+      for (let attempt = 0; attempt < 180; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const status = await refreshSubtitleJob(uploadJobId, token);
+        if (status.status === "ready") return;
+        if (status.status === "failed") throw new Error(status.error || "Background retry မအောင်မြင်ပါ။");
+      }
     } catch (error) { toast.error(error instanceof Error ? error.message : "Retry မအောင်မြင်ပါ။"); }
   };
 
