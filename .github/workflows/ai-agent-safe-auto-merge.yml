@@ -99,7 +99,7 @@ jobs:
             case "$file" in
               src/components/ui/*|src/styles.css) ;;
               *)
-                if [[ "$file" =~ ^\\.github/agents/[a-z0-9-]+(\\.test)?\\.mjs$ ]] || [ "$file" = ".github/agents/README.md" ]; then
+                if [[ "$file" =~ ^\.github/agents/[a-z0-9-]+(\.test)?\.mjs$ ]] || [ "$file" = ".github/agents/README.md" ]; then
                   echo "Guarded Agent Ops file: $file"
                   echo "agent_files=true" >> "$GITHUB_OUTPUT"
                 else
@@ -116,7 +116,7 @@ jobs:
             exit 1
           fi
 
-          echo "PR passed the narrow UI-only auto-merge policy."
+          echo "PR passed the narrow low-risk auto-merge policy."
 
       - name: Wait for all PR validation checks on the exact tested commit
         env:
