@@ -67,7 +67,7 @@ config.previews = config.previews ?? {};
 config.triggers = config.triggers ?? {};
 const cronTriggers = Array.isArray(config.triggers.crons) ? config.triggers.crons : [];
 config.triggers.crons = [...new Set([...cronTriggers, "17 3 * * *"])];
-await writeFile(configPath, `${JSON.stringify(config, null, 2)}\\n`);
+await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`);
 
 const verified = JSON.parse(await readFile(configPath, "utf8"));
 if (verified.main !== "./index.mjs") {
