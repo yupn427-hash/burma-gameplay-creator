@@ -59,17 +59,54 @@ export async function resolveOfficialHeroPortrait(
       const titleText = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
       if (!titleText.toLowerCase().includes(entry.name.toLowerCase())) return "";
 
-      // Only use the official portrait asset explicitly labelled as hero data.
-      const imageTags = html.match(/<img\b[^>]*>/gi) ?? [];
+      // The live HoK portal lazy-loads some artwork and may expose the
+      // portrait as the enclosing anchor's href rather than img.src. Accept
+      // only the publisher-labelled HERO DATA image and official image path.
+      const imageTags = html.match(/<img\\b[^>]*>/gi) ?? [];
+      const imageSources: string[] = [];
       for (const tag of imageTags) {
-        if (!/alt=["'][^"']*hero\s*data[^"']*["']/i.test(tag)) continue;
-        const source = tag.match(/(?:src|data-src)=["']([^"']+)["']/i)?.[1];
-        if (!source) continue;
-        const url = new URL(source, entry.url);
-        if (url.protocol !== "https:" || url.hostname !== "world.honorofkings.com") continue;
-        if (!/^\/zlkdatasys\/ip\/hero\/en\/image\//.test(url.pathname)) continue;
-        if (!/\.(?:png|webp|jpe?g)$/i.test(url.pathname)) continue;
-        return url.toString();
+        if (!/alt=["'][^"']*hero\\s*data[^"']*["']/i.test(tag)) continue;
+        const attributes = [
+          /\\bsrc=["']([^"']+)["']/i,
+          /\\bdata-src=["']([^"']+)["']/i,
+          /\\bdata-original=["']([^"']+)["']/i,
+          /\\bdata-lazy-src=["']([^"']+)["']/i,
+          /\\bdata-echo=["']([^"']+)["']/i,
+          /\\bdata-url=["']([^"']+)["']/i,
+        ];
+        for (const pattern of attributes) {
+          const source = tag.match(pattern)?.[1];
+          if (source) imageSources.push(source);
+        }
+        const srcset = tag.match(/\\bsrcset=["']([^"']+)["']/i)?.[1];
+        if (srcset) {
+          for (const candidate of srcset.split(",")) {
+            const source = candidate.trim().split(/\\s+/)[0];
+            if (source) imageSources.push(source);
+          }
+        }
+
+        // Some versions render the image URL only as an anchor around the image.
+        const tagIndex = html.indexOf(tag);
+        const anchorStart = html.lastIndexOf("<a", tagIndex);
+        const anchorEnd = html.indexOf("</a>", tagIndex);
+        if (anchorStart >= 0 && anchorEnd > tagIndex && anchorEnd - anchorStart < 3000) {
+          const anchor = html.slice(anchorStart, anchorEnd + 4);
+          const href = anchor.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+          if (href) imageSources.push(href);
+        }
+      }
+
+      for (const source of imageSources) {
+        try {
+          const url = new URL(source.replace(/&amp;/g, "&"), entry.url);
+          if (url.protocol !== "https:" || url.hostname !== "world.honorofkings.com") continue;
+          if (!/^\\/zlkdatasys\\/ip\\/hero\\/en\\/image\\//.test(url.pathname)) continue;
+          if (!/\\.(?:png|webp|jpe?g)$/i.test(url.pathname)) continue;
+          return url.toString();
+        } catch {
+          continue;
+        }
       }
       return "";
     } catch {
