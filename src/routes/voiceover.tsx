@@ -16,6 +16,7 @@ function Page() {
   const en = useUiLanguage() === "en";
   const [language, setLanguage] = useState<Language>(en ? "en" : "my");
   const [prompt, setPrompt] = useState("");
+  const [scriptLength, setScriptLength] = useState<"short" | "standard" | "long">("standard");
   const [script, setScript] = useState("");
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
@@ -42,7 +43,7 @@ function Page() {
     if (prompt.trim().length < 5) return;
     setBusy("script");
     try {
-      const result = await callApi({ action: "script", prompt, language });
+      const result = await callApi({ action: "script", prompt, language, length: scriptLength });
       setScript(result.script ?? "");
       toast.success(en ? "Script generated." : "Voice-over Script ရေးပြီးပါပြီ။");
     } catch (error) {
@@ -75,12 +76,19 @@ function Page() {
         <div className="flex flex-wrap gap-2">
           {([{value:"my",label:"မြန်မာ"},{value:"en",label:"English"},{value:"mixed",label:"မြန်မာ + English"}] as const).map((item) => <button key={item.value} type="button" onClick={() => setLanguage(item.value)} aria-pressed={language===item.value} className={"rounded-lg border px-3 py-2 text-xs font-semibold " + (language===item.value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{item.label}</button>)}
         </div>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
+          <select className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long")}>
+            <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
+            <option value="standard">{en ? "Standard · 60–90 seconds" : "ပုံမှန် · ၁–၁.၅ မိနစ်"}</option>
+            <option value="long">{en ? "Long · 2–3 minutes" : "အရှည် · ၂–၃ မိနစ်"}</option>
+          </select>
+        </label>
         <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Voice-over" : "၀၂ · အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Edit the script, choose a voice and generate audio." : "Script ကို ပြင်ဆင်ပြီး အသံပုံစံ ရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea className="field min-h-44 w-full" maxLength={2400} value={script} onChange={(event) => setScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="block text-right text-[11px] text-muted-foreground">{script.length}/2400</span></label>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea className="field min-h-44 w-full" maxLength={6000} value={script} onChange={(event) => setScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="block text-right text-[11px] text-muted-foreground">{script.length}/6000</span></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select className="field w-full" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select className="field w-full" value={style} onChange={(event) => setStyle(event.target.value)}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option></select></label>
