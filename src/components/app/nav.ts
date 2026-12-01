@@ -1,7 +1,8 @@
-import { Home, Sparkles, UserSearch, CalendarDays, Settings, Coins, Info, CircleHelp, BookOpen, TrendingUp, BrainCircuit } from "lucide-react";
+import { Home, Sparkles, UserSearch, CalendarDays, Settings, Coins, Info, CircleHelp, BookOpen, TrendingUp, BrainCircuit, AudioLines } from "lucide-react";
 export const nav = [
   { to: "/", label: "ပင်မ Dashboard", icon: Home },
   { to: "/ideas", label: "Gaming Creator Studio", icon: Sparkles },
+  { to: "/voiceover", label: "AI Voice-over Studio", icon: AudioLines },
   { to: "/encyclopedia", label: "Hero Encyclopedia", icon: BookOpen },
   { to: "/tiktok-analyzer", label: "TikTok Creator Hub", icon: UserSearch },
   { to: "/tiktok-discovery", label: "MOBA Video Discovery", icon: TrendingUp },
