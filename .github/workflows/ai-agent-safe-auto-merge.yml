@@ -67,6 +67,7 @@ jobs:
           echo "tested_sha=$TESTED_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Enforce the low-risk file and diff policy
+        id: policy
         if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,8 +99,13 @@ jobs:
             case "$file" in
               src/components/ui/*|src/styles.css) ;;
               *)
-                echo "High-risk or out-of-scope path: $file. Manual review required."
-                exit 1
+                if [[ "$file" =~ ^\\.github/agents/[a-z0-9-]+(\\.test)?\\.mjs$ ]] || [ "$file" = ".github/agents/README.md" ]; then
+                  echo "Guarded Agent Ops file: $file"
+                  echo "agent_files=true" >> "$GITHUB_OUTPUT"
+                else
+                  echo "High-risk or out-of-scope path: $file. Manual review required."
+                  exit 1
+                fi
                 ;;
             esac
           done <<< "$FILES"
@@ -120,6 +126,9 @@ jobs:
         run: |
           set -euo pipefail
           REQUIRED=("Validate UI changes" "Validate AI feature changes")
+          if [ "${{ steps.policy.outputs.agent_files }}" = "true" ]; then
+            REQUIRED+=("Validate Agent Queue")
+          fi
           for attempt in {1..24}; do
             CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
             ALL_PASSED=true
