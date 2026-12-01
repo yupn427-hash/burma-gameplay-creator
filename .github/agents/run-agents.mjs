@@ -142,7 +142,7 @@ console.log("CHANGED FILES\n" + changed);
     attemptCount: Number(process.env.AGENT_ATTEMPT_COUNT || 1),
   });
   const report = { ...failure, recorded_at: new Date().toISOString() };
-  await fs.writeFile(path.join(ROOT, ".github/agents/agent-error.json"), JSON.stringify(report, null, 2) + "\\n", { mode: 0o600 });
+  await fs.writeFile(path.join(ROOT, ".github/agents/agent-error.json"), JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });
   console.error("AGENT_FAILURE " + JSON.stringify(report));
   process.exitCode = 1;
 }
