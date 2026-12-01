@@ -181,7 +181,8 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
-          git push --set-upstream "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+          gh auth setup-git
+          git push --set-upstream origin "$BRANCH"
           BODY="## Agent team report
 
           **Task:** $TASK
