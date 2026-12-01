@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
   ArrowRight, ArrowUpRight, AudioLines, BookOpen, BrainCircuit, Captions, CheckCircle2,
-  Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
+  Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles, Bot, Workflow, ClipboardList, ExternalLink,
   Target, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -183,6 +183,33 @@ function Home() {
         <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
           <div><p className="text-sm font-bold">{en ? "Organize" : "စနစ်တကျစီမံပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Plan, save & review" : "Plan၊ Save၊ Review"}</p></div>
+        </div>
+      </section>
+
+      <section aria-labelledby="agent-team-heading" className="relative overflow-hidden rounded-2xl border border-primary/25 bg-[linear-gradient(120deg,rgba(132,204,22,.11),rgba(15,23,42,.92)_45%,rgba(30,41,59,.8))] p-5 shadow-lg shadow-black/10 sm:p-6">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-primary/25 bg-primary/10 text-primary"><Bot className="h-6 w-6" /></div>
+            <div className="min-w-0">
+              <div className="esports-kicker">AUTONOMOUS WORKSPACE</div>
+              <h2 id="agent-team-heading" className="mt-1 text-lg font-extrabold text-foreground sm:text-xl">{en ? "AI Agent Team" : "AI Agent Team စီမံခန့်ခွဲမှု"}</h2>
+              <p className="mt-1 max-w-2xl text-xs leading-6 text-muted-foreground">{en ? "Open the agent workflow, launch a task, and review the project queue and checkpoints from one place." : "Agent တွေကို Run လုပ်ရန်၊ Task အသစ်စတင်ရန်နဲ့ လုပ်ဆောင်မှုအခြေအနေ၊ Queue၊ Checkpoint များကို တစ်နေရာတည်းက ဝင်ကြည့်ပါ။"}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-primary"><Workflow className="h-3 w-3" /> {en ? "Scheduled every 6 hours" : "၆ နာရီခြား အချိန်ဇယားဖြင့်"}</span>
+                <span className="rounded-full border border-border bg-background/40 px-2.5 py-1">{en ? "GitHub Actions" : "GitHub Actions မှတစ်ဆင့်"}</span>
+              </div>
+            </div>
+          </div>
+          <div className="relative grid shrink-0 gap-2 sm:min-w-[210px]">
+            <a href="https://github.com/yupn427-hash/burma-gameplay-creator/actions/workflows/ai-agent-team.yml" target="_blank" rel="noopener noreferrer" className="esports-action inline-flex min-h-11 items-center justify-center gap-2 px-4 py-3 text-xs font-extrabold shadow-lg shadow-primary/10">
+              <Bot className="h-4 w-4" /> {en ? "Open Agent Team" : "Agent Team ဖွင့်ရန်"} <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            <div className="grid grid-cols-2 gap-2">
+              <a href="https://github.com/yupn427-hash/burma-gameplay-creator/actions/workflows/autonomous-agent-queue.yml" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-10 items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-bold text-foreground"><Workflow className="h-3.5 w-3.5 text-primary" /> {en ? "Queue" : "Task Queue"} <ExternalLink className="h-3 w-3" /></a>
+              <a href="https://github.com/yupn427-hash/burma-gameplay-creator/issues/78" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-10 items-center justify-center gap-1.5 px-2 py-2 text-[11px] font-bold text-foreground"><ClipboardList className="h-3.5 w-3.5 text-primary" /> {en ? "Roadmap" : "Roadmap"} <ExternalLink className="h-3 w-3" /></a>
+            </div>
+          </div>
         </div>
       </section>
 
