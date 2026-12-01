@@ -13,7 +13,7 @@ function getGeminiKey(request: Request) {
 
 const scriptSchema = {
   type: "object",
-  properties: { script: { type: "string", minLength: 20, maxLength: 4000 } },
+  properties: { script: { type: "string", minLength: 80, maxLength: 6000 } },
   required: ["script"],
   additionalProperties: false,
 };
@@ -26,14 +26,20 @@ export const Route = createFileRoute("/api/voiceover")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const body = await request.json() as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string };
+          const body = await request.json() as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return Response.json({ error: "Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
+            const length = body.length === "short" ? "short" : body.length === "long" ? "long" : "standard";
+            const duration = length === "short"
+              ? "30-45 seconds (about 70-110 English words)"
+              : length === "long"
+                ? "2-3 minutes (about 280-400 English words)"
+                : "60-90 seconds (about 140-200 English words)";
             const result = await askJson<{ script: string }>(
-              `Write one natural, ready-to-record gaming voice-over script based only on this creator brief: "${prompt}". Language: ${language === "my" ? "natural Burmese" : language === "en" ? "natural English" : "natural Burmese-English code-switching, matching the prompt"}. Target about 30-45 seconds. Use a strong opening, clear middle, and short closing. Do not invent game-specific facts or claim unseen gameplay events. Return only the script in the required JSON schema.`,
+              `Write a FULL, detailed, ready-to-record gaming voice-over script based only on this creator brief: "${prompt}". Language: ${language === "my" ? "natural spoken Burmese" : language === "en" ? "natural spoken English" : "natural Burmese-English code-switching, matching the prompt"}. Target spoken duration: ${duration}; for Burmese or mixed-language scripts, write enough natural spoken content to fill the same duration rather than mechanically counting English words. This is a narration script, NOT a summary. Expand the brief into a complete spoken story with an engaging hook, context/setup, several specific explanatory or storytelling beats, transitions, a satisfying payoff, and a memorable closing/call to action when appropriate. Include useful detail and natural conversational phrasing; do not compress the subject into a few sentences, use bullet points, or add headings/stage directions. Never pad by repeating the same idea. Do not invent game-specific facts or claim unseen gameplay events; if the brief lacks facts, keep details general rather than making them up. Return only the complete script in the required JSON schema.`,
               "voiceover-script",
               scriptSchema,
               { language: language === "en" ? "en" : "my", signal: request.signal, cacheTtlSeconds: 0 },
@@ -43,7 +49,7 @@ export const Route = createFileRoute("/api/voiceover")({
 
           if (action !== "speak") return Response.json({ error: "မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။" }, { status: 400 });
           const text = typeof body.text === "string" ? body.text.trim() : "";
-          if (text.length < 2 || text.length > 2400) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၄၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
+          if (text.length < 2 || text.length > 6000) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၆၀၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
           const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
