@@ -62,7 +62,7 @@ type RuntimeRequest = Request & {
   };
 };
 
-function getAiRuntimeEnv(): AiRuntimeEnv {
+function getAiRuntimeEnv(override?: Partial<AiRuntimeEnv>): AiRuntimeEnv {
   // Cloudflare bindings are attached to the active Nitro request. Prefer these
   // over process.env so deployed Workers can read dashboard Secrets reliably.
   let runtimeEnv: AiRuntimeEnv | undefined;
@@ -73,7 +73,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
   }
 
   const localEnv = typeof process !== "undefined" ? process.env : {};
-  return {
+  const resolved: AiRuntimeEnv = {
     AI_MODEL: runtimeEnv?.AI_MODEL ?? localEnv.AI_MODEL,
     AI_MODEL_FAST: runtimeEnv?.AI_MODEL_FAST ?? localEnv.AI_MODEL_FAST,
     AI_MODEL_REASONING: runtimeEnv?.AI_MODEL_REASONING ?? localEnv.AI_MODEL_REASONING,
@@ -114,6 +114,7 @@ function getAiRuntimeEnv(): AiRuntimeEnv {
     HERO_IMAGE_STORAGE: runtimeEnv?.HERO_IMAGE_STORAGE,
     AI: runtimeEnv?.AI,
   };
+  return { ...resolved, ...override };
 }
 
 const SYSTEM = `You are an expert gaming content strategist, gameplay editor, creator coach, and bilingual English-Burmese copywriter for gaming creators in Myanmar. Your goal is to give accurate, practical answers that a beginner can follow without guessing.
@@ -449,8 +450,8 @@ async function withAiTimeout<T>(operation: Promise<T>, timeoutMs = AI_REQUEST_TI
   }
 }
 
-function getProviderConfig() {
-  const env = getAiRuntimeEnv();
+function getProviderConfig(override?: Partial<AiRuntimeEnv>) {
+  const env = getAiRuntimeEnv(override);
   return {
     AI_MODEL: env.AI_MODEL, AI_MODEL_FAST: env.AI_MODEL_FAST,
     AI_MODEL_REASONING: env.AI_MODEL_REASONING, AI_MODEL_CREATIVE: env.AI_MODEL_CREATIVE,
@@ -774,9 +775,9 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal },
+  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv> },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "cloudflare" | "openrouter"; model: string }> {
-  const config = getProviderConfig();
+  const config = getProviderConfig(options?.runtimeEnv);
   const route = resolveAiModelRoute(name, input, config);
   const providerSignal = options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS);
   const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
@@ -1303,7 +1304,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv> }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptRequestAttempted = false;
   try {
@@ -1317,11 +1318,11 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       // Count provider errors/timeouts as prompt failures too, not only failures
       // that happen after a model response has already arrived.
       if (activePrompt) promptRequestAttempted = true;
-      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal }));
+      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal, runtimeEnv: options?.runtimeEnv }));
     };
-    const cacheRouteConfig = getProviderConfig();
+    const cacheRouteConfig = getProviderConfig(options?.runtimeEnv);
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
-    const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
+    const cache = options?.cacheKey ? getAiRuntimeEnv(options?.runtimeEnv).TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
     const cacheKey = options?.cacheKey ? `hero-encyclopedia:v12:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
@@ -1341,7 +1342,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
           }
           if (imageCheckComplete) {
             console.info("AI response cache hit", { hasVerifiedImages: name === "hero-encyclopedia" ? hasHeroImageUrls(cachedAnswer) : undefined });
-            await enqueueAiDailyReview(getAiRuntimeEnv(), name, prompt, cachedAnswer);
+            await enqueueAiDailyReview(getAiRuntimeEnv(options?.runtimeEnv), name, prompt, cachedAnswer);
             return cachedAnswer;
           }
           console.info("Hero encyclopedia cache refresh", { reason: "no_saved_verified_images" });
@@ -1352,7 +1353,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     }
     // Web search is opt-in and stays OFF unless explicitly enabled in the server environment.
     // This keeps Tavily from consuming credits on the Free-plan default.
-    const webSearchEnabled = getAiRuntimeEnv().WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
+    const webSearchEnabled = getAiRuntimeEnv(options?.runtimeEnv).WEB_SEARCH_ENABLED === "true" || options?.forceWebSearch === true;
     const webSearch = webSearchEnabled && options?.webSearchQuery
       ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
@@ -1363,7 +1364,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         : "Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
     }
     const enrichedPrompt = webSearch.prompt ? `${prompt}\n\n${webSearch.prompt}` : prompt;
-    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(), name, prompt);
+    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(options?.runtimeEnv), name, prompt);
     const memoryEnrichedPrompt = learningMemory ? `${enrichedPrompt}\n\n${learningMemory}` : enrichedPrompt;
 
     const language = options?.language ?? "my";
@@ -1399,7 +1400,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     let finalResponse = await request(memoryEnrichedPrompt);
     let parsed = await persistVerifiedHeroImages(name === "hero-encyclopedia" ? await attachOfficialHeroPortrait(attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, webSearch.sources), webSearch.images, options?.heroIdentity), webSearch.sources, options?.heroIdentity) : attachVerifiedWebImages(attachWebSearchSources(JSON.parse(finalResponse.output) as T, name === "hero-encyclopedia" ? webSearch.sources : []), name === "hero-encyclopedia" ? webSearch.images : []), options?.signal);
     if (!hasWrongLanguageFormat(parsed)) {
-      await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
+      await enqueueAiDailyReview(getAiRuntimeEnv(options?.runtimeEnv), name, enrichedPrompt, parsed);
       if (cache && cacheKey) {
         try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
         catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
@@ -1444,7 +1445,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
         ? "AI အဖြေတွင် ဘာသာစကား ရောနှောနေသေးသည်။ ထပ်မံကြိုးစားပါ။"
         : "The AI response still contains the wrong language. Please retry.");
     }
-    await enqueueAiDailyReview(getAiRuntimeEnv(), name, enrichedPrompt, parsed);
+    await enqueueAiDailyReview(getAiRuntimeEnv(options?.runtimeEnv), name, enrichedPrompt, parsed);
     if (cache && cacheKey) {
       try { await cache.put(cacheKey, JSON.stringify(parsed), { expirationTtl: options?.cacheTtlSeconds ?? 2592000 }); }
       catch (error) { console.warn("AI encyclopedia cache write failed", { errorName: error instanceof Error ? error.name : "UnknownError" }); }
