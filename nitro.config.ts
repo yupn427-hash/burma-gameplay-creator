@@ -22,6 +22,11 @@ export default defineConfig({
           binding: "HERO_IMAGE_STORAGE",
           bucket_name: "burma-gameplay-creator-images",
         },
+        // Private storage for uploaded source videos and rendered subtitle exports.
+        {
+          binding: "VIDEO_STORAGE",
+          bucket_name: "burma-gameplay-videos",
+        },
       ],
       previews: {},
       triggers: { crons: ["17 3 * * *"] },
