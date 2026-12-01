@@ -219,7 +219,7 @@ export const Route = createFileRoute("/api/subtitle-jobs")({
           const { data: cancelled, error: cancelError } = await auth.admin.from("subtitle_jobs").update({
             status: "cancelled", stage: "complete", last_error: null, updated_at: new Date().toISOString(),
           }).eq("id", jobId).eq("user_id", auth.id)
-            .in("status", ["uploading", "queued", "processing", "failed", "ready"])
+            .in("status", ["uploading", "queued", "processing", "failed"])
             .select("id").maybeSingle();
           if (cancelError) throw cancelError;
           if (!cancelled) return safeJson({ error: "AI က လုပ်ဆောင်နေစဉ် Cancel မလုပ်နိုင်ပါ။ ပြီးသည်အထိ စောင့်ပါ။" }, 409);
