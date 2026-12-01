@@ -121,9 +121,10 @@ function safeImageUrl(value: unknown): value is string {
 }
 
 /**
- * Basic Tavily Search with isolate-level request coalescing, KV response cache,
- * and a conservative monthly KV credit counter. KV is eventually consistent
- * across Worker isolates, so the monthly counter is a safety buffer, not a
+ * Basic Tavily Search with a KV response cache and a conservative monthly
+ * credit counter. Request-scoped Promises are deliberately never stored in
+ * isolate-global state because Cloudflare may reuse an isolate across requests.
+ * KV is eventually consistent, so the counter is a safety buffer, not a
  * transactional global quota.
  */
 export async function searchTavily(
