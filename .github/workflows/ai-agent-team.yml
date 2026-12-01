@@ -61,6 +61,7 @@ jobs:
       - name: Export patch as inert data
         run: |
           set -euo pipefail
+          git add -N -- src
           git diff --binary -- src > /tmp/agent.patch
           test -s /tmp/agent.patch
           sha256sum /tmp/agent.patch | awk '{print $1}' > /tmp/agent.patch.sha256
