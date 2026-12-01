@@ -11,153 +11,203 @@ on:
     types: [opened]
 
 permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+  contents: read
 
 concurrency:
   group: ai-agent-team-${{ github.event.issue.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
-  agents:
-    name: Chief, Developer, Tester, Debugger
+  generate:
+    name: Generate proposed patch (secret-isolated)
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.action == 'opened' && contains(github.event.issue.body, '<!-- ai-agent-task -->')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
+    outputs:
+      base_sha: ${{ steps.base.outputs.sha }}
     steps:
-      - name: Check out main
+      - name: Check out trusted main
         uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Prepare task description
+      - id: base
+        name: Record exact base commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Validate task input
         id: task
         env:
-          TASK_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.task || github.event.issue.body }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TASK: ${{ inputs.task }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
         run: |
-          TASK="$(printf '%s' "$TASK_INPUT" | sed '/<!-- ai-agent-task -->/d')"
-          if [ -z "$(printf '%s' "$TASK" | tr -d '[:space:]')" ]; then
-            echo "Task description is empty."
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then TASK="$INPUT_TASK"; else TASK="$(printf '%s' "$ISSUE_BODY" | sed '/<!-- ai-agent-task -->/d')"; fi
+          if [ -z "$(printf '%s' "$TASK" | tr -d '[:space:]')" ] || [ "${#TASK}" -gt 5000 ]; then
+            echo "Task must contain 1-5000 characters."
             exit 1
           fi
-          if [ "${#TASK}" -gt 5000 ]; then
-            echo "Task is too long (maximum 5,000 characters)."
-            exit 1
-          fi
-          {
-            echo 'task<<TASK_EOF'
-            printf '%s\n' "$TASK"
-            echo 'TASK_EOF'
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Create isolated agent branch
-        id: branch
-        env:
-          TASK: ${{ steps.task.outputs.task }}
-        run: |
-          SLUG="$(printf '%s' "$TASK" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c1-28 | sed 's/-$//')"
-          BRANCH="agents/${SLUG}-${GITHUB_RUN_ID}"
-          git switch -c "$BRANCH"
-          echo "name=$BRANCH" >> "$GITHUB_OUTPUT"
-
-      - name: Chief plans and Developer implements
+          { echo 'task<<TASK_EOF'; printf '%s\n' "$TASK"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate files using trusted agent runner
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
         run: node .github/agents/run-agents.mjs build
-
-      - name: Tester runs build, type-check, lint, and tests
-        id: first_test
-        continue-on-error: true
+      - name: Export patch as inert data
         run: |
-          set -o pipefail
-          bun run build 2>&1 | tee /tmp/agent-validation.log
-          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false 2>&1 | tee -a /tmp/agent-validation.log
-          bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee -a /tmp/agent-validation.log
-          bun run test 2>&1 | tee -a /tmp/agent-validation.log
+          set -euo pipefail
+          git add -N -- src
+          git diff --binary -- src > /tmp/agent.patch
+          test -s /tmp/agent.patch
+          sha256sum /tmp/agent.patch | awk '{print $1}' > /tmp/agent.patch.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: |
+            /tmp/agent.patch
+            /tmp/agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 2
 
-      - name: Debugger repairs validation failures once
-        if: steps.first_test.outcome == 'failure'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          AGENT_TASK: ${{ steps.task.outputs.task }}
-        run: AGENT_FAILURE_LOG="$(tail -c 18000 /tmp/agent-validation.log)" node .github/agents/run-agents.mjs debug
-
-      - name: Tester reruns full validation after repair
-        if: steps.first_test.outcome == 'failure'
+  validate:
+    name: Validate generated patch (no secrets or write token)
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - name: Verify patch integrity and apply
         run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/agent-patch/agent.patch
+          git apply /tmp/agent-patch/agent.patch
+          git diff --check
+          COUNT="$(git diff --name-only -- src | wc -l | tr -d ' ')"
+          test "$COUNT" -ge 1
+          test "$COUNT" -le 5
+          while IFS= read -r file; do
+            case "$file" in src/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
+          done < <(git diff --name-only -- src)
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build, type-check, lint and test
+        run: |
+          set -euo pipefail
           bun run build
           bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
           bunx eslint . --rule 'prettier/prettier: off'
           bun run test
-
-      - name: Verify changes and create commit
-        id: commit
-        env:
-          BRANCH: ${{ steps.branch.outputs.name }}
+      - name: Re-export the exact validated patch
         run: |
-          if [ -z "$(git status --porcelain)" ]; then
-            echo "No changes were produced."
-            exit 1
-          fi
+          git diff --binary -- src > /tmp/validated-agent.patch
+          sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-agent-patch-${{ github.run_id }}
+          path: |
+            /tmp/validated-agent.patch
+            /tmp/validated-agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 2
+
+  publish:
+    name: Publish validated patch as a pull request
+    needs: [generate, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-agent-patch-${{ github.run_id }}
+          path: /tmp/validated-patch
+      - name: Verify patch and prepare commit (no code execution)
+        id: commit
+        run: |
+          set -euo pipefail
+          cd /tmp/validated-patch
+          echo "$(cat validated-agent.patch.sha256)  validated-agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/validated-patch/validated-agent.patch
+          git apply /tmp/validated-patch/validated-agent.patch
+          git diff --check
+          if [ -z "$(git status --porcelain -- src)" ]; then echo "No generated changes."; exit 1; fi
+          BRANCH="agents/task-${GITHUB_RUN_ID}"
+          git switch -c "$BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add src
-          git commit -m "feat(agents): ${GITHUB_RUN_ID} automated project update"
+          git commit -m "feat(agents): validated task update"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-
-      - name: Push agent branch with a step-scoped token
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.commit.outputs.branch }}
-        run: |
-          gh auth setup-git
-          git push --set-upstream origin "$BRANCH"
-
-      - name: Create pull request
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Push branch and open pull request
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
-          TASK: ${{ steps.task.outputs.task }}
-          FIRST_TEST: ${{ steps.first_test.outcome }}
+          HEAD_SHA: ${{ steps.commit.outputs.sha }}
+          TASK: ${{ inputs.task || github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
-          URL="$(gh pr create \
-            --base main \
-            --head "$BRANCH" \
-            --title "AI Agents: automated project update" \
-            --body "## Agent team report
+          set -euo pipefail
+          gh auth setup-git
+          git push --set-upstream origin "$BRANCH"
+          BODY="## Agent team report
 
           **Task:** $TASK
 
-          **Chief:** planned the implementation.
-          **Developer:** implemented changes on an isolated branch.
-          **Tester:** validation result: $FIRST_TEST.
-          **Debugger:** invoked only if initial validation failed.
+          **Validated commit:** $HEAD_SHA
 
-          This PR does not deploy to production. Review the diff and wait for required PR checks before merging.
-
-          _Generated by the repository's AI Agent Team workflow._")"
+          Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
+          URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
-
-      - name: Reply to the originating ChatGPT task issue
-        if: github.event_name == 'issues'
+          PR_NUMBER="${URL##*/}"
+          mkdir -p /tmp/agent-meta
+          printf '{"run_id":%s,"branch":"%s","head_sha":"%s","pr_number":%s}\n' "$GITHUB_RUN_ID" "$BRANCH" "$HEAD_SHA" "$PR_NUMBER" > /tmp/agent-meta/agent-pr-metadata.json
+      - name: Upload exact PR metadata for guarded merge workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-pr-${{ github.run_id }}
+          path: /tmp/agent-meta/agent-pr-metadata.json
+          if-no-files-found: error
+          retention-days: 2
+      - name: Reply to originating task issue
+        if: ${{ github.event_name == 'issues' && steps.pr.outputs.url != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
-          gh issue comment "$ISSUE_NUMBER" --body "AI Agent Team finished and opened this pull request: $PR_URL
-
-          Please review the changes and required checks. Nothing has been merged or deployed."
+          gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
