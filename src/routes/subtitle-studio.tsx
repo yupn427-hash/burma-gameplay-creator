@@ -12,6 +12,17 @@ export const Route = createFileRoute("/subtitle-studio")({
 
 type Segment = { start: number; end: number; text: string };
 type TargetLanguage = "none" | "my" | "en";
+type SubtitleFont = "Arial" | "Georgia" | "system-ui" | "sans-serif" | "serif";
+type ExportResolution = "480" | "720" | "1080" | "original";
+type ExportFps = "24" | "25" | "30" | "50" | "60" | "original";
+
+function hexToRgba(hex: string, alpha: number) {
+  const value = hex.replace("#", "");
+  const normalized = value.length === 3 ? value.split("").map((part) => part + part).join("") : value;
+  const number = Number.parseInt(normalized, 16);
+  if (!Number.isFinite(number)) return `rgba(0, 0, 0, ${alpha})`;
+  return `rgba(${(number >> 16) & 255}, ${(number >> 8) & 255}, ${number & 255}, ${alpha})`;
+}
 
 function formatSrtTime(seconds: number) {
   const ms = Math.max(0, Math.round(seconds * 1000));
@@ -30,10 +41,18 @@ function Page() {
   const [segments, setSegments] = useState<Segment[]>([]);
   const [coverHeight, setCoverHeight] = useState(20);
   const [subtitleFontSize, setSubtitleFontSize] = useState(36);
+  const [subtitleFont, setSubtitleFont] = useState<SubtitleFont>("Arial");
   const [subtitleColor, setSubtitleColor] = useState("#ffffff");
   const [subtitleOutline, setSubtitleOutline] = useState("#000000");
+  const [subtitleOutlineWidth, setSubtitleOutlineWidth] = useState(4);
+  const [subtitleShadowColor, setSubtitleShadowColor] = useState("#000000");
+  const [subtitleShadowBlur, setSubtitleShadowBlur] = useState(4);
   const [subtitlePosition, setSubtitlePosition] = useState<"upper" | "middle" | "lower">("lower");
   const [subtitleBackground, setSubtitleBackground] = useState(55);
+  const [subtitleBackgroundColor, setSubtitleBackgroundColor] = useState("#000000");
+  const [exportResolution, setExportResolution] = useState<ExportResolution>("original");
+  const [exportFps, setExportFps] = useState<ExportFps>("original");
+  const [exportBitrate, setExportBitrate] = useState(8);
   const [busy, setBusy] = useState<"record" | "transcribe" | "render" | null>(null);
   const [recording, setRecording] = useState(false);
   const [renderUrl, setRenderUrl] = useState("");
@@ -364,21 +383,26 @@ function Page() {
     }
     try {
       if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
-      canvas.width = video.videoWidth || 1280;
-      canvas.height = video.videoHeight || 720;
+      const sourceWidth = video.videoWidth || 1280;
+      const sourceHeight = video.videoHeight || 720;
+      const requestedHeight = exportResolution === "original" ? 1080 : Number(exportResolution);
+      const scale = Math.min(1, requestedHeight / sourceHeight);
+      canvas.width = Math.max(2, Math.round(sourceWidth * scale / 2) * 2);
+      canvas.height = Math.max(2, Math.round(sourceHeight * scale / 2) * 2);
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas is unavailable.");
-      const canvasStream = canvas.captureStream(30);
+      const requestedFps = exportFps === "original" ? 60 : Number(exportFps);
+      const canvasStream = canvas.captureStream(Math.min(60, requestedFps));
       const combined = new MediaStream([...canvasStream.getVideoTracks(), ...audioStream.getAudioTracks()]);
-      const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
-      if (!mimeType) throw new Error("WebM video export is not supported in this browser.");
-      const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 2500000, audioBitsPerSecond: 96000 });
+      const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mimeType) throw new Error(en ? "This browser cannot record MP4 directly. Try a browser with MediaRecorder MP4/H.264 support; WebM fallback is intentionally disabled." : "ဒီ Browser မှာ MP4/H.264 တိုက်ရိုက် Export မထောက်ပံ့ပါ။ MP4 MediaRecorder ထောက်ပံ့တဲ့ Browser နဲ့ စမ်းပါ။ WebM ကို အစားထိုးမထုတ်ပါ။");
+      const recorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: Math.min(50, Math.max(1, exportBitrate)) * 1000000, audioBitsPerSecond: 192000 });
       const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       recorder.onstop = () => {
         const output = new Blob(chunks, { type: recorder.mimeType || "video/webm" });
         setRenderUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(output); });
-        setRenderName((file?.name.replace(/\.[^.]+$/, "") || "video") + "-subtitled.webm");
+        setRenderName((file?.name.replace(/\.[^.]+$/, "") || "video") + "-subtitled.mp4");
         setBusy(null);
         setProgress("");
         toast.success(en ? "Subtitled video is ready." : "Subtitle ပါတဲ့ Video အဆင်သင့်ဖြစ်ပါပြီ။");
@@ -393,15 +417,15 @@ function Page() {
         const current = segments.find((s) => video.currentTime >= s.start && video.currentTime <= s.end);
         if (current) {
           const fontSize = Math.max(16, Math.round(Math.min(subtitleFontSize, 72) * w / 1280));
-          ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
+          ctx.font = `700 ${fontSize}px ${subtitleFont}`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillStyle = subtitleColor;
           ctx.strokeStyle = subtitleOutline;
-          ctx.lineWidth = Math.max(2, fontSize * 0.09);
+          ctx.lineWidth = Math.max(1, subtitleOutlineWidth * w / 1280);
           ctx.lineJoin = "round";
-          ctx.shadowColor = "#000000";
-          ctx.shadowBlur = 4;
+          ctx.shadowColor = subtitleShadowColor;
+          ctx.shadowBlur = subtitleShadowBlur * w / 1280;
           const words = current.text.split(/\s+/);
           const lines: string[] = [];
           let line = "";
@@ -414,7 +438,7 @@ function Page() {
           const lineHeight = fontSize * 1.25;
           const bandHeight = Math.min(h * 0.28, lineHeight * Math.min(lines.length, 3) + fontSize * 0.8);
           const centerY = subtitlePosition === "upper" ? coverY + bandHeight / 2 : subtitlePosition === "middle" ? coverY + (h - coverY) / 2 : h - bandHeight / 2;
-          ctx.fillStyle = `rgba(0, 0, 0, ${subtitleBackground / 100})`;
+          ctx.fillStyle = hexToRgba(subtitleBackgroundColor, subtitleBackground / 100);
           ctx.fillRect(w * 0.04, centerY - bandHeight / 2, w * 0.92, bandHeight);
           lines.slice(0, 3).forEach((text, index) => { const y = centerY + (index - (Math.min(lines.length, 3) - 1) / 2) * lineHeight; ctx.strokeText(text, w / 2, y, w * 0.9); ctx.fillStyle = subtitleColor; ctx.fillText(text, w / 2, y, w * 0.9); });
           ctx.shadowBlur = 0;
@@ -478,21 +502,42 @@ function Page() {
         <p className="text-xs text-muted-foreground">{en ? "This covers the bottom strip; increase the height if the original subtitles sit higher. It does not reconstruct the hidden background pixels." : "အောက်ခြေက စာတန်းအဟောင်းနေရာကို ဖုံးပေးတာပါ။ မူရင်းစာတန်းက ပိုမြင့်နေရင် အမြင့်တိုးပါ။ စာတန်းအောက်က နောက်ခံပုံရိပ်ကို မူလအတိုင်း ပြန်ဖန်တီးတာ မဟုတ်ပါ။"}</p>
         <div className="space-y-3 rounded-xl border border-border p-3">
           <p className="text-sm font-semibold">{en ? "Subtitle appearance" : "Subtitle ပုံစံပြင်ဆင်ရန်"}</p>
+          <div className="flex min-h-24 items-center justify-center rounded-lg border border-border p-4" style={{ backgroundColor: "#242424" }}><span className="max-w-full rounded px-3 py-2 text-center font-bold" style={{ color: subtitleColor, fontFamily: subtitleFont, fontSize: Math.min(28, subtitleFontSize), WebkitTextStroke: `${Math.max(0, subtitleOutlineWidth / 2)}px ${subtitleOutline}`, textShadow: `0 0 ${subtitleShadowBlur}px ${subtitleShadowColor}`, backgroundColor: hexToRgba(subtitleBackgroundColor, subtitleBackground / 100) }}>{en ? "Subtitle preview · Sample text" : "စာတန်းပုံစံ နမူနာ · မြန်မာစာတန်း"}</span></div>
           <div className="grid grid-cols-2 gap-3">
+            <label className="col-span-2 space-y-1 text-xs">{en ? "Font family" : "စာလုံးပုံစံ"}<select className="field w-full" value={subtitleFont} onChange={(event) => setSubtitleFont(event.target.value as SubtitleFont)}><option value="Arial">Arial</option><option value="system-ui">System</option><option value="sans-serif">Sans Serif</option><option value="Georgia">Georgia</option><option value="serif">Serif</option></select></label>
             <label className="space-y-1 text-xs">{en ? "Font size" : "စာလုံးအရွယ်"} · {subtitleFontSize}px<input className="w-full accent-primary" type="range" min="18" max="72" value={subtitleFontSize} onChange={(event) => setSubtitleFontSize(Number(event.target.value))}/></label>
             <label className="space-y-1 text-xs">{en ? "Background opacity" : "နောက်ခံအလင်းပိတ်မှု"} · {subtitleBackground}%<input className="w-full accent-primary" type="range" min="0" max="100" value={subtitleBackground} onChange={(event) => setSubtitleBackground(Number(event.target.value))}/></label>
             <label className="space-y-1 text-xs">{en ? "Text color" : "စာလုံးအရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleColor} onChange={(event) => setSubtitleColor(event.target.value)}/></label>
             <label className="space-y-1 text-xs">{en ? "Outline color" : "စာလုံးဘောင်အရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleOutline} onChange={(event) => setSubtitleOutline(event.target.value)}/></label>
+            <label className="space-y-1 text-xs">{en ? "Outline width" : "စာလုံးဘောင်အထူ"} · {subtitleOutlineWidth}px<input className="w-full accent-primary" type="range" min="0" max="12" value={subtitleOutlineWidth} onChange={(event) => setSubtitleOutlineWidth(Number(event.target.value))}/></label>
+            <label className="space-y-1 text-xs">{en ? "Shadow color" : "အရိပ်အရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleShadowColor} onChange={(event) => setSubtitleShadowColor(event.target.value)}/></label>
+            <label className="space-y-1 text-xs">{en ? "Shadow blur" : "အရိပ်မှုန်ဝါးမှု"} · {subtitleShadowBlur}px<input className="w-full accent-primary" type="range" min="0" max="20" value={subtitleShadowBlur} onChange={(event) => setSubtitleShadowBlur(Number(event.target.value))}/></label>
+            <label className="space-y-1 text-xs">{en ? "Background color" : "စာတန်းနောက်ခံအရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleBackgroundColor} onChange={(event) => setSubtitleBackgroundColor(event.target.value)}/></label>
           </div>
           <label className="block space-y-1 text-xs">{en ? "Subtitle position" : "စာတန်းနေရာ"}<select className="field w-full" value={subtitlePosition} onChange={(event) => setSubtitlePosition(event.target.value as "upper" | "middle" | "lower")}><option value="upper">{en ? "Upper" : "အပေါ်ပိုင်း"}</option><option value="middle">{en ? "Middle" : "အလယ်"}</option><option value="lower">{en ? "Lower" : "အောက်ပိုင်း"}</option></select></label>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button type="button" onClick={() => { setSubtitleFont("Arial"); setSubtitleFontSize(36); setSubtitleColor("#ffffff"); setSubtitleOutline("#000000"); setSubtitleOutlineWidth(4); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(4); setSubtitleBackgroundColor("#000000"); setSubtitleBackground(55); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Classic preset" : "Classic ပုံစံ"}</button>
+            <button type="button" onClick={() => { setSubtitleFont("Georgia"); setSubtitleFontSize(42); setSubtitleColor("#ffe082"); setSubtitleOutline("#241700"); setSubtitleOutlineWidth(5); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(8); setSubtitleBackgroundColor("#171717"); setSubtitleBackground(35); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Cinematic preset" : "Cinematic ပုံစံ"}</button>
+            <button type="button" onClick={() => { setSubtitleFont("system-ui"); setSubtitleFontSize(34); setSubtitleColor("#ffffff"); setSubtitleOutline("#000000"); setSubtitleOutlineWidth(3); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(2); setSubtitleBackgroundColor("#000000"); setSubtitleBackground(0); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Clean preset" : "Clean ပုံစံ"}</button>
+          </div>
+        </div>
+        <div className="space-y-3 rounded-xl border border-border p-3">
+          <p className="text-sm font-semibold">{en ? "MP4 export settings" : "MP4 Export အပြင်အဆင်"}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="space-y-1 text-xs">{en ? "Resolution" : "Resolution"}<select className="field w-full" value={exportResolution} onChange={(event) => setExportResolution(event.target.value as ExportResolution)}><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option><option value="original">{en ? "Original (max 1080p)" : "မူရင်း (1080p အများဆုံး)"}</option></select></label>
+            <label className="space-y-1 text-xs">{en ? "Frame rate" : "FPS"}<select className="field w-full" value={exportFps} onChange={(event) => setExportFps(event.target.value as ExportFps)}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="50">50 FPS</option><option value="60">60 FPS</option><option value="original">{en ? "Original (capped at 60)" : "မူရင်း (60 FPS အများဆုံး)"}</option></select></label>
+          </div>
+          <label className="block space-y-1 text-xs">{en ? "Video bitrate" : "Video Bitrate"} · {exportBitrate} Mbps<input className="w-full accent-primary" type="range" min="1" max="50" step="1" value={exportBitrate} onChange={(event) => setExportBitrate(Number(event.target.value))}/></label>
+          <p className="text-xs text-muted-foreground">{en ? "Output is MP4/H.264 only when this browser supports MediaRecorder MP4. Audio is included in the MP4 recording; browser encoding may re-encode it." : "ဒီ Browser က MediaRecorder MP4 ကို ထောက်ပံ့မှသာ MP4/H.264 ထုတ်ပေးနိုင်ပါတယ်။ အသံကို MP4 ထဲထည့်ပေးမယ်၊ Browser က အသံကို ပြန်လည် Encode လုပ်နိုင်ပါတယ်။"}</p>
+          <p className="text-xs text-muted-foreground">{en ? "Estimated output size: " + (videoDuration ? (((exportBitrate + 0.192) * videoDuration) / 8).toFixed(1) + " MB (approx.)" : "available after video loads") : "ခန့်မှန်းဖိုင်အရွယ်အစား: " + (videoDuration ? (((exportBitrate + 0.192) * videoDuration) / 8).toFixed(1) + " MB ခန့်" : "Video ဖတ်ပြီးမှ ပြပါမယ်")}</p>
         </div>
         <button type="button" onClick={() => void renderVideo()} disabled={busy !== null} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><Video className="h-4 w-4"/>{en ? "Render subtitled video" : "Subtitle ပါတဲ့ Video ထုတ်မယ်"}</button>
         <canvas ref={canvasRef} className="hidden"/>
-        {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">WebM format · {en ? "Original video audio is retained." : "မူရင်း Video အသံကို ထည့်ထားပါတယ်။"}</p></div>}
+        {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">MP4 / H.264 · {exportResolution === "original" ? "Original (max 1080p)" : exportResolution + "p"} · {exportFps === "original" ? "max 60 FPS" : exportFps + " FPS"} · {exportBitrate} Mbps</p></div>}
       </section>}
       <section className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-6 text-muted-foreground">
         <p className="font-semibold text-foreground">{en ? "Important for free processing" : "Free Plan အသုံးပြုရာတွင် သတိပြုရန်"}</p>
-        <p>{en ? "Audio is captured while the video plays once, so a 10-minute video takes about 10 minutes to transcribe. Groq Free Tier currently limits direct audio uploads to 25 MB. Export also runs in real time in your browser and produces WebM, not MP4. Keep the screen awake and this page open. The old subtitle is covered by a solid strip; true AI background inpainting is not included because a reliable free 10-minute video inpainting API is not available." : "Video ကို တစ်ကြိမ်ဖွင့်ပြီး အသံဖမ်းတာကြောင့် ၁၀ မိနစ် Video ဆို ၁၀ မိနစ်ခန့် ကြာနိုင်ပါတယ်။ Groq Free Tier အသံ Upload က 25 MB အထိပါ။ Video Export ကလည်း Browser ထဲမှာ အချိန်နဲ့အမျှ လုပ်ဆောင်ပြီး WebM ဖိုင် ထုတ်ပေးပါတယ် (MP4 မဟုတ်ပါ)။ Screen မပိတ်ဘဲ ဒီစာမျက်နှာကို ဖွင့်ထားပါ။ စာတန်းအဟောင်းကို အကွက်နဲ့ ဖုံးပေးတာဖြစ်ပြီး AI နဲ့ နောက်ခံပုံရိပ်ကို ပြန်ဖော်ထုတ်ခြင်း မပါဝင်သေးပါ။"}</p>
+        <p>{en ? "Audio is captured while the video plays once, so a 10-minute video takes about 10 minutes to transcribe. Groq Free Tier currently limits direct audio uploads to 25 MB. Export also runs in real time in your browser. MP4 is available only when the browser exposes MediaRecorder MP4/H.264 support; the screen must stay awake and this page open. The old subtitle is covered by a solid strip; true AI background inpainting is not included because a reliable free 10-minute video inpainting API is not available." : "Video ကို တစ်ကြိမ်ဖွင့်ပြီး အသံဖမ်းတာကြောင့် ၁၀ မိနစ် Video ဆို ၁၀ မိနစ်ခန့် ကြာနိုင်ပါတယ်။ Groq Free Tier အသံ Upload က 25 MB အထိပါ။ Video Export ကို Browser ထဲမှာ အချိန်နဲ့အမျှ လုပ်ဆောင်ပါတယ်။ MP4/H.264 ကို Browser က ထောက်ပံ့မှသာ ထုတ်နိုင်ပြီး Screen မပိတ်ဘဲ ဒီစာမျက်နှာကို ဖွင့်ထားပါ။ စာတန်းအဟောင်းကို အကွက်နဲ့ ဖုံးပေးတာဖြစ်ပြီး AI နဲ့ နောက်ခံပုံရိပ်ကို ပြန်ဖော်ထုတ်ခြင်း မပါဝင်သေးပါ။"}</p>
       </section>
     </div>
   );
