@@ -28,7 +28,7 @@
       "id": "add-quota-aware-resume",
       "title": "Implement quota-aware checkpoint and resume",
       "description": "Classify Gemini quota/rate-limit errors, preserve task progress, and resume from the next scheduled opportunity without paid fallback.",
-      "status": "queued",
+      "status": "completed",
       "priority": 90,
       "dependencies": [
         "add-scheduled-queue-runner"
@@ -36,19 +36,21 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Not started.",
+      "checkpoint": "Gemini failures are classified and redacted; daily/monthly quota deferrals are persisted on task issues and resumed by later scheduled queue runs. Quota deferrals do not consume implementation retry attempts.",
       "acceptance_criteria": [
         "Daily exhaustion saves a checkpoint and retries on next scheduled run.",
         "Monthly exhaustion waits without tight-loop retries or paid fallback.",
         "Transient errors use bounded exponential backoff.",
         "Resume is idempotent."
-      ]
+      ],
+      "completed_at": "2026-12-02T00:00:00.000Z",
+      "evidence": "PR #95 merged: quota-policy.mjs, structured agent-error.json checkpoint, issue failure reporting, queue reconciliation and tests for daily/monthly quota resumes."
     },
     {
       "id": "add-task-risk-and-evidence-gates",
       "title": "Add risk classification and release evidence gates",
       "description": "Classify paths and changes, require exact tested SHA and all applicable checks, and record PR/CI/deploy evidence.",
-      "status": "queued",
+      "status": "completed",
       "priority": 80,
       "dependencies": [
         "add-scheduled-queue-runner"
@@ -56,13 +58,15 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Not started.",
+      "checkpoint": "Exact tested SHA and same-repository/main-base checks gate auto-merge; high-risk paths and workflow self-modification remain blocked. Agent maintenance scripts require their dedicated validation check.",
       "acceptance_criteria": [
         "Risk policy distinguishes low-risk and owner-review changes.",
         "Exact commit SHA is validated before merge.",
         "High-risk changes cannot auto-merge.",
         "Completion requires verifiable evidence."
-      ]
+      ],
+      "completed_at": "2026-12-02T00:00:00.000Z",
+      "evidence": "PR #83/#96 merged: isolated generate/validate/publish, narrow UI and Agent Ops allowlists, exact SHA checks, sensitive diff scanning and Validate Agent Queue gate."
     },
     {
       "id": "add-goal-planner-and-discovery",
