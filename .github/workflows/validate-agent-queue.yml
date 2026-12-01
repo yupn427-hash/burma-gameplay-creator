@@ -1,0 +1,28 @@
+name: Validate Agent Queue
+
+on:
+  pull_request:
+    paths:
+      - ".github/agents/**"
+      - ".github/workflows/validate-agent-queue.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-agent-queue-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check queue helper syntax
+        run: node --check .github/agents/task-queue.mjs
+      - name: Run queue state-machine tests
+        run: node --test .github/agents/task-queue.test.mjs
