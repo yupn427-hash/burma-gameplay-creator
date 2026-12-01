@@ -96,7 +96,11 @@ Return the exact schema only. Every user-facing sentence must use the selected l
       includeImages: true,
     }
     );
-    await rememberHeroForSpotlight({ game: result.game || data.game, hero: result.hero || data.hero, role: result.role, overview: result.overview, heroImageUrl: result.heroImageUrl });
+    // Keep the user-selected game and hero as the source of truth. Never let model-generated labels
+    // silently move a character into another game in the encyclopedia or Spotlight feed.
+    result.game = data.game;
+    result.hero = data.hero;
+    await rememberHeroForSpotlight({ game: data.game, hero: data.hero, role: result.role, overview: result.overview, heroImageUrl: result.heroImageUrl });
     return result;
   });
 
