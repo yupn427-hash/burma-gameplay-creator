@@ -6,6 +6,7 @@ import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { loadAiLearningMemoryContext } from "./ai-learning-memory";
+import { clearUnverifiedHeroArtwork } from "./hero-artwork-policy";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string;
@@ -264,22 +265,10 @@ Use relevant retrieved sources to support the answer. Prefer official publisher/
   };
 }
 
-function attachVerifiedWebImages<T>(value: T, images: WebSearchImage[]): T {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
-  const allowed = new Set(images.map((image) => image.url));
-  const safeImage = (candidate: unknown) => typeof candidate === "string" && allowed.has(candidate) ? candidate : "";
-  const record = value as Record<string, unknown>;
-  if (typeof record.heroImageUrl === "string") record.heroImageUrl = safeImage(record.heroImageUrl);
-  for (const key of ["skills", "buildItems"]) {
-    if (!Array.isArray(record[key])) continue;
-    record[key] = (record[key] as unknown[]).map((entry) => {
-      if (!entry || typeof entry !== "object") return entry;
-      const item = entry as Record<string, unknown>;
-      if (typeof item.imageUrl === "string") item.imageUrl = "";
-      return item;
-    });
-  }
-  return value;
+function attachVerifiedWebImages<T>(value: T, _images: WebSearchImage[]): T {
+  // A search-image URL being available does not prove that it depicts this exact
+  // hero, skill, or item. Keep all generated artwork hidden until curated attribution exists.
+  return clearUnverifiedHeroArtwork(value);
 }
 function isStoredHeroImageUrl(value: unknown): value is string {
   return typeof value === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(value);
@@ -1308,7 +1297,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
     const cache = options?.cacheKey ? getAiRuntimeEnv().TIKTOK_SESSIONS : undefined;
     const cacheProviderKey = cacheRoute.candidates.map((candidate) => `${candidate.provider}:${candidate.model}`).join(",");
-    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v10:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
+    const cacheKey = options?.cacheKey ? `hero-encyclopedia:v11:${cacheRoute.kind}:${encodeURIComponent(cacheProviderKey).slice(0, 180)}:${activePrompt?.versionId ?? "base"}:${encodeURIComponent(options.cacheKey).slice(0, 220)}` : undefined;
     const imageCacheKey = cacheKey && name === "hero-encyclopedia" ? `${cacheKey}:verified-images` : undefined;
     if (cache && cacheKey) {
       try {
