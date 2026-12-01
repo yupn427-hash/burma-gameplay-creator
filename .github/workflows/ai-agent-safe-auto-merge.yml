@@ -1,0 +1,113 @@
+name: AI Agent Safe Auto-Merge
+
+on:
+  workflow_run:
+    workflows: ["AI Agent Team"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: ai-agent-safe-auto-merge
+  cancel-in-progress: false
+
+jobs:
+  merge-low-risk:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Find the pull request created by this agent run
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          PRS="$(gh pr list --repo "$REPO" --state open --json number,headRefName,baseRefName,isDraft --jq "[.[] | select(.headRefName | endswith(\"-$RUN_ID\"))]")"
+          COUNT="$(printf '%s' "$PRS" | jq 'length')"
+          if [ "$COUNT" -ne 1 ]; then
+            echo "Expected exactly one open agent PR for run $RUN_ID; found $COUNT. No merge."
+            exit 0
+          fi
+          PR_NUMBER="$(printf '%s' "$PRS" | jq -r '.[0].number')"
+          BRANCH="$(printf '%s' "$PRS" | jq -r '.[0].headRefName')"
+          BASE="$(printf '%s' "$PRS" | jq -r '.[0].baseRefName')"
+          DRAFT="$(printf '%s' "$PRS" | jq -r '.[0].isDraft')"
+          if [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]] || [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ]; then
+            echo "PR metadata is outside the safe policy. No merge."
+            exit 0
+          fi
+          echo "number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Enforce the low-risk file and diff policy
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          BRANCH: ${{ steps.pr.outputs.branch }}
+        run: |
+          set -euo pipefail
+          PR_JSON="$(gh api "repos/$REPO/pulls/$PR_NUMBER")"
+          HEAD_REPO="$(printf '%s' "$PR_JSON" | jq -r '.head.repo.full_name // ""')"
+          BASE_REF="$(printf '%s' "$PR_JSON" | jq -r '.base.ref')"
+          if [ "$HEAD_REPO" != "$REPO" ] || [ "$BASE_REF" != "main" ]; then
+            echo "Cross-repository or non-main PR rejected."
+            exit 1
+          fi
+
+          FILES="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
+          if [ -z "$FILES" ]; then
+            echo "No changed files found; refusing merge."
+            exit 1
+          fi
+          COUNT="$(printf '%s\n' "$FILES" | wc -l | tr -d ' ')"
+          if [ "$COUNT" -gt 5 ]; then
+            echo "More than five changed files; manual review required."
+            exit 1
+          fi
+
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              src/components/ui/*|src/styles.css) ;;
+              *)
+                echo "High-risk or out-of-scope path: $file. Manual review required."
+                exit 1
+                ;;
+            esac
+          done <<< "$FILES"
+
+          DIFF="$(gh pr diff "$PR_NUMBER" --repo "$REPO")"
+          if printf '%s\n' "$DIFF" | grep -Eiq '^\+[^+].*(fetch[[:space:]]*\(|XMLHttpRequest|WebSocket|localStorage|sessionStorage|document\.cookie|dangerouslySetInnerHTML|eval[[:space:]]*\(|new Function|supabase|process\.env|import\.meta\.env|Authorization|Bearer )'; then
+            echo "Sensitive runtime capability detected in added lines; manual review required."
+            exit 1
+          fi
+
+          echo "PR passed the narrow UI-only auto-merge policy."
+
+      - name: Merge eligible pull request
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
+
+      - name: Report policy rejection or merge failure
+        if: failure() && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "The Autonomous AI Team did not auto-merge this PR. It failed the narrow low-risk policy or GitHub merge requirements. It remains open for review; no policy bypass was attempted."
