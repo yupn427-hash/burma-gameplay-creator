@@ -62,26 +62,26 @@ export async function resolveOfficialHeroPortrait(
       // The live HoK portal lazy-loads some artwork and may expose the
       // portrait as the enclosing anchor's href rather than img.src. Accept
       // only the publisher-labelled HERO DATA image and official image path.
-      const imageTags = html.match(/<img\\b[^>]*>/gi) ?? [];
+      const imageTags = html.match(/<img\b[^>]*>/gi) ?? [];
       const imageSources: string[] = [];
       for (const tag of imageTags) {
-        if (!/alt=["'][^"']*hero\\s*data[^"']*["']/i.test(tag)) continue;
+        if (!/alt=["'][^"']*hero\s*data[^"']*["']/i.test(tag)) continue;
         const attributes = [
-          /\\bsrc=["']([^"']+)["']/i,
-          /\\bdata-src=["']([^"']+)["']/i,
-          /\\bdata-original=["']([^"']+)["']/i,
-          /\\bdata-lazy-src=["']([^"']+)["']/i,
-          /\\bdata-echo=["']([^"']+)["']/i,
-          /\\bdata-url=["']([^"']+)["']/i,
+          /\bsrc=["']([^"']+)["']/i,
+          /\bdata-src=["']([^"']+)["']/i,
+          /\bdata-original=["']([^"']+)["']/i,
+          /\bdata-lazy-src=["']([^"']+)["']/i,
+          /\bdata-echo=["']([^"']+)["']/i,
+          /\bdata-url=["']([^"']+)["']/i,
         ];
         for (const pattern of attributes) {
           const source = tag.match(pattern)?.[1];
           if (source) imageSources.push(source);
         }
-        const srcset = tag.match(/\\bsrcset=["']([^"']+)["']/i)?.[1];
+        const srcset = tag.match(/\bsrcset=["']([^"']+)["']/i)?.[1];
         if (srcset) {
           for (const candidate of srcset.split(",")) {
-            const source = candidate.trim().split(/\\s+/)[0];
+            const source = candidate.trim().split(/\s+/)[0];
             if (source) imageSources.push(source);
           }
         }
@@ -92,7 +92,7 @@ export async function resolveOfficialHeroPortrait(
         const anchorEnd = html.indexOf("</a>", tagIndex);
         if (anchorStart >= 0 && anchorEnd > tagIndex && anchorEnd - anchorStart < 3000) {
           const anchor = html.slice(anchorStart, anchorEnd + 4);
-          const href = anchor.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+          const href = anchor.match(/\bhref=["']([^"']+)["']/i)?.[1];
           if (href) imageSources.push(href);
         }
       }
@@ -101,8 +101,8 @@ export async function resolveOfficialHeroPortrait(
         try {
           const url = new URL(source.replace(/&amp;/g, "&"), entry.url);
           if (url.protocol !== "https:" || url.hostname !== "world.honorofkings.com") continue;
-          if (!/^\\/zlkdatasys\\/ip\\/hero\\/en\\/image\\//.test(url.pathname)) continue;
-          if (!/\\.(?:png|webp|jpe?g)$/i.test(url.pathname)) continue;
+          if (!/^\/zlkdatasys\/ip\/hero\/en\/image\//.test(url.pathname)) continue;
+          if (!/\.(?:png|webp|jpe?g)$/i.test(url.pathname)) continue;
           return url.toString();
         } catch {
           continue;
