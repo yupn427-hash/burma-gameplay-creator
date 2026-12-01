@@ -26,6 +26,7 @@ type SubtitleQuery = PromiseLike<{ data: unknown; error: unknown }> & {
   update(values: Record<string, unknown>): SubtitleQuery;
   delete(): SubtitleQuery;
   eq(column: string, value: unknown): SubtitleQuery;
+  lt(column: string, value: unknown): SubtitleQuery;
   order(column: string, options?: { ascending?: boolean }): SubtitleQuery;
   limit(count: number): SubtitleQuery;
   maybeSingle(): Promise<{ data: unknown; error: unknown }>;
@@ -109,6 +110,15 @@ export async function getOwnedSubtitleJob(admin: ReturnType<typeof getSubtitleAd
 export async function processNextSubtitleJob(env: RuntimeEnv) {
   const admin = getSubtitleAdmin(env);
   const storage = subtitleStorage(env);
+  const staleBefore = new Date(Date.now() - 8 * 60 * 1000).toISOString();
+  const staleTranscribing = await admin.from("subtitle_jobs").update({ status: "processing", updated_at: new Date().toISOString() })
+    .eq("status", "transcribing").lt("updated_at", staleBefore).select("id").maybeSingle();
+  if (staleTranscribing.error) throw new Error("Stale transcription job recovery မအောင်မြင်ပါ။");
+  if (!staleTranscribing.data) {
+    const staleTranslating = await admin.from("subtitle_jobs").update({ status: "processing", updated_at: new Date().toISOString() })
+      .eq("status", "translating").lt("updated_at", staleBefore).select("id").maybeSingle();
+    if (staleTranslating.error) throw new Error("Stale translation job recovery မအောင်မြင်ပါ။");
+  }
   const { data: job, error } = await admin.from("subtitle_jobs")
     .select("*")
     .eq("status", "processing")
