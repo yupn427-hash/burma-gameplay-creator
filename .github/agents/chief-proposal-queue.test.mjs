@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
+import { reconcileQueue } from "./reconcile-agent-queue.mjs";
 
 const roadmap = [
   "# Roadmap",
@@ -155,4 +156,34 @@ test("does not exceed the bounded queue capacity", () => {
   assert.deepEqual(result.addedTaskIds, []);
   assert.equal(result.queue.tasks.length, 100);
   assert.match(result.skipped, /exceed/);
+});
+
+test("queue dispatcher imports the checkpoint before selecting the next ready task", async () => {
+  const queue = {
+    schema_version: 1,
+    tasks: [{
+      id: "current-task",
+      title: "Current task",
+      description: "Current task description",
+      status: "in_progress",
+      priority: 30,
+      dependencies: [],
+      attempt_count: 1,
+      created_at: "2026-12-01T00:00:00.000Z",
+      retry_after: null,
+      checkpoint: "Running",
+      issue_url: "https://github.com/acme/repo/issues/42",
+      acceptance_criteria: ["Current task works"],
+    }],
+  };
+  const comments = checkpoint([accepted]);
+  const result = await reconcileQueue(queue, {
+    roadmapMarkdown: roadmap,
+    getIssueComments: async () => comments,
+    getPullRequest: async () => { throw new Error("No PR evidence should be fetched."); },
+    now: Date.parse("2026-12-02T02:00:00.000Z"),
+  });
+  assert.equal(result.changed, 1);
+  assert.ok(result.queue.tasks.some((task) => task.id === accepted.id && task.status === "queued"));
+  assert.equal(result.queue.tasks.find((task) => task.id === "current-task").status, "in_progress");
 });
