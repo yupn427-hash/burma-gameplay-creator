@@ -51,3 +51,10 @@ test("rejects malformed discovery, queue and limits", () => {
   assert.throws(() => buildRoadmapTaskProposals(discovery, {}), /queue/);
   assert.throws(() => buildRoadmapTaskProposals(discovery, { tasks: [] }, { limit: 0 }), /limit/);
 });
+
+test("deduplicates repeated roadmap criteria within the same discovery result", () => {
+  const repeated = { items: [discovery.items[0], discovery.items[0]] };
+  const result = buildRoadmapTaskProposals(repeated, { tasks: [] });
+  assert.equal(result.proposed_count, 1);
+  assert.equal(result.duplicate_count, 1);
+});
