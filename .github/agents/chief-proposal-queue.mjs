@@ -60,7 +60,10 @@ export function reconcileChiefProposalReview(queue, comments, {
     return skipped(queue, "Chief review checkpoint schema is invalid.");
   }
 
-  const accepted = payload.decisions.filter((decision) => isRecord(decision) && decision.action === "accept");
+  if (payload.decisions.some((decision) => !isRecord(decision) || !["accept", "defer", "reject"].includes(decision.action))) {
+    return skipped(queue, "Chief review contains a malformed decision.");
+  }
+  const accepted = payload.decisions.filter((decision) => decision.action === "accept");
   if (!accepted.length) return skipped(queue, "Chief review contains no accepted proposals.");
 
   const discovery = discoverUnmetRoadmapItems(roadmapMarkdown);
