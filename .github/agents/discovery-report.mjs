@@ -1,0 +1,50 @@
+import fs from "node:fs/promises";
+import { buildDiscoverySnapshot } from "./discovery-snapshot.mjs";
+import { validateTaskQueue } from "./task-queue.mjs";
+
+function safe(value) {
+  return String(value ?? "").replace(/[|\r\n]/g, " ").slice(0, 160);
+}
+
+export function renderDiscoveryReport(snapshot) {
+  const lines = [
+    "## Autonomous queue discovery",
+    "",
+    `_Read-only snapshot · ${safe(snapshot.generated_at)}_`,
+    "",
+    "| Queue status | Count |",
+    "| --- | ---: |",
+    ...Object.entries(snapshot.task_counts).map(([status, count]) => `| ${safe(status)} | ${count} |`),
+    "",
+    `**Ready tasks:** ${snapshot.ready_task_ids.length ? snapshot.ready_task_ids.map(safe).join(", ") : "None"}`,
+    `**Waiting on dependencies:** ${snapshot.waiting_for_dependencies.length}`,
+    `**Waiting for retry:** ${snapshot.waiting_for_retry.length}`,
+    `**Stale in progress:** ${snapshot.stale_in_progress.length}`,
+    `**Blocked:** ${snapshot.blocked_task_ids.length}`,
+    `**Awaiting validation:** ${snapshot.awaiting_validation_task_ids.length}`,
+    `**Quota wait:** ${snapshot.quota_wait ? safe(snapshot.quota_wait.retry_after) : "No active quota wait"}`,
+    "",
+    snapshot.signals.length
+      ? "### Signals\n" + snapshot.signals.map((signal) => `- ${safe(signal.severity)}: ${safe(signal.type)} (${(signal.task_ids || []).map(safe).join(", ") || "see snapshot"})`).join("\n")
+      : "No queue health signals.",
+    "",
+    "> Advisory only. This report does not claim tasks, change statuses, or create work.",
+    ""
+  ];
+  return lines.join("\n");
+}
+
+async function main() {
+  const queue = JSON.parse(await fs.readFile(".github/agents/tasks.json", "utf8"));
+  const state = JSON.parse(await fs.readFile(".github/agents/state.json", "utf8"));
+  validateTaskQueue(queue);
+  const snapshot = buildDiscoverySnapshot({ queue, state });
+  process.stdout.write(renderDiscoveryReport(snapshot));
+}
+
+if (import.meta.url === new URL(process.argv[1], "file://").href) {
+  main().catch((error) => {
+    console.error("Discovery report failed closed: " + String(error?.message || error));
+    process.exitCode = 1;
+  });
+}
