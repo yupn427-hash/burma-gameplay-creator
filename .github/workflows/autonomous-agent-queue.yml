@@ -43,12 +43,12 @@ jobs:
             test -n "$ENCODED"
             printf '%s' "$ENCODED" | base64 --decode > /tmp/agent-queue-state.json
             node --input-type=module <<'NODE'
-            import fs from 'node:fs/promises';
-            const saved=JSON.parse(await fs.readFile('/tmp/agent-queue-state.json','utf8'));
-            if(!saved || saved.schema_version!==1 || !saved.queue || !saved.state) throw new Error('Invalid durable queue checkpoint');
-            await fs.writeFile('.github/agents/tasks.json',JSON.stringify(saved.queue,null,2)+'\n');
-            await fs.writeFile('.github/agents/state.json',JSON.stringify(saved.state,null,2)+'\n');
-            NODE
+          import fs from 'node:fs/promises';
+          const saved=JSON.parse(await fs.readFile('/tmp/agent-queue-state.json','utf8'));
+          if(!saved || saved.schema_version!==1 || !saved.queue || !saved.state) throw new Error('Invalid durable queue checkpoint');
+          await fs.writeFile('.github/agents/tasks.json',JSON.stringify(saved.queue,null,2)+'\n');
+          await fs.writeFile('.github/agents/state.json',JSON.stringify(saved.state,null,2)+'\n');
+          NODE
             echo "Restored durable queue checkpoint."
           else
             echo "No remote checkpoint exists; using reviewed repository seed queue."
