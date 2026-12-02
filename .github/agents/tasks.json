@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T04:45:00.000Z",
+  "updated_at": "2026-12-02T04:44:13.433Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -13,7 +13,14 @@
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Scheduled/manual dispatcher, issue-backed durable checkpoint, stale-task recovery, merge-evidence reconciliation, dependency-aware atomic claiming, dependency-cycle validation, abandoned-lock recovery and retry attempt-count propagation are implemented.",
-      "acceptance_criteria": ["Six-hour scheduled run and manual dispatch exist.", "Only one task can be claimed by concurrent runs.", "No-ready-task exits successfully without model calls.", "Queue state is checkpointed durably on the project issue without direct main-branch writes.", "Open PRs wait for validation; merged PRs complete only with main-branch merge evidence.", "Closed unmerged tasks use bounded retries and reuse the same task issue."],
+      "acceptance_criteria": [
+        "Six-hour scheduled run and manual dispatch exist.",
+        "Only one task can be claimed by concurrent runs.",
+        "No-ready-task exits successfully without model calls.",
+        "Queue state is checkpointed durably on the project issue without direct main-branch writes.",
+        "Open PRs wait for validation; merged PRs complete only with main-branch merge evidence.",
+        "Closed unmerged tasks use bounded retries and reuse the same task issue."
+      ],
       "completed_at": "2026-12-02T00:00:00.000Z",
       "evidence": "PR #86/#89 (scheduled issue-backed dispatcher and merge reconciliation); PR #126 (dependency DAG validation and stale-lock recovery); PR #127 merged at 3f807e8c5066a98b59b4ccbe43ece1a2264fad61 (dispatch attempt-count propagation).",
       "updated_at": "2026-12-02T00:46:00.000Z"
@@ -24,12 +31,19 @@
       "description": "Classify Gemini quota/rate-limit errors, preserve task progress, and resume from the next scheduled opportunity without paid fallback.",
       "status": "completed",
       "priority": 90,
-      "dependencies": ["add-scheduled-queue-runner"],
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Gemini failures are classified and redacted; daily/monthly quota deferrals are persisted on task issues and resumed by later scheduled queue runs. Quota deferrals do not consume implementation retry attempts.",
-      "acceptance_criteria": ["Daily exhaustion saves a checkpoint and retries on next scheduled run.", "Monthly exhaustion waits without tight-loop retries or paid fallback.", "Transient errors use bounded exponential backoff.", "Resume is idempotent."],
+      "acceptance_criteria": [
+        "Daily exhaustion saves a checkpoint and retries on next scheduled run.",
+        "Monthly exhaustion waits without tight-loop retries or paid fallback.",
+        "Transient errors use bounded exponential backoff.",
+        "Resume is idempotent."
+      ],
       "completed_at": "2026-12-02T00:00:00.000Z",
       "evidence": "PR #95 merged: quota-policy.mjs, structured agent-error.json checkpoint, issue failure reporting, queue reconciliation and tests for daily/monthly quota resumes."
     },
@@ -39,12 +53,19 @@
       "description": "Classify paths and changes, require exact tested SHA and all applicable checks, and record PR/CI/deploy evidence.",
       "status": "completed",
       "priority": 80,
-      "dependencies": ["add-scheduled-queue-runner"],
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Exact tested SHA and same-repository/main-base checks gate auto-merge; high-risk paths and workflow self-modification remain blocked. Agent maintenance scripts require their dedicated validation check.",
-      "acceptance_criteria": ["Risk policy distinguishes low-risk and owner-review changes.", "Exact commit SHA is validated before merge.", "High-risk changes cannot auto-merge.", "Completion requires verifiable evidence."],
+      "acceptance_criteria": [
+        "Risk policy distinguishes low-risk and owner-review changes.",
+        "Exact commit SHA is validated before merge.",
+        "High-risk changes cannot auto-merge.",
+        "Completion requires verifiable evidence."
+      ],
       "completed_at": "2026-12-02T00:00:00.000Z",
       "evidence": "PR #83/#96 merged: isolated generate/validate/publish, narrow UI and Agent Ops allowlists, exact SHA checks, sensitive diff scanning and Validate Agent Queue gate."
     },
@@ -54,13 +75,21 @@
       "description": "Convert one natural-language product goal into milestones, acceptance criteria, dependencies and prioritized tasks; discover unmet goals from repository state.",
       "status": "queued",
       "priority": 70,
-      "dependencies": ["add-scheduled-queue-runner", "add-quota-aware-resume"],
+      "dependencies": [
+        "add-scheduled-queue-runner",
+        "add-quota-aware-resume"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Partial capability delivered: strict goal-plan validation/preflight (PR #121/#125), validated plan-to-queue mapping (PR #132), read-only deterministic discovery snapshot (PR #137), and durable validated-plan issue checkpoint persistence (PR #136 merged). Scheduled discovery reporting is proposed in PR #140 and awaits owner review; PR #139 was closed as superseded. Automatic unmet-goal task creation remains outstanding.",
-      "acceptance_criteria": ["One issue can define an outcome-level goal.", "Planner produces structured milestones and task IDs.", "Tasks have dependencies, risk and acceptance criteria.", "Planner avoids duplicate active tasks."],
-      "updated_at": "2026-12-02T00:45:00.000Z"
+      "checkpoint": "Validated goal-plan preflight (PR #121/#125), queue mapping (PR #132), durable plan issue checkpoint (PR #136), deterministic read-only snapshot (PR #137), and scheduled run-summary integration (PR #140) are merged. Remaining: discover unmet product goals from durable project state, create prioritized tasks safely without duplicates, and connect Research/Chief planning into the queue lifecycle.",
+      "acceptance_criteria": [
+        "One issue can define an outcome-level goal.",
+        "Planner produces structured milestones and task IDs.",
+        "Tasks have dependencies, risk and acceptance criteria.",
+        "Planner avoids duplicate active tasks."
+      ],
+      "updated_at": "2026-12-02T04:44:13.433Z"
     },
     {
       "id": "add-autonomous-qa-and-release",
@@ -68,12 +97,20 @@
       "description": "Add focused test strategies, deployment verification, scheduled maintenance and outcome completion evidence.",
       "status": "queued",
       "priority": 60,
-      "dependencies": ["add-task-risk-and-evidence-gates", "add-goal-planner-and-discovery"],
+      "dependencies": [
+        "add-task-risk-and-evidence-gates",
+        "add-goal-planner-and-discovery"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Not started.",
-      "acceptance_criteria": ["Feature acceptance criteria are tested.", "Cloudflare deployment health/version is verified.", "Failures create repair tasks or blockers.", "Project goal is only marked complete with evidence."]
+      "acceptance_criteria": [
+        "Feature acceptance criteria are tested.",
+        "Cloudflare deployment health/version is verified.",
+        "Failures create repair tasks or blockers.",
+        "Project goal is only marked complete with evidence."
+      ]
     },
     {
       "id": "audit-burma-creator-ai-app",
@@ -81,12 +118,20 @@
       "description": "Once the goal planner, quota-aware resume, QA/release and maintenance workflows are operational, inspect the Burma Creator AI application end-to-end. Review mobile-first UX, accessibility, feature reliability, loading/error states, performance and security. Produce a prioritized evidence-backed plan, then implement safe improvements in small validated changes. Inspect Subtitle Studio read-only and do not modify its protected implementation unless a separate explicit task authorizes it. Never expose user data or secrets.",
       "status": "queued",
       "priority": 50,
-      "dependencies": ["add-autonomous-qa-and-release"],
+      "dependencies": [
+        "add-autonomous-qa-and-release"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Wait until the autonomous team readiness and release-evidence prerequisites are complete.",
-      "acceptance_criteria": ["Audit covers the app's routes and major user journeys on mobile and desktop.", "Findings include reproducible evidence, impact and priority.", "Improvements preserve authentication, privacy and existing user data.", "Subtitle Studio receives read-only review only; protected files remain unchanged.", "Each change passes build, type-check, lint and tests; production changes require Cloudflare deployment evidence."]
+      "acceptance_criteria": [
+        "Audit covers the app's routes and major user journeys on mobile and desktop.",
+        "Findings include reproducible evidence, impact and priority.",
+        "Improvements preserve authentication, privacy and existing user data.",
+        "Subtitle Studio receives read-only review only; protected files remain unchanged.",
+        "Each change passes build, type-check, lint and tests; production changes require Cloudflare deployment evidence."
+      ]
     },
     {
       "id": "add-validated-goal-planner-preflight",
@@ -94,12 +139,20 @@
       "description": "Add a strict pure goal-plan validator and invoke a dedicated planner before Chief, with no unvalidated fallback and deterministic dependency order.",
       "status": "completed",
       "priority": 75,
-      "dependencies": ["add-scheduled-queue-runner", "add-quota-aware-resume"],
+      "dependencies": [
+        "add-scheduled-queue-runner",
+        "add-quota-aware-resume"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T00:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Validated planning preflight is integrated into the existing agent run before Chief. Planner output is validated and normalized; task persistence, discovery and duplicate avoidance remain part of the broader goal-planner milestone.",
-      "acceptance_criteria": ["Goal and task IDs, titles, outcomes, acceptance criteria, priorities, risks and dependencies are validated.", "Duplicate IDs, missing/self/duplicate dependencies and cycles are rejected.", "Planner output cannot claim completion.", "A dedicated planner runs before Chief and fails closed on malformed or invalid plans."],
+      "acceptance_criteria": [
+        "Goal and task IDs, titles, outcomes, acceptance criteria, priorities, risks and dependencies are validated.",
+        "Duplicate IDs, missing/self/duplicate dependencies and cycles are rejected.",
+        "Planner output cannot claim completion.",
+        "A dedicated planner runs before Chief and fails closed on malformed or invalid plans."
+      ],
       "completed_at": "2026-12-02T00:40:00.000Z",
       "evidence": "PR #121 (goal-plan-validator, 12 tests); PR #125 (goal-planner preflight integration, 4 mocked-fetch tests); merge commit d0c730c8b87dc4b6a9b01fbdfc378e82ecf117e0; push CI run 46779491775 passed; Cloudflare deploy run 46779491841 succeeded."
     },
@@ -109,12 +162,18 @@
       "description": "Publish a machine-readable task schema and enforce required queue/task fields, types and timestamps before any queue operation.",
       "status": "completed",
       "priority": 85,
-      "dependencies": ["add-scheduled-queue-runner"],
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T00:42:00.000Z",
       "retry_after": null,
       "checkpoint": "Versioned JSON Schema published and runtime queue validation enforces stable task fields, timestamp metadata and acceptance criteria before queue operations.",
-      "acceptance_criteria": ["Machine-readable versioned schema defines queue and task fields.", "Queue operations reject malformed core task records before claim or transition.", "Regression tests cover missing/invalid fields and a valid task."],
+      "acceptance_criteria": [
+        "Machine-readable versioned schema defines queue and task fields.",
+        "Queue operations reject malformed core task records before claim or transition.",
+        "Regression tests cover missing/invalid fields and a valid task."
+      ],
       "completed_at": "2026-12-02T00:46:00.000Z",
       "evidence": "PR #130 merged at dc2082ff05e96d639257a58e2c8de93b5a9ea574; CI run 46781457817 passed; Agent Queue validation run 46781457882 passed."
     },
@@ -124,12 +183,20 @@
       "description": "Convert validated goal plans into complete task records, persist structured goal-plan issue checkpoints during reconciliation, and prevent duplicate or conflicting task sets.",
       "status": "completed",
       "priority": 74,
-      "dependencies": ["add-strict-task-queue-schema", "add-validated-goal-planner-preflight"],
+      "dependencies": [
+        "add-strict-task-queue-schema",
+        "add-validated-goal-planner-preflight"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T00:48:00.000Z",
       "retry_after": null,
       "checkpoint": "Pure validated plan-to-queue mapping, idempotent issue-comment reconciliation, and independent durable validated-plan issue checkpoint persistence are merged (PR #132/#136).",
-      "acceptance_criteria": ["Validated plans map into complete schema-compliant queued task records.", "Goal metadata, risk, acceptance criteria and dependencies are preserved.", "Repeated plan checkpoints do not create duplicate tasks.", "Conflicting task IDs or partial plans fail closed."],
+      "acceptance_criteria": [
+        "Validated plans map into complete schema-compliant queued task records.",
+        "Goal metadata, risk, acceptance criteria and dependencies are preserved.",
+        "Repeated plan checkpoints do not create duplicate tasks.",
+        "Conflicting task IDs or partial plans fail closed."
+      ],
       "completed_at": "2026-12-02T00:55:00.000Z",
       "evidence": "PR #132 merged at e60ba9c9349381d1679f634f948055e7886cb9f3; CI run 46782693647 passed; Agent Queue run 46782693686 passed; PR #136 merged at f5ace8dfae520e15730723942b3fbb62c1a73f07."
     },
@@ -139,12 +206,18 @@
       "description": "Expose completed capabilities, owner-review items, remaining milestones and verification boundaries in repository docs and the project issue checkpoint.",
       "status": "completed",
       "priority": 65,
-      "dependencies": ["add-strict-task-queue-schema"],
+      "dependencies": [
+        "add-strict-task-queue-schema"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T00:46:00.000Z",
       "retry_after": null,
       "checkpoint": "Repository status document and machine-readable Issue #78 checkpoint are synchronized to the current main state.",
-      "acceptance_criteria": ["Status summary shows lifecycle stage and delivered capabilities.", "Owner-review and remaining work are explicit.", "Issue checkpoint is machine-readable and restored by the dispatcher."],
+      "acceptance_criteria": [
+        "Status summary shows lifecycle stage and delivered capabilities.",
+        "Owner-review and remaining work are explicit.",
+        "Issue checkpoint is machine-readable and restored by the dispatcher."
+      ],
       "completed_at": "2026-12-02T00:55:00.000Z",
       "evidence": "PR #131 merged at 92559b646b4c489d6a8764e619a1a57ae8131042; Issue #78 checkpoint comment 7324654007 updated after merge."
     },
@@ -154,12 +227,20 @@
       "description": "Classify ready tasks, dependency and retry waits, blocked/stale work, validation waits and quota waits without mutating queue state.",
       "status": "completed",
       "priority": 68,
-      "dependencies": ["add-strict-task-queue-schema", "add-scheduled-queue-runner"],
+      "dependencies": [
+        "add-strict-task-queue-schema",
+        "add-scheduled-queue-runner"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T01:00:00.000Z",
       "retry_after": null,
       "checkpoint": "Pure read-only snapshot and deterministic tests merged; integration with scheduled runner intentionally remains a separate task.",
-      "acceptance_criteria": ["Snapshot is deterministic with injected clock.", "Ready/dependency/retry/blocked/stale/validation/quota states are classified.", "Inputs are not mutated and invalid schema/status/timestamp is rejected.", "No queue writes or automatic task creation occur."],
+      "acceptance_criteria": [
+        "Snapshot is deterministic with injected clock.",
+        "Ready/dependency/retry/blocked/stale/validation/quota states are classified.",
+        "Inputs are not mutated and invalid schema/status/timestamp is rejected.",
+        "No queue writes or automatic task creation occur."
+      ],
       "completed_at": "2026-12-02T02:40:21.000Z",
       "evidence": "PR #137 merged at 7cf4b9062c8de70b6dc4f928ef73119415697084; CI checks 143149215578 and 143149215408 passed; Cloudflare PR preview build 143149576076 succeeded. Preview only; no production deploy."
     },
@@ -167,14 +248,25 @@
       "id": "integrate-discovery-snapshot-with-scheduled-runner",
       "title": "Integrate advisory discovery snapshot into scheduled queue reporting",
       "description": "Load validated queue/state snapshots in the scheduled runner, emit a bounded discovery report and surface signals without auto-creating tasks or changing queue transitions.",
-      "status": "queued",
+      "status": "completed",
       "priority": 67,
-      "dependencies": ["add-read-only-discovery-snapshot"],
+      "dependencies": [
+        "add-read-only-discovery-snapshot"
+      ],
       "attempt_count": 0,
       "created_at": "2026-12-02T02:40:21.000Z",
       "retry_after": null,
-      "checkpoint": "Implementation is proposed in PR #140 on current main. PR #139 was closed as superseded. Awaiting owner review and CI for the latest PR head; no merge or production deployment has occurred.",
-      "acceptance_criteria": ["Runner loads validated queue and state safely.", "Discovery snapshot is emitted as an artifact or issue summary.", "Discovery never mutates queue or creates tasks.", "Tests cover empty queue, dependency wait, stale work and quota wait.", "Scheduled workflow permissions remain unchanged unless separately reviewed."]
+      "checkpoint": "Read-only discovery report is integrated into the scheduled queue dispatcher before reconciliation/claim. It validates and reads queue/state, emits bounded GitHub Actions run-summary counts/signals, and does not mutate queue state or create tasks.",
+      "acceptance_criteria": [
+        "Runner loads validated queue and state safely.",
+        "Discovery snapshot is emitted as an artifact or issue summary.",
+        "Discovery never mutates queue or creates tasks.",
+        "Tests cover empty queue, dependency wait, stale work and quota wait.",
+        "Scheduled workflow permissions remain unchanged unless separately reviewed."
+      ],
+      "completed_at": "2026-12-02T04:44:13.433Z",
+      "updated_at": "2026-12-02T04:44:13.433Z",
+      "evidence": "PR #140 merged at 43ed5e5d0d0a0bfe963bbb6e228b4ddb8ef92fc8; exact-head CI passed; main CI run 46811666383 passed; Cloudflare production deploy run 46811666398 succeeded."
     }
   ]
 }

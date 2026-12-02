@@ -19,7 +19,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 
 ## Stage 2 — Autonomous discovery and planning
 - [ ] Research agent evaluates repository health, user goals, API/model changes, dependencies and free-tier constraints.
-- [x] Add a deterministic read-only discovery snapshot for queue health (PR #137); scheduled-runner integration remains pending.
+- [x] Add a deterministic read-only discovery snapshot for queue health (PR #137) and publish its advisory report from the scheduled runner (PR #140).
 - [ ] Chief creates prioritized tasks from unmet acceptance criteria, failures and maintenance signals.
 - [ ] Planner estimates task size/risk and splits tasks that exceed one run.
 - [ ] Require explicit acceptance criteria and definition-of-done checks for every outcome.
