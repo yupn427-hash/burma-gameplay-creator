@@ -15,6 +15,7 @@ const review = {
       reason: "Small and independently testable.",
       description: "Add a focused search filter.",
       acceptance_criteria: ["Search filters the list."],
+      definition_of_done: ["Focused tests pass.", "Type-check and lint pass."],
       priority: 85,
       dependencies: [],
       estimated_files: 2,
