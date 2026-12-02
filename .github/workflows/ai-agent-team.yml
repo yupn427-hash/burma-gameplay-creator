@@ -310,7 +310,7 @@ jobs:
 
           BASE_BRANCH="agents/task-${GITHUB_RUN_ID}"
           PATCH_SHA="$(cat /tmp/validated-patch/validated-agent.patch.sha256)"
-          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json url,headRefOid,state,mergedAt,updatedAt,headRefName,body --jq --arg prefix "$BASE_BRANCH" --arg patch "$PATCH_SHA" '[.[] | select(.headRefName == $prefix or (.headRefName | startswith($prefix + "-attempt-")))] | sort_by(.updatedAt) | reverse | map(select(.mergedAt != null or (.state == "OPEN" and ((.body // "") | contains("Validated patch SHA-256: " + $patch))))) | .[0] // empty')"
+          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json url,headRefOid,state,mergedAt,updatedAt,headRefName,body | jq -c --arg prefix "$BASE_BRANCH" --arg patch "$PATCH_SHA" '[.[] | select((.headRefName == $prefix or (.headRefName | startswith($prefix + "-attempt-"))) and (.mergedAt != null or .state == "OPEN") and ((.body // "") | contains("Validated patch SHA-256: " + $patch)))] | sort_by(.updatedAt) | reverse | .[0] // empty')"
           if [ -n "$EXISTING_PR" ]; then
             echo "branch=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefName')" >> "$GITHUB_OUTPUT"
             echo "sha=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefOid')" >> "$GITHUB_OUTPUT"
