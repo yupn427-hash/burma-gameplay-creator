@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T00:40:00.000Z",
-    "summary": "Stage 1 queue foundations are in place: versioned project charter/roadmap/task queue, scheduled issue-backed dispatcher, quota-aware resume, dependency-aware atomic claiming, stale-lock recovery and verifiable merge evidence. Validated goal-planner preflight is integrated before Chief. Remaining: formalize full task schema/progress summary, persist planner-generated tasks into the durable queue, complete discovery/QA/release stages, and review PR #127 workflow attempt-count fix.",
-    "commit": "8543bcaa0eb1b9555798feb0a896caa6baaaefc0"
+    "at": "2026-12-02T00:45:00.000Z",
+    "summary": "Stage 1 queue foundations are merged: issue-backed scheduled dispatcher, quota-aware resume, dependency-aware atomic claiming, dependency-cycle validation, stale-lock recovery and verifiable merge evidence. PR #128 reconciled the versioned roadmap/task/state records. Validated goal-planner preflight is integrated before Chief. Remaining: formal task-schema validation and GitHub-visible progress summary; persist generated plans into the queue and add autonomous discovery; complete QA/release stages. PR #127 attempt-count workflow change awaits owner review.",
+    "commit": "a9731af52307e1239db0681f0b7cc61e8e85160b"
   },
   "quota": {
     "policy": "free-tier-only",
