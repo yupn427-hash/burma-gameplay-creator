@@ -17,6 +17,7 @@ describe("App routing", () => {
 
   it.each([
     "/about",
+    "/ai-learning-memory",
     "/ai-usage",
     "/auth",
     "/captions",
@@ -27,9 +28,11 @@ describe("App routing", () => {
     "/ideas",
     "/privacy",
     "/settings",
+    "/subtitle-studio",
     "/terms",
     "/account",
     "/saved",
+    "/voiceover",
   ])("matches the existing page route %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     const matches = router.matchRoutes(path);
