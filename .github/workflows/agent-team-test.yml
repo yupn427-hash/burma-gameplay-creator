@@ -49,11 +49,9 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ inputs.task }}
-          AGENT_TASK_ID: "isolated-test-${{ github.run_id }}"
           AGENT_ATTEMPT_COUNT: "1"
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
-          AGENT_FAILURE_LOG: /tmp/agent-error.json
         run: node .github/agents/run-agents.mjs build
       - name: Export generated patch as inert data
         run: |
@@ -78,7 +76,7 @@ jobs:
           path: |
             /tmp/agent-goal-plan.json
             /tmp/agent-chief-review.json
-            /tmp/agent-error.json
+            .github/agents/agent-error.json
           if-no-files-found: ignore
           retention-days: 3
 
