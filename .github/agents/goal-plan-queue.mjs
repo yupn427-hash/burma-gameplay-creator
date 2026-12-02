@@ -26,9 +26,13 @@ export function mergeGoalPlanIntoQueue(queue, candidate, { now = Date.now() } = 
   const added = plan.tasks.map((task) => ({
     id: task.id,
     title: task.title,
-    description: typeof task.description === "string" && task.description.trim()
-      ? task.description.trim()
-      : task.acceptance_criteria.join("\n"),
+    description: task.definition_of_done
+      ? [
+          typeof task.description === "string" && task.description.trim() ? task.description.trim() : "Implement the planned task.",
+          "Acceptance criteria:\n" + task.acceptance_criteria.map((item) => "- " + item).join("\n"),
+          "Definition of done:\n" + task.definition_of_done.map((item) => "- " + item).join("\n"),
+        ].join("\n\n")
+      : typeof task.description === "string" && task.description.trim() ? task.description.trim() : task.acceptance_criteria.join("\n"),
     status: "queued",
     priority: task.priority,
     dependencies: [...task.dependencies],
@@ -42,6 +46,7 @@ export function mergeGoalPlanIntoQueue(queue, candidate, { now = Date.now() } = 
     goal_outcome: plan.goal.outcome,
     risk: task.risk.trim(),
     ...(Number.isInteger(task.estimated_files) ? { estimated_files: task.estimated_files } : {}),
+    ...(Array.isArray(task.definition_of_done) ? { definition_of_done: [...task.definition_of_done] } : {}),
   }));
   const next = { ...queue, tasks: [...queue.tasks, ...added], updated_at: timestamp };
   validateTaskQueue(next);
