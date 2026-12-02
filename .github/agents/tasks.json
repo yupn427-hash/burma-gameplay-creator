@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T02:40:21.000Z",
+  "updated_at": "2026-12-02T03:59:31.730Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -12,7 +12,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Scheduled/manual dispatcher, issue-backed durable checkpoint, stale-task recovery, merge-evidence reconciliation, dependency-aware atomic claiming, dependency-cycle validation and abandoned-lock recovery are implemented. Attempt-count propagation is proposed in PR #127 and awaits owner review.",
+      "checkpoint": "Scheduled/manual dispatcher, issue-backed durable checkpoint, stale-task recovery, merge-evidence reconciliation, dependency-aware atomic claiming, dependency-cycle validation, abandoned-lock recovery and retry attempt-count propagation are implemented.",
       "acceptance_criteria": [
         "Six-hour scheduled run and manual dispatch exist.",
         "Only one task can be claimed by concurrent runs.",
@@ -22,7 +22,7 @@
         "Closed unmerged tasks use bounded retries and reuse the same task issue."
       ],
       "completed_at": "2026-12-02T00:00:00.000Z",
-      "evidence": "PR #86/#89 (scheduled issue-backed dispatcher and merge reconciliation); PR #126 (dependency DAG validation and stale-lock recovery); PR #128/#129 (roadmap/state reconciliation and durable checkpoint correction). PR #127 dispatch attempt-count propagation is owner-review pending.",
+      "evidence": "PR #86/#89 (scheduled issue-backed dispatcher and merge reconciliation); PR #126 (dependency DAG validation and stale-lock recovery); PR #127 merged at 3f807e8c5066a98b59b4ccbe43ece1a2264fad61 (dispatch attempt-count propagation).",
       "updated_at": "2026-12-02T00:46:00.000Z"
     },
     {
@@ -82,7 +82,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Partial capability delivered: strict goal-plan validation/preflight (PR #121/#125), validated plan-to-queue mapping (PR #132), and a read-only deterministic discovery snapshot (PR #137). Snapshot is not yet integrated with the scheduled runner; workflow persistence of plan output is pending owner review in PR #136. Remaining: connect discovery signals to scheduled execution, persist validated plans, and prevent duplicate/unmet-goal task creation end-to-end.",
+      "checkpoint": "Partial capability delivered: strict goal-plan validation/preflight (PR #121/#125), validated plan-to-queue mapping (PR #132), read-only deterministic discovery snapshot (PR #137), and durable validated-plan issue checkpoint persistence (PR #136 merged). Scheduled discovery reporting is being rebased onto the latest main in a follow-up PR; automatic unmet-goal task creation remains outstanding.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
@@ -190,7 +190,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-02T00:48:00.000Z",
       "retry_after": null,
-      "checkpoint": "Pure validated plan-to-queue mapping and idempotent issue-comment reconciliation are merged. Workflow persistence of validated planner output is proposed in PR #136 and remains owner-review pending; earlier PR #133 was superseded and closed.",
+      "checkpoint": "Pure validated plan-to-queue mapping, idempotent issue-comment reconciliation, and independent durable validated-plan issue checkpoint persistence are merged (PR #132/#136).",
       "acceptance_criteria": [
         "Validated plans map into complete schema-compliant queued task records.",
         "Goal metadata, risk, acceptance criteria and dependencies are preserved.",
@@ -256,7 +256,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-02T02:40:21.000Z",
       "retry_after": null,
-      "checkpoint": "Not started. Must preserve read-only semantics and avoid changing queue ownership/claim behavior.",
+      "checkpoint": "PR #139 passed all five validation workflows but its branch fell behind after PR #127/#136 merges; this follow-up reapplies the read-only report on current main. Remains pending owner review and fresh CI.",
       "acceptance_criteria": [
         "Runner loads validated queue and state safely.",
         "Discovery snapshot is emitted as an artifact or issue summary.",
