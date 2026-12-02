@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:45:33.620Z",
-    "summary": "PR #152 persisted validated Chief decisions to originating task issues. PR #153 added trusted, idempotent insertion of accepted routine roadmap proposals into the durable queue, with owner-review rejection, dependency/DAG validation and a 100-task cap. PR #155 introduced goal-plan v2: every task must estimate 1-5 files; oversized work must be split into independently verifiable dependency-ordered tasks before it can be checkpointed or queued. Exact-head CI and Agent Queue validation passed for these changes; main CI and Cloudflare production deploy for merge commit dda4ef103cd642de606264480bac4b91480dad34 succeeded. Stage 2 remains incomplete: external API/model research, failure/maintenance-driven planning and explicit definition-of-done checks remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "dda4ef103cd642de606264480bac4b91480dad34"
+    "at": "2026-12-02T05:53:24.360Z",
+    "summary": "PR #152 persists validated Chief decisions to originating task issues. PR #153 imports accepted routine roadmap proposals into the durable queue after trusted revalidation, with owner-review rejection, dependency/DAG validation, idempotency and a 100-task cap. PR #155 adds goal-plan v2 with required 1-5 file estimates and split guidance for oversized work. PR #157 gives Research Agent bounded official Gemini API changelog/models/pricing, Cloudflare Workers changelog/limits and Supabase changelog evidence using fixed HTTPS public GETs, allowlisted redirects, timeouts and byte/character caps; no paid search grounding or new secrets. Exact-head CI/Agent Queue checks passed for all changes, and main CI plus Cloudflare production deployment for merge commit 665c520db5175c8b36f39e96c210fd6f5d22a6e8 succeeded. Stage 2 remains incomplete: failure/maintenance-driven planning and explicit definition-of-done checks remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "commit": "665c520db5175c8b36f39e96c210fd6f5d22a6e8"
   },
   "quota": {
     "policy": "free-tier-only",
