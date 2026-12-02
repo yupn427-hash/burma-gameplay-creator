@@ -74,6 +74,8 @@ export function validateTaskQueue(queue) {
     if (task.retry_after !== null && (typeof task.retry_after !== "string" || !Number.isFinite(Date.parse(task.retry_after)))) throw new Error("Invalid retry_after for " + task.id);
     if (!Array.isArray(task.dependencies) || task.dependencies.some((dep) => typeof dep !== "string" || !dep.trim())) throw new Error("Invalid dependencies for " + task.id);
     if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 || task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) throw new Error("Invalid acceptance_criteria for " + task.id);
+    if (task.estimated_files !== undefined && (!Number.isInteger(task.estimated_files) || task.estimated_files < 1 || task.estimated_files > 5)) throw new Error("Invalid estimated_files for " + task.id + "; expected an integer from 1 to 5.");
+    if (task.definition_of_done !== undefined && (!Array.isArray(task.definition_of_done) || task.definition_of_done.length < 1 || task.definition_of_done.length > 8 || task.definition_of_done.some((item) => typeof item !== "string" || !item.trim()))) throw new Error("Invalid definition_of_done for " + task.id + "; expected 1 to 8 non-empty checks.");
     for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !task[field].trim())) throw new Error("Invalid " + field + " for " + task.id);
     }
