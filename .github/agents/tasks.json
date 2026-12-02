@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T00:00:00.000Z",
+  "updated_at": "2026-12-02T00:40:00.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -12,7 +12,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Core scheduled dispatch, durable issue checkpoint, stale recovery and merged-PR completion evidence are implemented. Provider-specific daily/monthly quota classification remains in the separate quota-aware-resume task.",
+      "checkpoint": "Scheduled/manual dispatcher, issue-backed durable checkpoint, stale-task recovery, merge-evidence reconciliation, dependency-aware atomic claiming, dependency-cycle validation and abandoned-lock recovery are implemented. Explicit dispatch attempt-count propagation is under owner review in PR #127.",
       "acceptance_criteria": [
         "Six-hour scheduled run and manual dispatch exist.",
         "Only one task can be claimed by concurrent runs.",
@@ -22,7 +22,8 @@
         "Closed unmerged tasks use bounded retries and reuse the same task issue."
       ],
       "completed_at": "2026-12-02T00:00:00.000Z",
-      "evidence": "PR #86 merged (scheduled/manual issue-backed dispatcher, one-task-per-run checkpoint) and PR #89 merged (PR evidence reconciliation and bounded retries)."
+      "evidence": "PR #86/#89 (scheduled issue-backed dispatcher and merge reconciliation); PR #126 (dependency DAG validation and stale-lock recovery).",
+      "updated_at": "2026-12-02T00:40:00.000Z"
     },
     {
       "id": "add-quota-aware-resume",
@@ -130,6 +131,29 @@
         "Subtitle Studio receives read-only review only; protected files remain unchanged.",
         "Each change passes build, type-check, lint and tests; production changes require Cloudflare deployment evidence."
       ]
+    },
+    {
+      "id": "add-validated-goal-planner-preflight",
+      "title": "Integrate validated goal planning before Chief implementation planning",
+      "description": "Add a strict pure goal-plan validator and invoke a dedicated planner before Chief, with no unvalidated fallback and deterministic dependency order.",
+      "status": "completed",
+      "priority": 75,
+      "dependencies": [
+        "add-scheduled-queue-runner",
+        "add-quota-aware-resume"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T00:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Validated planning preflight is integrated into the existing agent run before Chief. Planner output is validated and normalized; task persistence, discovery and duplicate avoidance remain part of the broader goal-planner milestone.",
+      "acceptance_criteria": [
+        "Goal and task IDs, titles, outcomes, acceptance criteria, priorities, risks and dependencies are validated.",
+        "Duplicate IDs, missing/self/duplicate dependencies and cycles are rejected.",
+        "Planner output cannot claim completion.",
+        "A dedicated planner runs before Chief and fails closed on malformed or invalid plans."
+      ],
+      "completed_at": "2026-12-02T00:40:00.000Z",
+      "evidence": "PR #121 (goal-plan-validator, 12 tests); PR #125 (goal-planner preflight integration, 4 mocked-fetch tests); merge commit d0c730c8b87dc4b6a9b01fbdfc378e82ecf117e0; push CI run 46779491775 passed; Cloudflare deploy run 46779491841 succeeded."
     }
   ]
 }
