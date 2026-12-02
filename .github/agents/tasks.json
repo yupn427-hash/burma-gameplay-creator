@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T05:53:24.360Z",
+  "updated_at": "2026-12-02T09:33:53.353Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -73,7 +73,7 @@
       "id": "add-goal-planner-and-discovery",
       "title": "Add goal-level planner and autonomous discovery",
       "description": "Convert one natural-language product goal into milestones, acceptance criteria, dependencies and prioritized tasks; discover unmet goals from repository state.",
-      "status": "queued",
+      "status": "completed",
       "priority": 70,
       "dependencies": [
         "add-scheduled-queue-runner",
@@ -82,15 +82,24 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed local context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), Chief proposal review (PR #149), trusted decision persistence (PR #152), idempotent routine proposal queue insertion (PR #153), goal-plan v2 1-5 file estimates and oversized-task splitting (PR #155), and bounded official external API/model/platform research for Gemini, Cloudflare and Supabase (PR #157) are merged and deployed. Remaining: convert failure/maintenance signals into validated tasks and add explicit definition-of-done checks.",
+      "checkpoint": "Stage 2 discovery and planning is complete: validated goal plans, durable plan checkpoints, read-only queue/roadmap discovery, Chief-reviewed roadmap and maintenance proposals, trusted/idempotent queue insertion, explicit Definition of Done checks, and bounded official external research are implemented. Stage 3 resumable execution is now active.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
-        "Planner produces structured milestones and task IDs.",
-        "Tasks have dependencies, risk and acceptance criteria.",
-        "Planner avoids duplicate active tasks."
+        "Planner produces structured milestones, task IDs, dependencies, risk and acceptance criteria.",
+        "Planner avoids duplicate active tasks.",
+        "Failure and maintenance signals become prioritized proposals and enter the queue only after trusted Chief approval.",
+        "New goal-plan and Chief-approved tasks include explicit verifiable definition-of-done checks.",
+        "Quota exhaustion never bypasses provider limits or falls back to paid services."
       ],
-      "updated_at": "2026-12-02T05:53:24.360Z",
-      "evidence": "PR #152 merge 2e0fb35312be45b5522f7c1ad843c22ed79e53a3 (CI 46816885035; deploy 46816884961). PR #153 merge f39577a0047d4571170d001d35d9d0e9ccc0ee65 (CI 46818143934; deploy 46818143922). PR #155 merge dda4ef103cd642de606264480bac4b91480dad34 (CI 46819277782; deploy 46819277776). PR #157 merge 665c520db5175c8b36f39e96c210fd6f5d22a6e8 (exact-head CI 46820097573 and Agent Queue validation 46820097526 passed; main CI 46820261021 and Cloudflare deploy 46820260913 passed)."
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "evidence": "PR #121/#125/#132/#136/#137/#140/#143/#145/#147/#149/#152/#153/#155/#157/#162/#163/#164 merged. PR #164 exact-head CI and Agent Queue validation passed; main CI 46849949517 and Cloudflare deploy 46849949559 passed. PR #165/#166 then advanced Stage 3 budgets and stale-recovery backoff.",
+      "completed_at": "2026-12-02T09:33:53.353Z",
+      "definition_of_done": [
+        "Goal-plan v2 validates task scope, dependencies, priorities and definition-of-done checks.",
+        "Chief-approved roadmap and maintenance decisions are persisted in trusted issue checkpoints.",
+        "Only still-current proposals are imported idempotently into the durable queue.",
+        "Build, type-check, lint, project tests and Agent maintenance tests pass."
+      ]
     },
     {
       "id": "add-autonomous-qa-and-release",
@@ -339,6 +348,192 @@
       "completed_at": "2026-12-02T05:16:10.371Z",
       "updated_at": "2026-12-02T05:36:34.253Z",
       "evidence": "PR #149 merged at 59c9a7e20cb6982aae61fb21ce77f96ee342af1d; PR CI checks 46814957755, 46814957775 and Workers preview passed; main CI run 46815107847 and Cloudflare deploy run 46815107862 succeeded."
+    },
+    {
+      "id": "add-maintenance-failure-signal-planning",
+      "title": "Convert maintenance and failure signals into trusted Chief-approved queue tasks",
+      "description": "Generate bounded advisory proposals from stale, blocked, awaiting-validation and repeated transient-failure signals; exclude quota waits; require Chief review and revalidate current source state before queue import.",
+      "status": "completed",
+      "priority": 62,
+      "dependencies": [
+        "add-chief-roadmap-proposal-review-gate",
+        "integrate-discovery-snapshot-with-scheduled-runner",
+        "add-read-only-roadmap-gap-discovery"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "completed_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "Maintenance/failure signals are classified read-only, proposed to Chief, re-generated from the current queue during reconciliation, and imported only while the source signal remains current. Owner-review and quota gates remain intact.",
+      "acceptance_criteria": [
+        "Stale, blocked, awaiting-validation and repeated transient failures create stable bounded proposals.",
+        "Daily/monthly quota waits are excluded from repeated-failure proposals.",
+        "Chief approval is required before queue insertion.",
+        "Resolved source signals cannot be imported from stale checkpoints.",
+        "Source task state and owner-review controls are preserved."
+      ],
+      "definition_of_done": [
+        "Maintenance proposal unit tests pass.",
+        "Trusted queue import tests pass, including stale-signal rejection.",
+        "Build, type-check, lint and all Agent maintenance tests pass."
+      ],
+      "risk": "routine",
+      "evidence": "PR #162 merged at 2d679b9; PR #164 merged at 2a28e30. PR #164 exact-head CI 46849741299 and Agent Queue validation 46849741307 passed; main CI 46849949517 and Cloudflare deploy 46849949559 passed."
+    },
+    {
+      "id": "require-definition-of-done-for-planned-tasks",
+      "title": "Require explicit Definition of Done for newly planned and Chief-approved tasks",
+      "description": "Require verifiable DoD checks in goal-plan v2 and Chief-approved proposals, persist them into durable task records, and enforce the queue contract while preserving legacy v1 goal-task compatibility.",
+      "status": "completed",
+      "priority": 61,
+      "dependencies": [
+        "add-validated-goal-planner-preflight",
+        "add-chief-roadmap-proposal-review-gate"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "completed_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "Chief approval validation requires 1-8 DoD checks; trusted checkpoint and queue import preserve them; queue runtime/schema require DoD on newly accepted proposal tasks. Existing legacy goal-plan records remain readable.",
+      "acceptance_criteria": [
+        "Chief cannot accept a proposal without 1-8 explicit DoD checks.",
+        "Accepted proposal DoD is persisted into the durable task record.",
+        "Goal-plan v2 continues to require goal and task DoD.",
+        "Legacy goal-plan v1 records remain readable."
+      ],
+      "definition_of_done": [
+        "Chief review tests reject missing or malformed DoD.",
+        "Queue tests prove DoD persistence and required-field enforcement.",
+        "Legacy goal task fixtures remain compatible.",
+        "Build, type-check, lint and Agent maintenance tests pass."
+      ],
+      "risk": "routine",
+      "evidence": "PR #163 merged at b76f29f; PR #164 merged at 2a28e30. Exact-head CI and Agent Queue validation passed; main CI 46849949517 and Cloudflare deploy 46849949559 passed."
+    },
+    {
+      "id": "add-explicit-agent-run-budgets",
+      "title": "Enforce explicit per-run agent call, token and wall-time budgets",
+      "description": "Reserve every model call before provider access and enforce a bounded per-run model-call count, output-token ceiling and wall-clock budget while preserving one-task-per-run concurrency.",
+      "status": "completed",
+      "priority": 58,
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "completed_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "AgentBudget reserves every role and Goal Planner request before provider calls; build runs are limited to 7 calls, 34,500 reserved output tokens and 18 minutes. Existing one-task-per-dispatch and per-issue concurrency remain.",
+      "acceptance_criteria": [
+        "Every model call reserves its output-token maximum before fetch.",
+        "Build-mode model calls cannot exceed 7 or 34,500 output tokens.",
+        "Agent execution stops before 18 minutes.",
+        "Debugger mode is covered by the same budget.",
+        "No provider request occurs after budget exhaustion."
+      ],
+      "definition_of_done": [
+        "Call, token and wall-time budget unit tests pass.",
+        "Goal Planner reserves its 8,000-token call before fetch.",
+        "Exact-head CI and Agent Queue validation pass."
+      ],
+      "risk": "routine",
+      "evidence": "PR #165 merged at 7e16d09; exact-head CI 46850458868 and Agent Queue validation 46850458827 passed; main CI 46850624666 and Cloudflare deploy 46850624684 passed."
+    },
+    {
+      "id": "add-stale-task-recovery-backoff",
+      "title": "Apply exponential backoff to interrupted stale-task recovery",
+      "description": "Prevent the scheduled runner from reclaiming a recovered interrupted task in the same dispatch, apply bounded exponential delay and block after the existing automatic attempt limit.",
+      "status": "completed",
+      "priority": 57,
+      "dependencies": [
+        "add-quota-aware-resume",
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "completed_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "Stale in-progress recovery now schedules exponential retry_after instead of immediate eligibility; tasks at the maximum attempt count are blocked with an explicit reason.",
+      "acceptance_criteria": [
+        "Stale task recovery never sets retry_after to now.",
+        "Recovered task cannot be claimed in the same run.",
+        "Delay grows exponentially and is capped at seven days.",
+        "Tasks at the automatic attempt limit are blocked."
+      ],
+      "definition_of_done": [
+        "Stale recovery backoff tests pass.",
+        "Maximum-attempt blocking test passes.",
+        "Build, type-check, lint and Agent maintenance tests pass."
+      ],
+      "risk": "routine",
+      "evidence": "PR #166 merged at d2cfd8f; exact-head CI 46850794854 and Agent Queue validation 46850794779 passed; main CI 46850986014 and Cloudflare deploy 46850985976 passed."
+    },
+    {
+      "id": "fix-queue-checkpoint-restore-heredoc",
+      "title": "Fix scheduled queue checkpoint restore shell heredoc",
+      "description": "Correct the indented Node heredoc delimiter in the scheduled queue restore step so the durable issue-backed queue snapshot can be restored before reconciliation and task claim.",
+      "status": "blocked",
+      "priority": 100,
+      "dependencies": [
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "PR #161 fixes the Bash heredoc delimiter and has passing YAML, CI, AI feature, UI and Cloudflare preview checks. It remains a draft awaiting owner approval because it modifies a workflow.",
+      "acceptance_criteria": [
+        "The Node heredoc parses in Bash.",
+        "Durable queue and state files restore before reconciliation.",
+        "Workflow permissions, triggers, concurrency and secrets remain unchanged."
+      ],
+      "definition_of_done": [
+        "Exact-head YAML, CI, AI feature, UI and Cloudflare preview checks pass.",
+        "Owner approves workflow PR merge.",
+        "A subsequent scheduled run restores the checkpoint successfully."
+      ],
+      "risk": "owner_review",
+      "requires_owner_review": true,
+      "estimated_files": 1,
+      "blocked_reason": "Workflow changes require explicit owner approval before merge.",
+      "evidence": "PR #161 head aab358fe648ec20d41ba8c5d5e0e93064e07c71d; all five exact-head checks passed; not merged."
+    },
+    {
+      "id": "make-agent-pr-publication-idempotent",
+      "title": "Make agent PR and issue-comment publication idempotent",
+      "description": "Reuse matching open/merged PRs by validated patch digest, create attempt-specific branches without overwriting prior branches, and avoid duplicate task-issue PR comments.",
+      "status": "blocked",
+      "priority": 86,
+      "dependencies": [
+        "add-explicit-agent-run-budgets",
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T09:33:53.353Z",
+      "retry_after": null,
+      "checkpoint": "PR #167 implements patch-digest matching, existing PR reuse, attempt-specific branch protection and marker-based comment deduplication. Exact-head CI, YAML, AI feature, UI and Cloudflare preview checks passed; draft remains owner-review pending.",
+      "acceptance_criteria": [
+        "Same validated patch reuses its existing open PR.",
+        "Already-merged PR evidence is reused rather than publishing another PR.",
+        "Existing branches are never overwritten.",
+        "Task issue receives at most one marker comment per PR."
+      ],
+      "definition_of_done": [
+        "Workflow YAML validation passes.",
+        "Exact-head CI, AI feature and UI validation pass.",
+        "Cloudflare preview build passes.",
+        "Owner approves workflow PR merge."
+      ],
+      "risk": "owner_review",
+      "requires_owner_review": true,
+      "estimated_files": 1,
+      "blocked_reason": "Workflow changes require explicit owner approval before merge.",
+      "evidence": "PR #167 draft; head 0ebfb0088754c76ee6f20818df1314b81348daa7; YAML, CI, AI feature, UI and Cloudflare preview checks passed."
     }
   ]
 }
