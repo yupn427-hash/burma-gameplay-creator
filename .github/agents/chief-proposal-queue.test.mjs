@@ -176,7 +176,7 @@ test("queue dispatcher imports the checkpoint before selecting the next ready ta
       acceptance_criteria: ["Current task works"],
     }],
   };
-  const comments = checkpoint([accepted]);
+  const comments = checkpoint([{ ...accepted, dependencies: [] }]);
   const result = await reconcileQueue(queue, {
     roadmapMarkdown: roadmap,
     getIssueComments: async () => comments,
