@@ -1,0 +1,49 @@
+/**
+ * Per-run model-call, reserved output-token and wall-clock budget.
+ * Reserve before any provider request so an exhausted budget fails closed.
+ */
+export class AgentBudget {
+  constructor({ maxCalls = 7, maxOutputTokens = 34500, maxElapsedMs = 18 * 60_000, now = () => Date.now() } = {}) {
+    if (!Number.isInteger(maxCalls) || maxCalls < 1) throw new Error("maxCalls must be a positive integer.");
+    if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) throw new Error("maxOutputTokens must be a positive integer.");
+    if (!Number.isFinite(maxElapsedMs) || maxElapsedMs < 1) throw new Error("maxElapsedMs must be positive.");
+    if (typeof now !== "function") throw new Error("now must be a function.");
+    this.maxCalls = maxCalls;
+    this.maxOutputTokens = maxOutputTokens;
+    this.maxElapsedMs = maxElapsedMs;
+    this.now = now;
+    this.startedAt = now();
+    this.calls = 0;
+    this.reservedOutputTokens = 0;
+  }
+
+  reserve({ role = "agent", maxOutputTokens } = {}) {
+    if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) {
+      throw new Error("A positive maxOutputTokens reservation is required.");
+    }
+    const elapsedMs = this.now() - this.startedAt;
+    if (elapsedMs < 0 || elapsedMs >= this.maxElapsedMs) {
+      throw new Error("Agent run wall-clock budget exhausted before " + role + " request; no provider call was made.");
+    }
+    if (this.calls >= this.maxCalls) {
+      throw new Error("Agent run model-call budget exhausted before " + role + " request; no provider call was made.");
+    }
+    if (this.reservedOutputTokens + maxOutputTokens > this.maxOutputTokens) {
+      throw new Error("Agent run output-token budget exhausted before " + role + " request; no provider call was made.");
+    }
+    this.calls++;
+    this.reservedOutputTokens += maxOutputTokens;
+    return {
+      role,
+      call: this.calls,
+      max_calls: this.maxCalls,
+      reserved_output_tokens: this.reservedOutputTokens,
+      max_output_tokens: this.maxOutputTokens,
+      elapsed_ms: elapsedMs,
+      max_elapsed_ms: this.maxElapsedMs,
+      remaining_calls: this.maxCalls - this.calls,
+      remaining_output_tokens: this.maxOutputTokens - this.reservedOutputTokens,
+      remaining_wall_ms: Math.max(0, this.maxElapsedMs - elapsedMs),
+    };
+  }
+}
