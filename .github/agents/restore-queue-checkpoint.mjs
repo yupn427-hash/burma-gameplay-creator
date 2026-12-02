@@ -51,14 +51,49 @@ export function prepareQueueCheckpoint(comments, { now = Date.now() } = {}) {
   return { queue: saved.queue, state, commentId: comment.id ?? null };
 }
 
-async function writeJsonAtomic(filePath, value) {
-  const temporaryPath = filePath + "." + process.pid + "." + randomUUID() + ".tmp";
+async function readOriginal(filePath) {
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600, flag: "wx" });
-    await fs.rename(temporaryPath, filePath);
+    return await fs.readFile(filePath);
   } catch (error) {
-    await fs.rm(temporaryPath, { force: true }).catch(() => {});
+    if (error.code === "ENOENT") return null;
     throw error;
+  }
+}
+
+export async function writeQueueStatePair(queuePath, queue, statePath, state, { rename = fs.rename } = {}) {
+  const entries = [
+    { filePath: queuePath, value: queue, original: await readOriginal(queuePath) },
+    { filePath: statePath, value: state, original: await readOriginal(statePath) },
+  ];
+  for (const entry of entries) {
+    entry.temporaryPath = entry.filePath + "." + process.pid + "." + randomUUID() + ".tmp";
+    await fs.writeFile(entry.temporaryPath, JSON.stringify(entry.value, null, 2) + "\n", {
+      encoding: "utf8", mode: 0o600, flag: "wx",
+    });
+  }
+
+  let queueCommitted = false;
+  try {
+    await rename(entries[0].temporaryPath, entries[0].filePath);
+    queueCommitted = true;
+    await rename(entries[1].temporaryPath, entries[1].filePath);
+  } catch (error) {
+    if (queueCommitted) {
+      try {
+        if (entries[0].original === null) {
+          await fs.rm(entries[0].filePath, { force: true });
+        } else {
+          const rollbackPath = entries[0].filePath + "." + process.pid + "." + randomUUID() + ".rollback";
+          await fs.writeFile(rollbackPath, entries[0].original, { mode: 0o600, flag: "wx" });
+          await fs.rename(rollbackPath, entries[0].filePath);
+        }
+      } catch (rollbackError) {
+        throw new AggregateError([error, rollbackError], "Queue/state restore failed and queue rollback also failed.");
+      }
+    }
+    throw error;
+  } finally {
+    await Promise.all(entries.map((entry) => fs.rm(entry.temporaryPath, { force: true }).catch(() => {})));
   }
 }
 
@@ -68,8 +103,10 @@ export async function restoreQueueCheckpoint(comments, { root = process.cwd(), n
 
   const agentsDirectory = path.join(root, ".github", "agents");
   await fs.mkdir(agentsDirectory, { recursive: true });
-  await writeJsonAtomic(path.join(agentsDirectory, "tasks.json"), prepared.queue);
-  await writeJsonAtomic(path.join(agentsDirectory, "state.json"), prepared.state);
+  await writeQueueStatePair(
+    path.join(agentsDirectory, "tasks.json"), prepared.queue,
+    path.join(agentsDirectory, "state.json"), prepared.state,
+  );
   return { commentId: prepared.commentId, queueTasks: prepared.queue.tasks.length, migrated: prepared.state.resources !== undefined };
 }
 
