@@ -66,6 +66,10 @@ export function validateChiefProposalReview(decisions, proposals, knownTaskIds =
     if (!Number.isInteger(decision.estimated_files) || decision.estimated_files < 1 || decision.estimated_files > 5) {
       errors.push(label + " accepted task must fit within the five-file per-run limit.");
     }
+    if (!Array.isArray(decision.definition_of_done) || decision.definition_of_done.length === 0
+      || decision.definition_of_done.length > 8 || decision.definition_of_done.some((item) => !nonEmptyString(item, 500))) {
+      errors.push(label + " accepted task requires 1-8 explicit definition_of_done checks.");
+    }
     if (!Array.isArray(decision.dependencies) || decision.dependencies.some((dep) => typeof dep !== "string" || !dep.trim())) {
       errors.push(label + " dependencies must be an array of task/proposal IDs.");
     }
@@ -84,6 +88,7 @@ export function validateChiefProposalReview(decisions, proposals, knownTaskIds =
       reason: String(decision.reason || "").trim(),
       description: String(decision.description || "").trim(),
       acceptance_criteria: Array.isArray(decision.acceptance_criteria) ? decision.acceptance_criteria.map((value) => String(value).trim()) : [],
+      definition_of_done: Array.isArray(decision.definition_of_done) ? decision.definition_of_done.map((value) => String(value).trim()) : [],
       priority: decision.priority,
       dependencies,
       estimated_files: decision.estimated_files,
