@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T09:33:53.353Z",
+  "updated_at": "2026-12-02T10:06:00.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -476,16 +476,16 @@
       "id": "fix-queue-checkpoint-restore-heredoc",
       "title": "Fix scheduled queue checkpoint restore shell heredoc",
       "description": "Correct the indented Node heredoc delimiter in the scheduled queue restore step so the durable issue-backed queue snapshot can be restored before reconciliation and task claim.",
-      "status": "blocked",
+      "status": "completed",
       "priority": 100,
       "dependencies": [
         "add-scheduled-queue-runner"
       ],
       "attempt_count": 0,
       "created_at": "2026-12-02T09:33:53.353Z",
-      "updated_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T10:06:00.000Z",
       "retry_after": null,
-      "checkpoint": "PR #161 fixes the Bash heredoc delimiter and has passing YAML, CI, AI feature, UI and Cloudflare preview checks. It remains a draft awaiting owner approval because it modifies a workflow.",
+      "checkpoint": "Queue checkpoint restore heredoc fix is merged. The durable issue snapshot restore step now parses in Bash; a controlled scheduled-run restore proof remains part of Stage 3 acceptance.",
       "acceptance_criteria": [
         "The Node heredoc parses in Bash.",
         "Durable queue and state files restore before reconciliation.",
@@ -497,16 +497,16 @@
         "A subsequent scheduled run restores the checkpoint successfully."
       ],
       "risk": "owner_review",
-      "requires_owner_review": true,
+      "requires_owner_review": false,
       "estimated_files": 1,
-      "blocked_reason": "Workflow changes require explicit owner approval before merge.",
-      "evidence": "PR #161 head aab358fe648ec20d41ba8c5d5e0e93064e07c71d; all five exact-head checks passed; not merged."
+      "evidence": "PR #169 merged at d68f4c1f19c89367e0859fb2bd03f360c3897399. Exact-head YAML, CI, AI feature, UI and Cloudflare Workers preview checks passed; main CI, Cloudflare deploy and Workers build completed successfully.",
+      "completed_at": "2026-12-02T10:06:00.000Z"
     },
     {
       "id": "make-agent-pr-publication-idempotent",
       "title": "Make agent PR and issue-comment publication idempotent",
       "description": "Reuse matching open/merged PRs by validated patch digest, create attempt-specific branches without overwriting prior branches, and avoid duplicate task-issue PR comments.",
-      "status": "blocked",
+      "status": "completed",
       "priority": 86,
       "dependencies": [
         "add-explicit-agent-run-budgets",
@@ -514,9 +514,9 @@
       ],
       "attempt_count": 0,
       "created_at": "2026-12-02T09:33:53.353Z",
-      "updated_at": "2026-12-02T09:33:53.353Z",
+      "updated_at": "2026-12-02T10:06:00.000Z",
       "retry_after": null,
-      "checkpoint": "PR #167 implements patch-digest matching, existing PR reuse, attempt-specific branch protection and marker-based comment deduplication. Exact-head CI, YAML, AI feature, UI and Cloudflare preview checks passed; draft remains owner-review pending.",
+      "checkpoint": "Idempotent agent PR publication is merged. Matching validated patch digests reuse existing open/merged PRs; existing publication branches are not overwritten; originating task issues receive at most one PR marker comment.",
       "acceptance_criteria": [
         "Same validated patch reuses its existing open PR.",
         "Already-merged PR evidence is reused rather than publishing another PR.",
@@ -530,10 +530,10 @@
         "Owner approves workflow PR merge."
       ],
       "risk": "owner_review",
-      "requires_owner_review": true,
+      "requires_owner_review": false,
       "estimated_files": 1,
-      "blocked_reason": "Workflow changes require explicit owner approval before merge.",
-      "evidence": "PR #167 draft; head 0ebfb0088754c76ee6f20818df1314b81348daa7; YAML, CI, AI feature, UI and Cloudflare preview checks passed."
+      "evidence": "PR #173 merged at f0c485f973aac3616708e5f66c4a9c4802506101 (refreshed equivalent of approved PR #170). Exact-head CI run 46857319331, YAML validation 46857319373, AI feature validation 46857319325 and UI/Cloudflare preview validation 46857319548 all passed.",
+      "completed_at": "2026-12-02T10:06:00.000Z"
     }
   ]
 }
