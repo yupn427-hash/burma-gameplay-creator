@@ -327,11 +327,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check out the exact workflow revision's trusted Agent Ops
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .agent-workflow-source
+          persist-credentials: false
       - name: Preserve trusted Agent Ops code before applying generated patch
         run: |
           set -euo pipefail
           mkdir -p /tmp/trusted-agent-ops
-          cp -a .github/agents/. /tmp/trusted-agent-ops/
+          cp -a .agent-workflow-source/.github/agents/. /tmp/trusted-agent-ops/
+          rm -rf .agent-workflow-source
       - name: Download original inert patch
         uses: actions/download-artifact@v4
         with:
