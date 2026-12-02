@@ -43,6 +43,8 @@ Create a new issue in this repository with the requested task as its body and in
 
 When the issue is opened, GitHub Actions recognizes the marker and starts the agent workflow. Ordinary issues without the marker do not start the agents. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue.
 
+Issue-triggered runs are restricted to issues opened or reopened by the repository owner, an organization member, or a collaborator (`OWNER`, `MEMBER`, or `COLLABORATOR`). Issues with the marker from any other author are ignored. The scheduled dispatcher and manual workflow dispatch are unaffected.
+
 The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
 
 ## Run it from GitHub Actions

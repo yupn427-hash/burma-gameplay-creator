@@ -36,7 +36,15 @@ concurrency:
 jobs:
   generate:
     name: Generate proposed patch (secret-isolated)
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'reopened') && contains(github.event.issue.body, '<!-- ai-agent-task -->')) }}
+    # Issue-triggered runs are limited to trusted repository authors. The
+    # scheduled dispatcher uses workflow_dispatch, and the Task Center token is
+    # owned by the repository owner, so neither depends on public issue creation.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'issues' &&
+           (github.event.action == 'opened' || github.event.action == 'reopened') &&
+           contains(github.event.issue.body, '<!-- ai-agent-task -->') &&
+           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
