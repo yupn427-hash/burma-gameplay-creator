@@ -54,6 +54,9 @@ jobs:
             echo "No remote checkpoint exists; using reviewed repository seed queue."
           fi
 
+      - name: Publish read-only queue discovery in the run summary
+        run: node .github/agents/discovery-report.mjs >> "$GITHUB_STEP_SUMMARY"
+
       - name: Reconcile previous task issues with PR merge evidence
         env:
           GH_TOKEN: ${{ github.token }}
