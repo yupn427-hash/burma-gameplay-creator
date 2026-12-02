@@ -25,6 +25,7 @@ test("is deterministic and deduplicates proposals already in the queue", () => {
   const extended = { ...queue, tasks: [...queue.tasks, { id: first.proposals[0].id, title: "Existing proposal", status: "queued" }] };
   const next = buildMaintenanceTaskProposals({ queue: extended, now });
   assert.equal(next.proposed_count, 3);
+  assert.equal(next.duplicate_count, 1);
   assert.ok(!next.proposals.some((item) => item.id === first.proposals[0].id));
 });
 test("preserves owner-review requirements from the source task", () => {
