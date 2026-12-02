@@ -130,7 +130,6 @@ export function reconcileChiefProposalReview(queue, comments, {
       retry_after: null,
       checkpoint: "Chief approved this routine roadmap proposal; queued for bounded execution.",
       acceptance_criteria: decision.acceptance_criteria,
-      definition_of_done: decision.definition_of_done,
       risk: "routine",
       estimated_files: decision.estimated_files,
       source_proposal_id: decision.id,
