@@ -4,10 +4,10 @@ import { invokeGoalPlanner } from "./goal-planner.mjs";
 
 const validPlan = {
   planning_version: 2,
-  goal: { id: " goal-1 ", title: " Goal ", outcome: " Outcome ", acceptance_criteria: [" Done "] },
+  goal: { id: " goal-1 ", title: " Goal ", outcome: " Outcome ", acceptance_criteria: [" Done "], definition_of_done: ["Tests pass", "No secret exposure"] },
   tasks: [
-    { id: "task-b", title: " B ", acceptance_criteria: [" B done "], priority: 1, risk: "low", estimated_files: 3, dependencies: ["task-a"] },
-    { id: "task-a", title: " A ", acceptance_criteria: [" A done "], priority: 2, risk: "low", estimated_files: 2, dependencies: [] },
+    { id: "task-b", title: " B ", acceptance_criteria: [" B done "], priority: 1, risk: "low", estimated_files: 3, definition_of_done: ["Focused tests pass"], dependencies: ["task-a"] },
+    { id: "task-a", title: " A ", acceptance_criteria: [" A done "], priority: 2, risk: "low", estimated_files: 2, definition_of_done: ["Build passes"], dependencies: [] },
   ],
 };
 
@@ -70,6 +70,7 @@ test("planner asks for bounded file estimates and dependency-ordered task splitt
   const instruction = requestBody.systemInstruction.parts[0].text;
   assert.match(instruction, /planning_version: 2/);
   assert.match(instruction, /estimated_files/);
+  assert.match(instruction, /definition_of_done/);
   assert.match(instruction, /split it into smaller independently verifiable tasks/);
 });
 

@@ -19,6 +19,11 @@ export function validateGoalPlan(input) {
   if (![1, 2].includes(planningVersion)) errors.push("Planning version must be 1 or 2.");
 
   const goal = input.goal;
+  let goalDefinitionOfDone;
+  if (isRecord(goal) && (planningVersion === 2 || goal.definition_of_done !== undefined)) {
+    goalDefinitionOfDone = validateCriteria(goal.definition_of_done, "Goal definition_of_done", errors);
+    if (goalDefinitionOfDone.length > 8) errors.push("Goal definition_of_done cannot contain more than 8 checks.");
+  }
   if (!isRecord(goal)) {
     errors.push("Goal must be an object.");
   } else {
@@ -52,6 +57,13 @@ export function validateGoalPlan(input) {
       if (hasFileEstimate && (!Number.isInteger(task.estimated_files) || task.estimated_files < 1 || task.estimated_files > 5)) {
         errors.push(`${label} estimated_files must be an integer from 1 to 5; split oversized tasks before queueing.`);
       }
+      const hasDefinitionOfDone = Object.prototype.hasOwnProperty.call(task, "definition_of_done");
+      let definitionOfDone;
+      if (planningVersion === 2 && !hasDefinitionOfDone) errors.push(`${label} definition_of_done is required for planning version 2.`);
+      if (hasDefinitionOfDone) {
+        definitionOfDone = validateCriteria(task.definition_of_done, `${label} definition_of_done`, errors);
+        if (definitionOfDone.length > 8) errors.push(`${label} definition_of_done cannot contain more than 8 checks.`);
+      }
       if (!Array.isArray(task.dependencies)) errors.push(`${label} dependencies must be an array of task IDs.`);
       if (hasCompletionClaim(task)) errors.push(`${label} contains a prohibited planner-supplied completion claim.`);
       const dependencies = Array.isArray(task.dependencies) ? task.dependencies.map((dep) => {
@@ -59,7 +71,7 @@ export function validateGoalPlan(input) {
         return dep.trim();
       }) : [];
       if (new Set(dependencies).size !== dependencies.length) errors.push(`${label} contains duplicate dependency IDs.`);
-      const normalized = { ...task, id, title: nonEmptyString(task.title) ? task.title.trim() : task.title, acceptance_criteria: criteria, dependencies };
+      const normalized = { ...task, id, title: nonEmptyString(task.title) ? task.title.trim() : task.title, acceptance_criteria: criteria, dependencies, ...(definitionOfDone ? { definition_of_done: definitionOfDone } : {}) };
       normalizedTasks.push(normalized);
       if (!taskById.has(id)) taskById.set(id, normalized);
     }
@@ -98,6 +110,7 @@ export function validateGoalPlan(input) {
     title: goal.title.trim(),
     outcome: (goal.outcome ?? goal.description).trim(),
     acceptance_criteria: goal.acceptance_criteria.map((item) => item.trim()),
+    ...(goalDefinitionOfDone ? { definition_of_done: goalDefinitionOfDone } : {}),
   };
   return { valid: true, plan: { ...input, goal: normalizedGoal, tasks: normalizedTasks }, executionOrder };
 }
