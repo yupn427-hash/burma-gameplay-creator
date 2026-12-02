@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T04:58:43.283Z",
-    "summary": "PR #145 merged and deployed. The scheduled discovery report now includes unchecked roadmap criteria with stage attribution, bounded output and owner-review flags; it does not create tasks or mutate queue state. Main CI run 46813572286 and Cloudflare production deploy run 46813572361 succeeded. PR #143 local research context and PR #142 RetryInfo parser fix are also merged/deployed. Stage 2 remains incomplete: prioritized deduplicated task proposals, external API/model research and planner task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "5509a286509e767908145486238c6ca84f717c8e"
+    "at": "2026-12-02T05:04:43.682Z",
+    "summary": "PR #147 merged and deployed. Scheduled discovery now emits stable, stage-prioritized roadmap task proposals, deduplicates them against the durable queue, and flags owner-review items; proposal generation remains read-only and requires Chief planning before queue insertion. Main CI run 46814306422 and Cloudflare production deploy run 46814306496 succeeded. Stage 2 remains incomplete: safe queue insertion after Chief planning, external API/model research and bounded plan splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "commit": "6db680077972c82da80bdd1277d2422cb8c4008f"
   },
   "quota": {
     "policy": "free-tier-only",
