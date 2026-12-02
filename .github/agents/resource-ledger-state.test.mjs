@@ -9,6 +9,7 @@ import {
   createResources,
   loadState,
   migrateState,
+  redactResourceMessage,
   saveStateAtomic,
   toLegacyQuota,
   validateResourceLedger,
@@ -63,6 +64,17 @@ test("creates a versioned free-tier-only resources ledger", () => {
   assert.equal(validateResourceLedger(resources), true);
 });
 
+test("redacts GitHub, Slack, OpenAI, and AWS token formats", () => {
+  const tokens = [
+    "ghp_abcdefghijklmnopqrstuvwxyz",
+    "github_pat_abcdefghijklmnopqrstuvwxyz",
+    "sk-abcdefghijklmnopqrstuvwxyz",
+    "xoxb-abcdefghijklmnopqrstuvwxyz",
+    "AKIAABCDEFGHIJKLMNOP",
+  ];
+  for (const token of tokens) assert.equal(redactResourceMessage(token), "[REDACTED]");
+});
+
 test("migrates legacy quota retry and error state without deleting legacy fields", () => {
   const state = legacyState({
     quota: {
@@ -109,6 +121,10 @@ test("rejects a paid legacy policy and malformed legacy timestamps", () => {
     /free-tier-only/,
   );
   assert.throws(
+    () => migrateState({ ...legacyState({ quota: { ...legacyState().quota, policy: "paid" } }), resources: resourcesWith() }, { now: NOW }),
+    /free-tier-only/,
+  );
+  assert.throws(
     () => migrateState(legacyState({ quota: { ...legacyState().quota, retry_after: "not-a-date" } }), { now: NOW }),
     /Invalid state.quota.retry_after/,
   );
@@ -133,7 +149,9 @@ test("rejects malformed resource ledgers", () => {
     { ...valid, events: null },
     { ...valid, providers: { gemini: { ...valid.providers.gemini, tier: "paid" } } },
     { ...valid, providers: { gemini: { ...valid.providers.gemini, paid: true } } },
+    { ...valid, providers: { gemini: { ...valid.providers.gemini, last_failure_kind: "weird" } } },
     { ...valid, providers: { gemini: { ...valid.providers.gemini, limits: { daily_calls: -1 } } } },
+    { ...valid, providers: { gemini: { ...valid.providers.gemini, limits: { ...valid.providers.gemini.limits, daily_calls: Number.MAX_SAFE_INTEGER + 1 } } } },
     {
       ...valid,
       providers: {
@@ -149,7 +167,7 @@ test("rejects malformed resource ledgers", () => {
     { ...valid, events: [{ idempotency_key: "", type: "usage", provider: "gemini", calls: 1, at: valid.updated_at }] },
     { ...valid, events: new Array(MAX_EVENTS + 1).fill({ idempotency_key: "x", type: "usage", provider: "gemini", calls: 1, at: valid.updated_at }) },
   ];
-  for (const resources of cases) assert.throws(() => validateResourceLedger(resources), /Invalid state.resources|must be|required|free-tier-only|too many events|paid fallback/);
+  for (const resources of cases) assert.throws(() => validateResourceLedger(resources), /Invalid state.resources|must be|required|free-tier-only|too many events|paid fallback|not recognized/);
 });
 
 test("accepts a usage event in the resources ledger", () => {
@@ -226,6 +244,17 @@ test("rejects state that exceeds the checkpoint byte budget", async () => {
   try {
     await assert.rejects(saveStateAtomic(file, state, { now: NOW }), /exceeds/);
     await assert.rejects(fs.stat(file), /ENOENT/);
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects an oversized state file when loading", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "resource-state-"));
+  const file = path.join(directory, "state.json");
+  try {
+    await fs.writeFile(file, "x".repeat(MAX_STATE_BYTES + 1));
+    await assert.rejects(loadState(file, { now: NOW }), /exceeds/);
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
   }

@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 
 export const STATE_SCHEMA_VERSION = 1;
 export const RESOURCE_SCHEMA_VERSION = 1;
@@ -9,6 +10,8 @@ export const MAX_STATE_BYTES = 50_000;
 export const MAX_ERROR_CHARS = 1000;
 
 const LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
+const RETRYABLE_FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "legacy_quota_wait"]);
+const VALID_FAILURE_KINDS = new Set([...RETRYABLE_FAILURE_KINDS, "provider_error"]);
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -25,12 +28,12 @@ function parseTime(value, label = "timestamp") {
 }
 
 function requireNonNegativeInteger(value, label) {
-  if (!Number.isInteger(value) || value < 0) throw new Error(label + " must be a non-negative integer.");
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(label + " must be a non-negative integer.");
   return value;
 }
 
 function requirePositiveInteger(value, label) {
-  if (!Number.isInteger(value) || value < 1) throw new Error(label + " must be a positive integer.");
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error(label + " must be a positive integer.");
   return value;
 }
 
@@ -42,6 +45,10 @@ function requireString(value, label) {
 export function redactResourceMessage(value) {
   return String(value ?? "")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .replace(/\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{12,}\b/g, "[REDACTED]")
+    .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED]")
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED]")
     .replace(/\b(api[_-]?key|token|secret|password)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
     .slice(0, MAX_ERROR_CHARS);
@@ -86,6 +93,9 @@ function validateProvider(provider, key) {
   }
   if (provider.last_failure_kind !== null && provider.last_failure_kind !== undefined && typeof provider.last_failure_kind !== "string") {
     throw new Error("Provider " + key + ".last_failure_kind must be a string or null.");
+  }
+  if (provider.last_failure_kind !== null && provider.last_failure_kind !== undefined && !VALID_FAILURE_KINDS.has(provider.last_failure_kind)) {
+    throw new Error("Provider " + key + ".last_failure_kind is not recognized.");
   }
   parseTime(provider.updated_at, "Provider " + key + ".updated_at");
   return true;
@@ -187,7 +197,7 @@ export function migrateState(state, { now = Date.now() } = {}) {
   if (state.schema_version !== STATE_SCHEMA_VERSION) throw new Error("Unsupported state schema_version.");
   const next = structuredClone(state);
   if (next.resources !== undefined) {
-    validateResourceLedger(next.resources);
+    validateState(next);
     return next;
   }
   const at = parseTime(now, "now");
@@ -239,6 +249,9 @@ export function toLegacyQuota(resources, { provider = "gemini" } = {}) {
 
 export async function loadState(filePath, { now = Date.now(), migrate = true } = {}) {
   const raw = await fs.readFile(filePath, "utf8");
+  if (Buffer.byteLength(raw, "utf8") > MAX_STATE_BYTES) {
+    throw new Error("State file exceeds " + MAX_STATE_BYTES + " bytes.");
+  }
   const state = JSON.parse(raw);
   const result = migrate ? migrateState(state, { now }) : state;
   validateState(result);
@@ -253,11 +266,17 @@ export async function saveStateAtomic(filePath, state, { now = Date.now() } = {}
   }
   const at = parseTime(now, "now");
   const directory = path.dirname(filePath);
-  const temp = path.join(directory, "." + path.basename(filePath) + "." + process.pid + "." + at + ".tmp");
+  const temp = path.join(directory, "." + path.basename(filePath) + "." + process.pid + "." + at + "." + randomUUID() + ".tmp");
+  let handle;
   try {
-    await fs.writeFile(temp, serialized, { mode: 0o600 });
+    handle = await fs.open(temp, "wx", 0o600);
+    await handle.writeFile(serialized, "utf8");
+    await handle.sync();
+    await handle.close();
+    handle = null;
     await fs.rename(temp, filePath);
   } catch (error) {
+    if (handle) await handle.close().catch(() => {});
     await fs.unlink(temp).catch(() => {});
     throw error;
   }
