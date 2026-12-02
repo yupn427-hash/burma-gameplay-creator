@@ -3,11 +3,12 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
+import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let changed = 0;
   for (const task of queue.tasks) {
@@ -15,6 +16,13 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
     if (!issueMatch) continue;
     const comments = await getIssueComments(Number(issueMatch[1]));
+    const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
+    if (chiefResult.addedTaskIds.length) {
+      queue.tasks = chiefResult.queue.tasks;
+      queue.updated_at = chiefResult.queue.updated_at;
+      changed += chiefResult.addedTaskIds.length;
+      console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
+    }
     const goalPlanComments = comments.filter((comment) =>
       typeof comment.body === "string" && /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/.test(comment.body)
     );
@@ -123,7 +131,9 @@ async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) throw new Error("GITHUB_REPOSITORY and GH_TOKEN are required.");
   const queue = JSON.parse(await fs.readFile(QUEUE_PATH, "utf8"));
+  const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
+    roadmapMarkdown,
     getIssueComments: (number) => ghJson(["api", "repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
   });
