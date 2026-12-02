@@ -113,6 +113,7 @@ export function validateResourceLedger(ledger) {
     validateLimit(record.limits.daily, provider + ".limits.daily");
     validateLimit(record.limits.monthly, provider + ".limits.monthly");
     if (record.retry_after !== null) timestamp(record.retry_after, provider + ".retry_after");
+    if (["rate_limited", "daily_quota", "monthly_quota"].includes(record.status) && record.retry_after === null) throw new Error("A retry timestamp is required for " + record.status + " provider " + provider);
     if (record.last_failure !== null && !isObject(record.last_failure)) throw new Error("Invalid last_failure for " + provider);
     timestamp(record.updated_at, provider + ".updated_at");
   }
@@ -213,7 +214,6 @@ export function applyFailure(ledger, { provider, kind, retry_after = null, provi
     recorded_at: iso(at),
     retry_after: record.retry_after,
     provider_status,
-    message: redactResourceText(message),
   };
   record.updated_at = iso(at);
   next.updated_at = iso(at);
@@ -278,7 +278,6 @@ export function summarize(ledger, { now = Date.now() } = {}) {
         recorded_at: record.last_failure.recorded_at,
         retry_after: record.last_failure.retry_after,
         provider_status: record.last_failure.provider_status,
-        message: redactResourceText(record.last_failure.message),
       } : null,
       updated_at: record.updated_at,
     };
