@@ -69,10 +69,10 @@ export function buildRoadmapTaskProposals(discovery, queue, { limit = 50 } = {})
     });
   }
   return {
-    total_candidates: discovery.items.length,
+    total_candidates: Number.isInteger(discovery.total) ? discovery.total : discovery.items.length,
     proposed_count: proposals.length,
     duplicate_count: duplicates.length,
-    truncated: discovery.items.length > proposals.length + duplicates.length,
+    truncated: discovery.truncated === true || discovery.items.length > proposals.length + duplicates.length,
     proposals,
     duplicates,
   };
