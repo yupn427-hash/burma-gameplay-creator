@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { AgentBudget } from "./agent-budget.mjs";
+import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
@@ -14,12 +15,16 @@ import { fetchOfficialResearchSources } from "./external-research.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
-const TASK = process.env.AGENT_TASK || "";
+const RAW_TASK = process.env.AGENT_TASK || "";
+const TASK_ID = process.env.AGENT_TASK_ID || "";
+const QUEUE_TASK = resolveQueueTaskContext(process.env.AGENT_QUEUE_SNAPSHOT || "", TASK_ID);
+const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
 if (!API_KEY) throw new Error("Missing GEMINI_API_KEY repository secret.");
-if (!TASK.trim()) throw new Error("A task description is required.");
-if (TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
+if (!RAW_TASK.trim()) throw new Error("A task description is required.");
+if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
+if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
 const AGENT_BUDGET = new AgentBudget({ maxCalls: 7, maxOutputTokens: 34500, maxElapsedMs: 18 * 60_000 });
@@ -121,14 +126,20 @@ if (MODE === "debug") {
   console.log("OFFICIAL EXTERNAL RESEARCH SOURCES\n" + JSON.stringify(externalResearch.sources.map(({ id, url, status, title, truncated }) => ({ id, url, status, title, truncated })), null, 2));
   const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(externalResearch), context, 3500);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
-  await agentCooldown("Goal Planner");
-  const goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET });
-  console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
-  if (process.env.AGENT_GOAL_PLAN_PATH) {
-    const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
-    if (Buffer.byteLength(checkpoint, "utf8") > 40000) throw new Error("Validated goal plan is too large for a durable issue checkpoint.");
-    await fs.writeFile(process.env.AGENT_GOAL_PLAN_PATH, checkpoint, { encoding: "utf8", mode: 0o600 });
-    console.log("Wrote validated goal-plan checkpoint artifact.");
+  let goalPlan;
+  if (QUEUE_TASK) {
+    goalPlan = buildQueueTaskPlan(QUEUE_TASK);
+    console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
+  } else {
+    await agentCooldown("Goal Planner");
+    goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET });
+    console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
+    if (process.env.AGENT_GOAL_PLAN_PATH) {
+      const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
+      if (Buffer.byteLength(checkpoint, "utf8") > 40000) throw new Error("Validated goal plan is too large for a durable issue checkpoint.");
+      await fs.writeFile(process.env.AGENT_GOAL_PLAN_PATH, checkpoint, { encoding: "utf8", mode: 0o600 });
+      console.log("Wrote validated goal-plan checkpoint artifact.");
+    }
   }
   await agentCooldown("Chief Agent");
   const roadmapReviewInput = await readRoadmapProposals();
