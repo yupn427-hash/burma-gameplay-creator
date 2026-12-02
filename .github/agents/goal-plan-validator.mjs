@@ -15,6 +15,9 @@ export function validateGoalPlan(input) {
   const errors = [];
   if (!isRecord(input)) return { valid: false, errors: ["Goal plan must be a non-null object."] };
 
+  const planningVersion = input.planning_version ?? 1;
+  if (![1, 2].includes(planningVersion)) errors.push("Planning version must be 1 or 2.");
+
   const goal = input.goal;
   if (!isRecord(goal)) {
     errors.push("Goal must be an object.");
@@ -44,6 +47,11 @@ export function validateGoalPlan(input) {
       const priorityValid = typeof task.priority === "number" && Number.isFinite(task.priority);
       if (!priorityValid) errors.push(`${label} priority must be a finite number.`);
       if (!nonEmptyString(task.risk)) errors.push(`${label} risk must be a non-empty string.`);
+      const hasFileEstimate = Object.prototype.hasOwnProperty.call(task, "estimated_files");
+      if (planningVersion === 2 && !hasFileEstimate) errors.push(`${label} estimated_files is required for planning version 2.`);
+      if (hasFileEstimate && (!Number.isInteger(task.estimated_files) || task.estimated_files < 1 || task.estimated_files > 5)) {
+        errors.push(`${label} estimated_files must be an integer from 1 to 5; split oversized tasks before queueing.`);
+      }
       if (!Array.isArray(task.dependencies)) errors.push(`${label} dependencies must be an array of task IDs.`);
       if (hasCompletionClaim(task)) errors.push(`${label} contains a prohibited planner-supplied completion claim.`);
       const dependencies = Array.isArray(task.dependencies) ? task.dependencies.map((dep) => {
