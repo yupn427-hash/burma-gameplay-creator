@@ -1,4 +1,5 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
+import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 
 function parseRetryDelay(details) {
   if (!Array.isArray(details)) return 0;
@@ -43,7 +44,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     const error = new Error(String(providerError.message || "Goal planner request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
-    error.retryDelaySeconds = parseRetryDelay(providerError.details);
+    error.retryDelaySeconds = parseGeminiRetryDelay(providerError.details);
     throw error;
   }
   const output = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
