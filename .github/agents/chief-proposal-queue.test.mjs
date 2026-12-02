@@ -1,0 +1,189 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
+import { reconcileQueue } from "./reconcile-agent-queue.mjs";
+
+const roadmap = [
+  "# Roadmap",
+  "## Stage 2 — Autonomous discovery and planning",
+  "- [ ] Add a bounded research cache.",
+  "- [ ] Add routine planning telemetry.",
+  "## Stage 0 — Foundation and safe release",
+  "- [ ] Verify repository branch protection / rulesets and required check policy.",
+].join("\n");
+const seedQueue = () => ({
+  schema_version: 1,
+  updated_at: "2026-12-02T00:00:00.000Z",
+  tasks: [{
+    id: "existing-task",
+    title: "Existing task",
+    description: "Existing task description",
+    status: "queued",
+    priority: 20,
+    dependencies: [],
+    attempt_count: 0,
+    created_at: "2026-12-01T00:00:00.000Z",
+    retry_after: null,
+    checkpoint: "Waiting",
+    acceptance_criteria: ["Existing task works"],
+  }],
+});
+const proposals = [
+  { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-a-6gsth9", title: "Add a bounded research cache.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
+  { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-r-41qm3a", title: "Add routine planning telemetry.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
+];
+function checkpoint(decisions, { user = "github-actions[bot]", recordedAt = "2026-12-02T01:00:00.000Z" } = {}) {
+  const payload = Buffer.from(JSON.stringify({
+    schema_version: 1,
+    recorded_at: recordedAt,
+    decisions,
+    unreviewed_ids: [],
+  })).toString("base64");
+  return [{
+    id: 9001,
+    user: { login: user },
+    created_at: recordedAt,
+    body: "<!-- agent-chief-review-v1:" + payload + " -->\nValidated Chief roadmap proposal review",
+  }];
+}
+const accepted = {
+  id: proposals[0].id,
+  proposal_title: proposals[0].title,
+  action: "accept",
+  reason: "Small and independently testable.",
+  description: "Add a bounded research cache with a deterministic key and safe size limit.",
+  acceptance_criteria: ["Cache keys are deterministic.", "Entries are bounded and expire."],
+  priority: 85,
+  dependencies: ["existing-task"],
+  estimated_files: 2,
+};
+
+test("imports a trusted Chief-approved routine proposal into the durable queue", () => {
+  const result = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted]), {
+    roadmapMarkdown: roadmap,
+    issueNumber: 42,
+    now: Date.parse("2026-12-02T02:00:00.000Z"),
+  });
+  assert.deepEqual(result.addedTaskIds, [accepted.id]);
+  const task = result.queue.tasks.find((item) => item.id === accepted.id);
+  assert.equal(task.status, "queued");
+  assert.equal(task.priority, 85);
+  assert.deepEqual(task.dependencies, ["existing-task"]);
+  assert.deepEqual(task.acceptance_criteria, accepted.acceptance_criteria);
+  assert.equal(task.source_review_issue, "42");
+  assert.equal(task.source_review_comment_id, "9001");
+});
+
+test("does not trust user-authored lookalike checkpoint comments", () => {
+  const result = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted], { user: "some-user" }), {
+    roadmapMarkdown: roadmap,
+  });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(result.queue.tasks.length, 1);
+});
+
+test("is idempotent when the same accepted checkpoint is reconciled twice", () => {
+  const first = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted]), {
+    roadmapMarkdown: roadmap,
+    now: Date.parse("2026-12-02T02:00:00.000Z"),
+  });
+  const second = reconcileChiefProposalReview(first.queue, checkpoint([accepted]), {
+    roadmapMarkdown: roadmap,
+    now: Date.parse("2026-12-02T03:00:00.000Z"),
+  });
+  assert.deepEqual(second.addedTaskIds, []);
+  assert.equal(second.queue.tasks.length, first.queue.tasks.length);
+});
+
+test("rejects an accepted owner-review proposal", () => {
+  const ownerReview = {
+    ...accepted,
+    id: "roadmap-stage-0-foundation-and-safe-release-verify-repo-udz4e8",
+    proposal_title: "Verify repository branch protection / rulesets and required check policy.",
+    dependencies: [],
+  };
+  const result = reconcileChiefProposalReview(seedQueue(), checkpoint([ownerReview]), {
+    roadmapMarkdown: roadmap,
+  });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(result.queue.tasks.length, 1);
+  assert.match(result.skipped, /stale|trusted validation|Owner-review/i);
+});
+
+test("fails closed when an accepted proposal is no longer on the trusted roadmap", () => {
+  const result = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted]), {
+    roadmapMarkdown: "# Roadmap\n## Stage 2 — Autonomous discovery and planning\n- [x] Add a bounded research cache.",
+  });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(result.queue.tasks.length, 1);
+  assert.match(result.skipped, /stale or absent/);
+});
+
+test("rejects dependency cycles without mutating the input queue", () => {
+  const a = { ...accepted, dependencies: [proposals[1].id] };
+  const b = {
+    ...accepted,
+    id: proposals[1].id,
+    proposal_title: proposals[1].title,
+    dependencies: [proposals[0].id],
+  };
+  const queue = seedQueue();
+  const result = reconcileChiefProposalReview(queue, checkpoint([a, b]), { roadmapMarkdown: roadmap });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(queue.tasks.length, 1);
+  assert.match(result.skipped, /cycle/i);
+});
+
+test("does not exceed the bounded queue capacity", () => {
+  const queue = seedQueue();
+  for (let index = 0; index < 99; index++) {
+    queue.tasks.push({
+      id: "filler-task-" + index,
+      title: "Filler " + index,
+      description: "Filler task",
+      status: "completed",
+      priority: 1,
+      dependencies: [],
+      attempt_count: 0,
+      created_at: "2026-12-01T00:00:00.000Z",
+      retry_after: null,
+      checkpoint: "Done",
+      acceptance_criteria: ["Filler done"],
+      evidence: "Verified",
+    });
+  }
+  const result = reconcileChiefProposalReview(queue, checkpoint([accepted]), { roadmapMarkdown: roadmap });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(result.queue.tasks.length, 100);
+  assert.match(result.skipped, /exceed/);
+});
+
+test("queue dispatcher imports the checkpoint before selecting the next ready task", async () => {
+  const queue = {
+    schema_version: 1,
+    tasks: [{
+      id: "current-task",
+      title: "Current task",
+      description: "Current task description",
+      status: "in_progress",
+      priority: 30,
+      dependencies: [],
+      attempt_count: 1,
+      created_at: "2026-12-01T00:00:00.000Z",
+      retry_after: null,
+      checkpoint: "Running",
+      issue_url: "https://github.com/acme/repo/issues/42",
+      acceptance_criteria: ["Current task works"],
+    }],
+  };
+  const comments = checkpoint([{ ...accepted, dependencies: [] }]);
+  const result = await reconcileQueue(queue, {
+    roadmapMarkdown: roadmap,
+    getIssueComments: async () => comments,
+    getPullRequest: async () => { throw new Error("No PR evidence should be fetched."); },
+    now: Date.parse("2026-12-02T02:00:00.000Z"),
+  });
+  assert.equal(result.changed, 1);
+  assert.ok(result.queue.tasks.some((task) => task.id === accepted.id && task.status === "queued"));
+  assert.equal(result.queue.tasks.find((task) => task.id === "current-task").status, "in_progress");
+});
