@@ -82,3 +82,23 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
     /estimated_files must be an integer from 1 to 5/,
   );
 });
+
+test("goal planner reserves its output-token budget before making a provider request", async () => {
+  const reservations = [];
+  await invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    budget: { reserve: (entry) => { reservations.push(entry); return { call: 2, remaining_calls: 5 }; } },
+    fetchImpl: mockedFetch(JSON.stringify(validPlan)),
+  });
+  assert.deepEqual(reservations, [{ role: "Goal Planner", maxOutputTokens: 8000 }]);
+});
+
+test("goal planner does not call the provider when its budget is exhausted", async () => {
+  let called = false;
+  await assert.rejects(invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    budget: { reserve: () => { throw new Error("Agent run output-token budget exhausted"); } },
+    fetchImpl: async () => { called = true; throw new Error("Provider should not be called."); },
+  }), /output-token budget exhausted/);
+  assert.equal(called, false);
+});
