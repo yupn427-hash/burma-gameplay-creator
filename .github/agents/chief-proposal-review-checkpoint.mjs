@@ -1,0 +1,73 @@
+import fs from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+import { validateTaskQueue } from "./task-queue.mjs";
+import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
+import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
+import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
+
+export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskIds, recordedAt = new Date().toISOString() } = {}) {
+  let candidate;
+  try { candidate = typeof raw === "string" ? JSON.parse(raw) : raw; }
+  catch { throw new Error("Chief proposal review artifact is not valid JSON."); }
+  if (!candidate || candidate.schema_version !== 1) throw new Error("Chief proposal review artifact schema is invalid.");
+  const validation = validateChiefProposalReview(candidate.proposal_decisions, proposals, knownTaskIds);
+  if (!validation.valid) throw new Error("Chief proposal review failed trusted validation: " + validation.errors.join("; "));
+  const payload = JSON.stringify({
+    schema_version: 1,
+    recorded_at: recordedAt,
+    decisions: validation.decisions,
+    unreviewed_ids: validation.unreviewed_ids,
+  });
+  if (Buffer.byteLength(payload, "utf8") > 40000) throw new Error("Chief proposal review checkpoint exceeds the 40 KB limit.");
+  const encoded = Buffer.from(payload, "utf8").toString("base64");
+  const accepted = validation.decisions.filter((item) => item.action === "accept").length;
+  const deferred = validation.decisions.filter((item) => item.action === "defer").length;
+  const rejected = validation.decisions.filter((item) => item.action === "reject").length;
+  return {
+    encoded,
+    comment: [
+      "<!-- agent-chief-review-v1:" + encoded + " -->",
+      "**Validated Chief roadmap proposal review**",
+      "Accepted: " + accepted + " · Deferred: " + deferred + " · Rejected: " + rejected + " · Unreviewed: " + validation.unreviewed_ids.length,
+      "Advisory checkpoint only. No queue records were created or changed.",
+    ].join("\n"),
+  };
+}
+
+async function main() {
+  const file = process.argv[2];
+  if (!file) throw new Error("A Chief proposal review artifact path is required.");
+  const issueNumber = process.env.ISSUE_NUMBER || "";
+  if (!/^[0-9]+$/.test(issueNumber)) {
+    console.log("No originating task issue; Chief proposal review remains in the workflow artifact only.");
+    return;
+  }
+  let raw;
+  try { raw = await fs.readFile(file, "utf8"); }
+  catch (error) {
+    if (error?.code === "ENOENT") {
+      console.log("No Chief proposal review artifact was produced; nothing to persist.");
+      return;
+    }
+    throw error;
+  }
+  const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
+    || await fs.readFile(".github/agents/tasks.json", "utf8");
+  if (Buffer.byteLength(queueText, "utf8") > 50000) throw new Error("Queue snapshot exceeds the 50 KB workflow input limit.");
+  const queue = JSON.parse(queueText);
+  validateTaskQueue(queue);
+  const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
+  const discovery = discoverUnmetRoadmapItems(roadmap);
+  const proposalResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
+  const checkpoint = createChiefProposalReviewCheckpoint(raw, {
+    proposals: proposalResult.proposals,
+    knownTaskIds: queue.tasks.map((task) => task.id),
+  });
+  execFileSync("gh", ["issue", "comment", issueNumber, "--body", checkpoint.comment], { stdio: "inherit", env: process.env });
+  console.log("Persisted validated Chief proposal review to issue #" + issueNumber + ".");
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
+  main().catch((error) => { console.error(error.message); process.exitCode = 1; });
+}
