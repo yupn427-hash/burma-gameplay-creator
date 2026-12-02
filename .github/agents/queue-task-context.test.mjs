@@ -53,3 +53,14 @@ test("builds a deterministic local plan without a new planner call", () => {
   assert.deepEqual(plan.executionOrder, [task.id]);
   assert.deepEqual(plan.tasks[0].definition_of_done, task.definition_of_done);
 });
+
+test("supplies a bounded planning contract for legacy queue tasks without optional fields", () => {
+  const legacy = { ...task };
+  delete legacy.definition_of_done;
+  delete legacy.estimated_files;
+  const plan = buildQueueTaskPlan(legacy);
+  assert.equal(plan.planning_version, 2);
+  assert.equal(plan.tasks[0].estimated_files, 5);
+  assert.equal(plan.tasks[0].definition_of_done.length, 3);
+  assert.deepEqual(plan.goal.definition_of_done, plan.tasks[0].definition_of_done);
+});
