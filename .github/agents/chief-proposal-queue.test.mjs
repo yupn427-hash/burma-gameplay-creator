@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { reconcileQueue } from "./reconcile-agent-queue.mjs";
+import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 
 const roadmap = [
   "# Roadmap",
@@ -53,6 +54,7 @@ const accepted = {
   reason: "Small and independently testable.",
   description: "Add a bounded research cache with a deterministic key and safe size limit.",
   acceptance_criteria: ["Cache keys are deterministic.", "Entries are bounded and expire."],
+  definition_of_done: ["Focused tests pass.", "Type-check and lint pass.", "No security regression is introduced."],
   definition_of_done: ["Focused tests pass.", "Type-check and lint pass.", "No security regression is introduced."],
   priority: 85,
   dependencies: ["existing-task"],
@@ -188,4 +190,19 @@ test("queue dispatcher imports the checkpoint before selecting the next ready ta
   assert.equal(result.changed, 1);
   assert.ok(result.queue.tasks.some((task) => task.id === accepted.id && task.status === "queued"));
   assert.equal(result.queue.tasks.find((task) => task.id === "current-task").status, "in_progress");
+});
+
+test("accepted Chief decisions require explicit definition-of-done checks", () => {
+  const missing = { ...accepted };
+  delete missing.definition_of_done;
+  const proposalsNow = [
+    { id: proposals[0].id, title: proposals[0].title, risk: "routine" },
+    { id: proposals[1].id, title: proposals[1].title, risk: "routine" },
+  ];
+  const invalid = validateChiefProposalReview([missing], proposalsNow, ["existing-task"]);
+  assert.equal(invalid.valid, false);
+  assert.match(invalid.errors.join(" "), /definition_of_done/);
+  const valid = validateChiefProposalReview([accepted], proposalsNow, ["existing-task"]);
+  assert.equal(valid.valid, true);
+  assert.deepEqual(valid.decisions[0].definition_of_done, accepted.definition_of_done);
 });
