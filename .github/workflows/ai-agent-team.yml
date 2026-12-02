@@ -73,6 +73,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
@@ -140,6 +141,7 @@ jobs:
         with:
           node-version: 22
       - name: Download validated goal-plan checkpoint when available
+        if: ${{ inputs.task_id == '' }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -152,6 +154,7 @@ jobs:
           name: agent-chief-review-${{ github.run_id }}
           path: /tmp/agent-chief-review
       - name: Validate and persist goal-plan checkpoint
+        if: ${{ inputs.task_id == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
