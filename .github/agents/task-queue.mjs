@@ -57,14 +57,29 @@ async function withLock(fn) {
   }
 }
 function validate(queue) {
-  if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid task queue schema.");
+  if (!queue || typeof queue !== "object" || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid task queue schema.");
+  if (queue.updated_at !== undefined && !Number.isFinite(Date.parse(queue.updated_at))) throw new Error("Invalid queue updated_at timestamp.");
   const ids = new Set();
+  const statuses = ["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"];
+  const requiredStrings = ["title", "description", "checkpoint"];
   for (const task of queue.tasks) {
-    if (!task || typeof task.id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.id)) throw new Error("Invalid task id.");
+    if (!task || typeof task !== "object" || typeof task.id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.id)) throw new Error("Invalid task id.");
     if (ids.has(task.id)) throw new Error("Duplicate task id: " + task.id);
     ids.add(task.id);
-    if (!["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"].includes(task.status)) throw new Error("Invalid status for " + task.id);
-    if (!Array.isArray(task.dependencies) || !Array.isArray(task.acceptance_criteria)) throw new Error("Invalid task fields for " + task.id);
+    for (const field of requiredStrings) if (typeof task[field] !== "string" || !task[field].trim()) throw new Error("Invalid " + field + " for " + task.id);
+    if (!statuses.includes(task.status)) throw new Error("Invalid status for " + task.id);
+    if (!Number.isFinite(task.priority)) throw new Error("Invalid priority for " + task.id);
+    if (!Number.isInteger(task.attempt_count) || task.attempt_count < 0) throw new Error("Invalid attempt_count for " + task.id);
+    if (typeof task.created_at !== "string" || !Number.isFinite(Date.parse(task.created_at))) throw new Error("Invalid created_at for " + task.id);
+    if (task.retry_after !== null && (typeof task.retry_after !== "string" || !Number.isFinite(Date.parse(task.retry_after)))) throw new Error("Invalid retry_after for " + task.id);
+    if (!Array.isArray(task.dependencies) || task.dependencies.some((dep) => typeof dep !== "string" || !dep.trim())) throw new Error("Invalid dependencies for " + task.id);
+    if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 || task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) throw new Error("Invalid acceptance_criteria for " + task.id);
+    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by"]) {
+      if (task[field] !== undefined && typeof task[field] !== "string") throw new Error("Invalid " + field + " for " + task.id);
+    }
+    for (const field of ["completed_at", "started_at", "updated_at"]) {
+      if (task[field] !== undefined && (typeof task[field] !== "string" || !Number.isFinite(Date.parse(task[field])))) throw new Error("Invalid " + field + " for " + task.id);
+    }
   }
   for (const task of queue.tasks) {
     const dependencies = new Set();
