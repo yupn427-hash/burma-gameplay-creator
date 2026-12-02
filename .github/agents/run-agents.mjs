@@ -22,8 +22,9 @@ const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
 if (!API_KEY) throw new Error("Missing GEMINI_API_KEY repository secret.");
-if (!TASK.trim()) throw new Error("A task description is required.");
-if (TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
+if (!RAW_TASK.trim()) throw new Error("A task description is required.");
+if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
+if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
 const AGENT_BUDGET = new AgentBudget({ maxCalls: 7, maxOutputTokens: 34500, maxElapsedMs: 18 * 60_000 });
