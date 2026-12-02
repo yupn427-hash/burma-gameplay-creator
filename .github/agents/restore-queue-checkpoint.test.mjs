@@ -107,8 +107,12 @@ test("rolls back the queue file when committing the state file fails", async (t)
   await fs.writeFile(queuePath, JSON.stringify(oldQueue));
   await fs.writeFile(statePath, JSON.stringify(oldState));
   const realRename = fs.rename.bind(fs);
+  let failStateCommitOnce = true;
   const injectedRename = async (source, destination) => {
-    if (destination === statePath) throw new Error("injected state rename failure");
+    if (destination === statePath && failStateCommitOnce) {
+      failStateCommitOnce = false;
+      throw new Error("injected state rename failure");
+    }
     return realRename(source, destination);
   };
   await assert.rejects(
