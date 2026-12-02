@@ -41,6 +41,7 @@ export function mergeGoalPlanIntoQueue(queue, candidate, { now = Date.now() } = 
     goal_title: plan.goal.title,
     goal_outcome: plan.goal.outcome,
     risk: task.risk.trim(),
+    ...(Number.isInteger(task.estimated_files) ? { estimated_files: task.estimated_files } : {}),
   }));
   const next = { ...queue, tasks: [...queue.tasks, ...added], updated_at: timestamp };
   validateTaskQueue(next);
