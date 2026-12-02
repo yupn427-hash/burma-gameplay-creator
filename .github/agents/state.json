@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T04:20:00.000Z",
-    "summary": "PR #127 merged retry attempt-count propagation (3f807e8). PR #136 merged validated goal-plan checkpoint persistence (f5ace8d). PR #137 read-only discovery snapshot is merged; scheduled-runner reporting is proposed in PR #140 and awaits owner review. PR #139 was closed as superseded by PR #140. Stage 2 remains incomplete. Stage 0 branch-protection/ruleset verification remains incomplete because the connected GitHub integration cannot access the required repository administration endpoints.",
-    "commit": "f5ace8dfae520e15730723942b3fbb62c1a73f07"
+    "at": "2026-12-02T04:44:13.433Z",
+    "summary": "PR #140 merged and deployed. The scheduled dispatcher now emits an advisory-only read-only discovery report before queue reconciliation/claim; main CI and Cloudflare production deploy both succeeded. Stage 2 remains incomplete: unmet-goal discovery/task generation and full Research/Chief planning integration remain. Stage 0 branch-protection/ruleset verification remains outstanding because the connected integration cannot access repository administration endpoints.",
+    "commit": "43ed5e5d0d0a0bfe963bbb6e228b4ddb8ef92fc8"
   },
   "quota": {
     "policy": "free-tier-only",
