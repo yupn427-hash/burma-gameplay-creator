@@ -244,8 +244,11 @@ for (let repairAttempt = 1; preflightErrors && repairAttempt <= 2; repairAttempt
   if (repair.files.some((entry) => !entry || !originalPaths.has(entry.path))) {
     throw new Error("Debugger Agent self-repair attempted to expand the generated file set.");
   }
-  files = repair.files;
-  await writeGeneratedFiles(files, "DEBUGGER REPAIR");
+  await writeGeneratedFiles(repair.files, "DEBUGGER REPAIR");
+  files = await Promise.all([...originalPaths].map(async (filePath) => ({
+    path: filePath,
+    content: await fs.readFile(path.resolve(ROOT, filePath), "utf8"),
+  })));
   preflightErrors = await collectGeneratedPreflightErrors(files);
 }
 if (preflightErrors) throw new Error("Generated patch failed preflight after two automatic repair attempts:\\n" + preflightErrors);
