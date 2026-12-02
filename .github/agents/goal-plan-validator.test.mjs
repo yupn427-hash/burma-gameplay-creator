@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateGoalPlan } from "./goal-plan-validator.mjs";
+
+const task = (id, dependencies = []) => ({
+  id, title: `Task ${id}`, acceptance_criteria: ["done"], priority: 10,
+  risk: "low", dependencies,
+});
+const validPlan = () => ({
+  goal: { id: "goal-1", title: "Goal", outcome: "Outcome", acceptance_criteria: ["ship"] },
+  tasks: [task("task-b", ["task-a"]), task("task-a")],
+});
+
+test("accepts valid plan and returns stable topological order", () => {
+  const result = validateGoalPlan(validPlan());
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.executionOrder, ["task-a", "task-b"]);
+});
+test("uses task ID as deterministic tie-break for independent tasks", () => {
+  const plan = validPlan();
+  plan.tasks = [task("z"), task("b"), task("a")];
+  assert.deepEqual(validateGoalPlan(plan).executionOrder, ["a", "b", "z"]);
+});
+test("rejects non-object or missing goal and task structures", () => {
+  for (const value of [null, [], "bad", {}]) assert.equal(validateGoalPlan(value).valid, false);
+});
+test("rejects missing, blank, and malformed goal fields", () => {
+  const plan = validPlan();
+  plan.goal = { id: " ", title: 3, outcome: "", acceptance_criteria: [""] };
+  const result = validateGoalPlan(plan);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.length >= 4);
+});
+test("rejects malformed task fields including priority, risk and criteria", () => {
+  const plan = validPlan();
+  plan.tasks[0] = { id: "x", title: "", acceptance_criteria: [], priority: Infinity, risk: "", dependencies: [] };
+  const result = validateGoalPlan(plan);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /title/);
+  assert.match(result.errors.join(" "), /priority/);
+  assert.match(result.errors.join(" "), /risk/);
+});
+test("rejects duplicate task IDs after trimming", () => {
+  const plan = validPlan();
+  plan.tasks = [task("same"), task(" same ")];
+  assert.match(validateGoalPlan(plan).errors.join(" "), /Duplicate task ID/);
+});
+test("rejects missing dependencies and non-string dependency IDs", () => {
+  const plan = validPlan();
+  plan.tasks = [task("a", ["missing", 42])];
+  const result = validateGoalPlan(plan);
+  assert.equal(result.valid, false);
+  assert.match(result.errors.join(" "), /dependency IDs must be non-empty strings/);
+  assert.match(result.errors.join(" "), /missing dependency ID/);
+});
+test("rejects self-dependencies and duplicate dependency IDs", () => {
+  const plan = validPlan();
+  plan.tasks = [task("a", ["a", "a"])];
+  const errors = validateGoalPlan(plan).errors.join(" ");
+  assert.match(errors, /self-dependency/);
+  assert.match(errors, /duplicate dependency IDs/);
+});
+test("rejects multi-node dependency cycles", () => {
+  const plan = validPlan();
+  plan.tasks = [task("a", ["b"]), task("b", ["a"])];
+  assert.match(validateGoalPlan(plan).errors.join(" "), /cycle detected/);
+});
+test("rejects planner-supplied completion claims on goal or task", () => {
+  for (const target of ["goal", "task"]) {
+    const plan = validPlan();
+    if (target === "goal") plan.goal.status = "completed";
+    else plan.tasks[0].completed = true;
+    assert.equal(validateGoalPlan(plan).valid, false);
+    assert.match(validateGoalPlan(plan).errors.join(" "), /completion/);
+  }
+});
+test("does not mutate input and returns a normalized independent copy", () => {
+  const plan = validPlan();
+  plan.goal.title = " Goal ";
+  plan.tasks[0].id = " task-b ";
+  const original = structuredClone(plan);
+  const result = validateGoalPlan(plan);
+  assert.deepEqual(plan, original);
+  assert.equal(result.valid, true);
+  assert.equal(result.plan.goal.title, "Goal");
+  assert.equal(result.plan.tasks[0].id, "task-b");
+  assert.notEqual(result.plan, plan);
+});
+test("rejects duplicate task IDs even when dependencies are disconnected", () => {
+  const plan = validPlan();
+  plan.tasks = [task("x"), task("x")];
+  assert.equal(validateGoalPlan(plan).valid, false);
+});
