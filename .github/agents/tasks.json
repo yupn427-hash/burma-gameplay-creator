@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T04:58:43.283Z",
+  "updated_at": "2026-12-02T05:04:43.682Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,14 +82,14 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Validated goal-plan preflight (PR #121/#125), queue mapping (PR #132), durable plan issue checkpoint (PR #136), deterministic read-only queue snapshot/report (PR #137/#140), bounded evidence-backed Research Agent context (PR #143), and read-only unmet-roadmap discovery with owner-review classification (PR #145) are merged and deployed. PR #142 fixed Gemini RetryInfo parsing. Remaining: safely turn unmet criteria into prioritized, deduplicated task proposals, automate external API/model research, and split large plans into bounded tasks.",
+      "checkpoint": "Validated planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed Research Agent context (PR #143), RetryInfo parsing fix (PR #142), and deduplicated advisory roadmap task proposals (PR #147) are merged and deployed. Remaining: Chief refinement and safe insertion of approved routine proposals into the queue, external API/model research, and planner task splitting.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
         "Tasks have dependencies, risk and acceptance criteria.",
         "Planner avoids duplicate active tasks."
       ],
-      "updated_at": "2026-12-02T04:58:43.283Z"
+      "updated_at": "2026-12-02T05:04:43.682Z"
     },
     {
       "id": "add-autonomous-qa-and-release",
@@ -290,6 +290,30 @@
       "completed_at": "2026-12-02T04:58:43.283Z",
       "updated_at": "2026-12-02T04:58:43.283Z",
       "evidence": "PR #145 merged at 5509a286509e767908145486238c6ca84f717c8e; main CI run 46813572286 passed; Cloudflare production deploy run 46813572361 succeeded."
+    },
+    {
+      "id": "add-deduplicated-roadmap-task-proposals",
+      "title": "Generate stable deduplicated proposals from unmet roadmap criteria",
+      "description": "Turn read-only roadmap discoveries into stable, stage-prioritized draft task proposals, deduplicate against the durable queue, and keep all proposals advisory until Chief planning and risk policy are applied.",
+      "status": "completed",
+      "priority": 64,
+      "dependencies": [
+        "add-read-only-roadmap-gap-discovery"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T05:04:43.682Z",
+      "retry_after": null,
+      "checkpoint": "Roadmap discovery now produces deterministic IDs, stage-based priorities, deduplicated proposals and owner-review flags. Proposals remain read-only and are not inserted into the executable queue.",
+      "acceptance_criteria": [
+        "Proposal IDs are stable for the same stage and roadmap title.",
+        "Existing queue tasks and repeated roadmap items are deduplicated.",
+        "Owner-review proposals are not eligible for automatic queue insertion.",
+        "Proposal generation does not mutate queue data.",
+        "Discovery report displays bounded proposal and duplicate counts."
+      ],
+      "completed_at": "2026-12-02T05:04:43.682Z",
+      "updated_at": "2026-12-02T05:04:43.682Z",
+      "evidence": "PR #147 merged at 6db680077972c82da80bdd1277d2422cb8c4008f; main CI run 46814306422 passed; Cloudflare production deploy run 46814306496 succeeded."
     }
   ]
 }
