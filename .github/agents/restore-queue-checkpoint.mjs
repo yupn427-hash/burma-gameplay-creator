@@ -67,13 +67,16 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
   ];
   for (const entry of entries) {
     entry.temporaryPath = entry.filePath + "." + process.pid + "." + randomUUID() + ".tmp";
-    await fs.writeFile(entry.temporaryPath, JSON.stringify(entry.value, null, 2) + "\n", {
-      encoding: "utf8", mode: 0o600, flag: "wx",
-    });
   }
 
   let queueCommitted = false;
+  let rollbackPath;
   try {
+    for (const entry of entries) {
+      await fs.writeFile(entry.temporaryPath, JSON.stringify(entry.value, null, 2) + "\n", {
+        encoding: "utf8", mode: 0o600, flag: "wx",
+      });
+    }
     await rename(entries[0].temporaryPath, entries[0].filePath);
     queueCommitted = true;
     await rename(entries[1].temporaryPath, entries[1].filePath);
@@ -83,9 +86,9 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
         if (entries[0].original === null) {
           await fs.rm(entries[0].filePath, { force: true });
         } else {
-          const rollbackPath = entries[0].filePath + "." + process.pid + "." + randomUUID() + ".rollback";
+          rollbackPath = entries[0].filePath + "." + process.pid + "." + randomUUID() + ".rollback";
           await fs.writeFile(rollbackPath, entries[0].original, { mode: 0o600, flag: "wx" });
-          await fs.rename(rollbackPath, entries[0].filePath);
+          await rename(rollbackPath, entries[0].filePath);
         }
       } catch (rollbackError) {
         throw new AggregateError([error, rollbackError], "Queue/state restore failed and queue rollback also failed.");
@@ -93,7 +96,10 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
     }
     throw error;
   } finally {
-    await Promise.all(entries.map((entry) => fs.rm(entry.temporaryPath, { force: true }).catch(() => {})));
+    await Promise.all([
+      ...entries.map((entry) => fs.rm(entry.temporaryPath, { force: true }).catch(() => {})),
+      rollbackPath ? fs.rm(rollbackPath, { force: true }).catch(() => {}) : Promise.resolve(),
+    ]);
   }
 }
 
