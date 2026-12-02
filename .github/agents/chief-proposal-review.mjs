@@ -51,7 +51,7 @@ export function validateChiefProposalReview(decisions, proposals, knownTaskIds =
       if (action === "accept") errors.push("Owner-review proposal cannot be accepted automatically: " + id + ".");
     }
     if (action !== "accept") {
-      normalized.push({ id, action, reason: String(decision.reason || "").trim() });
+      normalized.push({ id, proposal_title: String(proposal.title || ""), proposal_stage: String(proposal.stage || "Uncategorized"), proposal_risk: proposal.risk || (proposal.requires_owner_review ? "owner_review" : "routine"), action, reason: String(decision.reason || "").trim() });
       continue;
     }
 
@@ -77,6 +77,9 @@ export function validateChiefProposalReview(decisions, proposals, knownTaskIds =
     }
     const item = {
       id,
+      proposal_title: String(proposal.title || ""),
+      proposal_stage: String(proposal.stage || "Uncategorized"),
+      proposal_risk: proposal.risk || (proposal.requires_owner_review ? "owner_review" : "routine"),
       action,
       reason: String(decision.reason || "").trim(),
       description: String(decision.description || "").trim(),
