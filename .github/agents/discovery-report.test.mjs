@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { renderDiscoveryReport } from "./discovery-report.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
+import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
 
 const snapshot = {
   generated_at: "2026-12-02T03:00:00.000Z",
@@ -58,4 +59,19 @@ test("includes read-only roadmap gaps and owner-review signals", () => {
   assert.match(report, /Unchecked criteria:\*\* 2/);
   assert.match(report, /owner review required/);
   assert.match(report, /does not claim tasks, change statuses, or create work/);
+});
+
+test("renders deduplicated roadmap task proposals without claiming queue work", () => {
+  const roadmap = discoverUnmetRoadmapItems([
+    "## Stage 0 — Foundation",
+    "- [ ] Verify branch protection and rulesets.",
+    "## Stage 2 — Planning",
+    "- [ ] Add planner task splitting.",
+  ].join("\n"));
+  const proposals = buildRoadmapTaskProposals(roadmap, { tasks: [] });
+  const report = renderDiscoveryReport(snapshot, roadmap, proposals);
+  assert.match(report, /Draft task proposals/);
+  assert.match(report, /owner review required/);
+  assert.match(report, /Chief planning required/);
+  assert.match(report, /no queue records were created|does not claim tasks, change statuses, or create work/);
 });
