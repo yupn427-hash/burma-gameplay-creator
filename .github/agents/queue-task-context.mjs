@@ -37,6 +37,9 @@ export function formatQueueTaskPrompt(task) {
   if (Array.isArray(task.definition_of_done) && task.definition_of_done.length) {
     lines.push("Definition of Done:", ...task.definition_of_done.map((item) => "- " + item));
   }
+  if (task.source_task_id) {
+    lines.push("Source task ID: " + task.source_task_id, "Maintenance signal: " + (task.signal_type || "unspecified"), "Do not change or mark the source task complete as part of this diagnosis.");
+  }
   lines.push(
     "Dependencies: " + ((task.dependencies || []).join(", ") || "none"),
     "Risk: " + (task.risk || "routine"),
