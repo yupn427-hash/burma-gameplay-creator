@@ -25,6 +25,8 @@ test("blocks authentication, session, Supabase, and secret paths", () => {
   assert.equal(allowedFile("src/routes/_authenticated/account.tsx"), false);
   assert.equal(allowedFile("src/lib/supabase-client.ts"), false);
   assert.equal(allowedFile("src/lib/session-store.ts"), false);
+  assert.equal(allowedFile("src/lib/authenticated-service.ts"), false);
+  assert.equal(allowedFile("src/lib/ai.server.ts"), false);
   assert.equal(allowedFile("src/secrets/config.json"), false);
 });
 
