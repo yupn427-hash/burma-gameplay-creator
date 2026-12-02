@@ -272,8 +272,8 @@ jobs:
         if: ${{ always() && steps.patch.outcome == 'success' }}
         continue-on-error: true
         run: |
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-          node --test .github/agents/*.test.mjs 2>&1 | tee /tmp/validation-logs/agent-tests.log
+          set -euo pipefail
+          { for file in .github/agents/*.mjs; do node --check "$file"; done; node --test .github/agents/*.test.mjs; } 2>&1 | tee /tmp/validation-logs/agent-tests.log
       - name: Upload validation logs for the bounded repair stage
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -400,8 +400,8 @@ jobs:
         if: ${{ always() }}
         continue-on-error: true
         run: |
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-          node --test .github/agents/*.test.mjs 2>&1 | tee /tmp/revalidation-logs/agent-tests.log
+          set -euo pipefail
+          { for file in .github/agents/*.mjs; do node --check "$file"; done; node --test .github/agents/*.test.mjs; } 2>&1 | tee /tmp/revalidation-logs/agent-tests.log
       - name: Upload repair validation logs
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
