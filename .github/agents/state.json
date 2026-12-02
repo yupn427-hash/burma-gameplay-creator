@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T02:40:21.000Z",
-    "summary": "PR #137 merged read-only deterministic discovery snapshot with tests. It classifies ready tasks, dependency waits, retry waits, blocked tasks, stale in-progress tasks, validation waits and quota waits; it is advisory-only and is not yet wired into the scheduled runner. PR #136 remains owner-review pending for validated goal-plan checkpoint persistence; PR #127 remains owner-review pending for attempt-count dispatch propagation. PR #133 was superseded and closed. Stage 2 remains incomplete; next work is runner integration after safe review, then goal discovery and planning. Stage 0 branch-protection/ruleset verification remains incomplete.",
-    "commit": "7cf4b9062c8de70b6dc4f928ef73119415697084"
+    "at": "2026-12-02T03:59:31.738Z",
+    "summary": "PR #127 merged retry attempt-count propagation (3f807e8). PR #136 merged validated goal-plan checkpoint persistence (f5ace8d). PR #137 read-only discovery snapshot remains integrated only as a pure helper; scheduled-runner report is being refreshed on current main after PR #127/#136 advanced the base. Stage 2 remains incomplete. PR #139 remains open pending superseding current-main PR and owner review. Stage 0 branch-protection/ruleset verification remains incomplete.",
+    "commit": "f5ace8dfae520e15730723942b3fbb62c1a73f07"
   },
   "quota": {
     "policy": "free-tier-only",
