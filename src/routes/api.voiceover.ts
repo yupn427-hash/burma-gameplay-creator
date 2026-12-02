@@ -29,9 +29,13 @@ export const Route = createFileRoute("/api/voiceover")({
           const body = await request.json() as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
+          const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return Response.json({ error: "Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
+            // Match the existing speak action: 10 requests/minute and 40/day per hashed client IP.
+            // Fail closed when the shared KV rate-limit store is unavailable.
+            await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
             const length = body.length === "short" ? "short" : body.length === "long" ? "long" : "standard";
             const duration = length === "short"
               ? "30-45 seconds (about 70-110 English words)"
@@ -52,7 +56,6 @@ export const Route = createFileRoute("/api/voiceover")({
           if (text.length < 2 || text.length > 6000) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၆၀၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
-          const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
           await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
           const apiKey = getGeminiKey(request);
           if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
@@ -81,8 +84,14 @@ export const Route = createFileRoute("/api/voiceover")({
           return Response.json({ audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" }, { headers: { "Cache-Control": "no-store" } });
         } catch (error) {
           if (request.signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
-          console.error("Voice-over route failed", error instanceof Error ? error.message : "Unknown error");
-          return Response.json({ error: "လုပ်ဆောင်၍ မရပါ။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။" }, { status: 500 });
+          const message = error instanceof Error ? error.message : "Unknown error";
+          console.error("Voice-over route failed", message);
+          const rateLimited = /ခဏအတွင်း AI အသုံးပြုမှုများလွန်း|နေ့စဉ် AI အသုံးပြုခွင့် ပြည့်/.test(message);
+          const rateLimitUnavailable = /AI လုံခြုံရေးစနစ်ကို မရရှိနိုင်/.test(message);
+          return Response.json(
+            { error: rateLimited ? message : "လုပ်ဆောင်၍ မရပါ။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။" },
+            { status: rateLimited ? 429 : rateLimitUnavailable ? 503 : 500 },
+          );
         }
       },
     },
