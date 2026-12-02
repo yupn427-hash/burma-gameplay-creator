@@ -9,9 +9,15 @@ export function findTaskIssueUrl(issues, taskId) {
   if (!taskId) return "";
   const marker = "<!-- queue-task-id: " + taskId + " -->";
   const match = (Array.isArray(issues) ? issues : []).find((issue) =>
-    typeof issue?.body === "string" && issue.body.includes(marker)
+    issue?.user?.login === "github-actions[bot]" &&
+    issue?.user?.type === "Bot" &&
+    !issue.pull_request &&
+    typeof issue.body === "string" &&
+    issue.body.includes(marker) &&
+    typeof issue.html_url === "string" &&
+    /^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/\d+$/.test(issue.html_url)
   );
-  return match?.url || "";
+  return match?.html_url || "";
 }
 
 function main() {
