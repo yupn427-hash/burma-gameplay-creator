@@ -193,11 +193,6 @@
             "anyOf": [
               {
                 "required": [
-                  "goal_id"
-                ]
-              },
-              {
-                "required": [
                   "source_proposal_id"
                 ]
               }
