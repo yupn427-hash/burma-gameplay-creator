@@ -113,6 +113,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       actions: read
+      contents: read
       issues: write
     steps:
       - name: Check out exact trusted base
