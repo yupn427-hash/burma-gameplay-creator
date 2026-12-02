@@ -90,7 +90,7 @@ export function reconcileChiefProposalReview(queue, comments, {
     const proposal = proposalById.get(decision.id);
     if (!proposal) {
       const titleKey = normalize(decision.proposal_title);
-      if (!decision.maintenance_signal_key && titleKey && titleKeys.has(titleKey)) continue;
+      if (decision.proposal_stage !== "Uncategorized" && titleKey && titleKeys.has(titleKey)) continue;
       return skipped(queue, "Accepted proposal is stale or absent from the trusted roadmap: " + decision.id);
     }
     pending.push(decision);
