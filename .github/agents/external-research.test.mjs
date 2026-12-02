@@ -8,7 +8,7 @@ test("fetches only fixed official public sources with bounded anonymous GETs", a
   const calls = [];
   const result = await fetchOfficialResearchSources({ now: Date.parse("2026-12-02T05:00:00.000Z"), fetchImpl: async (url, options) => { calls.push({ url, options }); return response(); } });
   assert.equal(result.method, "fixed-official-public-get");
-  assert.equal(result.sources.length, 4);
+  assert.equal(result.sources.length, 6);
   assert.ok(result.sources.every((source) => source.status === "ok"));
   assert.ok(calls.every(({ options }) => options.method === "GET" && options.redirect === "manual"));
   assert.ok(calls.every(({ options }) => !("x-goog-api-key" in options.headers)));
@@ -23,7 +23,7 @@ test("extracts readable text while removing script and style content", async () 
 test("blocks redirects to hosts outside the official allowlist", async () => {
   let calls = 0;
   const result = await fetchOfficialResearchSources({ fetchImpl: async () => { calls++; return response({ status: 302, location: "https://attacker.example/prompt" }); } });
-  assert.equal(calls, 4);
+  assert.equal(calls, 6);
   assert.ok(result.sources.every((source) => source.status === "blocked_redirect"));
   assert.ok(result.sources.every((source) => source.content === ""));
 });
