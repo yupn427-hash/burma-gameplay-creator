@@ -16,6 +16,7 @@ After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merg
 
 The initial auto-merge policy is deliberately narrow:
 - Only changes under `src/components/ui/` or to `src/styles.css` are eligible.
+- Agent Ops scripts under `.github/agents/` are never auto-merged; they always require owner review.
 - The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
 - Added lines are screened for selected sensitive runtime capabilities.
 - Both **Validate UI changes** and **Validate AI feature changes** must pass on the exact tested commit.
