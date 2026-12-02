@@ -3,14 +3,14 @@
   "organization": "autonomous-ai-software-organization",
   "goal": "Accept outcome-level product requests and autonomously plan, build, test, repair, release, and maintain them until acceptance criteria are met.",
   "status": "in_progress",
-  "current_stage": 1,
+  "current_stage": 2,
   "active_goal_issue": 78,
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T00:56:30.000Z",
-    "summary": "Stage 1 foundations are merged: scheduled issue-backed dispatcher, quota-aware resume, dependency-aware claiming, cycle/stale-lock protection, exact merge evidence, enforced task schema, and repository/Issue #78 progress summary. Validated goal-plan preflight runs before Chief; plan-to-queue mapping and idempotent issue-comment reconciliation are merged. PR #133 adds workflow artifact publication of validated plans to task issues and remains in owner review. Remaining: complete end-to-end plan emission after review, autonomous discovery, and QA/release stages.",
-    "commit": "1584a14179054b2b791dfc3d4c3d1a1757f397e5"
+    "at": "2026-12-02T02:40:21.000Z",
+    "summary": "PR #137 merged read-only deterministic discovery snapshot with tests. It classifies ready tasks, dependency waits, retry waits, blocked tasks, stale in-progress tasks, validation waits and quota waits; it is advisory-only and is not yet wired into the scheduled runner. PR #136 remains owner-review pending for validated goal-plan checkpoint persistence; PR #127 remains owner-review pending for attempt-count dispatch propagation. PR #133 was superseded and closed. Stage 2 remains incomplete; next work is runner integration after safe review, then goal discovery and planning. Stage 0 branch-protection/ruleset verification remains incomplete.",
+    "commit": "7cf4b9062c8de70b6dc4f928ef73119415697084"
   },
   "quota": {
     "policy": "free-tier-only",

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T00:55:00.000Z",
+  "updated_at": "2026-12-02T02:40:21.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,7 +82,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Partial capability delivered: strict goal-plan validation and dedicated planner preflight run before Chief (PR #121/#125). Remaining: persist validated planner-generated tasks into the durable queue, discover unmet goals, and prevent duplicate active tasks.",
+      "checkpoint": "Partial capability delivered: strict goal-plan validation/preflight (PR #121/#125), validated plan-to-queue mapping (PR #132), and a read-only deterministic discovery snapshot (PR #137). Snapshot is not yet integrated with the scheduled runner; workflow persistence of plan output is pending owner review in PR #136. Remaining: connect discovery signals to scheduled execution, persist validated plans, and prevent duplicate/unmet-goal task creation end-to-end.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
@@ -190,7 +190,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-02T00:48:00.000Z",
       "retry_after": null,
-      "checkpoint": "Pure validated plan-to-queue mapping and issue-comment reconciliation are merged. Duplicate goal checkpoints are idempotent; conflicting or partial task sets fail closed. Workflow emission of the plan marker remains under owner review in PR #133.",
+      "checkpoint": "Pure validated plan-to-queue mapping and idempotent issue-comment reconciliation are merged. Workflow persistence of validated planner output is proposed in PR #136 and remains owner-review pending; earlier PR #133 was superseded and closed.",
       "acceptance_criteria": [
         "Validated plans map into complete schema-compliant queued task records.",
         "Goal metadata, risk, acceptance criteria and dependencies are preserved.",
@@ -198,7 +198,7 @@
         "Conflicting task IDs or partial plans fail closed."
       ],
       "completed_at": "2026-12-02T00:55:00.000Z",
-      "evidence": "PR #132 merged at e60ba9c9349381d1679f634f948055e7886cb9f3; CI run 46782693647 passed; Agent Queue run 46782693686 passed."
+      "evidence": "PR #132 merged at e60ba9c9349381d1679f634f948055e7886cb9f3; CI run 46782693647 passed; Agent Queue run 46782693686 passed. PR #136 (validated-plan issue checkpoint workflow) is open and awaiting owner review; not merged."
     },
     {
       "id": "add-agent-progress-summary",
@@ -220,6 +220,50 @@
       ],
       "completed_at": "2026-12-02T00:55:00.000Z",
       "evidence": "PR #131 merged at 92559b646b4c489d6a8764e619a1a57ae8131042; Issue #78 checkpoint comment 7324654007 updated after merge."
+    },
+    {
+      "id": "add-read-only-discovery-snapshot",
+      "title": "Add deterministic read-only discovery snapshot for queue health",
+      "description": "Classify ready tasks, dependency and retry waits, blocked/stale work, validation waits and quota waits without mutating queue state.",
+      "status": "completed",
+      "priority": 68,
+      "dependencies": [
+        "add-strict-task-queue-schema",
+        "add-scheduled-queue-runner"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T01:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Pure read-only snapshot and deterministic tests merged; integration with scheduled runner intentionally remains a separate task.",
+      "acceptance_criteria": [
+        "Snapshot is deterministic with injected clock.",
+        "Ready/dependency/retry/blocked/stale/validation/quota states are classified.",
+        "Inputs are not mutated and invalid schema/status/timestamp is rejected.",
+        "No queue writes or automatic task creation occur."
+      ],
+      "completed_at": "2026-12-02T02:40:21.000Z",
+      "evidence": "PR #137 merged at 7cf4b9062c8de70b6dc4f928ef73119415697084; CI checks 143149215578 and 143149215408 passed; Cloudflare PR preview build 143149576076 succeeded. Preview only; no production deploy."
+    },
+    {
+      "id": "integrate-discovery-snapshot-with-scheduled-runner",
+      "title": "Integrate advisory discovery snapshot into scheduled queue reporting",
+      "description": "Load validated queue/state snapshots in the scheduled runner, emit a bounded discovery report and surface signals without auto-creating tasks or changing queue transitions.",
+      "status": "queued",
+      "priority": 67,
+      "dependencies": [
+        "add-read-only-discovery-snapshot"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T02:40:21.000Z",
+      "retry_after": null,
+      "checkpoint": "Not started. Must preserve read-only semantics and avoid changing queue ownership/claim behavior.",
+      "acceptance_criteria": [
+        "Runner loads validated queue and state safely.",
+        "Discovery snapshot is emitted as an artifact or issue summary.",
+        "Discovery never mutates queue or creates tasks.",
+        "Tests cover empty queue, dependency wait, stale work and quota wait.",
+        "Scheduled workflow permissions remain unchanged unless separately reviewed."
+      ]
     }
   ]
 }
