@@ -118,44 +118,46 @@ jobs:
 
           echo "PR passed the narrow low-risk auto-merge policy."
 
-      - name: Wait for all PR validation checks on the exact tested commit
+      - name: Verify originating Agent Team validation and any reported PR checks
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
           TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
         run: |
           set -euo pipefail
-          REQUIRED=("Validate UI changes" "Validate AI feature changes")
-          if [ "${{ steps.policy.outputs.agent_files }}" = "true" ]; then
-            REQUIRED+=("Validate Agent Queue")
+
+          # The Agent Team creates PRs with GITHUB_TOKEN, which does not
+          # trigger pull_request workflows. Its exact originating run is the
+          # authoritative Build/TypeScript/Lint/Test validation record.
+          JOBS="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs")"
+          VALIDATION="$(printf '%s' "$JOBS" | jq -c '[.jobs[] | select(.name == "Validate generated patch (no secrets or write token)")] | last // empty')"
+          if [ -z "$VALIDATION" ] || [ "$(printf '%s' "$VALIDATION" | jq -r '.conclusion // "pending"')" != "success" ]; then
+            echo "The exact originating Agent Team validation job did not succeed. Refusing auto-merge."
+            exit 1
           fi
+
+          # Check any checks that GitHub or an installed app did report for
+          # this exact PR commit. Do not require pull_request checks that may
+          # not be emitted for GITHUB_TOKEN-created PRs.
           for attempt in {1..24}; do
             CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
-            ALL_PASSED=true
-            for NAME in "${REQUIRED[@]}"; do
-              MATCH="$(printf '%s' "$CHECKS" | jq --arg name "$NAME" '[.[] | select(.name == $name)]')"
-              COUNT="$(printf '%s' "$MATCH" | jq 'length')"
-              if [ "$COUNT" -eq 0 ]; then
-                ALL_PASSED=false
-                continue
-              fi
-              STATUS="$(printf '%s' "$MATCH" | jq -r 'map(select(.status == "completed")) | last.conclusion // "pending"')"
-              if [ "$STATUS" != "success" ]; then
-                if [ "$STATUS" != "pending" ]; then
-                  echo "$NAME did not pass (conclusion: $STATUS). Refusing auto-merge."
-                  exit 1
-                fi
-                ALL_PASSED=false
-              fi
-            done
-            if [ "$ALL_PASSED" = "true" ]; then
-              echo "All required PR validations passed for the exact tested commit."
+            BAD="$(printf '%s' "$CHECKS" | jq -r '[.[] | select(.status == "completed" and (.conclusion // "") != "success")] | map(.name + ": " + (.conclusion // "unknown")) | .[]')"
+            if [ -n "$BAD" ]; then
+              echo "A reported PR check did not pass:"
+              printf '%s\n' "$BAD"
+              echo "Refusing auto-merge."
+              exit 1
+            fi
+            PENDING="$(printf '%s' "$CHECKS" | jq '[.[] | select(.status != "completed")] | length')"
+            if [ "$PENDING" -eq 0 ]; then
+              echo "Originating Agent Team validation passed; all reported PR checks are complete and successful."
               exit 0
             fi
-            echo "Waiting for all required PR checks on $TESTED_SHA (attempt $attempt/24)."
+            echo "Waiting for $PENDING reported PR check(s) on $TESTED_SHA (attempt $attempt/24)."
             sleep 10
           done
-          echo "Timed out waiting for required PR validations. Refusing auto-merge."
+          echo "Timed out waiting for reported PR checks. Refusing auto-merge."
           exit 1
 
       - name: Merge eligible pull request
