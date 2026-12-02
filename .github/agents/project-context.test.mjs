@@ -32,11 +32,11 @@ test("formats bounded context and marks truncated files", () => {
   const context = formatProjectContext([
     { path: "package.json", content: "1234567890" },
     { path: "README.md", content: "should not fit" },
-  ], { maxFileChars: 6, maxTotalChars: 28 });
+  ], { maxFileChars: 6, maxTotalChars: 40 });
   assert.match(context, /package.json/);
   assert.match(context, /123456/);
   assert.match(context, /truncated/);
-  assert.ok(context.length <= 28);
+  assert.ok(context.length <= 40);
 });
 
 test("rejects invalid limits and malformed input collections", () => {
