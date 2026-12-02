@@ -41,17 +41,19 @@ export function buildRoadmapTaskProposals(discovery, queue, { limit = 50 } = {})
 
   const proposals = [];
   const duplicates = [];
+  const seenTitles = new Set(existingTitles.keys());
   for (const item of discovery.items) {
     if (!item || typeof item.title !== "string" || !item.title.trim()) continue;
     const titleKey = normalize(item.title);
     const existingId = existingTitles.get(titleKey);
     const id = stableProposalId(item.stage, item.title);
-    if (existingId || existingIds.has(id)) {
+    if (seenTitles.has(titleKey) || existingIds.has(id)) {
       duplicates.push({ title: item.title, existing_task_id: existingId || id });
       continue;
     }
     if (proposals.length >= limit) continue;
     const requiresOwnerReview = item.requires_owner_review === true || item.risk === "owner_review";
+    seenTitles.add(titleKey);
     proposals.push({
       id,
       title: item.title.trim(),
