@@ -44,7 +44,7 @@ jobs:
           META_RUN_ID="$(jq -r '.run_id' "$META")"
           BRANCH="$(jq -r '.branch' "$META")"
           TESTED_SHA="$(jq -r '.head_sha' "$META")"
-          if [ "$META_RUN_ID" != "$RUN_ID" ] || [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID$ ]] || [[ ! "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+          if [ "$META_RUN_ID" != "$RUN_ID" ] || [[ ! "$BRANCH" =~ ^agents/[a-z0-9-]+-$RUN_ID(-attempt-[0-9]+)?$ ]] || [[ ! "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "Artifact does not match the originating run. No merge."
             exit 1
           fi
