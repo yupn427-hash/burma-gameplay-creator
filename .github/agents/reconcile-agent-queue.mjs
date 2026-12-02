@@ -93,7 +93,8 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     } else if (pr.state === "open" && pr.base?.ref === "main") {
       task.status = "awaiting_validation";
       task.pr_url = prUrl;
-      task.commit_sha = pr.head?.sha || null;
+      if (pr.head?.sha) task.commit_sha = pr.head.sha;
+      else delete task.commit_sha;
       task.checkpoint = "Pull request is open; waiting for required checks and merge.";
     } else if (pr.state === "closed" && pr.merged !== true) {
       const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));

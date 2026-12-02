@@ -172,8 +172,10 @@ async function transition(id, status, details = {}) {
         task.blocked_reason = "Maximum automatic attempts reached: " + task.last_error;
       }
     } else if (status === "awaiting_validation") {
-      task.pr_url = details.pr_url || null;
-      task.commit_sha = details.commit_sha || null;
+      if (details.pr_url) task.pr_url = details.pr_url;
+      else delete task.pr_url;
+      if (details.commit_sha) task.commit_sha = details.commit_sha;
+      else delete task.commit_sha;
     }
     await save(queue);
     await stateUpdate({ active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
