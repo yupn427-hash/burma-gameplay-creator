@@ -45,10 +45,48 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Create isolated one-task queue snapshot (temporary only)
+        id: test_queue
+        env:
+          INPUT_TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          import { validateTaskQueue } from './.github/agents/task-queue.mjs';
+          const now = new Date().toISOString();
+          const id = 'isolated-test-' + process.env.GITHUB_RUN_ID;
+          const task = {
+            id,
+            title: 'Isolated Agent Team test task',
+            description: process.env.INPUT_TASK,
+            status: 'in_progress',
+            priority: 1,
+            dependencies: [],
+            attempt_count: 1,
+            created_at: now,
+            retry_after: null,
+            checkpoint: 'Synthetic test-only task; not stored in the production queue.',
+            acceptance_criteria: ['The isolated Agent Team processes this test task without accessing production queue state.'],
+            definition_of_done: ['The generated patch passes the isolated validation job.'],
+            estimated_files: 5,
+            risk: 'routine',
+            claimed_by: 'isolated-test-run:' + process.env.GITHUB_RUN_ID,
+            started_at: now,
+            updated_at: now
+          };
+          const queue = { schema_version: 1, updated_at: now, tasks: [task] };
+          validateTaskQueue(queue);
+          await fs.writeFile('/tmp/isolated-test-queue.json', JSON.stringify(queue), { mode: 0o600 });
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'task_id=' + id + '\n');
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + JSON.stringify(queue) + '\n');
+          NODE
       - name: Run the existing bounded Agent Team
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ inputs.task }}
+          AGENT_TASK_ID: ${{ steps.test_queue.outputs.task_id }}
+          AGENT_QUEUE_SNAPSHOT: ${{ steps.test_queue.outputs.snapshot }}
           AGENT_ATTEMPT_COUNT: "1"
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
