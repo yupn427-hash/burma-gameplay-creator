@@ -70,7 +70,16 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
         run: node .github/agents/run-agents.mjs build
+      - name: Upload validated goal-plan checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan.json
+          if-no-files-found: ignore
+          retention-days: 2
       - name: Upload structured agent failure checkpoint
         if: failure()
         uses: actions/upload-artifact@v4
@@ -95,6 +104,38 @@ jobs:
             /tmp/agent.patch.sha256
           if-no-files-found: error
           retention-days: 2
+
+  persist-goal-plan:
+    name: Persist validated goal plan independently of patch validation
+    needs: [generate]
+    if: ${{ always() && (needs.generate.result == 'success' || needs.generate.result == 'failure') && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha || 'main' }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download validated goal-plan checkpoint when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan
+      - name: Validate and persist goal-plan checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+        run: node .github/agents/goal-plan-checkpoint.mjs /tmp/agent-goal-plan/agent-goal-plan.json
 
   report-failure:
     name: Report quota or provider failure to task issue
