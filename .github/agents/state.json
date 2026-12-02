@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T09:56:07Z",
-    "summary": "Stage 2 discovery and planning is complete. Stage 3 budgets (PR #165) and bounded exponential backoff (PR #166) are merged. Queue checkpoint restore fix PR #169 is merged at d68f4c1f; main CI and Cloudflare production deployment are running. Idempotent PR publication replacement PR #170 has been updated at 83f9adfd; CI, workflow validation, AI/UI validation and Cloudflare preview build all pass. PR #170 changes .github/workflows/ai-agent-team.yml and remains open pending owner-controlled merge. Do not trigger the scheduled queue runner until publication idempotency is active; next prove checkpoint restore, task retry, duplicate-free PR/comment publication and completion evidence.",
-    "commit": "d68f4c1f19c89367e0859fb2bd03f360c3897399"
+    "at": "2026-12-02T10:02:00Z",
+    "summary": "Stage 2 discovery and planning is complete. Stage 3 budgets (PR #165), quota-aware resume (PR #95) and bounded exponential backoff (PR #166) are merged. Queue checkpoint restore fix PR #169 is merged at d68f4c1f; exact-main CI, Cloudflare deploy and Workers build all completed successfully. Documentation reconciliation PR #171 is merged at 22a69416. Idempotent publication workflow PR #170 is validated at head 83f9adfd (CI, workflow validation, AI/UI validation and Cloudflare preview all pass), but its base is behind current main and GitHub reports it non-mergeable; refresh/revalidate it before merge. It changes .github/workflows/ai-agent-team.yml, so keep the owner-controlled merge gate. Do not trigger the scheduled queue runner until idempotent publication is active. Next prove checkpoint restore, bounded retry, duplicate-free PR/comment publication and completion evidence.",
+    "commit": "22a69416057e0f5ce742e0ff63ea7f99caedf86c"
   },
   "quota": {
     "policy": "free-tier-only",
