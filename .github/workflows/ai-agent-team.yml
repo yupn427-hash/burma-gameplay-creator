@@ -141,7 +141,7 @@ jobs:
         with:
           node-version: 22
       - name: Download validated goal-plan checkpoint when available
-        if: ${{ inputs.task_id == '' }}
+        if: ${{ !inputs.task_id }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
