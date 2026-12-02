@@ -1,13 +1,6 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 
-function parseRetryDelay(details) {
-  if (!Array.isArray(details)) return 0;
-  const retry = details.find((item) => String(item?.["@type"] || "").includes("RetryInfo"));
-  const match = String(retry?.retryDelay || "").match(/^(\d+(?:\.\d+)?)s$/);
-  return match ? Number(match[1]) : 0;
-}
-
 /**
  * Ask the planning model for one goal and its dependency-aware task plan.
  * fetchImpl is injectable so tests never require network access.
