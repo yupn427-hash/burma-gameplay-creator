@@ -8,7 +8,7 @@ const roadmap = [
   "- [ ] Add a bounded research cache.",
   "- [ ] Add routine planning telemetry.",
   "## Stage 0 — Foundation and safe release",
-  "- [ ] Verify branch protection / rulesets and required check policy.",
+  "- [ ] Verify repository branch protection / rulesets and required check policy.",
 ].join("\n");
 const seedQueue = () => ({
   schema_version: 1,
@@ -28,8 +28,8 @@ const seedQueue = () => ({
   }],
 });
 const proposals = [
-  { id: "roadmap-stage-2-add-a-bounded-research-cache-x1", title: "Add a bounded research cache.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
-  { id: "roadmap-stage-2-add-routine-planning-telemetry-x2", title: "Add routine planning telemetry.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
+  { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-a-6gsth9", title: "Add a bounded research cache.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
+  { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-r-41qm3a", title: "Add routine planning telemetry.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
 ];
 function checkpoint(decisions, { user = "github-actions[bot]", recordedAt = "2026-12-02T01:00:00.000Z" } = {}) {
   const payload = Buffer.from(JSON.stringify({
@@ -97,8 +97,8 @@ test("is idempotent when the same accepted checkpoint is reconciled twice", () =
 test("rejects an accepted owner-review proposal", () => {
   const ownerReview = {
     ...accepted,
-    id: "roadmap-stage-0-verify-branch-protection-rulesets-and-required-check-policy-x3",
-    proposal_title: "Verify branch protection / rulesets and required check policy.",
+    id: "roadmap-stage-0-foundation-and-safe-release-verify-repo-udz4e8",
+    proposal_title: "Verify repository branch protection / rulesets and required check policy.",
     dependencies: [],
   };
   const result = reconcileChiefProposalReview(seedQueue(), checkpoint([ownerReview]), {
