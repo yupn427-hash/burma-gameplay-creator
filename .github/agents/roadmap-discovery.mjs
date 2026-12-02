@@ -7,6 +7,7 @@ export function discoverUnmetRoadmapItems(markdown, { limit = 100 } = {}) {
   const items = [];
   let stage = "Uncategorized";
   let total = 0;
+  let ownerReviewCount = 0;
   for (const line of markdown.split(/\r?\n/)) {
     const heading = line.match(/^##\s+(Stage\s+\d+\s+[—-].+?)\s*$/i);
     if (heading) {
@@ -18,8 +19,9 @@ export function discoverUnmetRoadmapItems(markdown, { limit = 100 } = {}) {
     const title = checkbox[1].replace(/[*_]/g, "").replace(new RegExp(String.fromCharCode(96), "g"), "").trim();
     if (!title) continue;
     total++;
-    if (items.length >= limit) continue;
     const requiresOwnerReview = OWNER_REVIEW_PATTERN.test(title);
+    if (requiresOwnerReview) ownerReviewCount++;
+    if (items.length >= limit) continue;
     items.push({
       stage,
       title,
@@ -29,7 +31,7 @@ export function discoverUnmetRoadmapItems(markdown, { limit = 100 } = {}) {
   }
   return {
     total,
-    owner_review_count: items.filter((item) => item.requires_owner_review).length,
+    owner_review_count: ownerReviewCount,
     items,
     truncated: total > items.length,
   };
