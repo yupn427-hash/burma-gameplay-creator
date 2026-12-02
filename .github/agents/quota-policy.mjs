@@ -27,7 +27,11 @@ export function classifyGeminiFailure({ status = 0, code = "", message = "", ret
     const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 30_000 * (2 ** Math.max(0, Math.min(10, Number(attemptCount) - 1))));
     return result("rate_limit", backoff, text || "Gemini rate limit reached.");
   }
-  if (Number(status) === 0 && /fetch failed|network error|network timeout|econnreset|econnrefused|etimedout|socket hang up|connection reset|temporary failure in name resolution/.test(normalized)) {\n    const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1))));\n    return result("transient_error", backoff, text || "Temporary network failure while contacting Gemini.");\n  }\n  if (Number(status) >= 500 || Number(status) === 408) {
+  if (Number(status) === 0 && /fetch failed|network error|network timeout|econnreset|econnrefused|etimedout|socket hang up|connection reset|temporary failure in name resolution/.test(normalized)) {
+    const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1))));
+    return result("transient_error", backoff, text || "Temporary network failure while contacting Gemini.");
+  }
+  if (Number(status) >= 500 || Number(status) === 408) {
     const backoff = delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1))));
     return result("transient_error", backoff, text || "Temporary Gemini service error.");
   }
