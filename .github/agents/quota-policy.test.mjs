@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyGeminiFailure } from "./quota-policy.mjs";
+import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
 
 const now = Date.parse("2026-12-02T00:00:00.000Z");
 
@@ -32,4 +32,17 @@ test("non-retryable provider errors are blocked", () => {
   const result = classifyGeminiFailure({ status: 400, message: "Invalid model name", now });
   assert.equal(result.kind, "provider_error");
   assert.equal(result.retry_after, null);
+});
+
+
+test("parses provider RetryInfo duration values", () => {
+  const details = [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "1.25s" }];
+  assert.equal(parseGeminiRetryDelay(details), 1.25);
+});
+
+test("returns zero for absent or malformed RetryInfo", () => {
+  assert.equal(parseGeminiRetryDelay(null), 0);
+  assert.equal(parseGeminiRetryDelay([]), 0);
+  assert.equal(parseGeminiRetryDelay([{ "@type": "other", retryDelay: "2s" }]), 0);
+  assert.equal(parseGeminiRetryDelay([{ "@type": "google.rpc.RetryInfo", retryDelay: "2m" }]), 0);
 });
