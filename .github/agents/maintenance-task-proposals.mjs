@@ -22,6 +22,7 @@ export function buildMaintenanceTaskProposals({ queue, now = new Date().toISOStr
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Maintenance proposal limit must be 1-50.");
   const existingIds = new Set(queue.tasks.map((task) => task?.id).filter((id) => typeof id === "string"));
   const candidates = [];
+  let duplicateCount = 0;
   const signalCounts = { stale_in_progress: 0, blocked_task: 0, awaiting_validation: 0, repeated_failure: 0 };
   for (const task of queue.tasks) {
     if (!task || typeof task.id !== "string" || typeof task.title !== "string") continue;
@@ -37,7 +38,7 @@ export function buildMaintenanceTaskProposals({ queue, now = new Date().toISOStr
     const signal = TYPES[type];
     const signalKey = type + ":" + task.id;
     const id = "maintenance-" + type.replace(/_/g, "-") + "-" + hash(signalKey);
-    if (existingIds.has(id)) continue;
+    if (existingIds.has(id)) { duplicateCount++; continue; }
     const ownerReview = task.risk === "owner_review" || task.requires_owner_review === true;
     candidates.push({
       id, title: signal.title + ": " + task.title.slice(0, 120),
@@ -52,6 +53,6 @@ export function buildMaintenanceTaskProposals({ queue, now = new Date().toISOStr
   candidates.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
   const proposals = candidates.slice(0, limit);
   return { generated_at: new Date(nowMs).toISOString(), read_only: true, signal_counts: signalCounts,
-    total_candidates: candidates.length, proposed_count: proposals.length, duplicate_count: 0,
+    total_candidates: candidates.length + duplicateCount, proposed_count: proposals.length, duplicate_count: duplicateCount,
     truncated: candidates.length > proposals.length, proposals };
 }
