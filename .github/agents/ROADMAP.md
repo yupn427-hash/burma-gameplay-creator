@@ -18,7 +18,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Add a progress summary that is understandable from GitHub Issues and repository docs.
 
 ## Stage 2 — Autonomous discovery and planning
-- [ ] Research agent evaluates repository health, user goals, API/model changes, dependencies and free-tier constraints.
+- [x] Research agent evaluates repository health, user goals, repository dependencies and current API/model/free-tier changes using bounded official public sources (PR #157).
 - [x] Supply bounded, evidence-backed local repository context to the Research Agent (PR #143); external API/model research remains outstanding.
 - [x] Discover unchecked roadmap criteria and flag owner-review items in the scheduled read-only report (PR #145).
 - [x] Generate stable, deduplicated roadmap task proposals with owner-review flags (PR #147); proposals remain advisory until Chief planning.
