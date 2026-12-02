@@ -27,7 +27,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Add a deterministic read-only discovery snapshot for queue health (PR #137) and publish its advisory report from the scheduled runner (PR #140).
 - [x] Import validated Chief-approved routine roadmap proposals into the durable queue with idempotency, dependency and owner-review gates (PR #153).
 - [ ] Chief creates prioritized tasks from failures and maintenance signals; these signals are not yet converted into proposals.
-- [ ] Planner estimates task size/risk and splits tasks that exceed one run.
+- [x] Planner estimates per-task file scope and rejects oversized plans unless work is split into dependency-ordered tasks of at most five files (PR #155).
 - [ ] Require explicit acceptance criteria and definition-of-done checks for every outcome.
 
 ## Stage 3 — Resumable execution
