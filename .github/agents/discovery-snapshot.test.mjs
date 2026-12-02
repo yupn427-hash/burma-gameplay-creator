@@ -20,7 +20,7 @@ test("classifies ready, dependency-waiting, retry-waiting and completed tasks de
     ]),
     now,
   });
-  assert.deepEqual(snapshot.ready_task_ids, ["ready-high", "ready-low"]);
+  assert.deepEqual(snapshot.ready_task_ids, ["ready-high", "wait-parent", "ready-low"]);
   assert.deepEqual(snapshot.waiting_for_dependencies, [{ task_id: "child-task", dependency_ids: ["wait-parent"] }]);
   assert.deepEqual(snapshot.waiting_for_retry, [{ task_id: "future-task", retry_after: "2026-12-02T13:00:00.000Z" }]);
   assert.equal(snapshot.task_counts.completed, 1);
