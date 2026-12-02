@@ -66,7 +66,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   if (!response.ok) {
     const providerError = payload?.error || {};
     const retryInfo = Array.isArray(providerError.details) ? providerError.details.find((item) => String(item?.["@type"] || "").includes("RetryInfo")) : null;
-    const retryDelay = String(retryInfo?.retryDelay || "").match(/^(\\d+(?:\\.\\d+)?)s$/);
+    const retryDelaySeconds = parseGeminiRetryDelay(retryInfo ? [retryInfo] : []);
     const error = new Error(String(providerError.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
