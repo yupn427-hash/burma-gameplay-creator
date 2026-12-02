@@ -98,6 +98,12 @@ if (MODE === "debug") {
   await agentCooldown("Goal Planner");
   const goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context });
   console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
+  if (process.env.AGENT_GOAL_PLAN_PATH) {
+    const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
+    if (Buffer.byteLength(checkpoint, "utf8") > 40000) throw new Error("Validated goal plan is too large for a durable issue checkpoint.");
+    await fs.writeFile(process.env.AGENT_GOAL_PLAN_PATH, checkpoint, { encoding: "utf8", mode: 0o600 });
+    console.log("Wrote validated goal-plan checkpoint artifact.");
+  }
   await agentCooldown("Chief Agent");
   const plan = await askAgent(chiefRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlan) + "\n\nCreate a concise implementation plan with acceptance criteria.", context, 3000);
   console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
