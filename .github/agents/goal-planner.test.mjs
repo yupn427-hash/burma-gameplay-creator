@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 
 const validPlan = {
-  goal: { id: " g1 ", title: " Goal ", outcome: " Outcome ", acceptance_criteria: [" Done "] },
+  goal: { id: " goal-1 ", title: " Goal ", outcome: " Outcome ", acceptance_criteria: [" Done "] },
   tasks: [
     { id: "task-b", title: " B ", acceptance_criteria: [" B done "], priority: 1, risk: "low", dependencies: ["task-a"] },
     { id: "task-a", title: " A ", acceptance_criteria: [" A done "], priority: 2, risk: "low", dependencies: [] },
@@ -28,7 +28,7 @@ test("planner returns only normalized validated plan and deterministic execution
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
     fetchImpl: mockedFetch(JSON.stringify(validPlan)),
   });
-  assert.equal(result.goal.id, "g1");
+  assert.equal(result.goal.id, "goal-1");
   assert.equal(result.goal.title, "Goal");
   assert.equal(result.tasks[0].title, "B");
   assert.deepEqual(result.executionOrder, ["task-a", "task-b"]);

@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -14,6 +15,21 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
     if (!issueMatch) continue;
     const comments = await getIssueComments(Number(issueMatch[1]));
+    const goalPlanComments = comments.filter((comment) =>
+      typeof comment.body === "string" && /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/.test(comment.body)
+    );
+    for (const comment of goalPlanComments) {
+      const encodedPlan = comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)?.[1];
+      let plan;
+      try { plan = JSON.parse(Buffer.from(encodedPlan || "", "base64").toString("utf8")); }
+      catch { throw new Error("Invalid durable goal-plan payload on issue #" + issueMatch[1] + "."); }
+      const mergedPlan = mergeGoalPlanIntoQueue(queue, plan, { now });
+      if (mergedPlan.addedTaskIds.length) {
+        queue.tasks = mergedPlan.queue.tasks;
+        queue.updated_at = mergedPlan.queue.updated_at;
+        changed++;
+      }
+    }
     const failureIndex = comments.findLastIndex((comment) =>
       typeof comment.body === "string" && /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/.test(comment.body)
     );
@@ -77,7 +93,8 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     } else if (pr.state === "open" && pr.base?.ref === "main") {
       task.status = "awaiting_validation";
       task.pr_url = prUrl;
-      task.commit_sha = pr.head?.sha || null;
+      if (pr.head?.sha) task.commit_sha = pr.head.sha;
+      else delete task.commit_sha;
       task.checkpoint = "Pull request is open; waiting for required checks and merge.";
     } else if (pr.state === "closed" && pr.merged !== true) {
       const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));

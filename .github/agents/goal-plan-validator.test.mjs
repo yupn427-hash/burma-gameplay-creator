@@ -18,8 +18,8 @@ test("accepts valid plan and returns stable topological order", () => {
 });
 test("uses task ID as deterministic tie-break for independent tasks", () => {
   const plan = validPlan();
-  plan.tasks = [task("z"), task("b"), task("a")];
-  assert.deepEqual(validateGoalPlan(plan).executionOrder, ["a", "b", "z"]);
+  plan.tasks = [task("task-z"), task("task-b"), task("task-a")];
+  assert.deepEqual(validateGoalPlan(plan).executionOrder, ["task-a", "task-b", "task-z"]);
 });
 test("rejects non-object or missing goal and task structures", () => {
   for (const value of [null, [], "bad", {}]) assert.equal(validateGoalPlan(value).valid, false);
@@ -33,7 +33,7 @@ test("rejects missing, blank, and malformed goal fields", () => {
 });
 test("rejects malformed task fields including priority, risk and criteria", () => {
   const plan = validPlan();
-  plan.tasks[0] = { id: "x", title: "", acceptance_criteria: [], priority: Infinity, risk: "", dependencies: [] };
+  plan.tasks[0] = { id: "task-x", title: "", acceptance_criteria: [], priority: Infinity, risk: "", dependencies: [] };
   const result = validateGoalPlan(plan);
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /title/);
@@ -47,7 +47,7 @@ test("rejects duplicate task IDs after trimming", () => {
 });
 test("rejects missing dependencies and non-string dependency IDs", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["missing", 42])];
+  plan.tasks = [task("task-a", ["task-missing", 42])];
   const result = validateGoalPlan(plan);
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /dependency IDs must be non-empty strings/);
@@ -55,14 +55,14 @@ test("rejects missing dependencies and non-string dependency IDs", () => {
 });
 test("rejects self-dependencies and duplicate dependency IDs", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["a", "a"])];
+  plan.tasks = [task("task-a", ["task-a", "task-a"])];
   const errors = validateGoalPlan(plan).errors.join(" ");
   assert.match(errors, /self-dependency/);
   assert.match(errors, /duplicate dependency IDs/);
 });
 test("rejects multi-node dependency cycles", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["b"]), task("b", ["a"])];
+  plan.tasks = [task("task-a", ["task-b"]), task("task-b", ["task-a"])];
   assert.match(validateGoalPlan(plan).errors.join(" "), /cycle detected/);
 });
 test("rejects planner-supplied completion claims on goal or task", () => {
@@ -88,6 +88,6 @@ test("does not mutate input and returns a normalized independent copy", () => {
 });
 test("rejects duplicate task IDs even when dependencies are disconnected", () => {
   const plan = validPlan();
-  plan.tasks = [task("x"), task("x")];
+  plan.tasks = [task("task-x"), task("task-x")];
   assert.equal(validateGoalPlan(plan).valid, false);
 });

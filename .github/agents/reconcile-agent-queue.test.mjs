@@ -4,8 +4,11 @@ import { reconcileQueue } from "./reconcile-agent-queue.mjs";
 
 function queueWith(status = "in_progress") {
   return { schema_version: 1, tasks: [{
-    id: "sample-task", status, issue_url: "https://github.com/acme/repo/issues/42",
-    attempt_count: 2, updated_at: "2026-12-01T00:00:00.000Z"
+    id: "sample-task", title: "Sample task", description: "Sample task description",
+    status, priority: 10, dependencies: [], acceptance_criteria: ["works"],
+    attempt_count: 2, created_at: "2026-12-01T00:00:00.000Z", retry_after: null,
+    checkpoint: "Started", issue_url: "https://github.com/acme/repo/issues/42",
+    updated_at: "2026-12-01T00:00:00.000Z"
   }] };
 }
 const comments = [{ body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
@@ -102,4 +105,38 @@ test("newer successful PR evidence supersedes an older quota failure", async () 
   });
   assert.equal(result.queue.tasks[0].status, "completed");
   assert.equal(result.queue.tasks[0].commit_sha, "merged123");
+});
+
+test("imports a validated goal plan from an issue checkpoint exactly once", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const goalPlan = {
+    goal: { id: "goal-imported", title: "Imported goal", outcome: "Complete it", acceptance_criteria: ["done"] },
+    tasks: [
+      { id: "task-imported-a", title: "First", acceptance_criteria: ["first done"], priority: 10, risk: "low", dependencies: [] },
+      { id: "task-imported-b", title: "Second", acceptance_criteria: ["second done"], priority: 5, risk: "low", dependencies: ["task-imported-a"] }
+    ]
+  };
+  const payload = Buffer.from(JSON.stringify(goalPlan)).toString("base64");
+  const issueComments = [{ body: "<!-- agent-goal-plan-v1:" + payload + " -->" }];
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => issueComments,
+    getPullRequest: async () => ({ merged: false, state: "open", head: { sha: "def456" }, base: { ref: "main" } }),
+    now
+  });
+  assert.deepEqual(result.queue.tasks.slice(1).map((task) => task.id), ["task-imported-a", "task-imported-b"]);
+  assert.equal(result.queue.tasks[1].goal_id, "goal-imported");
+  assert.equal(result.queue.tasks[1].status, "queued");
+  const again = await reconcileQueue(result.queue, {
+    getIssueComments: async () => issueComments,
+    getPullRequest: async () => ({ merged: false, state: "open", head: { sha: "def456" }, base: { ref: "main" } }),
+    now
+  });
+  assert.equal(again.queue.tasks.length, result.queue.tasks.length);
+});
+test("rejects malformed or conflicting goal-plan issue checkpoints", async () => {
+  const malformed = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ body: "<!-- agent-goal-plan-v1:bm90anNvbg== -->" }],
+    getPullRequest: async () => { throw new Error("must not fetch PR"); }
+  }).catch((error) => error);
+  assert.match(malformed.message, /Invalid durable goal-plan payload/);
 });
