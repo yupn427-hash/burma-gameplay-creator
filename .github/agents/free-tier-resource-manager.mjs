@@ -8,6 +8,8 @@ export const MAX_ERROR_CHARS = 1000;
 
 const LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
 const FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "provider_error"]);
+const RETRYABLE_FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "legacy_quota_wait"]);
+const VALID_FAILURE_KINDS = new Set([...FAILURE_KINDS, "legacy_quota_wait"]);
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -24,12 +26,12 @@ function parseTime(value, label = "timestamp") {
 }
 
 function requireNonNegativeInteger(value, label) {
-  if (!Number.isInteger(value) || value < 0) throw new Error(label + " must be a non-negative integer.");
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(label + " must be a non-negative integer.");
   return value;
 }
 
 function requirePositiveInteger(value, label) {
-  if (!Number.isInteger(value) || value < 1) throw new Error(label + " must be a positive integer.");
+  if (!Number.isSafeInteger(value) || value < 1) throw new Error(label + " must be a positive integer.");
   return value;
 }
 
@@ -41,6 +43,10 @@ function requireString(value, label) {
 export function redactResourceMessage(value) {
   return String(value ?? "")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
+    .replace(/\b(?:ghp|gho|ghu|ghs|github_pat)_[A-Za-z0-9_]{12,}\b/g, "[REDACTED]")
+    .replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED]")
+    .replace(/\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g, "[REDACTED]")
+    .replace(/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED]")
     .replace(/\b(api[_-]?key|token|secret|password)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
     .slice(0, MAX_ERROR_CHARS);
@@ -85,6 +91,9 @@ function validateProvider(provider, key) {
   }
   if (provider.last_failure_kind !== null && provider.last_failure_kind !== undefined && typeof provider.last_failure_kind !== "string") {
     throw new Error("Provider " + key + ".last_failure_kind must be a string or null.");
+  }
+  if (provider.last_failure_kind !== null && provider.last_failure_kind !== undefined && !VALID_FAILURE_KINDS.has(provider.last_failure_kind)) {
+    throw new Error("Provider " + key + ".last_failure_kind is not recognized.");
   }
   parseTime(provider.updated_at, "Provider " + key + ".updated_at");
   return true;
@@ -211,9 +220,8 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
   const next = structuredClone(ledger);
   const entry = next.providers[provider];
   if (!entry) throw new Error("Provider not configured: " + provider + ".");
-  const key = idempotencyKey === null || idempotencyKey === undefined
-    ? provider + ":usage:" + atMs + ":" + callCount + ":" + input + ":" + output + ":" + next.events.length
-    : requireString(idempotencyKey, "idempotencyKey");
+  if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
+  const key = requireString(idempotencyKey, "idempotencyKey");
   if (next.events.some((event) => event.idempotency_key === key)) return next;
   if (model !== null && model !== undefined && entry.model !== "unknown" && entry.model !== model) {
     throw new Error("Model mismatch for provider " + provider + ".");
@@ -289,9 +297,8 @@ export function applyFailure(ledger, { provider = DEFAULT_PROVIDER, failure, at 
   const entry = next.providers[provider];
   if (!entry) throw new Error("Provider not configured: " + provider + ".");
   const kind = FAILURE_KINDS.has(failure.kind) ? failure.kind : "provider_error";
-  const key = idempotencyKey === null || idempotencyKey === undefined
-    ? provider + ":failure:" + atMs + ":" + kind + ":" + next.events.length
-    : requireString(idempotencyKey, "idempotencyKey");
+  if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
+  const key = requireString(idempotencyKey, "idempotencyKey");
   if (next.events.some((event) => event.idempotency_key === key)) return next;
   let retryAt = failure.retry_after === null || failure.retry_after === undefined ? null : parseTime(failure.retry_after, "failure.retry_after");
   if (retryAt !== null && retryAt < atMs) retryAt = atMs;
@@ -332,7 +339,17 @@ export function canRun(ledger, { provider = DEFAULT_PROVIDER, calls = 1, tokens 
   const entry = ledger.providers[provider];
   if (!entry) return { allowed: false, reason: "provider-not-configured", next_eligible_at: null, remaining: null };
   const rolled = rollProviderWindows(entry, atMs);
-  if (rolled.last_failure_kind === "provider_error") {
+  const failureKind = rolled.last_failure_kind;
+  if (failureKind && !VALID_FAILURE_KINDS.has(failureKind)) {
+    return { allowed: false, reason: "provider-error-requires-review", next_eligible_at: null, remaining: null };
+  }
+  if (failureKind === "provider_error") {
+    return { allowed: false, reason: "provider-error-requires-review", next_eligible_at: null, remaining: null };
+  }
+  if (failureKind && !RETRYABLE_FAILURE_KINDS.has(failureKind)) {
+    return { allowed: false, reason: "provider-error-requires-review", next_eligible_at: null, remaining: null };
+  }
+  if (failureKind && !rolled.retry_after) {
     return { allowed: false, reason: "provider-error-requires-review", next_eligible_at: null, remaining: null };
   }
   if (rolled.retry_after && Date.parse(rolled.retry_after) > atMs) {

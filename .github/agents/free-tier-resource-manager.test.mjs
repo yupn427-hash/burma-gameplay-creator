@@ -12,6 +12,7 @@ import {
   ensureProvider,
   nextEligibleAt,
   recordUsage,
+  redactResourceMessage,
   summarize,
   validateLedger
 } from "./free-tier-resource-manager.mjs";
@@ -196,12 +197,48 @@ test("extends retry_after monotonically and redacts secrets", () => {
   assert.match(ledger.providers.gemini.last_error, /REDACTED/);
 });
 
+test("redacts GitHub, Slack, OpenAI, and AWS token formats", () => {
+  const tokens = [
+    "ghp_abcdefghijklmnopqrstuvwxyz",
+    "github_pat_abcdefghijklmnopqrstuvwxyz",
+    "sk-abcdefghijklmnopqrstuvwxyz",
+    "xoxb-abcdefghijklmnopqrstuvwxyz",
+    "AKIAABCDEFGHIJKLMNOP",
+  ];
+  for (const token of tokens) assert.equal(redactResourceMessage(token), "[REDACTED]");
+});
+
+test("rejects unknown last_failure_kind values", () => {
+  const ledger = ledgerWith();
+  ledger.providers.gemini.last_failure_kind = "weird_unknown_kind";
+  assert.throws(() => validateLedger(ledger), /not recognized/);
+});
+
+test("blocks a retryable failure kind that has no retry timestamp", () => {
+  const ledger = ledgerWith();
+  ledger.providers.gemini.last_failure_kind = "daily_quota";
+  ledger.providers.gemini.retry_after = null;
+  assert.equal(canRun(ledger, { provider: "gemini", at: NOW }).reason, "provider-error-requires-review");
+});
+
+test("supports a migrated legacy quota wait with a retry timestamp", () => {
+  const ledger = ledgerWith();
+  ledger.providers.gemini.last_failure_kind = "legacy_quota_wait";
+  ledger.providers.gemini.retry_after = "2026-12-03T00:00:00.000Z";
+  assert.equal(canRun(ledger, { provider: "gemini", at: NOW }).reason, "quota-wait");
+});
+
 test("replaying the same failure idempotency key does not duplicate the event", () => {
   const failure = classifyFailure({ status: 429, message: "rate limit", now: NOW });
   const first = applyFailure(ledgerWith(), { failure, at: NOW, idempotencyKey: "same-failure" });
   const second = applyFailure(first, { failure, at: NOW, idempotencyKey: "same-failure" });
   assert.equal(second.events.length, 1);
   assert.equal(second.providers.gemini.retry_after, first.providers.gemini.retry_after);
+});
+
+test("requires an explicit idempotency key for usage and failure events", () => {
+  assert.throws(() => recordUsage(ledgerWith(), { calls: 1 }), /idempotencyKey/);
+  assert.throws(() => applyFailure(ledgerWith(), { failure: { kind: "daily_quota" } }), /idempotencyKey/);
 });
 
 test("uses the daily or monthly reset when a failure has no retry_after", () => {
@@ -305,9 +342,11 @@ test("rejects invalid usage and failure inputs", () => {
   const ledger = ledgerWith();
   assert.throws(() => recordUsage(ledger, { calls: 0 }), /positive integer/);
   assert.throws(() => recordUsage(ledger, { inputTokens: -1 }), /non-negative integer/);
+  assert.throws(() => recordUsage(ledger, { calls: Number.MAX_SAFE_INTEGER + 1, idempotencyKey: "unsafe-calls" }), /positive integer/);
+  assert.throws(() => recordUsage(ledger, { inputTokens: Number.MAX_SAFE_INTEGER + 1, idempotencyKey: "unsafe-tokens" }), /non-negative integer/);
   assert.throws(() => recordUsage(ledger, { provider: "missing" }), /Provider not configured/);
-  assert.throws(() => recordUsage(ledger, { model: "other" }), /Model mismatch/);
+  assert.throws(() => recordUsage(ledger, { model: "other", idempotencyKey: "model-mismatch" }), /Model mismatch/);
   assert.throws(() => applyFailure(ledger, { failure: null }), /failure must be an object/);
-  assert.throws(() => applyFailure(ledger, { failure: { kind: "daily_quota", retry_after: "not-a-date" } }), /Invalid failure.retry_after/);
+  assert.throws(() => applyFailure(ledger, { failure: { kind: "daily_quota", retry_after: "not-a-date" }, idempotencyKey: "bad-retry" }), /Invalid failure.retry_after/);
   assert.throws(() => canRun(ledger, { calls: 0 }), /positive integer/);
 });
