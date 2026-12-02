@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
+import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -33,17 +34,13 @@ function allowedFile(file) {
   return inAgentOps ? /\.(mjs|js|json|md)$/.test(normalized) : /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
 }
 async function readProjectContext() {
-  const tracked = execFileSync("git", ["ls-files", "src", ".github/agents"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  const selected = tracked.filter((file) => {
-    const sourceContext = /(^src\/(routes|lib)\/[^/]+\.(tsx?|ts)$)|(^src\/components\/[^/]+\.(tsx?|ts)$)/.test(file);
-    const agentContext = /^\.github\/agents\/.*\.(mjs|js|json|md)$/.test(file);
-    return (sourceContext || agentContext) && !file.toLowerCase().includes("subtitle");
-  }).slice(0, 90);
-  const chunks = await Promise.all(selected.map(async (file) => {
-    try { return "\n--- " + file + " ---\n" + (await fs.readFile(path.join(ROOT, file), "utf8")).slice(0, 3500); }
-    catch { return ""; }
+  const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const selected = selectProjectContextFiles(tracked);
+  const entries = await Promise.all(selected.map(async (file) => {
+    try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
+    catch { return { path: file, content: "" }; }
   }));
-  return chunks.join("\n");
+  return formatProjectContext(entries);
 }
 async function agentCooldown(label) {
   console.log("COOLDOWN: waiting 30 seconds before " + label + " to respect provider rate limits.");
@@ -77,7 +74,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   if (!output) throw new Error("The AI agent returned an empty response.");
   return JSON.parse(output);
 }
-const researchRole = "You are Research Agent. Analyze the requested outcome against the supplied repository context. Identify existing reusable capabilities, likely user needs, technical constraints and risks. Do not invent files or claim external research. Return JSON only: {\"findings\":[\"...\"],\"constraints\":[\"...\"],\"recommendations\":[\"...\"]}.";
+const researchRole = "You are Research Agent. Analyze the requested outcome against the supplied repository context. Identify existing reusable capabilities, likely user needs, technical constraints and risks. Cite exact repository file paths for concrete findings, distinguish observed facts from inferences, and do not infer runtime health from configuration alone. Do not invent files or claim external research. Return JSON only: {\"findings\":[\"...\"],\"constraints\":[\"...\"],\"recommendations\":[\"...\"]}.";
 const chiefRole = "You are Chief Agent and project manager. Create a small, safe, verifiable plan with acceptance criteria and role handoffs. Respect exact task scope. Never request secrets, weaken security, invent test results, or expand scope. Return JSON only: {\"summary\":\"...\",\"plan\":[\"...\"],\"acceptance_criteria\":[\"...\"],\"risks\":[\"...\"]}.";
 const uxRole = "You are Product and UX Agent. Review the task and research. Recommend accessible, mobile-first user flows and visual behavior consistent with the existing application. Do not invent APIs or request dependencies. Return JSON only: {\"user_flow\":[\"...\"],\"ui_requirements\":[\"...\"],\"accessibility\":[\"...\"]}.";
 const qaRole = "You are QA Agent. Derive concrete acceptance tests, edge cases and regression checks from the task, research and plan. Do not claim tests were executed. Return JSON only: {\"acceptance_tests\":[\"...\"],\"edge_cases\":[\"...\"],\"regression_checks\":[\"...\"]}.";
