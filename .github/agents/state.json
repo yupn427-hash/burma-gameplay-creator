@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T09:56:07Z",
-    "summary": "Stage 2 discovery and planning is complete. Stage 3 budgets (PR #165) and bounded exponential backoff (PR #166) are merged. Queue checkpoint restore fix PR #169 is merged at d68f4c1f; main CI and Cloudflare production deployment are running. Idempotent PR publication replacement PR #170 has been updated at 83f9adfd; CI, workflow validation, AI/UI validation and Cloudflare preview build all pass. PR #170 changes .github/workflows/ai-agent-team.yml and remains open pending owner-controlled merge. Do not trigger the scheduled queue runner until publication idempotency is active; next prove checkpoint restore, task retry, duplicate-free PR/comment publication and completion evidence.",
-    "commit": "d68f4c1f19c89367e0859fb2bd03f360c3897399"
+    "at": "2026-12-02T10:06:00.000Z",
+    "commit": "f0c485f973aac3616708e5f66c4a9c4802506101",
+    "summary": "Stage 2 discovery and planning is complete. Stage 3 run budgets (PR #165), quota-aware resume (PR #95), bounded exponential backoff (PR #166), queue checkpoint restore fix (PR #169) and idempotent agent PR/comment publication (PR #173) are merged. PR #169 main CI, Cloudflare deploy and Workers build succeeded. PR #173 exact-head CI (46857319331), workflow YAML (46857319373), AI feature (46857319325) and UI/Cloudflare preview (46857319548) checks all passed. Remaining Stage 3 proof: synchronize the Issue #78 durable queue checkpoint with current reviewed task/state files, then run one controlled scheduled dispatcher cycle to verify restore, single-task claim, checkpoint persistence, bounded retry and duplicate-free publication. Do not claim the runner milestone complete until that run has evidence."
   },
   "quota": {
     "policy": "free-tier-only",
