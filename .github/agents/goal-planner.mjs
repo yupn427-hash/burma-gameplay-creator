@@ -22,7 +22,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
       body: JSON.stringify({
         systemInstruction: {
           parts: [{
-            text: "You are the Goal Planning Agent. Return JSON only with one goal (id, title, outcome, acceptance_criteria) and a non-empty tasks array. Each task must contain id, title, acceptance_criteria, priority, risk, and dependencies. Dependencies reference task IDs. Do not include status, completed, or completion evidence claims.",
+            text: "You are the Goal Planning Agent. Return JSON only with one goal (id, title, outcome, acceptance_criteria) and a non-empty tasks array containing at most 25 tasks. Goal and task IDs must be stable lowercase slugs of 3-64 characters matching letters, digits and hyphens. Each task must contain id, title, acceptance_criteria, a finite numeric priority, a non-empty risk string, and dependencies (an array of IDs from this same plan). Do not include status, completed, or completion evidence claims.",
           }],
         },
         contents: [{
