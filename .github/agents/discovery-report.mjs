@@ -1,12 +1,13 @@
 import fs from "node:fs/promises";
 import { buildDiscoverySnapshot } from "./discovery-snapshot.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
+import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
 
 function safe(value) {
   return String(value ?? "").replace(/[|\r\n]/g, " ").slice(0, 160);
 }
 
-export function renderDiscoveryReport(snapshot) {
+export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_review_count: 0, items: [], truncated: false }) {
   const lines = [
     "## Autonomous queue discovery",
     "",
@@ -28,6 +29,12 @@ export function renderDiscoveryReport(snapshot) {
       ? "### Signals\n" + snapshot.signals.map((signal) => `- ${safe(signal.severity)}: ${safe(signal.type)} (${(signal.task_ids || []).map(safe).join(", ") || "see snapshot"})`).join("\n")
       : "No queue health signals.",
     "",
+    "## Unmet roadmap criteria",
+    "",
+    `**Unchecked criteria:** ${roadmap.total} · **Owner review:** ${roadmap.owner_review_count}`,
+    ...(roadmap.items.length ? roadmap.items.slice(0, 8).map((item) => `- ${safe(item.stage)}: ${safe(item.title)}${item.requires_owner_review ? " _(owner review required)_" : ""}`) : ["No unchecked roadmap criteria."]),
+    ...(roadmap.truncated ? ["Additional roadmap criteria omitted from this bounded report."] : []),
+    "",
     "> Advisory only. This report does not claim tasks, change statuses, or create work.",
     ""
   ];
@@ -37,9 +44,11 @@ export function renderDiscoveryReport(snapshot) {
 async function main() {
   const queue = JSON.parse(await fs.readFile(".github/agents/tasks.json", "utf8"));
   const state = JSON.parse(await fs.readFile(".github/agents/state.json", "utf8"));
+  const roadmapText = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
   validateTaskQueue(queue);
   const snapshot = buildDiscoverySnapshot({ queue, state });
-  process.stdout.write(renderDiscoveryReport(snapshot));
+  const roadmap = discoverUnmetRoadmapItems(roadmapText);
+  process.stdout.write(renderDiscoveryReport(snapshot, roadmap));
 }
 
 if (import.meta.url === new URL(process.argv[1], "file://").href) {
