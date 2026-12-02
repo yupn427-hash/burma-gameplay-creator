@@ -194,7 +194,7 @@ export function recordUsage(ledger, { provider, model = null, call_id, input_tok
   return { ledger: next, duplicate: false };
 }
 
-export function applyFailure(ledger, { provider, kind, retry_after = null, provider_status = null, message = "", at = Date.now() } = {}) {
+export function applyFailure(ledger, { provider, kind, retry_after = null, provider_status = null, at = Date.now() } = {}) {
   if (!FAILURE_KINDS.has(kind)) throw new Error("Unsupported normalized failure kind.");
   if (retry_after !== null) timestamp(retry_after, "retry_after");
   if (["daily_quota", "monthly_quota", "rate_limit", "transient_error", "legacy_quota_wait"].includes(kind) && retry_after === null) {
