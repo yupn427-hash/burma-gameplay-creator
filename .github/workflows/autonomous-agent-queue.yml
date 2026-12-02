@@ -36,8 +36,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100")"
-          STATE_COMMENT="$(printf '%s' "$COMMENTS" | jq -c '[.[] | select(.body | contains("<!-- agent-queue-state-v1:"))] | last // empty')"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
+          STATE_COMMENT="$(printf '%s' "$COMMENTS" | jq -c '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body | contains("<!-- agent-queue-state-v1:"))] | last // empty')"
           if [ -n "$STATE_COMMENT" ]; then
             ENCODED="$(printf '%s' "$STATE_COMMENT" | jq -r '.body' | sed -n 's/.*<!-- agent-queue-state-v1:\([A-Za-z0-9+/=]*\) -->.*/\1/p')"
             test -n "$ENCODED"
@@ -105,9 +105,9 @@ jobs:
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "$TASK_ID in:body" --json number,url --jq '.[0] // empty')"
+          EXISTING="$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 500 --json number,url,body | node .github/agents/task-issue-link.mjs "$TASK_ID")"
           if [ -n "$EXISTING" ]; then
-            URL="$(printf '%s' "$EXISTING" | jq -r '.url')"
+            URL="$EXISTING"
             ISSUE_NUMBER="${URL##*/}"
             echo "Reusing existing task issue: $URL"
           else
@@ -178,8 +178,8 @@ jobs:
           **Autonomous Agent Queue checkpoint**
           Updated: $(date -u +%Y-%m-%dT%H:%M:%SZ)
           This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually."
-          COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100")"
-          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.body | contains("<!-- agent-queue-state-v1:"))] | last.id // empty')"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
+          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body | contains("<!-- agent-queue-state-v1:"))] | last.id // empty')"
           if [ -n "$COMMENT_ID" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" --method PATCH -f body="$BODY" >/dev/null
           else
