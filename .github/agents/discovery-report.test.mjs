@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { renderDiscoveryReport } from "./discovery-report.mjs";
+
+const snapshot = {
+  generated_at: "2026-12-02T03:00:00.000Z",
+  task_counts: { queued: 2, in_progress: 1, retry_wait: 0, awaiting_validation: 1, blocked: 0, completed: 3 },
+  ready_task_ids: ["task-ready"],
+  waiting_for_dependencies: [{ task_id: "task-child", dependency_ids: ["task-parent"] }],
+  waiting_for_retry: [],
+  blocked_task_ids: [],
+  stale_in_progress: [{ task_id: "task-stale", last_activity_at: "2026-12-02T00:00:00.000Z" }],
+  awaiting_validation_task_ids: ["task-pr"],
+  quota_wait: null,
+  signals: [
+    { type: "stale_in_progress", severity: "warning", task_ids: ["task-stale"] },
+    { type: "dependency_wait", severity: "info", task_ids: ["task-child"] }
+  ]
+};
+
+test("renders a bounded human-readable read-only discovery report", () => {
+  const report = renderDiscoveryReport(snapshot);
+  assert.match(report, /Autonomous queue discovery/);
+  assert.match(report, /task-ready/);
+  assert.match(report, /task-child/);
+  assert.match(report, /task-stale/);
+  assert.match(report, /does not claim tasks, change statuses, or create work/);
+});
+
+test("handles empty queue snapshots without inventing work", () => {
+  const empty = {
+    ...snapshot,
+    task_counts: { queued: 0, in_progress: 0, retry_wait: 0, awaiting_validation: 0, blocked: 0, completed: 0 },
+    ready_task_ids: [], waiting_for_dependencies: [], waiting_for_retry: [],
+    blocked_task_ids: [], stale_in_progress: [], awaiting_validation_task_ids: [],
+    quota_wait: null, signals: []
+  };
+  const report = renderDiscoveryReport(empty);
+  assert.match(report, /Ready tasks:\*\* None/);
+  assert.match(report, /No queue health signals/);
+});
+
+test("sanitizes table delimiters and newlines in identifiers", () => {
+  const report = renderDiscoveryReport({ ...snapshot, ready_task_ids: ["bad|id\nsecond"] });
+  assert.match(report, /bad id second/);
+  assert.doesNotMatch(report, /bad\|id/);
+});
