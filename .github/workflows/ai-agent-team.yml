@@ -70,7 +70,17 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
         run: node .github/agents/run-agents.mjs build
+
+      - name: Upload validated goal-plan checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan.json
+          if-no-files-found: ignore
+          retention-days: 2
       - name: Upload structured agent failure checkpoint
         if: failure()
         uses: actions/upload-artifact@v4
@@ -112,6 +122,12 @@ jobs:
         with:
           name: agent-error-${{ github.run_id }}
           path: /tmp/agent-error
+      - name: Download validated goal-plan checkpoint when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan
       - name: Comment failure checkpoint on originating task issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -135,6 +151,26 @@ jobs:
           Retry after: $RETRY_AFTER
           Detail: $MESSAGE
           No paid fallback was attempted."
+
+      - name: Persist validated goal plan after a later-stage failure
+        if: ${{ always() && inputs.task_id != '' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id }}
+        run: |
+          set -euo pipefail
+          if [ ! -s /tmp/agent-goal-plan/agent-goal-plan.json ]; then
+            echo "No validated goal plan was produced before failure."
+            exit 0
+          fi
+          BYTES="$(wc -c < /tmp/agent-goal-plan/agent-goal-plan.json)"
+          if [ "$BYTES" -gt 40000 ]; then echo "Goal-plan checkpoint exceeds size limit."; exit 1; fi
+          ENCODED="$(base64 -w0 /tmp/agent-goal-plan/agent-goal-plan.json)"
+          gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-goal-plan-v1:$ENCODED -->
+          **Validated goal plan checkpoint**
+          Task: $TASK_ID
+          This plan passed strict schema, dependency and completion-claim validation."
 
   validate:
     name: Validate generated patch (no secrets or write token)
@@ -274,6 +310,11 @@ jobs:
           path: /tmp/agent-meta/agent-pr-metadata.json
           if-no-files-found: error
           retention-days: 2
+      - name: Download validated goal-plan checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan
       - name: Reply to originating task issue
         if: ${{ steps.pr.outputs.url != '' && (github.event_name == 'issues' || inputs.issue_number != '') }}
         env:
@@ -282,3 +323,20 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
           gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
+
+      - name: Persist validated goal plan to the durable queue issue
+        if: ${{ steps.pr.outputs.url != '' && inputs.task_id != '' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id }}
+        run: |
+          set -euo pipefail
+          test -s /tmp/agent-goal-plan/agent-goal-plan.json
+          BYTES="$(wc -c < /tmp/agent-goal-plan/agent-goal-plan.json)"
+          if [ "$BYTES" -gt 40000 ]; then echo "Goal-plan checkpoint exceeds size limit."; exit 1; fi
+          ENCODED="$(base64 -w0 /tmp/agent-goal-plan/agent-goal-plan.json)"
+          gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-goal-plan-v1:$ENCODED -->
+          **Validated goal plan checkpoint**
+          Task: $TASK_ID
+          This plan passed strict schema, dependency and completion-claim validation."
