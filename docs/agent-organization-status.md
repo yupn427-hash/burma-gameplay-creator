@@ -29,9 +29,9 @@ Last reconciled: 2026-12-02
 
 ## Remaining work
 
-1. Persist validated planner-generated tasks into the durable queue and avoid duplicate active goals/tasks.
+1. Complete workflow publication of validated goal-plan checkpoints (PR #133 is in owner review); queue mapping, schema validation and idempotent reconciliation are merged.
 2. Add autonomous repository/user-goal discovery and prioritized planning.
-3. Complete Stage 1 progress reporting/checkpoint reconciliation.
+3. Continue syncing the Issue #78 checkpoint after each verified merge.
 4. Expand QA, security scanning, release verification and maintenance automation.
 5. Verify repository branch protection/rulesets and privileged workflow/deploy policy.
 6. Only then start the dependent end-to-end Burma Creator app audit. Subtitle Studio remains read-only.
@@ -41,3 +41,8 @@ Last reconciled: 2026-12-02
 - Queue schema PR #130: CI run 46781457817 and Agent Queue run 46781457882 passed at the reviewed commit.
 - No Cloudflare deployment was needed for these Agent Ops-only changes.
 - The organization is not complete; scheduled Actions are periodic and provider quotas can delay execution.
+
+## Latest queue persistence work
+
+- PR #132 merged the validated goal-plan-to-queue mapper and issue-checkpoint reconciler. Repeated plans are idempotent; conflicting partial plans fail closed.
+- PR #133 proposes the AI workflow artifact and issue-comment publisher. It changes workflow behavior and remains in owner review; do not treat plan persistence as end-to-end until approved and merged.
