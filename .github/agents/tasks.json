@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T05:36:34.253Z",
+  "updated_at": "2026-12-02T05:45:33.620Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,15 +82,15 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed Research Agent context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), Chief proposal review validation (PR #149), trusted durable Chief decision persistence (PR #152), and idempotent queue insertion of validated routine approvals (PR #153) are merged and deployed. Remaining: external API/model research, failure/maintenance signal planning and planner task splitting.",
+      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed local Research Agent context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), Chief proposal review validation (PR #149), trusted decision persistence (PR #152), idempotent routine proposal queue insertion (PR #153), and goal-plan v2 file estimates with mandatory split guidance for tasks above five files (PR #155) are merged and deployed. Remaining: external API/model research, failure/maintenance-driven planning and explicit definition-of-done checks.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
         "Tasks have dependencies, risk and acceptance criteria.",
         "Planner avoids duplicate active tasks."
       ],
-      "updated_at": "2026-12-02T05:36:34.253Z",
-      "evidence": "PR #152 merged at 2e0fb35312be45b5522f7c1ad843c22ed79e53a3; main CI 46816885035 and Cloudflare deploy 46816884961 passed. PR #153 merged at f39577a0047d4571170d001d35d9d0e9ccc0ee65; exact-head CI 46817901334 and Agent Queue validation 46817901442 passed; Cloudflare preview check passed; main CI 46818143934 and Cloudflare deploy 46818143922 passed."
+      "updated_at": "2026-12-02T05:45:33.620Z",
+      "evidence": "PR #152 merge 2e0fb35312be45b5522f7c1ad843c22ed79e53a3; CI 46816885035 and deploy 46816884961 passed. PR #153 merge f39577a0047d4571170d001d35d9d0e9ccc0ee65; CI 46818143934 and deploy 46818143922 passed. PR #155 merge dda4ef103cd642de606264480bac4b91480dad34; exact-head CI and Agent Queue validation passed; main CI 46819277782 and Cloudflare deploy 46819277776 passed."
     },
     {
       "id": "add-autonomous-qa-and-release",

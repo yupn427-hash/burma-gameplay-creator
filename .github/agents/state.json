@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:36:34.253Z",
-    "summary": "PR #152 merged: trusted Chief decision checkpoints are persisted to originating task issues after validation against the dispatcher's durable queue snapshot. PR #153 merged: the scheduled dispatcher imports only github-actions[bot]-authored accepted routine decisions, revalidates them against the current trusted roadmap and queue, enforces dependencies/cycle checks, owner-review rejection, idempotency and a 100-task cap. Exact-head CI, Agent Queue validation and Cloudflare preview passed; main CI and Cloudflare production deployment for merge commit f39577a0047d4571170d001d35d9d0e9ccc0ee65 succeeded. Stage 2 remains incomplete: external API/model research, failure/maintenance signal planning and task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "f39577a0047d4571170d001d35d9d0e9ccc0ee65"
+    "at": "2026-12-02T05:45:33.620Z",
+    "summary": "PR #152 persisted validated Chief decisions to originating task issues. PR #153 added trusted, idempotent insertion of accepted routine roadmap proposals into the durable queue, with owner-review rejection, dependency/DAG validation and a 100-task cap. PR #155 introduced goal-plan v2: every task must estimate 1-5 files; oversized work must be split into independently verifiable dependency-ordered tasks before it can be checkpointed or queued. Exact-head CI and Agent Queue validation passed for these changes; main CI and Cloudflare production deploy for merge commit dda4ef103cd642de606264480bac4b91480dad34 succeeded. Stage 2 remains incomplete: external API/model research, failure/maintenance-driven planning and explicit definition-of-done checks remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "commit": "dda4ef103cd642de606264480bac4b91480dad34"
   },
   "quota": {
     "policy": "free-tier-only",
