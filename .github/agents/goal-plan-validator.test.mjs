@@ -91,3 +91,25 @@ test("rejects duplicate task IDs even when dependencies are disconnected", () =>
   plan.tasks = [task("task-x"), task("task-x")];
   assert.equal(validateGoalPlan(plan).valid, false);
 });
+
+test("planning version 2 requires a one-to-five-file estimate for every task", () => {
+  const plan = validPlan();
+  plan.planning_version = 2;
+  plan.tasks = plan.tasks.map((item) => ({ ...item, estimated_files: 3 }));
+  assert.equal(validateGoalPlan(plan).valid, true);
+  assert.equal(validateGoalPlan(plan).plan.tasks[0].estimated_files, 3);
+
+  const missing = structuredClone(plan);
+  delete missing.tasks[0].estimated_files;
+  assert.match(validateGoalPlan(missing).errors.join(" "), /estimated_files is required/);
+
+  const oversized = structuredClone(plan);
+  oversized.tasks[0].estimated_files = 6;
+  assert.match(validateGoalPlan(oversized).errors.join(" "), /estimated_files must be an integer from 1 to 5/);
+});
+
+test("rejects unsupported planning versions", () => {
+  const plan = validPlan();
+  plan.planning_version = 3;
+  assert.match(validateGoalPlan(plan).errors.join(" "), /Planning version must be 1 or 2/);
+});
