@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T04:44:13.433Z",
+  "updated_at": "2026-12-02T04:52:01.382Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,7 +82,7 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Validated goal-plan preflight (PR #121/#125), queue mapping (PR #132), durable plan issue checkpoint (PR #136), deterministic read-only snapshot (PR #137), and scheduled run-summary integration (PR #140) are merged. Remaining: discover unmet product goals from durable project state, create prioritized tasks safely without duplicates, and connect Research/Chief planning into the queue lifecycle.",
+      "checkpoint": "Validated goal-plan preflight (PR #121/#125), queue mapping (PR #132), durable plan issue checkpoint (PR #136), deterministic read-only snapshot (PR #137), and scheduled run-summary integration (PR #140) are merged. PR #142 fixed shared Gemini RetryInfo parsing with deterministic tests; PR #143 added bounded, evidence-backed local repository context for Research Agent. Remaining: evaluate unmet product goals from durable project state, safely create prioritized tasks without duplicates, and connect Research/Chief planning into the queue lifecycle; external API/model research is not yet automated.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
