@@ -135,7 +135,7 @@ test("imports a validated goal plan from an issue checkpoint exactly once", asyn
 });
 test("rejects malformed or conflicting goal-plan issue checkpoints", async () => {
   const malformed = await reconcileQueue(queueWith(), {
-    getIssueComments: async () => [{ body: "<!-- agent-goal-plan-v1:not-base64 -->" }],
+    getIssueComments: async () => [{ body: "<!-- agent-goal-plan-v1:bm90anNvbg== -->" }],
     getPullRequest: async () => { throw new Error("must not fetch PR"); }
   }).catch((error) => error);
   assert.match(malformed.message, /Invalid durable goal-plan payload/);
