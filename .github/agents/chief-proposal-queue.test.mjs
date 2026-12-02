@@ -70,6 +70,7 @@ test("imports a trusted Chief-approved routine proposal into the durable queue",
   assert.equal(task.priority, 85);
   assert.deepEqual(task.dependencies, ["existing-task"]);
   assert.deepEqual(task.acceptance_criteria, accepted.acceptance_criteria);
+  assert.deepEqual(task.definition_of_done, accepted.definition_of_done);
   assert.equal(task.source_review_issue, "42");
   assert.equal(task.source_review_comment_id, "9001");
 });
