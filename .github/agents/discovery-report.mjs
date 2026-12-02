@@ -2,12 +2,13 @@ import fs from "node:fs/promises";
 import { buildDiscoverySnapshot } from "./discovery-snapshot.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
+import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
 
 function safe(value) {
   return String(value ?? "").replace(/[|\r\n]/g, " ").slice(0, 160);
 }
 
-export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_review_count: 0, items: [], truncated: false }) {
+export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_review_count: 0, items: [], truncated: false }, proposals = { proposed_count: 0, duplicate_count: 0, proposals: [], truncated: false }) {
   const lines = [
     "## Autonomous queue discovery",
     "",
@@ -35,6 +36,12 @@ export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_revi
     ...(roadmap.items.length ? roadmap.items.slice(0, 8).map((item) => `- ${safe(item.stage)}: ${safe(item.title)}${item.requires_owner_review ? " _(owner review required)_" : ""}`) : ["No unchecked roadmap criteria."]),
     ...(roadmap.truncated ? ["Additional roadmap criteria omitted from this bounded report."] : []),
     "",
+    "## Draft task proposals",
+    "",
+    `**Proposed:** ${proposals.proposed_count} · **Already represented:** ${proposals.duplicate_count}`,
+    ...(proposals.proposals.length ? proposals.proposals.slice(0, 6).map((item) => `- \`${safe(item.id)}\` — ${safe(item.title)} (priority ${item.priority}${item.requires_owner_review ? "; owner review required" : "; Chief planning required"})`) : ["No new roadmap task proposals."]),
+    ...(proposals.truncated ? ["Additional proposals omitted; no queue records were created."] : []),
+    "",
     "> Advisory only. This report does not claim tasks, change statuses, or create work.",
     ""
   ];
@@ -48,7 +55,8 @@ async function main() {
   validateTaskQueue(queue);
   const snapshot = buildDiscoverySnapshot({ queue, state });
   const roadmap = discoverUnmetRoadmapItems(roadmapText);
-  process.stdout.write(renderDiscoveryReport(snapshot, roadmap));
+  const proposals = buildRoadmapTaskProposals(roadmap, queue);
+  process.stdout.write(renderDiscoveryReport(snapshot, roadmap, proposals));
 }
 
 if (import.meta.url === new URL(process.argv[1], "file://").href) {
