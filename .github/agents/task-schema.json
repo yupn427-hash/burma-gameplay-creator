@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/burma-gameplay-creator/agent-task-queue.schema.json",
+  "$id": "https://github.com/yupn427-hash/burma-gameplay-creator/blob/main/.github/agents/task-schema.json",
   "title": "Burma Gameplay Creator Agent Task Queue",
   "type": "object",
   "required": [
