@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T09:33:53.353Z",
-    "summary": "Stage 2 discovery and planning is complete. PR #162/#164 convert failure and maintenance signals into trusted Chief-reviewed, current-state-validated queue tasks; PR #163/#164 require and persist explicit DoD checks. Stage 3 now has explicit per-run budgets (7 calls, 34,500 output tokens, 18 minutes; PR #165) and exponential backoff for interrupted stale tasks (PR #166). Remaining Stage 3 blockers: PR #161 queue checkpoint restore workflow fix and PR #167 idempotent PR publication workflow are both validated drafts awaiting owner approval. The next scheduled-run proof must follow PR #161 approval.",
-    "commit": "d2cfd8f7e0ddcd9f1693c7615fe368e98d1e1348"
+    "at": "2026-12-02T09:56:07Z",
+    "summary": "Stage 2 discovery and planning is complete. Stage 3 budgets (PR #165) and bounded exponential backoff (PR #166) are merged. Queue checkpoint restore fix PR #169 is merged at d68f4c1f; main CI and Cloudflare production deployment are running. Idempotent PR publication replacement PR #170 has been updated at 83f9adfd; CI, workflow validation, AI/UI validation and Cloudflare preview build all pass. PR #170 changes .github/workflows/ai-agent-team.yml and remains open pending owner-controlled merge. Do not trigger the scheduled queue runner until publication idempotency is active; next prove checkpoint restore, task retry, duplicate-free PR/comment publication and completion evidence.",
+    "commit": "d68f4c1f19c89367e0859fb2bd03f360c3897399"
   },
   "quota": {
     "policy": "free-tier-only",
