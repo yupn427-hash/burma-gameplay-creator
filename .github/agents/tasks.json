@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T05:45:33.620Z",
+  "updated_at": "2026-12-02T05:53:24.360Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,15 +82,15 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed local Research Agent context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), Chief proposal review validation (PR #149), trusted decision persistence (PR #152), idempotent routine proposal queue insertion (PR #153), and goal-plan v2 file estimates with mandatory split guidance for tasks above five files (PR #155) are merged and deployed. Remaining: external API/model research, failure/maintenance-driven planning and explicit definition-of-done checks.",
+      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed local context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), Chief proposal review (PR #149), trusted decision persistence (PR #152), idempotent routine proposal queue insertion (PR #153), goal-plan v2 1-5 file estimates and oversized-task splitting (PR #155), and bounded official external API/model/platform research for Gemini, Cloudflare and Supabase (PR #157) are merged and deployed. Remaining: convert failure/maintenance signals into validated tasks and add explicit definition-of-done checks.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
         "Tasks have dependencies, risk and acceptance criteria.",
         "Planner avoids duplicate active tasks."
       ],
-      "updated_at": "2026-12-02T05:45:33.620Z",
-      "evidence": "PR #152 merge 2e0fb35312be45b5522f7c1ad843c22ed79e53a3; CI 46816885035 and deploy 46816884961 passed. PR #153 merge f39577a0047d4571170d001d35d9d0e9ccc0ee65; CI 46818143934 and deploy 46818143922 passed. PR #155 merge dda4ef103cd642de606264480bac4b91480dad34; exact-head CI and Agent Queue validation passed; main CI 46819277782 and Cloudflare deploy 46819277776 passed."
+      "updated_at": "2026-12-02T05:53:24.360Z",
+      "evidence": "PR #152 merge 2e0fb35312be45b5522f7c1ad843c22ed79e53a3 (CI 46816885035; deploy 46816884961). PR #153 merge f39577a0047d4571170d001d35d9d0e9ccc0ee65 (CI 46818143934; deploy 46818143922). PR #155 merge dda4ef103cd642de606264480bac4b91480dad34 (CI 46819277782; deploy 46819277776). PR #157 merge 665c520db5175c8b36f39e96c210fd6f5d22a6e8 (exact-head CI 46820097573 and Agent Queue validation 46820097526 passed; main CI 46820261021 and Cloudflare deploy 46820260913 passed)."
     },
     {
       "id": "add-autonomous-qa-and-release",
