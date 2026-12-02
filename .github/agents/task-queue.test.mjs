@@ -73,14 +73,29 @@ test("applies bounded retry backoff and blocks after the maximum attempts", asyn
   assert.equal(task.status, "blocked");
   assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
 });
-test("recovers stale in-progress tasks to retry_wait", async (t) => {
+test("recovers stale in-progress tasks with exponential backoff and does not reclaim immediately", async (t) => {
   const root = await fixture([baseTask("stale-task", { status: "in_progress", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" })]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const result = run(root, "recover-stale");
   assert.equal(result.status, 0, result.stderr);
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "retry_wait");
+  assert.ok(Date.parse(task.retry_after) > Date.now());
   assert.match(task.last_error, /Recovered stale/);
+  assert.match(task.checkpoint, /exponential backoff/);
+  const claim = run(root, "claim");
+  assert.equal(JSON.parse(claim.stdout.trim()).claimed, false);
+});
+
+test("blocks stale tasks that already exhausted the automatic attempt budget", async (t) => {
+  const root = await fixture([baseTask("stale-exhausted", { status: "in_progress", attempt_count: 4, updated_at: "2000-01-01T00:00:00.000Z" })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
 });
 
 test("rejects dependency cycles before claiming work", async (t) => {
