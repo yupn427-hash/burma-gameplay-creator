@@ -164,6 +164,20 @@ if (MODE === "debug") {
   const result = await askAgent(debuggerRole,
     "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG.slice(-18000) + "\n\nReturn minimal complete-file repairs.", context);
   files = result.files;
+  let allowedRepairPaths;
+  try {
+    allowedRepairPaths = JSON.parse(process.env.AGENT_ALLOWED_REPAIR_PATHS || "null");
+  } catch {
+    throw new Error("Debugger repair path allowlist is invalid JSON.");
+  }
+  if (!Array.isArray(allowedRepairPaths) || allowedRepairPaths.length < 1 || allowedRepairPaths.length > 5 ||
+      allowedRepairPaths.some((file) => typeof file !== "string" || !allowedFile(file))) {
+    throw new Error("Debugger repair requires a valid allowlist of 1-5 originally changed safe paths.");
+  }
+  const allowedRepairSet = new Set(allowedRepairPaths);
+  if (!Array.isArray(files) || files.some((entry) => !entry || !allowedRepairSet.has(entry.path))) {
+    throw new Error("Debugger attempted to modify a path outside the original generated patch.");
+  }
 } else {
   const externalResearch = await fetchOfficialResearchSources();
   console.log("OFFICIAL EXTERNAL RESEARCH SOURCES\n" + JSON.stringify(externalResearch.sources.map(({ id, url, status, title, truncated }) => ({ id, url, status, title, truncated })), null, 2));
