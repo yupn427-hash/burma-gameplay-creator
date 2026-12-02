@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T05:04:43.682Z",
+  "updated_at": "2026-12-02T05:16:10.371Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -82,14 +82,14 @@
       "attempt_count": 0,
       "created_at": "2026-12-01T00:00:00.000Z",
       "retry_after": null,
-      "checkpoint": "Validated planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed Research Agent context (PR #143), RetryInfo parsing fix (PR #142), and deduplicated advisory roadmap task proposals (PR #147) are merged and deployed. Remaining: Chief refinement and safe insertion of approved routine proposals into the queue, external API/model research, and planner task splitting.",
+      "checkpoint": "Planner preflight/queue mapping/plan persistence (PR #121/#125/#132/#136), read-only queue and roadmap discovery (PR #137/#140/#145), evidence-backed Research Agent context (PR #143), RetryInfo parsing fix (PR #142), deduplicated roadmap proposals (PR #147), and Chief proposal review validation (PR #149) are merged and deployed. PR #150 proposes trusted persistence of Chief review decisions using the exact durable queue snapshot; it is awaiting owner review. Remaining: approved routine proposal insertion, external API/model research and task splitting.",
       "acceptance_criteria": [
         "One issue can define an outcome-level goal.",
         "Planner produces structured milestones and task IDs.",
         "Tasks have dependencies, risk and acceptance criteria.",
         "Planner avoids duplicate active tasks."
       ],
-      "updated_at": "2026-12-02T05:04:43.682Z"
+      "updated_at": "2026-12-02T05:16:10.371Z"
     },
     {
       "id": "add-autonomous-qa-and-release",
@@ -314,6 +314,30 @@
       "completed_at": "2026-12-02T05:04:43.682Z",
       "updated_at": "2026-12-02T05:04:43.682Z",
       "evidence": "PR #147 merged at 6db680077972c82da80bdd1277d2422cb8c4008f; main CI run 46814306422 passed; Cloudflare production deploy run 46814306496 succeeded."
+    },
+    {
+      "id": "add-chief-roadmap-proposal-review-gate",
+      "title": "Have Chief review roadmap task proposals with scope and risk gates",
+      "description": "Pass bounded roadmap proposals to Chief, collect accept/defer/reject decisions, and validate scope, owner-review policy, acceptance criteria, dependencies and per-run file estimates.",
+      "status": "completed",
+      "priority": 63,
+      "dependencies": [
+        "add-deduplicated-roadmap-task-proposals"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T05:16:10.371Z",
+      "retry_after": null,
+      "checkpoint": "Chief now reviews advisory roadmap proposals and its decisions are validated against stable proposal IDs, owner-review gates, one-run five-file scope, acceptance criteria, priority, dependencies and cycles. The review is logged; trusted durable issue-comment persistence is proposed separately in PR #150 and awaits owner review.",
+      "acceptance_criteria": [
+        "Chief receives the bounded, deduplicated roadmap proposals.",
+        "Chief can accept, defer or reject with a reason.",
+        "Owner-review proposals cannot be accepted.",
+        "Accepted proposals require 1-8 criteria, priority, dependencies and a 1-5 file estimate.",
+        "Invalid IDs, dependencies, cycles and completion claims fail closed."
+      ],
+      "completed_at": "2026-12-02T05:16:10.371Z",
+      "updated_at": "2026-12-02T05:16:10.371Z",
+      "evidence": "PR #149 merged at 59c9a7e20cb6982aae61fb21ce77f96ee342af1d; PR CI checks 46814957755, 46814957775 and Workers preview passed; main CI run 46815107847 and Cloudflare deploy run 46815107862 succeeded."
     }
   ]
 }

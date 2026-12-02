@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:04:43.682Z",
-    "summary": "PR #147 merged and deployed. Scheduled discovery now emits stable, stage-prioritized roadmap task proposals, deduplicates them against the durable queue, and flags owner-review items; proposal generation remains read-only and requires Chief planning before queue insertion. Main CI run 46814306422 and Cloudflare production deploy run 46814306496 succeeded. Stage 2 remains incomplete: safe queue insertion after Chief planning, external API/model research and bounded plan splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "6db680077972c82da80bdd1277d2422cb8c4008f"
+    "at": "2026-12-02T05:16:10.371Z",
+    "summary": "PR #149 merged and deployed. Chief now reviews bounded roadmap proposals using accept/defer/reject decisions with owner-review rejection, five-file scope, acceptance criteria, priority, dependency and cycle validation. Decisions are currently logged only. PR #150 adds trusted issue-comment persistence using the same validated queue snapshot; its CI, workflow YAML and Cloudflare preview checks passed, but it changes workflow files and is awaiting explicit owner approval. Stage 2 remains incomplete: safe executable queue insertion, external API/model research and planner task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "commit": "59c9a7e20cb6982aae61fb21ce77f96ee342af1d"
   },
   "quota": {
     "policy": "free-tier-only",
