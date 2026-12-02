@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure } from "./quota-policy.mjs";
+import { invokeGoalPlanner } from "./goal-planner.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -94,8 +95,11 @@ if (MODE === "debug") {
 } else {
   const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.", context, 2500);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
+  await agentCooldown("Goal Planner");
+  const goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context });
+  console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
   await agentCooldown("Chief Agent");
-  const plan = await askAgent(chiefRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nCreate a concise implementation plan with acceptance criteria.", context, 3000);
+  const plan = await askAgent(chiefRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlan) + "\n\nCreate a concise implementation plan with acceptance criteria.", context, 3000);
   console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
   await agentCooldown("Product/UX Agent");
   const ux = await askAgent(uxRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nChief plan:\n" + JSON.stringify(plan), context, 2500);
