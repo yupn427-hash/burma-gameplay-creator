@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { validateTaskQueue } from "./task-queue.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./task-queue.mjs", import.meta.url));
 const baseTask = (id, extra = {}) => ({
@@ -130,4 +131,25 @@ test("does not steal a fresh queue lock", async (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /locked by another run/);
   assert.equal(JSON.parse(await fs.readFile(lock, "utf8")).pid, process.pid);
+});
+
+test("validates optional file estimates and definition-of-done metadata", () => {
+  const task = baseTask("metadata-task", {
+    estimated_files: 3,
+    definition_of_done: ["Focused tests pass", "No security regression"],
+  });
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [task] }));
+
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{ ...task, estimated_files: 6 }] }),
+    /Invalid estimated_files/,
+  );
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{ ...task, definition_of_done: [] }] }),
+    /Invalid definition_of_done/,
+  );
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{ ...task, definition_of_done: ["valid", "valid", "valid", "valid", "valid", "valid", "valid", "valid", "too many"] }] }),
+    /Invalid definition_of_done/,
+  );
 });
