@@ -108,7 +108,7 @@ test("rejects self and duplicate dependencies", async (t) => {
   assert.notEqual(duplicateResult.status, 0);
   assert.match(duplicateResult.stderr, /Duplicate dependency/);
 });
-test("reclaims an abandoned stale lock without disturbing a fresh lock", async (t) => {
+test("reclaims an abandoned stale lock", async (t) => {
   const root = await fixture([baseTask("after-stale-lock")]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const lock = path.join(root, ".github/agents/.task-queue.lock");
@@ -119,4 +119,15 @@ test("reclaims an abandoned stale lock without disturbing a fresh lock", async (
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout.trim()).task.id, "after-stale-lock");
   await assert.rejects(fs.access(lock), { code: "ENOENT" });
+});
+
+test("does not steal a fresh queue lock", async (t) => {
+  const root = await fixture([baseTask("fresh-lock-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const lock = path.join(root, ".github/agents/.task-queue.lock");
+  await fs.writeFile(lock, JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
+  const result = run(root, "claim");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /locked by another run/);
+  assert.equal(JSON.parse(await fs.readFile(lock, "utf8")).pid, process.pid);
 });
