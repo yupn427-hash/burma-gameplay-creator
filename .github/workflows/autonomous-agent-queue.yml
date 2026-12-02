@@ -111,6 +111,7 @@ jobs:
           TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           ISSUE_URL: ${{ steps.issue.outputs.url }}
+          ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
