@@ -56,6 +56,8 @@ The GitHub-connected client must have permission to create issues in this reposi
 
 - Agent output is limited to five source files per run.
 - Only selected source-file extensions under `src/` are writable.
+- Generated route/type files, authenticated route trees, server entry points, and secret-bearing paths are explicitly blocked by a shared path policy covered by tests.
+- When validation fails after generation succeeds, the separate Debugger stage receives only bounded validation logs and may repair only the original changed file set (maximum five files); it has no GitHub write token. Build, TypeScript, lint, project tests, and Agent maintenance tests must all pass again before a PR can be published.
 - Subtitle Studio, core server entry, root route, shared service layer, auth/session/Supabase/secrets paths, workflows, migrations, and generated files are blocked.
 - The workflow uses GitHub's short-lived workflow token rather than a personal access token.
 - No production secrets are exposed to the model.

@@ -13,6 +13,7 @@ import { validateTaskQueue } from "./task-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
+import { allowedFile } from "./agent-path-policy.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -29,24 +30,7 @@ if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new E
 
 const ROOT = process.cwd();
 const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: 42000, maxElapsedMs: 18 * 60_000 });
-function allowedFile(file) {
-  if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
-  const normalized = path.posix.normalize(file);
-  if (normalized !== file || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) return false;
-  const inSource = normalized.startsWith("src/");
-  const inAgentOps = normalized.startsWith(".github/agents/");
-  if (!inSource && !inAgentOps) return false;
-  if (inAgentOps && !/\.(mjs|js|json|md)$/.test(normalized)) return false;
-  const blocked = [
-    "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
-    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
-  ];
-  if (inSource && blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
-  const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
-  const segments = normalized.toLowerCase().split("/");
-  if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
-  return inAgentOps ? /\.(mjs|js|json|md)$/.test(normalized) : /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
-}
+
 async function readProjectContext() {
   const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
   const selected = selectProjectContextFiles(tracked);
