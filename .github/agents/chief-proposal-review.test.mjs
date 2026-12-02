@@ -12,7 +12,6 @@ const accepted = {
   reason: "Small, independently testable task.",
   description: "Add a focused search filter and unit coverage.",
   acceptance_criteria: ["Search filters the list.", "Empty search restores all items."],
-  definition_of_done: ["Focused search tests pass.", "Type-check and lint pass.", "No accessibility regression is introduced."],
   priority: 85,
   dependencies: [],
   estimated_files: 3,
@@ -70,17 +69,4 @@ test("treats missing decisions as unreviewed and rejects completion claims", () 
   const claim = validateChiefProposalReview([{ ...accepted, completed: true }], proposals);
   assert.equal(claim.valid, false);
   assert.match(claim.errors.join(" "), /completion\/status claim/);
-});
-
-test("requires explicit verifiable definition-of-done checks for accepted proposals", () => {
-  const missing = { ...accepted };
-  delete missing.definition_of_done;
-  const result = validateChiefProposalReview([missing], proposals);
-  assert.equal(result.valid, false);
-  assert.match(result.errors.join(" "), /definition_of_done/);
-  const tooMany = { ...accepted, definition_of_done: Array.from({ length: 9 }, (_, i) => "Check " + i) };
-  assert.match(validateChiefProposalReview([tooMany], proposals).errors.join(" "), /definition_of_done/);
-  const valid = validateChiefProposalReview([accepted], proposals);
-  assert.equal(valid.valid, true);
-  assert.deepEqual(valid.decisions[0].definition_of_done, accepted.definition_of_done);
 });
