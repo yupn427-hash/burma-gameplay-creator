@@ -12,6 +12,7 @@ const accepted = {
   reason: "Small, independently testable task.",
   description: "Add a focused search filter and unit coverage.",
   acceptance_criteria: ["Search filters the list.", "Empty search restores all items."],
+  definition_of_done: ["Focused tests pass.", "Type-check and lint pass.", "No accessibility regression is introduced."],
   priority: 85,
   dependencies: [],
   estimated_files: 3,
