@@ -52,6 +52,13 @@ export function formatQueueTaskPrompt(task) {
 
 /** Supply the stored queue plan to Chief without another Goal Planner provider call. */
 export function buildQueueTaskPlan(task) {
+  const definitionOfDone = task.definition_of_done?.length
+    ? [...task.definition_of_done]
+    : [
+        "Every persisted acceptance criterion is satisfied.",
+        "Focused tests and applicable repository checks pass.",
+        "The implementation remains within the approved task scope.",
+      ];
   const taskRecord = {
     id: task.id,
     title: task.title,
@@ -59,16 +66,17 @@ export function buildQueueTaskPlan(task) {
     dependencies: [...task.dependencies],
     priority: task.priority,
     risk: task.risk || "routine",
-    ...(task.definition_of_done ? { definition_of_done: [...task.definition_of_done] } : {}),
-    ...(task.estimated_files !== undefined ? { estimated_files: task.estimated_files } : {}),
+    estimated_files: task.estimated_files ?? 5,
+    definition_of_done: definitionOfDone,
   };
   return {
+    planning_version: 2,
     goal: {
       id: task.goal_id || task.id,
       title: task.goal_title || task.title,
       outcome: task.goal_outcome || task.description,
       acceptance_criteria: [...task.acceptance_criteria],
-      ...(task.definition_of_done ? { definition_of_done: [...task.definition_of_done] } : {}),
+      definition_of_done: definitionOfDone,
     },
     tasks: [taskRecord],
     executionOrder: [task.id],
