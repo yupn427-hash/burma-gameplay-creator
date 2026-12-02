@@ -127,6 +127,8 @@ Limits are owner-configured values. They are not hard-coded from an assumed prov
 | `last_failure_kind` | string or null | Last classified failure kind |
 | `updated_at` | ISO string | Last provider update |
 
+`last_failure_kind` is restricted to `daily_quota`, `monthly_quota`, `rate_limit`, `transient_error`, `provider_error`, or `legacy_quota_wait`. Unknown non-null values are rejected during validation. A failure kind with no `retry_after` is treated as requiring review and does not authorize a run.
+
 ### 4.3 Event entry
 
 ```json
@@ -153,21 +155,25 @@ Events are capped so the durable checkpoint stays under the workflow's 50 KB inp
 4. **Explicit limits.** Limits are required before `canRun()` can allow work. `limits: null` means "not configured", not "unlimited".
 5. **UTC windows.** Daily resets at the next UTC midnight. Monthly resets at the first day of the next UTC month.
 6. **Monotonic retry.** `retry_after` never moves backwards. A new failure may extend it; a successful usage record may clear an expired retry.
-7. **Idempotency.** Usage and failure events accept an idempotency key. Replaying the same key must not double-count usage or duplicate an event.
+7. **Idempotency.** Usage and failure events require an explicit idempotency key. Replaying the same key must not double-count usage or duplicate an event.
 8. **Pure core.** The ledger module performs no network calls, reads no environment secrets, and accepts an injected clock.
 9. **Validate before persist.** Persistence validates the full ledger before writing.
-10. **Atomic persistence.** Writes go to a temporary file and are renamed into place. Temporary files are cleaned up on failure.
+10. **Atomic persistence.** Writes go to an exclusive temporary file, are fsynced, and are renamed into place. Temporary files are cleaned up on failure.
 11. **Restrictive file mode.** Persisted state is written with mode `0o600`.
-12. **Checkpoint budget.** The serialized state must remain under 50 KB. Event history is capped.
-13. **Redaction.** Error messages are truncated and stripped of common secret patterns before storage.
+12. **Checkpoint budget.** The serialized state must remain under 50 KB. Event history is capped. Oversized state files are rejected on read as well as write.
+13. **Redaction.** Error messages are truncated and stripped of common secret patterns before storage, including Gemini, GitHub, Slack, OpenAI, and AWS token formats.
 14. **Legacy compatibility.** Existing `state.quota` remains readable. Migration adds `state.resources`; it does not delete legacy fields.
 15. **One durable write path.** The issue #78 checkpoint remains the durable source. `state.resources` rides inside the existing `state` object; no second competing ledger is introduced.
+
+Provider-supplied retry times may be later than the UTC accounting window. The ledger keeps them as independent guards: usage counters reset at UTC boundaries, while `retry_after` remains the earliest provider-safe retry.
 
 ## 6. Security requirements
 
 - The ledger is security-sensitive: forged usage or reset data could disable the team or cause runaway spending. Checkpoints must only be accepted from the trusted bot author. This depends on the reconciliation-trust work in PR #194.
 - Never store API keys, bearer tokens, prompts, user data, or full provider responses in the ledger.
-- Redact common secret patterns from failure messages before persisting.
+- Redact common secret patterns from failure messages before persisting, including Gemini, GitHub, Slack, OpenAI, and AWS token formats.
+- Usage and failure events require an explicit idempotency key; do not rely on event-count-derived defaults.
+- The queue restore path must call `migrateState()` and `validateState()` before using checkpoint state. Phase A does not change the workflow; that integration belongs to Phase B/C.
 - Fail closed on malformed or unexpected ledger shapes.
 - Do not trust client-supplied provider, model, tier, or limit values without validation.
 - Limit changes are owner-review changes. The manager must not silently raise its own limits.
@@ -195,7 +201,7 @@ Phase A is complete when:
 4. `resource-ledger-state.mjs` implements validated, atomic persistence and migration from legacy `state.quota`.
 5. Persistence tests cover migration, malformed state, missing fields, atomic writes, and round-trip persistence.
 6. `state.json` contains a valid `state.resources` ledger and preserves legacy `state.quota`.
-7. All relevant tests pass locally.
+7. All relevant tests pass locally and the exact PR head passes CI.
 8. No production settings, secrets, credentials, database data, deployment, or billing are changed.
 9. No PR is merged and no deployment is performed.
 
@@ -207,6 +213,7 @@ Migration is additive:
 2. If it is missing, create an empty free-tier ledger and, when legacy `state.quota` has a `retry_after` or `last_error`, copy those into a `gemini` provider entry with `limits: null`.
 3. Preserve `state.quota` unchanged for legacy readers.
 4. A non-free legacy policy is rejected rather than silently converted.
+5. The queue restore path must call `migrateState()` and `validateState()` before using checkpoint state. Phase A does not change the workflow; that is a separate Phase B/C change.
 
 Rollback is safe: readers may ignore `state.resources` and continue using `state.quota`. No destructive migration is performed.
 
