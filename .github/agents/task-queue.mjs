@@ -188,14 +188,24 @@ async function transition(id, status, details = {}) {
 async function recoverStale() {
   return withLock(async () => {
     const queue = await load();
-    const cutoff = Date.now() - STALE_MINUTES * 60_000;
+    const now = Date.now();
+    const cutoff = now - STALE_MINUTES * 60_000;
     let recovered = 0;
     for (const task of queue.tasks) {
       if (task.status === "in_progress" && Date.parse(task.updated_at || task.started_at || 0) < cutoff) {
-        task.status = (task.attempt_count ?? 0) >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
-        task.retry_after = task.status === "retry_wait" ? new Date().toISOString() : null;
+        const attempts = task.attempt_count ?? 0;
+        task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
+        if (task.status === "retry_wait") {
+          const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
+          task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+          task.checkpoint = "Recovered interrupted work; retry is delayed by bounded exponential backoff.";
+        } else {
+          task.retry_after = null;
+          task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
+          task.checkpoint = "Recovered interrupted work after the automatic attempt limit; owner review is required.";
+        }
         task.last_error = "Recovered stale in-progress task after runner interruption.";
-        task.updated_at = new Date().toISOString();
+        task.updated_at = new Date(now).toISOString();
         recovered++;
       }
     }
