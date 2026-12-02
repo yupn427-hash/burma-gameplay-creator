@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:20:53.606Z",
-    "summary": "PR #149 merged and deployed. Chief reviews bounded roadmap proposals with accept/defer/reject decisions, owner-review rejection, five-file scope, acceptance criteria, priority, dependency and cycle validation. Decisions are currently logged only. PR #152 proposes trusted issue-comment persistence using the exact durable queue snapshot; its CI, YAML validation and Cloudflare preview checks pass, but it changes two workflow files and awaits explicit owner approval. PR #150 was closed as superseded by #152. Stage 2 remains incomplete: safe executable queue insertion, external API/model research and planner task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "59c9a7e20cb6982aae61fb21ce77f96ee342af1d"
+    "at": "2026-12-02T05:36:34.253Z",
+    "summary": "PR #152 merged: trusted Chief decision checkpoints are persisted to originating task issues after validation against the dispatcher's durable queue snapshot. PR #153 merged: the scheduled dispatcher imports only github-actions[bot]-authored accepted routine decisions, revalidates them against the current trusted roadmap and queue, enforces dependencies/cycle checks, owner-review rejection, idempotency and a 100-task cap. Exact-head CI, Agent Queue validation and Cloudflare preview passed; main CI and Cloudflare production deployment for merge commit f39577a0047d4571170d001d35d9d0e9ccc0ee65 succeeded. Stage 2 remains incomplete: external API/model research, failure/maintenance signal planning and task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "commit": "f39577a0047d4571170d001d35d9d0e9ccc0ee65"
   },
   "quota": {
     "policy": "free-tier-only",
