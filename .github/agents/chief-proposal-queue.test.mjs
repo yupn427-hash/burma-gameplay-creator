@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { reconcileQueue } from "./reconcile-agent-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
+import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs";
 
 const roadmap = [
   "# Roadmap",
@@ -72,6 +73,8 @@ test("imports a trusted Chief-approved routine proposal into the durable queue",
   assert.equal(task.priority, 85);
   assert.deepEqual(task.dependencies, ["existing-task"]);
   assert.deepEqual(task.acceptance_criteria, accepted.acceptance_criteria);
+  assert.deepEqual(task.definition_of_done, accepted.definition_of_done);
+  assert.equal(task.source_proposal_kind, "roadmap");
   assert.equal(task.source_review_issue, "42");
   assert.equal(task.source_review_comment_id, "9001");
 });
@@ -203,4 +206,50 @@ test("accepted Chief decisions require explicit definition-of-done checks", () =
   const valid = validateChiefProposalReview([accepted], proposalsNow, ["existing-task"]);
   assert.equal(valid.valid, true);
   assert.deepEqual(valid.decisions[0].definition_of_done, accepted.definition_of_done);
+});
+
+test("imports a fresh Chief-approved maintenance proposal with source evidence and DoD", () => {
+  const queue = seedQueue();
+  queue.tasks.push({
+    id: "blocked-source", title: "Blocked source", description: "Needs diagnosis", status: "blocked",
+    priority: 70, dependencies: [], attempt_count: 3, created_at: "2026-12-01T00:00:00.000Z",
+    retry_after: null, checkpoint: "Build failure", acceptance_criteria: ["Root cause is identified"], risk: "routine",
+  });
+  const now = Date.parse("2026-12-02T02:00:00.000Z");
+  const proposal = buildMaintenanceTaskProposals({ queue, now: new Date(now).toISOString() }).proposals
+    .find((item) => item.source_task_id === "blocked-source");
+  assert.ok(proposal);
+  const decision = {
+    ...accepted, id: proposal.id, proposal_title: proposal.title, dependencies: [],
+    description: "Diagnose the blocked source task and document the minimal safe repair.",
+  };
+  const result = reconcileChiefProposalReview(queue, checkpoint([decision]), {
+    roadmapMarkdown: roadmap, issueNumber: 43, now,
+  });
+  assert.deepEqual(result.addedTaskIds, [proposal.id]);
+  const imported = result.queue.tasks.find((item) => item.id === proposal.id);
+  assert.equal(imported.source_proposal_kind, "maintenance");
+  assert.equal(imported.source_task_id, "blocked-source");
+  assert.equal(imported.signal_type, "blocked_task");
+  assert.equal(imported.maintenance_signal_key, proposal.maintenance_signal_key);
+  assert.deepEqual(imported.definition_of_done, decision.definition_of_done);
+  assert.equal(imported.status, "queued");
+});
+
+test("does not import a maintenance proposal after its source signal has resolved", () => {
+  const queue = seedQueue();
+  queue.tasks.push({
+    id: "resolved-source", title: "Resolved source", description: "Previously blocked", status: "blocked",
+    priority: 70, dependencies: [], attempt_count: 2, created_at: "2026-12-01T00:00:00.000Z",
+    retry_after: null, checkpoint: "Build failure", acceptance_criteria: ["Root cause is identified"], risk: "routine",
+  });
+  const now = Date.parse("2026-12-02T02:00:00.000Z");
+  const proposal = buildMaintenanceTaskProposals({ queue, now: new Date(now).toISOString() }).proposals
+    .find((item) => item.source_task_id === "resolved-source");
+  const decision = { ...accepted, id: proposal.id, proposal_title: proposal.title, dependencies: [] };
+  const resolved = structuredClone(queue);
+  resolved.tasks.find((item) => item.id === "resolved-source").status = "completed";
+  const result = reconcileChiefProposalReview(resolved, checkpoint([decision]), { roadmapMarkdown: roadmap, now });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.match(result.skipped, /stale or absent/);
 });

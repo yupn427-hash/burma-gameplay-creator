@@ -153,3 +153,15 @@ test("validates optional file estimates and definition-of-done metadata", () => 
     /Invalid definition_of_done/,
   );
 });
+
+test("requires definition of done for goal-plan and Chief-approved proposal tasks", () => {
+  const base = baseTask("planned-task");
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [{ ...base, goal_id: "legacy-goal" }] }));
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{ ...base, source_proposal_id: "proposal-one" }] }),
+    /Missing definition_of_done/,
+  );
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [{
+    ...base, goal_id: "goal-one", definition_of_done: ["Focused tests pass"],
+  }] }));
+});

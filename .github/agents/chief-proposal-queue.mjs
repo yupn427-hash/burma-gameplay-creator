@@ -1,5 +1,6 @@
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
 import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
+import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
 
@@ -67,8 +68,10 @@ export function reconcileChiefProposalReview(queue, comments, {
   if (!accepted.length) return skipped(queue, "Chief review contains no accepted proposals.");
 
   const discovery = discoverUnmetRoadmapItems(roadmapMarkdown);
-  const proposalResult = buildRoadmapTaskProposals(discovery, queue, { limit: 100 });
-  const proposalById = new Map(proposalResult.proposals.map((proposal) => [proposal.id, proposal]));
+  const roadmapResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
+  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now: new Date(now).toISOString(), limit: 10 });
+  const allProposals = [...roadmapResult.proposals, ...maintenanceResult.proposals].slice(0, 15);
+  const proposalById = new Map(allProposals.map((proposal) => [proposal.id, proposal]));
   const taskById = new Map(queue.tasks.map((task) => [task.id, task]));
   const titleKeys = new Set(queue.tasks.map((task) => normalize(task.roadmap_title || task.title)).filter(Boolean));
   const pending = [];
@@ -87,7 +90,7 @@ export function reconcileChiefProposalReview(queue, comments, {
     const proposal = proposalById.get(decision.id);
     if (!proposal) {
       const titleKey = normalize(decision.proposal_title);
-      if (titleKey && titleKeys.has(titleKey)) continue;
+      if (decision.proposal_stage !== "Uncategorized" && titleKey && titleKeys.has(titleKey)) continue;
       return skipped(queue, "Accepted proposal is stale or absent from the trusted roadmap: " + decision.id);
     }
     pending.push(decision);
@@ -100,7 +103,7 @@ export function reconcileChiefProposalReview(queue, comments, {
 
   const validation = validateChiefProposalReview(
     pending,
-    proposalResult.proposals,
+    allProposals,
     queue.tasks.map((task) => task.id),
   );
   if (!validation.valid) {
@@ -115,11 +118,14 @@ export function reconcileChiefProposalReview(queue, comments, {
     if (!proposal || proposal.risk === "owner_review" || proposal.requires_owner_review === true) {
       return skipped(queue, "Owner-review or missing proposal cannot enter the executable queue.");
     }
+    if (proposal.source_task_id && decision.dependencies.includes(proposal.source_task_id)) {
+      return skipped(queue, "Maintenance diagnosis must not wait for its blocked or failing source task: " + proposal.source_task_id);
+    }
+    const isMaintenance = typeof proposal.signal_type === "string" && typeof proposal.source_task_id === "string";
     nextQueue.tasks.push({
       id: decision.id,
       title: proposal.title,
-      roadmap_title: proposal.title,
-      roadmap_stage: proposal.stage,
+      ...(proposal.stage ? { roadmap_title: proposal.title, roadmap_stage: proposal.stage } : {}),
       description: decision.description,
       status: "queued",
       priority: decision.priority,
@@ -130,9 +136,12 @@ export function reconcileChiefProposalReview(queue, comments, {
       retry_after: null,
       checkpoint: "Chief approved this routine roadmap proposal; queued for bounded execution.",
       acceptance_criteria: decision.acceptance_criteria,
+      definition_of_done: decision.definition_of_done,
       risk: "routine",
       estimated_files: decision.estimated_files,
       source_proposal_id: decision.id,
+      source_proposal_kind: isMaintenance ? "maintenance" : "roadmap",
+      ...(isMaintenance ? { source_task_id: proposal.source_task_id, signal_type: proposal.signal_type, maintenance_signal_key: proposal.maintenance_signal_key } : {}),
       source_review_issue: String(issueNumber || ""),
       source_review_comment_id: String(comment.id || ""),
       source_review_recorded_at: createdAt,

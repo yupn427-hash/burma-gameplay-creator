@@ -162,9 +162,49 @@
             "type": "string",
             "minLength": 1
           }
+        },
+        "source_proposal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_proposal_kind": {
+          "enum": [
+            "roadmap",
+            "maintenance"
+          ]
+        },
+        "source_task_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{2,63}$"
+        },
+        "signal_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maintenance_signal_key": {
+          "type": "string",
+          "minLength": 1
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "source_proposal_id"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "required": [
+              "definition_of_done"
+            ]
+          }
+        }
+      ]
     }
   }
 }
