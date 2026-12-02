@@ -47,7 +47,7 @@ test("uses repository seed files when no trusted checkpoint exists", () => {
 
 test("migrates legacy state and validates the complete checkpoint before restore", () => {
   const prepared = prepareQueueCheckpoint([comment(saved())], { now: NOW });
-  assert.equal(prepared.queue, queue);
+  assert.deepEqual(prepared.queue, queue);
   assert.equal(prepared.state.resources.policy, "free-tier-only");
   assert.equal(prepared.state.resources.providers.gemini, undefined);
   assert.equal(prepared.state.quota.policy, "free-tier-only");
@@ -62,7 +62,7 @@ test("rejects malformed latest trusted checkpoint instead of falling back to an 
 test("rejects invalid queue payloads before writing either state file", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  const invalidQueue = { ...queue, tasks: [{ id: "bad" }] };
+  const invalidQueue = { ...queue, tasks: [{ id: "!" }] };
   await assert.rejects(
     restoreQueueCheckpoint([comment(saved(legacyState, invalidQueue))], { root, now: NOW }),
     /Invalid task id/,
