@@ -11,10 +11,10 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [ ] Verify privileged workflow permissions and production deploy behavior in a real controlled run.
 
 ## Stage 1 — Durable project memory and queue
-- [ ] Store product goals, architecture decisions, milestones, tasks, dependencies and acceptance criteria in versioned repository files.
+- [x] Store product goals, architecture decisions, milestones, tasks, dependencies and acceptance criteria in versioned repository files.
 - [ ] Define a machine-readable task schema with stable IDs, status, priority, dependencies, attempt count, checkpoint and retry-after.
-- [ ] Add atomic queue claiming and stale-lock recovery so concurrent runs cannot take the same task.
-- [ ] Record completion evidence (commit, PR, CI runs, deployment and acceptance results).
+- [x] Add atomic queue claiming and stale-lock recovery so concurrent runs cannot take the same task.
+- [x] Record completion evidence (commit, PR, CI runs, deployment and acceptance results).
 - [ ] Add a progress summary that is understandable from GitHub Issues and repository docs.
 
 ## Stage 2 — Autonomous discovery and planning
