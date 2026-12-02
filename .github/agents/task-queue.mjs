@@ -18,18 +18,37 @@ async function atomicWrite(file, value) {
   await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
   await fs.rename(temp, file);
 }
-async function withLock(fn) {
+async function acquireLock() {
   await fs.mkdir(path.dirname(LOCK_PATH), { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await fs.open(LOCK_PATH, "wx", 0o600);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      let stat;
+      try { stat = await fs.stat(LOCK_PATH); }
+      catch (statError) { if (statError.code === "ENOENT") continue; throw statError; }
+      const staleAfterMs = 120 * 60_000;
+      if (Date.now() - stat.mtimeMs <= staleAfterMs) {
+        throw new Error("Task queue is locked by another run; retry later.");
+      }
+      const quarantine = LOCK_PATH + ".stale." + process.pid + "." + Date.now();
+      try {
+        await fs.rename(LOCK_PATH, quarantine);
+        await fs.rm(quarantine, { force: true });
+      } catch (renameError) {
+        if (renameError.code !== "ENOENT") throw renameError;
+      }
+    }
+  }
+  return fs.open(LOCK_PATH, "wx", 0o600);
+}
+async function withLock(fn) {
   let handle;
   let acquired = false;
   try {
-    try {
-      handle = await fs.open(LOCK_PATH, "wx", 0o600);
-      acquired = true;
-    } catch (error) {
-      if (error.code === "EEXIST") throw new Error("Task queue is locked by another run; retry later.");
-      throw error;
-    }
+    handle = await acquireLock();
+    acquired = true;
     await handle.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
     return await fn();
   } finally {
@@ -47,7 +66,27 @@ function validate(queue) {
     if (!["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"].includes(task.status)) throw new Error("Invalid status for " + task.id);
     if (!Array.isArray(task.dependencies) || !Array.isArray(task.acceptance_criteria)) throw new Error("Invalid task fields for " + task.id);
   }
-  for (const task of queue.tasks) for (const dep of task.dependencies) if (!ids.has(dep)) throw new Error("Unknown dependency " + dep + " for " + task.id);
+  for (const task of queue.tasks) {
+    const dependencies = new Set();
+    for (const dep of task.dependencies) {
+      if (typeof dep !== "string" || !ids.has(dep)) throw new Error("Unknown or invalid dependency " + String(dep) + " for " + task.id);
+      if (dep === task.id) throw new Error("Task cannot depend on itself: " + task.id);
+      if (dependencies.has(dep)) throw new Error("Duplicate dependency " + dep + " for " + task.id);
+      dependencies.add(dep);
+    }
+  }
+  const byId = new Map(queue.tasks.map((task) => [task.id, task]));
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(id, trail = []) {
+    if (visiting.has(id)) throw new Error("Dependency cycle detected: " + [...trail, id].join(" -> "));
+    if (visited.has(id)) return;
+    visiting.add(id);
+    for (const dependency of byId.get(id).dependencies) visit(dependency, [...trail, id]);
+    visiting.delete(id);
+    visited.add(id);
+  }
+  for (const task of queue.tasks) visit(task.id);
 }
 async function load() {
   const queue = await readJson(QUEUE_PATH, { schema_version: 1, updated_at: new Date().toISOString(), tasks: [] });

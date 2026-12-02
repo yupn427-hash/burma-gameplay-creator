@@ -81,3 +81,42 @@ test("recovers stale in-progress tasks to retry_wait", async (t) => {
   assert.equal(task.status, "retry_wait");
   assert.match(task.last_error, /Recovered stale/);
 });
+
+test("rejects dependency cycles before claiming work", async (t) => {
+  const root = await fixture([
+    baseTask("cycle-alpha", { dependencies: ["cycle-bravo"] }),
+    baseTask("cycle-bravo", { dependencies: ["cycle-alpha"] }),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "claim");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Dependency cycle detected/);
+});
+test("rejects self and duplicate dependencies", async (t) => {
+  const selfRoot = await fixture([baseTask("self-task", { dependencies: ["self-task"] })]);
+  t.after(() => fs.rm(selfRoot, { recursive: true, force: true }));
+  const selfResult = run(selfRoot, "claim");
+  assert.notEqual(selfResult.status, 0);
+  assert.match(selfResult.stderr, /cannot depend on itself/);
+
+  const duplicateRoot = await fixture([
+    baseTask("parent-task"),
+    baseTask("child-task", { dependencies: ["parent-task", "parent-task"] }),
+  ]);
+  t.after(() => fs.rm(duplicateRoot, { recursive: true, force: true }));
+  const duplicateResult = run(duplicateRoot, "claim");
+  assert.notEqual(duplicateResult.status, 0);
+  assert.match(duplicateResult.stderr, /Duplicate dependency/);
+});
+test("reclaims an abandoned stale lock without disturbing a fresh lock", async (t) => {
+  const root = await fixture([baseTask("after-stale-lock")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const lock = path.join(root, ".github/agents/.task-queue.lock");
+  await fs.writeFile(lock, JSON.stringify({ pid: 999999, started_at: "2000-01-01T00:00:00.000Z" }));
+  const old = new Date("2000-01-01T00:00:00.000Z");
+  await fs.utimes(lock, old, old);
+  const result = run(root, "claim");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout.trim()).task.id, "after-stale-lock");
+  await assert.rejects(fs.access(lock), { code: "ENOENT" });
+});
