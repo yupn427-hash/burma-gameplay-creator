@@ -167,15 +167,17 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
   }
 }
 export async function restoreQueueCheckpoint(comments, { root = process.cwd(), now = Date.now() } = {}) {
+  const agentsDirectory = path.join(root, ".github", "agents");
+  await fs.mkdir(agentsDirectory, { recursive: true });
+  const queuePath = path.join(agentsDirectory, "tasks.json");
+  const statePath = path.join(agentsDirectory, "state.json");
+  // Recover any interrupted previous pair write before selecting or applying a new checkpoint.
+  await recoverQueueStatePair(queuePath, statePath);
+
   const prepared = prepareQueueCheckpoint(comments, { now });
   if (!prepared) return null;
 
-  const agentsDirectory = path.join(root, ".github", "agents");
-  await fs.mkdir(agentsDirectory, { recursive: true });
-  await writeQueueStatePair(
-    path.join(agentsDirectory, "tasks.json"), prepared.queue,
-    path.join(agentsDirectory, "state.json"), prepared.state,
-  );
+  await writeQueueStatePair(queuePath, prepared.queue, statePath, prepared.state);
   return { commentId: prepared.commentId, queueTasks: prepared.queue.tasks.length, migrated: prepared.state.resources !== undefined };
 }
 
