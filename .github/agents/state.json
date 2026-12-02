@@ -3,14 +3,14 @@
   "organization": "autonomous-ai-software-organization",
   "goal": "Accept outcome-level product requests and autonomously plan, build, test, repair, release, and maintain them until acceptance criteria are met.",
   "status": "in_progress",
-  "current_stage": 2,
+  "current_stage": 3,
   "active_goal_issue": 78,
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:53:24.360Z",
-    "summary": "PR #152 persists validated Chief decisions to originating task issues. PR #153 imports accepted routine roadmap proposals into the durable queue after trusted revalidation, with owner-review rejection, dependency/DAG validation, idempotency and a 100-task cap. PR #155 adds goal-plan v2 with required 1-5 file estimates and split guidance for oversized work. PR #157 gives Research Agent bounded official Gemini API changelog/models/pricing, Cloudflare Workers changelog/limits and Supabase changelog evidence using fixed HTTPS public GETs, allowlisted redirects, timeouts and byte/character caps; no paid search grounding or new secrets. Exact-head CI/Agent Queue checks passed for all changes, and main CI plus Cloudflare production deployment for merge commit 665c520db5175c8b36f39e96c210fd6f5d22a6e8 succeeded. Stage 2 remains incomplete: failure/maintenance-driven planning and explicit definition-of-done checks remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
-    "commit": "665c520db5175c8b36f39e96c210fd6f5d22a6e8"
+    "at": "2026-12-02T09:33:53.353Z",
+    "summary": "Stage 2 discovery and planning is complete. PR #162/#164 convert failure and maintenance signals into trusted Chief-reviewed, current-state-validated queue tasks; PR #163/#164 require and persist explicit DoD checks. Stage 3 now has explicit per-run budgets (7 calls, 34,500 output tokens, 18 minutes; PR #165) and exponential backoff for interrupted stale tasks (PR #166). Remaining Stage 3 blockers: PR #161 queue checkpoint restore workflow fix and PR #167 idempotent PR publication workflow are both validated drafts awaiting owner approval. The next scheduled-run proof must follow PR #161 approval.",
+    "commit": "d2cfd8f7e0ddcd9f1693c7615fe368e98d1e1348"
   },
   "quota": {
     "policy": "free-tier-only",

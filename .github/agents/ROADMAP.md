@@ -19,24 +19,24 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 
 ## Stage 2 — Autonomous discovery and planning
 - [x] Research agent evaluates repository health, user goals, repository dependencies and current API/model/free-tier changes using bounded official public sources (PR #157).
-- [x] Supply bounded, evidence-backed local repository context to the Research Agent (PR #143); external API/model research remains outstanding.
+- [x] Supply bounded, evidence-backed local repository context and bounded official external API/model research to the Research Agent (PR #143/#157).
 - [x] Discover unchecked roadmap criteria and flag owner-review items in the scheduled read-only report (PR #145).
 - [x] Generate stable, deduplicated roadmap task proposals with owner-review flags (PR #147); proposals remain advisory until Chief planning.
 - [x] Have Chief review advisory roadmap proposals with owner-review and five-file scope gates (PR #149).
 - [x] Persist validated Chief decisions to the originating task issue using the same durable queue snapshot (PR #152).
 - [x] Add a deterministic read-only discovery snapshot for queue health (PR #137) and publish its advisory report from the scheduled runner (PR #140).
 - [x] Import validated Chief-approved routine roadmap proposals into the durable queue with idempotency, dependency and owner-review gates (PR #153).
-- [ ] Chief creates prioritized tasks from failures and maintenance signals; these signals are not yet converted into proposals.
+- [x] Chief creates prioritized tasks from failure and maintenance signals through bounded proposals; current-state revalidation, trusted Chief approval and idempotent queue import are enforced (PR #162/#164).
 - [x] Planner estimates per-task file scope and rejects oversized plans unless work is split into dependency-ordered tasks of at most five files (PR #155).
-- [ ] Require explicit acceptance criteria and definition-of-done checks for every outcome.
+- [x] Require explicit acceptance criteria and verifiable definition-of-done checks for goal-plan v2 and newly Chief-approved queue tasks (PR #155/#163/#164).
 
 ## Stage 3 — Resumable execution
 - [ ] Scheduled runner selects the next ready task and resumes from persisted checkpoint.
-- [ ] Bound work by maximum tasks, model calls, tokens, wall time and concurrency per run.
-- [ ] On daily quota exhaustion, save state and retry on the next scheduled opportunity.
-- [ ] On monthly quota exhaustion, persist a blocked-until/retry condition and wait for quota restoration; do not bypass quotas.
-- [ ] Use exponential backoff for transient errors and avoid tight retry loops.
-- [ ] Ensure reruns are idempotent and do not duplicate branches, PRs, comments or tasks.
+- [x] Bound work by maximum tasks, model calls, output tokens, wall time and concurrency per run: one task per dispatch, at most 7 model calls, 34,500 reserved output tokens and 18 minutes (PR #165).
+- [x] On daily quota exhaustion, save state and retry on the next scheduled opportunity without consuming an implementation attempt (PR #95).
+- [x] On monthly quota exhaustion, persist a blocked-until/retry condition and wait for provider quota restoration without paid fallback (PR #95).
+- [x] Use bounded exponential backoff for transient errors and interrupted stale tasks; block after the automatic attempt limit (PR #95/#166).
+- [ ] Ensure reruns are idempotent and do not duplicate branches, PRs, comments or tasks (queue import is idempotent; workflow publication fix is PR #167, validated but awaiting owner approval).
 
 ## Stage 4 — Quality and security
 - [ ] Add targeted unit/integration/e2e tests and regression coverage.
