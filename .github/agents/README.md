@@ -30,6 +30,8 @@ When an eligible PR is merged to `main`, the existing **Build and deploy to Clou
 2. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
 3. Name the secret `GEMINI_API_KEY` and paste the key into the GitHub secret field. Do not put it in source code, commits, issues, or chat.
 4. Ensure Actions are enabled for this repository.
+5. Create the `ai-agent-approved` label under **Issues → Labels**. This label is required for non-owner issue-triggered runs.
+6. Create a repository variable named `AI_AGENT_APPROVERS` under **Settings → Secrets and variables → Actions → Variables**. Use a comma-separated list of GitHub logins allowed to apply the approval label. This is a list of usernames, not a secret. If it is empty, non-owner label events are denied.
 
 The workflow uses the existing project default model `gemini-3.5-flash-lite`. The model can be changed by editing the workflow environment or by adding a `GEMINI_MODEL` environment value in the workflow. Free API quotas and model availability are controlled by Google and can change; the workflow is not unlimited.
 
@@ -43,7 +45,7 @@ Create a new issue in this repository with the requested task as its body and in
 
 When the issue is opened, GitHub Actions recognizes the marker and starts the agent workflow. Ordinary issues without the marker do not start the agents. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue.
 
-Issue-triggered runs are restricted to issues opened or reopened by the repository owner, an organization member, or a collaborator (`OWNER`, `MEMBER`, or `COLLABORATOR`). Issues with the marker from any other author are ignored. The scheduled dispatcher and manual workflow dispatch are unaffected.
+Issue-triggered runs are limited to issues opened or reopened by the repository owner (`OWNER`). Other contributors must ask a maintainer to apply the `ai-agent-approved` label. A label event is accepted only when the labeler is listed in the `AI_AGENT_APPROVERS` repository variable (comma-separated GitHub logins). If the variable is unset, label-based approvals are denied. Removing and re-adding the label retriggers a run. The scheduled dispatcher and manual workflow dispatch are unaffected.
 
 The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
 
