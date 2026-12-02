@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createChiefProposalReviewCheckpoint } from "./chief-proposal-review-checkpoint.mjs";
+
+const proposals = [
+  { id: "roadmap-stage-2-add-search-a1", title: "Add search", risk: "routine", requires_owner_review: false },
+  { id: "roadmap-stage-0-branch-rules-b2", title: "Verify branch rules", risk: "owner_review", requires_owner_review: true },
+];
+const review = {
+  schema_version: 1,
+  proposal_decisions: [
+    {
+      id: proposals[0].id,
+      action: "accept",
+      reason: "Small and independently testable.",
+      description: "Add a focused search filter.",
+      acceptance_criteria: ["Search filters the list."],
+      priority: 85,
+      dependencies: [],
+      estimated_files: 2,
+    },
+    {
+      id: proposals[1].id,
+      action: "defer",
+      reason: "Requires owner review.",
+    },
+  ],
+};
+
+test("creates a bounded machine-readable checkpoint after trusted revalidation", () => {
+  const result = createChiefProposalReviewCheckpoint(review, {
+    proposals,
+    knownTaskIds: ["existing-task"],
+    recordedAt: "2026-12-02T05:00:00.000Z",
+  });
+  assert.match(result.comment, /Validated Chief roadmap proposal review/);
+  assert.match(result.comment, /Accepted: 1/);
+  assert.match(result.comment, /Deferred: 1/);
+  assert.match(result.comment, /No queue records were created or changed/);
+  assert.ok(result.encoded.length > 20);
+});
+
+test("rejects malformed schema and owner-review acceptance", () => {
+  assert.throws(() => createChiefProposalReviewCheckpoint({}, { proposals, knownTaskIds: [] }), /schema/);
+  const invalid = {
+    ...review,
+    proposal_decisions: [{ ...review.proposal_decisions[0], id: proposals[1].id, action: "accept" }],
+  };
+  assert.throws(() => createChiefProposalReviewCheckpoint(invalid, { proposals, knownTaskIds: [] }), /Owner-review proposal/);
+});
+
+test("rejects invalid dependencies and malformed decisions", () => {
+  const invalid = {
+    schema_version: 1,
+    proposal_decisions: [{ ...review.proposal_decisions[0], dependencies: ["missing"] }],
+  };
+  assert.throws(() => createChiefProposalReviewCheckpoint(invalid, { proposals, knownTaskIds: [] }), /unknown dependency/);
+  assert.throws(() => createChiefProposalReviewCheckpoint("{bad json", { proposals, knownTaskIds: [] }), /valid JSON/);
+});
