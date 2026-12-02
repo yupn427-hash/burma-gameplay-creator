@@ -73,6 +73,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
@@ -140,6 +141,7 @@ jobs:
         with:
           node-version: 22
       - name: Download validated goal-plan checkpoint when available
+        if: ${{ !inputs.task_id }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -152,6 +154,7 @@ jobs:
           name: agent-chief-review-${{ github.run_id }}
           path: /tmp/agent-chief-review
       - name: Validate and persist goal-plan checkpoint
+        if: ${{ inputs.task_id == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
@@ -291,8 +294,10 @@ jobs:
         with:
           name: validated-agent-patch-${{ github.run_id }}
           path: /tmp/validated-patch
-      - name: Verify patch and prepare commit (no code execution)
+      - name: Verify patch and prepare idempotent publication
         id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           cd /tmp/validated-patch
@@ -302,7 +307,29 @@ jobs:
           git apply /tmp/validated-patch/validated-agent.patch
           git diff --check
           if [ -z "$(git status --porcelain -- src .github/agents)" ]; then echo "No generated changes."; exit 1; fi
-          BRANCH="agents/task-${GITHUB_RUN_ID}"
+
+          BASE_BRANCH="agents/task-${GITHUB_RUN_ID}"
+          PATCH_SHA="$(cat /tmp/validated-patch/validated-agent.patch.sha256)"
+          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json url,headRefOid,state,mergedAt,updatedAt,headRefName,body --jq --arg prefix "$BASE_BRANCH" --arg patch "$PATCH_SHA" '[.[] | select(.headRefName == $prefix or (.headRefName | startswith($prefix + "-attempt-")))] | sort_by(.updatedAt) | reverse | map(select(.mergedAt != null or (.state == "OPEN" and ((.body // "") | contains("Validated patch SHA-256: " + $patch))))) | .[0] // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "branch=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefName')" >> "$GITHUB_OUTPUT"
+            echo "sha=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefOid')" >> "$GITHUB_OUTPUT"
+            echo "url=$(printf '%s' "$EXISTING_PR" | jq -r '.url')" >> "$GITHUB_OUTPUT"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "Matching open or merged PR found; reusing it rather than publishing a duplicate."
+            exit 0
+          fi
+
+          BRANCH="$BASE_BRANCH"
+          ENCODED_BRANCH="${BRANCH//\//%2F}"
+          if gh api "repos/$GITHUB_REPOSITORY/branches/$ENCODED_BRANCH" >/dev/null 2>&1; then
+            BRANCH="${BASE_BRANCH}-attempt-${GITHUB_RUN_ATTEMPT}"
+            ENCODED_BRANCH="${BRANCH//\//%2F}"
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/branches/$ENCODED_BRANCH" >/dev/null 2>&1; then
+            echo "A publication branch already exists for this run attempt without a reusable PR; refusing to overwrite it." >&2
+            exit 1
+          fi
           git switch -c "$BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -310,27 +337,39 @@ jobs:
           git commit -m "feat(agents): validated task update"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Push branch and open pull request
+          echo "patch_sha=$PATCH_SHA" >> "$GITHUB_OUTPUT"
+          echo "reused=false" >> "$GITHUB_OUTPUT"
+      - name: Push branch and open or reuse pull request
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
           HEAD_SHA: ${{ steps.commit.outputs.sha }}
+          EXISTING_PR_URL: ${{ steps.commit.outputs.url }}
+          REUSED: ${{ steps.commit.outputs.reused }}
+          PATCH_SHA: ${{ steps.commit.outputs.patch_sha }}
           TASK: ${{ inputs.task || github.event.issue.title }}
           TASK_ID: ${{ inputs.task_id }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: |
           set -euo pipefail
-          gh auth setup-git
-          git push --set-upstream origin "$BRANCH"
-          BODY="## Agent team report
+          if [ "$REUSED" = "true" ]; then
+            URL="$EXISTING_PR_URL"
+            echo "Reusing existing PR: $URL"
+          else
+            gh auth setup-git
+            git push --set-upstream origin "$BRANCH"
+            BODY="## Agent team report
 
-          **Task:** $TASK
+            **Task:** $TASK
 
-          **Validated commit:** $HEAD_SHA
+            **Validated commit:** $HEAD_SHA
 
-          Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
-          URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
+            **Validated patch SHA-256:** $PATCH_SHA
+
+            Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
+            URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
+          fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           PR_NUMBER="${URL##*/}"
           mkdir -p /tmp/agent-meta
@@ -342,11 +381,20 @@ jobs:
           path: /tmp/agent-meta/agent-pr-metadata.json
           if-no-files-found: error
           retention-days: 2
-      - name: Reply to originating task issue
+      - name: Reply to originating task issue once per PR
         if: ${{ steps.pr.outputs.url != '' && (github.event_name == 'issues' || inputs.issue_number != '') }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
         run: |
-          gh issue comment "$ISSUE_NUMBER" --body "The isolated Agent Team opened a validated pull request: $PR_URL"
+          set -euo pipefail
+          PR_NUMBER="${PR_URL##*/}"
+          MARKER="<!-- agent-task-pr:$PR_NUMBER -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "PR reference comment already exists; not duplicating it."
+          else
+            gh issue comment "$ISSUE_NUMBER" --body "$MARKER
+          The isolated Agent Team opened or reused a validated pull request: $PR_URL"
+          fi
