@@ -42,6 +42,8 @@ test("formats the persisted acceptance criteria, DoD, dependencies and checkpoin
   assert.match(prompt, /Focused tests pass/);
   assert.match(prompt, /base-task/);
   assert.match(prompt, /Previous run paused after quota exhaustion/);
+  const maintenancePrompt = formatQueueTaskPrompt({ ...task, source_task_id: "blocked-parent", signal_type: "blocked_task" });
+  assert.match(maintenancePrompt, /Do not change or mark the source task complete/);
 });
 
 test("builds a deterministic local plan without a new planner call", () => {
