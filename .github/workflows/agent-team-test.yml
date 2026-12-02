@@ -1,0 +1,205 @@
+name: AI Agent Team Isolated Test Mode
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Test task for the isolated Agent Team run (1-5000 characters)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-agent-team-isolated-test-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Generate test patch (free-tier Gemini; no issue or queue writes)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      base_sha: ${{ steps.base.outputs.sha }}
+    steps:
+      - name: Check out trusted production baseline read-only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - id: base
+        name: Record exact main commit used as test baseline
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Validate test task input
+        env:
+          INPUT_TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(printf '%s' "$INPUT_TASK" | tr -d '[:space:]')" ] || [ "${#INPUT_TASK}" -gt 5000 ]; then
+            echo "Test task must contain 1-5000 characters." >&2
+            exit 1
+          fi
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the existing bounded Agent Team
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ inputs.task }}
+          AGENT_TASK_ID: "isolated-test-${{ github.run_id }}"
+          AGENT_ATTEMPT_COUNT: "1"
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
+          AGENT_FAILURE_LOG: /tmp/agent-error.json
+        run: node .github/agents/run-agents.mjs build
+      - name: Export generated patch as inert data
+        run: |
+          set -euo pipefail
+          git add -N -- src .github/agents
+          git diff --binary -- src .github/agents > /tmp/agent.patch
+          test -s /tmp/agent.patch
+          sha256sum /tmp/agent.patch | awk '{print $1}' > /tmp/agent.patch.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-agent-test-patch-${{ github.run_id }}
+          path: |
+            /tmp/agent.patch
+            /tmp/agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload optional test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-agent-test-diagnostics-${{ github.run_id }}
+          path: |
+            /tmp/agent-goal-plan.json
+            /tmp/agent-chief-review.json
+            /tmp/agent-error.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  validate:
+    name: Validate test patch without secrets or write permissions
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact trusted baseline
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-agent-test-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - name: Verify patch integrity, scope and apply
+        run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/agent-patch/agent.patch
+          git apply /tmp/agent-patch/agent.patch
+          git add -N -- src .github/agents
+          git diff --check
+          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
+          test "$COUNT" -ge 1
+          test "$COUNT" -le 5
+          while IFS= read -r file; do
+            case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
+          done < <(git diff --name-only -- src .github/agents)
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build, type-check, lint and test
+        run: |
+          set -euo pipefail
+          bun run build
+          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+          bunx eslint . --rule 'prettier/prettier: off'
+          bun run test
+      - name: Validate Agent maintenance modules and tests
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+          node --test .github/agents/*.test.mjs
+
+  publish-test-pr:
+    name: Publish test-only draft PR (never merge or deploy)
+    needs: [generate, validate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out exact trusted baseline
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: isolated-agent-test-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - name: Verify and prepare unique test branch
+        id: commit
+        run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/agent-patch/agent.patch
+          git apply /tmp/agent-patch/agent.patch
+          git diff --check
+          if [ -z "$(git status --porcelain -- src .github/agents)" ]; then
+            echo "No generated changes to publish." >&2
+            exit 1
+          fi
+          BRANCH="agents/test-${GITHUB_RUN_ID}"
+          git switch -c "$BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src .github/agents
+          git commit -m "test(agents): isolated Agent Team run"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "patch_sha=$(cat /tmp/agent-patch/agent.patch.sha256)" >> "$GITHUB_OUTPUT"
+      - name: Push unique test branch and open draft test PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.commit.outputs.branch }}
+          HEAD_SHA: ${{ steps.commit.outputs.sha }}
+          PATCH_SHA: ${{ steps.commit.outputs.patch_sha }}
+          TASK: ${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          git push --set-upstream origin "$BRANCH"
+          BODY="## Isolated Agent Team Test
+
+          **Test run:** $GITHUB_RUN_ID
+          **Validated commit:** $HEAD_SHA
+          **Validated patch SHA-256:** $PATCH_SHA
+
+          This is a test-only draft PR generated by the manual Isolated Test Mode.
+          - It did not read or write project Issue #78.
+          - It did not restore, claim, or persist the production task queue.
+          - It did not comment on or create task issues.
+          - The patch passed the isolated build, type-check, lint, project tests and Agent maintenance tests.
+          - This workflow does not merge or deploy. Review and close this draft PR after testing.
+          - Gemini use is limited by the existing free-tier run budget and quota policy; no paid fallback is permitted.
+
+          **Test task:** $TASK"
+          gh pr create --draft --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" --title "TEST ONLY: AI Agent Team run $GITHUB_RUN_ID" --body "$BODY"
