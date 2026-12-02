@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
+import { AgentBudget } from "./agent-budget.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
@@ -21,6 +22,7 @@ if (!TASK.trim()) throw new Error("A task description is required.");
 if (TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
 
 const ROOT = process.cwd();
+const AGENT_BUDGET = new AgentBudget({ maxCalls: 7, maxOutputTokens: 34500, maxElapsedMs: 18 * 60_000 });
 function allowedFile(file) {
   if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
   const normalized = path.posix.normalize(file);
@@ -70,6 +72,8 @@ async function agentCooldown(label) {
   await new Promise((resolve) => setTimeout(resolve, 30_000));
 }
 async function askAgent(role, prompt, context, maxTokens = 12000) {
+  const reservation = AGENT_BUDGET.reserve({ role: "Agent", maxOutputTokens: maxTokens });
+  console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent",
     {
@@ -118,7 +122,7 @@ if (MODE === "debug") {
   const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(externalResearch), context, 3500);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
   await agentCooldown("Goal Planner");
-  const goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context });
+  const goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET });
   console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
   if (process.env.AGENT_GOAL_PLAN_PATH) {
     const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
