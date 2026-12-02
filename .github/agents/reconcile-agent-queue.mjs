@@ -16,13 +16,6 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
     if (!issueMatch) continue;
     const comments = await getIssueComments(Number(issueMatch[1]));
-    const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
-    if (chiefResult.addedTaskIds.length) {
-      queue.tasks = chiefResult.queue.tasks;
-      queue.updated_at = chiefResult.queue.updated_at;
-      changed += chiefResult.addedTaskIds.length;
-      console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
-    }
     const goalPlanComments = comments.filter((comment) =>
       typeof comment.body === "string" && /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/.test(comment.body)
     );
@@ -37,6 +30,13 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
         queue.updated_at = mergedPlan.queue.updated_at;
         changed++;
       }
+    }
+    const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
+    if (chiefResult.addedTaskIds.length) {
+      queue.tasks = chiefResult.queue.tasks;
+      queue.updated_at = chiefResult.queue.updated_at;
+      changed += chiefResult.addedTaskIds.length;
+      console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
     }
     const failureIndex = comments.findLastIndex((comment) =>
       typeof comment.body === "string" && /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/.test(comment.body)
