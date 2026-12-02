@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - ".github/agents/**"
+      - ".github/CODEOWNERS"
       - ".github/workflows/validate-agent-queue.yml"
 
 permissions:
