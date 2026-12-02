@@ -30,5 +30,12 @@
       "production-access",
       "security-controls"
     ]
+  },
+  "resources": {
+    "schema_version": 1,
+    "policy": "free-tier-only",
+    "updated_at": "2026-12-03T00:00:00.000Z",
+    "providers": {},
+    "recent_call_ids": []
   }
 }
