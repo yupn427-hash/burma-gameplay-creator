@@ -22,6 +22,8 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Supply bounded, evidence-backed local repository context to the Research Agent (PR #143); external API/model research remains outstanding.
 - [x] Discover unchecked roadmap criteria and flag owner-review items in the scheduled read-only report (PR #145).
 - [x] Generate stable, deduplicated roadmap task proposals with owner-review flags (PR #147); proposals remain advisory until Chief planning.
+- [x] Have Chief review advisory roadmap proposals with owner-review and five-file scope gates (PR #149).
+- [ ] Persist validated Chief decisions to the originating task issue using the same durable queue snapshot (PR #150; awaiting owner review).
 - [x] Add a deterministic read-only discovery snapshot for queue health (PR #137) and publish its advisory report from the scheduled runner (PR #140).
 - [ ] Chief creates prioritized tasks from unmet acceptance criteria, failures and maintenance signals.
 - [ ] Planner estimates task size/risk and splits tasks that exceed one run.
