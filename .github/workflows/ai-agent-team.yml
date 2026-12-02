@@ -306,21 +306,29 @@ jobs:
           if [ -z "$(git status --porcelain -- src .github/agents)" ]; then echo "No generated changes."; exit 1; fi
 
           BASE_BRANCH="agents/task-${GITHUB_RUN_ID}"
-          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BASE_BRANCH" --state all --json url,headRefOid,state,mergedAt,updatedAt --jq 'sort_by(.updatedAt) | last // empty')"
+          PATCH_SHA="$(cat /tmp/validated-patch/validated-agent.patch.sha256)"
+          EXISTING_PR="$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json url,headRefOid,state,mergedAt,updatedAt,headRefName,body --jq --arg prefix "$BASE_BRANCH" '[.[] | select(.headRefName == $prefix or (.headRefName | startswith($prefix + "-attempt-")))] | sort_by(.updatedAt) | reverse | map(select(.state == "OPEN" or .mergedAt != null)) | .[0] // empty')"
           EXISTING_STATE="$(printf '%s' "$EXISTING_PR" | jq -r '.state // empty')"
           EXISTING_MERGED_AT="$(printf '%s' "$EXISTING_PR" | jq -r '.mergedAt // empty')"
-          if [ "$EXISTING_STATE" = "OPEN" ] || [ -n "$EXISTING_MERGED_AT" ]; then
-            echo "branch=$BASE_BRANCH" >> "$GITHUB_OUTPUT"
+          EXISTING_PATCH_SHA="$(printf '%s' "$EXISTING_PR" | jq -r '(.body // "") | try capture("Validated patch SHA-256: (?<sha>[a-f0-9]{64})").sha catch empty')"
+          if [ -n "$EXISTING_MERGED_AT" ] || { [ "$EXISTING_STATE" = "OPEN" ] && [ "$EXISTING_PATCH_SHA" = "$PATCH_SHA" ]; }; then
+            echo "branch=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefName')" >> "$GITHUB_OUTPUT"
             echo "sha=$(printf '%s' "$EXISTING_PR" | jq -r '.headRefOid')" >> "$GITHUB_OUTPUT"
             echo "url=$(printf '%s' "$EXISTING_PR" | jq -r '.url')" >> "$GITHUB_OUTPUT"
             echo "reused=true" >> "$GITHUB_OUTPUT"
-            echo "Existing open or merged PR found; reusing it rather than publishing a duplicate."
+            echo "Matching open or merged PR found; reusing it rather than publishing a duplicate."
             exit 0
           fi
 
           BRANCH="$BASE_BRANCH"
-          if gh api "repos/$GITHUB_REPOSITORY/branches/$BRANCH" >/dev/null 2>&1; then
+          ENCODED_BRANCH="${BRANCH//\//%2F}"
+          if gh api "repos/$GITHUB_REPOSITORY/branches/$ENCODED_BRANCH" >/dev/null 2>&1; then
             BRANCH="${BASE_BRANCH}-attempt-${GITHUB_RUN_ATTEMPT}"
+            ENCODED_BRANCH="${BRANCH//\//%2F}"
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/branches/$ENCODED_BRANCH" >/dev/null 2>&1; then
+            echo "A publication branch already exists for this run attempt without a reusable PR; refusing to overwrite it." >&2
+            exit 1
           fi
           git switch -c "$BRANCH"
           git config user.name "github-actions[bot]"
@@ -329,6 +337,7 @@ jobs:
           git commit -m "feat(agents): validated task update"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "patch_sha=$PATCH_SHA" >> "$GITHUB_OUTPUT"
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
@@ -338,6 +347,7 @@ jobs:
           HEAD_SHA: ${{ steps.commit.outputs.sha }}
           EXISTING_PR_URL: ${{ steps.commit.outputs.url }}
           REUSED: ${{ steps.commit.outputs.reused }}
+          PATCH_SHA: ${{ steps.commit.outputs.patch_sha }}
           TASK: ${{ inputs.task || github.event.issue.title }}
           TASK_ID: ${{ inputs.task_id }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
@@ -354,6 +364,8 @@ jobs:
             **Task:** $TASK
 
             **Validated commit:** $HEAD_SHA
+
+            **Validated patch SHA-256:** $PATCH_SHA
 
             Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
             URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
@@ -379,8 +391,8 @@ jobs:
           set -euo pipefail
           PR_NUMBER="${PR_URL##*/}"
           MARKER="<!-- agent-task-pr:$PR_NUMBER -->"
-          COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
-          if printf '%s' "$COMMENTS" | jq -e --arg marker "$MARKER" 'any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
             echo "PR reference comment already exists; not duplicating it."
           else
             gh issue comment "$ISSUE_NUMBER" --body "$MARKER
