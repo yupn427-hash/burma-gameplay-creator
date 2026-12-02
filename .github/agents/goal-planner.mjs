@@ -1,11 +1,5 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
-
-function parseRetryDelay(details) {
-  if (!Array.isArray(details)) return 0;
-  const retry = details.find((item) => String(item?.["@type"] || "").includes("RetryInfo"));
-  const match = String(retry?.retryDelay || "").match(/^(\d+(?:\.\d+)?)s$/);
-  return match ? Number(match[1]) : 0;
-}
+import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 
 /**
  * Ask the planning model for one goal and its dependency-aware task plan.
@@ -43,7 +37,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     const error = new Error(String(providerError.message || "Goal planner request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
-    error.retryDelaySeconds = parseRetryDelay(providerError.details);
+    error.retryDelaySeconds = parseGeminiRetryDelay(providerError.details);
     throw error;
   }
   const output = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
