@@ -43,7 +43,7 @@ function checkpoint(decisions, { user = "github-actions[bot]", recordedAt = "202
   })).toString("base64");
   return [{
     id: 9001,
-    user: { login: user },
+    user: { login: user, type: user === "github-actions[bot]" ? "Bot" : "User" },
     created_at: recordedAt,
     body: "<!-- agent-chief-review-v1:" + payload + " -->\nValidated Chief roadmap proposal review",
   }];
@@ -77,6 +77,16 @@ test("imports a trusted Chief-approved routine proposal into the durable queue",
   assert.equal(task.source_proposal_kind, "roadmap");
   assert.equal(task.source_review_issue, "42");
   assert.equal(task.source_review_comment_id, "9001");
+});
+
+test("rejects a lookalike GitHub Actions login that is not typed as a Bot", () => {
+  const comments = checkpoint([accepted]).map((item) => ({
+    ...item,
+    user: { login: "github-actions[bot]", type: "User" },
+  }));
+  const result = reconcileChiefProposalReview(seedQueue(), comments, { roadmapMarkdown: roadmap });
+  assert.deepEqual(result.addedTaskIds, []);
+  assert.equal(result.queue.tasks.length, 1);
 });
 
 test("does not trust user-authored lookalike checkpoint comments", () => {
