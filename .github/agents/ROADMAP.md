@@ -35,7 +35,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Bound work by maximum tasks, model calls, output tokens, wall time and concurrency per run: one task per dispatch, at most 7 model calls, 34,500 reserved output tokens and 18 minutes (PR #165).
 - [x] On daily quota exhaustion, save state and retry on the next scheduled opportunity without consuming an implementation attempt (PR #95).
 - [x] On monthly quota exhaustion, persist a blocked-until/retry condition and wait for provider quota restoration without paid fallback (PR #95).
-- [x] Use bounded exponential backoff for transient errors and interrupted stale tasks; block after the automatic attempt limit (PR #95/#166).
+- [x] Use bounded exponential backoff for transient errors and interrupted stale tasks; block after the automatic attempt limit (PR #95/#166), including recognized Gemini network transport failures (PR #175).
 - [x] Ensure reruns are idempotent and do not duplicate branches, PRs, comments or tasks (queue import is idempotent; workflow publication fix PR #173 merged at f0c485f9 after exact-head CI, YAML, AI feature and UI/Cloudflare preview checks passed).
 
 ## Stage 4 — Quality and security

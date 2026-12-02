@@ -8,9 +8,9 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T10:06:00.000Z",
-    "commit": "f0c485f973aac3616708e5f66c4a9c4802506101",
-    "summary": "Stage 2 discovery and planning is complete. Stage 3 run budgets (PR #165), quota-aware resume (PR #95), bounded exponential backoff (PR #166), queue checkpoint restore fix (PR #169) and idempotent agent PR/comment publication (PR #173) are merged. PR #169 main CI, Cloudflare deploy and Workers build succeeded. PR #173 exact-head CI (46857319331), workflow YAML (46857319373), AI feature (46857319325) and UI/Cloudflare preview (46857319548) checks all passed. Remaining Stage 3 proof: synchronize the Issue #78 durable queue checkpoint with current reviewed task/state files, then run one controlled scheduled dispatcher cycle to verify restore, single-task claim, checkpoint persistence, bounded retry and duplicate-free publication. Do not claim the runner milestone complete until that run has evidence."
+    "at": "2026-12-02T10:22:00.000Z",
+    "commit": "100300be4d5735a4220b5825eb5eebe2fb736c11",
+    "summary": "Stage 2 discovery and planning is complete. Stage 3 run budgets (PR #165), quota-aware resume (PR #95), bounded exponential backoff (PR #166), queue checkpoint restore fix (PR #169), idempotent agent PR/comment publication (PR #173), and transient Gemini network-error recovery (PR #175) are merged. Issue #78 durable queue checkpoint was synchronized after PR #174: 21 tasks, 19 completed, one ready task (add-autonomous-qa-and-release). PR #175 exact-head Agent Queue validation, CI build/type-check/lint/project tests/Agent maintenance tests, and Cloudflare Workers Preview Build all passed. Main CI and Cloudflare deployment for merge commit are running. Remaining Stage 3 proof: a scheduled dispatcher cycle must verify checkpoint restore, one-task claim, checkpoint persistence, bounded retry and duplicate-free publication. Do not claim the runner milestone complete until that run has evidence."
   },
   "quota": {
     "policy": "free-tier-only",
