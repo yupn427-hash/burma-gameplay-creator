@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
+import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 
 const task = (id, dependencies = []) => ({
   id, title: `Task ${id}`, acceptance_criteria: ["done"], priority: 10,
@@ -95,13 +96,22 @@ test("rejects duplicate task IDs even when dependencies are disconnected", () =>
 test("planning version 2 requires a one-to-five-file estimate for every task", () => {
   const plan = validPlan();
   plan.planning_version = 2;
-  plan.tasks = plan.tasks.map((item) => ({ ...item, estimated_files: 3 }));
+  plan.goal.definition_of_done = ["Outcome tests pass"];
+  plan.tasks = plan.tasks.map((item) => ({ ...item, estimated_files: 3, definition_of_done: ["Focused tests pass"] }));
   assert.equal(validateGoalPlan(plan).valid, true);
   assert.equal(validateGoalPlan(plan).plan.tasks[0].estimated_files, 3);
 
   const missing = structuredClone(plan);
   delete missing.tasks[0].estimated_files;
   assert.match(validateGoalPlan(missing).errors.join(" "), /estimated_files is required/);
+
+  const missingGoalDod = structuredClone(plan);
+  delete missingGoalDod.goal.definition_of_done;
+  assert.match(validateGoalPlan(missingGoalDod).errors.join(" "), /Goal definition_of_done/);
+
+  const missingTaskDod = structuredClone(plan);
+  delete missingTaskDod.tasks[0].definition_of_done;
+  assert.match(validateGoalPlan(missingTaskDod).errors.join(" "), /definition_of_done is required/);
 
   const oversized = structuredClone(plan);
   oversized.tasks[0].estimated_files = 6;
@@ -112,4 +122,23 @@ test("rejects unsupported planning versions", () => {
   const plan = validPlan();
   plan.planning_version = 3;
   assert.match(validateGoalPlan(plan).errors.join(" "), /Planning version must be 1 or 2/);
+});
+
+test("maps validated definition-of-done checks into the durable task and issue brief", () => {
+  const plan = validPlan();
+  plan.planning_version = 2;
+  plan.goal.definition_of_done = ["Goal outcome is verified"];
+  plan.tasks = plan.tasks.map((item) => ({
+    ...item,
+    estimated_files: 2,
+    definition_of_done: ["Focused tests pass", "No security regression"],
+  }));
+  const result = mergeGoalPlanIntoQueue({ schema_version: 1, tasks: [] }, plan, {
+    now: Date.parse("2026-12-02T06:00:00.000Z"),
+  });
+  const task = result.queue.tasks[0];
+  assert.deepEqual(task.definition_of_done, ["Focused tests pass", "No security regression"]);
+  assert.match(task.description, /Acceptance criteria:/);
+  assert.match(task.description, /Definition of done:/);
+  assert.match(task.description, /No security regression/);
 });
