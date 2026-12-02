@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { classifyGeminiFailure } from "./quota-policy.mjs";
+import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -70,7 +70,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     const error = new Error(String(providerError.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
-    error.retryDelaySeconds = retryDelay ? Number(retryDelay[1]) : 0;
+    error.retryDelaySeconds = retryDelaySeconds;
     throw error;
   }
   const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
