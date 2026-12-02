@@ -28,6 +28,20 @@ test("server errors use bounded exponential backoff", () => {
   assert.equal(Date.parse(result.retry_after), now + 8 * 60_000);
 });
 
+test("network transport failures use bounded retry instead of blocking the task", () => {
+  for (const message of ["fetch failed", "ECONNRESET: socket hang up", "network timeout"]) {
+    const result = classifyGeminiFailure({ status: 0, message, attemptCount: 3, now });
+    assert.equal(result.kind, "transient_error");
+    assert.equal(Date.parse(result.retry_after), now + 4 * 60_000);
+  }
+});
+
+test("unknown zero-status errors remain non-retryable", () => {
+  const result = classifyGeminiFailure({ status: 0, message: "Malformed agent response", now });
+  assert.equal(result.kind, "provider_error");
+  assert.equal(result.retry_after, null);
+});
+
 test("non-retryable provider errors are blocked", () => {
   const result = classifyGeminiFailure({ status: 400, message: "Invalid model name", now });
   assert.equal(result.kind, "provider_error");
