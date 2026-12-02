@@ -24,10 +24,11 @@ test("discovers unchecked criteria with their stage and owner-review risk", () =
 });
 
 test("bounds output while preserving total and truncation metadata", () => {
-  const result = discoverUnmetRoadmapItems("## Stage 1 — Queue\n- [ ] First\n- [ ] Second\n- [ ] Third", { limit: 2 });
+  const result = discoverUnmetRoadmapItems("## Stage 1 — Queue\n- [ ] First\n- [ ] Second\n- [ ] Verify branch protection", { limit: 2 });
   assert.equal(result.total, 3);
   assert.equal(result.items.length, 2);
   assert.equal(result.truncated, true);
+  assert.equal(result.owner_review_count, 1);
 });
 
 test("ignores completed checkboxes and malformed headings", () => {
