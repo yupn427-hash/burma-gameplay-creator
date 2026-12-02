@@ -38,6 +38,9 @@ test("creates a bounded machine-readable checkpoint after trusted revalidation",
   assert.match(result.comment, /Deferred: 1/);
   assert.match(result.comment, /No queue records were created or changed/);
   assert.ok(result.encoded.length > 20);
+  const payload = JSON.parse(Buffer.from(result.encoded, "base64").toString("utf8"));
+  assert.equal(payload.decisions[0].proposal_title, "Add search");
+  assert.equal(payload.decisions[1].proposal_stage, "Uncategorized");
 });
 
 test("rejects malformed schema and owner-review acceptance", () => {
