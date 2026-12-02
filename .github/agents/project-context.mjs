@@ -35,7 +35,7 @@ export function selectProjectContextFiles(trackedFiles, limit = 90) {
   if (!Array.isArray(trackedFiles)) throw new Error("Tracked files must be an array.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("Context file limit must be an integer from 1 to 200.");
   return [...new Set(trackedFiles.filter(isSafeContextPath))]
-    .sort((a, b) => priority(a) - priority(b) || a.localeCompare(b))
+    .sort((a, b) => priority(a) - priority(b) || (a < b ? -1 : a > b ? 1 : 0))
     .slice(0, limit);
 }
 
