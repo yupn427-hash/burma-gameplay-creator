@@ -1,7 +1,9 @@
 const SOURCES = Object.freeze([
   { id: "gemini-api-changelog", label: "Google Gemini API changelog", url: "https://ai.google.dev/gemini-api/docs/changelog" },
   { id: "gemini-api-models", label: "Google Gemini API models", url: "https://ai.google.dev/gemini-api/docs/models" },
+  { id: "gemini-api-pricing", label: "Google Gemini API pricing and free-tier limits", url: "https://ai.google.dev/gemini-api/docs/pricing" },
   { id: "cloudflare-workers-changelog", label: "Cloudflare Workers changelog", url: "https://developers.cloudflare.com/changelog/" },
+  { id: "cloudflare-workers-limits", label: "Cloudflare Workers platform limits", url: "https://developers.cloudflare.com/workers/platform/limits/" },
   { id: "supabase-changelog", label: "Supabase changelog", url: "https://supabase.com/changelog" },
 ]);
 const ALLOWED_HOSTS = new Set(["ai.google.dev", "developers.cloudflare.com", "supabase.com"]);
