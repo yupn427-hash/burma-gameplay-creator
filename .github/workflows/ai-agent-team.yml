@@ -327,6 +327,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Preserve trusted Agent Ops code before applying generated patch
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/trusted-agent-ops
+          cp -a .github/agents/. /tmp/trusted-agent-ops/
       - name: Download original inert patch
         uses: actions/download-artifact@v4
         with:
@@ -359,7 +364,7 @@ jobs:
           if [ -z "$LOG_CONTENT" ]; then echo "Validation logs missing; refusing blind repair."; exit 1; fi
           export AGENT_FAILURE_LOG="$LOG_CONTENT"
           export AGENT_ALLOWED_REPAIR_PATHS="$(cat /tmp/allowed-repair-paths.json)"
-          node .github/agents/run-agents.mjs debug
+          node /tmp/trusted-agent-ops/run-agents.mjs debug
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
