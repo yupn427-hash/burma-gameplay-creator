@@ -7,5 +7,5 @@ export function normalizeGeneratedFileContent(filePath, content) {
   }
   const extension = filePath.toLowerCase().slice(filePath.lastIndexOf("."));
   if (MARKDOWN_EXTENSIONS.has(extension)) return content;
-  return content.replace(/\\r\\n?/g, "\\n").replace(/[\\t ]+$/gm, "");
+  return content.replace(/\r\n?/g, "\n").replace(/[\t ]+$/gm, "");
 }
