@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
+
+const task = {
+  id: "queue-task-one", title: "Implement saved filters", description: "Add saved filters to the library.",
+  status: "in_progress", priority: 70, dependencies: ["base-task"], attempt_count: 2,
+  created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-02T09:00:00.000Z",
+  retry_after: null, checkpoint: "Previous run paused after quota exhaustion.",
+  acceptance_criteria: ["Users can save a filter.", "Users can remove a saved filter."],
+  definition_of_done: ["Focused tests pass.", "Type-check and lint pass."],
+  estimated_files: 3, risk: "routine",
+};
+const snapshot = JSON.stringify({ schema_version: 1, tasks: [task, {
+  id: "base-task", title: "Base", description: "Base task", status: "completed", priority: 10,
+  dependencies: [], attempt_count: 1, created_at: "2026-12-01T00:00:00.000Z",
+  retry_after: null, checkpoint: "Complete", acceptance_criteria: ["Base is complete"],
+}] });
+
+test("resolves only the exact claimed task from a validated durable queue snapshot", () => {
+  const result = resolveQueueTaskContext(snapshot, task.id);
+  assert.equal(result.id, task.id);
+  assert.equal(result.status, "in_progress");
+  assert.deepEqual(result.definition_of_done, task.definition_of_done);
+  assert.notEqual(result, task);
+});
+
+test("does not replan or silently fall back when a queue task snapshot is missing or stale", () => {
+  assert.equal(resolveQueueTaskContext(snapshot, ""), null);
+  assert.throws(() => resolveQueueTaskContext("", task.id), /queue snapshot is required/);
+  assert.throws(() => resolveQueueTaskContext("{bad", task.id), /not valid JSON/);
+  assert.throws(() => resolveQueueTaskContext(snapshot, "missing-task"), /absent from the validated queue/);
+  const queued = JSON.parse(snapshot);
+  queued.tasks[0].status = "queued";
+  assert.throws(() => resolveQueueTaskContext(JSON.stringify(queued), task.id), /must be claimed/);
+});
+
+test("formats the persisted acceptance criteria, DoD, dependencies and checkpoint", () => {
+  const prompt = formatQueueTaskPrompt(task);
+  assert.match(prompt, /already-planned durable queue task/);
+  assert.match(prompt, /Users can save a filter/);
+  assert.match(prompt, /Focused tests pass/);
+  assert.match(prompt, /base-task/);
+  assert.match(prompt, /Previous run paused after quota exhaustion/);
+});
+
+test("builds a deterministic local plan without a new planner call", () => {
+  const plan = buildQueueTaskPlan(task);
+  assert.equal(plan.resumed_from_queue, true);
+  assert.equal(plan.goal.id, task.id);
+  assert.deepEqual(plan.executionOrder, [task.id]);
+  assert.deepEqual(plan.tasks[0].definition_of_done, task.definition_of_done);
+});
