@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   prepareQueueCheckpoint,
+  recoverQueueStatePair,
   restoreQueueCheckpoint,
   selectLatestTrustedCheckpoint,
   writeQueueStatePair,
@@ -116,4 +117,46 @@ test("rolls back the queue file when committing the state file fails", async (t)
   );
   assert.deepEqual(JSON.parse(await fs.readFile(queuePath, "utf8")), oldQueue);
   assert.deepEqual(JSON.parse(await fs.readFile(statePath, "utf8")), oldState);
+});
+
+
+test("recovers both original files from a journal left by an interrupted restore", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-crash-recovery-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const journalPath = path.join(root, ".queue-state-restore-journal.json");
+  const oldQueue = { schema_version: 1, marker: "old-queue" };
+  const oldState = { schema_version: 1, marker: "old-state" };
+  await fs.writeFile(queuePath, JSON.stringify({ schema_version: 1, marker: "partially-restored-queue" }));
+  await fs.writeFile(statePath, JSON.stringify(oldState));
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 1,
+    queue_file: "tasks.json",
+    state_file: "state.json",
+    original_queue: Buffer.from(JSON.stringify(oldQueue)).toString("base64"),
+    original_state: Buffer.from(JSON.stringify(oldState)).toString("base64"),
+  }));
+
+  assert.equal(await recoverQueueStatePair(queuePath, statePath), true);
+  assert.deepEqual(JSON.parse(await fs.readFile(queuePath, "utf8")), oldQueue);
+  assert.deepEqual(JSON.parse(await fs.readFile(statePath, "utf8")), oldState);
+  await assert.rejects(fs.access(journalPath), { code: "ENOENT" });
+});
+
+test("refuses a recovery journal that names unexpected files", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-invalid-journal-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const journalPath = path.join(root, ".queue-state-restore-journal.json");
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 1,
+    queue_file: "other.json",
+    state_file: "state.json",
+    original_queue: null,
+    original_state: null,
+  }));
+  await assert.rejects(recoverQueueStatePair(queuePath, statePath), /does not match the expected files/);
+  await fs.access(journalPath);
 });
