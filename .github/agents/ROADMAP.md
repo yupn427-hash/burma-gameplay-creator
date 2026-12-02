@@ -36,7 +36,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] On daily quota exhaustion, save state and retry on the next scheduled opportunity without consuming an implementation attempt (PR #95).
 - [x] On monthly quota exhaustion, persist a blocked-until/retry condition and wait for provider quota restoration without paid fallback (PR #95).
 - [x] Use bounded exponential backoff for transient errors and interrupted stale tasks; block after the automatic attempt limit (PR #95/#166).
-- [ ] Ensure reruns are idempotent and do not duplicate branches, PRs, comments or tasks (queue import is idempotent; workflow publication fix is PR #170 (rebased replacement for approved PR #167); exact-head CI and preview build pass, awaiting final owner-controlled merge).
+- [x] Ensure reruns are idempotent and do not duplicate branches, PRs, comments or tasks (queue import is idempotent; workflow publication fix PR #173 merged at f0c485f9 after exact-head CI, YAML, AI feature and UI/Cloudflare preview checks passed).
 
 ## Stage 4 — Quality and security
 - [ ] Add targeted unit/integration/e2e tests and regression coverage.
