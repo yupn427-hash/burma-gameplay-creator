@@ -261,7 +261,7 @@ jobs:
         id: lint
         if: ${{ always() && steps.install.outcome == 'success' }}
         continue-on-error: true
-        run: bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/validation-logs/lint.log
+        run: "bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/validation-logs/lint.log"
       - name: Project tests
         id: test
         if: ${{ always() && steps.install.outcome == 'success' }}
@@ -384,7 +384,7 @@ jobs:
         id: repair-lint
         if: ${{ always() && steps.repair-install.outcome == 'success' }}
         continue-on-error: true
-        run: bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/revalidation-logs/lint.log
+        run: "bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/revalidation-logs/lint.log"
       - name: Rerun project tests
         id: repair-test
         if: ${{ always() && steps.repair-install.outcome == 'success' }}
