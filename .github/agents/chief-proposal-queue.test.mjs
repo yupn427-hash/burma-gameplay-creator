@@ -53,6 +53,7 @@ const accepted = {
   reason: "Small and independently testable.",
   description: "Add a bounded research cache with a deterministic key and safe size limit.",
   acceptance_criteria: ["Cache keys are deterministic.", "Entries are bounded and expire."],
+  definition_of_done: ["Focused tests pass.", "Type-check and lint pass.", "No security regression is introduced."],
   priority: 85,
   dependencies: ["existing-task"],
   estimated_files: 2,
