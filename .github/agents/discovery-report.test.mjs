@@ -59,3 +59,13 @@ test("includes read-only roadmap gaps and owner-review signals", () => {
   assert.match(report, /owner review required/);
   assert.match(report, /does not claim tasks, change statuses, or create work/);
 });
+
+test("renders deduplicated roadmap task proposals without claiming queue work", () => {
+  const roadmap = discoverUnmetRoadmapItems([
+    "## Stage 0 — Foundation",
+    "- [ ] Verify branch protection and rulesets.",
+    "## Stage 2 — Planning",
+    "- [ ] Add planner task splitting.",
+  ].join("\n"));
+  assert.match(renderDiscoveryReport(snapshot, roadmap, { proposed_count: 1, duplicate_count: 1, proposals: [{ id: "roadmap-task-a", title: "Add planner task splitting", priority: 85, requires_owner_review: false }], truncated: false }), /Draft task proposals/);
+});
