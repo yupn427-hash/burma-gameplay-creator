@@ -19,7 +19,7 @@ export function validateGoalPlan(input) {
   if (!isRecord(goal)) {
     errors.push("Goal must be an object.");
   } else {
-    if (!nonEmptyString(goal.id)) errors.push("Goal ID must be a non-empty string.");
+    if (!nonEmptyString(goal.id) || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(goal.id.trim())) errors.push("Goal ID must be a stable lowercase ID (3-64 characters).");
     if (!nonEmptyString(goal.title)) errors.push("Goal title must be a non-empty string.");
     if (!nonEmptyString(goal.outcome ?? goal.description)) errors.push("Goal must have a non-empty outcome or description.");
     if (!Array.isArray(goal.acceptance_criteria) || goal.acceptance_criteria.length === 0 || goal.acceptance_criteria.some((item) => !nonEmptyString(item))) {
@@ -36,13 +36,13 @@ export function validateGoalPlan(input) {
     for (const [index, task] of input.tasks.entries()) {
       const label = `Task at index ${index}`;
       if (!isRecord(task)) { errors.push(`${label} must be an object.`); continue; }
-      if (!nonEmptyString(task.id)) { errors.push(`${label} ID must be a non-empty string.`); continue; }
+      if (!nonEmptyString(task.id) || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.id.trim())) { errors.push(`${label} ID must be a stable lowercase ID (3-64 characters).`); continue; }
       const id = task.id.trim();
       if (taskById.has(id)) errors.push(`Duplicate task ID: ${id}.`);
       if (!nonEmptyString(task.title)) errors.push(`${label} title must be a non-empty string.`);
       const criteria = validateCriteria(task.acceptance_criteria, `${label} acceptance criteria`, errors);
-      const priorityValid = (typeof task.priority === "number" && Number.isFinite(task.priority)) || nonEmptyString(task.priority);
-      if (!priorityValid) errors.push(`${label} priority must be a finite number or non-empty string.`);
+      const priorityValid = typeof task.priority === "number" && Number.isFinite(task.priority);
+      if (!priorityValid) errors.push(`${label} priority must be a finite number.`);
       if (!nonEmptyString(task.risk)) errors.push(`${label} risk must be a non-empty string.`);
       if (!Array.isArray(task.dependencies)) errors.push(`${label} dependencies must be an array of task IDs.`);
       if (hasCompletionClaim(task)) errors.push(`${label} contains a prohibited planner-supplied completion claim.`);
@@ -62,6 +62,7 @@ export function validateGoalPlan(input) {
     if (!taskById.has(dep)) errors.push(`Task ${task.id} references missing dependency ID: ${dep}.`);
     else if (dep === task.id) errors.push(`Task ${task.id} has a self-dependency.`);
   }
+  if (normalizedTasks.length > 25) errors.push("A goal plan cannot contain more than 25 tasks.");
   if (errors.length) return { valid: false, errors };
 
   const dependents = new Map([...taskById.keys()].map((id) => [id, []]));

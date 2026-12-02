@@ -56,7 +56,7 @@ async function withLock(fn) {
     if (acquired) await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
   }
 }
-function validate(queue) {
+export function validateTaskQueue(queue) {
   if (!queue || typeof queue !== "object" || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid task queue schema.");
   if (queue.updated_at !== undefined && !Number.isFinite(Date.parse(queue.updated_at))) throw new Error("Invalid queue updated_at timestamp.");
   const ids = new Set();
@@ -74,7 +74,7 @@ function validate(queue) {
     if (task.retry_after !== null && (typeof task.retry_after !== "string" || !Number.isFinite(Date.parse(task.retry_after)))) throw new Error("Invalid retry_after for " + task.id);
     if (!Array.isArray(task.dependencies) || task.dependencies.some((dep) => typeof dep !== "string" || !dep.trim())) throw new Error("Invalid dependencies for " + task.id);
     if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 || task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) throw new Error("Invalid acceptance_criteria for " + task.id);
-    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by"]) {
+    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk"]) {
       if (task[field] !== undefined && typeof task[field] !== "string") throw new Error("Invalid " + field + " for " + task.id);
     }
     for (const field of ["completed_at", "started_at", "updated_at"]) {
@@ -105,7 +105,7 @@ function validate(queue) {
 }
 async function load() {
   const queue = await readJson(QUEUE_PATH, { schema_version: 1, updated_at: new Date().toISOString(), tasks: [] });
-  validate(queue);
+  validateTaskQueue(queue);
   return queue;
 }
 async function save(queue) {
