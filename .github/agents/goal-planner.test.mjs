@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 
 const validPlan = {
+  planning_version: 2,
   goal: { id: " goal-1 ", title: " Goal ", outcome: " Outcome ", acceptance_criteria: [" Done "] },
   tasks: [
-    { id: "task-b", title: " B ", acceptance_criteria: [" B done "], priority: 1, risk: "low", dependencies: ["task-a"] },
-    { id: "task-a", title: " A ", acceptance_criteria: [" A done "], priority: 2, risk: "low", dependencies: [] },
+    { id: "task-b", title: " B ", acceptance_criteria: [" B done "], priority: 1, risk: "low", estimated_files: 3, dependencies: ["task-a"] },
+    { id: "task-a", title: " A ", acceptance_criteria: [" A done "], priority: 2, risk: "low", estimated_files: 2, dependencies: [] },
   ],
 };
 
@@ -54,5 +55,29 @@ test("planner preserves provider status for existing quota classification", asyn
   await assert.rejects(
     invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("", 503) }),
     (error) => error.providerStatus === 503 && error.providerCode === "UNAVAILABLE",
+  );
+});
+
+test("planner asks for bounded file estimates and dependency-ordered task splitting", async () => {
+  let requestBody;
+  await invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a large feature", context: "context",
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }] }) };
+    },
+  });
+  const instruction = requestBody.systemInstruction.parts[0].text;
+  assert.match(instruction, /planning_version: 2/);
+  assert.match(instruction, /estimated_files/);
+  assert.match(instruction, /split it into smaller independently verifiable tasks/);
+});
+
+test("planner rejects a v2 task whose file estimate exceeds the five-file limit", async () => {
+  const oversized = structuredClone(validPlan);
+  oversized.tasks[0].estimated_files = 6;
+  await assert.rejects(
+    invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
+    /estimated_files must be an integer from 1 to 5/,
   );
 });
