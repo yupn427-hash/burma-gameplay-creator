@@ -12,6 +12,7 @@ import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs"
 import { validateTaskQueue } from "./task-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
+import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -192,7 +193,8 @@ for (const entry of files) {
   const destination = path.resolve(ROOT, entry.path);
   if (!destination.startsWith(ROOT + path.sep)) throw new Error("Path traversal was blocked.");
   await fs.mkdir(path.dirname(destination), { recursive: true });
-  await fs.writeFile(destination, entry.content, "utf8");
+  const normalizedContent = normalizeGeneratedFileContent(entry.path, entry.content);
+  await fs.writeFile(destination, normalizedContent, "utf8");
   console.log((MODE === "debug" ? "DEBUGGER" : "DEVELOPER") + " updated " + entry.path);
 }
 const changed = execFileSync("git", ["status", "--short"], { encoding: "utf8" }).trim();
