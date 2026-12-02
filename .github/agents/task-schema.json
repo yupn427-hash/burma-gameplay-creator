@@ -164,7 +164,18 @@
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              { "required": ["goal_id"] },
+              { "required": ["source_proposal_id"] }
+            ]
+          },
+          "then": { "required": ["definition_of_done"] }
+        }
+      ]
     }
   }
 }
