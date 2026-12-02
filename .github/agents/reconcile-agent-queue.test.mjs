@@ -4,8 +4,11 @@ import { reconcileQueue } from "./reconcile-agent-queue.mjs";
 
 function queueWith(status = "in_progress") {
   return { schema_version: 1, tasks: [{
-    id: "sample-task", status, issue_url: "https://github.com/acme/repo/issues/42",
-    attempt_count: 2, updated_at: "2026-12-01T00:00:00.000Z"
+    id: "sample-task", title: "Sample task", description: "Sample task description",
+    status, priority: 10, dependencies: [], acceptance_criteria: ["works"],
+    attempt_count: 2, created_at: "2026-12-01T00:00:00.000Z", retry_after: null,
+    checkpoint: "Started", issue_url: "https://github.com/acme/repo/issues/42",
+    updated_at: "2026-12-01T00:00:00.000Z"
   }] };
 }
 const comments = [{ body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];

@@ -75,8 +75,9 @@ export function validateTaskQueue(queue) {
     if (!Array.isArray(task.dependencies) || task.dependencies.some((dep) => typeof dep !== "string" || !dep.trim())) throw new Error("Invalid dependencies for " + task.id);
     if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 || task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) throw new Error("Invalid acceptance_criteria for " + task.id);
     for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk"]) {
-      if (task[field] !== undefined && typeof task[field] !== "string") throw new Error("Invalid " + field + " for " + task.id);
+      if (task[field] !== undefined && (typeof task[field] !== "string" || !task[field].trim())) throw new Error("Invalid " + field + " for " + task.id);
     }
+    if (task.goal_id !== undefined && !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.goal_id)) throw new Error("Invalid goal_id for " + task.id);
     for (const field of ["completed_at", "started_at", "updated_at"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !Number.isFinite(Date.parse(task[field])))) throw new Error("Invalid " + field + " for " + task.id);
     }

@@ -47,7 +47,7 @@ test("rejects duplicate task IDs after trimming", () => {
 });
 test("rejects missing dependencies and non-string dependency IDs", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["missing", 42])];
+  plan.tasks = [task("task-a", ["task-missing", 42])];
   const result = validateGoalPlan(plan);
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /dependency IDs must be non-empty strings/);
@@ -55,14 +55,14 @@ test("rejects missing dependencies and non-string dependency IDs", () => {
 });
 test("rejects self-dependencies and duplicate dependency IDs", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["a", "a"])];
+  plan.tasks = [task("task-a", ["task-a", "task-a"])];
   const errors = validateGoalPlan(plan).errors.join(" ");
   assert.match(errors, /self-dependency/);
   assert.match(errors, /duplicate dependency IDs/);
 });
 test("rejects multi-node dependency cycles", () => {
   const plan = validPlan();
-  plan.tasks = [task("a", ["b"]), task("b", ["a"])];
+  plan.tasks = [task("task-a", ["task-b"]), task("task-b", ["task-a"])];
   assert.match(validateGoalPlan(plan).errors.join(" "), /cycle detected/);
 });
 test("rejects planner-supplied completion claims on goal or task", () => {
