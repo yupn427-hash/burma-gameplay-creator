@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T00:46:00.000Z",
+  "updated_at": "2026-12-02T00:55:00.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -176,6 +176,50 @@
       ],
       "completed_at": "2026-12-02T00:46:00.000Z",
       "evidence": "PR #130 merged at dc2082ff05e96d639257a58e2c8de93b5a9ea574; CI run 46781457817 passed; Agent Queue validation run 46781457882 passed."
+    },
+    {
+      "id": "add-goal-plan-queue-reconciliation",
+      "title": "Map validated goal plans into the durable dependency-aware queue",
+      "description": "Convert validated goal plans into complete task records, persist structured goal-plan issue checkpoints during reconciliation, and prevent duplicate or conflicting task sets.",
+      "status": "completed",
+      "priority": 74,
+      "dependencies": [
+        "add-strict-task-queue-schema",
+        "add-validated-goal-planner-preflight"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T00:48:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Pure validated plan-to-queue mapping and issue-comment reconciliation are merged. Duplicate goal checkpoints are idempotent; conflicting or partial task sets fail closed. Workflow emission of the plan marker remains under owner review in PR #133.",
+      "acceptance_criteria": [
+        "Validated plans map into complete schema-compliant queued task records.",
+        "Goal metadata, risk, acceptance criteria and dependencies are preserved.",
+        "Repeated plan checkpoints do not create duplicate tasks.",
+        "Conflicting task IDs or partial plans fail closed."
+      ],
+      "completed_at": "2026-12-02T00:55:00.000Z",
+      "evidence": "PR #132 merged at e60ba9c9349381d1679f634f948055e7886cb9f3; CI run 46782693647 passed; Agent Queue run 46782693686 passed."
+    },
+    {
+      "id": "add-agent-progress-summary",
+      "title": "Publish a durable current-status summary for the autonomous organization",
+      "description": "Expose completed capabilities, owner-review items, remaining milestones and verification boundaries in repository docs and the project issue checkpoint.",
+      "status": "completed",
+      "priority": 65,
+      "dependencies": [
+        "add-strict-task-queue-schema"
+      ],
+      "attempt_count": 0,
+      "created_at": "2026-12-02T00:46:00.000Z",
+      "retry_after": null,
+      "checkpoint": "Repository status document and machine-readable Issue #78 checkpoint are synchronized to the current main state.",
+      "acceptance_criteria": [
+        "Status summary shows lifecycle stage and delivered capabilities.",
+        "Owner-review and remaining work are explicit.",
+        "Issue checkpoint is machine-readable and restored by the dispatcher."
+      ],
+      "completed_at": "2026-12-02T00:55:00.000Z",
+      "evidence": "PR #131 merged at 92559b646b4c489d6a8764e619a1a57ae8131042; Issue #78 checkpoint comment 7324654007 updated after merge."
     }
   ]
 }

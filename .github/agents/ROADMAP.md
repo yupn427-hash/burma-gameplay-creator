@@ -15,7 +15,7 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Define a machine-readable task schema with stable IDs, status, priority, dependencies, attempt count, checkpoint and retry-after.
 - [x] Add atomic queue claiming and stale-lock recovery so concurrent runs cannot take the same task.
 - [x] Record completion evidence (commit, PR, CI runs, deployment and acceptance results).
-- [ ] Add a progress summary that is understandable from GitHub Issues and repository docs.
+- [x] Add a progress summary that is understandable from GitHub Issues and repository docs.
 
 ## Stage 2 — Autonomous discovery and planning
 - [ ] Research agent evaluates repository health, user goals, API/model changes, dependencies and free-tier constraints.
