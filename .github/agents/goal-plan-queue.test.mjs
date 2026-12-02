@@ -31,7 +31,10 @@ test("is idempotent for the same complete goal plan", () => {
 test("fails closed for partial or conflicting plans under an existing goal ID", () => {
   const first = mergeGoalPlanIntoQueue(baseQueue(), plan());
   const changed = plan();
-  changed.tasks.pop();
+  changed.tasks = [
+    { id: "task-child", title: "Child task", acceptance_criteria: ["child works"], priority: 20, risk: "low", dependencies: ["task-parent-renamed"] },
+    { id: "task-parent-renamed", title: "Parent task", acceptance_criteria: ["parent works"], priority: 30, risk: "low", dependencies: [] },
+  ];
   assert.throws(() => mergeGoalPlanIntoQueue(first.queue, changed), /different or incomplete task set/);
 });
 test("rejects task ID collisions with another queued goal", () => {
