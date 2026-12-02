@@ -8,8 +8,8 @@
   "queue": [],
   "active_task": null,
   "last_checkpoint": {
-    "at": "2026-12-02T05:16:10.371Z",
-    "summary": "PR #149 merged and deployed. Chief now reviews bounded roadmap proposals using accept/defer/reject decisions with owner-review rejection, five-file scope, acceptance criteria, priority, dependency and cycle validation. Decisions are currently logged only. PR #150 adds trusted issue-comment persistence using the same validated queue snapshot; its CI, workflow YAML and Cloudflare preview checks passed, but it changes workflow files and is awaiting explicit owner approval. Stage 2 remains incomplete: safe executable queue insertion, external API/model research and planner task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
+    "at": "2026-12-02T05:20:53.606Z",
+    "summary": "PR #149 merged and deployed. Chief reviews bounded roadmap proposals with accept/defer/reject decisions, owner-review rejection, five-file scope, acceptance criteria, priority, dependency and cycle validation. Decisions are currently logged only. PR #152 proposes trusted issue-comment persistence using the exact durable queue snapshot; its CI, YAML validation and Cloudflare preview checks pass, but it changes two workflow files and awaits explicit owner approval. PR #150 was closed as superseded by #152. Stage 2 remains incomplete: safe executable queue insertion, external API/model research and planner task splitting remain. Stage 0 branch-protection/ruleset verification remains outstanding due repository-admin API access limitations.",
     "commit": "59c9a7e20cb6982aae61fb21ce77f96ee342af1d"
   },
   "quota": {

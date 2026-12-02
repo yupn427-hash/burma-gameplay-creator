@@ -47,10 +47,10 @@ async function readProjectContext() {
   return formatProjectContext(entries);
 }
 async function readRoadmapProposals() {
-  const [queueText, roadmapText] = await Promise.all([
-    fs.readFile(path.join(ROOT, ".github/agents/tasks.json"), "utf8"),
-    fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8"),
-  ]);
+  const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
+    || await fs.readFile(path.join(ROOT, ".github/agents/tasks.json"), "utf8");
+  if (Buffer.byteLength(queueText, "utf8") > 50000) throw new Error("Queue snapshot exceeds the 50 KB workflow input limit.");
+  const roadmapText = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
   const discovery = discoverUnmetRoadmapItems(roadmapText);
@@ -125,6 +125,18 @@ if (MODE === "debug") {
   if (!proposalReview.valid) throw new Error("Chief roadmap proposal review failed validation: " + proposalReview.errors.join("; "));
   plan.proposal_decisions = proposalReview.decisions;
   plan.unreviewed_proposal_ids = proposalReview.unreviewed_ids;
+  if (process.env.AGENT_CHIEF_REVIEW_PATH) {
+    const reviewArtifact = {
+      schema_version: 1,
+      generated_at: new Date().toISOString(),
+      proposal_decisions: proposalReview.decisions,
+      unreviewed_ids: proposalReview.unreviewed_ids,
+    };
+    const serialized = JSON.stringify(reviewArtifact);
+    if (Buffer.byteLength(serialized, "utf8") > 40000) throw new Error("Chief proposal review artifact exceeds the 40 KB limit.");
+    await fs.writeFile(process.env.AGENT_CHIEF_REVIEW_PATH, serialized, { encoding: "utf8", mode: 0o600 });
+    console.log("Wrote validated Chief proposal review artifact.");
+  }
   console.log("CHIEF ROADMAP PROPOSAL REVIEW\n" + JSON.stringify({ decisions: proposalReview.decisions, unreviewed_ids: proposalReview.unreviewed_ids }, null, 2));
   console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
   await agentCooldown("Product/UX Agent");
