@@ -36,6 +36,7 @@ export function reconcileChiefProposalReview(queue, comments, {
 
   const comment = [...comments].reverse().find((item) =>
     item?.user?.login === "github-actions[bot]"
+    && item?.user?.type === "Bot"
     && typeof item.body === "string"
     && CHECKPOINT_PATTERN.test(item.body)
   );
