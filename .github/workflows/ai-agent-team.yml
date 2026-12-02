@@ -19,6 +19,10 @@ on:
         description: "Current bounded queue attempt count"
         required: false
         type: string
+      queue_snapshot:
+        description: "Validated durable queue snapshot supplied by the dispatcher"
+        required: false
+        type: string
   issues:
     types: [opened, reopened]
 
@@ -71,6 +75,8 @@ jobs:
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
+          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
         run: node .github/agents/run-agents.mjs build
       - name: Upload validated goal-plan checkpoint
         if: always()
@@ -78,6 +84,14 @@ jobs:
         with:
           name: agent-goal-plan-${{ github.run_id }}
           path: /tmp/agent-goal-plan.json
+          if-no-files-found: ignore
+          retention-days: 2
+      - name: Upload validated Chief proposal review checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-chief-review-${{ github.run_id }}
+          path: /tmp/agent-chief-review.json
           if-no-files-found: ignore
           retention-days: 2
       - name: Upload structured agent failure checkpoint
@@ -131,11 +145,24 @@ jobs:
         with:
           name: agent-goal-plan-${{ github.run_id }}
           path: /tmp/agent-goal-plan
+      - name: Download Chief proposal review checkpoint when available
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-chief-review-${{ github.run_id }}
+          path: /tmp/agent-chief-review
       - name: Validate and persist goal-plan checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: node .github/agents/goal-plan-checkpoint.mjs /tmp/agent-goal-plan/agent-goal-plan.json
+      - name: Validate and persist Chief proposal review checkpoint
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
+        run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
     name: Report quota or provider failure to task issue
