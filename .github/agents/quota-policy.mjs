@@ -1,3 +1,10 @@
+export function parseGeminiRetryDelay(details) {
+  if (!Array.isArray(details)) return 0;
+  const retry = details.find((item) => String(item?.["@type"] || "").includes("RetryInfo"));
+  const match = String(retry?.retryDelay || "").match(/^(\d+(?:\.\d+)?)s$/);
+  return match ? Number(match[1]) : 0;
+}
+
 export function classifyGeminiFailure({ status = 0, code = "", message = "", retryDelaySeconds = 0, now = Date.now(), attemptCount = 1 } = {}) {
   const text = String(message || "").slice(0, 1000);
   const normalized = (String(code) + " " + text).toLowerCase();
