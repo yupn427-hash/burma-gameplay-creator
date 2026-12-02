@@ -7,6 +7,7 @@ import {
   prepareQueueCheckpoint,
   restoreQueueCheckpoint,
   selectLatestTrustedCheckpoint,
+  writeQueueStatePair,
 } from "./restore-queue-checkpoint.mjs";
 
 const NOW = Date.parse("2026-12-03T00:00:00.000Z");
@@ -92,4 +93,27 @@ test("restores only after validation and persists migrated resources", async (t)
   const restoredQueue = JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
   assert.equal(restoredState.resources.policy, "free-tier-only");
   assert.deepEqual(restoredQueue, queue);
+});
+
+
+test("rolls back the queue file when committing the state file fails", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-rollback-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const oldQueue = { schema_version: 1, tasks: [{ id: "old-task" }] };
+  const oldState = { schema_version: 1, marker: "old-state" };
+  await fs.writeFile(queuePath, JSON.stringify(oldQueue));
+  await fs.writeFile(statePath, JSON.stringify(oldState));
+  const realRename = fs.rename.bind(fs);
+  const injectedRename = async (source, destination) => {
+    if (destination === statePath) throw new Error("injected state rename failure");
+    return realRename(source, destination);
+  };
+  await assert.rejects(
+    writeQueueStatePair(queuePath, queue, statePath, { schema_version: 1, marker: "new-state" }, { rename: injectedRename }),
+    /injected state rename failure/,
+  );
+  assert.deepEqual(JSON.parse(await fs.readFile(queuePath, "utf8")), oldQueue);
+  assert.deepEqual(JSON.parse(await fs.readFile(statePath, "utf8")), oldState);
 });
