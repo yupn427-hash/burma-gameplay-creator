@@ -33,7 +33,7 @@ test("rejects missing, blank, and malformed goal fields", () => {
 });
 test("rejects malformed task fields including priority, risk and criteria", () => {
   const plan = validPlan();
-  plan.tasks[0] = { id: "x", title: "", acceptance_criteria: [], priority: Infinity, risk: "", dependencies: [] };
+  plan.tasks[0] = { id: "task-x", title: "", acceptance_criteria: [], priority: Infinity, risk: "", dependencies: [] };
   const result = validateGoalPlan(plan);
   assert.equal(result.valid, false);
   assert.match(result.errors.join(" "), /title/);
