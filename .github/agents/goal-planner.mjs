@@ -5,9 +5,11 @@ import { parseGeminiRetryDelay } from "./quota-policy.mjs";
  * Ask the planning model for one goal and its dependency-aware task plan.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch }) {
+export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, budget }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
+  const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
+  if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const response = await fetchImpl(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
