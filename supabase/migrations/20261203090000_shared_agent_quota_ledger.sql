@@ -28,7 +28,7 @@ create table if not exists agent_private.agent_quota_reservations (
       or (
         actual_prompt_tokens >= 0
         and actual_output_tokens >= 0
-        and actual_total_tokens = actual_prompt_tokens::bigint + actual_output_tokens::bigint
+        and actual_total_tokens >= actual_prompt_tokens::bigint + actual_output_tokens::bigint
       )
     )
   )
@@ -155,7 +155,8 @@ $$;
 create or replace function public.complete_agent_quota(
   p_reservation_id uuid,
   p_prompt_tokens integer,
-  p_output_tokens integer
+  p_output_tokens integer,
+  p_total_tokens bigint
 )
 returns jsonb
 language plpgsql
@@ -173,7 +174,8 @@ begin
     raise exception using errcode = '42501', message = 'service_role required';
   end if;
   if p_reservation_id is null or p_prompt_tokens is null or p_output_tokens is null
-     or p_prompt_tokens < 0 or p_output_tokens < 0 then
+     or p_total_tokens is null or p_prompt_tokens < 0 or p_output_tokens < 0
+     or p_total_tokens < p_prompt_tokens::bigint + p_output_tokens::bigint then
     raise exception using errcode = '22023', message = 'invalid actual token usage';
   end if;
 
@@ -185,7 +187,8 @@ begin
   end if;
   if v_row.status = 'completed'
      and v_row.actual_prompt_tokens = p_prompt_tokens
-     and v_row.actual_output_tokens = p_output_tokens then
+     and v_row.actual_output_tokens = p_output_tokens
+     and v_row.actual_total_tokens = p_total_tokens then
     return jsonb_build_object('reservation_id', p_reservation_id, 'status', 'completed');
   end if;
   if v_row.status <> 'reserved' then
@@ -196,7 +199,7 @@ begin
      set status = 'completed',
          actual_prompt_tokens = p_prompt_tokens,
          actual_output_tokens = p_output_tokens,
-         actual_total_tokens = p_prompt_tokens::bigint + p_output_tokens::bigint,
+         actual_total_tokens = p_total_tokens,
          completed_at = clock_timestamp()
    where reservation_id = p_reservation_id;
 
@@ -252,8 +255,8 @@ end;
 $$;
 
 revoke all on function public.reserve_agent_quota(text, text, text, integer, integer) from public, anon, authenticated;
-revoke all on function public.complete_agent_quota(uuid, integer, integer) from public, anon, authenticated;
+revoke all on function public.complete_agent_quota(uuid, integer, integer, bigint) from public, anon, authenticated;
 revoke all on function public.fail_agent_quota(uuid, text) from public, anon, authenticated;
 grant execute on function public.reserve_agent_quota(text, text, text, integer, integer) to service_role;
-grant execute on function public.complete_agent_quota(uuid, integer, integer) to service_role;
+grant execute on function public.complete_agent_quota(uuid, integer, integer, bigint) to service_role;
 grant execute on function public.fail_agent_quota(uuid, text) to service_role;
