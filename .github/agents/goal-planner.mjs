@@ -1,6 +1,7 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+import { parseModelJsonObject } from "./model-json.mjs";
 
 // Keep the provider schema structural only. Gemini's constrained-output
 // compiler can reject deeply nested required/bounded schemas with HTTP 400
@@ -113,16 +114,41 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     throw error;
   }
   await quotaLedger.complete(sharedReservation.reservationId, data?.usageMetadata);
-  const output = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
-  if (!output) {
-    const finishReason = data?.candidates?.[0]?.finishReason || "unknown";
-    throw new Error("Goal planner returned an empty response (finish reason: " + String(finishReason).slice(0, 80) + ").");
+  const candidateResponse = data?.candidates?.[0];
+  const parts = candidateResponse?.content?.parts;
+  const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
+  const finishReason = String(candidateResponse?.finishReason || "unknown").slice(0, 80);
+  const usage = data?.usageMetadata || {};
+  console.log("GOAL_PLANNER_RESPONSE " + JSON.stringify({
+    http_status: Number(response.status) || null,
+    finish_reason: finishReason,
+    candidate_count: Array.isArray(data?.candidates) ? data.candidates.length : 0,
+    part_count: Array.isArray(parts) ? parts.length : 0,
+    response_chars: output.length,
+    usage: {
+      prompt_tokens: Number(usage.promptTokenCount) || 0,
+      output_tokens: Number(usage.candidatesTokenCount) || 0,
+      total_tokens: Number(usage.totalTokenCount) || 0,
+    },
+  }));
+  if (!output.trim()) {
+    const error = new Error("Goal planner returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
+    error.providerStatus = Number(response.status) || 200;
+    error.providerCode = "EMPTY_MODEL_RESPONSE";
+    throw error;
   }
   let candidate;
   try {
-    candidate = JSON.parse(output);
-  } catch {
-    throw new Error("Goal planner returned malformed JSON.");
+    candidate = parseModelJsonObject(output, "Goal planner");
+  } catch (cause) {
+    const detail = finishReason === "MAX_TOKENS"
+      ? "response may have been truncated at the output-token limit"
+      : "response content was not one complete JSON object";
+    const error = new Error("Goal planner returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + ").");
+    error.providerStatus = Number(response.status) || 200;
+    error.providerCode = "MALFORMED_RESPONSE";
+    error.cause = cause;
+    throw error;
   }
   // The general validator still accepts legacy v1 plans for persisted
   // queue compatibility. Fresh planner responses must explicitly be v2,

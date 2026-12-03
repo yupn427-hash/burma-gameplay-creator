@@ -17,6 +17,9 @@ export function classifyGeminiFailure({ status = 0, code = "", message = "", ret
     message: reason.slice(0, 1000),
     provider_status: Number(status) || null,
   });
+  if (/malformed_response|empty_model_response|invalid_model_response/.test(normalized)) {
+    return result("invalid_model_response", null, text || "Gemini returned a response that did not match the required JSON contract.");
+  }
   if (/monthly|per month|monthly limit|month quota/.test(normalized)) {
     return result("monthly_quota", delay ? delay * 1000 : 30 * 24 * 3600_000, text || "Gemini monthly quota exhausted.");
   }

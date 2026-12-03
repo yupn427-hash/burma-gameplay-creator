@@ -51,11 +51,37 @@ test("planner returns only normalized validated plan and deterministic execution
   assert.deepEqual(Object.keys(result).sort(), ["executionOrder", "goal", "tasks"]);
 });
 
-test("planner rejects malformed JSON", async () => {
+test("planner classifies malformed HTTP-success output with safe response diagnostics", async () => {
   await assert.rejects(
     invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("{") }),
-    /malformed JSON/,
+    (error) => error.providerStatus === 200
+      && error.providerCode === "MALFORMED_RESPONSE"
+      && /HTTP 200/.test(error.message)
+      && /response chars: 1/.test(error.message),
   );
+});
+
+test("planner identifies output-token truncation without retrying or fabricating a plan", async () => {
+  const quotaEvents = [];
+  const quotaLedger = {
+    reserve: async () => ({ reservationId: "truncated-response" }),
+    complete: async (_id, usage) => quotaEvents.push({ type: "complete", usage }),
+    fail: async (_id, code) => quotaEvents.push({ type: "fail", code }),
+  };
+  await assert.rejects(invokeWithLedger({
+    model: "test", apiKey: "key", task: "task", context: "", quotaLedger,
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      json: async () => ({
+        candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: '{"planning_version":2' }] } }],
+        usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 8000, totalTokenCount: 8020 },
+      }),
+    }),
+  }), (error) => error.providerStatus === 200
+    && error.providerCode === "MALFORMED_RESPONSE"
+    && /truncated at the output-token limit/.test(error.message));
+  assert.equal(quotaEvents.length, 1);
+  assert.equal(quotaEvents[0].type, "complete");
 });
 
 test("planner rejects invalid plans without returning an unvalidated fallback", async () => {
