@@ -98,7 +98,7 @@ test("planner keeps the Gemini response schema structural and validates bounds l
   assert.equal(task.properties.estimated_files.type, "INTEGER");
   assert.equal(task.properties.dependencies.items.type, "STRING");
 
-  const forbiddenKeys = new Set(["required", "minItems", "maxItems", "minimum", "maximum", "pattern", "format", "enum"]);
+  const forbiddenKeys = new Set(["minItems", "maxItems", "minimum", "maximum", "pattern", "format", "enum"]);
   const visit = (node) => {
     if (!node || typeof node !== "object") return;
     for (const key of Object.keys(node)) {
@@ -107,6 +107,9 @@ test("planner keeps the Gemini response schema structural and validates bounds l
     }
   };
   visit(schema);
+  assert.deepEqual(schema.required, ["planning_version", "goal", "tasks"]);
+  assert.equal(Object.hasOwn(schema.properties.goal, "required"), false);
+  assert.equal(Object.hasOwn(task, "required"), false);
 });
 test("planner rejects a v2 task whose file estimate exceeds the five-file limit", async () => {
   const oversized = structuredClone(validPlan);
@@ -268,7 +271,7 @@ test("planner records one quota failure after bounded transient retries are exha
   assert.equal(events.some((event) => event === "complete"), false);
 });
 
-test("planner declares every plan field by type without provider-side required constraints", async () => {
+test("planner requires only the top-level envelope and validates nested fields locally", async () => {
   let schema;
   await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "",
@@ -281,7 +284,8 @@ test("planner declares every plan field by type without provider-side required c
   assert.deepEqual(Object.keys(schema.properties).sort(), ["goal", "planning_version", "tasks"]);
   assert.deepEqual(Object.keys(schema.properties.goal.properties).sort(), ["acceptance_criteria", "definition_of_done", "id", "outcome", "title"]);
   assert.deepEqual(Object.keys(task.properties).sort(), ["acceptance_criteria", "definition_of_done", "dependencies", "estimated_files", "id", "priority", "risk", "title"]);
-  assert.equal(Object.hasOwn(schema, "required"), false);
+  assert.deepEqual(schema.required, ["planning_version", "goal", "tasks"]);
+  assert.equal(Object.hasOwn(schema.properties.goal, "required"), false);
   assert.equal(Object.hasOwn(task, "required"), false);
 });
 test("planner rejects schema-incomplete model output instead of inventing criteria", async () => {
