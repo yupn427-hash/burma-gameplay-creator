@@ -1,6 +1,9 @@
 name: Isolated Gemini Live Quota Test
 
 on:
+  push:
+    branches:
+      - test/gemini-live-quota-isolated
   workflow_dispatch:
 
 permissions:
