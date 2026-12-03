@@ -28,7 +28,8 @@ jobs:
       - name: Type-check
         run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
       - name: Lint
-        run: bunx eslint . --rule 'prettier/prettier: off'
+        run: |
+          bunx eslint . --rule 'prettier/prettier: off'
       - name: Run application tests
         run: bun run test
       - name: Check all Agent Team JavaScript modules
