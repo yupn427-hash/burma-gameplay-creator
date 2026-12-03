@@ -10,6 +10,8 @@ The ledger uses the existing Supabase Free project and does not create a new pro
 
 This ledger accounts for Gemini calls made by the GitHub Agent Team runner only. It does not automatically include unrelated application/server requests that may use the same Google AI Studio project or API key. Therefore it is a shared cross-workflow guard for Agent Team jobs, not a guarantee of total project-wide quota usage unless every other caller is also routed through the same ledger.
 
+Google's rate-limit documentation says quotas are applied per project (not per API key) and RPD resets at midnight Pacific Time. The daily window below follows `America/Los_Angeles` so daylight-saving changes are handled by the timezone database. Check current limits in AI Studio before activation: https://ai.google.dev/gemini-api/docs/rate-limits
+
 ## Conservative limits
 
 The SQL reservation function enforces fixed limits with safety margin against the Free-tier quota values supplied by the owner:
