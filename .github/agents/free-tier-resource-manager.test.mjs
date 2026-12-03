@@ -102,7 +102,13 @@ test("non-retryable provider failures fail closed", () => {
   assert.equal(nextEligibleAt(ledger, "gemini", { now }), null);
 });
 
-test("rejects quota-wait states without a retry timestamp", () => {\n  const ledger = applyFailure(createResourceLedger({ now }), { provider: "gemini", kind: "daily_quota", retry_after: "2026-12-04T00:00:00.000Z", at: now });\n  ledger.providers.gemini.retry_after = null;\n  assert.throws(() => validateResourceLedger(ledger), /retry timestamp/);\n});\n\ntest("redacts common credential patterns and truncates diagnostic text", () => {
+test("rejects quota-wait states without a retry timestamp", () => {
+  const ledger = applyFailure(createResourceLedger({ now }), { provider: "gemini", kind: "daily_quota", retry_after: "2026-12-04T00:00:00.000Z", at: now });
+  ledger.providers.gemini.retry_after = null;
+  assert.throws(() => validateResourceLedger(ledger), /retry timestamp/);
+});
+
+test("redacts common credential patterns and truncates diagnostic text", () => {
   const text = redactResourceText("api_key=secret-value Bearer abc.def.ghi AIza123456789012345678901234");
   assert.doesNotMatch(text, /secret-value|abc\.def\.ghi|AIza123/);
   assert.ok(redactResourceText("x".repeat(500)).length <= 300);
