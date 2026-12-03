@@ -94,17 +94,24 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
       task.retry_after = new Date(failure.retry_after).toISOString();
       task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
       task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
-    } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
+    } else if (["publish_error", "github_permissions"].includes(kind)) {
+      task.status = "retry_wait";
+      task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
+        ? new Date(failure.retry_after).toISOString()
+        : new Date(now + 24 * 3600_000).toISOString();
+      task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
+      task.checkpoint += " Publication retry is delayed 24 hours and does not consume implementation attempts.";
+    } else if (["rate_limit", "transient_error", "unknown_error", "validation_error"].includes(kind)) {
       if ((task.attempt_count ?? 0) >= 4) {
         task.status = "blocked";
         task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
       } else {
-        const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+        const defaultHours = kind === "validation_error" ? 6 : Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
         task.status = "retry_wait";
         task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
           ? new Date(failure.retry_after).toISOString()
-          : new Date(now + hours * 3600_000).toISOString();
+          : new Date(now + defaultHours * 3600_000).toISOString();
       }
     } else {
       task.status = "blocked";
