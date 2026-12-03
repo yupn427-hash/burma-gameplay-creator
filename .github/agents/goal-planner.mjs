@@ -5,11 +5,19 @@ import { parseGeminiRetryDelay } from "./quota-policy.mjs";
  * Ask the planning model for one goal and its dependency-aware task plan.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, budget }) {
+export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, budget, quotaLedger, runId = "", runAttempt = "1" }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
+  const inputText = "Task:\\n" + task + "\\n\\nRepository context:\\n" + context;
+  const sharedReservation = quotaLedger ? await quotaLedger.reserve({
+    idempotencyKey: runId + ":" + runAttempt + ":build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
+    runId,
+    callId: "build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
+    inputText: "Goal Planning Agent\\n" + inputText,
+    reservedOutputTokens: 8000,
+  }) : null;
   const response = await fetchImpl(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
@@ -23,7 +31,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
         },
         contents: [{
           role: "user",
-          parts: [{ text: "Task:\n" + task + "\n\nRepository context:\n" + context }],
+          parts: [{ text: inputText }],
         }],
         generationConfig: {
           temperature: 0.15,
@@ -36,12 +44,16 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
   const data = await response.json();
   if (!response.ok) {
     const providerError = data?.error || {};
+    if (sharedReservation && quotaLedger) {
+      await quotaLedger.fail(sharedReservation.reservationId, "http_" + response.status + "_" + (providerError.status || providerError.code || "provider_error"));
+    }
     const error = new Error(String(providerError.message || "Goal planner request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
     error.retryDelaySeconds = parseGeminiRetryDelay(providerError.details);
     throw error;
   }
+  if (sharedReservation && quotaLedger) await quotaLedger.complete(sharedReservation.reservationId, data?.usageMetadata);
   const output = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (!output) throw new Error("Goal planner returned an empty response.");
   let candidate;
