@@ -35,6 +35,12 @@ function requirePositiveInteger(value, label) {
   return value;
 }
 
+function addSafeIntegers(left, right, label) {
+  const result = left + right;
+  if (!Number.isSafeInteger(result)) throw new Error(label + " exceeds the safe integer range.");
+  return result;
+}
+
 function requireString(value, label) {
   if (typeof value !== "string" || !value.trim()) throw new Error(label + " must be a non-empty string.");
   return value;
@@ -228,11 +234,11 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
   }
   if (model !== null && model !== undefined) entry.model = requireString(model, "model");
   const rolled = rollProviderWindows(entry, atMs);
-  const tokens = input + output;
-  rolled.usage.daily.calls += callCount;
-  rolled.usage.daily.tokens += tokens;
-  rolled.usage.monthly.calls += callCount;
-  rolled.usage.monthly.tokens += tokens;
+  const tokens = addSafeIntegers(input, output, "Combined token usage");
+  rolled.usage.daily.calls = addSafeIntegers(rolled.usage.daily.calls, callCount, "Daily call usage");
+  rolled.usage.daily.tokens = addSafeIntegers(rolled.usage.daily.tokens, tokens, "Daily token usage");
+  rolled.usage.monthly.calls = addSafeIntegers(rolled.usage.monthly.calls, callCount, "Monthly call usage");
+  rolled.usage.monthly.tokens = addSafeIntegers(rolled.usage.monthly.tokens, tokens, "Monthly token usage");
   if (rolled.last_failure_kind === "provider_error") {
     rolled.last_failure_kind = null;
     rolled.last_error = null;
@@ -363,10 +369,10 @@ export function canRun(ledger, { provider = DEFAULT_PROVIDER, calls = 1, tokens 
     daily_tokens: Math.max(0, limits.daily_tokens - rolled.usage.daily.tokens),
     monthly_tokens: Math.max(0, limits.monthly_tokens - rolled.usage.monthly.tokens),
   };
-  if (rolled.usage.monthly.calls + callCount > limits.monthly_calls || rolled.usage.monthly.tokens + tokenCount > limits.monthly_tokens) {
+  if (callCount > limits.monthly_calls - rolled.usage.monthly.calls || tokenCount > limits.monthly_tokens - rolled.usage.monthly.tokens) {
     return { allowed: false, reason: "monthly-limit", next_eligible_at: rolled.usage.monthly.resets_at, remaining };
   }
-  if (rolled.usage.daily.calls + callCount > limits.daily_calls || rolled.usage.daily.tokens + tokenCount > limits.daily_tokens) {
+  if (callCount > limits.daily_calls - rolled.usage.daily.calls || tokenCount > limits.daily_tokens - rolled.usage.daily.tokens) {
     return { allowed: false, reason: "daily-limit", next_eligible_at: rolled.usage.daily.resets_at, remaining };
   }
   return { allowed: true, reason: null, next_eligible_at: null, remaining };
