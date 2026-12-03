@@ -42,6 +42,6 @@ The SQL functions are executable only by `service_role`. Reservation rows are in
 ## Verification still required before activation
 
 - Exact-head GitHub CI and Agent tests.
-- Require the PR's disposable PostgreSQL 17 CI integration job to pass. It applies the migration only inside an ephemeral CI database and tests idempotency, failure accounting, lease expiry, Pacific-day RPD, rolling RPM/TPM, service-role-only RPC access, and concurrent reservations.
+- The base-branch CI workflow includes a conditional disposable PostgreSQL 17 integration job for quota-ledger changes; require that job to appear and pass on this PR before considering the ledger validated. It applies the migration only inside an ephemeral CI database and tests idempotency, failure accounting, lease expiry, Pacific-day RPD, rolling RPM/TPM, service-role-only RPC access, and concurrent reservations.
 - After owner setup, one deliberately authorized low-volume smoke test against the existing project.
 - Do not enable automatic CI Debugger retries until all of the above pass and the owner approves activation.
