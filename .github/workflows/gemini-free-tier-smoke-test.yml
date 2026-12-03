@@ -1,4 +1,4 @@
-name: Gemini Free Tier API Smoke Test
+name: Gemini 3.8 Flash Free Tier API Smoke Test
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   smoke-test:
-    name: One-request Gemini Free Tier check
+    name: One-request Gemini 3.8 Flash Free Tier check
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -27,7 +27,7 @@ jobs:
             process.exit(1);
           }
 
-          const model = 'gemini-3.5-flash-lite';
+          const model = 'gemini-3.8-flash';
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
           let response;
