@@ -83,7 +83,13 @@ test("planner asks for bounded file estimates and dependency-ordered task splitt
     },
   });
   const instruction = requestBody.systemInstruction.parts[0].text;
-  assert.match(instruction, /planning_version: 2/);
+  assert.match(instruction, /planning_version must be 2/);
+  assert.match(instruction, /never omit acceptance_criteria or definition_of_done/);
+  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
+  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.minimum, 2);
+  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.maximum, 2);
+  assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("acceptance_criteria"));
+  assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("definition_of_done"));
   assert.match(instruction, /estimated_files/);
   assert.match(instruction, /definition_of_done/);
   assert.match(instruction, /split it into smaller independently verifiable tasks/);
@@ -247,4 +253,37 @@ test("planner records one quota failure after bounded transient retries are exha
   assert.equal(events.filter((event) => event === "reserve").length, 1);
   assert.equal(events.filter((event) => event?.type === "fail").length, 1);
   assert.equal(events.some((event) => event === "complete"), false);
+});
+
+test("planner schema requires acceptance criteria and definition of done for every task", async () => {
+  let schema;
+  await invokeWithLedger({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    fetchImpl: async (_url, options) => {
+      schema = JSON.parse(options.body).generationConfig.responseSchema;
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }] }) };
+    },
+  });
+  const task = schema.properties.tasks.items;
+  assert.ok(task.required.includes("acceptance_criteria"));
+  assert.ok(task.required.includes("definition_of_done"));
+  assert.equal(task.properties.estimated_files.minimum, 1);
+  assert.equal(task.properties.estimated_files.maximum, 5);
+  assert.equal(schema.properties.planning_version.minimum, 2);
+  assert.equal(schema.properties.planning_version.maximum, 2);
+  assert.equal(task.properties.acceptance_criteria.type, "ARRAY");
+  assert.equal(task.properties.acceptance_criteria.minItems, "1");
+  assert.equal(task.properties.acceptance_criteria.maxItems, "8");
+  assert.equal(task.properties.acceptance_criteria.items.type, "STRING");
+  assert.equal(schema.properties.tasks.minItems, "1");
+  assert.equal(schema.properties.tasks.maxItems, "25");
+});
+
+test("planner rejects schema-incomplete model output instead of inventing criteria", async () => {
+  const incomplete = structuredClone(validPlan);
+  delete incomplete.tasks[0].acceptance_criteria;
+  await assert.rejects(
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(incomplete)) }),
+    /acceptance criteria must be a non-empty array/,
+  );
 });

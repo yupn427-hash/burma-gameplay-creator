@@ -6,6 +6,13 @@ import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
 import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 
+export function createChiefIssueCommentArgs(issueNumber, comment, repository = process.env.GITHUB_REPOSITORY || "") {
+  if (!/^[0-9]+$/.test(String(issueNumber))) throw new Error("A valid originating issue number is required.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("GITHUB_REPOSITORY must be set to owner/repository for issue checkpoint persistence.");
+  if (typeof comment !== "string" || !comment.trim()) throw new Error("A non-empty checkpoint comment is required.");
+  return ["issue", "comment", String(issueNumber), "--repo", repository, "--body", comment];
+}
+
 export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskIds, recordedAt = new Date().toISOString() } = {}) {
   let candidate;
   try { candidate = typeof raw === "string" ? JSON.parse(raw) : raw; }
@@ -40,14 +47,14 @@ async function main() {
   if (!file) throw new Error("A Chief proposal review artifact path is required.");
   const issueNumber = process.env.ISSUE_NUMBER || "";
   if (!/^[0-9]+$/.test(issueNumber)) {
-    console.log("No originating task issue; Chief proposal review remains in the workflow artifact only.");
+    console.log("::notice::No originating task issue; Chief proposal review remains in the workflow artifact only.");
     return;
   }
   let raw;
   try { raw = await fs.readFile(file, "utf8"); }
   catch (error) {
     if (error?.code === "ENOENT") {
-      console.log("No Chief proposal review artifact was produced; nothing to persist.");
+      console.log("::warning::No Chief proposal review artifact was downloaded; checkpoint persistence was skipped.");
       return;
     }
     throw error;
@@ -64,7 +71,7 @@ async function main() {
     proposals: proposalResult.proposals,
     knownTaskIds: queue.tasks.map((task) => task.id),
   });
-  execFileSync("gh", ["issue", "comment", issueNumber, "--body", checkpoint.comment], { stdio: "inherit", env: process.env });
+  execFileSync("gh", createChiefIssueCommentArgs(issueNumber, checkpoint.comment), { stdio: "inherit", env: process.env });
   console.log("Persisted validated Chief proposal review to issue #" + issueNumber + ".");
 }
 

@@ -33,6 +33,9 @@ export function validateGoalPlan(input) {
     if (!Array.isArray(goal.acceptance_criteria) || goal.acceptance_criteria.length === 0 || goal.acceptance_criteria.some((item) => !nonEmptyString(item))) {
       errors.push("Goal acceptance criteria must be a non-empty array of non-empty strings.");
     }
+    if (planningVersion === 2 && Array.isArray(goal.acceptance_criteria) && goal.acceptance_criteria.length > 8) {
+      errors.push("Goal acceptance_criteria cannot contain more than 8 checks.");
+    }
     if (hasCompletionClaim(goal)) errors.push("Planner-supplied completion claims are prohibited; completion requires evidence.");
   }
 
@@ -49,6 +52,7 @@ export function validateGoalPlan(input) {
       if (taskById.has(id)) errors.push(`Duplicate task ID: ${id}.`);
       if (!nonEmptyString(task.title)) errors.push(`${label} title must be a non-empty string.`);
       const criteria = validateCriteria(task.acceptance_criteria, `${label} acceptance criteria`, errors);
+      if (planningVersion === 2 && criteria.length > 8) errors.push(`${label} acceptance_criteria cannot contain more than 8 checks.`);
       const priorityValid = typeof task.priority === "number" && Number.isFinite(task.priority);
       if (!priorityValid) errors.push(`${label} priority must be a finite number.`);
       if (!nonEmptyString(task.risk)) errors.push(`${label} risk must be a non-empty string.`);
