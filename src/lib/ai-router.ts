@@ -5,7 +5,10 @@ export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string; OPENAI_API_KEY?: string; OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  /** Accepted for compatibility in tests/config input, but never used for routing. */
+  GEMINI_API_KEY_BACKUP?: string;
+  OPENAI_API_KEY?: string; OPENROUTER_API_KEY?: string;
   AI?: unknown;
   GEMINI_MODEL?: string; GEMINI_MODEL_FAST?: string; GEMINI_MODEL_REASONING?: string; GEMINI_MODEL_CREATIVE?: string;
   OPENAI_MODEL?: string; OPENAI_MODEL_FAST?: string; OPENAI_MODEL_REASONING?: string; OPENAI_MODEL_CREATIVE?: string;
