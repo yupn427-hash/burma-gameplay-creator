@@ -127,7 +127,7 @@ jobs:
 
       - name: Clear disposable concurrency reservations before live smoke test
         env:
-          PGPASSWORD: postgres
+          PGPASSWORD: postgres-test-password
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:5432/quota_test" -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE agent_private.agent_quota_reservations;"
           echo "Disposable quota ledger cleared; production data is not involved."
