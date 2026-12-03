@@ -6,7 +6,7 @@ import { fetchGeminiWithRetry } from "./gemini-request.mjs";
  * Ask the planning model for one goal and its dependency-aware task plan.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, budget, quotaLedger, runId = "", runAttempt = "1" }) {
+export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   if (!quotaLedger || typeof quotaLedger.reserve !== "function"
@@ -51,7 +51,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
         },
       }),
     },
-    { fetchImpl },
+    { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
   );
   const data = await response.json();
   if (!response.ok) {
