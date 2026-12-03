@@ -64,6 +64,19 @@ The six Stage 0 criteria do not fully cover the repository's explicit free-tier-
 
 The current deployed configuration explicitly selects Gemini as the provider and fallback provider, but that alone does not neutralize the secondary Gemini credential candidate. Also, the account/project billing status of any configured key is not visible from repository code; therefore a $0 billing guarantee cannot be asserted from CI or deployment evidence.
 
+## Open-PR conflict and dependency review
+
+The open-PR inventory contains several stale or conflicting proposals that must not be treated as release-ready:
+
+- **PR #3 conflicts with the free-tier-only policy.** Its diff adds `GEMINI_API_KEY_BACKUP` routing, adds OpenAI/Anthropic to the default fallback list, and changes deployment variables to include OpenRouter/OpenAI/Anthropic fallbacks and web search. This directly conflicts with the current free-tier-only/no-paid-fallback requirements and with PR #229. Do not merge PR #3 or use its branch as a base.
+- **PR #227 is a subset/earlier copy of the failure-reconciliation changes now present in PR #228.** Both change `reconcile-agent-queue.mjs`, its tests, and `ai-agent-team.yml`; PR #228 contains those changes plus the patch-integrity guard and is intentionally stacked on PR #222. Keep #227 out of any release train until explicitly closed as superseded.
+- **PR #100 is stale and overlapping.** It changes the same failure-reconciliation/workflow files and has a base SHA older than current main; GitHub reports it non-mergeable. It must not be merged over #228.
+- **PR #207 is based on an old queue-recovery branch**, not current main, and its manual workflow test can consume Gemini quota. It has not been run; do not dispatch it until it is rebased/reviewed and the shared quota ledger exists.
+- **PRs #108, #183, #190, #211 and #213 are older generated application-change PRs**, not part of this security/release preparation. They need independent product review and exact-head validation; passing current maintenance PR checks does not validate them.
+- **PRs #197 and #200 duplicate the Free-Tier Resource Manager contract** on older bases. Neither supplies a durable cross-workflow reservation mechanism. PR #224 is the current pure-code foundation, not a production-ready shared quota ledger.
+
+The release train must be assembled from current-main-based, exact-head-reviewed changes only. The only intentional dependency currently confirmed is #228 based on the exact #222 head. Do not merge stale or conflicting PRs merely because their historical checks passed.
+
 ## Merge readiness notes
 
 - ဤ PR သည် audit report တစ်ဖိုင်တည်းသာ ပါဝင်ရမည်။
