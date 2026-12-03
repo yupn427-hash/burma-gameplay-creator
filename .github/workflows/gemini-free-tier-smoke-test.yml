@@ -1,0 +1,80 @@
+name: Gemini Free Tier API Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-free-tier-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  smoke-test:
+    name: One-request Gemini Free Tier check
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Call Gemini once and report usage metadata
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const apiKey = process.env.GEMINI_API_KEY;
+          if (!apiKey) {
+            console.error('GEMINI_API_KEY is not configured in GitHub Actions Secrets.');
+            process.exit(1);
+          }
+
+          const model = 'gemini-3.5-flash-lite';
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+          let response;
+          try {
+            response = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: 'Reply with the single word: OK' }] }],
+                generationConfig: { temperature: 0, maxOutputTokens: 16 },
+              }),
+              signal: AbortSignal.timeout(30000),
+            });
+          } catch (error) {
+            console.error(`Gemini request failed before a response: ${error.name || 'NetworkError'}`);
+            process.exit(1);
+          }
+
+          console.log(`HTTP status: ${response.status}`);
+          if (!response.ok) {
+            let message = 'No provider error message returned.';
+            try {
+              const body = await response.json();
+              message = body?.error?.message || message;
+            } catch {}
+            console.error(`Gemini API rejected the single request: ${message}`);
+            console.error('No retry or paid-tier fallback was attempted.');
+            process.exit(1);
+          }
+
+          const result = await response.json();
+          const usage = result.usageMetadata;
+          if (!usage) {
+            console.error('Gemini responded, but usageMetadata was missing; cannot verify token usage.');
+            process.exit(1);
+          }
+
+          console.log(`Model: ${model}`);
+          console.log('usageMetadata:');
+          console.log(JSON.stringify({
+            promptTokenCount: usage.promptTokenCount ?? null,
+            candidatesTokenCount: usage.candidatesTokenCount ?? null,
+            totalTokenCount: usage.totalTokenCount ?? null,
+            thoughtsTokenCount: usage.thoughtsTokenCount ?? null,
+          }, null, 2));
+          console.log('Gemini Free Tier smoke test passed. Exactly one API request was made.');
+          NODE
