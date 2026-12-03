@@ -14,7 +14,7 @@ The SQL reservation function enforces fixed limits with safety margin against th
 - 12 requests in any rolling 60-second window (below the reported 15 RPM)
 - 200,000 reserved/observed tokens in any rolling 60-second window (below the reported 250,000 TPM)
 
-Input is estimated conservatively at one token per UTF-8 byte. Output tokens are reserved at the requested Gemini generation limit. After a successful response, actual Gemini usageMetadata replaces the reservation. Failed or interrupted calls retain the full reservation for the relevant rolling window; this intentionally favors safety over availability.
+Input is estimated conservatively at one token per UTF-8 byte. Output tokens are reserved at the requested Gemini generation limit. After a successful response, actual Gemini usageMetadata replaces the reservation, including any actual overage; later reservations are blocked if that observed usage crosses the TPM cap. Failed or interrupted calls retain the full reservation for the relevant rolling window; this intentionally favors safety over availability.
 
 ## Required owner actions — only after reviewing and approving the PR
 
