@@ -18,7 +18,7 @@ create table if not exists agent_private.agent_quota_reservations (
   reserved_output_tokens integer not null check (reserved_output_tokens > 0),
   actual_prompt_tokens integer,
   actual_output_tokens integer,
-  actual_total_tokens integer,
+  actual_total_tokens bigint,
   failure_code text,
   completed_at timestamptz,
   constraint agent_quota_reservations_actual_tokens_check check (
@@ -28,7 +28,7 @@ create table if not exists agent_private.agent_quota_reservations (
       or (
         actual_prompt_tokens >= 0
         and actual_output_tokens >= 0
-        and actual_total_tokens = actual_prompt_tokens + actual_output_tokens
+        and actual_total_tokens = actual_prompt_tokens::bigint + actual_output_tokens::bigint
       )
     )
   )
@@ -170,8 +170,7 @@ begin
     raise exception using errcode = '42501', message = 'service_role required';
   end if;
   if p_reservation_id is null or p_prompt_tokens is null or p_output_tokens is null
-     or p_prompt_tokens < 0 or p_output_tokens < 0
-     or p_prompt_tokens::bigint + p_output_tokens::bigint > 200000 then
+     or p_prompt_tokens < 0 or p_output_tokens < 0 then
     raise exception using errcode = '22023', message = 'invalid actual token usage';
   end if;
 
@@ -194,7 +193,7 @@ begin
      set status = 'completed',
          actual_prompt_tokens = p_prompt_tokens,
          actual_output_tokens = p_output_tokens,
-         actual_total_tokens = p_prompt_tokens + p_output_tokens,
+         actual_total_tokens = p_prompt_tokens::bigint + p_output_tokens::bigint,
          completed_at = clock_timestamp()
    where reservation_id = p_reservation_id;
 
