@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createChiefProposalReviewCheckpoint } from "./chief-proposal-review-checkpoint.mjs";
+import { createChiefProposalReviewCheckpoint, createChiefIssueCommentArgs } from "./chief-proposal-review-checkpoint.mjs";
 
 const proposals = [
   { id: "roadmap-stage-2-add-search-a1", title: "Add search", risk: "routine", requires_owner_review: false },
@@ -60,4 +60,10 @@ test("rejects invalid dependencies and malformed decisions", () => {
   };
   assert.throws(() => createChiefProposalReviewCheckpoint(invalid, { proposals, knownTaskIds: [] }), /unknown dependency/);
   assert.throws(() => createChiefProposalReviewCheckpoint("{bad json", { proposals, knownTaskIds: [] }), /valid JSON/);
+});
+
+test("Chief checkpoint CLI always supplies an explicit repository", () => {
+  assert.deepEqual(createChiefIssueCommentArgs("239", "checkpoint", "owner/repo"), ["issue", "comment", "239", "--repo", "owner/repo", "--body", "checkpoint"]);
+  assert.throws(() => createChiefIssueCommentArgs("239", "checkpoint", ""), /GITHUB_REPOSITORY/);
+  assert.throws(() => createChiefIssueCommentArgs("not-an-issue", "checkpoint", "owner/repo"), /issue number/);
 });
