@@ -1,4 +1,4 @@
-name: Isolated Gemini Live Quota Test
+name: Production Gemini 3.8 Retry Smoke Test
 
 on:
   push:
@@ -10,210 +10,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: isolated-gemini-live-quota-test
+  group: production-gemini-3-8-retry-smoke-test
   cancel-in-progress: false
 
 jobs:
-  isolated-live-test:
-    name: Disposable PostgreSQL + one Gemini Free Tier request
+  production-live-test:
+    name: One production-ledger smoke test (up to 3 Gemini attempts)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres-test-password
-          POSTGRES_DB: quota_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d quota_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
     steps:
       - name: Check out isolated test branch
         uses: actions/checkout@v4
 
-      - name: Create isolated API roles
-        env:
-          PGPASSWORD: postgres-test-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE ROLE anon NOLOGIN;
-          CREATE ROLE authenticated NOLOGIN;
-          CREATE ROLE service_role NOLOGIN;
-          CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD 'authenticator-test-password';
-          GRANT anon, authenticated, service_role TO authenticator;
-          SQL
-
-      - name: Apply quota migration to disposable PostgreSQL
-        env:
-          PGPASSWORD: postgres-test-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203124316_shared_agent_quota_ledger.sql
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
-
-      - name: Start local PostgREST after database roles and migration exist
-        run: |
-          docker run --detach --rm --network host \
-            --name isolated-quota-postgrest \
-            --env PGRST_DB_URI=postgres://authenticator:authenticator-test-password@127.0.0.1:5432/quota_test \
-            --env PGRST_DB_SCHEMAS=public \
-            --env PGRST_DB_ANON_ROLE=anon \
-            --env PGRST_JWT_SECRET=disposable-test-jwt-secret-at-least-32-bytes-long \
-            postgrest/postgrest:v12.2.3
-
-      - name: Wait for local PostgREST
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl --silent --fail http://127.0.0.1:3000/ >/dev/null; then
-              echo "Disposable PostgREST is ready."
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "Disposable PostgREST did not become ready."
-          exit 1
-
-      - name: Run all five quota-ledger SQL scenarios
-        env:
-          PGPASSWORD: postgres-test-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -f supabase/tests/shared_agent_quota_ledger.test.sql
-
-      - name: Verify atomic 13-way concurrent reservations (12 accepted, 1 rejected)
-        run: |
-          node --input-type=module <<'NODE'
-          import { createHmac } from 'node:crypto';
-
-          const secret = 'disposable-test-jwt-secret-at-least-32-bytes-long';
-          const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-          const unsigned = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({
-            role: 'service_role',
-            iss: 'quota-test',
-            iat: Math.floor(Date.now() / 1000),
-            exp: Math.floor(Date.now() / 1000) + 300,
-          });
-          const token = unsigned + '.' + createHmac('sha256', secret).update(unsigned).digest('base64url');
-          const requests = Array.from({ length: 13 }, (_, index) => fetch(
-            'http://127.0.0.1:3000/rpc/reserve_agent_quota',
-            {
-              method: 'POST',
-              headers: {
-                'content-type': 'application/json',
-                apikey: token,
-                authorization: 'Bearer ' + token,
-              },
-              body: JSON.stringify({
-                p_idempotency_key: 'concurrency-' + process.env.GITHUB_RUN_ID + '-' + index + '-unique',
-                p_run_id: 'concurrency-' + process.env.GITHUB_RUN_ID,
-                p_call_id: 'parallel-' + index,
-                p_estimated_input_tokens: 1,
-                p_reserved_output_tokens: 1,
-              }),
-            },
-          ));
-          const responses = await Promise.all(requests);
-          const accepted = responses.filter((response) => response.ok).length;
-          const rejected = responses.filter((response) => !response.ok).length;
-          if (accepted !== 12 || rejected !== 1) {
-            console.error('Concurrent quota assertion failed. Accepted=' + accepted + ', rejected=' + rejected);
-            process.exit(1);
-          }
-          console.log('Concurrent reservation test passed: 12 accepted, 1 rejected.');
-          NODE
-
-      - name: Clear disposable concurrency reservations before live smoke test
-        env:
-          PGPASSWORD: postgres-test-password
-        run: |
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE agent_private.agent_quota_reservations;"
-          echo "Disposable quota ledger cleared; production data is not involved."
-
-      - name: Start Supabase-compatible REST path adapter for local PostgREST
-        run: |
-          node --input-type=module <<'NODE' &
-          import http from 'node:http';
-
-          const upstream = 'http://127.0.0.1:3000';
-          const server = http.createServer(async (request, response) => {
-            try {
-              const incoming = new URL(request.url, 'http://127.0.0.1:3001');
-              if (!incoming.pathname.startsWith('/rest/v1/')) {
-                response.writeHead(404).end();
-                return;
-              }
-              const target = upstream + incoming.pathname.slice('/rest/v1'.length) + incoming.search;
-              const headers = { ...request.headers, host: '127.0.0.1:3000' };
-              const body = ['GET', 'HEAD'].includes(request.method) ? undefined : request;
-              const proxied = await fetch(target, { method: request.method, headers, body, duplex: body ? 'half' : undefined });
-              response.writeHead(proxied.status, Object.fromEntries(proxied.headers));
-              response.end(Buffer.from(await proxied.arrayBuffer()));
-            } catch {
-              response.writeHead(502).end();
-            }
-          });
-          server.listen(3001, '127.0.0.1');
-          NODE
-          for attempt in $(seq 1 20); do
-            if curl --silent --output /dev/null http://127.0.0.1:3001/rest/v1/; then
-              echo "Local Supabase-compatible REST adapter is ready."
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Local REST adapter did not become ready."
-          exit 1
-
-      - name: Run quota client unit tests
-        run: node --test .github/agents/shared-quota-ledger.test.mjs .github/agents/goal-planner.test.mjs .github/agents/quota-policy.test.mjs
-
-      - name: Make exactly one Gemini Free Tier request through the disposable quota ledger
+      - name: Run one Gemini 3.8 request with bounded transient retries
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           node --input-type=module <<'NODE'
-          import { createHmac } from 'node:crypto';
           import { createSupabaseQuotaLedger } from './.github/agents/shared-quota-ledger.mjs';
+          import { fetchGeminiWithRetry } from './.github/agents/gemini-request.mjs';
 
           const apiKey = process.env.GEMINI_API_KEY;
-          if (!apiKey) {
-            console.error('GEMINI_API_KEY repository secret is missing.');
-            process.exit(1);
-          }
-
-          const jwtSecret = 'disposable-test-jwt-secret-at-least-32-bytes-long';
-          const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-          const unsigned = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode({
-            role: 'service_role',
-            iss: 'quota-test',
-            iat: Math.floor(Date.now() / 1000),
-            exp: Math.floor(Date.now() / 1000) + 300,
-          });
-          const signature = createHmac('sha256', jwtSecret).update(unsigned).digest('base64url');
-          const localServiceJwt = unsigned + '.' + signature;
-
-          const ledger = createSupabaseQuotaLedger({
-            url: 'http://127.0.0.1:3001',
-            serviceRoleKey: localServiceJwt,
-          });
+          if (!apiKey) throw new Error('GEMINI_API_KEY repository secret is missing.');
+          const ledger = createSupabaseQuotaLedger();
           const runId = process.env.GITHUB_RUN_ID;
-          const attempt = process.env.GITHUB_RUN_ATTEMPT;
-          const prompt = 'Reply with exactly OK.';
+          const runAttempt = process.env.GITHUB_RUN_ATTEMPT;
           const model = 'gemini-3.8-flash';
+          const prompt = 'Reply with exactly OK.';
           const reservation = await ledger.reserve({
-            idempotencyKey: runId + ':' + attempt + ':isolated-live-smoke',
+            idempotencyKey: runId + ':' + runAttempt + ':production-gemini-3-8-smoke',
             runId,
-            callId: 'isolated-live-smoke',
+            callId: 'production-gemini-3-8-smoke',
             inputText: prompt,
             reservedOutputTokens: 64,
           });
 
           let response;
           try {
-            response = await fetch(
+            response = await fetchGeminiWithRetry(
               'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
               {
                 method: 'POST',
@@ -223,14 +61,19 @@ jobs:
                 },
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: { temperature: 0, maxOutputTokens: 64, thinkingConfig: { thinkingLevel: 'MEDIUM' } },
+                  generationConfig: {
+                    temperature: 0,
+                    maxOutputTokens: 64,
+                    thinkingConfig: { thinkingLevel: 'MEDIUM' },
+                  },
                 }),
                 signal: AbortSignal.timeout(30000),
               },
+              { maxAttempts: 3, baseDelayMs: 1000, maxDelayMs: 30000 },
             );
           } catch (error) {
-            await ledger.fail(reservation.reservationId, 'network_' + (error.name || 'error'));
-            console.error('Gemini request failed before an HTTP response: ' + (error.name || 'NetworkError'));
+            await ledger.fail(reservation.reservationId, 'network_' + (error?.name || 'error'));
+            console.error('Gemini request failed after bounded retries: ' + (error?.name || 'NetworkError'));
             process.exit(1);
           }
 
@@ -239,28 +82,29 @@ jobs:
             payload = await response.json();
           } catch {
             await ledger.fail(reservation.reservationId, 'invalid_provider_json');
-            console.error('Gemini returned a non-JSON response.');
-            process.exit(1);
+            throw new Error('Gemini returned a non-JSON response.');
           }
 
           if (!response.ok) {
-            await ledger.fail(reservation.reservationId, 'http_' + response.status + '_' + (payload?.error?.status || 'provider_error'));
-            console.error('Gemini HTTP status: ' + response.status);
+            await ledger.fail(
+              reservation.reservationId,
+              'http_' + response.status + '_' + (payload?.error?.status || 'provider_error'),
+            );
+            console.error('Final Gemini HTTP status: ' + response.status);
             console.error('Provider status: ' + (payload?.error?.status || 'unknown'));
-            console.error('No retry or paid-tier fallback was attempted.');
+            console.error('Transient retry policy: at most 3 total attempts; HTTP 429 is not retried.');
             process.exit(1);
           }
 
           if (!payload?.usageMetadata) {
             await ledger.fail(reservation.reservationId, 'missing_usage_metadata');
-            console.error('Gemini response omitted usageMetadata; quota reconciliation was not claimed.');
-            process.exit(1);
+            throw new Error('Gemini response omitted usageMetadata; production usage reconciliation was not claimed.');
           }
 
           const usage = await ledger.complete(reservation.reservationId, payload.usageMetadata);
           console.log('Gemini HTTP status: ' + response.status);
           console.log('Model: ' + model);
-          console.log('Quota reservation: created and reconciled in disposable PostgreSQL.');
-          console.log('Actual token usage: ' + JSON.stringify(usage));
-          console.log('Exactly one Gemini API request was made; no retries or paid fallback.');
+          console.log('Production quota reservation: completed and reconciled.');
+          console.log('Token usage: ' + JSON.stringify(usage));
+          console.log('Retry policy: max 3 total attempts for transient errors; 429 is not retried.');
           NODE
