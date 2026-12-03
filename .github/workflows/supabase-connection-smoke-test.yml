@@ -1,0 +1,106 @@
+name: Supabase Connection Smoke Test
+
+on:
+  push:
+    branches:
+      - chore/supabase-connection-smoke-test
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-connection-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  connection-check:
+    name: Verify Supabase server key and REST connectivity
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check Supabase REST OpenAPI endpoint
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const expectedOrigin = 'https://aalstdbkwwvgqzbtshjd.supabase.co';
+          const rawUrl = process.env.SUPABASE_URL;
+          const apiKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+          if (!rawUrl || !apiKey) {
+            console.error('Required GitHub Actions variable or secret is missing.');
+            process.exit(1);
+          }
+
+          let configuredUrl;
+          try {
+            configuredUrl = new URL(rawUrl);
+          } catch {
+            console.error('SUPABASE_URL is not a valid URL.');
+            process.exit(1);
+          }
+
+          if (
+            configuredUrl.origin !== expectedOrigin ||
+            !['', '/'].includes(configuredUrl.pathname) ||
+            configuredUrl.search ||
+            configuredUrl.hash ||
+            configuredUrl.username ||
+            configuredUrl.password
+          ) {
+            console.error('SUPABASE_URL does not match the expected project origin.');
+            process.exit(1);
+          }
+
+          let response;
+          try {
+            response = await fetch(new URL('/rest/v1/', expectedOrigin), {
+              method: 'GET',
+              headers: {
+                apikey: apiKey,
+                accept: 'application/openapi+json, application/json',
+              },
+              signal: AbortSignal.timeout(20000),
+              redirect: 'error',
+            });
+          } catch (error) {
+            console.error(`Supabase request failed: ${error.name || 'NetworkError'}`);
+            process.exit(1);
+          }
+
+          if (!response.ok) {
+            console.error(`Supabase returned HTTP ${response.status}.`);
+            const gatewayCode = response.headers.get('sb-error-code');
+            if (gatewayCode) console.error(`Supabase error code: ${gatewayCode}`);
+            console.error('Response body and credentials were intentionally not logged.');
+            process.exit(1);
+          }
+
+          let document;
+          try {
+            document = await response.json();
+          } catch {
+            console.error('Supabase returned HTTP success but the body was not valid JSON.');
+            process.exit(1);
+          }
+
+          const hasOpenApiShape =
+            document &&
+            typeof document === 'object' &&
+            (typeof document.openapi === 'string' || typeof document.swagger === 'string') &&
+            document.paths &&
+            typeof document.paths === 'object';
+
+          if (!hasOpenApiShape) {
+            console.error('Supabase responded, but the REST OpenAPI document shape was unexpected.');
+            process.exit(1);
+          }
+
+          console.log('PASS: GitHub Actions reached the expected Supabase project.');
+          console.log('PASS: The configured server API key was accepted by the REST gateway.');
+          console.log('PASS: A valid REST OpenAPI document was returned.');
+          console.log('The API key and response body were not printed. No database writes or Gemini calls were made.');
+          NODE
