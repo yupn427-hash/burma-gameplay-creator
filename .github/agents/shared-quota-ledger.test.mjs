@@ -101,3 +101,28 @@ test("failure records only a bounded normalized code", async () => {
   await ledger.fail("00000000-0000-4000-8000-000000000001", "RESOURCE_EXHAUSTED: 429 / token");
   assert.equal(body.p_failure_code, "resource_exhausted:_429___token");
 });
+
+test("records actual TPM overages so later reservations can be blocked", async () => {
+  let body;
+  const ledger = fixture(async (_url, options) => {
+    body = JSON.parse(options.body);
+    return response({ status: "completed" });
+  });
+  const usage = await ledger.complete("00000000-0000-4000-8000-000000000001", {
+    promptTokenCount: 200001,
+    candidatesTokenCount: 100,
+    totalTokenCount: 200101,
+  });
+  assert.equal(usage.totalTokens, 200101);
+  assert.equal(body.p_prompt_tokens, 200001);
+  assert.equal(body.p_output_tokens, 100);
+});
+
+test("rejects actual usage outside PostgreSQL integer bounds", async () => {
+  let called = false;
+  const ledger = fixture(async () => { called = true; return response({}); });
+  await assert.rejects(() => ledger.complete("reservation", {
+    promptTokenCount: 2147483648, candidatesTokenCount: 0,
+  }), /PostgreSQL integer/);
+  assert.equal(called, false);
+});
