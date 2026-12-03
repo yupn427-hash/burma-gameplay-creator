@@ -19,6 +19,8 @@ The CI validation job is the actual test executor. There is currently **no autom
 
 The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
 
+**Issue-trigger security status:** current `main` still starts the Agent Team for any marked issue opened/reopened. PR #222 proposes an owner/approved-maintainer preflight (including a separate approval-label event); it is not merged yet. Until that guard is merged, do not treat the marker as an access-control boundary or invite untrusted users to open marked issues.
+
 ## Autonomous merge and deployment
 
 The separate **AI Agent Safe Auto-Merge** workflow is intended to inspect a PR created by an exact successful **AI Agent Team** run. It uses metadata from that originating run and rejects a PR if its head commit has changed since testing.
