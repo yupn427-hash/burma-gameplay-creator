@@ -89,6 +89,25 @@ test("ignores known build-generated additions but rejects unexpected files", () 
   assert.match(result.errors.join("\n"), /Build introduced an unvalidated file/);
 });
 
+test("rejects symlink files and symlinked parent directories", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-patch-symlink-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "agent-patch-outside-"));
+  try {
+    fs.mkdirSync(path.join(root, "src"));
+    fs.writeFileSync(path.join(outside, "secret.ts"), "do not read");
+    fs.symlinkSync(path.join(outside, "secret.ts"), path.join(root, "src", "linked.ts"));
+    assert.throws(() => createManifest(root, ["src/linked.ts"]), /Symbolic-link patch paths/);
+
+    fs.rmSync(path.join(root, "src", "linked.ts"));
+    fs.rmSync(path.join(root, "src"), { recursive: true, force: true });
+    fs.symlinkSync(outside, path.join(root, "src"), "dir");
+    assert.throws(() => createManifest(root, ["src/secret.ts"]), /Symbolic-link patch paths/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
 test("createManifest records hashes and deletions", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-patch-guard-"));
   try {
