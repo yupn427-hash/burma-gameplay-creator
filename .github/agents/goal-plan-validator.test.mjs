@@ -118,6 +118,24 @@ test("planning version 2 requires a one-to-five-file estimate for every task", (
   assert.match(validateGoalPlan(oversized).errors.join(" "), /estimated_files must be an integer from 1 to 5/);
 });
 
+test("planning version 2 limits goal and task acceptance criteria to eight", () => {
+  const plan = validPlan();
+  plan.planning_version = 2;
+  plan.goal.definition_of_done = ["Goal outcome is verified"];
+  plan.tasks = plan.tasks.map((item) => ({
+    ...item,
+    estimated_files: 2,
+    definition_of_done: ["Focused tests pass"],
+  }));
+
+  const oversizedGoal = structuredClone(plan);
+  oversizedGoal.goal.acceptance_criteria = Array.from({ length: 9 }, (_, index) => `Goal check ${index + 1}`);
+  assert.match(validateGoalPlan(oversizedGoal).errors.join(" "), /Goal acceptance_criteria cannot contain more than 8 checks/);
+
+  const oversizedTask = structuredClone(plan);
+  oversizedTask.tasks[0].acceptance_criteria = Array.from({ length: 9 }, (_, index) => `Task check ${index + 1}`);
+  assert.match(validateGoalPlan(oversizedTask).errors.join(" "), /acceptance_criteria cannot contain more than 8 checks/);
+});
 test("rejects unsupported planning versions", () => {
   const plan = validPlan();
   plan.planning_version = 3;
