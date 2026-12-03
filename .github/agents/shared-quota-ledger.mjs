@@ -108,15 +108,16 @@ export function createSupabaseQuotaLedger({
       const outputTokens = usageMetadata?.candidatesTokenCount;
       requireNonNegativePostgresInteger(promptTokens, "usageMetadata.promptTokenCount", false);
       requireNonNegativePostgresInteger(outputTokens, "usageMetadata.candidatesTokenCount", true);
-      const totalTokens = promptTokens + outputTokens;
-      if (!Number.isSafeInteger(totalTokens) ||
-          (usageMetadata.totalTokenCount !== undefined && usageMetadata.totalTokenCount !== totalTokens)) {
+      const componentTotal = promptTokens + outputTokens;
+      const totalTokens = usageMetadata.totalTokenCount ?? componentTotal;
+      if (!Number.isSafeInteger(totalTokens) || totalTokens < componentTotal) {
         throw new Error("Gemini usageMetadata token totals are inconsistent; reservation remains conservative.");
       }
       await rpc("complete_agent_quota", {
         p_reservation_id: reservationId,
         p_prompt_tokens: promptTokens,
         p_output_tokens: outputTokens,
+        p_total_tokens: totalTokens,
       });
       return { promptTokens, outputTokens, totalTokens };
     },
