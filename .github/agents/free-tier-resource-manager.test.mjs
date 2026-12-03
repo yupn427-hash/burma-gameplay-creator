@@ -350,3 +350,22 @@ test("rejects invalid usage and failure inputs", () => {
   assert.throws(() => applyFailure(ledger, { failure: { kind: "daily_quota", retry_after: "not-a-date" }, idempotencyKey: "bad-retry" }), /Invalid failure.retry_after/);
   assert.throws(() => canRun(ledger, { calls: 0 }), /positive integer/);
 });
+
+test("rejects combined token and accumulated usage integer overflow", () => {
+  const ledger = ledgerWith();
+  assert.throws(() => recordUsage(ledger, {
+    inputTokens: Number.MAX_SAFE_INTEGER,
+    outputTokens: 1,
+    at: NOW,
+    idempotencyKey: "combined-overflow",
+  }), /Combined token usage exceeds the safe integer range/);
+
+  const saturated = ledgerWith();
+  saturated.providers.gemini.usage.daily.calls = Number.MAX_SAFE_INTEGER;
+  saturated.providers.gemini.usage.monthly.calls = Number.MAX_SAFE_INTEGER;
+  assert.throws(() => recordUsage(saturated, {
+    calls: 1,
+    at: NOW,
+    idempotencyKey: "counter-overflow",
+  }), /Daily call usage exceeds the safe integer range/);
+});
