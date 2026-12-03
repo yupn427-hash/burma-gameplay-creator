@@ -13,7 +13,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     throw new Error("A shared quota ledger is required before the Goal Planner can call Gemini.");
   }
   if (typeof runId !== "string" || !runId.trim() || runId.length > 100
-      || typeof runAttempt !== "string" || !/^\\d+$/.test(runAttempt)) {
+      || typeof runAttempt !== "string" || !/^\d+$/.test(runAttempt)) {
     throw new Error("A valid GitHub run ID and attempt are required for quota accounting.");
   }
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
