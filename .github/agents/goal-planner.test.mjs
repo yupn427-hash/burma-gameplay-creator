@@ -272,6 +272,7 @@ test("planner schema requires acceptance criteria and definition of done for eve
   assert.equal(schema.properties.planning_version.minimum, 2);
   assert.equal(schema.properties.planning_version.maximum, 2);
   assert.equal(task.properties.acceptance_criteria.type, "ARRAY");
+  assert.equal(task.properties.acceptance_criteria.minItems, "1");
   assert.equal(task.properties.acceptance_criteria.items.type, "STRING");
 });
 
