@@ -33,7 +33,7 @@ export function evaluateIssueTrigger({
   approvers = [],
 } = {}) {
   if (eventName === "workflow_dispatch") {
-    return { allowed: true, reason: "Manual or scheduled dispatch." };
+    return { allowed: true, reason: "Manual workflow dispatch." };
   }
   if (eventName !== "issues") {
     return { allowed: false, reason: "Unsupported event: " + eventName };
