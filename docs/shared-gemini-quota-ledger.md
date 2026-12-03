@@ -6,6 +6,10 @@ This change is prepared as a pull request only. It does not apply this migration
 
 The ledger uses the existing Supabase Free project and does not create a new project or paid resource. Free-plan availability does not guarantee zero charges for every account or usage pattern; the owner should verify billing and plan limits independently.
 
+## Accounting scope
+
+This ledger accounts for Gemini calls made by the GitHub Agent Team runner only. It does not automatically include unrelated application/server requests that may use the same Google AI Studio project or API key. Therefore it is a shared cross-workflow guard for Agent Team jobs, not a guarantee of total project-wide quota usage unless every other caller is also routed through the same ledger.
+
 ## Conservative limits
 
 The SQL reservation function enforces fixed limits with safety margin against the Free-tier quota values supplied by the owner:
