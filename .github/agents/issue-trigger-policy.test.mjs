@@ -43,14 +43,17 @@ test("rejects non-owner open and reopen without the approval label", () => {
   }
 });
 
-test("allows a pre-labeled non-owner issue on open or reopen", () => {
-  const result = evaluateIssueTrigger({
-    ...base,
-    action: "reopened",
-    authorAssociation: "CONTRIBUTOR",
-    labels: [APPROVAL_LABEL],
-  });
-  assert.equal(result.allowed, true);
+test("rejects pre-labeled non-owner issues on open or reopen", () => {
+  for (const action of ["opened", "reopened"]) {
+    const result = evaluateIssueTrigger({
+      ...base,
+      action,
+      authorAssociation: "CONTRIBUTOR",
+      labels: [APPROVAL_LABEL],
+    });
+    assert.equal(result.allowed, false);
+    assert.match(result.reason, /separate approval-label event/);
+  }
 });
 
 test("allows a non-owner issue labeled by an approved maintainer", () => {
