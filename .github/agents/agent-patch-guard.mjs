@@ -92,17 +92,39 @@ export function createManifest(rootDir, paths) {
   if (typeof rootDir !== "string" || !rootDir) throw new Error("A root directory is required.");
   if (!Array.isArray(paths)) throw new Error("Paths must be an array.");
   const root = path.resolve(rootDir);
+  const realRoot = fs.realpathSync(root);
   const unique = [...new Set(paths.filter((item) => typeof item === "string" && item.trim()))].sort();
   const files = unique.map((file) => {
+    if (!isAllowedPatchPath(file)) throw new Error("Disallowed patch path: " + file);
     const absolute = path.resolve(root, file);
     if (!absolute.startsWith(root + path.sep)) throw new Error("Path traversal blocked: " + file);
-    try {
-      const data = fs.readFileSync(absolute);
-      return { path: file, sha256: crypto.createHash("sha256").update(data).digest("hex") };
-    } catch (error) {
-      if (error.code === "ENOENT") return { path: file, deleted: true };
-      throw error;
+
+    // Inspect every path component with lstat: realpath alone would follow a
+    // symlink before the containment check and could hash a file outside root.
+    let current = root;
+    const segments = file.split("/");
+    for (let index = 0; index < segments.length; index += 1) {
+      current = path.join(current, segments[index]);
+      let stats;
+      try {
+        stats = fs.lstatSync(current);
+      } catch (error) {
+        if (error.code === "ENOENT") return { path: file, deleted: true };
+        throw error;
+      }
+      if (stats.isSymbolicLink()) throw new Error("Symbolic-link patch paths are not allowed: " + file);
+      if (index < segments.length - 1 && !stats.isDirectory()) {
+        throw new Error("Non-directory path component: " + file);
+      }
+      if (index === segments.length - 1 && !stats.isFile()) {
+        throw new Error("Patch path is not a regular file: " + file);
+      }
     }
+
+    const realPath = fs.realpathSync(current);
+    if (!realPath.startsWith(realRoot + path.sep)) throw new Error("Resolved path escapes repository root: " + file);
+    const data = fs.readFileSync(realPath);
+    return { path: file, sha256: crypto.createHash("sha256").update(data).digest("hex") };
   });
   return { files };
 }
