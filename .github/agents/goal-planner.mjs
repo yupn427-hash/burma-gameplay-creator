@@ -4,40 +4,38 @@ import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 
 const stringListSchema = {
   type: "ARRAY",
-  minItems: 1,
-  maxItems: 8,
-  items: { type: "STRING", minLength: 1 },
+  items: { type: "STRING" },
 };
 const taskSchema = {
   type: "OBJECT",
   properties: {
-    id: { type: "STRING", minLength: 3, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]{2,63}$" },
-    title: { type: "STRING", minLength: 1 },
+    id: { type: "STRING" },
+    title: { type: "STRING" },
     acceptance_criteria: stringListSchema,
     priority: { type: "NUMBER" },
-    risk: { type: "STRING", minLength: 1 },
+    risk: { type: "STRING" },
     estimated_files: { type: "INTEGER", minimum: 1, maximum: 5 },
     definition_of_done: stringListSchema,
-    dependencies: { type: "ARRAY", items: { type: "STRING", minLength: 1 } },
+    dependencies: { type: "ARRAY", items: { type: "STRING" } },
   },
   required: ["id", "title", "acceptance_criteria", "priority", "risk", "estimated_files", "definition_of_done", "dependencies"],
 };
 const goalPlanResponseSchema = {
   type: "OBJECT",
   properties: {
-    planning_version: { type: "INTEGER", enum: [2] },
+    planning_version: { type: "INTEGER", minimum: 2, maximum: 2 },
     goal: {
       type: "OBJECT",
       properties: {
         id: { type: "STRING", minLength: 3, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]{2,63}$" },
         title: { type: "STRING", minLength: 1 },
-        outcome: { type: "STRING", minLength: 1 },
+        outcome: { type: "STRING" },
         acceptance_criteria: stringListSchema,
         definition_of_done: stringListSchema,
       },
       required: ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"],
     },
-    tasks: { type: "ARRAY", minItems: 1, maxItems: 25, items: taskSchema },
+    tasks: { type: "ARRAY", items: taskSchema },
   },
   required: ["planning_version", "goal", "tasks"],
 };
