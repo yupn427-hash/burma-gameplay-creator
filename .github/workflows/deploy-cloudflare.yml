@@ -52,6 +52,6 @@ jobs:
           --var AI_PROVIDER_FAST:gemini
           --var AI_PROVIDER_REASONING:gemini
           --var AI_PROVIDER_CREATIVE:gemini
-          --var AI_FALLBACK_PROVIDERS:openrouter,cloudflare,openai,anthropic
+          --var AI_FALLBACK_PROVIDERS:gemini
           --var AI_PEER_REVIEW_ENABLED:true
-          --var WEB_SEARCH_ENABLED:true
+          --var WEB_SEARCH_ENABLED:false

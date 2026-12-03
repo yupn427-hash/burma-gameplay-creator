@@ -19,6 +19,38 @@
     "last_error": null,
     "retry_after": null
   },
+  "resources": {
+    "schema_version": 1,
+    "policy": "free-tier-only",
+    "updated_at": "2026-12-02T10:22:00.000Z",
+    "providers": {
+      "gemini": {
+        "provider": "gemini",
+        "model": "gemini-3.5-flash-lite",
+        "tier": "free",
+        "limits": null,
+        "usage": {
+          "daily": {
+            "calls": 0,
+            "tokens": 0,
+            "window_start": "2026-12-02T10:22:00.000Z",
+            "resets_at": "2026-12-03T00:00:00.000Z"
+          },
+          "monthly": {
+            "calls": 0,
+            "tokens": 0,
+            "window_start": "2026-12-02T10:22:00.000Z",
+            "resets_at": "2027-01-01T00:00:00.000Z"
+          }
+        },
+        "retry_after": null,
+        "last_error": null,
+        "last_failure_kind": null,
+        "updated_at": "2026-12-02T10:22:00.000Z"
+      }
+    },
+    "events": []
+  },
   "safety": {
     "auto_merge": "narrow-allowlist-only-until-branch-protection-and-check-policy-verified",
     "owner_review_required_for": [
