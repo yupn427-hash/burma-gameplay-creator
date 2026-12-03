@@ -42,3 +42,20 @@ test("rejects malformed budget configuration and reservations", () => {
   const budget = new AgentBudget();
   assert.throws(() => budget.reserve({ role: "Research", maxOutputTokens: 0 }), /reservation/);
 });
+
+test("rejects unsafe integer call and token budgets", () => {
+  const unsafe = Number.MAX_SAFE_INTEGER + 1;
+  assert.throws(() => new AgentBudget({ maxCalls: unsafe }), /maxCalls must be a positive safe integer/);
+  assert.throws(() => new AgentBudget({ maxOutputTokens: unsafe }), /maxOutputTokens must be a positive safe integer/);
+  const budget = new AgentBudget();
+  assert.throws(() => budget.reserve({ role: "Research", maxOutputTokens: unsafe }), /safe-integer reservation/);
+});
+
+test("rejects non-finite clock values before provider calls", () => {
+  assert.throws(() => new AgentBudget({ now: () => Number.NaN }), /finite timestamp/);
+  let calls = 0;
+  const budget = new AgentBudget({ now: () => (calls++ === 0 ? 1000 : Number.NaN) });
+  assert.throws(() => budget.reserve({ role: "Research", maxOutputTokens: 100 }), /invalid timestamp/);
+  assert.equal(budget.calls, 0);
+  assert.equal(budget.reservedOutputTokens, 0);
+});

@@ -4,8 +4,8 @@
  */
 export class AgentBudget {
   constructor({ maxCalls = 7, maxOutputTokens = 34500, maxElapsedMs = 18 * 60_000, now = () => Date.now() } = {}) {
-    if (!Number.isInteger(maxCalls) || maxCalls < 1) throw new Error("maxCalls must be a positive integer.");
-    if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) throw new Error("maxOutputTokens must be a positive integer.");
+    if (!Number.isSafeInteger(maxCalls) || maxCalls < 1) throw new Error("maxCalls must be a positive safe integer.");
+    if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) throw new Error("maxOutputTokens must be a positive safe integer.");
     if (!Number.isFinite(maxElapsedMs) || maxElapsedMs < 1) throw new Error("maxElapsedMs must be positive.");
     if (typeof now !== "function") throw new Error("now must be a function.");
     this.maxCalls = maxCalls;
@@ -13,15 +13,20 @@ export class AgentBudget {
     this.maxElapsedMs = maxElapsedMs;
     this.now = now;
     this.startedAt = now();
+    if (!Number.isFinite(this.startedAt)) throw new Error("now must return a finite timestamp.");
     this.calls = 0;
     this.reservedOutputTokens = 0;
   }
 
   reserve({ role = "agent", maxOutputTokens } = {}) {
-    if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) {
-      throw new Error("A positive maxOutputTokens reservation is required.");
+    if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
+      throw new Error("A positive maxOutputTokens safe-integer reservation is required.");
     }
-    const elapsedMs = this.now() - this.startedAt;
+    const currentTime = this.now();
+    if (!Number.isFinite(currentTime)) {
+      throw new Error("Agent run clock returned an invalid timestamp before " + role + " request; no provider call was made.");
+    }
+    const elapsedMs = currentTime - this.startedAt;
     if (elapsedMs < 0 || elapsedMs >= this.maxElapsedMs) {
       throw new Error("Agent run wall-clock budget exhausted before " + role + " request; no provider call was made.");
     }
