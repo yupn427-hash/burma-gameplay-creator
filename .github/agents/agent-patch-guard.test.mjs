@@ -106,7 +106,7 @@ test("createManifest records hashes and deletions", () => {
 
 test("rejects symbolic links rather than hashing files outside the worktree", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-patch-symlink-"));
-  const outside = path.join(root, "..", "outside-agent-patch.txt");
+  const outside = path.join(path.dirname(root), path.basename(root) + "-outside.txt");
   const link = path.join(root, "linked.ts");
   try {
     fs.writeFileSync(outside, "not part of the repository");
