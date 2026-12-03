@@ -34,7 +34,7 @@ const proposals = [
   { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-a-6gsth9", title: "Add a bounded research cache.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
   { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-r-41qm3a", title: "Add routine planning telemetry.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
 ];
-function checkpoint(decisions, { user = "github-actions[bot]", recordedAt = "2026-12-02T01:00:00.000Z" } = {}) {
+function checkpoint(decisions, { user = "github-actions[bot]", userType = "Bot", recordedAt = "2026-12-02T01:00:00.000Z" } = {}) {
   const payload = Buffer.from(JSON.stringify({
     schema_version: 1,
     recorded_at: recordedAt,
@@ -43,7 +43,7 @@ function checkpoint(decisions, { user = "github-actions[bot]", recordedAt = "202
   })).toString("base64");
   return [{
     id: 9001,
-    user: { login: user },
+    user: { login: user, type: userType },
     created_at: recordedAt,
     body: "<!-- agent-chief-review-v1:" + payload + " -->\nValidated Chief roadmap proposal review",
   }];
@@ -79,12 +79,15 @@ test("imports a trusted Chief-approved routine proposal into the durable queue",
   assert.equal(task.source_review_comment_id, "9001");
 });
 
-test("does not trust user-authored lookalike checkpoint comments", () => {
+test("does not trust user-authored or non-Bot lookalike checkpoint comments", () => {
   const result = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted], { user: "some-user" }), {
     roadmapMarkdown: roadmap,
   });
   assert.deepEqual(result.addedTaskIds, []);
   assert.equal(result.queue.tasks.length, 1);
+  const spoofedType = reconcileChiefProposalReview(seedQueue(), checkpoint([accepted], { userType: "User" }), { roadmapMarkdown: roadmap });
+  assert.deepEqual(spoofedType.addedTaskIds, []);
+  assert.equal(spoofedType.queue.tasks.length, 1);
 });
 
 test("is idempotent when the same accepted checkpoint is reconciled twice", () => {
