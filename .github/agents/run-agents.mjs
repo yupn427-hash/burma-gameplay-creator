@@ -32,7 +32,7 @@ if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 cha
 if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
-const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: 42000, maxElapsedMs: 18 * 60_000 });
+const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: 43500, maxElapsedMs: 18 * 60_000 });
 function allowedFile(file) {
   if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
   const normalized = path.posix.normalize(file);
