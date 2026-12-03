@@ -143,3 +143,24 @@ test("preserves extra Gemini total tokens such as thinking-token usage", async (
   assert.equal(usage.totalTokens, 170);
   assert.equal(body.p_total_tokens, 170);
 });
+
+test("sends new Supabase secret API keys only through apikey, not as bearer JWTs", async () => {
+  let request;
+  const ledger = createSupabaseQuotaLedger({
+    url: "https://example-project.supabase.co",
+    serviceRoleKey: "sb_secret_test-secret-key",
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return response({ reservation_id: "00000000-0000-4000-8000-000000000002", status: "reserved" });
+    },
+  });
+  await ledger.reserve({
+    idempotencyKey: "run-123-attempt-1-secret-key",
+    runId: "123",
+    callId: "build:1:Research",
+    inputText: "prompt",
+    reservedOutputTokens: 100,
+  });
+  assert.equal(request.options.headers.apikey, "sb_secret_test-secret-key");
+  assert.equal(Object.hasOwn(request.options.headers, "authorization"), false);
+});
