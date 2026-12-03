@@ -1,28 +1,40 @@
 # AI Agent Team
 
-This repository includes an AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
+This repository includes an AI coding workflow that can be started from GitHub Actions or by creating a specially marked GitHub Issue.
 
-1. **Chief** plans a small change from the task description.
-2. **Developer** proposes complete file updates on an isolated branch.
-3. **Tester** runs the same build, type-check, lint, and test commands used by the project validation pipeline.
-4. **Debugger** gets one repair attempt when validation fails, followed by a complete re-test.
+## Current execution flow
+
+1. **Research** gathers bounded repository and official-source context.
+2. **Goal Planner** creates a validated task plan when the task is not already a persisted queue task.
+3. **Chief** creates the implementation plan and reviews advisory roadmap proposals.
+4. **Product/UX** provides user-flow and accessibility requirements.
+5. **QA Agent** writes an acceptance-test and regression-test plan. It does not execute tests.
+6. **Developer** proposes complete file updates on an isolated workspace.
+7. **Preflight Debugger** may make up to two bounded repairs for generated-patch preflight errors (currently whitespace/diff checks, JavaScript syntax and JSON parsing).
+8. **Security Review** reviews the final proposed files.
+9. A separate **Validate generated patch** job, with no Gemini secret or write token, runs the project build, type-check, lint, project tests and Agent maintenance tests.
+10. **Publish** creates a pull request only after validation succeeds.
+
+The CI validation job is the actual test executor. There is currently **no automatic Debugger handoff after that full CI validation job fails**. Such a failure stops the workflow and no PR is published. Do not describe the current workflow as a complete Tester → Debugger → re-test loop.
 
 The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
 
-
 ## Autonomous merge and deployment
 
-After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merge** workflow checks the PR created by that exact run. It uses metadata from the exact originating workflow artifact and rejects a PR if its head commit has changed since testing.
+The separate **AI Agent Safe Auto-Merge** workflow is intended to inspect a PR created by an exact successful **AI Agent Team** run. It uses metadata from that originating run and rejects a PR if its head commit has changed since testing.
 
-The initial auto-merge policy is deliberately narrow:
-- Only changes under `src/components/ui/` or to `src/styles.css` are eligible.
+The intended policy is deliberately narrow:
+- Only changes under `src/components/ui/` or to `src/styles.css` are candidates for UI-only auto-merge.
+- Agent maintenance files may be considered only by the separately defined guarded Agent Ops policy.
 - The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
 - Added lines are screened for selected sensitive runtime capabilities.
-- Both **Validate UI changes** and **Validate AI feature changes** must pass on the exact tested commit.
+- Required validation must match the exact tested commit and the workflows relevant to the changed paths.
 - GitHub merge rules are not bypassed. If GitHub refuses the merge, the PR remains open.
-- Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the current allowlist.
+- Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the low-risk allowlist.
 
-When an eligible PR is merged to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. This is a staged policy, not unrestricted autonomous production access.
+The path-aware validation correction is under review in PR #217. Until it is merged and a controlled eligible-path test has succeeded, **do not treat autonomous auto-merge as verified or operational**. No production deploy is performed by the Agent Team workflow.
+
+When an eligible PR is merged to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. A main-branch deploy guard is under review separately in PR #216.
 
 ## One-time setup
 
@@ -31,11 +43,11 @@ When an eligible PR is merged to `main`, the existing **Build and deploy to Clou
 3. Name the secret `GEMINI_API_KEY` and paste the key into the GitHub secret field. Do not put it in source code, commits, issues, or chat.
 4. Ensure Actions are enabled for this repository.
 
-The workflow uses the existing project default model `gemini-3.5-flash-lite`. The model can be changed by editing the workflow environment or by adding a `GEMINI_MODEL` environment value in the workflow. Free API quotas and model availability are controlled by Google and can change; the workflow is not unlimited.
+The workflow uses the existing project default model `gemini-3.5-flash-lite`. Free API quotas and model availability are controlled by Google and can change; the workflow is not unlimited. Quota exhaustion must stop or defer work; it must not trigger a paid fallback.
 
-## Start from ChatGPT or another GitHub-connected client
+## Start from GitHub Issues
 
-Create a new issue in this repository with the requested task as its body and include this exact marker on its own line at the end:
+Create a new issue with the requested task as its body and include this exact marker on its own line at the end:
 
 ```html
 <!-- ai-agent-task -->
@@ -43,14 +55,12 @@ Create a new issue in this repository with the requested task as its body and in
 
 When the issue is opened, GitHub Actions recognizes the marker and starts the agent workflow. Ordinary issues without the marker do not start the agents. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue.
 
-The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
-
 ## Run it from GitHub Actions
 
 1. Open **Actions → AI Agent Team**.
-2. Tap **Run workflow**, enter a specific task, then start it.
+2. Choose **Run workflow**, enter a specific task, then start it.
 3. Open the run to view the Chief plan and validation logs.
-4. Eligible UI-only PRs may be merged automatically after exact-commit policy and CI checks. Other PRs remain open.
+4. PRs remain open unless the separately guarded auto-merge workflow verifies every applicable condition.
 
 ## Guardrails
 
@@ -59,9 +69,10 @@ The GitHub-connected client must have permission to create issues in this reposi
 - Subtitle Studio, core server entry, root route, shared service layer, auth/session/Supabase/secrets paths, workflows, migrations, and generated files are blocked.
 - The workflow uses GitHub's short-lived workflow token rather than a personal access token.
 - No production secrets are exposed to the model.
-- A failed first validation gets one Debugger attempt. If the repair still fails, the workflow fails and does not create a PR.
-- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only merges a narrow UI-only allowlist after exact tested SHA and all required PR checks pass.
-- Agent validation runs without persisted checkout credentials. A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
+- The full generated-patch validation job runs without Gemini secrets or a write token.
+- Current Debugger repair is limited to generated-patch preflight errors. Full build/type-check/lint/test failures are not automatically repaired yet.
+- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only considers a narrow allowlist after exact tested SHA and relevant validation checks pass.
+- A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
 
 ## Autonomous organization foundation
 
@@ -74,4 +85,4 @@ The long-term organization charter, staged capability roadmap and durable execut
 
 The task queue helper is a persistence primitive, not yet a fully autonomous scheduler. Scheduled dispatch, safe queue-to-agent execution, quota-aware resume and completion evidence integration remain roadmap work. Do not describe the team as fully autonomous until those stages are implemented and verified.
 
-The queue helper is covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs`. The read-only `Validate Agent Queue` workflow syntax-checks the helper and runs those state-machine tests for pull requests touching agent files. Queue execution itself remains disabled until the scheduler milestone is implemented.
+The queue helper is covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs`. The read-only **Validate Agent Queue** workflow syntax-checks the helper and runs the complete agent test suite for pull requests touching agent files. Queue execution itself remains disabled until the scheduler milestone is implemented.
