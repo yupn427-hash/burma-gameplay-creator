@@ -13,6 +13,7 @@ export class AgentBudget {
     this.maxElapsedMs = maxElapsedMs;
     this.now = now;
     this.startedAt = now();
+    if (!Number.isFinite(this.startedAt)) throw new Error("now must return a finite timestamp.");
     this.calls = 0;
     this.reservedOutputTokens = 0;
   }
@@ -21,7 +22,11 @@ export class AgentBudget {
     if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
       throw new Error("A positive maxOutputTokens safe-integer reservation is required.");
     }
-    const elapsedMs = this.now() - this.startedAt;
+    const currentTime = this.now();
+    if (!Number.isFinite(currentTime)) {
+      throw new Error("Agent run clock returned an invalid timestamp before " + role + " request; no provider call was made.");
+    }
+    const elapsedMs = currentTime - this.startedAt;
     if (elapsedMs < 0 || elapsedMs >= this.maxElapsedMs) {
       throw new Error("Agent run wall-clock budget exhausted before " + role + " request; no provider call was made.");
     }
