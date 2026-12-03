@@ -61,7 +61,7 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
     kind === "reasoning" ? env.AI_PROVIDER_REASONING || env.AI_PROVIDER : env.AI_PROVIDER_CREATIVE || env.AI_PROVIDER;
   const randomMode = configuredPreference?.trim().toLowerCase() === "random";
   const preferred: AiProvider = isProvider(configuredPreference) ? configuredPreference : "gemini";
-  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
+  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
   let order: AiProvider[];
   if (randomMode) {
     order = [...PROVIDERS];
