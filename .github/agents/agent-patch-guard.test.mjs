@@ -103,3 +103,17 @@ test("createManifest records hashes and deletions", () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("rejects symbolic links rather than hashing files outside the worktree", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "agent-patch-symlink-"));
+  const outside = path.join(root, "..", "outside-agent-patch.txt");
+  const link = path.join(root, "linked.ts");
+  try {
+    fs.writeFileSync(outside, "not part of the repository");
+    fs.symlinkSync(outside, link);
+    assert.throws(() => createManifest(root, ["linked.ts"]), /Symbolic links are not allowed/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { force: true });
+  }
+});
