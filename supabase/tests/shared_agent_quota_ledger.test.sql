@@ -110,9 +110,9 @@ BEGIN
       idempotency_key, run_id, call_id, reserved_at, lease_expires_at,
       estimated_input_tokens, reserved_output_tokens
     )
-    SELECT 'ci-rpd-seed-' || i, 'ci-rpd-run', 'ci-rpd-call-' || i,
+    SELECT 'ci-rpd-seed-' || seed.n, 'ci-rpd-run', 'ci-rpd-call-' || seed.n,
            v_seed_time, v_now + interval '30 minutes', 1, 1
-      FROM generate_series(1, 450) AS i;
+      FROM generate_series(1, 450) AS seed(n);
     v_rejected := false;
     BEGIN
       PERFORM public.reserve_agent_quota('ci-rpd-key-451', 'ci-rpd-run', 'ci-rpd-call-451', 1, 1);
