@@ -88,27 +88,26 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates[2].provider).toBe("cloudflare");
   });
 
-  it("tries the Gemini backup credential immediately after the primary credential", () => {
+  it("never falls back to a secondary Gemini credential when the primary is configured", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "primary-key",
-      GEMINI_API_KEY_BACKUP: "backup-key",
+      GEMINI_API_KEY_BACKUP: "secondary-project-key",
       AI_MODEL: "gemini-base",
       AI_FALLBACK_PROVIDERS: "gemini",
     });
     expect(route.candidates).toEqual([
       { provider: "gemini", model: "gemini-base", apiKeySlot: "primary" },
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
     ]);
   });
 
-  it("uses the backup Gemini credential when the primary is absent", () => {
+  it("does not use a secondary Gemini credential when the primary is absent", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY_BACKUP: "backup-key",
+      GEMINI_API_KEY_BACKUP: "secondary-project-key",
       AI_MODEL: "gemini-base",
       AI_FALLBACK_PROVIDERS: "gemini",
     });
     expect(route.candidates).toEqual([
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
+      { provider: "gemini", model: "gemini-base" },
     ]);
   });
 
