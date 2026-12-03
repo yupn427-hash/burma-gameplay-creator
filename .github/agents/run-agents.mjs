@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
+import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 import { AgentBudget } from "./agent-budget.mjs";
 import { createSupabaseQuotaLedger } from "./shared-quota-ledger.mjs";
 import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
@@ -15,7 +16,7 @@ import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const API_KEY = process.env.GEMINI_API_KEY;
 const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
 const GITHUB_RUN_ID = process.env.GITHUB_RUN_ID || "";
@@ -92,7 +93,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     inputText: role + "\n\n" + inputText,
     reservedOutputTokens: maxTokens,
   });
-  const response = await fetch(
+  const response = await fetchGeminiWithRetry(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent",
     {
       method: "POST",
@@ -100,9 +101,10 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: role }] },
         contents: [{ role: "user", parts: [{ text: inputText }] }],
-        generationConfig: { temperature: 0.15, maxOutputTokens: maxTokens, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.15, maxOutputTokens: maxTokens, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "MEDIUM" } },
       }),
     },
+    { fetchImpl: fetch },
   );
   const payload = await response.json();
   if (!response.ok) {
