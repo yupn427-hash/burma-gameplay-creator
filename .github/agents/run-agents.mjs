@@ -120,9 +120,42 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     throw error;
   }
   await SHARED_QUOTA_LEDGER.complete(sharedReservation.reservationId, payload?.usageMetadata);
-  const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
-  if (!output) throw new Error("The AI agent returned an empty response.");
-  return parseModelJsonObject(output, role.split(/[.!?]/, 1)[0] || "Agent");
+  const candidate = payload?.candidates?.[0];
+  const parts = candidate?.content?.parts;
+  const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
+  const finishReason = String(candidate?.finishReason || "unknown").slice(0, 80);
+  console.log("AGENT_RESPONSE " + JSON.stringify({
+    role: role.split(/[.!?]/, 1)[0].slice(0, 60),
+    http_status: Number(response.status) || null,
+    finish_reason: finishReason,
+    candidate_count: Array.isArray(payload?.candidates) ? payload.candidates.length : 0,
+    part_count: Array.isArray(parts) ? parts.length : 0,
+    response_chars: output.length,
+    usage: {
+      prompt_tokens: Number(payload?.usageMetadata?.promptTokenCount) || 0,
+      output_tokens: Number(payload?.usageMetadata?.candidatesTokenCount) || 0,
+      total_tokens: Number(payload?.usageMetadata?.totalTokenCount) || 0,
+    },
+  }));
+  const agentLabel = role.split(/[.!?]/, 1)[0] || "Agent";
+  if (!output.trim()) {
+    const error = new Error(agentLabel + " returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
+    error.providerStatus = Number(response.status) || 200;
+    error.providerCode = "EMPTY_MODEL_RESPONSE";
+    throw error;
+  }
+  try {
+    return parseModelJsonObject(output, agentLabel);
+  } catch (cause) {
+    const detail = finishReason === "MAX_TOKENS"
+      ? "response may have been truncated at the output-token limit"
+      : "response content was not one complete JSON object";
+    const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + ").");
+    error.providerStatus = Number(response.status) || 200;
+    error.providerCode = "MALFORMED_RESPONSE";
+    error.cause = cause;
+    throw error;
+  }
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
