@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           changed_files="$(git diff --name-only HEAD^1 HEAD^2)"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203090000_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/(shared-quota-ledger[.]mjs|shared-quota-ledger[.]test[.]mjs|run-agents[.]mjs|goal-planner[.]mjs|goal-planner[.]test[.]mjs))'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203124316_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/(shared-quota-ledger[.]mjs|shared-quota-ledger[.]test[.]mjs|run-agents[.]mjs|goal-planner[.]mjs|goal-planner[.]test[.]mjs))'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -114,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;"
-          docker cp supabase/migrations/20261203090000_shared_agent_quota_ledger.sql "$POSTGRES_CONTAINER:/tmp/shared-quota-migration.sql"
+          docker cp supabase/migrations/20261203124316_shared_agent_quota_ledger.sql "$POSTGRES_CONTAINER:/tmp/shared-quota-migration.sql"
           docker cp supabase/tests/shared_agent_quota_ledger.test.sql "$POSTGRES_CONTAINER:/tmp/shared-quota-test.sql"
 
       - name: Apply migration to disposable PostgreSQL only
