@@ -1,9 +1,6 @@
 name: Isolated Gemini Live Quota Test
 
 on:
-  push:
-    branches:
-      - test/gemini-live-quota-isolated
   workflow_dispatch:
 
 permissions:
@@ -52,7 +49,7 @@ jobs:
         env:
           PGPASSWORD: postgres-test-password
         run: |
-          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203090000_shared_agent_quota_ledger.sql
+          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203124316_shared_agent_quota_ledger.sql
           psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
 
       - name: Start local PostgREST after database roles and migration exist
