@@ -67,9 +67,17 @@ jobs:
                     thinkingConfig: { thinkingLevel: 'MEDIUM' },
                   },
                 }),
-                signal: AbortSignal.timeout(30000),
               },
-              { maxAttempts: 3, baseDelayMs: 1000, maxDelayMs: 30000 },
+              {
+                maxAttempts: 3,
+                baseDelayMs: 1000,
+                maxDelayMs: 30000,
+                // Create a fresh timeout signal for each retry attempt.
+                fetchImpl: (requestUrl, requestOptions) => fetch(requestUrl, {
+                  ...requestOptions,
+                  signal: AbortSignal.timeout(30000),
+                }),
+              },
             );
           } catch (error) {
             await ledger.fail(reservation.reservationId, 'network_' + (error?.name || 'error'));
