@@ -1,11 +1,12 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
+import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 
 /**
  * Ask the planning model for one goal and its dependency-aware task plan.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, budget, quotaLedger, runId = "", runAttempt = "1" }) {
+export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   if (!quotaLedger || typeof quotaLedger.reserve !== "function"
@@ -27,7 +28,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     inputText: systemPrompt + "\n" + inputText,
     reservedOutputTokens: 8000,
   });
-  const response = await fetchImpl(
+  const response = await fetchGeminiWithRetry(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
     {
       method: "POST",
@@ -46,9 +47,11 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
           temperature: 0.15,
           maxOutputTokens: 8000,
           responseMimeType: "application/json",
+          thinkingConfig: { thinkingLevel: "MEDIUM" },
         },
       }),
     },
+    { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
   );
   const data = await response.json();
   if (!response.ok) {

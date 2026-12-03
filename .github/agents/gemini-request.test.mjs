@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+
+function response(status, body = {}) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    clone() { return { json: async () => body }; },
+  };
+}
+
+test("retries a transient 503 and returns the successful response", async () => {
+  const statuses = [503, 200];
+  const waits = [];
+  let calls = 0;
+  const result = await fetchGeminiWithRetry("https://example.invalid", { method: "POST" }, {
+    fetchImpl: async () => { calls++; return response(statuses.shift()); },
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 200);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+});
+
+test("honors Google RetryInfo and does not retry before the requested delay", async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    fetchImpl: async () => ++calls === 1
+      ? response(503, { error: { details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "2.5s" }] } })
+      : response(200),
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(waits, [2500]);
+});
+
+test("does not retry 429 quota/rate-limit responses", async () => {
+  let calls = 0;
+  const waits = [];
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    fetchImpl: async () => { calls++; return response(429); },
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 429);
+  assert.equal(calls, 1);
+  assert.deepEqual(waits, []);
+});
+
+test("stops after the configured maximum number of attempts", async () => {
+  let calls = 0;
+  const waits = [];
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    maxAttempts: 2,
+    fetchImpl: async () => { calls++; return response(503); },
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 503);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1000]);
+});
+
+test("does not wait beyond the bounded delay when RetryInfo is too large", async () => {
+  let calls = 0;
+  const waits = [];
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    maxDelayMs: 5000,
+    fetchImpl: async () => {
+      calls++;
+      return response(503, { error: { details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "60s" }] } });
+    },
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 503);
+  assert.equal(calls, 1);
+  assert.deepEqual(waits, []);
+});
+
+test("retries transient network errors only up to the attempt limit", async () => {
+  let calls = 0;
+  const waits = [];
+  await assert.rejects(fetchGeminiWithRetry("https://example.invalid", {}, {
+    maxAttempts: 3,
+    fetchImpl: async () => { calls++; throw new Error("network timeout"); },
+    sleepImpl: async (ms) => waits.push(ms),
+  }), /network timeout/);
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [1000, 2000]);
+});
