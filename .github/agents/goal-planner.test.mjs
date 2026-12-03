@@ -178,3 +178,73 @@ test("goal planner refuses to call Gemini when no shared ledger is supplied", as
   }), /shared quota ledger is required/);
   assert.equal(providerCalled, false);
 });
+
+
+test("planner retries transient 503 with one quota reservation and one reconciliation", async () => {
+  const events = [];
+  const waits = [];
+  let calls = 0;
+  const quotaLedger = {
+    reserve: async (entry) => { events.push({ type: "reserve", entry }); return { reservationId: "one-reservation" }; },
+    complete: async (id, usage) => events.push({ type: "complete", id, usage }),
+    fail: async (id, code) => events.push({ type: "fail", id, code }),
+  };
+  const result = await invokeWithLedger({
+    model: "gemini-3.8-flash", apiKey: "test-key", task: "Implement a goal", context: "",
+    quotaLedger,
+    sleepImpl: async (ms) => waits.push(ms),
+    fetchImpl: async (_url, options) => {
+      calls++;
+      const body = JSON.parse(options.body);
+      assert.equal(body.generationConfig.thinkingConfig.thinkingLevel, "MEDIUM");
+      if (calls === 1) {
+        return {
+          ok: false, status: 503,
+          clone: () => ({ json: async () => ({ error: { details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "1.5s" }] } }) }),
+          json: async () => ({ error: { message: "temporarily unavailable", status: "UNAVAILABLE" } }),
+        };
+      }
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }],
+          usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, totalTokenCount: 120 },
+        }),
+      };
+    },
+  });
+  assert.equal(result.goal.id, "goal-1");
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [1500]);
+  assert.deepEqual(events.map((event) => event.type), ["reserve", "complete"]);
+  assert.equal(events[1].id, "one-reservation");
+});
+
+test("planner records one quota failure after bounded transient retries are exhausted", async () => {
+  const events = [];
+  const waits = [];
+  let calls = 0;
+  const quotaLedger = {
+    reserve: async () => { events.push("reserve"); return { reservationId: "one-reservation" }; },
+    complete: async () => events.push("complete"),
+    fail: async (id, code) => events.push({ type: "fail", id, code }),
+  };
+  await assert.rejects(invokeWithLedger({
+    model: "gemini-3.8-flash", apiKey: "test-key", task: "Implement a goal", context: "",
+    quotaLedger,
+    sleepImpl: async (ms) => waits.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      return {
+        ok: false, status: 503,
+        clone: () => ({ json: async () => ({ error: { message: "overloaded" } }) }),
+        json: async () => ({ error: { message: "overloaded", status: "UNAVAILABLE" } }),
+      };
+    },
+  }), (error) => error.providerStatus === 503);
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [1000, 2000]);
+  assert.equal(events.filter((event) => event === "reserve").length, 1);
+  assert.equal(events.filter((event) => event?.type === "fail").length, 1);
+  assert.equal(events.some((event) => event === "complete"), false);
+});
