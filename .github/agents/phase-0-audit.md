@@ -51,8 +51,18 @@ Main branch ပေါ် push ဖြင့် production deploy အောင်�
 - [PR #218](https://github.com/yupn427-hash/burma-gameplay-creator/pull/218) — Corrected Agent Team documentation and Stage 0 status; a further policy-alignment update is under CI/Preview re-validation; Draft, not merged.
 - [PR #219](https://github.com/yupn427-hash/burma-gameplay-creator/pull/219) — Temporary UI-only workflow-routing test; CI/UI passed, AI and Agent Queue checks correctly not triggered; closed without merge.
 - [PR #222](https://github.com/yupn427-hash/burma-gameplay-creator/pull/222) — Owner/approved-maintainer issue-trigger guard; CI/YAML checks passed; not merged.
-- [PR #224](https://github.com/yupn427-hash/burma-gameplay-creator/pull/224) — Mainline pure free-tier ledger foundation with safe-integer, finite-clock and arithmetic-overflow guards; CI/Agent Queue tests passed; Cloudflare Preview still running at audit update; not merged.
-- [PR #228](https://github.com/yupn427-hash/burma-gameplay-creator/pull/228) — Pre-build/post-build patch integrity guard with symlink escape tests; CI/Agent Queue/YAML checks passed; stacked on #222 and not merged.
+- [PR #224](https://github.com/yupn427-hash/burma-gameplay-creator/pull/224) — Mainline pure free-tier ledger foundation with safe-integer, finite-clock and arithmetic-overflow guards; exact-head CI, Agent Queue tests and Cloudflare Preview checks passed; not merged. It is not a shared cross-workflow ledger.
+- [PR #228](https://github.com/yupn427-hash/burma-gameplay-creator/pull/228) — Pre-build/post-build patch integrity guard with symlink escape tests and bounded validation/publication failure checkpoints; exact-head CI, full Agent Queue tests, YAML validation and Cloudflare Preview checks passed; stacked on #222 and not merged.
+- [PR #229](https://github.com/yupn427-hash/burma-gameplay-creator/pull/229) — Removes Gemini secondary-key failover after review found that the current router can try `GEMINI_API_KEY_BACKUP`; exact-head CI, UI validation and AI feature validation are running; not merged.
+
+## Additional release blockers — free-tier credential and quota safety
+
+The six Stage 0 criteria do not fully cover the repository's explicit free-tier-only requirement. A separate release-safety review found two further gaps:
+
+1. **Secondary Gemini credential failover:** the audited main commit's `src/lib/ai-router.ts` adds `GEMINI_API_KEY_BACKUP` as a second Gemini candidate after the primary key. This can silently send requests through a different Google project or billing arrangement. No secret values were read. PR #229 removes backup-key candidates and adds regression tests for both primary-present and primary-absent cases. Its exact-head CI, UI validation and AI feature validation are still running at the time of this update. Until that fix is merged and deployed, the repository cannot claim that only the intended primary Gemini credential is used.
+2. **Cross-workflow quota accounting:** `.github/agents/agent-budget.mjs` is process-local. It limits one Node process but does not atomically reserve daily requests, RPM, input/output tokens or actual Gemini `usageMetadata` across separate and concurrent GitHub Actions runs. Issue [#220](https://github.com/yupn427-hash/burma-gameplay-creator/issues/220) tracks the shared-ledger prerequisite. PR #224 supplies pure ledger transitions and arithmetic guards only; it is not persistent or shared. Do not enable automatic Debugger retries or unattended cross-run retries until a durable, concurrency-tested ledger exists. Implementing that ledger may require additional workflow write permissions or a shared persistence mechanism; neither has been changed or approved here.
+
+The current deployed configuration explicitly selects Gemini as the provider and fallback provider, but that alone does not neutralize the secondary Gemini credential candidate. Also, the account/project billing status of any configured key is not visible from repository code; therefore a $0 billing guarantee cannot be asserted from CI or deployment evidence.
 
 ## Merge readiness notes
 
