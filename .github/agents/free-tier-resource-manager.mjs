@@ -6,7 +6,8 @@ export const DEFAULT_PROVIDER = "gemini";
 export const MAX_EVENTS = 100;
 export const MAX_ERROR_CHARS = 1000;
 
-const PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;\nconst LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
+const PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;
+const LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
 const FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "provider_error"]);
 const RETRYABLE_FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "legacy_quota_wait"]);
 const VALID_FAILURE_KINDS = new Set([...FAILURE_KINDS, "legacy_quota_wait"]);
