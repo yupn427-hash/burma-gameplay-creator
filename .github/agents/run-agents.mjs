@@ -3,6 +3,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { AgentBudget } from "./agent-budget.mjs";
+import { createSupabaseQuotaLedger } from "./shared-quota-ledger.mjs";
 import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
@@ -16,6 +17,9 @@ import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
+const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
+const GITHUB_RUN_ID = process.env.GITHUB_RUN_ID || "";
+const GITHUB_RUN_ATTEMPT = process.env.GITHUB_RUN_ATTEMPT || "1";
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
 const QUEUE_TASK = resolveQueueTaskContext(process.env.AGENT_QUEUE_SNAPSHOT || "", TASK_ID);
@@ -80,6 +84,14 @@ async function agentCooldown(label) {
 async function askAgent(role, prompt, context, maxTokens = 12000) {
   const reservation = AGENT_BUDGET.reserve({ role: "Agent", maxOutputTokens: maxTokens });
   console.log("AGENT_BUDGET " + JSON.stringify(reservation));
+  const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
+  const sharedReservation = await SHARED_QUOTA_LEDGER.reserve({
+    idempotencyKey: GITHUB_RUN_ID + ":" + GITHUB_RUN_ATTEMPT + ":" + MODE + ":" + reservation.call + ":" + role,
+    runId: GITHUB_RUN_ID,
+    callId: MODE + ":" + reservation.call + ":" + role,
+    inputText: role + "\n\n" + inputText,
+    reservedOutputTokens: maxTokens,
+  });
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent",
     {
@@ -87,7 +99,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
       headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: role }] },
-        contents: [{ role: "user", parts: [{ text: prompt + "\n\nPROJECT CONTEXT:\n" + context }] }],
+        contents: [{ role: "user", parts: [{ text: inputText }] }],
         generationConfig: { temperature: 0.15, maxOutputTokens: maxTokens, responseMimeType: "application/json" },
       }),
     },
@@ -97,12 +109,14 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     const providerError = payload?.error || {};
     const retryInfo = Array.isArray(providerError.details) ? providerError.details.find((item) => String(item?.["@type"] || "").includes("RetryInfo")) : null;
     const retryDelaySeconds = parseGeminiRetryDelay(retryInfo ? [retryInfo] : []);
+    await SHARED_QUOTA_LEDGER.fail(sharedReservation.reservationId, "http_" + response.status + "_" + (providerError.status || providerError.code || "provider_error"));
     const error = new Error(String(providerError.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
     error.retryDelaySeconds = retryDelaySeconds;
     throw error;
   }
+  await SHARED_QUOTA_LEDGER.complete(sharedReservation.reservationId, payload?.usageMetadata);
   const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (!output) throw new Error("The AI agent returned an empty response.");
   return JSON.parse(output);
@@ -175,7 +189,7 @@ if (MODE === "debug") {
     console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
   } else {
     await agentCooldown("Goal Planner");
-    goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET });
+    goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET, quotaLedger: SHARED_QUOTA_LEDGER, runId: GITHUB_RUN_ID, runAttempt: GITHUB_RUN_ATTEMPT });
     console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
     if (process.env.AGENT_GOAL_PLAN_PATH) {
       const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
