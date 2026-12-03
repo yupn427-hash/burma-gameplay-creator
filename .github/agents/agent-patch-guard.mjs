@@ -97,6 +97,9 @@ export function createManifest(rootDir, paths) {
     const absolute = path.resolve(root, file);
     if (!absolute.startsWith(root + path.sep)) throw new Error("Path traversal blocked: " + file);
     try {
+      const stat = fs.lstatSync(absolute);
+      if (stat.isSymbolicLink()) throw new Error("Symbolic links are not allowed in agent patches: " + file);
+      if (!stat.isFile()) throw new Error("Only regular files are allowed in agent patches: " + file);
       const data = fs.readFileSync(absolute);
       return { path: file, sha256: crypto.createHash("sha256").update(data).digest("hex") };
     } catch (error) {
