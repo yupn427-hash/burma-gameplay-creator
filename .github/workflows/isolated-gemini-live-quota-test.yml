@@ -125,6 +125,13 @@ jobs:
           console.log('Concurrent reservation test passed: 12 accepted, 1 rejected.');
           NODE
 
+      - name: Clear disposable concurrency reservations before live smoke test
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:5432/quota_test" -v ON_ERROR_STOP=1 -c "TRUNCATE TABLE agent_private.agent_quota_reservations;"
+          echo "Disposable quota ledger cleared; production data is not involved."
+
       - name: Start Supabase-compatible REST path adapter for local PostgREST
         run: |
           node --input-type=module <<'NODE' &
@@ -189,7 +196,7 @@ jobs:
           const localServiceJwt = unsigned + '.' + signature;
 
           const ledger = createSupabaseQuotaLedger({
-            url: 'http://127.0.0.1:3000',
+            url: 'http://127.0.0.1:3001',
             serviceRoleKey: localServiceJwt,
           });
           const runId = process.env.GITHUB_RUN_ID;
