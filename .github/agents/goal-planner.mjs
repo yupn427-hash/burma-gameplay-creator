@@ -27,8 +27,8 @@ const goalPlanResponseSchema = {
     goal: {
       type: "OBJECT",
       properties: {
-        id: { type: "STRING", minLength: 3, maxLength: 64, pattern: "^[a-z0-9][a-z0-9-]{2,63}$" },
-        title: { type: "STRING", minLength: 1 },
+        id: { type: "STRING" },
+        title: { type: "STRING" },
         outcome: { type: "STRING" },
         acceptance_criteria: stringListSchema,
         definition_of_done: stringListSchema,
