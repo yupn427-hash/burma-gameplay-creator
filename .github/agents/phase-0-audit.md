@@ -12,28 +12,49 @@ Agent workflow run: [#47027835309](https://github.com/yupn427-hash/burma-gamepla
 ### 1. Existing issue/workflow task entry point — PASS
 Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြီး AI Agent Team run #47027835309 အောင်မြင်စွာ ပြီးဆုံးခဲ့သည်။ Generate, persist, validate နှင့် publish jobs များ အောင်မြင်ခဲ့သည်။ ဤအချက်သည် issue မှ workflow စတင်နိုင်ကြောင်း runtime evidence ဖြစ်သည်။
 
-### 2. Chief → Developer → Tester → Debugger one-task workflow — BLOCKED
-Run #47027835309 log တွင် Goal Planner/Chief plan, Product/UX, QA, Developer နှင့် Security review ဆိုင်ရာ activity များ တွေ့ရသည်။ သို့သော် တောင်းဆိုထားသော Chief → Developer → Tester → Debugger အစဉ်အတိုင်း role တစ်ခုချင်း၏ လက်တွေ့လုပ်ဆောင်မှုနှင့် hand-off ကို အတည်ပြုနိုင်သော evidence မပြည့်စုံပါ။ Static structure ရှိခြင်းတစ်ခုတည်းဖြင့် PASS မသတ်မှတ်ပါ။
+### 2. Chief → Developer → Tester → Debugger one-task workflow — NOT SATISFIED
+လက်ရှိ workflow ၏ အမှန်တကယ်အစဉ်မှာ Research → Goal Planner → Chief → Product/UX → QA → Developer → preflight repair (လိုအပ်လျှင်) → Security Review ဖြစ်သည်။
+- QA Agent သည် acceptance-test plan နှင့် regression plan ကိုသာ ရေးဆွဲသည်။ Test များကို သူကိုယ်တိုင် မလုပ်ဆောင်ပါ။
+- Full build, type-check, lint နှင့် tests များကို secret မပါသော သီးခြား `validate` job က လုပ်ဆောင်သည်။
+- Debugger သည် generated patch preflight (diff whitespace, JavaScript syntax, JSON parsing) အမှားများအတွက် အများဆုံး နှစ်ကြိမ် ပြန်ပြင်နိုင်သည်။
+- Full `validate` job fail ဖြစ်ပါက Debugger သို့ automatic handoff မရှိပါ။ Workflow သည် fail ဖြစ်ပြီး PR မထုတ်ပေးပါ။
+
+ထို့ကြောင့် README/ROADMAP တွင် ဖော်ပြထားခဲ့သော full Tester → Debugger → re-test loop ကို လက်ရှိ implementation က မဖြည့်ဆည်းသေးပါ။ Documentation ကိုလည်း လက်တွေ့အခြေအနေနှင့် ကိုက်ညီအောင် PR #218 တွင် ပြင်ဆင်ထားသည်။ Gemini API သုံးသည့် repair flow ကို အလိုအလျောက်ဖွင့်မထားပါ။
 
 ### 3. Narrow UI-only auto-merge with exact-run artifact binding — BLOCKED
-`.github/workflows/ai-agent-safe-auto-merge.yml` တွင် originating run ID, branch, tested SHA, PR metadata နှင့် file-risk policy ကို စစ်ဆေးသည့် static guard များ ရှိသည်။ သို့သော် audit run #47027835309 အတွက် guarded auto-merge အောင်မြင်ခဲ့သည့် runtime evidence မရှိပါ။ PR #215 တွင်လည်း bot က auto-merge မလုပ်ခဲ့ကြောင်း မှတ်ချက်တင်ထားသည်။ ထို့ကြောင့် configuration ရှိခြင်းကို live experiment အောင်မြင်ခြင်းဟု မယူဆပါ။
+`.github/workflows/ai-agent-safe-auto-merge.yml` တွင် originating run ID, branch, tested SHA, PR metadata နှင့် file-risk policy ကို စစ်ဆေးသည့် static guard များ ရှိသည်။ သို့သော် main ပေါ်ရှိ လက်ရှိ implementation တွင် validation gate ချို့ယွင်းချက်ရှိသည်။
+- Workflow သည် UI validation နှင့် AI feature validation နှစ်ခုလုံးကို candidate PR တိုင်းအတွက် မဖြစ်မနေ တောင်းဆိုထားသည်။
+- UI allowlist path များသည် AI feature validation ကို trigger မလုပ်ပါ။
+- Guarded Agent Ops path များသည် UI သို့မဟုတ် AI feature validation ကို မဖြစ်မနေ trigger မလုပ်ပါ။
+- ထို့ကြောင့် လက်ရှိ allowlist အတွင်း PR များသည် required checks အားလုံးကို ပြည့်မီရန် မဖြစ်နိုင်သည့်အခြေအနေ ဖြစ်နိုင်သည်။
+- Audit run #47027835309 နှင့် auto-merge runs #47028440299 / #47013151435 တွင် successful eligible auto-merge experiment မရှိခဲ့ပါ။ အဆိုပါ run များသည် out-of-scope paths ကြောင့် fail-closed ဖြစ်ခဲ့သည်။
 
-### 4. Successful UI validation on the exact tested PR head before merge — PASS
-PR #209 ၏ tested head SHA `479c4fa1b69a52ae1a46be9eff7446328f736633` အတွက် `Validate UI changes` workflow run #47009105204 သည် success ဖြစ်ခဲ့သည်။ အဆိုပါ SHA သည် PR #209 ၏ head အတိအကျဖြစ်ပြီး၊ ထို PR ကို နောက်ပိုင်းတွင် merge လုပ်ခဲ့သည်။ ထို့ကြောင့် exact tested PR head ပေါ် UI validation အောင်မြင်ပြီးမှ merge လုပ်ခဲ့သည့် runtime evidence ရှိသည်။ လက်ရှိ PR #215 သည် documentation-only ဖြစ်သဖြင့် UI-specific check မပြေးခြင်းကို ဤ criterion အတွက် failure ဟု မယူဆပါ။
+PR #217 တွင် changed-path အလိုက် CI/UI/Agent Queue validation ကို ရွေးချယ်စစ်ဆေးရန် ပြင်ဆင်ချက်တင်ထားသည်။ PR #217 သည် Draft ဖြစ်ပြီး main သို့ မပေါင်းရသေးသလို controlled eligible-path auto-merge test လည်း မလုပ်ရသေးပါ။ ထို့ကြောင့် ဤ criterion ကို PASS မသတ်မှတ်နိုင်သေးပါ။
+
+### 4. Successful UI validation on the exact tested PR head — PARTIAL
+PR #209 ၏ tested head SHA `479c4fa1b69a52ae1a46be9eff7446328f736633` အတွက် `Validate UI changes` workflow run #47009105204 သည် success ဖြစ်ခဲ့သည်။ ထို PR ကို နောက်ပိုင်းတွင် merge လုပ်ခဲ့သည်။ သို့သော် workflow သည် build, TypeScript, ESLint နှင့် project unit tests ကို လုပ်ဆောင်ခြင်းဖြစ်ပြီး browser-based E2E, screenshot/visual regression သို့မဟုတ် real user-interaction test မဟုတ်ပါ။ ထို့ကြောင့် CI-level validation အထောက်အထားရှိသော်လည်း browser/UI behavior validation ကို အပြည့်အဝ သက်သေမပြနိုင်သေးပါ။
 
 ### 5. Branch protection / rulesets and required check policy — BLOCKED
-`GET /branches/main/protection` ကို စစ်ဆေးရာ GitHub API က HTTP 403 `Resource not accessible by integration` ပြန်ပေးသည်။ Repository rulesets endpoint ကိုလည်း လက်ရှိ access/plan ကန့်သတ်ချက်ကြောင့် မဖတ်နိုင်ပါ။ ထို့ကြောင့် protection နှင့် required-check policy ကို အတည်မပြုနိုင်သေးပါ။ Settings များကို မပြောင်းလဲထားပါ။
+`GET /branches/main/protection` ကို စစ်ဆေးရာ GitHub API က HTTP 403 `Resource not accessible by integration` ပြန်ပေးသည်။ Repository rulesets endpoint ကိုလည်း လက်ရှိ access/plan ကန့်သတ်ချက်ကြောင့် မဖတ်နိုင်ပါ။ ထို့ကြောင့် protection နှင့် required-check policy ကို အတည်မပြုနိုင်သေးပါ။ Settings များကို မပြောင်းလဲထားပါ။ Owner က GitHub Settings → Branches / Rulesets တွင် ကိုယ်တိုင်စစ်ဆေးရန် လိုအပ်သည်။
 
-### 6. Privileged workflow permissions and production deploy behavior in a real controlled run — BLOCKED
-လက်ရှိ audit အတွင်း privileged workflow permissions နှင့် production deploy behavior ကို သီးခြား controlled environment တွင် စမ်းသပ်ထားသည့် evidence မရှိပါ။ Secret values များကို မဖတ်၊ မထုတ်ဖော်၊ မပြောင်းလဲထားပါ။ Production deploy ကို မလုပ်ထားပါ။
+### 6. Privileged workflow permissions and production deploy behavior — BLOCKED / HIGH RISK
+`.github/workflows/deploy-cloudflare.yml` သည် `push: main` နှင့် `workflow_dispatch` နှစ်မျိုးလုံးဖြင့် run နိုင်သည်။ Main ပေါ်ရှိ လက်ရှိ deploy job တွင် `github.ref == 'refs/heads/main'` guard မရှိသေးသလို Production Environment reviewer gate လည်း မရှိပါ။ `workflow_dispatch` သည် ရွေးချယ်ထားသော ref မှ run နိုင်သောကြောင့် non-main ref မှ production deploy ဖြစ်နိုင်သည့် အန္တရာယ်ရှိသည်။ ဤအန္တရာယ်ကို သက်သေပြရန် production dispatch စမ်းသပ်မှု မလုပ်ထားပါ။
+
+Main branch ပေါ် push ဖြင့် production deploy အောင်မြင်ခဲ့သည့် အထောက်အထားရှိသော်လည်း non-main manual dispatch ကို တားဆီးထားကြောင်း မသက်သေပြနိုင်ပါ။ Main-only guard ကို PR #216 တွင် ထည့်ထားပြီး CI/Preview checks အောင်မြင်သော်လည်း PR သည် merge မလုပ်ရသေးပါ။ GitHub Free + private repository အခြေအနေတွင် Required Reviewers approval gate ကို အသုံးမပြုနိုင်ကြောင်း စစ်ဆေးထားသည်။ Secret values များကို မဖတ်၊ မထုတ်ဖော်၊ မပြောင်းလဲထားပါ။ Production deploy ကို ဤ audit အတွင်း မလုပ်ထားပါ။
+
+## Related remediation PRs
+
+- [PR #216](https://github.com/yupn427-hash/burma-gameplay-creator/pull/216) — Main-only Production deploy guard; checks and Cloudflare Preview passed; not merged.
+- [PR #217](https://github.com/yupn427-hash/burma-gameplay-creator/pull/217) — Path-aware Auto-Merge validation; checks and Cloudflare Preview passed; Draft, not merged; no auto-merge experiment performed.
+- [PR #218](https://github.com/yupn427-hash/burma-gameplay-creator/pull/218) — Corrected Agent Team documentation and Stage 0 status; Draft, checks pending at time of this report update.
 
 ## Merge readiness notes
 
 - ဤ PR သည် audit report တစ်ဖိုင်တည်းသာ ပါဝင်ရမည်။
-- မူလ PR တွင် မတော်တဆပါလာသော generated `src/routeTree.gen.ts` ကို scope မှ ဖယ်ရှားရန် ပြင်ဆင်ထားသည်။
-- PR validation runs တွင် `action_required` ရှိနေသဖြင့် checks အားလုံး success ဖြစ်သည်ဟု မဆိုနိုင်သေးပါ။
-- ဤ report သည် Phase 0 ကို complete ဟု မကြေညာပါ။ Blocked criteria များကို evidence မရမချင်း BLOCKED အဖြစ်သာ ထားသည်။
+- မူလ PR တွင် မတော်တဆပါလာသော generated `src/routeTree.gen.ts` ကို scope မှ ဖယ်ရှားထားသည်။
+- ဤ report သည် Phase 0 ကို complete ဟု မကြေညာပါ။ မပြည့်မီသေးသော သို့မဟုတ် အတည်မပြုနိုင်သေးသော criteria များကို PASS ဟု မသတ်မှတ်ပါ။
+- ဤ report update ကို PR #215 ၏ branch ပေါ်တွင်သာ ပြင်ဆင်ထားသည်။ Main နှင့် production မပြောင်းလဲပါ။
 
 ## Scope and safety confirmation
 
-ဤပြင်ဆင်မှု၏ ရည်ရွယ်ချက်မှာ PR #215 ၏ audit report ကို တိကျစေရန်နှင့် မသက်ဆိုင်သော generated file ကို PR diff မှ ဖယ်ရှားရန်သာ ဖြစ်သည်။ Main branch, production application, workflows, repository settings, branch protection, secrets နှင့် deployment တို့ကို မပြောင်းလဲထားပါ။
+ဤပြင်ဆင်မှုသည် audit report ကို လက်တွေ့အထောက်အထားနှင့် ကိုက်ညီအောင် ပြင်ဆင်ခြင်းသာ ဖြစ်သည်။ Main branch, production application, workflows, repository settings, branch protection, secrets နှင့် deployment တို့ကို မပြောင်းလဲထားပါ။ PR များကို merge မလုပ်ထားပါ။
