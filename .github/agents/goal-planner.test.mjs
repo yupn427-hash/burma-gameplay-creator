@@ -271,7 +271,7 @@ test("planner records one quota failure after bounded transient retries are exha
   assert.equal(events.some((event) => event === "complete"), false);
 });
 
-test("planner declares every plan field by type without provider-side required constraints", async () => {
+test("planner requires only the top-level envelope and validates nested fields locally", async () => {
   let schema;
   await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "",
