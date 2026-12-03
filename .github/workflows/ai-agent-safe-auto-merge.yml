@@ -126,8 +126,8 @@ jobs:
           # PRs created with GITHUB_TOKEN do not reliably trigger pull_request
           # workflows. Verify the exact originating run's secret-isolated
           # validation job, which tested the same hash-verified patch.
-          JOBS="$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs")"
-          VALIDATION="$(printf '%s' "$JOBS" | jq -c '[.jobs[] | select(.name == "Validate generated patch (no secrets or write token)")] | last // empty')"
+          JOBS="$(gh api --paginate --slurp "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq 'map(.jobs) | add')"
+          VALIDATION="$(printf '%s' "$JOBS" | jq -c '[.[] | select(.name == "Validate generated patch (no secrets or write token)")] | last // empty')"
           if [ -z "$VALIDATION" ] || [ "$(printf '%s' "$VALIDATION" | jq -r '.status // "unknown"')" != "completed" ] || [ "$(printf '%s' "$VALIDATION" | jq -r '.conclusion // "unknown"')" != "success" ]; then
             echo "The exact originating Agent Team validation job did not succeed. Refusing auto-merge."
             exit 1
@@ -137,7 +137,7 @@ jobs:
           # PR triggers them. Never ignore a reported failure; do not wait for
           # pull_request workflows that GITHUB_TOKEN intentionally suppresses.
           for attempt in {1..24}; do
-            CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs?per_page=100" --jq '.check_runs')"
+            CHECKS="$(gh api --paginate --slurp "repos/$REPO/commits/$TESTED_SHA/check-runs?per_page=100" --jq 'map(.check_runs) | add')"
             BAD="$(printf '%s' "$CHECKS" | jq -r '[.[] | select(.status == "completed" and (.conclusion // "") != "success")] | map(.name + ": " + (.conclusion // "unknown")) | .[]')"
             if [ -n "$BAD" ]; then
               echo "A reported PR check did not pass:"
@@ -157,15 +157,34 @@ jobs:
           echo "Timed out waiting for reported PR checks. Refusing auto-merge."
           exit 1
 
-      - name: Merge eligible pull request
+      - name: Recheck exact PR head immediately before merge
         if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
+          TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
         run: |
           set -euo pipefail
-          gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
+          CURRENT="$(gh pr view "$PR_NUMBER" --repo "$REPO" --json headRefOid,baseRefName,isDraft)"
+          CURRENT_SHA="$(printf '%s' "$CURRENT" | jq -r '.headRefOid')"
+          BASE="$(printf '%s' "$CURRENT" | jq -r '.baseRefName')"
+          DRAFT="$(printf '%s' "$CURRENT" | jq -r '.isDraft')"
+          if [ "$CURRENT_SHA" != "$TESTED_SHA" ] || [ "$BASE" != "main" ] || [ "$DRAFT" = "true" ]; then
+            echo "PR changed after validation; refusing to merge an untested head."
+            exit 1
+          fi
+
+      - name: Merge only the exact validated commit
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --match-head-commit "$TESTED_SHA"
 
       - name: Report policy rejection or merge failure
         if: failure() && steps.pr.outputs.number != ''
