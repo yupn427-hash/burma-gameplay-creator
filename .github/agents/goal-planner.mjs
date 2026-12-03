@@ -2,10 +2,12 @@ import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 
+// Keep the provider schema structural only. Gemini's constrained-output
+// compiler can reject deeply nested required/bounded schemas with HTTP 400
+// ("too many states"). Required fields, list sizes and numeric ranges are
+// enforced by validateGoalPlan after JSON decoding instead.
 const stringListSchema = {
   type: "ARRAY",
-  minItems: "1",
-  maxItems: "8",
   items: { type: "STRING" },
 };
 const taskSchema = {
@@ -16,16 +18,15 @@ const taskSchema = {
     acceptance_criteria: stringListSchema,
     priority: { type: "NUMBER" },
     risk: { type: "STRING" },
-    estimated_files: { type: "INTEGER", minimum: 1, maximum: 5 },
+    estimated_files: { type: "INTEGER" },
     definition_of_done: stringListSchema,
     dependencies: { type: "ARRAY", items: { type: "STRING" } },
   },
-  required: ["id", "title", "acceptance_criteria", "priority", "risk", "estimated_files", "definition_of_done", "dependencies"],
 };
 const goalPlanResponseSchema = {
   type: "OBJECT",
   properties: {
-    planning_version: { type: "INTEGER", minimum: 2, maximum: 2 },
+    planning_version: { type: "INTEGER" },
     goal: {
       type: "OBJECT",
       properties: {
@@ -35,11 +36,9 @@ const goalPlanResponseSchema = {
         acceptance_criteria: stringListSchema,
         definition_of_done: stringListSchema,
       },
-      required: ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"],
     },
-    tasks: { type: "ARRAY", minItems: "1", maxItems: "25", items: taskSchema },
+    tasks: { type: "ARRAY", items: taskSchema },
   },
-  required: ["planning_version", "goal", "tasks"],
 };
 
 /**
@@ -120,6 +119,12 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     candidate = JSON.parse(output);
   } catch {
     throw new Error("Goal planner returned malformed JSON.");
+  }
+  // The general validator still accepts legacy v1 plans for persisted
+  // queue compatibility. Fresh planner responses must explicitly be v2,
+  // because provider-side "required" constraints are intentionally omitted.
+  if (candidate?.planning_version !== 2) {
+    throw new Error("Goal planner must return planning_version 2.");
   }
   const validated = validateGoalPlan(candidate);
   if (!validated.valid) {
