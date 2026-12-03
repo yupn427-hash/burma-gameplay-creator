@@ -16,7 +16,7 @@ import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
 const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
 const GITHUB_RUN_ID = process.env.GITHUB_RUN_ID || "";
