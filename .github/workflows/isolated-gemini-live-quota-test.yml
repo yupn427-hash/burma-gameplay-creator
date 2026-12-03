@@ -1,6 +1,9 @@
 name: Isolated Gemini Live Quota Test
 
 on:
+  push:
+    branches:
+      - test/gemini-3-8-live-test
   workflow_dispatch:
 
 permissions:
@@ -199,7 +202,7 @@ jobs:
           const runId = process.env.GITHUB_RUN_ID;
           const attempt = process.env.GITHUB_RUN_ATTEMPT;
           const prompt = 'Reply with exactly OK.';
-          const model = 'gemini-3.5-flash-lite';
+          const model = 'gemini-3.8-flash';
           const reservation = await ledger.reserve({
             idempotencyKey: runId + ':' + attempt + ':isolated-live-smoke',
             runId,
@@ -220,7 +223,7 @@ jobs:
                 },
                 body: JSON.stringify({
                   contents: [{ parts: [{ text: prompt }] }],
-                  generationConfig: { temperature: 0, maxOutputTokens: 64 },
+                  generationConfig: { temperature: 0, maxOutputTokens: 64, thinkingConfig: { thinkingLevel: 'MEDIUM' } },
                 }),
                 signal: AbortSignal.timeout(30000),
               },
