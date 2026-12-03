@@ -41,7 +41,7 @@ Create a new issue in this repository with the requested task as its body and in
 <!-- ai-agent-task -->
 ```
 
-When the issue is opened, GitHub Actions recognizes the marker and starts the agent workflow. Ordinary issues without the marker do not start the agents. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue.
+When an issue is opened or reopened, only an issue created by the repository owner (`OWNER`) can start the agents directly. Non-owner issues require a separate `labeled` event where an explicitly approved maintainer applies `ai-agent-approved`; a label already present when an issue is opened or reopened is not sufficient. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue. The maintainer's GitHub login must be listed in the repository variable `AI_AGENT_APPROVERS` (comma-separated, case-insensitive). If the variable is empty or unset, non-owner issue-triggered runs are denied.
 
 The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
 
