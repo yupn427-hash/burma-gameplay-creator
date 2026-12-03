@@ -318,7 +318,8 @@ export function applyFailure(ledger, { provider = DEFAULT_PROVIDER, failure, at 
   if (!isObject(failure)) throw new Error("failure must be an object.");
   const atMs = parseTime(at, "at");
   const next = structuredClone(ledger);
-  const entry = next.providers[provider];
+  requireProviderId(provider);
+  const entry = Object.hasOwn(next.providers, provider) ? next.providers[provider] : null;
   if (!entry) throw new Error("Provider not configured: " + provider + ".");
   const kind = FAILURE_KINDS.has(failure.kind) ? failure.kind : "provider_error";
   if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
