@@ -6,7 +6,7 @@ export const DEFAULT_PROVIDER = "gemini";
 export const MAX_EVENTS = 100;
 export const MAX_ERROR_CHARS = 1000;
 
-const LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
+const PROVIDER_ID = /^[a-z][a-z0-9._-]{0,63}$/;\nconst LIMIT_FIELDS = ["daily_calls", "monthly_calls", "daily_tokens", "monthly_tokens"];
 const FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "provider_error"]);
 const RETRYABLE_FAILURE_KINDS = new Set(["daily_quota", "monthly_quota", "rate_limit", "transient_error", "legacy_quota_wait"]);
 const VALID_FAILURE_KINDS = new Set([...FAILURE_KINDS, "legacy_quota_wait"]);
@@ -46,6 +46,12 @@ function requireString(value, label) {
   return value;
 }
 
+function requireProviderId(value, label = "provider") {
+  const id = requireString(value, label);
+  if (!PROVIDER_ID.test(id)) throw new Error(label + " must be a lowercase provider identifier.");
+  return id;
+}
+
 export function redactResourceMessage(value) {
   return String(value ?? "")
     .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[REDACTED]")
@@ -80,7 +86,8 @@ function validateUsageWindow(window, label) {
 
 function validateProvider(provider, key) {
   if (!isObject(provider)) throw new Error("Provider " + key + " must be an object.");
-  requireString(provider.provider, "Provider " + key + ".provider");
+  requireProviderId(key, "provider key");
+  requireProviderId(provider.provider, "Provider " + key + ".provider");
   if (provider.provider !== key) throw new Error("Provider key mismatch: " + key + ".");
   requireString(provider.model, "Provider " + key + ".model");
   if (provider.tier !== "free") throw new Error("Provider " + key + " must be on the free tier.");
@@ -109,14 +116,17 @@ function validateEvent(event, index) {
   if (!isObject(event)) throw new Error("Event " + index + " must be an object.");
   requireString(event.idempotency_key, "Event " + index + ".idempotency_key");
   if (!["usage", "failure"].includes(event.type)) throw new Error("Event " + index + ".type must be usage or failure.");
-  requireString(event.provider, "Event " + index + ".provider");
+  requireProviderId(event.provider, "Event " + index + ".provider");
   parseTime(event.at, "Event " + index + ".at");
   if (event.model !== undefined && typeof event.model !== "string") throw new Error("Event " + index + ".model must be a string.");
   for (const field of ["calls", "input_tokens", "output_tokens"]) {
     if (event[field] !== undefined) requireNonNegativeInteger(event[field], "Event " + index + "." + field);
   }
   if (event.type === "usage") requirePositiveInteger(event.calls, "Event " + index + ".calls");
-  if (event.type === "failure") requireString(event.failure_kind, "Event " + index + ".failure_kind");
+  if (event.type === "failure") {
+    requireString(event.failure_kind, "Event " + index + ".failure_kind");
+    if (!VALID_FAILURE_KINDS.has(event.failure_kind)) throw new Error("Event " + index + ".failure_kind is not recognized.");
+  }
   return true;
 }
 
@@ -171,7 +181,7 @@ export function nextMonthlyReset(at) {
 }
 
 export function createProvider({ provider = DEFAULT_PROVIDER, model = "unknown", limits = null, now = Date.now(), retry_after = null, last_error = null, last_failure_kind = null } = {}) {
-  requireString(provider, "provider");
+  requireProviderId(provider);
   requireString(model, "model");
   const at = parseTime(now, "now");
   return {
@@ -192,10 +202,10 @@ export function createProvider({ provider = DEFAULT_PROVIDER, model = "unknown",
 
 export function ensureProvider(ledger, provider, { model = "unknown", limits = null, now = Date.now() } = {}) {
   validateLedger(ledger);
-  requireString(provider, "provider");
+  requireProviderId(provider);
   const at = parseTime(now, "now");
   const next = structuredClone(ledger);
-  if (!next.providers[provider]) {
+  if (!Object.hasOwn(next.providers, provider)) {
     next.providers[provider] = createProvider({ provider, model, limits, now: at });
     next.updated_at = iso(at);
   }
@@ -229,7 +239,8 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
   const input = requireNonNegativeInteger(inputTokens, "inputTokens");
   const output = requireNonNegativeInteger(outputTokens, "outputTokens");
   const next = structuredClone(ledger);
-  const entry = next.providers[provider];
+  requireProviderId(provider);
+  const entry = Object.hasOwn(next.providers, provider) ? next.providers[provider] : null;
   if (!entry) throw new Error("Provider not configured: " + provider + ".");
   if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
   const key = requireString(idempotencyKey, "idempotencyKey");
@@ -271,6 +282,7 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
 
 export function classifyFailure({ provider = DEFAULT_PROVIDER, status = 0, code = "", message = "", retryDelaySeconds = 0, now = Date.now(), attemptCount = 1 } = {}) {
   const at = parseTime(now, "now");
+  requireProviderId(provider);
   const attempts = requirePositiveInteger(attemptCount, "attemptCount");
   const retryDelay = Number(retryDelaySeconds);
   if (!Number.isFinite(retryDelay) || retryDelay < 0) throw new Error("retryDelaySeconds must be a non-negative finite number.");
@@ -348,7 +360,8 @@ export function canRun(ledger, { provider = DEFAULT_PROVIDER, calls = 1, tokens 
   const atMs = parseTime(at, "at");
   const callCount = requirePositiveInteger(calls, "calls");
   const tokenCount = requireNonNegativeInteger(tokens, "tokens");
-  const entry = ledger.providers[provider];
+  requireProviderId(provider);
+  const entry = Object.hasOwn(ledger.providers, provider) ? ledger.providers[provider] : null;
   if (!entry) return { allowed: false, reason: "provider-not-configured", next_eligible_at: null, remaining: null };
   const rolled = rollProviderWindows(entry, atMs);
   const failureKind = rolled.last_failure_kind;
