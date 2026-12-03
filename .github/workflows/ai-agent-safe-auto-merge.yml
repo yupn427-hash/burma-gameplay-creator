@@ -94,14 +94,18 @@ jobs:
             exit 1
           fi
 
+          UI_FILES=false
+          AGENT_FILES=false
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
-              src/components/ui/*|src/styles.css) ;;
+              src/components/ui/*|src/styles.css)
+                UI_FILES=true
+                ;;
               *)
                 if [[ "$file" =~ ^\.github/agents/[a-z0-9-]+(\.test)?\.mjs$ ]] || [ "$file" = ".github/agents/README.md" ]; then
+                  AGENT_FILES=true
                   echo "Guarded Agent Ops file: $file"
-                  echo "agent_files=true" >> "$GITHUB_OUTPUT"
                 else
                   echo "High-risk or out-of-scope path: $file. Manual review required."
                   exit 1
@@ -116,46 +120,62 @@ jobs:
             exit 1
           fi
 
+          echo "ui_files=$UI_FILES" >> "$GITHUB_OUTPUT"
+          echo "agent_files=$AGENT_FILES" >> "$GITHUB_OUTPUT"
           echo "PR passed the narrow low-risk auto-merge policy."
 
-      - name: Wait for all PR validation checks on the exact tested commit
+      - name: Wait for path-specific validation and CI on the exact tested commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
+          UI_FILES: ${{ steps.policy.outputs.ui_files }}
+          AGENT_FILES: ${{ steps.policy.outputs.agent_files }}
         run: |
           set -euo pipefail
-          REQUIRED=("Validate UI changes" "Validate AI feature changes")
-          if [ "${{ steps.policy.outputs.agent_files }}" = "true" ]; then
-            REQUIRED+=("Validate Agent Queue")
+
+          # Always require the repository-wide CI workflow. Add only the
+          # path-specific workflows that should have been triggered.
+          REQUIRED_WORKFLOWS=(".github/workflows/ci.yml")
+          if [ "$UI_FILES" = "true" ]; then
+            REQUIRED_WORKFLOWS+=(".github/workflows/ui-validation.yml")
           fi
+          if [ "$AGENT_FILES" = "true" ]; then
+            REQUIRED_WORKFLOWS+=(".github/workflows/validate-agent-queue.yml")
+          fi
+
           for attempt in {1..24}; do
-            CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
+            RUNS="$(gh api "repos/$REPO/actions/runs?head_sha=$TESTED_SHA&event=pull_request&per_page=100" --jq '.workflow_runs')"
             ALL_PASSED=true
-            for NAME in "${REQUIRED[@]}"; do
-              MATCH="$(printf '%s' "$CHECKS" | jq --arg name "$NAME" '[.[] | select(.name == $name)]')"
-              COUNT="$(printf '%s' "$MATCH" | jq 'length')"
-              if [ "$COUNT" -eq 0 ]; then
+
+            for WORKFLOW_PATH in "${REQUIRED_WORKFLOWS[@]}"; do
+              MATCH="$(printf '%s' "$RUNS" | jq --arg path "$WORKFLOW_PATH" --arg sha "$TESTED_SHA" '[.[] | select(.path == $path and .head_sha == $sha and .event == "pull_request")] | sort_by(.created_at) | last // empty')"
+              if [ -z "$MATCH" ] || [ "$MATCH" = "null" ]; then
+                echo "Waiting for required workflow $WORKFLOW_PATH on $TESTED_SHA."
                 ALL_PASSED=false
                 continue
               fi
-              STATUS="$(printf '%s' "$MATCH" | jq -r 'map(select(.status == "completed")) | last.conclusion // "pending"')"
-              if [ "$STATUS" != "success" ]; then
-                if [ "$STATUS" != "pending" ]; then
-                  echo "$NAME did not pass (conclusion: $STATUS). Refusing auto-merge."
-                  exit 1
-                fi
+
+              STATUS="$(printf '%s' "$MATCH" | jq -r '.status')"
+              CONCLUSION="$(printf '%s' "$MATCH" | jq -r '.conclusion // "pending"')"
+              if [ "$STATUS" != "completed" ]; then
+                echo "$WORKFLOW_PATH is still running."
                 ALL_PASSED=false
+              elif [ "$CONCLUSION" != "success" ]; then
+                echo "$WORKFLOW_PATH did not pass (conclusion: $CONCLUSION). Refusing auto-merge."
+                exit 1
               fi
             done
+
             if [ "$ALL_PASSED" = "true" ]; then
-              echo "All required PR validations passed for the exact tested commit."
+              echo "All path-specific validations and CI passed for the exact tested commit."
               exit 0
             fi
-            echo "Waiting for all required PR checks on $TESTED_SHA (attempt $attempt/24)."
+            echo "Waiting for required workflow runs on $TESTED_SHA (attempt $attempt/24)."
             sleep 10
           done
-          echo "Timed out waiting for required PR validations. Refusing auto-merge."
+
+          echo "Timed out waiting for required workflow runs. Refusing auto-merge."
           exit 1
 
       - name: Merge eligible pull request
