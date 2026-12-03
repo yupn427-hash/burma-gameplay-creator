@@ -389,5 +389,8 @@ test("rejects invalid retry attempt counts and retry delays", () => {
 test("rejects malformed provider identifiers and inherited object keys", () => {
   assert.throws(() => createProvider({ provider: "__proto__", model: "m", limits: LIMITS, now: NOW }), /lowercase provider identifier/);
   assert.throws(() => ensureProvider(createLedger({ now: NOW }), "__proto__", { model: "m", limits: LIMITS, now: NOW }), /lowercase provider identifier/);
+  assert.throws(() => recordUsage(ledgerWith(), { provider: "__proto__", idempotencyKey: "bad-provider" }), /lowercase provider identifier/);
+  assert.throws(() => applyFailure(ledgerWith(), { provider: "__proto__", failure: { kind: "provider_error" }, idempotencyKey: "bad-failure" }), /lowercase provider identifier/);
+  assert.throws(() => canRun(ledgerWith(), { provider: "__proto__", at: NOW }), /lowercase provider identifier/);
   assert.equal(canRun(ledgerWith(), { provider: "unknown", at: NOW }).reason, "provider-not-configured");
 });
