@@ -61,8 +61,8 @@ as $$
 declare
   v_existing agent_quota_reservations%rowtype;
   v_reservation_id uuid;
-  v_now timestamptz := clock_timestamp();
-  v_utc_day timestamptz := date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+  v_now timestamptz;
+  v_utc_day timestamptz;
   v_rpd bigint;
   v_rpm bigint;
   v_tpm bigint;
@@ -87,6 +87,9 @@ begin
 
   -- Serialize every reservation so concurrent workflow runs cannot race the caps.
   perform pg_advisory_xact_lock(hashtextextended('gemini-free-tier-quota-v1', 0));
+  -- Capture time after the lock so a long lock wait cannot use a stale rate window.
+  v_now := clock_timestamp();
+  v_utc_day := date_trunc('day', v_now at time zone 'UTC') at time zone 'UTC';
 
   update agent_private.agent_quota_reservations
      set status = 'expired'
