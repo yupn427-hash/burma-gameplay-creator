@@ -14,6 +14,29 @@ DECLARE
   v_seed_time timestamptz;
   i integer;
 BEGIN
+  -- RPC execute grants are service-role-only; the table itself is not directly accessible.
+  IF has_function_privilege('anon', 'public.reserve_agent_quota(text,text,text,integer,integer)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.reserve_agent_quota(text,text,text,integer,integer)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.complete_agent_quota(uuid,integer,integer,bigint)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.complete_agent_quota(uuid,integer,integer,bigint)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.fail_agent_quota(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.fail_agent_quota(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'an API role has direct execute permission on a quota RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.reserve_agent_quota(text,text,text,integer,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.complete_agent_quota(uuid,integer,integer,bigint)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.fail_agent_quota(uuid,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role is missing quota RPC execute permission';
+  END IF;
+  IF has_table_privilege('service_role', 'agent_private.agent_quota_reservations', 'SELECT')
+     OR has_table_privilege('service_role', 'agent_private.agent_quota_reservations', 'INSERT')
+     OR has_table_privilege('service_role', 'agent_private.agent_quota_reservations', 'UPDATE')
+     OR has_table_privilege('service_role', 'agent_private.agent_quota_reservations', 'DELETE')
+     OR has_table_privilege('anon', 'agent_private.agent_quota_reservations', 'SELECT')
+     OR has_table_privilege('authenticated', 'agent_private.agent_quota_reservations', 'SELECT') THEN
+    RAISE EXCEPTION 'an API role has direct access to the private quota table';
+  END IF;
+
   -- Idempotent reservation and actual usage reconciliation, including extra total tokens.
   v_result := public.reserve_agent_quota('ci-idempotency-key-001', 'ci-run', 'call-idempotent', 100, 100);
   v_id := (v_result ->> 'reservation_id')::uuid;
@@ -101,7 +124,7 @@ BEGIN
     RAISE NOTICE 'RPD test skipped because CI started within two minutes of Pacific midnight';
   END IF;
 
-  -- Only service_role can invoke the RPCs.
+  -- Function-level role guard also rejects forged/non-service JWT claims.
   PERFORM set_config('request.jwt.claim.role', 'anon', true);
   v_rejected := false;
   BEGIN
