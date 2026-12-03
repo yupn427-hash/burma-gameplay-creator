@@ -18,7 +18,7 @@ function invokeWithLedger(options) {
     complete: async () => {},
     fail: async () => {},
   };
-  return invokeWithLedger({
+  return invokeGoalPlanner({
     runId: "123456789",
     runAttempt: "1",
     quotaLedger,
