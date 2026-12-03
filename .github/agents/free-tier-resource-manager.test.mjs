@@ -385,3 +385,9 @@ test("rejects invalid retry attempt counts and retry delays", () => {
   assert.throws(() => classifyFailure({ status: 429, message: "rate limit", now: NOW, retryDelaySeconds: Number.NaN }), /retryDelaySeconds/);
   assert.throws(() => classifyFailure({ status: 429, message: "rate limit", now: NOW, retryDelaySeconds: -1 }), /retryDelaySeconds/);
 });
+
+test("rejects malformed provider identifiers and inherited object keys", () => {
+  assert.throws(() => createProvider({ provider: "__proto__", model: "m", limits: LIMITS, now: NOW }), /lowercase provider identifier/);
+  assert.throws(() => ensureProvider(createLedger({ now: NOW }), "__proto__", { model: "m", limits: LIMITS, now: NOW }), /lowercase provider identifier/);
+  assert.equal(canRun(ledgerWith(), { provider: "unknown", at: NOW }).reason, "provider-not-configured");
+});
