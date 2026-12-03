@@ -86,8 +86,9 @@ test("records actual Gemini usageMetadata and validates token totals", async () 
   assert.equal(calls[0].url.endsWith("/complete_agent_quota"), true);
   assert.equal(calls[0].body.p_prompt_tokens, 120);
   assert.equal(calls[0].body.p_output_tokens, 30);
+  assert.equal(calls[0].body.p_total_tokens, 150);
   await assert.rejects(() => ledger.complete("reservation", {
-    promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 151,
+    promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 149,
   }), /inconsistent/);
   await assert.rejects(() => ledger.complete("reservation", { promptTokenCount: 0, candidatesTokenCount: 1 }), /promptTokenCount/);
 });
@@ -125,4 +126,20 @@ test("rejects actual usage outside PostgreSQL integer bounds", async () => {
     promptTokenCount: 2147483648, candidatesTokenCount: 0,
   }), /PostgreSQL integer/);
   assert.equal(called, false);
+});
+
+test("preserves extra Gemini total tokens such as thinking-token usage", async () => {
+  let body;
+  const ledger = fixture(async (_url, options) => {
+    body = JSON.parse(options.body);
+    return response({ status: "completed" });
+  });
+  const usage = await ledger.complete("reservation", {
+    promptTokenCount: 120,
+    candidatesTokenCount: 30,
+    thoughtsTokenCount: 20,
+    totalTokenCount: 170,
+  });
+  assert.equal(usage.totalTokens, 170);
+  assert.equal(body.p_total_tokens, 170);
 });
