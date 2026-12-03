@@ -94,12 +94,10 @@ jobs:
             exit 1
           fi
 
-          UI_FILES=false
           while IFS= read -r file; do
             [ -n "$file" ] || continue
             case "$file" in
               src/components/ui/*|src/styles.css)
-                UI_FILES=true
                 ;;
               *)
                 echo "High-risk or out-of-scope path: $file. Manual review required."
@@ -114,7 +112,6 @@ jobs:
             exit 1
           fi
 
-          echo "ui_files=$UI_FILES" >> "$GITHUB_OUTPUT"
           echo "PR passed the UI-only low-risk auto-merge policy."
           
       - name: Verify originating Agent Team validation and any reported PR checks
@@ -140,7 +137,7 @@ jobs:
           # PR triggers them. Never ignore a reported failure; do not wait for
           # pull_request workflows that GITHUB_TOKEN intentionally suppresses.
           for attempt in {1..24}; do
-            CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs" --jq '.check_runs')"
+            CHECKS="$(gh api "repos/$REPO/commits/$TESTED_SHA/check-runs?per_page=100" --jq '.check_runs')"
             BAD="$(printf '%s' "$CHECKS" | jq -r '[.[] | select(.status == "completed" and (.conclusion // "") != "success")] | map(.name + ": " + (.conclusion // "unknown")) | .[]')"
             if [ -n "$BAD" ]; then
               echo "A reported PR check did not pass:"
