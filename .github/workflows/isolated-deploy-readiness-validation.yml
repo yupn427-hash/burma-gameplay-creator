@@ -38,5 +38,4 @@ jobs:
           for file in .github/agents/*.mjs; do node --check "$file"; done
       - name: Run all Agent Team offline unit tests
         run: |
-          mapfile -d '' tests < <(find .github/agents -maxdepth 1 -name '*.test.mjs' ! -name 'mock-gemini-quota-integration.test.mjs' -print0)
-          node --test "${tests[@]}"
+          node --test .github/agents/*.test.mjs
