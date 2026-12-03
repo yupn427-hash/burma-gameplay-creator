@@ -10,7 +10,7 @@ Agent workflow run: [#47027835309](https://github.com/yupn427-hash/burma-gamepla
 ## Stage 0 criteria
 
 ### 1. Existing issue/workflow task entry point — PASS
-Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြီး AI Agent Team run #47027835309 အောင်မြင်စွာ ပြီးဆုံးခဲ့သည်။ Generate, persist, validate နှင့် publish jobs များ အောင်မြင်ခဲ့သည်။ ဤအချက်သည် issue မှ workflow စတင်နိုင်ကြောင်း runtime evidence ဖြစ်သည်။
+Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြီး AI Agent Team run #47027835309 အောင်မြင်စွာ ပြီးဆုံးခဲ့သည်။ Generate, persist, validate နှင့် publish jobs များ အောင်မြင်ခဲ့သည်။ ဤအချက်သည် issue မှ workflow စတင်နိုင်ကြောင်း runtime evidence ဖြစ်သည်။ သို့သော် လက်ရှိ `main` တွင် marked issue ကို မည်သူမဆို ဖွင့်လျှင် Gemini workflow စတင်နိုင်သေးသော quota-abuse risk ရှိသည်။ PR #222 တွင် repository owner နှင့် case-insensitive allowlist ထဲရှိ maintainer က သီးခြား `ai-agent-approved` label event ဖြင့်သာ non-owner issue ကို စတင်ခွင့်ပေးမည့် preflight guard ပါဝင်ပြီး CI/YAML checks အောင်မြင်သော်လည်း PR သည် မပေါင်းရသေးပါ။ ထို့ကြောင့် security guard သည် production/main တွင် အသက်ဝင်နေပြီဟု မယူဆရ။
 
 ### 2. Chief → Developer → Tester → Debugger one-task workflow — NOT SATISFIED
 လက်ရှိ workflow ၏ အမှန်တကယ်အစဉ်မှာ Research → Goal Planner → Chief → Product/UX → QA → Developer → preflight repair (လိုအပ်လျှင်) → Security Review ဖြစ်သည်။
@@ -29,7 +29,7 @@ Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြ
 - ထို့ကြောင့် လက်ရှိ allowlist အတွင်း PR များသည် required checks အားလုံးကို ပြည့်မီရန် မဖြစ်နိုင်သည့်အခြေအနေ ဖြစ်နိုင်သည်။
 - Audit run #47027835309 နှင့် auto-merge runs #47028440299 / #47013151435 တွင် successful eligible auto-merge experiment မရှိခဲ့ပါ။ အဆိုပါ run များသည် out-of-scope paths ကြောင့် fail-closed ဖြစ်ခဲ့သည်။
 
-PR #217 တွင် auto-merge ကို UI-only allowlist အတွင်းသာ ကန့်သတ်ပြီး Agent Ops script များကို ပယ်ချရန်၊ retry branch suffix ကို လက်ခံရန်နှင့် GITHUB_TOKEN ဖြင့် ဖန်တီးသော PR များတွင် pull_request workflow မပြေးနိုင်သည့်အတွက် originating Agent Team ၏ secret-isolated validation job ကို အတည်ပြုရန် ပြင်ဆင်ထားသည်။ ဤပြင်ဆင်ချက်၏ နောက်ဆုံး SHA `38e0371ec43d451b595ebc11bfef40c3a5c1a4b5` အတွက် CI, YAML validation နှင့် Cloudflare Preview အားလုံး အောင်မြင်ခဲ့သည်။ PR သည် Draft ဖြစ်သည်။ ထို့အပြင် privileged auto-merge workflow ကို controlled eligible-path test ဖြင့် မစမ်းရသေးပါ။ ထို့ကြောင့် ဤ criterion ကို PASS မသတ်မှတ်နိုင်သေးပါ။
+PR #217 တွင် auto-merge ကို UI-only allowlist အတွင်းသာ ကန့်သတ်ပြီး Agent Ops script များကို ပယ်ချရန်၊ retry branch suffix ကို လက်ခံရန်၊ originating Agent Team validation ကို စစ်ရန်၊ check-run pagination ထည့်ရန်၊ skipped/neutral path checks ကို non-blocking သတ်မှတ်ရန်နှင့် merge မတိုင်မီ exact head SHA ကို ပြန်စစ်ပြီး `--match-head-commit` ဖြင့် pin လုပ်ရန် ပြင်ဆင်ထားသည်။ နောက်ဆုံး SHA `a0364c38ee0e8a9f13d3a4efbf30710b1b4e7abc` အတွက် CI, YAML validation နှင့် Cloudflare Preview အားလုံး အောင်မြင်ခဲ့သည်။ PR သည် Draft ဖြစ်သည်။ ထို့အပြင် privileged auto-merge workflow ကို controlled eligible-path test ဖြင့် မစမ်းရသေးပါ။ ထို့ကြောင့် ဤ criterion ကို PASS မသတ်မှတ်နိုင်သေးပါ။
 
 ### 4. Successful UI validation on the exact tested PR head — PARTIAL
 PR #209 ၏ tested head SHA `479c4fa1b69a52ae1a46be9eff7446328f736633` အတွက် `Validate UI changes` workflow run #47009105204 သည် success ဖြစ်ခဲ့သည်။ ထို PR ကို နောက်ပိုင်းတွင် merge လုပ်ခဲ့သည်။ သို့သော် workflow သည် build, TypeScript, ESLint နှင့် project unit tests ကို လုပ်ဆောင်ခြင်းဖြစ်ပြီး browser-based E2E, screenshot/visual regression သို့မဟုတ် real user-interaction test မဟုတ်ပါ။ ထို့ကြောင့် CI-level validation အထောက်အထားရှိသော်လည်း browser/UI behavior validation ကို အပြည့်အဝ သက်သေမပြနိုင်သေးပါ။
@@ -47,9 +47,12 @@ Main branch ပေါ် push ဖြင့် production deploy အောင်�
 ## Related remediation PRs
 
 - [PR #216](https://github.com/yupn427-hash/burma-gameplay-creator/pull/216) — Main-only Production deploy guard; CI/YAML/Preview passed; not merged.
-- [PR #217](https://github.com/yupn427-hash/burma-gameplay-creator/pull/217) — UI-only, source-run-aware Auto-Merge guard; final revision CI is re-running; Draft, not merged; no privileged auto-merge experiment performed.
+- [PR #217](https://github.com/yupn427-hash/burma-gameplay-creator/pull/217) — UI-only, source-run-aware, exact-head-pinned Auto-Merge guard; CI/YAML/Preview passed; Draft, not merged; no privileged auto-merge experiment performed.
 - [PR #218](https://github.com/yupn427-hash/burma-gameplay-creator/pull/218) — Corrected Agent Team documentation and Stage 0 status; a further policy-alignment update is under CI/Preview re-validation; Draft, not merged.
 - [PR #219](https://github.com/yupn427-hash/burma-gameplay-creator/pull/219) — Temporary UI-only workflow-routing test; CI/UI passed, AI and Agent Queue checks correctly not triggered; closed without merge.
+- [PR #222](https://github.com/yupn427-hash/burma-gameplay-creator/pull/222) — Owner/approved-maintainer issue-trigger guard; CI/YAML checks passed; not merged.
+- [PR #224](https://github.com/yupn427-hash/burma-gameplay-creator/pull/224) — Mainline pure free-tier ledger foundation with safe-integer, finite-clock and arithmetic-overflow guards; CI/Agent Queue tests passed; Cloudflare Preview still running at audit update; not merged.
+- [PR #228](https://github.com/yupn427-hash/burma-gameplay-creator/pull/228) — Pre-build/post-build patch integrity guard with symlink escape tests; CI/Agent Queue/YAML checks passed; stacked on #222 and not merged.
 
 ## Merge readiness notes
 
