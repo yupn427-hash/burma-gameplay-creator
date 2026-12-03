@@ -15,6 +15,7 @@ import { validateTaskQueue } from "./task-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
+import { parseModelJsonObject } from "./model-json.mjs";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const API_KEY = process.env.GEMINI_API_KEY;
@@ -121,7 +122,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   await SHARED_QUOTA_LEDGER.complete(sharedReservation.reservationId, payload?.usageMetadata);
   const output = payload?.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
   if (!output) throw new Error("The AI agent returned an empty response.");
-  return JSON.parse(output);
+  return parseModelJsonObject(output, role.split(/[.!?]/, 1)[0] || "Agent");
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
