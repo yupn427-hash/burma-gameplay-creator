@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           changed_files="$(git diff --name-only HEAD^1 HEAD^2)"
-          if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203090000_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/(shared-quota-ledger[.]mjs|shared-quota-ledger[.]test[.]mjs|run-agents[.]mjs|goal-planner[.]mjs|goal-planner[.]test[.]mjs))
+          if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203090000_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/(shared-quota-ledger[.]mjs|shared-quota-ledger[.]test[.]mjs|run-agents[.]mjs|goal-planner[.]mjs|goal-planner[.]test[.]mjs))'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -160,7 +160,6 @@ jobs:
             exit 1
           fi
           echo "Concurrent reservation check passed: exactly 12 accepted, 1 rejected."
-; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
