@@ -14,7 +14,7 @@ This ledger accounts for Gemini calls made by the GitHub Agent Team runner only.
 
 The SQL reservation function enforces fixed limits with safety margin against the Free-tier quota values supplied by the owner:
 
-- 450 requests per UTC day (below the reported 500 RPD)
+- 450 requests per Pacific Time day (America/Los_Angeles, DST-aware; below the reported 500 RPD)
 - 12 requests in any rolling 60-second window (below the reported 15 RPM)
 - 200,000 reserved/observed tokens in any rolling 60-second window (below the reported 250,000 TPM)
 
