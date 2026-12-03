@@ -192,8 +192,13 @@ export function createProvider({ provider = DEFAULT_PROVIDER, model = "unknown",
 
 export function ensureProvider(ledger, provider, { model = "unknown", limits = null, now = Date.now() } = {}) {
   validateLedger(ledger);
+  requireString(provider, "provider");
+  const at = parseTime(now, "now");
   const next = structuredClone(ledger);
-  if (!next.providers[provider]) next.providers[provider] = createProvider({ provider, model, limits, now });
+  if (!next.providers[provider]) {
+    next.providers[provider] = createProvider({ provider, model, limits, now: at });
+    next.updated_at = iso(at);
+  }
   return next;
 }
 
@@ -266,14 +271,17 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
 
 export function classifyFailure({ provider = DEFAULT_PROVIDER, status = 0, code = "", message = "", retryDelaySeconds = 0, now = Date.now(), attemptCount = 1 } = {}) {
   const at = parseTime(now, "now");
+  const attempts = requirePositiveInteger(attemptCount, "attemptCount");
+  const retryDelay = Number(retryDelaySeconds);
+  if (!Number.isFinite(retryDelay) || retryDelay < 0) throw new Error("retryDelaySeconds must be a non-negative finite number.");
   if (provider === "gemini") {
-    const result = classifyGeminiFailure({ status, code, message, retryDelaySeconds, now: at, attemptCount });
+    const result = classifyGeminiFailure({ status, code, message, retryDelaySeconds: retryDelay, now: at, attemptCount: attempts });
     return { ...result, message: redactResourceMessage(result.message) };
   }
   const text = redactResourceMessage(message);
   const normalized = (String(code) + " " + text).toLowerCase();
-  const delay = Number.isFinite(Number(retryDelaySeconds)) && Number(retryDelaySeconds) > 0
-    ? Math.min(Number(retryDelaySeconds), 30 * 24 * 3600)
+  const delay = Number.isFinite(retryDelay > 0
+    ? Math.min(retryDelay, 30 * 24 * 3600)
     : 0;
   const result = (kind, waitMs, reason) => ({
     kind,
@@ -284,7 +292,7 @@ export function classifyFailure({ provider = DEFAULT_PROVIDER, status = 0, code 
   if (/monthly|per month|monthly limit|month quota/.test(normalized)) return result("monthly_quota", delay ? delay * 1000 : 30 * 24 * 3600_000, text);
   if (/daily|per day|daily limit|day quota/.test(normalized)) return result("daily_quota", delay ? delay * 1000 : 24 * 3600_000, text);
   if (Number(status) === 429 || /resource_exhausted|rate.?limit|too many requests|quota exceeded/.test(normalized)) {
-    return result("rate_limit", delay ? delay * 1000 : Math.min(6 * 3600_000, 30_000 * (2 ** Math.max(0, Math.min(10, Number(attemptCount) - 1)))), text);
+    return result("rate_limit", delay ? delay * 1000 : Math.min(6 * 3600_000, 30_000 * (2 ** Math.max(0, Math.min(10, attempts - 1)))), text);
   }
   if (Number(status) === 0 && /fetch failed|network error|network timeout|econnreset|econnrefused|etimedout|socket hang up|connection reset|temporary failure in name resolution/.test(normalized)) {
     return result("transient_error", delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1)))), text);
