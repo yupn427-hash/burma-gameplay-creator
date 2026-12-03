@@ -225,7 +225,7 @@ jobs:
           KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
           RETRY_AFTER="$(jq -r '.retry_after // "not scheduled"' /tmp/agent-error.json)"
           MESSAGE="$(jq -r '.message // "No provider detail available."' /tmp/agent-error.json)"
-          gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-task-failure:$ENCODED -->
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "<!-- agent-task-failure:$ENCODED -->
           **Agent task failure checkpoint**
           Task: $TASK_ID
           Classification: $KIND
