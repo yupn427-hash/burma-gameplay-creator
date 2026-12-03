@@ -23,7 +23,7 @@ Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြ
 
 ### 3. Narrow UI-only auto-merge with exact-run artifact binding — BLOCKED
 `.github/workflows/ai-agent-safe-auto-merge.yml` တွင် originating run ID, branch, tested SHA, PR metadata နှင့် file-risk policy ကို စစ်ဆေးသည့် static guard များ ရှိသည်။ သို့သော် main ပေါ်ရှိ လက်ရှိ implementation တွင် validation gate ချို့ယွင်းချက်ရှိသည်။
-- Workflow သည် UI validation နှင့် AI feature validation နှစ်ခုလုံးကို candidate PR တိုင်းအတွက် မဖြစ်မနေလож တောင်းဆိုထားသည်။
+- Workflow သည် UI validation နှင့် AI feature validation နှစ်ခုလုံးကို candidate PR တိုင်းအတွက် မဖြစ်မနေ တောင်းဆိုထားသည်။
 - UI allowlist path များသည် AI feature validation ကို trigger မလုပ်ပါ။
 - Guarded Agent Ops path များသည် UI သို့မဟုတ် AI feature validation ကို မဖြစ်မနေ trigger မလုပ်ပါ။
 - ထို့ကြောင့် လက်ရှိ allowlist အတွင်း PR များသည် required checks အားလုံးကို ပြည့်မီရန် မဖြစ်နိုင်သည့်အခြေအနေ ဖြစ်နိုင်သည်။
