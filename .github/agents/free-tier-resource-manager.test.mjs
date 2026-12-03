@@ -394,3 +394,16 @@ test("rejects malformed provider identifiers and inherited object keys", () => {
   assert.throws(() => canRun(ledgerWith(), { provider: "__proto__", at: NOW }), /lowercase provider identifier/);
   assert.equal(canRun(ledgerWith(), { provider: "unknown", at: NOW }).reason, "provider-not-configured");
 });
+
+test("rejects idempotency keys reused with conflicting event payloads", () => {
+  const first = recordUsage(ledgerWith(), { calls: 1, inputTokens: 10, outputTokens: 5, at: NOW, idempotencyKey: "same-key" });
+  assert.throws(() => recordUsage(first, { calls: 2, inputTokens: 10, outputTokens: 5, at: NOW, idempotencyKey: "same-key" }), /different resource event/);
+  const failure = applyFailure(ledgerWith(), { failure: { kind: "daily_quota", message: "daily" }, at: NOW, idempotencyKey: "failure-key" });
+  assert.throws(() => applyFailure(failure, { failure: { kind: "provider_error", message: "bad" }, at: NOW, idempotencyKey: "failure-key" }), /different resource event/);
+});
+
+test("rejects duplicate idempotency keys in a persisted ledger", () => {
+  const ledger = recordUsage(ledgerWith(), { calls: 1, at: NOW, idempotencyKey: "duplicate" });
+  ledger.events.push(structuredClone(ledger.events[0]));
+  assert.throws(() => validateLedger(ledger), /duplicate event idempotency key/);
+});
