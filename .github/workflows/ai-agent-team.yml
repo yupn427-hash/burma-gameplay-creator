@@ -24,7 +24,7 @@ on:
         required: false
         type: string
   issues:
-    types: [opened, reopened]
+    types: [opened, reopened, labeled]
 
 permissions:
   contents: read
@@ -34,9 +34,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    name: Evaluate issue-trigger policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      allowed: ${{ steps.policy.outputs.allowed }}
+      reason: ${{ steps.policy.outputs.reason }}
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Evaluate trigger
+        id: policy
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
+        run: node .github/agents/issue-trigger-policy.mjs
+
   generate:
     name: Generate proposed patch (secret-isolated)
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'reopened') && contains(github.event.issue.body, '<!-- ai-agent-task -->')) }}
+    needs: preflight
+    if: needs.preflight.outputs.allowed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
