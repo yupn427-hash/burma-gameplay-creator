@@ -120,6 +120,12 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
   } catch {
     throw new Error("Goal planner returned malformed JSON.");
   }
+  // The general validator still accepts legacy v1 plans for persisted
+  // queue compatibility. Fresh planner responses must explicitly be v2,
+  // because provider-side "required" constraints are intentionally omitted.
+  if (candidate?.planning_version !== 2) {
+    throw new Error("Goal planner must return planning_version 2.");
+  }
   const validated = validateGoalPlan(candidate);
   if (!validated.valid) {
     throw new Error("Goal planner returned an invalid plan: " + validated.errors.join("; "));
