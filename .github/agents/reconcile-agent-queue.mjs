@@ -8,118 +8,150 @@ import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
 
+export const TRUSTED_AGENT_LOGIN = "github-actions[bot]";
+
+export function isTrustedAgentComment(comment) {
+  return comment?.user?.login === TRUSTED_AGENT_LOGIN && comment?.user?.type === "Bot";
+}
+
+function isTrustedMarker(comment, pattern) {
+  return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
+}
+
 export async function reconcileQueue(queue, { getIssueComments, getPullRequest, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let changed = 0;
   for (const task of queue.tasks) {
     if (!["in_progress", "awaiting_validation"].includes(task.status) || !task.issue_url) continue;
-    const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
-    if (!issueMatch) continue;
-    const comments = await getIssueComments(Number(issueMatch[1]));
-    const goalPlanComments = comments.filter((comment) =>
-      typeof comment.body === "string" && /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/.test(comment.body)
-    );
-    for (const comment of goalPlanComments) {
-      const encodedPlan = comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)?.[1];
-      let plan;
-      try { plan = JSON.parse(Buffer.from(encodedPlan || "", "base64").toString("utf8")); }
-      catch { throw new Error("Invalid durable goal-plan payload on issue #" + issueMatch[1] + "."); }
-      const mergedPlan = mergeGoalPlanIntoQueue(queue, plan, { now });
-      if (mergedPlan.addedTaskIds.length) {
-        queue.tasks = mergedPlan.queue.tasks;
-        queue.updated_at = mergedPlan.queue.updated_at;
-        changed++;
-      }
-    }
-    const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
-    if (chiefResult.addedTaskIds.length) {
-      queue.tasks = chiefResult.queue.tasks;
-      queue.updated_at = chiefResult.queue.updated_at;
-      changed += chiefResult.addedTaskIds.length;
-      console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
-    }
-    const failureIndex = comments.findLastIndex((comment) =>
-      typeof comment.body === "string" && /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/.test(comment.body)
-    );
-    const prIndex = comments.findLastIndex((comment) =>
-      typeof comment.body === "string" && /validated pull request:/i.test(comment.body)
-    );
-    const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
-    if (failureComment) {
-      const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
-      let failure;
-      try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }
-      catch { failure = { kind: "unknown_error", retry_after: null, message: "Invalid failure checkpoint payload." }; }
-      const kind = String(failure.kind || "unknown_error");
-      const updatedAt = new Date(now).toISOString();
-      task.last_error = String(failure.message || kind).slice(0, 1000);
-      task.failure_kind = kind;
-      task.checkpoint = "Agent failure classified as " + kind + "; no paid fallback was attempted.";
-      if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
-        task.status = "retry_wait";
-        task.retry_after = new Date(failure.retry_after).toISOString();
-        task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
-        task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
-      } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
-        if ((task.attempt_count ?? 0) >= 4) {
-          task.status = "blocked";
-          task.retry_after = null;
-          task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
-        } else {
-          const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
-          task.status = "retry_wait";
-          task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
-            ? new Date(failure.retry_after).toISOString()
-            : new Date(now + hours * 3600_000).toISOString();
-        }
-      } else {
-        task.status = "blocked";
-        task.retry_after = null;
-        task.blocked_reason = "Non-retryable provider failure: " + task.last_error;
-      }
-      task.updated_at = updatedAt;
+    if (task.reconciliation_warning) {
+      delete task.reconciliation_warning;
       changed++;
-      continue;
     }
-    const prComment = [...comments].reverse().find((comment) =>
-      typeof comment.body === "string" && /validated pull request:/i.test(comment.body)
-    );
-    if (!prComment) continue;
-    const prMatch = prComment.body.match(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/i);
-    if (!prMatch) continue;
-    const prUrl = prMatch[0];
-    const pr = await getPullRequest(Number(prMatch[1]));
-    const updatedAt = new Date(now).toISOString();
-    if (pr.merged === true && pr.merge_commit_sha && pr.base?.ref === "main") {
-      task.status = "completed";
-      task.pr_url = prUrl;
-      task.commit_sha = pr.merge_commit_sha;
-      task.evidence = "Merged " + prUrl + " at " + pr.merge_commit_sha;
-      task.completed_at = updatedAt;
-      task.retry_after = null;
-      task.checkpoint = "Pull request merged into main; completion evidence recorded.";
-    } else if (pr.state === "open" && pr.base?.ref === "main") {
-      task.status = "awaiting_validation";
-      task.pr_url = prUrl;
-      if (pr.head?.sha) task.commit_sha = pr.head.sha;
-      else delete task.commit_sha;
-      task.checkpoint = "Pull request is open; waiting for required checks and merge.";
-    } else if (pr.state === "closed" && pr.merged !== true) {
-      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
-      task.status = "retry_wait";
-      task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
-      task.last_error = "Agent pull request was closed without merging: " + prUrl;
-      task.checkpoint = "Retry is scheduled after bounded backoff; existing task issue will be reused.";
-    } else {
-      task.status = "blocked";
-      task.blocked_reason = "PR evidence failed the main-branch merge policy: " + prUrl;
-      task.checkpoint = "Manual review required; queue will not claim this task automatically.";
+    try {
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now });
+    } catch (error) {
+      task.reconciliation_warning = String(error?.message || error).slice(0, 500);
+      task.updated_at = new Date(now).toISOString();
+      changed++;
     }
-    task.updated_at = updatedAt;
-    changed++;
   }
   if (changed) queue.updated_at = new Date(now).toISOString();
   return { queue, changed };
+}
+
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now }) {
+  let changed = 0;
+  const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
+  if (!issueMatch) return 0;
+  const comments = await getIssueComments(Number(issueMatch[1]));
+  const goalPlanComments = comments.filter((comment) =>
+    isTrustedMarker(comment, /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/)
+  );
+  for (const comment of goalPlanComments) {
+    const encodedPlan = comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)?.[1];
+    let plan;
+    try {
+      plan = JSON.parse(Buffer.from(encodedPlan || "", "base64").toString("utf8"));
+    } catch {
+      task.reconciliation_warning = "Ignored malformed goal-plan checkpoint on issue #" + issueMatch[1] + ".";
+      task.updated_at = new Date(now).toISOString();
+      changed++;
+      continue;
+    }
+    const mergedPlan = mergeGoalPlanIntoQueue(queue, plan, { now });
+    if (mergedPlan.addedTaskIds.length) {
+      queue.tasks = mergedPlan.queue.tasks;
+      queue.updated_at = mergedPlan.queue.updated_at;
+      changed++;
+    }
+  }
+  const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
+  if (chiefResult.addedTaskIds.length) {
+    queue.tasks = chiefResult.queue.tasks;
+    queue.updated_at = chiefResult.queue.updated_at;
+    changed += chiefResult.addedTaskIds.length;
+    console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
+  }
+  const failureIndex = comments.findLastIndex((comment) =>
+    isTrustedMarker(comment, /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/)
+  );
+  const prIndex = comments.findLastIndex((comment) =>
+    isTrustedMarker(comment, /validated pull request:/i)
+  );
+  const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
+  if (failureComment) {
+    const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
+    let failure;
+    try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }
+    catch { failure = { kind: "unknown_error", retry_after: null, message: "Invalid failure checkpoint payload." }; }
+    const kind = String(failure.kind || "unknown_error");
+    const updatedAt = new Date(now).toISOString();
+    task.last_error = String(failure.message || kind).slice(0, 1000);
+    task.failure_kind = kind;
+    task.checkpoint = "Agent failure classified as " + kind + "; no paid fallback was attempted.";
+    if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
+      task.status = "retry_wait";
+      task.retry_after = new Date(failure.retry_after).toISOString();
+      task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
+      task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
+    } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
+      if ((task.attempt_count ?? 0) >= 4) {
+        task.status = "blocked";
+        task.retry_after = null;
+        task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
+      } else {
+        const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+        task.status = "retry_wait";
+        task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
+          ? new Date(failure.retry_after).toISOString()
+          : new Date(now + hours * 3600_000).toISOString();
+      }
+    } else {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Non-retryable provider failure: " + task.last_error;
+    }
+    task.updated_at = updatedAt;
+    changed++;
+    return changed;
+  }
+  const prComment = [...comments].reverse().find((comment) =>
+    isTrustedMarker(comment, /validated pull request:/i)
+  );
+  if (!prComment) return changed;
+  const prMatch = prComment.body.match(/https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/(\d+)/i);
+  if (!prMatch) return changed;
+  const prUrl = prMatch[0];
+  const pr = await getPullRequest(Number(prMatch[1]));
+  const updatedAt = new Date(now).toISOString();
+  if (pr.merged === true && pr.merge_commit_sha && pr.base?.ref === "main") {
+    task.status = "completed";
+    task.pr_url = prUrl;
+    task.commit_sha = pr.merge_commit_sha;
+    task.evidence = "Merged " + prUrl + " at " + pr.merge_commit_sha;
+    task.completed_at = updatedAt;
+    task.retry_after = null;
+    task.checkpoint = "Pull request merged into main; completion evidence recorded.";
+  } else if (pr.state === "open" && pr.base?.ref === "main") {
+    task.status = "awaiting_validation";
+    task.pr_url = prUrl;
+    if (pr.head?.sha) task.commit_sha = pr.head.sha;
+    else delete task.commit_sha;
+    task.checkpoint = "Pull request is open; waiting for required checks and merge.";
+  } else if (pr.state === "closed" && pr.merged !== true) {
+    const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+    task.status = "retry_wait";
+    task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+    task.last_error = "Agent pull request was closed without merging: " + prUrl;
+    task.checkpoint = "Retry is scheduled after bounded backoff; existing task issue will be reused.";
+  } else {
+    task.status = "blocked";
+    task.blocked_reason = "PR evidence failed the main-branch merge policy: " + prUrl;
+    task.checkpoint = "Manual review required; queue will not claim this task automatically.";
+  }
+  task.updated_at = updatedAt;
+  changed++;
+  return changed;
 }
 
 function ghJson(args) {
@@ -134,7 +166,7 @@ async function main() {
   const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
     roadmapMarkdown,
-    getIssueComments: (number) => ghJson(["api", "repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
+    getIssueComments: (number) => ghJson(["api", "--paginate", "--slurp", "repos/" + repo + "/issues/" + number + "/comments?per_page=100"]).flat(),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
   });
   if (result.changed) {
