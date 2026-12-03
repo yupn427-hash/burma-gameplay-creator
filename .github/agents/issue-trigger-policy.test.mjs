@@ -15,7 +15,7 @@ const base = {
   approvers: ["maintainer"],
 };
 
-test("allows manual and scheduled dispatch", () => {
+test("allows manual workflow dispatch", () => {
   assert.equal(evaluateIssueTrigger({ eventName: "workflow_dispatch" }).allowed, true);
 });
 
