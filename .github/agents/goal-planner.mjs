@@ -25,6 +25,10 @@ const taskSchema = {
 };
 const goalPlanResponseSchema = {
   type: "OBJECT",
+  // Require only the three top-level envelope fields. Deep nested required
+  // constraints previously made Gemini's schema compiler reject the request;
+  // the local validator remains authoritative for every nested field.
+  required: ["planning_version", "goal", "tasks"],
   properties: {
     planning_version: { type: "INTEGER" },
     goal: {
