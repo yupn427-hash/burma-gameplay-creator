@@ -52,6 +52,12 @@ jobs:
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/shared-quota-test.sql
 
+      - name: Verify service-role-only RPC access
+        run: |
+          set -euo pipefail
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SET request.jwt.claim.role = 'service_role'; SELECT public.reserve_agent_quota('ci-service-role-key-001', 'ci-service-role-run', 'ci-service-role-call', 100, 100);"
+          docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "TRUNCATE agent_private.agent_quota_reservations;"
+
       - name: Verify concurrent reservations cannot exceed RPM
         run: |
           set -euo pipefail
@@ -59,7 +65,7 @@ jobs:
           for i in $(seq 1 13); do
             (
               set +e
-              docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SET request.jwt.claim.role = 'service_role'; SELECT public.reserve_agent_quota('ci-concurrent-key-$i', 'ci-concurrent-run', 'ci-concurrent-call-$i', 1000, 1000);" >"/tmp/shared-quota-$i.log" 2>&1
+              docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SET request.jwt.claim.role = 'service_role'; SELECT public.reserve_agent_quota('ci-concurrent-key-$i', 'ci-concurrent-run', 'ci-concurrent-call-$i', 1000, 1000);" >"/tmp/shared-quota-$i.log" 2>&1
               echo "$?" >"/tmp/shared-quota-$i.status"
             ) &
           done
