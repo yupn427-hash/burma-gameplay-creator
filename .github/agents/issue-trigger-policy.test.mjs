@@ -39,7 +39,7 @@ test("rejects non-owner open and reopen without the approval label", () => {
   for (const authorAssociation of ["MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE"]) {
     const result = evaluateIssueTrigger({ ...base, action: "opened", authorAssociation });
     assert.equal(result.allowed, false, authorAssociation);
-    assert.match(result.reason, /ai-agent-approved label/i);
+    assert.match(result.reason, /authorized labeler after creation/i);
   }
 });
 
