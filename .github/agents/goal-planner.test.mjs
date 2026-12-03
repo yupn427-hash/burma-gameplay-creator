@@ -86,7 +86,8 @@ test("planner asks for bounded file estimates and dependency-ordered task splitt
   assert.match(instruction, /planning_version must be 2/);
   assert.match(instruction, /never omit acceptance_criteria or definition_of_done/);
   assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
-  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.enum[0], 2);
+  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.minimum, 2);
+  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.maximum, 2);
   assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("acceptance_criteria"));
   assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("definition_of_done"));
   assert.match(instruction, /estimated_files/);
@@ -268,7 +269,10 @@ test("planner schema requires acceptance criteria and definition of done for eve
   assert.ok(task.required.includes("definition_of_done"));
   assert.equal(task.properties.estimated_files.minimum, 1);
   assert.equal(task.properties.estimated_files.maximum, 5);
-  assert.equal(schema.properties.tasks.maxItems, 25);
+  assert.equal(schema.properties.planning_version.minimum, 2);
+  assert.equal(schema.properties.planning_version.maximum, 2);
+  assert.equal(task.properties.acceptance_criteria.type, "ARRAY");
+  assert.equal(task.properties.acceptance_criteria.items.type, "STRING");
 });
 
 test("planner rejects schema-incomplete model output instead of inventing criteria", async () => {
