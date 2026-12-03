@@ -22,11 +22,14 @@ create table if not exists agent_private.agent_quota_reservations (
   failure_code text,
   completed_at timestamptz,
   constraint agent_quota_reservations_actual_tokens_check check (
-    (actual_prompt_tokens is null and actual_output_tokens is null and actual_total_tokens is null)
-    or (
-      actual_prompt_tokens >= 0
-      and actual_output_tokens >= 0
-      and actual_total_tokens = actual_prompt_tokens + actual_output_tokens
+    num_nonnulls(actual_prompt_tokens, actual_output_tokens, actual_total_tokens) in (0, 3)
+    and (
+      num_nonnulls(actual_prompt_tokens, actual_output_tokens, actual_total_tokens) = 0
+      or (
+        actual_prompt_tokens >= 0
+        and actual_output_tokens >= 0
+        and actual_total_tokens = actual_prompt_tokens + actual_output_tokens
+      )
     )
   )
 );
