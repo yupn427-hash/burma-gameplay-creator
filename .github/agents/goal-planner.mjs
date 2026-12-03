@@ -4,6 +4,7 @@ import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 
 const stringListSchema = {
   type: "ARRAY",
+  minItems: "1",
   items: { type: "STRING" },
 };
 const taskSchema = {
@@ -35,7 +36,7 @@ const goalPlanResponseSchema = {
       },
       required: ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"],
     },
-    tasks: { type: "ARRAY", items: taskSchema },
+    tasks: { type: "ARRAY", minItems: "1", items: taskSchema },
   },
   required: ["planning_version", "goal", "tasks"],
 };
