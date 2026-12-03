@@ -10,12 +10,12 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
-  const inputText = "Task:\\n" + task + "\\n\\nRepository context:\\n" + context;
+  const inputText = "Task:\n" + task + "\n\nRepository context:\n" + context;
   const sharedReservation = quotaLedger ? await quotaLedger.reserve({
     idempotencyKey: runId + ":" + runAttempt + ":build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
     runId,
     callId: "build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
-    inputText: "Goal Planning Agent\\n" + inputText,
+    inputText: "Goal Planning Agent\n" + inputText,
     reservedOutputTokens: 8000,
   }) : null;
   const response = await fetchImpl(
