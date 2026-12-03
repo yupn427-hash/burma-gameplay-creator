@@ -95,7 +95,9 @@ export function createManifest(rootDir, paths) {
   const realRoot = fs.realpathSync(root);
   const unique = [...new Set(paths.filter((item) => typeof item === "string" && item.trim()))].sort();
   const files = unique.map((file) => {
-    if (!isAllowedPatchPath(file)) throw new Error("Disallowed patch path: " + file);
+    if (typeof file !== "string" || !file || file.includes("\0") || file.includes("\\") || file.startsWith("/") || file.split("/").includes("..")) {
+      throw new Error("Unsafe patch path: " + file);
+    }
     const absolute = path.resolve(root, file);
     if (!absolute.startsWith(root + path.sep)) throw new Error("Path traversal blocked: " + file);
 
