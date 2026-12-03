@@ -156,7 +156,12 @@ export function validateLedger(ledger) {
   if (!Array.isArray(ledger.events)) throw new Error("Invalid resource ledger: events must be an array.");
   if (ledger.events.length > MAX_EVENTS) throw new Error("Invalid resource ledger: too many events.");
   for (const [key, provider] of Object.entries(ledger.providers)) validateProvider(provider, key);
-  ledger.events.forEach((event, index) => validateEvent(event, index));
+  const eventKeys = new Set();
+  ledger.events.forEach((event, index) => {
+    validateEvent(event, index);
+    if (eventKeys.has(event.idempotency_key)) throw new Error("Invalid resource ledger: duplicate event idempotency key.");
+    eventKeys.add(event.idempotency_key);
+  });
   assertFreeTierOnly(ledger);
   return true;
 }
@@ -245,11 +250,18 @@ export function recordUsage(ledger, { provider = DEFAULT_PROVIDER, model = null,
   if (!entry) throw new Error("Provider not configured: " + provider + ".");
   if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
   const key = requireString(idempotencyKey, "idempotencyKey");
-  if (next.events.some((event) => event.idempotency_key === key)) return next;
   if (model !== null && model !== undefined && entry.model !== "unknown" && entry.model !== model) {
     throw new Error("Model mismatch for provider " + provider + ".");
   }
-  if (model !== null && model !== undefined) entry.model = requireString(model, "model");
+  const effectiveModel = model === null || model === undefined ? entry.model : requireString(model, "model");
+  const existingEvent = next.events.find((event) => event.idempotency_key === key);
+  if (existingEvent) {
+    if (existingEvent.type === "usage" && existingEvent.provider === provider &&
+        existingEvent.model === effectiveModel && existingEvent.calls === callCount &&
+        existingEvent.input_tokens === input && existingEvent.output_tokens === output) return next;
+    throw new Error("Idempotency key was already used for a different resource event.");
+  }
+  if (model !== null && model !== undefined) entry.model = effectiveModel;
   const rolled = rollProviderWindows(entry, atMs);
   const tokens = addSafeIntegers(input, output, "Combined token usage");
   rolled.usage.daily.calls = addSafeIntegers(rolled.usage.daily.calls, callCount, "Daily call usage");
@@ -325,7 +337,11 @@ export function applyFailure(ledger, { provider = DEFAULT_PROVIDER, failure, at 
   const kind = FAILURE_KINDS.has(failure.kind) ? failure.kind : "provider_error";
   if (idempotencyKey === null || idempotencyKey === undefined) throw new Error("An explicit idempotencyKey is required.");
   const key = requireString(idempotencyKey, "idempotencyKey");
-  if (next.events.some((event) => event.idempotency_key === key)) return next;
+  const existingEvent = next.events.find((event) => event.idempotency_key === key);
+  if (existingEvent) {
+    if (existingEvent.type === "failure" && existingEvent.provider === provider && existingEvent.failure_kind === kind) return next;
+    throw new Error("Idempotency key was already used for a different resource event.");
+  }
   let retryAt = failure.retry_after === null || failure.retry_after === undefined ? null : parseTime(failure.retry_after, "failure.retry_after");
   if (retryAt !== null && retryAt < atMs) retryAt = atMs;
   if (retryAt === null) {
