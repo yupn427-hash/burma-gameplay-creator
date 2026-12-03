@@ -280,9 +280,7 @@ export function classifyFailure({ provider = DEFAULT_PROVIDER, status = 0, code 
   }
   const text = redactResourceMessage(message);
   const normalized = (String(code) + " " + text).toLowerCase();
-  const delay = Number.isFinite(retryDelay > 0
-    ? Math.min(retryDelay, 30 * 24 * 3600)
-    : 0;
+  const delay = retryDelay > 0 ? Math.min(retryDelay, 30 * 24 * 3600) : 0;
   const result = (kind, waitMs, reason) => ({
     kind,
     retry_after: waitMs === null ? null : iso(at + waitMs),
@@ -295,7 +293,7 @@ export function classifyFailure({ provider = DEFAULT_PROVIDER, status = 0, code 
     return result("rate_limit", delay ? delay * 1000 : Math.min(6 * 3600_000, 30_000 * (2 ** Math.max(0, Math.min(10, attempts - 1)))), text);
   }
   if (Number(status) === 0 && /fetch failed|network error|network timeout|econnreset|econnrefused|etimedout|socket hang up|connection reset|temporary failure in name resolution/.test(normalized)) {
-    return result("transient_error", delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1)))), text);
+    return result("transient_error", delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, attempts - 1)))), text);
   }
   if (Number(status) >= 500 || Number(status) === 408) {
     return result("transient_error", delay ? delay * 1000 : Math.min(6 * 3600_000, 60_000 * (2 ** Math.max(0, Math.min(8, Number(attemptCount) - 1)))), text);
