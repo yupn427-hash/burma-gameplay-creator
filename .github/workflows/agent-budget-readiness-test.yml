@@ -1,0 +1,26 @@
+name: Agent Budget Deploy Readiness Test
+
+on:
+  push:
+    branches:
+      - fix/agent-budget-deploy-readiness
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent-budget-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out isolated review branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check agent runner syntax
+        run: node --check .github/agents/run-agents.mjs
+      - name: Run offline agent budget and quota client tests
+        run: node --test .github/agents/agent-budget.test.mjs .github/agents/goal-planner.test.mjs .github/agents/shared-quota-ledger.test.mjs
