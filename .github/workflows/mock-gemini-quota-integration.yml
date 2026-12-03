@@ -1,0 +1,131 @@
+name: Mock Gemini Quota Integration Test
+
+on:
+  push:
+    branches:
+      - fix/agent-budget-deploy-readiness
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mock-gemini-integration:
+    name: Mock provider + disposable quota database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres-test-password
+          POSTGRES_DB: quota_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d quota_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out isolated review branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create disposable PostgREST roles
+        env:
+          PGPASSWORD: postgres-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE authenticator LOGIN NOINHERIT PASSWORD 'authenticator-test-password';
+          GRANT anon, authenticated, service_role TO authenticator;
+          SQL
+      - name: Apply quota migration to disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261203124316_shared_agent_quota_ledger.sql
+          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
+      - name: Start local PostgREST
+        run: |
+          docker run --detach --rm --network host \
+            --name mock-quota-postgrest \
+            --env PGRST_DB_URI=postgres://authenticator:authenticator-test-password@127.0.0.1:5432/quota_test \
+            --env PGRST_DB_SCHEMAS=public \
+            --env PGRST_DB_ANON_ROLE=anon \
+            --env PGRST_JWT_SECRET=disposable-test-jwt-secret-at-least-32-bytes-long \
+            postgrest/postgrest:v12.2.3
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3000/ >/dev/null; then
+              echo "Disposable PostgREST is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Disposable PostgREST did not become ready."
+          exit 1
+      - name: Start local Supabase REST path adapter
+        run: |
+          node --input-type=module <<'NODE' &
+          import http from 'node:http';
+          const upstream = 'http://127.0.0.1:3000';
+          const server = http.createServer(async (request, response) => {
+            try {
+              const incoming = new URL(request.url, 'http://127.0.0.1:3001');
+              if (!incoming.pathname.startsWith('/rest/v1/')) {
+                response.writeHead(404).end();
+                return;
+              }
+              const target = upstream + incoming.pathname.slice('/rest/v1'.length) + incoming.search;
+              const headers = { ...request.headers, host: '127.0.0.1:3000' };
+              const body = ['GET', 'HEAD'].includes(request.method) ? undefined : request;
+              const proxied = await fetch(target, { method: request.method, headers, body, duplex: body ? 'half' : undefined });
+              response.writeHead(proxied.status, Object.fromEntries(proxied.headers));
+              response.end(Buffer.from(await proxied.arrayBuffer()));
+            } catch {
+              response.writeHead(502).end();
+            }
+          });
+          server.listen(3001, '127.0.0.1');
+          NODE
+          for attempt in $(seq 1 20); do
+            if curl --silent --output /dev/null http://127.0.0.1:3001/rest/v1/; then
+              echo "Local Supabase-compatible REST adapter is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Local REST adapter did not become ready."
+          exit 1
+      - name: Run mock Gemini integration against the real disposable ledger
+        run: node --test .github/agents/mock-gemini-quota-integration.integration.mjs
+      - name: Verify durable quota outcomes in PostgreSQL
+        env:
+          PGPASSWORD: postgres-test-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$
+          DECLARE
+            completed_count bigint;
+            failed_count bigint;
+            usage_total bigint;
+          BEGIN
+            SELECT count(*) FILTER (WHERE status = 'completed'),
+                   count(*) FILTER (WHERE status = 'failed'),
+                   max(actual_total_tokens) FILTER (WHERE status = 'completed')
+              INTO completed_count, failed_count, usage_total
+              FROM agent_private.agent_quota_reservations;
+            IF completed_count <> 1 OR failed_count <> 1 OR usage_total <> 17 THEN
+              RAISE EXCEPTION 'Unexpected mock quota outcomes: completed %, failed %, usage %',
+                completed_count, failed_count, usage_total;
+            END IF;
+          END $$;
+          SELECT status, failure_code, actual_total_tokens
+            FROM agent_private.agent_quota_reservations
+           ORDER BY reserved_at;
+          SQL

@@ -42,3 +42,14 @@ test("rejects malformed budget configuration and reservations", () => {
   const budget = new AgentBudget();
   assert.throws(() => budget.reserve({ role: "Research", maxOutputTokens: 0 }), /reservation/);
 });
+
+test("supports the complete nine-call run including both bounded repair attempts and security review", () => {
+  const budget = new AgentBudget({ maxCalls: 9, maxOutputTokens: 43500, maxElapsedMs: 18 * 60_000, now: () => 1000 });
+  const reservations = [3500, 8000, 3500, 2500, 2500, 12000, 4500, 4500, 2500];
+  for (const maxOutputTokens of reservations) {
+    budget.reserve({ role: "Agent workflow stage", maxOutputTokens });
+  }
+  assert.equal(budget.calls, 9);
+  assert.equal(budget.reservedOutputTokens, 43500);
+  assert.throws(() => budget.reserve({ role: "Unexpected extra call", maxOutputTokens: 1 }), /model-call budget exhausted/);
+});

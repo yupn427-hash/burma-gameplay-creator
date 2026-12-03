@@ -1,0 +1,41 @@
+name: Isolated Deploy Readiness Validation
+
+on:
+  push:
+    branches:
+      - fix/agent-budget-deploy-readiness
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-application:
+    name: Build, type-check, lint and test without deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out isolated review branch
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Build Cloudflare Worker artifact (no deploy)
+        run: bun run build
+      - name: Type-check
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+      - name: Lint
+        run: |
+          bunx eslint . --rule 'prettier/prettier: off'
+      - name: Run application tests
+        run: bun run test
+      - name: Check all Agent Team JavaScript modules
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+      - name: Run all Agent Team offline unit tests
+        run: |
+          node --test .github/agents/*.test.mjs
