@@ -4,11 +4,11 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 
 ## Stage 0 — Foundation and safe release
 - [x] Existing issue/workflow task entry point.
-- [x] Existing Chief → Developer → Tester → Debugger one-task workflow.
-- [x] Narrow UI-only auto-merge experiment with exact-run artifact binding.
-- [x] Require successful UI validation on the exact tested PR head before merge.
+- [ ] Complete one-task workflow with an explicit Tester execution stage and a Debugger handoff after full CI validation failure. Current QA role writes a test plan; a separate secret-isolated job runs tests; Debugger currently repairs only generated-patch preflight errors.
+- [ ] Narrow UI-only auto-merge experiment successfully completed with exact-run artifact binding and path-aware required checks. PR #217 contains a proposed correction; no successful controlled eligible-path auto-merge has been verified.
+- [ ] Require successful relevant validation on the exact tested PR head before any auto-merge; verify with controlled UI-only and guarded Agent Ops cases.
 - [ ] Verify repository branch protection / rulesets and required check policy.
-- [ ] Verify privileged workflow permissions and production deploy behavior in a real controlled run.
+- [ ] Verify privileged workflow permissions and production deploy behavior in a real controlled run. The production deploy guard is under review in PR #216; do not manually dispatch a non-main deploy test.
 
 ## Stage 1 — Durable project memory and queue
 - [x] Store product goals, architecture decisions, milestones, tasks, dependencies and acceptance criteria in versioned repository files.
