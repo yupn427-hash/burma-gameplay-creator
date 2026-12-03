@@ -19,20 +19,22 @@ Issue #214 ကို `issues.opened` event ဖြင့် လက်ခံပြ
 - Debugger သည် generated patch preflight (diff whitespace, JavaScript syntax, JSON parsing) အမှားများအတွက် အများဆုံး နှစ်ကြိမ် ပြန်ပြင်နိုင်သည်။
 - Full `validate` job fail ဖြစ်ပါက Debugger သို့ automatic handoff မရှိပါ။ Workflow သည် fail ဖြစ်ပြီး PR မထုတ်ပေးပါ။
 
-ထို့ကြောင့် README/ROADMAP တွင် ဖော်ပြထားခဲ့သော full Tester → Debugger → re-test loop ကို လက်ရှိ implementation က မဖြည့်ဆည်းသေးပါ။ Documentation ကိုလည်း လက်တွေ့အခြေအနေနှင့် ကိုက်ညီအောင် PR #218 တွင် ပြင်ဆင်ထားသည်။ Gemini API သုံးသည့် repair flow ကို အလိုအလျောက်ဖွင့်မထားပါ။
+ထို့ကြောင့် full Tester → Debugger → re-test loop ကို လက်ရှိ implementation က မဖြည့်ဆည်းသေးပါ။ Documentation ကိုလည်း လက်တွေ့အခြေအနေနှင့် ကိုက်ညီအောင် PR #218 တွင် ပြင်ဆင်ထားပြီး၊ ၎င်း၏ CI, Agent Queue validation နှင့် Cloudflare Preview အားလုံး အောင်မြင်ခဲ့သည်။ Gemini API သုံးသည့် repair flow ကို အလိုအလျောက်ဖွင့်မထားပါ။
 
 ### 3. Narrow UI-only auto-merge with exact-run artifact binding — BLOCKED
 `.github/workflows/ai-agent-safe-auto-merge.yml` တွင် originating run ID, branch, tested SHA, PR metadata နှင့် file-risk policy ကို စစ်ဆေးသည့် static guard များ ရှိသည်။ သို့သော် main ပေါ်ရှိ လက်ရှိ implementation တွင် validation gate ချို့ယွင်းချက်ရှိသည်။
-- Workflow သည် UI validation နှင့် AI feature validation နှစ်ခုလုံးကို candidate PR တိုင်းအတွက် မဖြစ်မနေ တောင်းဆိုထားသည်။
+- Workflow သည် UI validation နှင့် AI feature validation နှစ်ခုလုံးကို candidate PR တိုင်းအတွက် မဖြစ်မနေလож တောင်းဆိုထားသည်။
 - UI allowlist path များသည် AI feature validation ကို trigger မလုပ်ပါ။
 - Guarded Agent Ops path များသည် UI သို့မဟုတ် AI feature validation ကို မဖြစ်မနေ trigger မလုပ်ပါ။
 - ထို့ကြောင့် လက်ရှိ allowlist အတွင်း PR များသည် required checks အားလုံးကို ပြည့်မီရန် မဖြစ်နိုင်သည့်အခြေအနေ ဖြစ်နိုင်သည်။
 - Audit run #47027835309 နှင့် auto-merge runs #47028440299 / #47013151435 တွင် successful eligible auto-merge experiment မရှိခဲ့ပါ။ အဆိုပါ run များသည် out-of-scope paths ကြောင့် fail-closed ဖြစ်ခဲ့သည်။
 
-PR #217 တွင် changed-path အလိုက် CI/UI/Agent Queue validation ကို ရွေးချယ်စစ်ဆေးရန် ပြင်ဆင်ချက်တင်ထားသည်။ PR #217 သည် Draft ဖြစ်ပြီး main သို့ မပေါင်းရသေးသလို controlled eligible-path auto-merge test လည်း မလုပ်ရသေးပါ။ ထို့ကြောင့် ဤ criterion ကို PASS မသတ်မှတ်နိုင်သေးပါ။
+PR #217 တွင် changed-path အလိုက် CI/UI/Agent Queue validation ကို ရွေးချယ်စစ်ဆေးရန် ပြင်ဆင်ချက်တင်ထားသည်။ PR #217 ၏ CI, YAML validation နှင့် Cloudflare Preview အားလုံး အောင်မြင်ခဲ့သော်လည်း PR သည် Draft ဖြစ်ပြီး main သို့ မပေါင်းရသေးပါ။ ထို့အပြင် privileged auto-merge workflow ကို controlled eligible-path test ဖြင့် မစမ်းရသေးပါ။ ထို့ကြောင့် ဤ criterion ကို PASS မသတ်မှတ်နိုင်သေးပါ။
 
 ### 4. Successful UI validation on the exact tested PR head — PARTIAL
 PR #209 ၏ tested head SHA `479c4fa1b69a52ae1a46be9eff7446328f736633` အတွက် `Validate UI changes` workflow run #47009105204 သည် success ဖြစ်ခဲ့သည်။ ထို PR ကို နောက်ပိုင်းတွင် merge လုပ်ခဲ့သည်။ သို့သော် workflow သည် build, TypeScript, ESLint နှင့် project unit tests ကို လုပ်ဆောင်ခြင်းဖြစ်ပြီး browser-based E2E, screenshot/visual regression သို့မဟုတ် real user-interaction test မဟုတ်ပါ။ ထို့ကြောင့် CI-level validation အထောက်အထားရှိသော်လည်း browser/UI behavior validation ကို အပြည့်အဝ သက်သေမပြနိုင်သေးပါ။
+
+Path filter စမ်းသပ်မှုအနေဖြင့် UI-only PR #219 တွင် CI နှင့် UI validation အောင်မြင်ခဲ့ပြီး AI feature validation နှင့် Agent Queue validation မပြေးခဲ့ပါ။ PR #219 ကို စမ်းသပ်မှုပြီးနောက် merge မလုပ်ဘဲ ပိတ်ထားသည်။ ဤအချက်သည် workflow trigger routing ကိုသာ သက်သေပြပြီး auto-merge logic ကို မသက်သေပြပါ။
 
 ### 5. Branch protection / rulesets and required check policy — BLOCKED
 `GET /branches/main/protection` ကို စစ်ဆေးရာ GitHub API က HTTP 403 `Resource not accessible by integration` ပြန်ပေးသည်။ Repository rulesets endpoint ကိုလည်း လက်ရှိ access/plan ကန့်သတ်ချက်ကြောင့် မဖတ်နိုင်ပါ။ ထို့ကြောင့် protection နှင့် required-check policy ကို အတည်မပြုနိုင်သေးပါ။ Settings များကို မပြောင်းလဲထားပါ။ Owner က GitHub Settings → Branches / Rulesets တွင် ကိုယ်တိုင်စစ်ဆေးရန် လိုအပ်သည်။
@@ -40,13 +42,14 @@ PR #209 ၏ tested head SHA `479c4fa1b69a52ae1a46be9eff7446328f736633` အတွ
 ### 6. Privileged workflow permissions and production deploy behavior — BLOCKED / HIGH RISK
 `.github/workflows/deploy-cloudflare.yml` သည် `push: main` နှင့် `workflow_dispatch` နှစ်မျိုးလုံးဖြင့် run နိုင်သည်။ Main ပေါ်ရှိ လက်ရှိ deploy job တွင် `github.ref == 'refs/heads/main'` guard မရှိသေးသလို Production Environment reviewer gate လည်း မရှိပါ။ `workflow_dispatch` သည် ရွေးချယ်ထားသော ref မှ run နိုင်သောကြောင့် non-main ref မှ production deploy ဖြစ်နိုင်သည့် အန္တရာယ်ရှိသည်။ ဤအန္တရာယ်ကို သက်သေပြရန် production dispatch စမ်းသပ်မှု မလုပ်ထားပါ။
 
-Main branch ပေါ် push ဖြင့် production deploy အောင်မြင်ခဲ့သည့် အထောက်အထားရှိသော်လည်း non-main manual dispatch ကို တားဆီးထားကြောင်း မသက်သေပြနိုင်ပါ။ Main-only guard ကို PR #216 တွင် ထည့်ထားပြီး CI/Preview checks အောင်မြင်သော်လည်း PR သည် merge မလုပ်ရသေးပါ။ GitHub Free + private repository အခြေအနေတွင် Required Reviewers approval gate ကို အသုံးမပြုနိုင်ကြောင်း စစ်ဆေးထားသည်။ Secret values များကို မဖတ်၊ မထုတ်ဖော်၊ မပြောင်းလဲထားပါ။ Production deploy ကို ဤ audit အတွင်း မလုပ်ထားပါ။
+Main branch ပေါ် push ဖြင့် production deploy အောင်မြင်ခဲ့သည့် အထောက်အထားရှိသော်လည်း non-main manual dispatch ကို တားဆီးထားကြောင်း မသက်သေပြနိုင်ပါ။ Main-only guard ကို PR #216 တွင် ထည့်ထားပြီး CI/YAML/Preview checks အားလုံး အောင်မြင်သော်လည်း PR သည် merge မလုပ်ရသေးပါ။ GitHub Free + private repository အခြေအနေတွင် Required Reviewers approval gate ကို အသုံးမပြုနိုင်ကြောင်း စစ်ဆေးထားသည်။ Secret values များကို မဖတ်၊ မထုတ်ဖော်၊ မပြောင်းလဲထားပါ။ Production deploy ကို ဤ audit အတွင်း မလုပ်ထားပါ။
 
 ## Related remediation PRs
 
-- [PR #216](https://github.com/yupn427-hash/burma-gameplay-creator/pull/216) — Main-only Production deploy guard; checks and Cloudflare Preview passed; not merged.
-- [PR #217](https://github.com/yupn427-hash/burma-gameplay-creator/pull/217) — Path-aware Auto-Merge validation; checks and Cloudflare Preview passed; Draft, not merged; no auto-merge experiment performed.
-- [PR #218](https://github.com/yupn427-hash/burma-gameplay-creator/pull/218) — Corrected Agent Team documentation and Stage 0 status; Draft, checks pending at time of this report update.
+- [PR #216](https://github.com/yupn427-hash/burma-gameplay-creator/pull/216) — Main-only Production deploy guard; CI/YAML/Preview passed; not merged.
+- [PR #217](https://github.com/yupn427-hash/burma-gameplay-creator/pull/217) — Path-aware Auto-Merge validation; CI/YAML/Preview passed; Draft, not merged; no privileged auto-merge experiment performed.
+- [PR #218](https://github.com/yupn427-hash/burma-gameplay-creator/pull/218) — Corrected Agent Team documentation and Stage 0 status; CI/Agent Queue/Preview passed; Draft, not merged.
+- [PR #219](https://github.com/yupn427-hash/burma-gameplay-creator/pull/219) — Temporary UI-only workflow-routing test; CI/UI passed, AI and Agent Queue checks correctly not triggered; closed without merge.
 
 ## Merge readiness notes
 
