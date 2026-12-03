@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  prepareQueueCheckpoint,
+  restoreQueueCheckpoint,
+  selectLatestTrustedCheckpoint,
+} from "./restore-queue-checkpoint.mjs";
+
+const NOW = Date.parse("2026-12-03T00:00:00.000Z");
+const queue = { schema_version: 1, updated_at: "2026-12-02T00:00:00.000Z", tasks: [] };
+const legacyState = {
+  schema_version: 1,
+  quota: {
+    policy: "free-tier-only",
+    daily_exhaustion: "persist-checkpoint-and-resume-on-next-scheduled-run",
+    monthly_exhaustion: "wait-for-provider-reset-without-paid-fallback",
+    last_error: null,
+    retry_after: null,
+  },
+};
+
+function comment(payload, { login = "github-actions[bot]", type = "Bot", id = 1 } = {}) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64");
+  return { id, user: { login, type }, body: "<!-- agent-queue-state-v1:" + encoded + " -->" };
+}
+
+function saved(state = legacyState, savedQueue = queue) {
+  return { schema_version: 1, queue: savedQueue, state };
+}
+
+test("selects only the latest checkpoint authored by the trusted GitHub Actions bot", () => {
+  const first = comment(saved(), { id: 1 });
+  const forged = comment(saved({ schema_version: 1, quota: { policy: "paid" } }), { login: "attacker", type: "User", id: 2 });
+  const impostor = comment(saved(), { login: "github-actions[bot]", type: "User", id: 3 });
+  const latest = comment(saved(), { id: 4 });
+  assert.equal(selectLatestTrustedCheckpoint([[first, forged], [impostor, latest]]).id, 4);
+});
+
+test("uses repository seed files when no trusted checkpoint exists", () => {
+  assert.equal(prepareQueueCheckpoint([
+    comment(saved(), { login: "someone-else", type: "User" }),
+  ]), null);
+});
+
+test("migrates legacy state and validates the complete checkpoint before restore", () => {
+  const prepared = prepareQueueCheckpoint([comment(saved())], { now: NOW });
+  assert.deepEqual(prepared.queue, queue);
+  assert.equal(prepared.state.resources.policy, "free-tier-only");
+  assert.equal(prepared.state.resources.providers.gemini, undefined);
+  assert.equal(prepared.state.quota.policy, "free-tier-only");
+});
+
+test("rejects malformed latest trusted checkpoint instead of falling back to an older one", () => {
+  const valid = comment(saved(), { id: 1 });
+  const malformed = { id: 2, user: { login: "github-actions[bot]", type: "Bot" }, body: "<!-- agent-queue-state-v1:not*base64 -->" };
+  assert.throws(() => prepareQueueCheckpoint([valid, malformed], { now: NOW }), /exactly one valid payload marker/);
+});
+
+test("rejects invalid queue payloads before writing either state file", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const invalidQueue = { ...queue, tasks: [{ id: "!" }] };
+  await assert.rejects(
+    restoreQueueCheckpoint([comment(saved(legacyState, invalidQueue))], { root, now: NOW }),
+    /Invalid task id/,
+  );
+  await assert.rejects(fs.access(path.join(root, ".github/agents/tasks.json")), { code: "ENOENT" });
+  await assert.rejects(fs.access(path.join(root, ".github/agents/state.json")), { code: "ENOENT" });
+});
+
+test("rejects paid legacy policy and invalid state before writing", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const paidState = { ...legacyState, quota: { ...legacyState.quota, policy: "paid" } };
+  await assert.rejects(
+    restoreQueueCheckpoint([comment(saved(paidState))], { root, now: NOW }),
+    /free-tier-only/,
+  );
+  await assert.rejects(fs.access(path.join(root, ".github/agents/tasks.json")), { code: "ENOENT" });
+});
+
+test("restores only after validation and persists migrated resources", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = await restoreQueueCheckpoint([comment(saved())], { root, now: NOW });
+  assert.equal(result.queueTasks, 0);
+  assert.equal(result.migrated, true);
+  const restoredState = JSON.parse(await fs.readFile(path.join(root, ".github/agents/state.json"), "utf8"));
+  const restoredQueue = JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
+  assert.equal(restoredState.resources.policy, "free-tier-only");
+  assert.deepEqual(restoredQueue, queue);
+});
