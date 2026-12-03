@@ -102,3 +102,50 @@ test("goal planner does not call the provider when its budget is exhausted", asy
   }), /output-token budget exhausted/);
   assert.equal(called, false);
 });
+
+
+test("goal planner reserves shared quota before the provider and records actual usage", async () => {
+  const events = [];
+  const quotaLedger = {
+    reserve: async (entry) => {
+      events.push({ type: "reserve", entry });
+      return { reservationId: "reservation-1", estimatedInputTokens: 100 };
+    },
+    complete: async (id, usage) => {
+      events.push({ type: "complete", id, usage });
+    },
+    fail: async (id, code) => {
+      events.push({ type: "fail", id, code });
+    },
+  };
+  const result = await invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    runId: "123456789", runAttempt: "1", quotaLedger,
+    budget: { reserve: () => ({ call: 2 }) },
+    fetchImpl: async (_url, options) => {
+      events.push({ type: "provider", body: JSON.parse(options.body) });
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }],
+          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 150 },
+        }),
+      };
+    },
+  });
+  assert.equal(result.goal.id, "goal-1");
+  assert.deepEqual(events.map((event) => event.type), ["reserve", "provider", "complete"]);
+  assert.equal(events[0].entry.idempotencyKey, "123456789:1:build:2:Goal Planner");
+  assert.equal(events[2].id, "reservation-1");
+  assert.equal(events[2].usage.totalTokenCount, 150);
+});
+
+test("goal planner fails closed without a shared quota reservation", async () => {
+  let providerCalled = false;
+  await assert.rejects(invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    runId: "123456789", quotaLedger: { reserve: async () => { throw new Error("ledger unavailable"); } },
+    fetchImpl: async () => { providerCalled = true; throw new Error("provider must not run"); },
+  }), /ledger unavailable/);
+  assert.equal(providerCalled, false);
+});
