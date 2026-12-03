@@ -369,3 +369,19 @@ test("rejects combined token and accumulated usage integer overflow", () => {
     idempotencyKey: "counter-overflow",
   }), /Daily call usage exceeds the safe integer range/);
 });
+
+test("updates ledger timestamp when adding a provider but not when preserving one", () => {
+  const initial = createLedger({ now: NOW });
+  const addedAt = NOW + 5000;
+  const added = ensureProvider(initial, "gemini", { model: "m", limits: LIMITS, now: addedAt });
+  assert.equal(added.updated_at, new Date(addedAt).toISOString());
+  const preserved = ensureProvider(added, "gemini", { model: "other", limits: null, now: addedAt + 5000 });
+  assert.equal(preserved.updated_at, added.updated_at);
+  assert.equal(preserved.providers.gemini.model, "m");
+});
+
+test("rejects invalid retry attempt counts and retry delays", () => {
+  assert.throws(() => classifyFailure({ status: 429, message: "rate limit", now: NOW, attemptCount: Number.NaN }), /attemptCount/);
+  assert.throws(() => classifyFailure({ status: 429, message: "rate limit", now: NOW, retryDelaySeconds: Number.NaN }), /retryDelaySeconds/);
+  assert.throws(() => classifyFailure({ status: 429, message: "rate limit", now: NOW, retryDelaySeconds: -1 }), /retryDelaySeconds/);
+});
