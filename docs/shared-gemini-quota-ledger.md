@@ -27,8 +27,8 @@ Input is estimated conservatively at one token per UTF-8 byte. Output tokens are
 1. Review `supabase/migrations/20261203090000_shared_agent_quota_ledger.sql`.
 2. Apply the migration to the existing Supabase project using the owner's normal migration/release process. Do not apply it from CI.
 3. Add repository Actions variable `SUPABASE_URL` with the existing project's HTTPS API URL.
-4. Add repository Actions secret `SUPABASE_SERVICE_ROLE_KEY` with a backend-only service-role/secret key. Never put it in a variable, source file, issue, artifact, or log.
-5. Confirm that the key belongs to the same Supabase project referenced by `SUPABASE_URL`.
+4. Add repository Actions secret `SUPABASE_SERVICE_ROLE_KEY` with a backend-only legacy `service_role` JWT or new `sb_secret_...` key. Never put it in a variable, source file, issue, artifact, or log.
+5. Confirm that the key belongs to the same Supabase project referenced by `SUPABASE_URL`. The client sends legacy JWT keys in both `apikey` and `Authorization: Bearer`; new `sb_secret_...` keys are sent only in `apikey` because they are not JWTs.
 6. Run a manually approved, low-volume smoke test and verify that reservations and actual usage appear in `agent_private.agent_quota_reservations`. Do not run this against production until the migration and secret are deliberately approved.
 
 The `AI_AGENT_APPROVERS` repository variable is separate and only gates issue-triggered agent runs.
