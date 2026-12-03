@@ -52,7 +52,7 @@ export function evaluateIssueTrigger({
     if (authorAssociation === "OWNER") {
       return { allowed: true, reason: "Repository owner." };
     }
-    return { allowed: false, reason: "Non-owner issue requires a separate approval-label event from an approved maintainer." };
+    return { allowed: false, reason: "Non-owner issue requires a separate " + APPROVAL_LABEL + " label event from an approved maintainer." };
   }
 
   if (action === "labeled") {
