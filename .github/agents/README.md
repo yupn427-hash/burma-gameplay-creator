@@ -28,7 +28,7 @@ The intended policy is deliberately narrow:
 - All `.github/agents/**` Agent Ops files are excluded from auto-merge and require owner review.
 - The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
 - Added lines are screened for selected sensitive runtime capabilities.
-- The exact originating Agent Team run's secret-isolated validation job must succeed; job and check-run results are paginated and every reported check for the exact PR head must complete successfully. The PR head is rechecked immediately before merge, and GitHub's merge request is pinned to that same tested SHA.
+- The exact originating Agent Team run's secret-isolated validation job must succeed; job and check-run results are paginated and every reported check for the exact PR head must finish without failure; neutral and path-filtered skipped checks are non-blocking. The PR head is rechecked immediately before merge, and GitHub's merge request is pinned to that same tested SHA.
 - GitHub merge rules are not bypassed. If GitHub refuses the merge, the PR remains open.
 - Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the low-risk allowlist.
 
