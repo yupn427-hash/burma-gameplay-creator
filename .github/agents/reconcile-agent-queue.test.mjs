@@ -213,3 +213,39 @@ test("a malformed goal-plan on one task does not abort reconciliation of another
   assert.equal(result.queue.tasks[1].status, "completed");
   assert.equal(result.queue.tasks[1].commit_sha, "abc123");
 });
+
+test("publish permission failure retries later without consuming implementation attempts", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "publish_error",
+    retry_after: new Date(now + 24 * 3600_000).toISOString(),
+    message: "Actions PR creation permission is disabled"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for publish failure"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "publish_error");
+  assert.equal(result.queue.tasks[0].attempt_count, 1);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+});
+
+test("validation failures receive a bounded retry delay without being treated as quota", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "validation_error",
+    retry_after: null,
+    message: "Generated patch failed isolated validation"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for validation failure"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "validation_error");
+  assert.equal(result.queue.tasks[0].attempt_count, 2);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 6 * 3600_000);
+});
