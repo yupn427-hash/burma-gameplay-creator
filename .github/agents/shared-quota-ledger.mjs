@@ -102,8 +102,8 @@ export function createSupabaseQuotaLedger({
         p_estimated_input_tokens: estimatedInputTokens,
         p_reserved_output_tokens: reservedOutputTokens,
       });
-      if (typeof result.reservation_id !== "string" || !result.reservation_id) {
-        throw new Error("Shared quota ledger did not return a reservation ID; Gemini request was not authorized.");
+      if (typeof result.reservation_id !== "string" || !result.reservation_id || result.status !== "reserved") {
+        throw new Error("Shared quota ledger did not confirm an active reservation; Gemini request was not authorized.");
       }
       return Object.freeze({ reservationId: result.reservation_id, estimatedInputTokens });
     },
@@ -119,12 +119,15 @@ export function createSupabaseQuotaLedger({
       if (!Number.isSafeInteger(totalTokens) || totalTokens < componentTotal) {
         throw new Error("Gemini usageMetadata token totals are inconsistent; reservation remains conservative.");
       }
-      await rpc("complete_agent_quota", {
+      const result = await rpc("complete_agent_quota", {
         p_reservation_id: reservationId,
         p_prompt_tokens: promptTokens,
         p_output_tokens: outputTokens,
         p_total_tokens: totalTokens,
       });
+      if (result.reservation_id !== reservationId || result.status !== "completed") {
+        throw new Error("Shared quota ledger did not confirm usage reconciliation.");
+      }
       return { promptTokens, outputTokens, totalTokens };
     },
 
@@ -132,10 +135,13 @@ export function createSupabaseQuotaLedger({
       if (typeof reservationId !== "string" || !reservationId) throw new Error("A reservation ID is required.");
       const safeCode = String(failureCode || "provider_error")
         .toLowerCase().replace(/[^a-z0-9_:-]/g, "_").slice(0, 64) || "provider_error";
-      await rpc("fail_agent_quota", {
+      const result = await rpc("fail_agent_quota", {
         p_reservation_id: reservationId,
         p_failure_code: safeCode,
       });
+      if (result.reservation_id !== reservationId || result.status !== "failed") {
+        throw new Error("Shared quota ledger did not confirm failure accounting.");
+      }
     },
   });
 }
