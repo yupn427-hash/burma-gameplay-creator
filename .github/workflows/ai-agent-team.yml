@@ -96,6 +96,8 @@ jobs:
       - name: Generate files using trusted agent runner
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}

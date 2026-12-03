@@ -11,6 +11,21 @@ const validPlan = {
   ],
 };
 
+
+function invokeWithLedger(options) {
+  const quotaLedger = {
+    reserve: async () => ({ reservationId: "test-reservation", estimatedInputTokens: 1 }),
+    complete: async () => {},
+    fail: async () => {},
+  };
+  return invokeGoalPlanner({
+    runId: "123456789",
+    runAttempt: "1",
+    quotaLedger,
+    ...options,
+  });
+}
+
 function mockedFetch(text, status = 200) {
   return async (_url, options) => {
     assert.equal(options.method, "POST");
@@ -25,7 +40,7 @@ function mockedFetch(text, status = 200) {
 }
 
 test("planner returns only normalized validated plan and deterministic execution order", async () => {
-  const result = await invokeGoalPlanner({
+  const result = await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
     fetchImpl: mockedFetch(JSON.stringify(validPlan)),
   });
@@ -38,7 +53,7 @@ test("planner returns only normalized validated plan and deterministic execution
 
 test("planner rejects malformed JSON", async () => {
   await assert.rejects(
-    invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("{") }),
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("{") }),
     /malformed JSON/,
   );
 });
@@ -46,21 +61,21 @@ test("planner rejects malformed JSON", async () => {
 test("planner rejects invalid plans without returning an unvalidated fallback", async () => {
   const invalid = { ...validPlan, tasks: [] };
   await assert.rejects(
-    invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
     /invalid plan/,
   );
 });
 
 test("planner preserves provider status for existing quota classification", async () => {
   await assert.rejects(
-    invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("", 503) }),
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("", 503) }),
     (error) => error.providerStatus === 503 && error.providerCode === "UNAVAILABLE",
   );
 });
 
 test("planner asks for bounded file estimates and dependency-ordered task splitting", async () => {
   let requestBody;
-  await invokeGoalPlanner({
+  await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a large feature", context: "context",
     fetchImpl: async (_url, options) => {
       requestBody = JSON.parse(options.body);
@@ -78,14 +93,14 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
   const oversized = structuredClone(validPlan);
   oversized.tasks[0].estimated_files = 6;
   await assert.rejects(
-    invokeGoalPlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
     /estimated_files must be an integer from 1 to 5/,
   );
 });
 
 test("goal planner reserves its output-token budget before making a provider request", async () => {
   const reservations = [];
-  await invokeGoalPlanner({
+  await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
     budget: { reserve: (entry) => { reservations.push(entry); return { call: 2, remaining_calls: 5 }; } },
     fetchImpl: mockedFetch(JSON.stringify(validPlan)),
@@ -95,10 +110,71 @@ test("goal planner reserves its output-token budget before making a provider req
 
 test("goal planner does not call the provider when its budget is exhausted", async () => {
   let called = false;
-  await assert.rejects(invokeGoalPlanner({
+  await assert.rejects(invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
     budget: { reserve: () => { throw new Error("Agent run output-token budget exhausted"); } },
     fetchImpl: async () => { called = true; throw new Error("Provider should not be called."); },
   }), /output-token budget exhausted/);
   assert.equal(called, false);
+});
+
+
+test("goal planner reserves shared quota before the provider and records actual usage", async () => {
+  const events = [];
+  const quotaLedger = {
+    reserve: async (entry) => {
+      events.push({ type: "reserve", entry });
+      return { reservationId: "reservation-1", estimatedInputTokens: 100 };
+    },
+    complete: async (id, usage) => {
+      events.push({ type: "complete", id, usage });
+    },
+    fail: async (id, code) => {
+      events.push({ type: "fail", id, code });
+    },
+  };
+  const result = await invokeWithLedger({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    runId: "123456789", runAttempt: "1", quotaLedger,
+    budget: { reserve: () => ({ call: 2 }) },
+    fetchImpl: async (_url, options) => {
+      events.push({ type: "provider", body: JSON.parse(options.body) });
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }],
+          usageMetadata: { promptTokenCount: 120, candidatesTokenCount: 30, totalTokenCount: 150 },
+        }),
+      };
+    },
+  });
+  assert.equal(result.goal.id, "goal-1");
+  assert.deepEqual(events.map((event) => event.type), ["reserve", "provider", "complete"]);
+  assert.equal(events[0].entry.idempotencyKey, "123456789:1:build:2:Goal Planner");
+  assert.equal(events[2].id, "reservation-1");
+  assert.equal(events[2].usage.totalTokenCount, 150);
+});
+
+test("goal planner fails closed without a shared quota reservation", async () => {
+  let providerCalled = false;
+  await assert.rejects(invokeWithLedger({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    quotaLedger: {
+      reserve: async () => { throw new Error("ledger unavailable"); },
+      complete: async () => {},
+      fail: async () => {},
+    },
+    fetchImpl: async () => { providerCalled = true; throw new Error("provider must not run"); },
+  }), /ledger unavailable/);
+  assert.equal(providerCalled, false);
+});
+
+test("goal planner refuses to call Gemini when no shared ledger is supplied", async () => {
+  let providerCalled = false;
+  await assert.rejects(invokeGoalPlanner({
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    runId: "123456789",
+    fetchImpl: async () => { providerCalled = true; throw new Error("provider must not run"); },
+  }), /shared quota ledger is required/);
+  assert.equal(providerCalled, false);
 });
