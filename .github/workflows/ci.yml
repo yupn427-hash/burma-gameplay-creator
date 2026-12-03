@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           changed_files="$(git diff --name-only HEAD^1 HEAD^2)"
-          if printf '%s\\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203090000_shared_agent_quota_ledger\\.sql|supabase/tests/shared_agent_quota_ledger\\.test\\.sql|\\.github/agents/|\\.github/workflows/ci\\.yml$)'; then
+          if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203090000_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/|[.]github/workflows/ci[.]yml$)'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
