@@ -48,13 +48,19 @@ export function createSupabaseQuotaLedger({
   async function rpc(name, args) {
     let response;
     try {
+      const headers = {
+        "content-type": "application/json",
+        apikey: serviceRoleKey,
+      };
+      // Supabase's new sb_secret_* keys are opaque API keys, not JWTs.
+      // Sending one as Authorization: Bearer causes Invalid JWT. Legacy
+      // service_role keys are JWTs and still need the bearer role claim.
+      if (!serviceRoleKey.startsWith("sb_secret_")) {
+        headers.authorization = "Bearer " + serviceRoleKey;
+      }
       response = await fetchImpl(baseUrl + "/rest/v1/rpc/" + name, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          apikey: serviceRoleKey,
-          authorization: "Bearer " + serviceRoleKey,
-        },
+        headers,
         body: JSON.stringify(args),
       });
     } catch {
