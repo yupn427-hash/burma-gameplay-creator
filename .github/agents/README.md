@@ -45,6 +45,8 @@ When the issue is opened, GitHub Actions recognizes the marker and starts the ag
 
 The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
 
+Issue-trigger safety: owner-authored marked issues may start on open/reopen. A non-owner issue does not start merely because it already has the approval label; an approved maintainer must apply `ai-agent-approved` as a separate label event. The maintainer's GitHub login must be listed in the repository variable `AI_AGENT_APPROVERS` (comma-separated). If the variable is empty or unset, non-owner issue-triggered runs are denied. Manual workflow dispatch remains available to repository maintainers.
+
 ## Run it from GitHub Actions
 
 1. Open **Actions → AI Agent Team**.
