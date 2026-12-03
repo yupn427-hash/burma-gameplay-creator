@@ -86,9 +86,9 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   const sharedReservation = await SHARED_QUOTA_LEDGER.reserve({
-    idempotencyKey: GITHUB_RUN_ID + ":" + GITHUB_RUN_ATTEMPT + ":" + MODE + ":" + reservation.call + ":" + role,
+    idempotencyKey: GITHUB_RUN_ID + ":" + GITHUB_RUN_ATTEMPT + ":" + MODE + ":" + reservation.call,
     runId: GITHUB_RUN_ID,
-    callId: MODE + ":" + reservation.call + ":" + role,
+    callId: MODE + ":" + reservation.call,
     inputText: role + "\n\n" + inputText,
     reservedOutputTokens: maxTokens,
   });
