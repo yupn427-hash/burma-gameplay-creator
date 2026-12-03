@@ -125,10 +125,40 @@ jobs:
           console.log('Concurrent reservation test passed: 12 accepted, 1 rejected.');
           NODE
 
-      - name: Allow the rolling RPM window to expire before the live request
+      - name: Start Supabase-compatible REST path adapter for local PostgREST
         run: |
-          echo "Waiting 65 seconds so the 12 accepted concurrency reservations leave the rolling 60-second RPM window."
-          sleep 65
+          node --input-type=module <<'NODE' &
+          import http from 'node:http';
+
+          const upstream = 'http://127.0.0.1:3000';
+          const server = http.createServer(async (request, response) => {
+            try {
+              const incoming = new URL(request.url, 'http://127.0.0.1:3001');
+              if (!incoming.pathname.startsWith('/rest/v1/')) {
+                response.writeHead(404).end();
+                return;
+              }
+              const target = upstream + incoming.pathname.slice('/rest/v1'.length) + incoming.search;
+              const headers = { ...request.headers, host: '127.0.0.1:3000' };
+              const body = ['GET', 'HEAD'].includes(request.method) ? undefined : request;
+              const proxied = await fetch(target, { method: request.method, headers, body, duplex: body ? 'half' : undefined });
+              response.writeHead(proxied.status, Object.fromEntries(proxied.headers));
+              response.end(Buffer.from(await proxied.arrayBuffer()));
+            } catch {
+              response.writeHead(502).end();
+            }
+          });
+          server.listen(3001, '127.0.0.1');
+          NODE
+          for attempt in $(seq 1 20); do
+            if curl --silent --output /dev/null http://127.0.0.1:3001/rest/v1/; then
+              echo "Local Supabase-compatible REST adapter is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Local REST adapter did not become ready."
+          exit 1
 
       - name: Run quota client unit tests
         run: node --test .github/agents/shared-quota-ledger.test.mjs .github/agents/goal-planner.test.mjs .github/agents/quota-policy.test.mjs
