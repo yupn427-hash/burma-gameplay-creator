@@ -18,7 +18,7 @@ export class AgentBudget {
   }
 
   reserve({ role = "agent", maxOutputTokens } = {}) {
-    if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1) {
+    if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
       throw new Error("A positive maxOutputTokens safe-integer reservation is required.");
     }
     const elapsedMs = this.now() - this.startedAt;
