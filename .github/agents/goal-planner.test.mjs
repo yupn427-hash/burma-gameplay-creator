@@ -292,3 +292,13 @@ test("planner rejects schema-incomplete model output instead of inventing criter
     /acceptance criteria must be a non-empty array/,
   );
 });
+
+
+test("planner locally requires explicit planning version 2", async () => {
+  const legacy = structuredClone(validPlan);
+  delete legacy.planning_version;
+  await assert.rejects(
+    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(legacy)) }),
+    /must return planning_version 2/,
+  );
+});
