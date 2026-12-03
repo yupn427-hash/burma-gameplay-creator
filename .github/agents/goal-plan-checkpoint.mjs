@@ -3,6 +3,13 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 
+export function createIssueCommentArgs(issueNumber, comment, repository = process.env.GITHUB_REPOSITORY || "") {
+  if (!/^[0-9]+$/.test(String(issueNumber))) throw new Error("A valid originating issue number is required.");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("GITHUB_REPOSITORY must be set to owner/repository for issue checkpoint persistence.");
+  if (typeof comment !== "string" || !comment.trim()) throw new Error("A non-empty checkpoint comment is required.");
+  return ["issue", "comment", String(issueNumber), "--repo", repository, "--body", comment];
+}
+
 export function createGoalPlanCheckpoint(raw) {
   let candidate;
   try { candidate = typeof raw === "string" ? JSON.parse(raw) : raw; }
@@ -19,15 +26,18 @@ async function main() {
   const file = process.argv[2];
   const issueNumber = process.env.ISSUE_NUMBER || "";
   if (!file) throw new Error("A goal-plan artifact path is required.");
-  if (!/^[0-9]+$/.test(issueNumber)) throw new Error("A valid originating issue number is required.");
+  createIssueCommentArgs(issueNumber, "validation", process.env.GITHUB_REPOSITORY || "");
   let raw;
   try { raw = await fs.readFile(file, "utf8"); }
   catch (error) {
-    if (error?.code === "ENOENT") { console.log("No validated goal plan was produced; nothing to persist."); return; }
+    if (error?.code === "ENOENT") {
+      console.log("::warning::No validated goal-plan artifact was downloaded; checkpoint persistence was skipped.");
+      return;
+    }
     throw error;
   }
   const checkpoint = createGoalPlanCheckpoint(raw);
-  execFileSync("gh", ["issue", "comment", issueNumber, "--body", checkpoint.comment], { stdio: "inherit", env: process.env });
+  execFileSync("gh", createIssueCommentArgs(issueNumber, checkpoint.comment), { stdio: "inherit", env: process.env });
   console.log("Persisted validated goal plan checkpoint to issue #" + issueNumber + ".");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) main().catch((error) => { console.error(error.message); process.exitCode = 1; });
