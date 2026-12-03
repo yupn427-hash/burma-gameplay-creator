@@ -103,7 +103,7 @@ jobs:
           echo "Local REST adapter did not become ready."
           exit 1
       - name: Run mock Gemini integration against the real disposable ledger
-        run: node --test .github/agents/mock-gemini-quota-integration.test.mjs
+        run: node --test .github/agents/mock-gemini-quota-integration.integration.mjs
       - name: Verify durable quota outcomes in PostgreSQL
         env:
           PGPASSWORD: postgres-test-password
