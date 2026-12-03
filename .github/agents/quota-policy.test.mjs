@@ -36,6 +36,18 @@ test("network transport failures use bounded retry instead of blocking the task"
   }
 });
 
+test("HTTP-success malformed model output is classified separately and is not retried", () => {
+  const result = classifyGeminiFailure({
+    status: 200,
+    code: "MALFORMED_RESPONSE",
+    message: "Goal planner returned malformed JSON (HTTP 200).",
+    now,
+  });
+  assert.equal(result.kind, "invalid_model_response");
+  assert.equal(result.provider_status, 200);
+  assert.equal(result.retry_after, null);
+});
+
 test("unknown zero-status errors remain non-retryable", () => {
   const result = classifyGeminiFailure({ status: 0, message: "Malformed agent response", now });
   assert.equal(result.kind, "provider_error");
