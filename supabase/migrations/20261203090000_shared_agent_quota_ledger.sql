@@ -31,6 +31,14 @@ create table if not exists agent_private.agent_quota_reservations (
         and actual_total_tokens >= actual_prompt_tokens::bigint + actual_output_tokens::bigint
       )
     )
+  ),
+  constraint agent_quota_reservations_completion_state_check check (
+    (status = 'completed' and actual_total_tokens is not null and completed_at is not null)
+    or (status <> 'completed' and actual_total_tokens is null and completed_at is null)
+  ),
+  constraint agent_quota_reservations_failure_state_check check (
+    (status = 'failed' and failure_code is not null)
+    or (status <> 'failed' and failure_code is null)
   )
 );
 
