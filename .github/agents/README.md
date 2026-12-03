@@ -25,14 +25,14 @@ The separate **AI Agent Safe Auto-Merge** workflow is intended to inspect a PR c
 
 The intended policy is deliberately narrow:
 - Only changes under `src/components/ui/` or to `src/styles.css` are candidates for UI-only auto-merge.
-- Agent maintenance files may be considered only by the separately defined guarded Agent Ops policy.
+- All `.github/agents/**` Agent Ops files are excluded from auto-merge and require owner review.
 - The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
 - Added lines are screened for selected sensitive runtime capabilities.
-- Required validation must match the exact tested commit and the workflows relevant to the changed paths.
+- The exact originating Agent Team run's secret-isolated validation job must succeed; every additional check reported for the exact PR head must also complete successfully.
 - GitHub merge rules are not bypassed. If GitHub refuses the merge, the PR remains open.
 - Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the low-risk allowlist.
 
-The path-aware validation correction is under review in PR #217. Until it is merged and a controlled eligible-path test has succeeded, **do not treat autonomous auto-merge as verified or operational**. No production deploy is performed by the Agent Team workflow.
+The source-run-aware, UI-only validation correction is under review in PR #217. Until it is merged and a controlled eligible-path test has succeeded, **do not treat autonomous auto-merge as verified or operational**. No production deploy is performed by the Agent Team workflow.
 
 When an eligible PR is merged to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. A main-branch deploy guard is under review separately in PR #216.
 
@@ -71,7 +71,7 @@ When the issue is opened, GitHub Actions recognizes the marker and starts the ag
 - No production secrets are exposed to the model.
 - The full generated-patch validation job runs without Gemini secrets or a write token.
 - Current Debugger repair is limited to generated-patch preflight errors. Full build/type-check/lint/test failures are not automatically repaired yet.
-- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only considers a narrow allowlist after exact tested SHA and relevant validation checks pass.
+- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only considers the UI-only allowlist after exact tested SHA, originating-run validation and any reported PR checks pass. All Agent Ops files remain owner-review-only.
 - A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
 
 ## Autonomous organization foundation
