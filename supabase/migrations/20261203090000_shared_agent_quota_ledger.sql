@@ -70,7 +70,7 @@ declare
   v_existing agent_quota_reservations%rowtype;
   v_reservation_id uuid;
   v_now timestamptz;
-  v_utc_day timestamptz;
+  v_provider_day_start timestamptz;
   v_rpd bigint;
   v_rpm bigint;
   v_tpm bigint;
@@ -97,7 +97,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('gemini-free-tier-quota-v1', 0));
   -- Capture time after the lock so a long lock wait cannot use a stale rate window.
   v_now := clock_timestamp();
-  v_utc_day := date_trunc('day', v_now at time zone 'UTC') at time zone 'UTC';
+  v_provider_day_start := date_trunc('day', v_now at time zone 'America/Los_Angeles') at time zone 'America/Los_Angeles';
 
   update agent_private.agent_quota_reservations
      set status = 'expired'
@@ -125,7 +125,7 @@ begin
 
   select count(*) into v_rpd
     from agent_private.agent_quota_reservations
-   where reserved_at >= v_utc_day;
+   where reserved_at >= v_provider_day_start;
   if v_rpd >= 450 then
     raise exception using errcode = 'P0001', message = 'quota_exhausted:rpd';
   end if;
