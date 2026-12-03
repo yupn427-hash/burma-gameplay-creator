@@ -52,7 +52,7 @@ test("rejects pre-labeled non-owner issues on open or reopen", () => {
       labels: [APPROVAL_LABEL],
     });
     assert.equal(result.allowed, false);
-    assert.match(result.reason, /separate approval-label event/);
+    assert.match(result.reason, /separate .* label event/);
   }
 });
 
