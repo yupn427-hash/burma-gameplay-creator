@@ -125,10 +125,10 @@ jobs:
           console.log('Concurrent reservation test passed: 12 accepted, 1 rejected.');
           NODE
 
-      - name: Clear only disposable concurrency-test rows
-        env:
-          PGPASSWORD: postgres-test-password
-        run: psql -h 127.0.0.1 -U postgres -d quota_test -v ON_ERROR_STOP=1 -c "TRUNCATE agent_private.agent_quota_reservations;"
+      - name: Allow the rolling RPM window to expire before the live request
+        run: |
+          echo "Waiting 65 seconds so the 12 accepted concurrency reservations leave the rolling 60-second RPM window."
+          sleep 65
 
       - name: Run quota client unit tests
         run: node --test .github/agents/shared-quota-ledger.test.mjs .github/agents/goal-planner.test.mjs .github/agents/quota-policy.test.mjs
