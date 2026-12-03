@@ -73,7 +73,7 @@ test("planner preserves provider status for existing quota classification", asyn
   );
 });
 
-test("planner asks for bounded file estimates and dependency-ordered task splitting", async () => {
+test("planner keeps the Gemini response schema structural and validates bounds locally", async () => {
   let requestBody;
   await invokeWithLedger({
     model: "test-model", apiKey: "test-key", task: "Implement a large feature", context: "context",
@@ -83,18 +83,31 @@ test("planner asks for bounded file estimates and dependency-ordered task splitt
     },
   });
   const instruction = requestBody.systemInstruction.parts[0].text;
+  const schema = requestBody.generationConfig.responseSchema;
+  const task = schema.properties.tasks.items;
   assert.match(instruction, /planning_version must be 2/);
   assert.match(instruction, /never omit acceptance_criteria or definition_of_done/);
-  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
-  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.minimum, 2);
-  assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.maximum, 2);
-  assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("acceptance_criteria"));
-  assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("definition_of_done"));
-  assert.match(instruction, /estimated_files/);
-  assert.match(instruction, /definition_of_done/);
   assert.match(instruction, /split it into smaller independently verifiable tasks/);
-});
+  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
+  assert.equal(schema.type, "OBJECT");
+  assert.equal(schema.properties.planning_version.type, "INTEGER");
+  assert.equal(schema.properties.goal.properties.acceptance_criteria.type, "ARRAY");
+  assert.equal(schema.properties.tasks.type, "ARRAY");
+  assert.equal(task.properties.acceptance_criteria.type, "ARRAY");
+  assert.equal(task.properties.definition_of_done.type, "ARRAY");
+  assert.equal(task.properties.estimated_files.type, "INTEGER");
+  assert.equal(task.properties.dependencies.items.type, "STRING");
 
+  const forbiddenKeys = new Set(["required", "minItems", "maxItems", "minimum", "maximum", "pattern", "format", "enum"]);
+  const visit = (node) => {
+    if (!node || typeof node !== "object") return;
+    for (const key of Object.keys(node)) {
+      assert.equal(forbiddenKeys.has(key), false, `provider schema must not contain ${key}`);
+      visit(node[key]);
+    }
+  };
+  visit(schema);
+});
 test("planner rejects a v2 task whose file estimate exceeds the five-file limit", async () => {
   const oversized = structuredClone(validPlan);
   oversized.tasks[0].estimated_files = 6;
@@ -255,30 +268,22 @@ test("planner records one quota failure after bounded transient retries are exha
   assert.equal(events.some((event) => event === "complete"), false);
 });
 
-test("planner schema requires acceptance criteria and definition of done for every task", async () => {
+test("planner declares every plan field by type without provider-side required constraints", async () => {
   let schema;
   await invokeWithLedger({
-    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
+    model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "",
     fetchImpl: async (_url, options) => {
       schema = JSON.parse(options.body).generationConfig.responseSchema;
       return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(validPlan) }] } }] }) };
     },
   });
   const task = schema.properties.tasks.items;
-  assert.ok(task.required.includes("acceptance_criteria"));
-  assert.ok(task.required.includes("definition_of_done"));
-  assert.equal(task.properties.estimated_files.minimum, 1);
-  assert.equal(task.properties.estimated_files.maximum, 5);
-  assert.equal(schema.properties.planning_version.minimum, 2);
-  assert.equal(schema.properties.planning_version.maximum, 2);
-  assert.equal(task.properties.acceptance_criteria.type, "ARRAY");
-  assert.equal(task.properties.acceptance_criteria.minItems, "1");
-  assert.equal(task.properties.acceptance_criteria.maxItems, "8");
-  assert.equal(task.properties.acceptance_criteria.items.type, "STRING");
-  assert.equal(schema.properties.tasks.minItems, "1");
-  assert.equal(schema.properties.tasks.maxItems, "25");
+  assert.deepEqual(Object.keys(schema.properties).sort(), ["goal", "planning_version", "tasks"]);
+  assert.deepEqual(Object.keys(schema.properties.goal.properties).sort(), ["acceptance_criteria", "definition_of_done", "id", "outcome", "title"]);
+  assert.deepEqual(Object.keys(task.properties).sort(), ["acceptance_criteria", "definition_of_done", "dependencies", "estimated_files", "id", "priority", "risk", "title"]);
+  assert.equal(Object.hasOwn(schema, "required"), false);
+  assert.equal(Object.hasOwn(task, "required"), false);
 });
-
 test("planner rejects schema-incomplete model output instead of inventing criteria", async () => {
   const incomplete = structuredClone(validPlan);
   delete incomplete.tasks[0].acceptance_criteria;
