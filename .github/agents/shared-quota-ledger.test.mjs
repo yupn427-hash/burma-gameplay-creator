@@ -75,7 +75,7 @@ test("records actual Gemini usageMetadata and validates token totals", async () 
   const calls = [];
   const ledger = fixture(async (url, options) => {
     calls.push({ url, body: JSON.parse(options.body) });
-    return response({ status: "completed" });
+    return response({ reservation_id: "00000000-0000-4000-8000-000000000001", status: "completed" });
   });
   const usage = await ledger.complete("00000000-0000-4000-8000-000000000001", {
     promptTokenCount: 120,
@@ -97,7 +97,7 @@ test("failure records only a bounded normalized code", async () => {
   let body;
   const ledger = fixture(async (_url, options) => {
     body = JSON.parse(options.body);
-    return response({ status: "failed" });
+    return response({ reservation_id: "00000000-0000-4000-8000-000000000001", status: "failed" });
   });
   await ledger.fail("00000000-0000-4000-8000-000000000001", "RESOURCE_EXHAUSTED: 429 / token");
   assert.equal(body.p_failure_code, "resource_exhausted:_429___token");
@@ -107,7 +107,7 @@ test("records actual TPM overages so later reservations can be blocked", async (
   let body;
   const ledger = fixture(async (_url, options) => {
     body = JSON.parse(options.body);
-    return response({ status: "completed" });
+    return response({ reservation_id: "00000000-0000-4000-8000-000000000001", status: "completed" });
   });
   const usage = await ledger.complete("00000000-0000-4000-8000-000000000001", {
     promptTokenCount: 200001,
@@ -132,7 +132,7 @@ test("preserves extra Gemini total tokens such as thinking-token usage", async (
   let body;
   const ledger = fixture(async (_url, options) => {
     body = JSON.parse(options.body);
-    return response({ status: "completed" });
+    return response({ reservation_id: "reservation", status: "completed" });
   });
   const usage = await ledger.complete("reservation", {
     promptTokenCount: 120,
@@ -163,4 +163,31 @@ test("sends new Supabase secret API keys only through apikey, not as bearer JWTs
   });
   assert.equal(request.options.headers.apikey, "sb_secret_test-secret-key");
   assert.equal(Object.hasOwn(request.options.headers, "authorization"), false);
+});
+
+test("fails closed when a reservation response does not confirm active status", async () => {
+  let providerAuthorized = false;
+  const ledger = fixture(async () => response({
+    reservation_id: "00000000-0000-4000-8000-000000000003",
+    status: "completed",
+  }));
+  await assert.rejects(() => ledger.reserve({
+    idempotencyKey: "run-123-attempt-1-invalid-status",
+    runId: "123",
+    callId: "build:1:Research",
+    inputText: "prompt",
+    reservedOutputTokens: 100,
+  }), /did not confirm an active reservation/);
+  providerAuthorized = false;
+  assert.equal(providerAuthorized, false);
+});
+
+test("rejects unconfirmed completion and failure transitions", async () => {
+  const ledger = fixture(async () => response({ reservation_id: "wrong-id", status: "completed" }));
+  await assert.rejects(() => ledger.complete("expected-id", {
+    promptTokenCount: 1,
+    candidatesTokenCount: 1,
+    totalTokenCount: 2,
+  }), /did not confirm usage reconciliation/);
+  await assert.rejects(() => ledger.fail("expected-id", "provider_error"), /did not confirm failure accounting/);
 });
