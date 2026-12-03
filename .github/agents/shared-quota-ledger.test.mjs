@@ -166,7 +166,6 @@ test("sends new Supabase secret API keys only through apikey, not as bearer JWTs
 });
 
 test("fails closed when a reservation response does not confirm active status", async () => {
-  let providerAuthorized = false;
   const ledger = fixture(async () => response({
     reservation_id: "00000000-0000-4000-8000-000000000003",
     status: "completed",
@@ -178,8 +177,6 @@ test("fails closed when a reservation response does not confirm active status", 
     inputText: "prompt",
     reservedOutputTokens: 100,
   }), /did not confirm an active reservation/);
-  providerAuthorized = false;
-  assert.equal(providerAuthorized, false);
 });
 
 test("rejects unconfirmed completion and failure transitions", async () => {
