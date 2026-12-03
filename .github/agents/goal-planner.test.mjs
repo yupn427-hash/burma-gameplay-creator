@@ -85,7 +85,7 @@ test("planner asks for bounded file estimates and dependency-ordered task splitt
   const instruction = requestBody.systemInstruction.parts[0].text;
   assert.match(instruction, /planning_version must be 2/);
   assert.match(instruction, /never omit acceptance_criteria or definition_of_done/);
-  assert.match(requestBody.generationConfig.responseMimeType, /application\\/json/);
+  assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
   assert.equal(requestBody.generationConfig.responseSchema.properties.planning_version.enum[0], 2);
   assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("acceptance_criteria"));
   assert.ok(requestBody.generationConfig.responseSchema.properties.tasks.items.required.includes("definition_of_done"));
