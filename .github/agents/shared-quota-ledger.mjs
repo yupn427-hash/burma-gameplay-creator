@@ -6,6 +6,13 @@ function requirePositiveSafeInteger(value, label) {
   }
 }
 
+function requireNonNegativePostgresInteger(value, label, allowZero = true) {
+  const minimum = allowZero ? 0 : 1;
+  if (!Number.isSafeInteger(value) || value < minimum || value > 2147483647) {
+    throw new Error(label + " must be a PostgreSQL integer in the allowed range.");
+  }
+}
+
 function normalizeBaseUrl(value) {
   if (typeof value !== "string" || !value.trim()) {
     throw new Error("Shared quota ledger is required: SUPABASE_URL is missing.");
@@ -99,10 +106,8 @@ export function createSupabaseQuotaLedger({
       if (typeof reservationId !== "string" || !reservationId) throw new Error("A reservation ID is required.");
       const promptTokens = usageMetadata?.promptTokenCount;
       const outputTokens = usageMetadata?.candidatesTokenCount;
-      requirePositiveSafeInteger(promptTokens, "usageMetadata.promptTokenCount");
-      if (!Number.isSafeInteger(outputTokens) || outputTokens < 0) {
-        throw new Error("usageMetadata.candidatesTokenCount must be a non-negative safe integer.");
-      }
+      requireNonNegativePostgresInteger(promptTokens, "usageMetadata.promptTokenCount", false);
+      requireNonNegativePostgresInteger(outputTokens, "usageMetadata.candidatesTokenCount", true);
       const totalTokens = promptTokens + outputTokens;
       if (!Number.isSafeInteger(totalTokens) ||
           (usageMetadata.totalTokenCount !== undefined && usageMetadata.totalTokenCount !== totalTokens)) {
