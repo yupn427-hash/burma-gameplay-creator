@@ -20,7 +20,6 @@ type AiRuntimeEnv = {
   AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
   GEMINI_API_KEY?: string;
-  GEMINI_API_KEY_BACKUP?: string;
   OPENAI_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
@@ -84,7 +83,6 @@ function getAiRuntimeEnv(override?: Partial<AiRuntimeEnv>): AiRuntimeEnv {
     AI_PROVIDER_CREATIVE: runtimeEnv?.AI_PROVIDER_CREATIVE ?? localEnv.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: runtimeEnv?.AI_FALLBACK_PROVIDERS ?? localEnv.AI_FALLBACK_PROVIDERS,
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
-    GEMINI_API_KEY_BACKUP: runtimeEnv?.GEMINI_API_KEY_BACKUP ?? localEnv.GEMINI_API_KEY_BACKUP,
     OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
     OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
     GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
@@ -458,7 +456,7 @@ function getProviderConfig(override?: Partial<AiRuntimeEnv>) {
     AI_PROVIDER: env.AI_PROVIDER, AI_PROVIDER_FAST: env.AI_PROVIDER_FAST,
     AI_PROVIDER_REASONING: env.AI_PROVIDER_REASONING, AI_PROVIDER_CREATIVE: env.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: env.AI_FALLBACK_PROVIDERS,
-    GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_API_KEY_BACKUP: env.GEMINI_API_KEY_BACKUP,
+    GEMINI_API_KEY: env.GEMINI_API_KEY,
     OPENAI_API_KEY: env.OPENAI_API_KEY,
     OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
     AI: env.AI,
@@ -754,9 +752,8 @@ type ProviderResult = {
 function providerApiKey(
   provider: "gemini" | "openai" | "cloudflare" | "openrouter",
   config: ReturnType<typeof getProviderConfig>,
-  apiKeySlot: "primary" | "backup" = "primary",
 ) {
-  if (provider === "gemini") return apiKeySlot === "backup" ? config.GEMINI_API_KEY_BACKUP : config.GEMINI_API_KEY;
+  if (provider === "gemini") return config.GEMINI_API_KEY;
   if (provider === "openai") return config.OPENAI_API_KEY;
   if (provider === "openrouter") return config.OPENROUTER_API_KEY;
   return config.AI ? "cloudflare-workers-ai-binding" : undefined;
@@ -792,7 +789,7 @@ async function requestJson(
 
   let lastError: unknown;
   for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
-    const apiKey = providerApiKey(candidate.provider, config, candidate.apiKeySlot);
+    const apiKey = providerApiKey(candidate.provider, config);
     if (!apiKey) continue;
     console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
