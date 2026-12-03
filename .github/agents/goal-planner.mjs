@@ -10,12 +10,13 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
+  const systemPrompt = "You are the Goal Planning Agent. Return JSON only with planning_version: 2, one goal (id, title, outcome, acceptance_criteria), and a non-empty tasks array containing at most 25 tasks. Goal and task IDs must be stable lowercase slugs of 3-64 characters matching letters, digits and hyphens. Each task must contain id, title, acceptance_criteria, a finite numeric priority, a non-empty risk string, estimated_files (an integer from 1 to 5), definition_of_done (a non-empty array of explicit verifiable checks), and dependencies (an array of IDs from this same plan). The goal must also include a non-empty definition_of_done array. Estimate the number of files each task will likely change. If any task would require more than five files, split it into smaller independently verifiable tasks, give each subtask its own stable ID and acceptance criteria, and connect them with dependencies in execution order. Never return a task with estimated_files above 5. Do not include status, completed, or completion evidence claims.";
   const inputText = "Task:\n" + task + "\n\nRepository context:\n" + context;
   const sharedReservation = quotaLedger ? await quotaLedger.reserve({
     idempotencyKey: runId + ":" + runAttempt + ":build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
     runId,
     callId: "build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
-    inputText: "Goal Planning Agent\n" + inputText,
+    inputText: systemPrompt + "\n" + inputText,
     reservedOutputTokens: 8000,
   }) : null;
   const response = await fetchImpl(
@@ -26,7 +27,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
       body: JSON.stringify({
         systemInstruction: {
           parts: [{
-            text: "You are the Goal Planning Agent. Return JSON only with planning_version: 2, one goal (id, title, outcome, acceptance_criteria), and a non-empty tasks array containing at most 25 tasks. Goal and task IDs must be stable lowercase slugs of 3-64 characters matching letters, digits and hyphens. Each task must contain id, title, acceptance_criteria, a finite numeric priority, a non-empty risk string, estimated_files (an integer from 1 to 5), definition_of_done (a non-empty array of explicit verifiable checks), and dependencies (an array of IDs from this same plan). The goal must also include a non-empty definition_of_done array. Estimate the number of files each task will likely change. If any task would require more than five files, split it into smaller independently verifiable tasks, give each subtask its own stable ID and acceptance criteria, and connect them with dependencies in execution order. Never return a task with estimated_files above 5. Do not include status, completed, or completion evidence claims."
+            text: systemPrompt
           }],
         },
         contents: [{
