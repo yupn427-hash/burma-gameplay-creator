@@ -103,31 +103,39 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
-    env:
-      POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Prepare isolated PostgreSQL roles and copy SQL
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;"
           docker cp supabase/migrations/20261203090000_shared_agent_quota_ledger.sql "$POSTGRES_CONTAINER:/tmp/shared-quota-migration.sql"
           docker cp supabase/tests/shared_agent_quota_ledger.test.sql "$POSTGRES_CONTAINER:/tmp/shared-quota-test.sql"
       - name: Apply migration to disposable PostgreSQL only
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/shared-quota-migration.sql
       - name: Verify idempotency, usage, failure, lease, RPM, TPM and RPD
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/shared-quota-test.sql
       - name: Verify service-role-only RPC access
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "SET ROLE service_role; SET request.jwt.claim.role = 'service_role'; SELECT public.reserve_agent_quota('ci-service-role-key-001', 'ci-service-role-run', 'ci-service-role-call', 100, 100);"
           docker exec "$POSTGRES_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "TRUNCATE agent_private.agent_quota_reservations;"
       - name: Verify concurrent reservations cannot exceed RPM
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           rm -f /tmp/shared-quota-*.status /tmp/shared-quota-*.log
