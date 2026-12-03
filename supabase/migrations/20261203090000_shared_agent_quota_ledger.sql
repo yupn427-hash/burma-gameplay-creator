@@ -67,7 +67,11 @@ declare
   v_rpm bigint;
   v_tpm bigint;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+  if coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' then
     raise exception using errcode = '42501', message = 'service_role required';
   end if;
   if p_idempotency_key is null or length(p_idempotency_key) < 8 or length(p_idempotency_key) > 200
@@ -158,7 +162,11 @@ as $$
 declare
   v_row agent_quota_reservations%rowtype;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+  if coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' then
     raise exception using errcode = '42501', message = 'service_role required';
   end if;
   if p_reservation_id is null or p_prompt_tokens is null or p_output_tokens is null
@@ -207,7 +215,11 @@ declare
   v_status text;
   v_code text;
 begin
-  if coalesce(current_setting('request.jwt.claim.role', true), '') <> 'service_role' then
+  if coalesce(
+    nullif(current_setting('request.jwt.claim.role', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+    ''
+  ) <> 'service_role' then
     raise exception using errcode = '42501', message = 'service_role required';
   end if;
   if p_reservation_id is null or p_failure_code is null
