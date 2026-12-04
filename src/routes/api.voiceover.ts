@@ -15,7 +15,11 @@ export const Route = createFileRoute("/api/voiceover")({
         try {
           let body: { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
           try {
-            body = await request.json() as typeof body;
+            const parsed: unknown = await request.json();
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              return Response.json({ error: "Request JSON မှာ Object ပုံစံဖြစ်ရပါမယ်။" }, { status: 400 });
+            }
+            body = parsed as typeof body;
           } catch {
             return Response.json({ error: "Request JSON မမှန်ကန်ပါ။ ပြန်စစ်ပြီး ထပ်ကြိုးစားပါ။" }, { status: 400 });
           }
