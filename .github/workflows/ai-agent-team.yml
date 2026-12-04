@@ -8,12 +8,13 @@ on:
         required: true
         type: string
       provider:
-        description: "AI provider (Groq uses the Free Tier GPT-OSS 120B model)"
+        description: "AI provider (Cloudflare uses Workers AI Free allocation)"
         required: true
         type: choice
         options:
           - gemini
           - groq
+          - cloudflare
         default: gemini
       task_id:
         description: "Stable queue task ID (set by the dispatcher)"
@@ -38,7 +39,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-agent-team-${{ inputs.provider == 'groq' && 'groq' || github.event.issue.number || github.ref }}
+  group: ai-agent-team-${{ inputs.provider || 'gemini' }}-${{ github.event.issue.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -102,7 +103,7 @@ jobs:
         with:
           node-version: 22
       - name: Generate files using Gemini
-        if: inputs.provider != 'groq'
+        if: inputs.provider != 'groq' && inputs.provider != 'cloudflare'
         env:
           AGENT_PROVIDER: gemini
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -120,6 +121,21 @@ jobs:
         env:
           AGENT_PROVIDER: groq
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
+          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
+        run: node .github/agents/run-agents.mjs build
+      - name: Generate files using Cloudflare Workers AI Free Tier
+        if: inputs.provider == 'cloudflare'
+        env:
+          AGENT_PROVIDER: cloudflare
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
