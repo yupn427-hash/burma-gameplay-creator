@@ -25,7 +25,44 @@ export function extractGeminiAudioBase64(payload: unknown): string | null {
   return null;
 }
 
-/** Validate base64 and the RIFF/WAVE signature before exposing a download. */
+
+export class BoundedBodyError extends Error {
+  constructor() {
+    super("Request or response body exceeded the configured size limit.");
+    this.name = "BoundedBodyError";
+  }
+}
+
+/** Read a stream without ever buffering more than maxBytes in memory. */
+export async function readBoundedText(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<string> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error("Invalid body size limit.");
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  const parts: string[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel("Body size limit exceeded.").catch(() => undefined);
+        throw new BoundedBodyError();
+      }
+      parts.push(decoder.decode(value, { stream: true }));
+    }
+    parts.push(decoder.decode());
+    return parts.join("");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/** Validate a bounded base64-encoded PCM WAV, parsing RIFF chunks rather than assuming fixed offsets. */
 export function isValidGeminiWavBase64(value: string): boolean {
   if (value.length < 24
     || value.length > MAX_AUDIO_BASE64_LENGTH
@@ -33,24 +70,52 @@ export function isValidGeminiWavBase64(value: string): boolean {
     || !BASE64_PATTERN.test(value)) return false;
 
   try {
-    const header = atob(value.slice(0, 60));
-    if (header.length < 44
-      || header.slice(0, 4) !== "RIFF"
-      || header.slice(8, 12) !== "WAVE"
-      || header.slice(12, 16) !== "fmt "
-      || header.slice(36, 40) !== "data") return false;
+    const binary = atob(value);
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    if (bytes.length < 44) return false;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const readFourCC = (offset: number) => String.fromCharCode(
+      bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3],
+    );
+    if (readFourCC(0) !== "RIFF" || readFourCC(8) !== "WAVE" || view.getUint32(4, true) !== bytes.length - 8) return false;
 
-    const headerBytes = Uint8Array.from(header, (char) => char.charCodeAt(0));
-    const view = new DataView(headerBytes.buffer);
-    const decodedLength = (value.length / 4) * 3 - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
-    const dataLength = view.getUint32(40, true);
-    return view.getUint32(4, true) + 8 === decodedLength
-      && dataLength > 0
-      && dataLength === decodedLength - 44
-      && view.getUint16(20, true) === 1
-      && view.getUint16(22, true) === 1
-      && view.getUint32(24, true) === 24_000
-      && view.getUint16(34, true) === 16;
+    let offset = 12;
+    let format: { channels: number; sampleRate: number; byteRate: number; blockAlign: number; bitsPerSample: number } | undefined;
+    let dataBytes = 0;
+    while (offset + 8 <= bytes.length) {
+      const chunkId = readFourCC(offset);
+      const chunkSize = view.getUint32(offset + 4, true);
+      const chunkStart = offset + 8;
+      const chunkEnd = chunkStart + chunkSize;
+      if (chunkEnd > bytes.length) return false;
+
+      if (chunkId === "fmt ") {
+        if (chunkSize < 16 || format) return false;
+        const audioFormat = view.getUint16(chunkStart, true);
+        if (audioFormat !== 1) return false; // PCM only; reject compressed/ambiguous formats.
+        format = {
+          channels: view.getUint16(chunkStart + 2, true),
+          sampleRate: view.getUint32(chunkStart + 4, true),
+          byteRate: view.getUint32(chunkStart + 8, true),
+          blockAlign: view.getUint16(chunkStart + 12, true),
+          bitsPerSample: view.getUint16(chunkStart + 14, true),
+        };
+      } else if (chunkId === "data") {
+        if (chunkSize === 0) return false;
+        dataBytes += chunkSize;
+      }
+
+      offset = chunkEnd + (chunkSize & 1);
+      if (offset > bytes.length) return false;
+    }
+    if (offset !== bytes.length || !format || dataBytes === 0) return false;
+    const { channels, sampleRate, byteRate, blockAlign, bitsPerSample } = format;
+    return (channels === 1 || channels === 2)
+      && sampleRate >= 16_000 && sampleRate <= 48_000
+      && bitsPerSample === 16
+      && blockAlign === channels * 2
+      && byteRate === sampleRate * blockAlign
+      && dataBytes % blockAlign === 0;
   } catch {
     return false;
   }
