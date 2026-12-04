@@ -43,7 +43,7 @@ test("Groq call uses pinned model, JSON mode and normalizes response and usage",
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
       return mockResponse(200, {
-        choices: [{ finish_reason: "stop", message: { content: "{\\"ok\\":true}" } }],
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
         usage: { prompt_tokens: 20, completion_tokens: 10, total_tokens: 30 },
       });
     },
@@ -53,7 +53,7 @@ test("Groq call uses pinned model, JSON mode and normalizes response and usage",
   assert.equal(request.body.model, GROQ_FREE_MODEL);
   assert.deepEqual(request.body.response_format, { type: "json_object" });
   assert.equal(request.body.reasoning_effort, "medium");
-  assert.equal(result.payload.candidates[0].content.parts[0].text, "{\\"ok\\":true}");
+  assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
   assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 20, candidatesTokenCount: 10, totalTokenCount: 30 });
 });
 
