@@ -62,8 +62,8 @@ function Page() {
     }
     const now = Date.now();
     const project: VoiceoverProject = {
-      id: `vo-${now}`,
-      title: cleanScript.replace(/\\s+/g, " ").slice(0, 48),
+      id: `vo-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      title: cleanScript.replace(/\s+/g, " ").slice(0, 48),
       prompt: prompt.trim(),
       script: cleanScript,
       language,

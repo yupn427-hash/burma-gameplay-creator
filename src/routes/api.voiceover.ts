@@ -27,7 +27,15 @@ export const Route = createFileRoute("/api/voiceover")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const rawBody: unknown = await request.json();
+          const declaredLength = Number(request.headers.get("content-length") ?? 0);
+          if (Number.isFinite(declaredLength) && declaredLength > 64_000) {
+            return Response.json({ error: "Request အရွယ်အစား အလွန်ကြီးနေပါသည်။" }, { status: 413 });
+          }
+          const requestText = await request.text();
+          if (requestText.length > 64_000) {
+            return Response.json({ error: "Request အရွယ်အစား အလွန်ကြီးနေပါသည်။" }, { status: 413 });
+          }
+          const rawBody: unknown = requestText ? JSON.parse(requestText) as unknown : null;
           if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
             return Response.json({ error: "Request ပုံစံ မမှန်ကန်ပါ။" }, { status: 400 });
           }

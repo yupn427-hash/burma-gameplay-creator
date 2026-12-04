@@ -15,7 +15,7 @@ export const VOICEOVER_HISTORY_KEY = "bgc-voiceover-projects-v1";
 export const MAX_VOICEOVER_PROJECTS = 8;
 
 export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
-  if (!raw) return [];
+  if (!raw || raw.length > 100_000) return [];
   try {
     const value: unknown = JSON.parse(raw);
     if (!Array.isArray(value)) return [];
@@ -31,6 +31,7 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && typeof item.style === "string"
       && typeof item.updatedAt === "number"
       && Number.isFinite(item.updatedAt)
+      && Math.abs(item.updatedAt) <= 8_640_000_000_000_000
     ).slice(0, MAX_VOICEOVER_PROJECTS);
   } catch {
     return [];
