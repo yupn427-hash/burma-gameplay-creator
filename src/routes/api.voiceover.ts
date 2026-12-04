@@ -26,16 +26,20 @@ export const Route = createFileRoute("/api/voiceover")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const body = await request.json() as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
+          let body: { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
+          try {
+            body = await request.json() as typeof body;
+          } catch {
+            return Response.json({ error: "Request JSON မမှန်ကန်ပါ။ ပြန်စစ်ပြီး ထပ်ကြိုးစားပါ။" }, { status: 400 });
+          }
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
           const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return Response.json({ error: "Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
-            // Match the existing speak action: 10 requests/minute and 40/day per hashed client IP.
-            // Fail closed when the shared KV rate-limit store is unavailable.
-            await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
+            // askJson() enforces the shared anonymous AI limit once per logical request.
+            // Do not charge this route separately or one script request is counted twice.
             const length = body.length === "short" ? "short" : body.length === "long" ? "long" : "standard";
             const duration = length === "short"
               ? "30-45 seconds (about 70-110 English words)"
