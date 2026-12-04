@@ -5,7 +5,9 @@ Use the **Non-Gemini Model Benchmark** GitHub Actions workflow to smoke-test alt
 ## Models tested
 
 - Groq: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`.
-- Cloudflare Workers AI: `@cf/zai-org/glm-4.7-flash`, `@cf/google/gemma-4-26b-a4b-it`, `@cf/nvidia/nemotron-3-120b-a12b`.
+- Cloudflare Workers AI: `@cf/zai-org/glm-4.7-flash`, `@cf/google/gemma-4-26b-a4b-it`, `@cf/qwen/qwen3.8-27b`.
+
+`@cf/nvidia/nemotron-3-120b-a12b` was deliberately excluded because Cloudflare marked it deprecated with a November 20, 2026 shutdown date.
 
 The model catalog and provider Free Tier availability can change. Check the providers' current model and rate-limit documentation before relying on a model in production.
 
