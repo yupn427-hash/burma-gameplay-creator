@@ -101,11 +101,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate files using trusted agent runner
+      - name: Generate files using Gemini
+        if: inputs.provider != 'groq'
         env:
-          AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
-          GEMINI_API_KEY: ${{ inputs.provider == 'groq' && '' || secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || '' }}
+          AGENT_PROVIDER: gemini
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
+          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
+        run: node .github/agents/run-agents.mjs build
+      - name: Generate files using Groq Free Tier
+        if: inputs.provider == 'groq'
+        env:
+          AGENT_PROVIDER: groq
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
