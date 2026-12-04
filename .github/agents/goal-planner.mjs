@@ -53,7 +53,7 @@ const goalPlanResponseSchema = {
  * independent local validator checks semantics and dependency integrity.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
+export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, accountId, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   if (!quotaLedger || typeof quotaLedger.reserve !== "function"
@@ -101,7 +101,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
     reservedOutputTokens: maxOutputTokens,
   });
   const { response, payload: data } = await fetchAgentModel({
-    provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
+    provider, model, apiKey, accountId, systemPrompt, inputText, maxOutputTokens,
     responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
     reasoningEffort: provider === "groq" ? "low" : "medium",
     jsonMode: true,
