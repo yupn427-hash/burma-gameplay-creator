@@ -34,6 +34,7 @@ test("Groq prompt fitting trims optional context but preserves task and system i
   assert.ok(result.inputText.startsWith(task + "\n\nPROJECT CONTEXT:\n"));
   assert.ok(result.finalInputBytes <= GROQ_FREE_TIER_TOKENS_PER_MINUTE - 1800 - GROQ_REQUEST_SAFETY_MARGIN_BYTES);
   assert.ok(result.finalInputBytes < result.originalInputBytes);
+  assert.ok(result.inputText.endsWith("[context partial]"));
 });
 
 test("Groq prompt fitting supports the Goal Planner repository-context marker", () => {
