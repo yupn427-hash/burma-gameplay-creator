@@ -52,7 +52,7 @@ export async function waitForAgentProviderCooldown(provider, {
 /** Return a Gemini-shaped response payload so the existing validators stay shared. */
 export async function fetchAgentModel({
   provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
-  responseSchema, fetchImpl = fetch, sleepImpl,
+  responseSchema, reasoningEffort = "medium", fetchImpl = fetch, sleepImpl,
 }) {
   if (provider === "gemini") {
     const response = await fetchGeminiWithRetry(
@@ -92,7 +92,7 @@ export async function fetchAgentModel({
       ],
       temperature: 0.15,
       max_completion_tokens: maxOutputTokens,
-      reasoning_effort: "medium",
+      reasoning_effort: reasoningEffort,
       response_format: { type: "json_object" },
     }),
   });
