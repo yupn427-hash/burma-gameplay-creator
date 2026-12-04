@@ -92,6 +92,7 @@ test("does not wait beyond the bounded delay when RetryInfo is too large", async
   let calls = 0;
   const waits = [];
   const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    baseDelayMs: 1000,
     maxDelayMs: 5000,
     fetchImpl: async () => {
       calls++;
