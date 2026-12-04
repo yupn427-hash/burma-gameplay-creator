@@ -1,7 +1,8 @@
 import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+import { GROQ_FREE_TIER_TOKENS_PER_MINUTE } from "./agent-runtime-policy.mjs";
 
+export { GROQ_FREE_TIER_TOKENS_PER_MINUTE };
 export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
-export const GROQ_FREE_TIER_TOKENS_PER_MINUTE = 8000;
 let lastGroqRequestAt = 0;
 
 export function resolveAgentProvider(env = process.env) {
