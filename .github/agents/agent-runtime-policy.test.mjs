@@ -21,7 +21,7 @@ test("Groq output caps give every pipeline agent more room and fit the run reser
   assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Security Review Agent"], 700);
   assert.ok(total <= GROQ_AGENT_RUN_OUTPUT_LIMIT, "role caps must fit the run-level reservation");
   assert.equal(resolveAgentOutputLimit("You are Research Agent.", 12000, "groq"), 1800);
-  assert.equal(resolveAgentOutputLimit("You are Security Review Agent.", 2500, "groq"), 900);
+  assert.equal(resolveAgentOutputLimit("You are Security Review Agent.", 2500, "groq"), 700);
   assert.equal(resolveAgentOutputLimit("You are Research Agent.", 12000, "gemini"), 12000);
 });
 
@@ -48,7 +48,7 @@ test("Groq prompt fitting supports the Goal Planner repository-context marker", 
   assert.equal(result.contextTrimmed, true);
   assert.ok(result.inputText.startsWith(task + "\n\nRepository context:\n"));
   assert.ok(result.finalInputBytes <= GROQ_FREE_TIER_TOKENS_PER_MINUTE - 3500 - GROQ_REQUEST_SAFETY_MARGIN_BYTES);
-  assert.equal(result.inputText.includes("\\uFFFD"), false);
+  assert.equal(result.inputText.includes("\uFFFD"), false);
 });
 
 test("unknown Groq roles receive the conservative default completion cap", () => {
