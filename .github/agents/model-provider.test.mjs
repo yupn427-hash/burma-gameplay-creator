@@ -35,7 +35,7 @@ test("Groq request budget rejects prompts that exceed the documented Free TPM ce
   }), /no provider request was made/);
 });
 
-test("Groq call uses pinned model, JSON mode and normalizes response and usage", async () => {
+test("Groq agent call uses prompt-directed JSON and normalizes response and usage", async () => {
   let request;
   const result = await fetchAgentModel({
     provider: "groq", model: "ignored", apiKey: "test-key", systemPrompt: "Return JSON",
@@ -51,7 +51,7 @@ test("Groq call uses pinned model, JSON mode and normalizes response and usage",
   assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(request.options.headers.Authorization, "Bearer test-key");
   assert.equal(request.body.model, GROQ_FREE_MODEL);
-  assert.deepEqual(request.body.response_format, { type: "json_object" });
+  assert.equal(Object.hasOwn(request.body, "response_format"), false);
   assert.equal(request.body.reasoning_effort, "medium");
   assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
   assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 20, candidatesTokenCount: 10, totalTokenCount: 30 });
