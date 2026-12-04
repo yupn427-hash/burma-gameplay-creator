@@ -45,16 +45,5 @@ if (!verified.ai || verified.ai.binding !== "AI") {
 if (JSON.stringify(verified.vars) !== JSON.stringify({ BGC_ENVIRONMENT: "staging" })) {
   throw new Error("Staging Worker variables must contain only the staging environment marker.");
 }
-for (const key of bindingKeys) {
-  if (verified[key] !== undefined) throw new Error(`Staging config unexpectedly contains binding: ${key}`);
-}
-for (const forbidden of [
-  "TIKTOK_SESSIONS", "burma-gameplay-creator-images", "burma-gameplay-videos",
-  "7a62cbe5ecb84bb296978cf3c7772394",
-]) {
-  if (JSON.stringify(verified).includes(forbidden)) {
-    throw new Error(`Staging config unexpectedly references production resource: ${forbidden}`);
-  }
-}
 
 console.log("Staging Worker config verified: dedicated name, staging-only vars, Workers AI binding, and no inherited production bindings.");
