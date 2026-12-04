@@ -1,7 +1,6 @@
 type AccessConfig = {
   teamDomain?: string;
   audience?: string;
-  ownerEmail?: string;
 };
 
 type AccessResult =
@@ -72,7 +71,7 @@ async function loadAccessKeys(
 
 async function verifyToken(
   token: string,
-  config: { domain: string; audience: string; ownerEmail: string },
+  config: { domain: string; audience: string; ownerEmail?: string },
   fetcher: typeof fetch,
   nowMs: number,
 ): Promise<"valid" | "invalid" | "unavailable"> {
@@ -100,8 +99,10 @@ async function verifyToken(
     || (typeof claims.nbf === "number" && claims.nbf > now + CLOCK_SKEW_SECONDS)
     || (typeof claims.iat === "number" && claims.iat > now + CLOCK_SKEW_SECONDS)
     || typeof claims.sub !== "string" || !claims.sub
-    || typeof claims.email !== "string"
-    || claims.email.trim().toLowerCase() !== config.ownerEmail) return "invalid";
+    || (config.ownerEmail !== undefined && (
+      typeof claims.email !== "string"
+      || claims.email.trim().toLowerCase() !== config.ownerEmail
+    ))) return "invalid";
 
   let keys: AccessJwk[];
   try {
@@ -137,8 +138,9 @@ async function verifyToken(
 
 /**
  * Verify the Cloudflare Access JWT at the API boundary. Missing configuration
- * fails closed; the email claim is trusted only after the RS256 signature,
- * issuer, audience, expiry, and subject have all been verified.
+ * fails closed. The exact Access issuer and audience are verified here; the
+ * Cloudflare Access Worker policy determines which account members can obtain
+ * a token. An optional email check remains available for stricter deployments.
  */
 export async function verifyCloudflareAccessRequest(
   request: Request,
@@ -148,7 +150,7 @@ export async function verifyCloudflareAccessRequest(
   const domain = config.teamDomain ? normalizeTeamDomain(config.teamDomain) : null;
   const audience = config.audience?.trim();
   const ownerEmail = config.ownerEmail?.trim().toLowerCase();
-  if (!domain || !audience || !ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+  if (!domain || !audience || (ownerEmail !== undefined && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail))) {
     return { status: "not_configured" };
   }
   const token = request.headers.get("cf-access-jwt-assertion");
