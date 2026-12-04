@@ -109,9 +109,12 @@ export const Route = createFileRoute("/api/voiceover")({
           let audioBase64: string | null = null;
           let lastStatus = 0;
 
-          // Both models are listed as free-tier eligible. Try the higher-fidelity
-          // model first, then automatically fall back to Flash-Lite.
-          for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
+          // Both models are listed as free-tier eligible. Burmese is supported by
+          // Flash but not Flash-Lite, so only English may use the Lite fallback.
+          const ttsModels = language === "en"
+            ? ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+            : ["gemini-3.8-flash-tts"];
+          for (const model of ttsModels) {
             let response: Response;
             try {
               response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -136,12 +139,12 @@ export const Route = createFileRoute("/api/voiceover")({
               lastStatus = response.status;
               await response.body?.cancel().catch(() => undefined);
               console.warn("Gemini TTS model request failed", { model, status: response.status });
-              if (response.status === 401 || response.status === 403) {
-                return jsonError("Gemini TTS ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။", 502);
+              if (response.status === 401) {
+                return jsonError("Gemini API Key မမှန်ကန်ပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။", 502);
               }
-              // Retry another model for quota exhaustion, temporary server errors,
-              // or a model unavailable to this API project. Never switch providers.
-              if ([404, 429, 500, 502, 503, 504].includes(response.status)) continue;
+              // Retry another model for access/model-specific errors, quota exhaustion,
+              // or temporary server errors. Never switch providers or paid services.
+              if ([403, 404, 429, 500, 502, 503, 504].includes(response.status)) continue;
               return jsonError("အသံထုတ်မရပါ။ Gemini TTS request ကို စစ်ဆေးပါ။", 502);
             }
 
@@ -173,8 +176,10 @@ export const Route = createFileRoute("/api/voiceover")({
           if (!audioBase64) {
             return jsonError(
               lastStatus === 429
-                ? "Gemini TTS Free Tier quota ပြည့်နေပါသည်။ Model အစားထိုးစမ်းပြီးပါပြီ။ Quota ပြန်ရချိန်တွင် ထပ်ကြိုးစားပါ။"
-                : "Gemini TTS model နှစ်ခုလုံးမှ မှန်ကန်သော WAV အသံ မရရှိပါ။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။",
+                ? "Gemini TTS Free Tier quota ပြည့်နေပါသည်။ ရနိုင်သော free model ကို စမ်းပြီးပါပြီ။ Quota ပြန်ရချိန်တွင် ထပ်ကြိုးစားပါ။"
+                : lastStatus === 403
+                  ? "Gemini TTS အသုံးပြုခွင့် မရပါ။ Google AI Studio project နှင့် API Key permission ကို စစ်ဆေးရန် လိုအပ်ပါသည်။"
+                  : "Gemini TTS မှ မှန်ကန်သော WAV အသံ မရရှိပါ။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။",
               lastStatus === 429 ? 429 : 502,
             );
           }
