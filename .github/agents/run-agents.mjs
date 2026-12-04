@@ -2,7 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure } from "./quota-policy.mjs";
-import { fetchAgentModel, resolveAgentProvider } from "./model-provider.mjs";
+import { fetchAgentModel } from "./model-provider.mjs";
+import { resolveAgentProviderForRole, createProviderUsageTracker } from "./agent-provider-routing.mjs";
 import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
@@ -15,13 +16,25 @@ import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
 
-const { provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID } = resolveAgentProvider();
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
 const QUEUE_TASK = resolveQueueTaskContext(process.env.AGENT_QUEUE_SNAPSHOT || "", TASK_ID);
 const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
+const providerUsage = createProviderUsageTracker();
+
+function agentKeyForRole(role) {
+  const label = role.split(/[.!?]/, 1)[0].toLowerCase();
+  if (label.includes("research")) return "research";
+  if (label.includes("chief")) return "chief";
+  if (label.includes("product and ux")) return "product_ux";
+  if (label.includes("qa")) return "qa";
+  if (label.includes("developer")) return "developer";
+  if (label.includes("debugger")) return "debugger";
+  if (label.includes("security review")) return "security_review";
+  throw new Error("No provider route is configured for Agent role: " + label);
+}
 if (!RAW_TASK.trim()) throw new Error("A task description is required.");
 if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
 if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
@@ -72,55 +85,39 @@ async function readRoadmapProposals() {
   return { proposals, knownTaskIds: queue.tasks.map((task) => task.id) };
 }
 async function askAgent(role, prompt, context) {
+  const agentKey = agentKeyForRole(role);
+  const route = resolveAgentProviderForRole(agentKey);
+  const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
-  const { response, payload } = await fetchAgentModel({
-    provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID,
-    systemPrompt: role, inputText, fetchImpl: fetch,
-  });
+  const { response, payload } = await fetchAgentModel({ provider, model, apiKey, accountId, systemPrompt: role, inputText, fetchImpl: fetch });
+  const usage = {
+    prompt_tokens: Number(payload?.usageMetadata?.promptTokenCount) || 0,
+    output_tokens: Number(payload?.usageMetadata?.candidatesTokenCount) || 0,
+    total_tokens: Number(payload?.usageMetadata?.totalTokenCount) || 0,
+    estimated: payload?.usageMetadata?.usageEstimated === true,
+  };
+  providerUsage.record(agentKey, provider, response, usage);
   if (!response.ok) {
     const providerError = payload?.error || {};
-    const error = new Error(String(providerError.message || PROVIDER + " request failed (" + response.status + ")").slice(0, 1000));
+    const error = new Error(String(providerError.message || provider + " request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
     throw error;
   }
-  const candidate = payload?.candidates?.[0];
-  const parts = candidate?.content?.parts;
+  const candidate = payload?.candidates?.[0], parts = candidate?.content?.parts;
   const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
   const finishReason = String(candidate?.finishReason || "unknown").slice(0, 80);
-  console.log("AGENT_RESPONSE " + JSON.stringify({
-    provider: PROVIDER,
-    role: role.split(/[.!?]/, 1)[0].slice(0, 60),
-    http_status: Number(response.status) || null,
-    finish_reason: finishReason,
-    candidate_count: Array.isArray(payload?.candidates) ? payload.candidates.length : 0,
-    part_count: Array.isArray(parts) ? parts.length : 0,
-    response_chars: output.length,
-    usage: {
-      prompt_tokens: Number(payload?.usageMetadata?.promptTokenCount) || 0,
-      output_tokens: Number(payload?.usageMetadata?.candidatesTokenCount) || 0,
-      total_tokens: Number(payload?.usageMetadata?.totalTokenCount) || 0,
-      estimated: payload?.usageMetadata?.usageEstimated === true,
-    },
-  }));
+  console.log("AGENT_RESPONSE " + JSON.stringify({ provider, agent: agentKey, role: role.split(/[.!?]/, 1)[0].slice(0, 60), http_status: Number(response.status)||null, finish_reason: finishReason, candidate_count: Array.isArray(payload?.candidates)?payload.candidates.length:0, part_count: Array.isArray(parts)?parts.length:0, response_chars: output.length, usage }));
   const agentLabel = role.split(/[.!?]/, 1)[0] || "Agent";
   if (!output.trim()) {
     const error = new Error(agentLabel + " returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
-    error.providerStatus = Number(response.status) || 200;
-    error.providerCode = "EMPTY_MODEL_RESPONSE";
-    throw error;
+    error.providerStatus = Number(response.status)||200; error.providerCode = "EMPTY_MODEL_RESPONSE"; throw error;
   }
-  try {
-    return parseModelJsonObject(output, agentLabel);
-  } catch (cause) {
-    const detail = finishReason === "MAX_TOKENS"
-      ? "response may have been truncated by the provider"
-      : "response content was not one complete JSON object";
+  try { return parseModelJsonObject(output, agentLabel); }
+  catch (cause) {
+    const detail = finishReason === "MAX_TOKENS" ? "response may have been truncated by the provider" : "response content was not one complete JSON object";
     const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + ").");
-    error.providerStatus = Number(response.status) || 200;
-    error.providerCode = "MALFORMED_RESPONSE";
-    error.cause = cause;
-    throw error;
+    error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
 }
 async function writeGeneratedFiles(entries, label) {
@@ -191,7 +188,8 @@ if (MODE === "debug") {
     goalPlan = buildQueueTaskPlan(QUEUE_TASK);
     console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
   } else {
-goalPlan = await invokeGoalPlanner({ provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID, task: TASK, context });
+const goalPlannerRoute = resolveAgentProviderForRole("goal_planner");
+    goalPlan = await invokeGoalPlanner({ ...goalPlannerRoute, task: TASK, context, onUsage: ({ response, usage }) => providerUsage.record("goal_planner", goalPlannerRoute.provider, response, usage) });
     console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
     if (process.env.AGENT_GOAL_PLAN_PATH) {
       const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
@@ -238,7 +236,7 @@ const result = await askAgent(developerRole,
 if (!Array.isArray(files) || files.length === 0) throw new Error("No safe code changes were returned by the agent.");
 await writeGeneratedFiles(files, MODE === "debug" ? "DEBUGGER" : "DEVELOPER");
 let preflightErrors = await collectGeneratedPreflightErrors(files);
-for (let repairAttempt = 1; preflightErrors && repairAttempt <= (PROVIDER === "groq" ? 0 : 2); repairAttempt += 1) {
+for (let repairAttempt = 1; preflightErrors && repairAttempt <= (resolveAgentProviderForRole("debugger").provider === "groq" ? 0 : 2); repairAttempt += 1) {
   console.warn("GENERATED PATCH PREFLIGHT FAILED; starting bounded self-repair attempt " + repairAttempt + "/2.\n" + preflightErrors);
   const currentFiles = await Promise.all(files.map(async (entry) => ({
     path: entry.path,
@@ -282,7 +280,9 @@ if (!changed) throw new Error("Agent produced no repository changes.");
 console.log("CHANGED FILES\n" + changed);
 
 } catch (error) {
-  const safeMessage = String(error?.message || "Unknown agent failure").replace(API_KEY, "[REDACTED]").slice(0, 1000);
+  let safeMessage = String(error?.message || "Unknown agent failure");
+  for (const secretName of ["GEMINI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN"]) { const secret = process.env[secretName]; if (secret) safeMessage = safeMessage.replaceAll(secret, "[REDACTED]"); }
+  safeMessage = safeMessage.slice(0, 1000);
   const failure = classifyGeminiFailure({
     status: error?.providerStatus || 0,
     code: error?.providerCode || "",
@@ -294,4 +294,6 @@ console.log("CHANGED FILES\n" + changed);
   await fs.writeFile(path.join(ROOT, ".github/agents/agent-error.json"), JSON.stringify(report, null, 2) + "\n", { mode: 0o600 });
   console.error("AGENT_FAILURE " + JSON.stringify(report));
   process.exitCode = 1;
+} finally {
+  console.log("PROVIDER_USAGE_SUMMARY " + JSON.stringify(providerUsage.summary()));
 }

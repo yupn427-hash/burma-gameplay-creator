@@ -52,7 +52,7 @@ const goalPlanResponseSchema = {
  * independent local validator checks semantics and dependency integrity.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, accountId, task, context, fetchImpl = fetch, sleepImpl }) {
+export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, accountId, task, context, fetchImpl = fetch, sleepImpl, onUsage }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   const systemPrompt = [
@@ -74,6 +74,13 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
     jsonMode: true,
     fetchImpl, sleepImpl,
   });
+  const usage = data?.usageMetadata || {};
+  onUsage?.({ provider, response, usage: {
+    prompt_tokens: Number(usage.promptTokenCount) || 0,
+    output_tokens: Number(usage.candidatesTokenCount) || 0,
+    total_tokens: Number(usage.totalTokenCount) || 0,
+    estimated: usage.usageEstimated === true,
+  } });
   if (!response.ok) {
     const providerError = data?.error || {};
     const error = new Error(String(providerError.message || "Goal planner request failed (" + response.status + ")").slice(0, 1000));
@@ -86,7 +93,6 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
   const parts = candidateResponse?.content?.parts;
   const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
   const finishReason = String(candidateResponse?.finishReason || "unknown").slice(0, 80);
-  const usage = data?.usageMetadata || {};
   console.log("GOAL_PLANNER_RESPONSE " + JSON.stringify({
     provider,
     http_status: Number(response.status) || null,
