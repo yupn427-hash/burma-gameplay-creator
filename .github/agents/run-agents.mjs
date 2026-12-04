@@ -278,7 +278,7 @@ if (MODE === "debug") {
     ? { sources: (externalResearch.sources || []).map(({ url, status, title }) => ({ url, status, title })) }
     : externalResearch;
   console.log("OFFICIAL EXTERNAL RESEARCH SOURCES\n" + JSON.stringify(externalResearch.sources.map(({ id, url, status, title, truncated }) => ({ id, url, status, title, truncated })), null, 2));
-  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(researchSourcesForModel), context, PROVIDER === "groq" ? 1200 : 3500);
+  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(researchSourcesForModel), context, PROVIDER === "groq" ? 1800 : 3500);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
   const researchForPrompt = PROVIDER === "groq" ? compactGroqResearch(research) : research;
   let goalPlan;
