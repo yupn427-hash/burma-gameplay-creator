@@ -29,6 +29,8 @@ export function sanitizeStagingWranglerConfig(config) {
   for (const key of bindingKeys) delete config[key];
   delete config.previews;
   delete config.triggers;
+  // Nitro build metadata, not a supported Wrangler deployment setting.
+  delete config.no_bundle;
 
   const allowedTopLevel = new Set([
     "name", "main", "compatibility_date", "compatibility_flags", "vars", "ai",
