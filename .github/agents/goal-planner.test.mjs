@@ -64,7 +64,7 @@ test("planner identifies output-token truncation without retrying or fabricating
     }),
   }), (error) => error.providerStatus === 200
     && error.providerCode === "MALFORMED_RESPONSE"
-    && /truncated by the provider/.test(error.message));
+    && /provider reported output truncation/.test(error.message));
 });
 
 test("planner rejects invalid plans without returning an unvalidated fallback", async () => {
