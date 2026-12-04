@@ -98,6 +98,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
       prompt_tokens: Number(usage.promptTokenCount) || 0,
       output_tokens: Number(usage.candidatesTokenCount) || 0,
       total_tokens: Number(usage.totalTokenCount) || 0,
+      estimated: usage.usageEstimated === true,
     },
   }));
   if (!output.trim()) {
