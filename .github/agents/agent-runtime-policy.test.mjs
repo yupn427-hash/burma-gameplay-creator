@@ -16,9 +16,9 @@ test("Groq output caps give every pipeline agent more room and fit the run reser
   assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Chief Agent"], 1800);
   assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Product and UX Agent"], 1000);
   assert.equal(GROQ_AGENT_OUTPUT_LIMITS["QA Agent"], 1000);
-  assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Developer Agent"], 3000);
+  assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Developer Agent"], 2000);
   assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Debugger Agent"], 2200);
-  assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Security Review Agent"], 900);
+  assert.equal(GROQ_AGENT_OUTPUT_LIMITS["Security Review Agent"], 700);
   assert.ok(total <= GROQ_AGENT_RUN_OUTPUT_LIMIT, "role caps must fit the run-level reservation");
   assert.equal(resolveAgentOutputLimit("You are Research Agent.", 12000, "groq"), 1800);
   assert.equal(resolveAgentOutputLimit("You are Security Review Agent.", 2500, "groq"), 900);
