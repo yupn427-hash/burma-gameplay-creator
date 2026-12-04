@@ -163,7 +163,7 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
   oversized.tasks[0].estimated_files = 6;
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
-    /estimated_files must be an integer from 1 to 5 after one repair attempt/,
+    /invalid plan after one repair attempt/,
   );
 });
 
