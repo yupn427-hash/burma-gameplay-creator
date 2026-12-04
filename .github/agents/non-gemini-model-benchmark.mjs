@@ -184,7 +184,8 @@ const report = {
   results,
 };
 await fs.mkdir("/tmp", { recursive: true });
-await fs.writeFile("/tmp/non-gemini-model-benchmark.json", JSON.stringify(report, null, 2) + "\n");
+const reportSuffix = process.env.BENCHMARK_REPORT_SUFFIX || "combined";
+await fs.writeFile("/tmp/non-gemini-model-benchmark-" + reportSuffix + ".json", JSON.stringify(report, null, 2) + "\n");
 const lines = [
   "# Non-Gemini model benchmark",
   "",
@@ -209,5 +210,5 @@ lines.push("", "Successful requests: " + report.successful_requests, "Passed mod
 for (const result of results.filter((item) => item.error || item.reason)) {
   lines.push("- " + (result.provider || "") + " " + (result.model || "") + ": " + (result.error || result.reason));
 }
-await fs.writeFile("/tmp/non-gemini-model-benchmark.md", lines.join("\n") + "\n");
+await fs.writeFile("/tmp/non-gemini-model-benchmark-" + reportSuffix + ".md", lines.join("\n") + "\n");
 if (!completed.length) process.exitCode = 1;
