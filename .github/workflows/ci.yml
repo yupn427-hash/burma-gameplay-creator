@@ -31,7 +31,9 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          changed_files="$(git diff --name-only HEAD^1 HEAD^2)"
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          changed_files="$(git diff --name-only "$base_sha" "$head_sha")"
           if printf '%s\n' "$changed_files" | grep -Eq '^(supabase/migrations/20261203124316_shared_agent_quota_ledger[.]sql|supabase/tests/shared_agent_quota_ledger[.]test[.]sql|[.]github/agents/(shared-quota-ledger[.]mjs|shared-quota-ledger[.]test[.]mjs|run-agents[.]mjs|goal-planner[.]mjs|goal-planner[.]test[.]mjs))'; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
