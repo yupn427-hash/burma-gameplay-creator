@@ -58,7 +58,7 @@ async function readProjectContext() {
     try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
     catch { return { path: file, content: "" }; }
   }));
-  return formatProjectContext(entries, PROVIDER === "groq" ? { maxFileChars: 700, maxTotalChars: 1800 } : undefined);
+  return formatProjectContext(entries, PROVIDER === "groq" ? { maxFileChars: 400, maxTotalChars: 1200 } : undefined);
 }
 async function readRoadmapProposals() {
   const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
@@ -83,10 +83,10 @@ async function agentCooldown(label) {
 }
 async function askAgent(role, prompt, context, maxTokens = 12000) {
   if (PROVIDER === "groq") {
-    const roleBudget = role.includes("Research Agent") ? 1200
-      : role.includes("Chief Agent") ? 1400
-        : role.includes("Developer Agent") ? 2400
-          : role.includes("Debugger Agent") ? 1400 : 1000;
+    const roleBudget = role.includes("Research Agent") ? 800
+      : role.includes("Chief Agent") ? 1000
+        : role.includes("Developer Agent") ? 1800
+          : role.includes("Debugger Agent") ? 1000 : 600;
     maxTokens = Math.min(maxTokens, roleBudget);
   }
   const reservation = AGENT_BUDGET.reserve({ role: "Agent", maxOutputTokens: maxTokens });
@@ -238,7 +238,7 @@ if (MODE === "debug") {
   }
   await agentCooldown("Chief Agent");
   const roadmapReviewInput = await readRoadmapProposals();
-  if (PROVIDER === "groq") roadmapReviewInput.proposals = roadmapReviewInput.proposals.slice(0, 2);
+  if (PROVIDER === "groq") roadmapReviewInput.proposals = roadmapReviewInput.proposals.slice(0, 1);
   const plan = await askAgent(chiefRole,
     "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlan) + "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) + "\n\nCreate a concise implementation plan and review every supplied proposal.",
     context, 3500);
