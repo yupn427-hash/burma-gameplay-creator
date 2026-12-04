@@ -13,18 +13,8 @@ const validPlan = {
 };
 
 
-function invokeWithLedger(options) {
-  const quotaLedger = {
-    reserve: async () => ({ reservationId: "test-reservation", estimatedInputTokens: 1 }),
-    complete: async () => {},
-    fail: async () => {},
-  };
-  return invokeGoalPlanner({
-    runId: "123456789",
-    runAttempt: "1",
-    quotaLedger,
-    ...options,
-  });
+function invokePlanner(options) {
+  return invokeGoalPlanner(options);
 }
 
 function mockedFetch(text, status = 200) {
@@ -41,7 +31,7 @@ function mockedFetch(text, status = 200) {
 }
 
 test("planner returns only normalized validated plan and deterministic execution order", async () => {
-  const result = await invokeWithLedger({
+  const result = await invokePlanner({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "context",
     fetchImpl: mockedFetch(JSON.stringify(validPlan)),
   });
@@ -63,14 +53,8 @@ test("planner classifies malformed HTTP-success output with safe response diagno
 });
 
 test("planner identifies output-token truncation without retrying or fabricating a plan", async () => {
-  const quotaEvents = [];
-  const quotaLedger = {
-    reserve: async () => ({ reservationId: "truncated-response" }),
-    complete: async (_id, usage) => quotaEvents.push({ type: "complete", usage }),
-    fail: async (_id, code) => quotaEvents.push({ type: "fail", code }),
-  };
   await assert.rejects(invokeWithLedger({
-    model: "test", apiKey: "key", task: "task", context: "", quotaLedger,
+    model: "test", apiKey: "key", task: "task", context: "",
     fetchImpl: async () => ({
       ok: true, status: 200,
       json: async () => ({
@@ -80,9 +64,7 @@ test("planner identifies output-token truncation without retrying or fabricating
     }),
   }), (error) => error.providerStatus === 200
     && error.providerCode === "MALFORMED_RESPONSE"
-    && /truncated at the output-token limit/.test(error.message));
-  assert.equal(quotaEvents.length, 1);
-  assert.equal(quotaEvents[0].type, "complete");
+    && /truncated by the provider/.test(error.message));
 });
 
 test("planner rejects invalid plans without returning an unvalidated fallback", async () => {
@@ -237,7 +219,7 @@ test("planner routes Cloudflare Workers AI through its account endpoint and vali
   assert.equal(result.goal.id, "goal-1");
 });
 
-test("planner can call the selected provider without a Supabase quota ledger or run budget", async () => {
+test("planner calls the selected provider without a project-specific quota ledger or run budget", async () => {
   const result = await invokeGoalPlanner({
     provider: "gemini", model: "test-model", apiKey: "test-key",
     task: "Implement a goal", context: "",
