@@ -124,7 +124,7 @@ async function writeGeneratedFiles(entries, label) {
 async function collectGeneratedPreflightErrors(entries) {
   const errors = [];
   try {
-    execFileSync("git", ["diff", "--check", "--", "src", ".github/agents"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync("git", ["diff", "--check", "--", "src", ".github/agents", "docs"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   } catch (error) {
     errors.push("git diff --check:\n" + String(error.stdout || "") + String(error.stderr || ""));
   }
