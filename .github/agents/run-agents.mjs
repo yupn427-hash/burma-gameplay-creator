@@ -52,7 +52,7 @@ async function readProjectContext() {
     try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
     catch { return { path: file, content: "" }; }
   }));
-  return formatProjectContext(entries, PROVIDER === "groq" ? { maxFileChars: 400, maxTotalChars: 1200 } : undefined);
+  return formatProjectContext(entries);
 }
 async function readRoadmapProposals() {
   const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
@@ -123,59 +123,6 @@ async function askAgent(role, prompt, context) {
     throw error;
   }
 }
-function compactGroqItems(items, limit = 3, maxChars = 180) {
-  if (!Array.isArray(items)) return [];
-  return items.slice(0, limit).map((item) => {
-    const text = typeof item === "string" ? item : JSON.stringify(item);
-    return text.slice(0, maxChars);
-  });
-}
-function compactGroqResearch(research) {
-  return {
-    findings: compactGroqItems(research?.findings, 2, 150),
-    constraints: compactGroqItems(research?.constraints, 2, 130),
-    recommendations: compactGroqItems(research?.recommendations, 2, 130),
-    external_findings: compactGroqItems(research?.external_findings, 1, 170),
-  };
-}
-function compactGroqGoalPlan(goalPlan) {
-  return {
-    goal: goalPlan?.goal ? {
-      id: goalPlan.goal.id, title: goalPlan.goal.title, outcome: goalPlan.goal.outcome,
-      acceptance_criteria: compactGroqItems(goalPlan.goal.acceptance_criteria, 1, 110),
-      definition_of_done: compactGroqItems(goalPlan.goal.definition_of_done, 1, 110),
-    } : null,
-    tasks: (goalPlan?.tasks || []).slice(0, 2).map((task) => ({
-      id: task.id, title: task.title, acceptance_criteria: compactGroqItems(task.acceptance_criteria, 1, 110),
-      definition_of_done: compactGroqItems(task.definition_of_done, 1, 110),
-      priority: task.priority, risk: task.risk, estimated_files: task.estimated_files,
-      dependencies: (task.dependencies || []).slice(0, 2),
-    })),
-    executionOrder: (goalPlan?.executionOrder || []).slice(0, 3),
-  };
-}
-function compactGroqChiefPlan(plan) {
-  return {
-    summary: String(plan?.summary || "").slice(0, 160),
-    plan: compactGroqItems(plan?.plan, 3, 120),
-    acceptance_criteria: compactGroqItems(plan?.acceptance_criteria, 2, 110),
-    risks: compactGroqItems(plan?.risks, 2, 100),
-  };
-}
-function compactGroqUx(ux) {
-  return {
-    user_flow: compactGroqItems(ux?.user_flow, 2, 110),
-    ui_requirements: compactGroqItems(ux?.ui_requirements, 2, 110),
-    accessibility: compactGroqItems(ux?.accessibility, 2, 90),
-  };
-}
-function compactGroqQa(qa) {
-  return {
-    acceptance_tests: compactGroqItems(qa?.acceptance_tests, 2, 110),
-    edge_cases: compactGroqItems(qa?.edge_cases, 2, 110),
-    regression_checks: compactGroqItems(qa?.regression_checks, 2, 90),
-  };
-}
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
     throw new Error(label + " returned no changes or exceeded the 5-file limit.");
@@ -230,24 +177,15 @@ const context = await readProjectContext();
 let files;
 if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
-  const debugLog = PROVIDER === "groq" ? FAILURE_LOG.slice(-900) : FAILURE_LOG.slice(-18000);
-  const debugPrompt = PROVIDER === "groq"
-    ? "Original task:\n" + TASK + "\n\nFix only the reported issue. Return minimal necessary complete-file repairs and at most three short notes."
-    : "Original task:\n" + TASK + "\n\nValidation failure log:\n" + debugLog + "\n\nReturn minimal complete-file repairs.";
-  const debugContext = PROVIDER === "groq"
-    ? "Validation failure log (latest excerpt):\n" + debugLog + "\n\n" + context
-    : context;
-  const result = await askAgent(debuggerRole, debugPrompt, debugContext);
+  const debugPrompt = "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG + "\n\nReturn minimal complete-file repairs.";
+  const result = await askAgent(debuggerRole, debugPrompt, context);
   files = result.files;
 } else {
   const externalResearch = await fetchOfficialResearchSources();
-  const researchSourcesForModel = PROVIDER === "groq"
-    ? { sources: (externalResearch.sources || []).map(({ url, status, title }) => ({ url, status, title })) }
-    : externalResearch;
   console.log("OFFICIAL EXTERNAL RESEARCH SOURCES\n" + JSON.stringify(externalResearch.sources.map(({ id, url, status, title, truncated }) => ({ id, url, status, title, truncated })), null, 2));
-  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(researchSourcesForModel) + (PROVIDER === "groq" ? "\n\nGroq output contract: at most 3 concise findings, 3 constraints, 3 recommendations and 1 external finding; each string under 180 characters." : ""), context);
+  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(externalResearch), context);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
-  const researchForPrompt = PROVIDER === "groq" ? compactGroqResearch(research) : research;
+  const researchForPrompt = research;
   let goalPlan;
   if (QUEUE_TASK) {
     goalPlan = buildQueueTaskPlan(QUEUE_TASK);
@@ -262,17 +200,10 @@ goalPlan = await invokeGoalPlanner({ provider: PROVIDER, model: MODEL, apiKey: A
       console.log("Wrote validated goal-plan checkpoint artifact.");
     }
   }
-  const goalPlanForPrompt = PROVIDER === "groq" ? compactGroqGoalPlan(goalPlan) : goalPlan;
+  const goalPlanForPrompt = goalPlan;
 const roadmapReviewInput = await readRoadmapProposals();
-  if (PROVIDER === "groq") roadmapReviewInput.proposals = roadmapReviewInput.proposals.slice(0, 1).map((proposal) => ({
-    id: proposal.id, title: String(proposal.title || "").slice(0, 100),
-    description: String(proposal.description || "").slice(0, 180), stage: String(proposal.stage || "").slice(0, 60),
-    priority: proposal.priority, risk: proposal.risk,
-    requires_owner_review: proposal.requires_owner_review,
-    acceptance_criteria: compactGroqItems(proposal.acceptance_criteria, 1, 100),
-  }));
   const plan = await askAgent(chiefRole,
-    "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlanForPrompt) + "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) + "\n\nCreate a concise implementation plan and review every supplied proposal." + (PROVIDER === "groq" ? "\n\nKeep the plan, criteria and risks concise; review every supplied proposal." : ""),
+    "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlanForPrompt) + "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) + "\n\nCreate a concise implementation plan and review every supplied proposal.",
     context, 3500);
   const proposalReview = validateChiefProposalReview(plan.proposal_decisions, roadmapReviewInput.proposals, roadmapReviewInput.knownTaskIds);
   if (!proposalReview.valid) throw new Error("Chief roadmap proposal review failed validation: " + proposalReview.errors.join("; "));
@@ -292,13 +223,13 @@ const roadmapReviewInput = await readRoadmapProposals();
   }
   console.log("CHIEF ROADMAP PROPOSAL REVIEW\n" + JSON.stringify({ decisions: proposalReview.decisions, unreviewed_ids: proposalReview.unreviewed_ids }, null, 2));
   console.log("CHIEF PLAN\n" + JSON.stringify(plan, null, 2));
-  const planForPrompt = PROVIDER === "groq" ? compactGroqChiefPlan(plan) : plan;
+  const planForPrompt = plan;
 const ux = await askAgent(uxRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nChief plan:\n" + JSON.stringify(planForPrompt) + (PROVIDER === "groq" ? "\n\nKeep each array to at most two concise items." : ""), PROVIDER === "groq" ? context.slice(0, 350) : context, 2500);
   console.log("UX REQUIREMENTS\n" + JSON.stringify(ux, null, 2));
 const qa = await askAgent(qaRole, "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nChief plan:\n" + JSON.stringify(planForPrompt) + "\n\nUX requirements:\n" + JSON.stringify(PROVIDER === "groq" ? compactGroqUx(ux) : ux) + (PROVIDER === "groq" ? "\n\nCreate a concise test strategy with at most two items per array." : ""), PROVIDER === "groq" ? context.slice(0, 250) : context, 2500);
   console.log("QA TEST PLAN\n" + JSON.stringify(qa, null, 2));
 const result = await askAgent(developerRole,
-    "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nChief plan:\n" + JSON.stringify(planForPrompt) + "\n\nUX requirements:\n" + JSON.stringify(PROVIDER === "groq" ? compactGroqUx(ux) : ux) + "\n\nQA test plan:\n" + JSON.stringify(PROVIDER === "groq" ? compactGroqQa(qa) : qa) + (PROVIDER === "groq" ? "\n\nImplement the smallest complete solution. Return only necessary complete file contents, at most five files; keep notes to three short items. Do not add unrelated code." : "\n\nImplement. Return complete contents of changed files only."), PROVIDER === "groq" ? context.slice(0, 150) : context);
+    "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(researchForPrompt) + "\n\nChief plan:\n" + JSON.stringify(planForPrompt) + "\n\nUX requirements:\n" + JSON.stringify(ux) + "\n\nQA test plan:\n" + JSON.stringify(qa) + "\n\nImplement. Return complete contents of changed files only.", PROVIDER === "groq" ? context.slice(0, 150) : context);
   console.log("DEVELOPER NOTES\n" + JSON.stringify(result.notes || [], null, 2));
   files = result.files;
   if (!Array.isArray(files) || files.length === 0 || files.length > 5) throw new Error("Developer returned no changes or exceeded the 5-file limit.");
