@@ -1304,12 +1304,12 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv> }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" | "mixed"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; skipAppRateLimits?: boolean }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptRequestAttempted = false;
   try {
     // Count every logical AI request before cache lookup so cached responses cannot bypass quotas.
-    await enforceAiRequestLimits();
+    if (!options?.skipAppRateLimits) await enforceAiRequestLimits();
     activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
@@ -1318,7 +1318,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       // Count provider errors/timeouts as prompt failures too, not only failures
       // that happen after a model response has already arrived.
       if (activePrompt) promptRequestAttempted = true;
-      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal, runtimeEnv: options?.runtimeEnv }));
+      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal, runtimeEnv: options?.runtimeEnv, onlyProvider: options?.onlyProvider, onlyModel: options?.onlyModel }));
     };
     const cacheRouteConfig = getProviderConfig(options?.runtimeEnv);
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);

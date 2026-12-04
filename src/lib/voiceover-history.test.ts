@@ -9,7 +9,8 @@ import {
 
 const makeProject = (id: string): VoiceoverProject => ({
   id, title: `Project ${id}`, prompt: "Gaming narration", script: "မြန်မာစာသား",
-  language: "my", voice: "Kore", style: "energetic gaming narrator", updatedAt: 100,
+  language: "my", voice: "Kore", style: "energetic gaming narrator",
+  scriptLength: "standard", updatedAt: 100,
 });
 
 describe("Voice Over local project history", () => {
@@ -19,8 +20,20 @@ describe("Voice Over local project history", () => {
     expect(parseVoiceoverHistory(JSON.stringify({ id: "x" }))).toEqual([]);
   });
 
-  it("filters invalid records and keeps only supported fields", () => {
-    expect(parseVoiceoverHistory(JSON.stringify([makeProject("ok"), { id: "bad" }]))).toEqual([makeProject("ok")]);
+  it("filters invalid records and validates voice/style/length values", () => {
+    expect(parseVoiceoverHistory(JSON.stringify([
+      makeProject("ok"),
+      { ...makeProject("bad-voice"), voice: "unknown" },
+      { ...makeProject("bad-style"), style: "unknown" },
+      { ...makeProject("bad-length"), scriptLength: "extreme" },
+      { ...makeProject("bad-date"), updatedAt: -1 },
+    ]))).toEqual([makeProject("ok")]);
+  });
+
+  it("restores legacy projects with the standard script length", () => {
+    const legacy = { ...makeProject("legacy") } as Partial<VoiceoverProject>;
+    delete legacy.scriptLength;
+    expect(parseVoiceoverHistory(JSON.stringify([legacy]))[0].scriptLength).toBe("standard");
   });
 
   it("moves updated projects to the front without duplicates", () => {

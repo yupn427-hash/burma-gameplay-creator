@@ -12,10 +12,10 @@ export type VoiceoverProject = {
 };
 
 export const VOICEOVER_HISTORY_KEY = "bgc-voiceover-projects-v1";
-export const MAX_VOICEOVER_PROJECTS = 8;
+export const MAX_VOICEOVER_PROJECTS = 100;
 
 export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
-  if (!raw || raw.length > 100_000) return [];
+  if (!raw || raw.length > 1_000_000) return [];
   try {
     const value: unknown = JSON.parse(raw);
     if (!Array.isArray(value)) return [];

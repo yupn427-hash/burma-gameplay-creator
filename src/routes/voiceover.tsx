@@ -166,13 +166,13 @@ function Page() {
           <button type="button" disabled={busy!==null || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
           <button type="button" disabled={busy!==null || script.trim().length<2} onClick={saveProject} className="btn btn-secondary inline-flex items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
         </div>
-        <p className="text-xs leading-5 text-muted-foreground">{en ? "Gemini TTS Free Tier has usage limits. Free-tier requests may be used by Google to improve its products. Do not submit private or sensitive content." : "Gemini TTS Free Tier မှာ အသုံးပြုမှုကန့်သတ်ချက်ရှိပြီး ပေးပို့တဲ့စာသားကို Google က Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
+        <p className="text-xs leading-5 text-muted-foreground">{en ? "Script generation uses Cloudflare Workers AI Free Tier; voice generation uses Gemini TTS Free Tier. Both stop when provider free quotas are reached; there is no paid fallback. Google may use Gemini Free Tier requests to improve its products. Do not submit private or sensitive content." : "Script ရေးခြင်းကို Cloudflare Workers AI Free Tier၊ အသံထုတ်ခြင်းကို Gemini TTS Free Tier ဖြင့် လုပ်ဆောင်ပါတယ်။ Provider ရဲ့ အခမဲ့ quota ပြည့်ရင် ရပ်သွားမှာဖြစ်ပြီး Paid API သို့ အလိုအလျောက် မပြောင်းပါ။ Gemini Free Tier သို့ ပေးပို့သောစာသားကို Google က Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
       </section>
 
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-bold"><History className="h-5 w-5 text-primary"/>{en?"Recent projects":"လတ်တလော Project များ"}</div>
-          <span className="text-xs text-muted-foreground">{history.length}/8</span>
+          <span className="text-xs text-muted-foreground">{history.length}/100</span>
         </div>
         <p className="text-xs text-muted-foreground">{en?"Saved in this browser's local storage only (not encrypted). Audio files are not stored; reopen a project and generate audio again.":"ဒီဖုန်း Browser Local Storage ထဲမှာသာ သိမ်းထားပြီး Encryption မလုပ်ထားပါ။ Audio ဖိုင်ကို မသိမ်းပါ။ Project ပြန်ဖွင့်ပြီး အသံပြန်ထုတ်နိုင်ပါတယ်။"}</p>
         {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">

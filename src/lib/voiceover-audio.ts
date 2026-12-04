@@ -1,4 +1,4 @@
-const MAX_AUDIO_BASE64_LENGTH = 20_000_000;
+const MAX_AUDIO_BASE64_LENGTH = 16_000_000;
 const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**

@@ -26,6 +26,6 @@ describe("Gemini TTS WAV response validation", () => {
     expect(isValidGeminiWavBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA")).toBe(false);
-    expect(isValidGeminiWavBase64("A".repeat(20_000_004))).toBe(false);
+    expect(isValidGeminiWavBase64("A".repeat(16_000_004))).toBe(false);
   });
 });
