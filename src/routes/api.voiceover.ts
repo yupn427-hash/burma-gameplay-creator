@@ -64,18 +64,13 @@ export const Route = createFileRoute("/api/voiceover")({
           if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
           await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
 
-          const languageGuidance = language === "my"
-            ? "Speak naturally in standard Myanmar Burmese pronunciation."
-            : language === "mixed"
-              ? "Use natural Burmese-English code-switching and pronounce each language naturally."
-              : "Speak naturally in English.";
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify({
               model: "gemini-3.8-flash-tts",
-              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style: `${style}; ${languageGuidance}` }] }] }],
-              response_format: { type: "audio" },
+              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
+              response_format: { type: "audio", mime_type: "audio/wav" },
               generation_config: { speech_config: [{ voice }] },
             }),
             signal: request.signal,

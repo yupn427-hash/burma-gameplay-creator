@@ -23,9 +23,9 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       !!item
       && typeof item === "object"
       && typeof item.id === "string"
-      && typeof item.title === "string"
-      && typeof item.prompt === "string"
-      && typeof item.script === "string"
+      && typeof item.title === "string" && item.title.length <= 100
+      && typeof item.prompt === "string" && item.prompt.length <= 1200
+      && typeof item.script === "string" && item.script.length <= 6000
       && (item.language === "my" || item.language === "en" || item.language === "mixed")
       && typeof item.voice === "string"
       && typeof item.style === "string"
