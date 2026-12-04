@@ -28,13 +28,19 @@ function Page() {
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
+  const clearAudio = () => {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    setAudioUrl("");
+    setFileName("burma-gameplay-voiceover.wav");
+  };
+
   const callApi = async (body: Record<string, string>) => {
     const response = await fetch("/api/voiceover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const result = await response.json() as ApiResult;
+    const result = await response.json().catch(() => ({})) as ApiResult;
     if (!response.ok) throw new Error(result.error || (en ? "Request failed." : "လုပ်ဆောင်၍ မရပါ။"));
     return result;
   };
@@ -44,6 +50,7 @@ function Page() {
     setBusy("script");
     try {
       const result = await callApi({ action: "script", prompt, language, length: scriptLength });
+      clearAudio();
       setScript(result.script ?? "");
       toast.success(en ? "Script generated." : "Voice-over Script ရေးပြီးပါပြီ။");
     } catch (error) {
@@ -88,7 +95,7 @@ function Page() {
 
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Voice-over" : "၀၂ · အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Edit the script, choose a voice and generate audio." : "Script ကို ပြင်ဆင်ပြီး အသံပုံစံ ရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea className="field min-h-44 w-full" maxLength={6000} value={script} onChange={(event) => setScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="block text-right text-[11px] text-muted-foreground">{script.length}/6000</span></label>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea className="field min-h-44 w-full" maxLength={6000} value={script} onChange={(event) => { const nextScript = event.target.value; if (nextScript !== script) clearAudio(); setScript(nextScript); }} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="block text-right text-[11px] text-muted-foreground">{script.length}/6000</span></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select className="field w-full" value={voice} onChange={(event) => setVoice(event.target.value)}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select className="field w-full" value={style} onChange={(event) => setStyle(event.target.value)}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option></select></label>
@@ -97,7 +104,7 @@ function Page() {
         <p className="text-xs leading-5 text-muted-foreground">{en ? "Gemini TTS Free Tier has usage limits. Free-tier requests may be used by Google to improve its products. Do not submit private or sensitive content." : "Gemini TTS Free Tier မှာ အသုံးပြုမှုကန့်သတ်ချက်ရှိပြီး ပေးပို့တဲ့စာသားကို Google က Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
       </section>
 
-      {audioUrl && <section className="panel space-y-3 p-4 sm:p-6"><div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div><audio ref={audioRef} controls src={audioUrl} className="w-full"/><div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={() => { if (audioUrl) URL.revokeObjectURL(audioUrl); setAudioUrl(""); }} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
+      {audioUrl && <section className="panel space-y-3 p-4 sm:p-6"><div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div><audio ref={audioRef} controls src={audioUrl} className="w-full"/><div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
     </div>
   );
 }
