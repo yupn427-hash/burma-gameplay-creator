@@ -111,7 +111,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
     candidate = parseModelJsonObject(output, "Goal planner");
   } catch (cause) {
     const detail = finishReason === "MAX_TOKENS"
-      ? "response may have been truncated at the output-token limit"
+      ? "provider reported output truncation"
       : "response content was not one complete JSON object";
     const error = new Error("Goal planner returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + ").");
     error.providerStatus = Number(response.status) || 200;
