@@ -68,6 +68,12 @@ jobs:
       - name: Production build
         run: bun run build
 
+      - name: Isolated staging build
+        env:
+          STAGING_SUPABASE_URL: https://guvdlrxltzaudonzddxp.supabase.co
+          STAGING_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_build_only_placeholder
+        run: bun run build:staging
+
       - name: TypeScript check
         run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
 
