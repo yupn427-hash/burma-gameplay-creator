@@ -27,7 +27,7 @@ test("Groq selection requires its own key and pins the Free Tier model", () => {
 });
 
 test("unknown provider fails closed", () => {
-  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "other", GEMINI_API_KEY: "key" }), /either gemini or groq/);
+  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "other", GEMINI_API_KEY: "key" }), /gemini, groq, or cloudflare/);
 });
 
 test("Groq request budget rejects prompts that exceed the documented Free TPM ceiling", () => {
