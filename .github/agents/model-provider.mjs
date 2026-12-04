@@ -1,7 +1,4 @@
 import { fetchGeminiWithRetry } from "./gemini-request.mjs";
-import { GROQ_FREE_TIER_TOKENS_PER_MINUTE } from "./agent-runtime-policy.mjs";
-
-export { GROQ_FREE_TIER_TOKENS_PER_MINUTE };
 export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
 export const CLOUDFLARE_FREE_MODEL = "@cf/zai-org/glm-4.7-flash";
 let lastGroqRequestAt = 0;
@@ -30,39 +27,9 @@ export function resolveAgentProvider(env = process.env) {
   throw new Error("AGENT_PROVIDER must be gemini, groq, or cloudflare.");
 }
 
-/**
- * Groq Free currently documents an 8K tokens/minute limit for GPT-OSS 120B.
- * UTF-8 bytes are used as a conservative preflight estimate; no request is
- * sent if the estimated prompt plus reserved completion exceeds that ceiling.
- */
-export function assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens }) {
-  if (provider !== "groq") return { estimatedInputTokens: 0, reservedOutputTokens: maxOutputTokens };
-  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) {
-    throw new Error("Groq output-token reservation must be a positive integer.");
-  }
-  const estimatedInputTokens = new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
-  if (estimatedInputTokens + maxOutputTokens > GROQ_FREE_TIER_TOKENS_PER_MINUTE) {
-    throw new Error("Groq Free Tier per-minute token budget would be exceeded; no provider request was made.");
-  }
-  return { estimatedInputTokens, reservedOutputTokens: maxOutputTokens };
-}
-
-export async function waitForAgentProviderCooldown(provider, {
-  now = () => Date.now(),
-  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-} = {}) {
-  if (provider !== "groq") return;
-  const current = now();
-  if (lastGroqRequestAt > 0) {
-    const remaining = 60_000 - (current - lastGroqRequestAt);
-    if (remaining > 0) await sleep(remaining);
-  }
-  lastGroqRequestAt = now();
-}
-
 /** Return a Gemini-shaped response payload so the existing validators stay shared. */
 export async function fetchAgentModel({
-  provider, model, apiKey, accountId, systemPrompt, inputText, maxOutputTokens,
+  provider, model, apiKey, accountId, systemPrompt, inputText,
   responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", fetchImpl = fetch, sleepImpl,
 }) {
   if (provider === "gemini") {
@@ -76,7 +43,6 @@ export async function fetchAgentModel({
           contents: [{ role: "user", parts: [{ text: inputText }] }],
           generationConfig: {
             temperature: 0.15,
-            maxOutputTokens,
             responseMimeType: "application/json",
             ...(responseSchema ? { responseSchema } : {}),
             thinkingConfig: { thinkingLevel: "MEDIUM" },
@@ -106,7 +72,6 @@ export async function fetchAgentModel({
             { role: "user", content: inputText },
           ],
           temperature: 0.15,
-          max_tokens: maxOutputTokens,
         }),
       },
     );
@@ -130,26 +95,28 @@ export async function fetchAgentModel({
     const promptTokens = Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0
       ? reportedPromptTokens
       : new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
+    const responseText = typeof choice?.message?.content === "string" ? choice.message.content : "";
     const outputTokens = Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0
       ? reportedOutputTokens
-      : maxOutputTokens;
+      : new TextEncoder().encode(responseText).byteLength;
     return {
       response,
       payload: {
         candidates: [{
           finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
-          content: { parts: [{ text: typeof choice?.message?.content === "string" ? choice.message.content : "" }] },
+          content: { parts: [{ text: responseText }] },
         }],
         usageMetadata: {
           promptTokenCount: promptTokens,
           candidatesTokenCount: outputTokens,
           totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
+        usageEstimated: !Number(usage.prompt_tokens) || !Number(usage.completion_tokens),
+          usageEstimated: !(Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0 && Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0),
         },
       },
     };
   }
   if (provider !== "groq") throw new Error("Unsupported Agent Team provider.");
-  assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens });
   const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -163,7 +130,6 @@ export async function fetchAgentModel({
         { role: "user", content: inputText },
       ],
       temperature: 0.15,
-      max_completion_tokens: maxOutputTokens,
       reasoning_effort: reasoningEffort,
       ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
     }),
@@ -177,8 +143,8 @@ export async function fetchAgentModel({
   }
   const choice = raw?.choices?.[0];
   const usage = raw?.usage || {};
-  const promptTokens = Number(usage.prompt_tokens) || 0;
-  const outputTokens = Number(usage.completion_tokens) || 0;
+  const promptTokens = Number(usage.prompt_tokens) || new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
+  const outputTokens = Number(usage.completion_tokens) || new TextEncoder().encode(typeof choice?.message?.content === "string" ? choice.message.content : "").byteLength;
   return {
     response,
     payload: {
