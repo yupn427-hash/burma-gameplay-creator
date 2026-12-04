@@ -13,13 +13,13 @@ describe("staging build isolation", () => {
       name: "production", main: "index.mjs", vars: { SECRET_FLAG: "no" }, ai: { binding: "AI" },
       kv_namespaces: [{ binding: "TIKTOK_SESSIONS", id: "7a62cbe5ecb84bb296978cf3c7772394" }],
       r2_buckets: [{ bucket_name: "burma-gameplay-creator-images" }],
-      previews: {}, triggers: { crons: ["* * * * *"] },
+      previews: {}, triggers: { crons: ["* * * * *"] }, no_bundle: true,
       compatibility_flags: ["enable_request_signal"], observability: { enabled: true },
     });
     expect(result.name).toBe("burma-gameplay-creator-staging");
     expect(result.vars).toEqual({ BGC_ENVIRONMENT: "staging" });
     expect(result.ai).toEqual({ binding: "AI" });
-    for (const key of ["kv_namespaces", "r2_buckets", "previews", "triggers"]) expect(result[key]).toBeUndefined();
+    for (const key of ["kv_namespaces", "r2_buckets", "previews", "triggers", "no_bundle"]) expect(result[key]).toBeUndefined();
     expect(JSON.stringify(result)).not.toContain("7a62cbe5ecb84bb296978cf3c7772394");
     expect(JSON.stringify(result)).not.toContain("burma-gameplay-creator-images");
   });
