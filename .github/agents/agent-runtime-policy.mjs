@@ -75,13 +75,17 @@ export function fitGroqRequestContext({
   if (contextBudget < 0) {
     throw new Error("Groq required prompt content exceeds the safe per-minute request budget; shorten the task or reduce supplied context.");
   }
-  const fittedContext = truncateUtf8(optionalContext, contextBudget);
-  const fittedInput = fixedInput + fittedContext;
+  const truncationMarker = "\n[context partial]";
+  const markerBytes = byteLength(truncationMarker);
+  const canMarkTruncation = contextBudget >= markerBytes;
+  const fittedContext = truncateUtf8(optionalContext, Math.max(0, contextBudget - (canMarkTruncation ? markerBytes : 0)));
+  const contextTrimmed = fittedContext.length < optionalContext.length;
+  const fittedInput = fixedInput + fittedContext + (contextTrimmed && canMarkTruncation ? truncationMarker : "");
   const finalInputBytes = byteLength(systemPrompt + "\n" + fittedInput);
   return {
     inputText: fittedInput,
     originalInputBytes: currentBytes,
     finalInputBytes,
-    contextTrimmed: fittedContext.length < optionalContext.length,
+    contextTrimmed,
   };
 }
