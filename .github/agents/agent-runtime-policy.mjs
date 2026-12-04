@@ -66,14 +66,14 @@ export function fitGroqRequestContext({
 
   const markerIndex = inputText.lastIndexOf(contextMarker);
   if (markerIndex < 0) {
-    throw new Error("Groq task and instructions exceed the safe per-minute request budget; shorten the task before retrying.");
+    throw new Error("Groq required prompt content exceeds the safe per-minute request budget; shorten the task or reduce supplied context.");
   }
   const fixedInput = inputText.slice(0, markerIndex + contextMarker.length);
   const optionalContext = inputText.slice(markerIndex + contextMarker.length);
   const fixedBytes = byteLength(systemPrompt + "\n" + fixedInput);
   const contextBudget = maxInputBytes - fixedBytes;
   if (contextBudget < 0) {
-    throw new Error("Groq task and instructions exceed the safe per-minute request budget; shorten the task before retrying.");
+    throw new Error("Groq required prompt content exceeds the safe per-minute request budget; shorten the task or reduce supplied context.");
   }
   const fittedContext = truncateUtf8(optionalContext, contextBudget);
   const fittedInput = fixedInput + fittedContext;
