@@ -1,7 +1,6 @@
 import { fetchGeminiWithRetry } from "./gemini-request.mjs";
 export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
 export const CLOUDFLARE_FREE_MODEL = "@cf/zai-org/glm-4.7-flash";
-let lastGroqRequestAt = 0;
 
 export function resolveAgentProvider(env = process.env) {
   const provider = String(env.AGENT_PROVIDER || "gemini").trim().toLowerCase();
@@ -110,8 +109,8 @@ export async function fetchAgentModel({
           promptTokenCount: promptTokens,
           candidatesTokenCount: outputTokens,
           totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
-        usageEstimated: !Number(usage.prompt_tokens) || !Number(usage.completion_tokens),
-          usageEstimated: !(Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0 && Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0),
+          ...(!(Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0 && Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0)
+            ? { usageEstimated: true } : {}),
         },
       },
     };
@@ -156,6 +155,8 @@ export async function fetchAgentModel({
         promptTokenCount: promptTokens,
         candidatesTokenCount: outputTokens,
         totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
+        ...(!(Number(usage.prompt_tokens) > 0 && Number(usage.completion_tokens) >= 0)
+          ? { usageEstimated: true } : {}),
       },
     },
   };
