@@ -29,7 +29,7 @@ export function resolveAgentProvider(env = process.env) {
 /** Return a Gemini-shaped response payload so the existing validators stay shared. */
 export async function fetchAgentModel({
   provider, model, apiKey, accountId, systemPrompt, inputText,
-  responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", fetchImpl = fetch, sleepImpl,
+  responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl,
 }) {
   if (provider === "gemini") {
     const response = await fetchGeminiWithRetry(
@@ -45,6 +45,7 @@ export async function fetchAgentModel({
             responseMimeType: "application/json",
             ...(responseSchema ? { responseSchema } : {}),
             thinkingConfig: { thinkingLevel: "MEDIUM" },
+            ...(Number.isInteger(maxOutputTokens) && maxOutputTokens > 0 ? { maxOutputTokens } : {}),
           },
         }),
       },
