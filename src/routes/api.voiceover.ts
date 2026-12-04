@@ -1,15 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
-import { enforceAnonymousAiRateLimit, type AiRateLimitStore } from "@/lib/ai-rate-limit";
-
-type RuntimeEnv = { GEMINI_API_KEY?: string; TIKTOK_SESSIONS?: AiRateLimitStore };
-type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
-
-function getGeminiKey(request: Request) {
-  const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
-  const localEnv = typeof process !== "undefined" ? process.env : {};
-  return runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY ?? "";
-}
 
 const scriptSchema = {
   type: "object",
@@ -17,9 +7,6 @@ const scriptSchema = {
   required: ["script"],
   additionalProperties: false,
 };
-
-const VOICES = new Set(["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"]);
-const STYLES = new Set(["energetic gaming narrator", "calm and clear storyteller", "excited esports commentator", "friendly conversational creator"]);
 
 export const Route = createFileRoute("/api/voiceover")({
   server: {
@@ -34,7 +21,6 @@ export const Route = createFileRoute("/api/voiceover")({
           }
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
-          const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return Response.json({ error: "Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
@@ -58,34 +44,12 @@ export const Route = createFileRoute("/api/voiceover")({
           if (action !== "speak") return Response.json({ error: "မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။" }, { status: 400 });
           const text = typeof body.text === "string" ? body.text.trim() : "";
           if (text.length < 2 || text.length > 6000) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၆၀၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
-          const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
-          const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
-          await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
-          const apiKey = getGeminiKey(request);
-          if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
-
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              model: "gemini-3.8-flash-tts",
-              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
-              response_format: { type: "audio" },
-              generation_config: { speech_config: [{ voice }] },
-            }),
-            signal: request.signal,
-          });
-          const payload = await response.json() as {
-            steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string }> }>;
-            error?: { message?: string };
-          };
-          if (!response.ok) {
-            console.error("Gemini TTS request failed", { status: response.status, message: payload.error?.message });
-            return Response.json({ error: response.status === 429 ? "TTS Free Tier အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်နေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။" : "အသံထုတ်မရပါ။ Gemini TTS API နှင့် Secret ကို စစ်ဆေးပါ။" }, { status: response.status === 429 ? 429 : 502 });
-          }
-          const audioBase64 = payload.steps?.flatMap((step) => step.type === "model_output" ? (step.content ?? []) : []).filter((part) => part.type === "audio" && typeof part.data === "string").at(-1)?.data;
-          if (!audioBase64) return Response.json({ error: "Gemini မှ အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။" }, { status: 502 });
-          return Response.json({ audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" }, { headers: { "Cache-Control": "no-store" } });
+          // Do not call Gemini or an unverified paid provider. Enable speech generation
+          // only after a Burmese-capable, $0 provider has been verified and configured.
+          return Response.json(
+            { error: "Gemini မသုံးသော အခမဲ့ TTS Engine ကို စမ်းသပ်အတည်ပြုပြီး မချိတ်ဆက်ရသေးပါ။ လက်ရှိတွင် Script ဖန်တီးခြင်းကိုသာ အသုံးပြုနိုင်ပါသည်။" },
+            { status: 503 },
+          );
         } catch (error) {
           if (request.signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           const message = error instanceof Error ? error.message : "Unknown error";
