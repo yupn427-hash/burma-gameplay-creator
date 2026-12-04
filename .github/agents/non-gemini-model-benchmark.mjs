@@ -20,7 +20,7 @@ const PROVIDERS = {
     models: [
       { id: "@cf/zai-org/glm-4.7-flash" },
       { id: "@cf/google/gemma-4-26b-a4b-it" },
-      { id: "@cf/nvidia/nemotron-3-120b-a12b" },
+      { id: "@cf/qwen/qwen3.8-27b" },
     ],
   },
 };
