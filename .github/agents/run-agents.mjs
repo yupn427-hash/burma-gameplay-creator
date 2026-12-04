@@ -15,6 +15,7 @@ import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
+import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
@@ -40,24 +41,6 @@ if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 cha
 if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
-function allowedFile(file) {
-  if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
-  const normalized = path.posix.normalize(file);
-  if (normalized !== file || normalized.startsWith("../") || path.posix.isAbsolute(normalized)) return false;
-  const inSource = normalized.startsWith("src/");
-  const inAgentOps = normalized.startsWith(".github/agents/");
-  if (!inSource && !inAgentOps) return false;
-  if (inAgentOps && !/\.(mjs|js|json|md)$/.test(normalized)) return false;
-  const blocked = [
-    "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
-    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
-  ];
-  if (inSource && blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
-  const protectedNames = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
-  const segments = normalized.toLowerCase().split("/");
-  if (segments.some((segment) => protectedNames.includes(segment.split(".")[0].split("-")[0]))) return false;
-  return inAgentOps ? /\.(mjs|js|json|md)$/.test(normalized) : /\.(tsx?|jsx?|css|json|md)$/.test(normalized);
-}
 async function readProjectContext() {
   const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
   const selected = selectProjectContextFiles(tracked);
@@ -125,7 +108,7 @@ async function writeGeneratedFiles(entries, label) {
     throw new Error(label + " returned no changes or exceeded the 5-file limit.");
   }
   for (const entry of entries) {
-    if (!entry || !allowedFile(entry.path) || typeof entry.content !== "string") {
+    if (!entry || !isAllowedGeneratedFile(entry.path) || typeof entry.content !== "string") {
       throw new Error(label + " returned a disallowed or malformed file: " + String(entry?.path));
     }
     if (entry.content.length > 70000) throw new Error("File is too large: " + entry.path);
