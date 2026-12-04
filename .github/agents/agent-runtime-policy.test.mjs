@@ -36,6 +36,25 @@ test("Groq prompt fitting trims optional context but preserves task and system i
   assert.ok(result.finalInputBytes < result.originalInputBytes);
 });
 
+test("Groq prompt fitting supports the Goal Planner repository-context marker", () => {
+  const task = "Task:\nBuild a Burmese game prototype";
+  const inputText = task + "\n\nRepository context:\n" + "မြန်မာ project context ".repeat(500);
+  const result = fitGroqRequestContext({
+    systemPrompt: "planner system",
+    inputText,
+    maxOutputTokens: 3500,
+    contextMarker: "\n\nRepository context:\n",
+  });
+  assert.equal(result.contextTrimmed, true);
+  assert.ok(result.inputText.startsWith(task + "\n\nRepository context:\n"));
+  assert.ok(result.finalInputBytes <= GROQ_FREE_TIER_TOKENS_PER_MINUTE - 3500 - GROQ_REQUEST_SAFETY_MARGIN_BYTES);
+  assert.equal(result.inputText.includes("\\uFFFD"), false);
+});
+
+test("unknown Groq roles receive the conservative default completion cap", () => {
+  assert.equal(resolveAgentOutputLimit("Unlisted Agent", 9000, "groq"), 1000);
+});
+
 test("Groq prompt fitting leaves short requests unchanged", () => {
   const inputText = "Task: small\n\nPROJECT CONTEXT:\nshort";
   const result = fitGroqRequestContext({ systemPrompt: "system", inputText, maxOutputTokens: 1800 });
