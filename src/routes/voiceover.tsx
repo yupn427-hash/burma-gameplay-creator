@@ -174,7 +174,7 @@ function Page() {
           <div className="flex items-center gap-2 font-bold"><History className="h-5 w-5 text-primary"/>{en?"Recent projects":"လတ်တလော Project များ"}</div>
           <span className="text-xs text-muted-foreground">{history.length}/8</span>
         </div>
-        <p className="text-xs text-muted-foreground">{en?"Saved locally in this browser only. Audio files are not stored; reopen a project and generate audio again.":"ဒီဖုန်း Browser ထဲမှာသာ သိမ်းထားပါတယ်။ Audio ဖိုင်ကို မသိမ်းပါ။ Project ပြန်ဖွင့်ပြီး အသံပြန်ထုတ်နိုင်ပါတယ်။"}</p>
+        <p className="text-xs text-muted-foreground">{en?"Saved in this browser's local storage only (not encrypted). Audio files are not stored; reopen a project and generate audio again.":"ဒီဖုန်း Browser Local Storage ထဲမှာသာ သိမ်းထားပြီး Encryption မလုပ်ထားပါ။ Audio ဖိုင်ကို မသိမ်းပါ။ Project ပြန်ဖွင့်ပြီး အသံပြန်ထုတ်နိုင်ပါတယ်။"}</p>
         {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
           {history.map((project) => <div key={project.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
             <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-w-0 flex-1 text-left">

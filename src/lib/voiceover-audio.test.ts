@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { extractGeminiAudioBase64, isValidGeminiWavBase64 } from "./voiceover-audio";
 
-const validWav = "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=";
+const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
 
 describe("Gemini TTS WAV response validation", () => {
   it("extracts audio from the last model output step", () => {
@@ -24,6 +24,7 @@ describe("Gemini TTS WAV response validation", () => {
     expect(isValidGeminiWavBase64(validWav)).toBe(true);
     expect(isValidGeminiWavBase64("not-base64!!")).toBe(false);
     expect(isValidGeminiWavBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(false);
+    expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA")).toBe(false);
     expect(isValidGeminiWavBase64("A".repeat(20_000_004))).toBe(false);
   });

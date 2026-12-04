@@ -33,8 +33,24 @@ export function isValidGeminiWavBase64(value: string): boolean {
     || !BASE64_PATTERN.test(value)) return false;
 
   try {
-    const header = atob(value.slice(0, 24));
-    return header.slice(0, 4) === "RIFF" && header.slice(8, 12) === "WAVE";
+    const header = atob(value.slice(0, 60));
+    if (header.length < 44
+      || header.slice(0, 4) !== "RIFF"
+      || header.slice(8, 12) !== "WAVE"
+      || header.slice(12, 16) !== "fmt "
+      || header.slice(36, 40) !== "data") return false;
+
+    const headerBytes = Uint8Array.from(header, (char) => char.charCodeAt(0));
+    const view = new DataView(headerBytes.buffer);
+    const decodedLength = (value.length / 4) * 3 - (value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0);
+    const dataLength = view.getUint32(40, true);
+    return view.getUint32(4, true) + 8 === decodedLength
+      && dataLength > 0
+      && dataLength === decodedLength - 44
+      && view.getUint16(20, true) === 1
+      && view.getUint16(22, true) === 1
+      && view.getUint32(24, true) === 24_000
+      && view.getUint16(34, true) === 16;
   } catch {
     return false;
   }
