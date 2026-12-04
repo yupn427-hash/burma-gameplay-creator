@@ -96,7 +96,9 @@ test("planner keeps the Gemini response schema structural and validates bounds l
   const task = schema.properties.tasks.items;
   assert.match(instruction, /planning_version must be 2/);
   assert.match(instruction, /never omit acceptance_criteria or definition_of_done/);
-  assert.match(instruction, /split it into smaller independently verifiable tasks/);
+  assert.match(instruction, /no more than five tasks total/);
+  assert.match(instruction, /at most four acceptance criteria/);
+  assert.equal(requestBody.generationConfig.maxOutputTokens, 4096);
   assert.equal(requestBody.generationConfig.responseMimeType, "application/json");
   assert.equal(schema.type, "OBJECT");
   assert.equal(schema.properties.planning_version.type, "INTEGER");
@@ -187,7 +189,7 @@ test("planner uses Groq JSON mode and validates the normalized response locally"
   assert.deepEqual(request.body.response_format, { type: "json_object" });
   assert.equal(request.body.reasoning_effort, "low");
   assert.equal(Object.hasOwn(request.body, "max_completion_tokens"), false);
-  assert.match(request.body.messages[0].content, /as many tasks as needed/);
+  assert.match(request.body.messages[0].content, /no more than five tasks total/);
   assert.match(request.body.messages[0].content, /non-empty strings/);
   assert.equal(Object.hasOwn(request.body, "responseSchema"), false);
   assert.equal(result.goal.id, "goal-1");
@@ -226,4 +228,17 @@ test("planner calls the selected provider without a project-specific quota ledge
     fetchImpl: mockedFetch(JSON.stringify(validPlan)),
   });
   assert.equal(result.goal.id, "goal-1");
+});
+
+test("planner rejects a response that exceeds the bounded five-task plan", async () => {
+  const oversized = structuredClone(validPlan);
+  oversized.tasks = Array.from({ length: 6 }, (_, index) => ({
+    ...structuredClone(validPlan.tasks[0]),
+    id: "task-" + String(index + 1),
+    dependencies: [],
+  }));
+  await assert.rejects(
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
+    /exceeded the five-task output budget/,
+  );
 });
