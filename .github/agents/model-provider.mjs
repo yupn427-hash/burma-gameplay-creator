@@ -129,7 +129,7 @@ export async function fetchAgentModel({
     const reportedOutputTokens = Number(usage.completion_tokens);
     const promptTokens = Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0
       ? reportedPromptTokens
-      : new TextEncoder().encode(systemPrompt + "\\n" + inputText).byteLength;
+      : new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
     const outputTokens = Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0
       ? reportedOutputTokens
       : maxOutputTokens;
