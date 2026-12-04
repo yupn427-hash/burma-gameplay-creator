@@ -354,7 +354,8 @@ test("planner uses Groq JSON mode and validates the normalized response locally"
   assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(request.body.model, GROQ_FREE_MODEL);
   assert.deepEqual(request.body.response_format, { type: "json_object" });
-  assert.equal(request.body.reasoning_effort, "medium");
+  assert.equal(request.body.reasoning_effort, "low");
+  assert.equal(request.body.max_completion_tokens, 3000);
   assert.equal(Object.hasOwn(request.body, "responseSchema"), false);
   assert.equal(result.goal.id, "goal-1");
 });
