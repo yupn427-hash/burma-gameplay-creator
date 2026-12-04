@@ -270,11 +270,12 @@ let files;
 if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
   const debugLog = PROVIDER === "groq" ? FAILURE_LOG.slice(-900) : FAILURE_LOG.slice(-18000);
-  const debugPrompt = "Original task:\n" + TASK
-    + (PROVIDER === "groq" ? "\n\nFix only the reported issue. Return minimal necessary complete-file repairs and at most three short notes." : "\n\nReturn minimal complete-file repairs.");
+  const debugPrompt = PROVIDER === "groq"
+    ? "Original task:\n" + TASK + "\n\nFix only the reported issue. Return minimal necessary complete-file repairs and at most three short notes."
+    : "Original task:\n" + TASK + "\n\nValidation failure log:\n" + debugLog + "\n\nReturn minimal complete-file repairs.";
   const debugContext = PROVIDER === "groq"
     ? "Validation failure log (latest excerpt):\n" + debugLog + "\n\n" + context
-    : "Validation failure log:\n" + debugLog + "\n\n" + context;
+    : context;
   const result = await askAgent(debuggerRole, debugPrompt, debugContext);
   files = result.files;
 } else {
