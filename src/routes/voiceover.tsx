@@ -20,7 +20,7 @@ function Page() {
   const [script, setScript] = useState("");
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
-  const [busy, setBusy] = useState<"script" | "speak" | null>(null);
+  const [busy, setBusy] = useState<"script" | null>(null);
   const [audioUrl, setAudioUrl] = useState("");
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -55,22 +55,6 @@ function Page() {
       toast.success(en ? "Script generated." : "Voice-over Script ရေးပြီးပါပြီ။");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Script ဖန်တီး၍ မရပါ။");
-    } finally { setBusy(null); }
-  };
-
-  const generateVoice = async () => {
-    if (script.trim().length < 2) return;
-    setBusy("speak");
-    try {
-      const result = await callApi({ action: "speak", text: script, language, voice, style });
-      if (!result.audioBase64) throw new Error(en ? "No audio returned." : "အသံဖိုင် မရရှိပါ။");
-      const bytes = Uint8Array.from(atob(result.audioBase64), (char) => char.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: result.mimeType || "audio/wav" }));
-      setAudioUrl((old) => { if (old) URL.revokeObjectURL(old); return url; });
-      setFileName(result.fileName || "burma-gameplay-voiceover.wav");
-      toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
     } finally { setBusy(null); }
   };
 
