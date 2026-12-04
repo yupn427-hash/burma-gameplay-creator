@@ -105,47 +105,79 @@ export const Route = createFileRoute("/api/voiceover")({
           const apiKey = getGeminiKey(request);
           if (!apiKey) return jsonError("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
 
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              contents: [{ role: "user", parts: [{ text, speechMetadata: { style } }] }],
-              generationConfig: {
-                responseModalities: ["AUDIO"],
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
-              },
-            }),
-            signal: AbortSignal.any([request.signal, AbortSignal.timeout(TTS_TIMEOUT_MS)]),
-          });
+          const ttsSignal = AbortSignal.any([request.signal, AbortSignal.timeout(TTS_TIMEOUT_MS)]);
+          let audioBase64: string | null = null;
+          let lastStatus = 0;
 
-          if (!response.ok) {
-            await response.body?.cancel().catch(() => undefined);
-            console.error("Gemini TTS request failed", { status: response.status });
+          // Both models are listed as free-tier eligible. Try the higher-fidelity
+          // model first, then automatically fall back to Flash-Lite.
+          for (const model of ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]) {
+            let response: Response;
+            try {
+              response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts: [{ text, speechMetadata: { style } }] }],
+                  generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+                  },
+                }),
+                signal: ttsSignal,
+              });
+            } catch (error) {
+              if (request.signal.aborted || (error instanceof Error && error.name === "TimeoutError")) throw error;
+              console.warn("Gemini TTS model request unavailable; trying next free model", { model });
+              continue;
+            }
+
+            if (!response.ok) {
+              lastStatus = response.status;
+              await response.body?.cancel().catch(() => undefined);
+              console.warn("Gemini TTS model request failed", { model, status: response.status });
+              if (response.status === 401 || response.status === 403) {
+                return jsonError("Gemini TTS ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။", 502);
+              }
+              // Retry another model for quota exhaustion, temporary server errors,
+              // or a model unavailable to this API project. Never switch providers.
+              if ([404, 429, 500, 502, 503, 504].includes(response.status)) continue;
+              return jsonError("အသံထုတ်မရပါ။ Gemini TTS request ကို စစ်ဆေးပါ။", 502);
+            }
+
+            let responseText: string;
+            try {
+              responseText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
+            } catch (error) {
+              if (error instanceof BoundedBodyError) {
+                console.warn("Gemini TTS response exceeded size limit", { model });
+                continue;
+              }
+              throw error;
+            }
+            let payload: unknown;
+            try {
+              payload = responseText ? JSON.parse(responseText) as unknown : null;
+            } catch {
+              console.warn("Gemini TTS returned invalid JSON; trying next free model", { model });
+              continue;
+            }
+            audioBase64 = extractGeminiAudioBase64(payload);
+            if (audioBase64) {
+              console.info("Gemini TTS audio generated", { model });
+              break;
+            }
+            console.warn("Gemini TTS returned no valid WAV audio; trying next free model", { model });
+          }
+
+          if (!audioBase64) {
             return jsonError(
-              response.status === 429
-                ? "Gemini TTS Free Tier အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ Quota ပြန်လည်ရရှိချိန်အထိ စောင့်ပါ။"
-                : response.status === 401 || response.status === 403
-                  ? "Gemini TTS ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။"
-                  : "အသံထုတ်မရပါ။ Gemini TTS API ကို စစ်ဆေးပါ။",
-              response.status === 429 ? 429 : 502,
+              lastStatus === 429
+                ? "Gemini TTS Free Tier quota ပြည့်နေပါသည်။ Model အစားထိုးစမ်းပြီးပါပြီ။ Quota ပြန်ရချိန်တွင် ထပ်ကြိုးစားပါ။"
+                : "Gemini TTS model နှစ်ခုလုံးမှ မှန်ကန်သော WAV အသံ မရရှိပါ။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။",
+              lastStatus === 429 ? 429 : 502,
             );
           }
-
-          let responseText: string;
-          try {
-            responseText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
-          } catch (error) {
-            if (error instanceof BoundedBodyError) return jsonError("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
-            throw error;
-          }
-          let payload: unknown;
-          try {
-            payload = responseText ? JSON.parse(responseText) as unknown : null;
-          } catch {
-            return jsonError("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
-          }
-          const audioBase64 = extractGeminiAudioBase64(payload);
-          if (!audioBase64) return jsonError("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
           return Response.json(
             { audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" },
             { headers: { "Cache-Control": "no-store" } },
