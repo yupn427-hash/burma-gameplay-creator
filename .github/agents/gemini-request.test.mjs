@@ -20,7 +20,7 @@ test("retries a transient 503 and returns the successful response", async () => 
   });
   assert.equal(result.status, 200);
   assert.equal(calls, 2);
-  assert.deepEqual(waits, [1000]);
+  assert.deepEqual(waits, [20000]);
 });
 
 test("honors Google RetryInfo and does not retry before the requested delay", async () => {
@@ -34,6 +34,33 @@ test("honors Google RetryInfo and does not retry before the requested delay", as
   });
   assert.equal(result.status, 200);
   assert.deepEqual(waits, [2500]);
+});
+
+
+test("honors a standard Retry-After header before retrying a transient response", async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    fetchImpl: async () => ++calls === 1
+      ? { ...response(503), headers: { get: (name) => name === "retry-after" ? "12" : null } }
+      : response(200),
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 200);
+  assert.equal(calls, 2);
+  assert.deepEqual(waits, [12000]);
+});
+
+test("uses a longer bounded backoff for repeated transient 503 responses", async () => {
+  const waits = [];
+  let calls = 0;
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    fetchImpl: async () => ++calls < 3 ? response(503) : response(200),
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 200);
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [20000, 40000]);
 });
 
 test("does not retry 429 quota/rate-limit responses", async () => {
@@ -58,13 +85,14 @@ test("stops after the configured maximum number of attempts", async () => {
   });
   assert.equal(result.status, 503);
   assert.equal(calls, 2);
-  assert.deepEqual(waits, [1000]);
+  assert.deepEqual(waits, [20000]);
 });
 
 test("does not wait beyond the bounded delay when RetryInfo is too large", async () => {
   let calls = 0;
   const waits = [];
   const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    baseDelayMs: 1000,
     maxDelayMs: 5000,
     fetchImpl: async () => {
       calls++;
@@ -86,5 +114,5 @@ test("retries transient network errors only up to the attempt limit", async () =
     sleepImpl: async (ms) => waits.push(ms),
   }), /network timeout/);
   assert.equal(calls, 3);
-  assert.deepEqual(waits, [1000, 2000]);
+  assert.deepEqual(waits, [20000, 40000]);
 });

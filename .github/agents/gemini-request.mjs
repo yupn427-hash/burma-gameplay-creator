@@ -12,8 +12,8 @@ export async function fetchGeminiWithRetry(url, options, {
   fetchImpl = fetch,
   sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   maxAttempts = 3,
-  baseDelayMs = 1000,
-  maxDelayMs = 30000,
+  baseDelayMs = 20000,
+  maxDelayMs = 60000,
 } = {}) {
   if (typeof fetchImpl !== "function" || typeof sleepImpl !== "function") {
     throw new Error("Gemini retry requires fetch and sleep functions.");
@@ -48,10 +48,19 @@ export async function fetchGeminiWithRetry(url, options, {
     } catch {
       // A malformed error body must not prevent bounded exponential backoff.
     }
+    if (providerDelayMs <= 0) {
+      const retryAfter = response?.headers?.get?.("retry-after");
+      if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter.trim())) {
+        providerDelayMs = Number(retryAfter.trim()) * 1000;
+      } else if (retryAfter) {
+        const retryAt = Date.parse(retryAfter);
+        if (Number.isFinite(retryAt)) providerDelayMs = Math.max(0, retryAt - Date.now());
+      }
+    }
     const fallbackDelayMs = baseDelayMs * (2 ** (attempt - 1));
     const delayMs = providerDelayMs > 0 ? providerDelayMs : fallbackDelayMs;
-    // Never retry earlier than Google's RetryInfo. If it exceeds our bounded
-    // wait budget, return the response and let the caller report/defer it.
+    // Never retry earlier than the provider's requested delay. If it exceeds
+    // our one-minute bound, return the response for normal failure handling.
     if (delayMs > maxDelayMs) return response;
     await sleepImpl(delayMs);
   }
