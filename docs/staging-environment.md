@@ -45,3 +45,19 @@ No Storage bucket is provisioned for Voice Over. The current Voice Over history 
 ## Safety boundary
 
 Do not attach production KV, R2, Durable Object, service, queue, Cron, or other production bindings. The staging build does not deploy. Do not use the production deploy workflow for staging. Production, `main`, and the existing production Worker remain unchanged.
+
+## Cloudflare Git integration warning
+
+The repository's current Cloudflare Git integration has reported PR previews under the existing `burma-gameplay-creator` Worker service (the production service), rather than the dedicated `burma-gameplay-creator-staging` Worker. A PR preview is not the same as a production deployment, but it is also **not proof that the dedicated staging Worker is isolated**. Before using PR previews for real staging tests, configure a separate Cloudflare Worker/service for the staging branch or disable the production service's PR preview deployment. Verify the target service name in Cloudflare before testing. Do not change the production service's Git integration as part of this code-only PR.
+
+## Release gates
+
+1. Merge PR #259 into `main` first; it contains the Voice Over route and fail-closed Cloudflare Access verification.
+2. Preserve the ancestry of `feature/voiceover-creator-mvp` when merging PR #259 if possible. If the merge strategy squashes or rebases commits, rebase the staging branch onto the resulting `main` before retargeting PR #261. Do not retarget PR #261 to `main` while PR #259 is still unmerged, because that would include the feature work in the staging PR diff.
+3. Configure a separate staging Worker/service and protect its hostname with Cloudflare Access. Apply an Allow policy for the single owner; do not rely only on the application-side JWT check.
+4. On the staging Worker only, configure `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_OWNER_EMAIL`, `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` with staging values; add `GEMINI_API_KEY` as a Worker secret; attach only the Workers AI binding `AI`. Do not copy production secrets or bindings.
+5. On the production Worker, configure the three `CF_ACCESS_*` variables and ensure Cloudflare Access protects the production Worker hostname, including its `workers.dev` hostname, before enabling Voice Over. Keep the existing production Supabase and other runtime bindings unchanged. Add `GEMINI_API_KEY` only as a Worker secret if it is not already configured.
+6. Verify owner access and non-owner denial, then run a minimal Burmese, English, and mixed-language script/audio smoke test on the actual protected staging Worker. These tests consume provider free-tier quota; never switch to paid services if a free quota is exhausted.
+7. Only after all manual gates and CI checks pass should PR #261 be retargeted to `main` and considered merge-ready. Production deployment remains a separate, explicit operation.
+
+Cloudflare Access dashboard configuration, Worker variables/secrets, actual provider smoke tests, merge, and production deployment are not performed by the staging build or GitHub CI.
