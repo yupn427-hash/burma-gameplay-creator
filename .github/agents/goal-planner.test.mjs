@@ -181,8 +181,8 @@ test("planner provider schema requires all nested goal and task fields", async (
   assert.deepEqual(Object.keys(schema.properties.goal.properties).sort(), ["acceptance_criteria", "definition_of_done", "id", "outcome", "title"]);
   assert.deepEqual(Object.keys(task.properties).sort(), ["acceptance_criteria", "definition_of_done", "dependencies", "estimated_files", "id", "priority", "risk", "title"]);
   assert.deepEqual(schema.required, ["planning_version", "goal", "tasks"]);
-  assert.equal(Object.hasOwn(schema.properties.goal, "required"), false);
-  assert.equal(Object.hasOwn(task, "required"), false);
+  assert.deepEqual(schema.properties.goal.required, ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"]);
+  assert.deepEqual(task.required, ["id", "title", "acceptance_criteria", "priority", "risk", "estimated_files", "definition_of_done", "dependencies"]);
 });
 test("planner retries schema-incomplete model output and fails closed if it remains incomplete", async () => {
   const incomplete = structuredClone(validPlan);
