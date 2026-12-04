@@ -18,7 +18,7 @@ import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs
 import { parseModelJsonObject } from "./model-json.mjs";
 import { GROQ_AGENT_RUN_OUTPUT_LIMIT, fitGroqRequestContext, resolveAgentOutputLimit } from "./agent-runtime-policy.mjs";
 
-const { provider: PROVIDER, model: MODEL, apiKey: API_KEY } = resolveAgentProvider();
+const { provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID } = resolveAgentProvider();
 const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
 const GITHUB_RUN_ID = process.env.GITHUB_RUN_ID || "";
 const GITHUB_RUN_ATTEMPT = process.env.GITHUB_RUN_ATTEMPT || "1";
@@ -108,7 +108,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     reservedOutputTokens: maxTokens,
   });
   const { response, payload } = await fetchAgentModel({
-    provider: PROVIDER, model: MODEL, apiKey: API_KEY,
+    provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID,
     systemPrompt: role, inputText, maxOutputTokens: maxTokens, fetchImpl: fetch,
   });
   if (!response.ok) {
@@ -293,7 +293,7 @@ if (MODE === "debug") {
     console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
   } else {
     await agentCooldown("Goal Planner");
-    goalPlan = await invokeGoalPlanner({ provider: PROVIDER, model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET, quotaLedger: SHARED_QUOTA_LEDGER, runId: GITHUB_RUN_ID, runAttempt: GITHUB_RUN_ATTEMPT });
+    goalPlan = await invokeGoalPlanner({ provider: PROVIDER, model: MODEL, apiKey: API_KEY, accountId: CLOUDFLARE_ACCOUNT_ID, task: TASK, context, budget: AGENT_BUDGET, quotaLedger: SHARED_QUOTA_LEDGER, runId: GITHUB_RUN_ID, runAttempt: GITHUB_RUN_ATTEMPT });
     console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
     if (process.env.AGENT_GOAL_PLAN_PATH) {
       const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
