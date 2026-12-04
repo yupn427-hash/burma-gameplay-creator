@@ -95,8 +95,8 @@ export const Route = createFileRoute("/api/voiceover")({
             return Response.json({ error: response.status === 429 ? "TTS Free Tier အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်နေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။" : response.status === 401 || response.status === 403 ? "Gemini API ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။" : "အသံထုတ်မရပါ။ Gemini TTS API ကို စစ်ဆေးပါ။" }, { status: response.status === 429 ? 429 : 502 });
           }
           const audioBase64 = extractGeminiAudioBase64(payload);
-          if (!audioBase64) return Response.json({ error: "Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။" }, { status: 502 });
-          return Response.json({ audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" }, { headers: { "Cache-Control": "no-store" } });
+          if (!audioBase64) return Response.json({ error: "Gemini မှ အသုံးပြုနိုင်သော PCM အသံဒေတာ မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။" }, { status: 502 });
+          return Response.json({ audioBase64, mimeType: "audio/L16; rate=24000; channels=1", fileName: "burma-gameplay-voiceover.wav" }, { headers: { "Cache-Control": "no-store" } });
         } catch (error) {
           if (error instanceof SyntaxError) return Response.json({ error: "Request JSON ပုံစံ မမှန်ကန်ပါ။" }, { status: 400 });
           if (request.signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });

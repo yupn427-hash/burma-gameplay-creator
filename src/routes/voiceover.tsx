@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { pcmBase64ToWavBytes } from "@/lib/voiceover-audio";
 import { AudioLines, Download, FileAudio, Mic2, Sparkles, Volume2, WandSparkles } from "lucide-react";
 import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -72,8 +73,8 @@ function Page() {
       const result = await callApi({ action: "speak", text: requestedScript, language, voice, style });
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       if (!result.audioBase64) throw new Error(en ? "No audio returned." : "အသံဖိုင် မရရှိပါ။");
-      const bytes = Uint8Array.from(atob(result.audioBase64), (char) => char.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: result.mimeType || "audio/wav" }));
+      const wavBytes = pcmBase64ToWavBytes(result.audioBase64);
+      const url = URL.createObjectURL(new Blob([wavBytes], { type: "audio/wav" }));
       setAudioUrl(url);
       setFileName(result.fileName || "burma-gameplay-voiceover.wav");
       toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
