@@ -63,7 +63,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
       || typeof runAttempt !== "string" || !/^\d+$/.test(runAttempt)) {
     throw new Error("A valid GitHub run ID and attempt are required for quota accounting.");
   }
-  const maxOutputTokens = provider === "groq" ? 1800 : 8000;
+  const maxOutputTokens = provider === "groq" ? 3000 : 8000;
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const systemPrompt = [
@@ -90,6 +90,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
   const { response, payload: data } = await fetchAgentModel({
     provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
     responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
+    reasoningEffort: provider === "groq" ? "low" : "medium",
     fetchImpl, sleepImpl,
   });
   if (!response.ok) {

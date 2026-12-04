@@ -57,6 +57,23 @@ test("Groq call uses pinned model, JSON mode and normalizes response and usage",
   assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 20, candidatesTokenCount: 10, totalTokenCount: 30 });
 });
 
+test("Groq request accepts low reasoning effort and forwards its completion cap", async () => {
+  let requestBody;
+  await fetchAgentModel({
+    provider: "groq", apiKey: "test-key", systemPrompt: "Return JSON",
+    inputText: "task", maxOutputTokens: 3000, reasoningEffort: "low",
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return mockResponse(200, {
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+        usage: { prompt_tokens: 20, completion_tokens: 30, total_tokens: 50 },
+      });
+    },
+  });
+  assert.equal(requestBody.max_completion_tokens, 3000);
+  assert.equal(requestBody.reasoning_effort, "low");
+});
+
 test("Groq provider errors are normalized without retries", async () => {
   let calls = 0;
   const result = await fetchAgentModel({
