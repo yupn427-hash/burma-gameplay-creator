@@ -71,8 +71,44 @@ test("planner rejects invalid plans without returning an unvalidated fallback", 
   const invalid = { ...validPlan, tasks: [] };
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
-    /invalid plan/,
+    /between 1 and 5 tasks after one repair attempt/,
   );
+});
+
+
+test("planner repairs one schema-incomplete plan using validator feedback", async () => {
+  const incomplete = structuredClone(validPlan);
+  delete incomplete.tasks[0].acceptance_criteria;
+  let calls = 0;
+  let repairRequest = "";
+  const result = await invokePlanner({
+    model: "test", apiKey: "key", task: "task", context: "",
+    fetchImpl: async (_url, options) => {
+      calls += 1;
+      if (calls === 2) repairRequest = options.body;
+      const plan = calls === 1 ? incomplete : validPlan;
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(plan) }] } }] }) };
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.goal.id, "goal-1");
+  assert.match(repairRequest, /bounded schema-repair attempt/);
+  assert.match(repairRequest, /acceptance criteria must be a non-empty array/);
+  assert.match(repairRequest, /Previous JSON plan/);
+});
+
+test("planner stops after one failed repair and never fabricates required fields", async () => {
+  const incomplete = structuredClone(validPlan);
+  delete incomplete.tasks[0].priority;
+  let calls = 0;
+  await assert.rejects(invokePlanner({
+    model: "test", apiKey: "key", task: "task", context: "",
+    fetchImpl: async () => {
+      calls += 1;
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(incomplete) }] } }] }) };
+    },
+  }), /invalid plan after one repair attempt/);
+  assert.equal(calls, 2);
 });
 
 test("planner preserves provider status for existing quota classification", async () => {
@@ -127,7 +163,7 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
   oversized.tasks[0].estimated_files = 6;
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
-    /estimated_files must be an integer from 1 to 5/,
+    /invalid plan after one repair attempt/,
   );
 });
 
@@ -163,7 +199,7 @@ test("planner locally requires explicit planning version 2", async () => {
   delete legacy.planning_version;
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(legacy)) }),
-    /must return planning_version 2/,
+    /must return planning_version 2 after one repair attempt/,
   );
 });
 
@@ -239,6 +275,6 @@ test("planner rejects a response that exceeds the bounded five-task plan", async
   }));
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
-    /exceeded the five-task output budget/,
+    /between 1 and 5 tasks after one repair attempt/,
   );
 });
