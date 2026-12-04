@@ -144,3 +144,21 @@ test("Cloudflare Workers AI provider errors are normalized without retrying", as
   assert.equal(result.payload.error.message, "daily neuron limit reached");
   assert.equal(result.payload.error.code, 4290);
 });
+
+
+test("Cloudflare Workers AI estimates usage conservatively when the compatible endpoint omits it", async () => {
+  const systemPrompt = "Return JSON";
+  const inputText = "small task";
+  const maxOutputTokens = 123;
+  const result = await fetchAgentModel({
+    provider: "cloudflare", apiKey: "test-token", accountId: "e".repeat(32),
+    systemPrompt, inputText, maxOutputTokens,
+    fetchImpl: async () => mockResponse(200, {
+      choices: [{ finish_reason: "stop", message: { content: "{}" } }],
+    }),
+  });
+  assert.equal(result.payload.usageMetadata.promptTokenCount, new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength);
+  assert.equal(result.payload.usageMetadata.candidatesTokenCount, maxOutputTokens);
+  assert.equal(result.payload.usageMetadata.totalTokenCount,
+    result.payload.usageMetadata.promptTokenCount + maxOutputTokens);
+});
