@@ -105,14 +105,15 @@ export const Route = createFileRoute("/api/voiceover")({
           const apiKey = getGeminiKey(request);
           if (!apiKey) return jsonError("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
 
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify({
-              model: "gemini-3.8-flash-tts",
-              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
-              response_format: { type: "audio", mime_type: "audio/wav" },
-              generation_config: { speech_config: [{ voice }] },
+              contents: [{ role: "user", parts: [{ text, speechMetadata: { style } }] }],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+              },
             }),
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(TTS_TIMEOUT_MS)]),
           });
