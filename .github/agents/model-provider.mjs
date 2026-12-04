@@ -3,6 +3,7 @@ import { GROQ_FREE_TIER_TOKENS_PER_MINUTE } from "./agent-runtime-policy.mjs";
 
 export { GROQ_FREE_TIER_TOKENS_PER_MINUTE };
 export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
+export const CLOUDFLARE_FREE_MODEL = "@cf/zai-org/glm-4.7-flash";
 let lastGroqRequestAt = 0;
 
 export function resolveAgentProvider(env = process.env) {
@@ -17,7 +18,16 @@ export function resolveAgentProvider(env = process.env) {
     if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing GROQ_API_KEY repository secret.");
     return Object.freeze({ provider, model: GROQ_FREE_MODEL, apiKey });
   }
-  throw new Error("AGENT_PROVIDER must be either gemini or groq.");
+  if (provider === "cloudflare") {
+    const apiKey = env.CLOUDFLARE_API_TOKEN;
+    const accountId = env.CLOUDFLARE_ACCOUNT_ID;
+    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing CLOUDFLARE_API_TOKEN repository secret.");
+    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
+      throw new Error("CLOUDFLARE_ACCOUNT_ID repository variable must be a 32-character hexadecimal account ID.");
+    }
+    return Object.freeze({ provider, model: CLOUDFLARE_FREE_MODEL, apiKey, accountId });
+  }
+  throw new Error("AGENT_PROVIDER must be gemini, groq, or cloudflare.");
 }
 
 /**
@@ -52,7 +62,7 @@ export async function waitForAgentProviderCooldown(provider, {
 
 /** Return a Gemini-shaped response payload so the existing validators stay shared. */
 export async function fetchAgentModel({
-  provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
+  provider, model, apiKey, accountId, systemPrompt, inputText, maxOutputTokens,
   responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", fetchImpl = fetch, sleepImpl,
 }) {
   if (provider === "gemini") {
@@ -76,6 +86,59 @@ export async function fetchAgentModel({
       { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
     );
     return { response, payload: await response.json() };
+  }
+  if (provider === "cloudflare") {
+    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
+      throw new Error("A valid CLOUDFLARE_ACCOUNT_ID is required for Workers AI.");
+    }
+    const response = await fetchImpl(
+      "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + apiKey,
+        },
+        body: JSON.stringify({
+          model: CLOUDFLARE_FREE_MODEL,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: inputText },
+          ],
+          temperature: 0.15,
+          max_tokens: maxOutputTokens,
+        }),
+      },
+    );
+    const raw = await response.json();
+    if (!response.ok) {
+      const detail = Array.isArray(raw?.errors) ? raw.errors[0] : raw?.error;
+      return {
+        response,
+        payload: { error: {
+          message: detail?.message || raw?.message || "Cloudflare Workers AI request failed (" + response.status + ")",
+          code: detail?.code || detail?.error_code || "CLOUDFLARE_ERROR",
+        } },
+      };
+    }
+    const choice = raw?.choices?.[0];
+    const usage = raw?.usage || {};
+    const promptTokens = Number(usage.prompt_tokens) || 0;
+    const outputTokens = Number(usage.completion_tokens) || 0;
+    return {
+      response,
+      payload: {
+        candidates: [{
+          finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
+          content: { parts: [{ text: typeof choice?.message?.content === "string" ? choice.message.content : "" }] },
+        }],
+        usageMetadata: {
+          promptTokenCount: promptTokens,
+          candidatesTokenCount: outputTokens,
+          totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
+        },
+      },
+    };
   }
   if (provider !== "groq") throw new Error("Unsupported Agent Team provider.");
   assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens });
