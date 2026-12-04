@@ -1,6 +1,6 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
-import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+import { assertAgentRequestBudget, fetchAgentModel, waitForAgentProviderCooldown } from "./model-provider.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
 
 // Keep the provider schema structural only. Gemini's constrained-output
@@ -52,7 +52,7 @@ const goalPlanResponseSchema = {
  * independent local validator checks semantics and dependency integrity.
  * fetchImpl is injectable so tests never require network access.
  */
-export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
+export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, task, context, fetchImpl = fetch, sleepImpl, budget, quotaLedger, runId = "", runAttempt = "1" }) {
   if (typeof apiKey !== "string" || !apiKey) throw new Error("Goal planner API key is missing.");
   if (typeof task !== "string" || !task.trim()) throw new Error("Goal planner task is empty.");
   if (!quotaLedger || typeof quotaLedger.reserve !== "function"
@@ -63,7 +63,8 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
       || typeof runAttempt !== "string" || !/^\d+$/.test(runAttempt)) {
     throw new Error("A valid GitHub run ID and attempt are required for quota accounting.");
   }
-  const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens: 8000 });
+  const maxOutputTokens = provider === "groq" ? 1800 : 8000;
+  const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const systemPrompt = [
     "You are the Goal Planning Agent. Return exactly one JSON object matching the supplied response schema.",
@@ -77,40 +78,27 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
     "Do not include status, completed, or completion evidence claims.",
   ].join(" ");
   const inputText = "Task:\n" + task + "\n\nRepository context:\n" + context;
+  assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens });
+  await waitForAgentProviderCooldown(provider);
   const sharedReservation = await quotaLedger.reserve({
     idempotencyKey: runId + ":" + runAttempt + ":build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
     runId,
     callId: "build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
     inputText: systemPrompt + "\n" + inputText,
-    reservedOutputTokens: 8000,
+    reservedOutputTokens: maxOutputTokens,
   });
-  const response = await fetchGeminiWithRetry(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: inputText }] }],
-        generationConfig: {
-          temperature: 0.15,
-          maxOutputTokens: 8000,
-          responseMimeType: "application/json",
-          responseSchema: goalPlanResponseSchema,
-          thinkingConfig: { thinkingLevel: "MEDIUM" },
-        },
-      }),
-    },
-    { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
-  );
-  const data = await response.json();
+  const { response, payload: data } = await fetchAgentModel({
+    provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
+    responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
+    fetchImpl, sleepImpl,
+  });
   if (!response.ok) {
     const providerError = data?.error || {};
     await quotaLedger.fail(sharedReservation.reservationId, "http_" + response.status + "_" + (providerError.status || providerError.code || "provider_error"));
     const error = new Error(String(providerError.message || "Goal planner request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
-    error.retryDelaySeconds = parseGeminiRetryDelay(providerError.details);
+    error.retryDelaySeconds = provider === "gemini" ? parseGeminiRetryDelay(providerError.details) : 0;
     throw error;
   }
   await quotaLedger.complete(sharedReservation.reservationId, data?.usageMetadata);
@@ -120,6 +108,7 @@ export async function invokeGoalPlanner({ model, apiKey, task, context, fetchImp
   const finishReason = String(candidateResponse?.finishReason || "unknown").slice(0, 80);
   const usage = data?.usageMetadata || {};
   console.log("GOAL_PLANNER_RESPONSE " + JSON.stringify({
+    provider,
     http_status: Number(response.status) || null,
     finish_reason: finishReason,
     candidate_count: Array.isArray(data?.candidates) ? data.candidates.length : 0,
