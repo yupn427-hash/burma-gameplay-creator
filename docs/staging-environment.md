@@ -1,37 +1,47 @@
-# Isolated staging environment
+# Voice Over staging environment
 
-This branch targets the dedicated Supabase staging project only.
+This is a separate test deployment target for the Voice Over Creator work. It is **not yet a standalone Voice Over-only application build**: the current repository build still packages the shared app shell and routes. Do not describe it as a fully isolated Voice Over product until route-level isolation is implemented and tested.
 
-- Supabase project: `guvdlrxltzaudonzddxp`
-- Supabase URL: `https://guvdlrxltzaudonzddxp.supabase.co`
-- Supabase project ID in `supabase/config.toml`: staging project ID
-- The staging database contains only the base creator schema (profiles, gameplay analyses, saved highlights, and content ideas), with RLS enabled and owner-scoped policies.
-- No production rows, auth users, Storage objects, service-role keys, or secrets were copied.
+## Staging-only resources
 
-## Build isolation
+- Cloudflare Worker name: `burma-gameplay-creator-staging`
+- Supabase staging project: `guvdlrxltzaudonzddxp`
+- Supabase staging URL: `https://guvdlrxltzaudonzddxp.supabase.co`
+- No production database rows, auth users, Storage objects, or secrets were copied.
+- The existing staging database baseline includes unrelated creator/gameplay tables. They are not required by the Voice Over history feature and must not be expanded or migrated for Voice Over without a separately reviewed need.
 
-Use `bun run build:staging` with these environment variables supplied by the build environment:
+Voice Over project history is browser-local in the current implementation. Do not add a new database table or Storage bucket just for Voice Over history.
+
+## Build
+
+Run `bun run build:staging` with build-environment values:
 
 - `STAGING_SUPABASE_URL`: staging project's API URL
-- `STAGING_SUPABASE_PUBLISHABLE_KEY`: staging project's `sb_publishable_...` key
+- `STAGING_SUPABASE_PUBLISHABLE_KEY`: staging project's publishable key (never a service-role or secret key)
 
-The staging build refuses to run without a valid staging URL and publishable key. It writes a separate Worker name (`burma-gameplay-creator-staging`), retains the Workers AI binding, and removes the production KV namespace, both production R2 buckets, and all scheduled Cron triggers. It does not deploy.
+The build uses Vite's staging mode and writes a separate Worker name. It reconstructs Worker vars to contain only `BGC_ENVIRONMENT=staging`, retains only the Workers AI binding, removes known non-AI bindings, and fails on unknown top-level Wrangler config keys so new generated config fields receive review. It does not deploy.
 
-The regular `bun run build` and production Wrangler configuration are unchanged.
+The ordinary production build and root production Supabase config are unchanged.
+
+## Runtime configuration
+
+The shared app's server auth middleware reads `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Configure these as **staging project values only** on the staging Worker when it is provisioned. Never reuse production values.
+
+Do not add `SUPABASE_SERVICE_ROLE_KEY` unless a reviewed staging route demonstrably requires the admin client; prefer the publishable key plus user JWT/RLS. Never place a service-role key in Vite variables or browser code.
+
+The Voice Over API additionally requires Cloudflare Access owner-only protection and the Gemini TTS key. Configure only on the staging Worker:
+- Variables: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_OWNER_EMAIL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- Secret: `GEMINI_API_KEY` (TTS only)
+- Workers AI binding: `AI` (script generation only)
+
+No Gemini text generation, paid provider, provider fallback, or automatic billing upgrade is permitted.
 
 ## Database migration warning
 
-The repository's historical migration inventory does not fully reconcile with production. The staging base schema was applied directly to the staging project as migration `20261127051902_initial_creator_schema`; Supabase recorded its server-generated version as `20261204140549`.
+The repository's historical production migration inventory does not fully reconcile. The staging base schema was applied separately and recorded as version `20261204140549`. Do not run `supabase db push` until migration history is reconciled. No SQL was applied to production.
 
-Do not run `supabase db push` against staging until the staging migration directory and remote history are deliberately reconciled. This avoids replaying the production-era base migration or unrelated historical migrations. No migration or SQL was applied to production.
+No Storage bucket is provisioned for Voice Over. The current Voice Over history is browser-local and generated audio is not stored server-side.
 
-## Remaining manual Cloudflare setup
+## Safety boundary
 
-Before deploying the staging Worker, create/provision it in Cloudflare and configure:
-
-- Cloudflare Access protection for the staging hostname (owner-only Allow policy).
-- Worker variables: `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `CF_ACCESS_OWNER_EMAIL`.
-- Worker secret: `GEMINI_API_KEY` (Gemini TTS only).
-- Workers AI binding named `AI` for script generation.
-
-Do not attach production KV/R2 resources. This staging build intentionally has no KV, R2, or Cron bindings. The existing production deploy workflow must not be used for staging.
+Do not attach production KV, R2, Durable Object, service, queue, Cron, or other production bindings. The staging build does not deploy. Do not use the production deploy workflow for staging. Production, `main`, and the existing production Worker remain unchanged.
