@@ -1,6 +1,7 @@
 type AccessConfig = {
   teamDomain?: string;
   audience?: string;
+  ownerEmail?: string;
 };
 
 type AccessResult =
