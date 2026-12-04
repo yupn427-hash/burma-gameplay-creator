@@ -3,16 +3,19 @@ import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { fetchAgentModel } from "./model-provider.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
 
-// Keep the provider schema structural only. Gemini's constrained-output
-// compiler can reject deeply nested required/bounded schemas with HTTP 400
-// ("too many states"). Required fields, list sizes and numeric ranges are
-// enforced by validateGoalPlan after JSON decoding instead.
+// Keep the provider schema compact, but require every nested contract field.
+// Local validation remains authoritative for non-empty values, ranges,
+// dependency integrity and semantic constraints.
 const stringListSchema = {
   type: "ARRAY",
   items: { type: "STRING" },
 };
 const taskSchema = {
   type: "OBJECT",
+  required: [
+    "id", "title", "acceptance_criteria", "priority", "risk",
+    "estimated_files", "definition_of_done", "dependencies",
+  ],
   properties: {
     id: { type: "STRING" },
     title: { type: "STRING" },
@@ -31,6 +34,7 @@ const goalPlanResponseSchema = {
     planning_version: { type: "INTEGER" },
     goal: {
       type: "OBJECT",
+      required: ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"],
       properties: {
         id: { type: "STRING" },
         title: { type: "STRING" },

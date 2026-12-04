@@ -155,8 +155,8 @@ test("planner keeps the Gemini response schema structural and validates bounds l
   };
   visit(schema);
   assert.deepEqual(schema.required, ["planning_version", "goal", "tasks"]);
-  assert.equal(Object.hasOwn(schema.properties.goal, "required"), false);
-  assert.equal(Object.hasOwn(task, "required"), false);
+  assert.deepEqual(schema.properties.goal.required, ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"]);
+  assert.deepEqual(task.required, ["id", "title", "acceptance_criteria", "priority", "risk", "estimated_files", "definition_of_done", "dependencies"]);
 });
 test("planner rejects a v2 task whose file estimate exceeds the five-file limit", async () => {
   const oversized = structuredClone(validPlan);
@@ -167,7 +167,7 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
   );
 });
 
-test("planner requires only the top-level envelope and validates nested fields locally", async () => {
+test("planner provider schema requires all nested goal and task fields", async () => {
   let schema;
   await invokePlanner({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "",
@@ -181,15 +181,15 @@ test("planner requires only the top-level envelope and validates nested fields l
   assert.deepEqual(Object.keys(schema.properties.goal.properties).sort(), ["acceptance_criteria", "definition_of_done", "id", "outcome", "title"]);
   assert.deepEqual(Object.keys(task.properties).sort(), ["acceptance_criteria", "definition_of_done", "dependencies", "estimated_files", "id", "priority", "risk", "title"]);
   assert.deepEqual(schema.required, ["planning_version", "goal", "tasks"]);
-  assert.equal(Object.hasOwn(schema.properties.goal, "required"), false);
-  assert.equal(Object.hasOwn(task, "required"), false);
+  assert.deepEqual(schema.properties.goal.required, ["id", "title", "outcome", "acceptance_criteria", "definition_of_done"]);
+  assert.deepEqual(task.required, ["id", "title", "acceptance_criteria", "priority", "risk", "estimated_files", "definition_of_done", "dependencies"]);
 });
-test("planner rejects schema-incomplete model output instead of inventing criteria", async () => {
+test("planner retries schema-incomplete model output and fails closed if it remains incomplete", async () => {
   const incomplete = structuredClone(validPlan);
   delete incomplete.tasks[0].acceptance_criteria;
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(incomplete)) }),
-    /acceptance criteria must be a non-empty array/,
+    /invalid plan after one repair attempt/,
   );
 });
 
