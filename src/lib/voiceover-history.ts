@@ -1,0 +1,55 @@
+export type VoiceoverLanguage = "my" | "en" | "mixed";
+
+export type VoiceoverProject = {
+  id: string;
+  title: string;
+  prompt: string;
+  script: string;
+  language: VoiceoverLanguage;
+  voice: string;
+  style: string;
+  updatedAt: number;
+};
+
+export const VOICEOVER_HISTORY_KEY = "bgc-voiceover-projects-v1";
+export const MAX_VOICEOVER_PROJECTS = 8;
+
+export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return [];
+    return value.filter((item): item is VoiceoverProject =>
+      !!item
+      && typeof item === "object"
+      && typeof item.id === "string"
+      && typeof item.title === "string"
+      && typeof item.prompt === "string"
+      && typeof item.script === "string"
+      && (item.language === "my" || item.language === "en" || item.language === "mixed")
+      && typeof item.voice === "string"
+      && typeof item.style === "string"
+      && typeof item.updatedAt === "number"
+      && Number.isFinite(item.updatedAt)
+    ).slice(0, MAX_VOICEOVER_PROJECTS);
+  } catch {
+    return [];
+  }
+}
+
+export function upsertVoiceoverProject(
+  projects: VoiceoverProject[],
+  project: VoiceoverProject,
+): VoiceoverProject[] {
+  return [
+    project,
+    ...projects.filter((item) => item.id !== project.id),
+  ].slice(0, MAX_VOICEOVER_PROJECTS);
+}
+
+export function removeVoiceoverProject(
+  projects: VoiceoverProject[],
+  id: string,
+): VoiceoverProject[] {
+  return projects.filter((item) => item.id !== id);
+}
