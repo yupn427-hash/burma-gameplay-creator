@@ -60,9 +60,9 @@ export const Route = createFileRoute("/api/voiceover")({
           if (text.length < 2 || text.length > 6000) return Response.json({ error: "အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၆၀၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
-          await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
           const apiKey = getGeminiKey(request);
           if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
+          await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
 
           const languageGuidance = language === "my"
             ? "Speak naturally in standard Myanmar Burmese pronunciation."
@@ -101,7 +101,7 @@ export const Route = createFileRoute("/api/voiceover")({
           if (error instanceof SyntaxError) return Response.json({ error: "Request JSON ပုံစံ မမှန်ကန်ပါ။" }, { status: 400 });
           if (request.signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           const message = error instanceof Error ? error.message : "Unknown error";
-          console.error("Voice-over route failed", message);
+          console.error("Voice-over route failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
           const rateLimited = /ခဏအတွင်း AI အသုံးပြုမှုများလွန်း|နေ့စဉ် AI အသုံးပြုခွင့် ပြည့်/.test(message);
           const rateLimitUnavailable = /AI လုံခြုံရေးစနစ်ကို မရရှိနိုင်/.test(message);
           return Response.json(
