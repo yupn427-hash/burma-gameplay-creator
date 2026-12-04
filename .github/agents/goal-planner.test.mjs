@@ -44,7 +44,7 @@ test("planner returns only normalized validated plan and deterministic execution
 
 test("planner classifies malformed HTTP-success output with safe response diagnostics", async () => {
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("{") }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("{") }),
     (error) => error.providerStatus === 200
       && error.providerCode === "MALFORMED_RESPONSE"
       && /HTTP 200/.test(error.message)
@@ -53,7 +53,7 @@ test("planner classifies malformed HTTP-success output with safe response diagno
 });
 
 test("planner identifies output-token truncation without retrying or fabricating a plan", async () => {
-  await assert.rejects(invokeWithLedger({
+  await assert.rejects(invokePlanner({
     model: "test", apiKey: "key", task: "task", context: "",
     fetchImpl: async () => ({
       ok: true, status: 200,
@@ -70,21 +70,21 @@ test("planner identifies output-token truncation without retrying or fabricating
 test("planner rejects invalid plans without returning an unvalidated fallback", async () => {
   const invalid = { ...validPlan, tasks: [] };
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
     /invalid plan/,
   );
 });
 
 test("planner preserves provider status for existing quota classification", async () => {
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("", 503) }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch("", 503) }),
     (error) => error.providerStatus === 503 && error.providerCode === "UNAVAILABLE",
   );
 });
 
 test("planner keeps the Gemini response schema structural and validates bounds locally", async () => {
   let requestBody;
-  await invokeWithLedger({
+  await invokePlanner({
     model: "test-model", apiKey: "test-key", task: "Implement a large feature", context: "context",
     fetchImpl: async (_url, options) => {
       requestBody = JSON.parse(options.body);
@@ -124,14 +124,14 @@ test("planner rejects a v2 task whose file estimate exceeds the five-file limit"
   const oversized = structuredClone(validPlan);
   oversized.tasks[0].estimated_files = 6;
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(oversized)) }),
     /estimated_files must be an integer from 1 to 5/,
   );
 });
 
 test("planner requires only the top-level envelope and validates nested fields locally", async () => {
   let schema;
-  await invokeWithLedger({
+  await invokePlanner({
     model: "test-model", apiKey: "test-key", task: "Implement a goal", context: "",
     fetchImpl: async (_url, options) => {
       schema = JSON.parse(options.body).generationConfig.responseSchema;
@@ -150,7 +150,7 @@ test("planner rejects schema-incomplete model output instead of inventing criter
   const incomplete = structuredClone(validPlan);
   delete incomplete.tasks[0].acceptance_criteria;
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(incomplete)) }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(incomplete)) }),
     /acceptance criteria must be a non-empty array/,
   );
 });
@@ -160,7 +160,7 @@ test("planner locally requires explicit planning version 2", async () => {
   const legacy = structuredClone(validPlan);
   delete legacy.planning_version;
   await assert.rejects(
-    invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(legacy)) }),
+    invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(legacy)) }),
     /must return planning_version 2/,
   );
 });
@@ -168,7 +168,7 @@ test("planner locally requires explicit planning version 2", async () => {
 
 test("planner uses Groq JSON mode and validates the normalized response locally", async () => {
   let request;
-  const result = await invokeWithLedger({
+  const result = await invokePlanner({
     provider: "groq", model: "ignored-model", apiKey: "test-groq-key",
     task: "Implement a simple counter", context: "",
     fetchImpl: async (url, options) => {
@@ -197,7 +197,7 @@ test("planner uses Groq JSON mode and validates the normalized response locally"
 test("planner routes Cloudflare Workers AI through its account endpoint and validates JSON locally", async () => {
   let request;
   const accountId = "d".repeat(32);
-  const result = await invokeWithLedger({
+  const result = await invokePlanner({
     provider: "cloudflare", model: "ignored-model", apiKey: "test-cloudflare-token", accountId,
     task: "Implement a simple counter", context: "",
     fetchImpl: async (url, options) => {
