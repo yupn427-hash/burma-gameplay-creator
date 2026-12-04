@@ -301,7 +301,7 @@ if (MODE === "debug") {
   const roadmapReviewInput = await readRoadmapProposals();
   if (PROVIDER === "groq") roadmapReviewInput.proposals = roadmapReviewInput.proposals.slice(0, 1).map((proposal) => ({
     id: proposal.id, title: String(proposal.title || "").slice(0, 100),
-    description: String(proposal.description || "").slice(0, 180),
+    description: String(proposal.description || "").slice(0, 180), stage: String(proposal.stage || "").slice(0, 60),
     priority: proposal.priority, risk: proposal.risk,
     requires_owner_review: proposal.requires_owner_review,
     acceptance_criteria: compactGroqItems(proposal.acceptance_criteria, 1, 100),
