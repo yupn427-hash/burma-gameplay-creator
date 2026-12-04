@@ -8,7 +8,7 @@ export const GROQ_AGENT_OUTPUT_LIMITS = Object.freeze({
   "Chief Agent": 1800,
   "Product and UX Agent": 1000,
   "QA Agent": 1000,
-  "Developer Agent": 1600,
+  "Developer Agent": 3000,
   "Debugger Agent": 2200,
   "Security Review Agent": 700,
 });
