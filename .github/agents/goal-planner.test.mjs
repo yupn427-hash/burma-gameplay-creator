@@ -356,6 +356,8 @@ test("planner uses Groq JSON mode and validates the normalized response locally"
   assert.deepEqual(request.body.response_format, { type: "json_object" });
   assert.equal(request.body.reasoning_effort, "low");
   assert.equal(request.body.max_completion_tokens, 3500);
+  assert.match(request.body.messages[0].content, /Return 1-5 tasks/);
+  assert.match(request.body.messages[0].content, /1-3 concise checks/);
   assert.equal(Object.hasOwn(request.body, "responseSchema"), false);
   assert.equal(result.goal.id, "goal-1");
 });
