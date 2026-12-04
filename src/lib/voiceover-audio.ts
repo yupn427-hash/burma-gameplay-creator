@@ -21,15 +21,22 @@ export function extractGeminiAudioBase64(payload: unknown): string | null {
       const part = content[partIndex];
       if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
       const data = (part as { data?: unknown }).data;
-      if (typeof data === "string" && isValidGeminiAudioBase64(data)) return data;
+      if (typeof data === "string" && isValidGeminiWavBase64(data)) return data;
     }
   }
   return null;
 }
 
-export function isValidGeminiAudioBase64(value: string): boolean {
-  return value.length >= 16
-    && value.length <= MAX_AUDIO_BASE64_LENGTH
-    && value.length % 4 === 0
-    && BASE64_PATTERN.test(value);
+export function isValidGeminiWavBase64(value: string): boolean {
+  if (value.length < 24
+    || value.length > MAX_AUDIO_BASE64_LENGTH
+    || value.length % 4 !== 0
+    || !BASE64_PATTERN.test(value)) return false;
+
+  try {
+    const header = atob(value.slice(0, 24));
+    return header.slice(0, 4) === "RIFF" && header.slice(8, 12) === "WAVE";
+  } catch {
+    return false;
+  }
 }

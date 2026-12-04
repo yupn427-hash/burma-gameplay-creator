@@ -1,28 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { extractGeminiAudioBase64, isValidGeminiAudioBase64 } from "./voiceover-audio";
+import { extractGeminiAudioBase64, isValidGeminiWavBase64 } from "./voiceover-audio";
+
+const validWav = "UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=";
 
 describe("Gemini TTS audio response validation", () => {
   it("extracts audio from the last model output step", () => {
     const result = extractGeminiAudioBase64({
       steps: [
-        { type: "model_output", content: [{ type: "audio", data: "QUJDREVGR0hJSktMTU5PUA==" }] },
-        { type: "tool_output", content: [{ type: "audio", data: "QUJDREVGR0hJSktMTU5PUA==" }] },
+        { type: "model_output", content: [{ type: "audio", data: validWav }] },
+        { type: "tool_output", content: [{ type: "audio", data: validWav }] },
       ],
     });
-    expect(result).toBe("QUJDREVGR0hJSktMTU5PUA==");
+    expect(result).toBe(validWav);
   });
 
-  it("returns null when there is no valid model audio", () => {
+  it("returns null when there is no valid model WAV audio", () => {
     expect(extractGeminiAudioBase64(null)).toBeNull();
     expect(extractGeminiAudioBase64({ steps: [] })).toBeNull();
-    expect(extractGeminiAudioBase64({ steps: [{ type: "model_output", content: [{ type: "text", data: "QUJDREVGR0hJSktMTU5PUA==" }] }] })).toBeNull();
+    expect(extractGeminiAudioBase64({ steps: [{ type: "model_output", content: [{ type: "text", data: validWav }] }] })).toBeNull();
     expect(extractGeminiAudioBase64({ steps: [{ type: "model_output", content: [{ type: "audio", data: "not-base64!!" }] }] })).toBeNull();
   });
 
-  it("rejects malformed, unpadded, and oversized base64", () => {
-    expect(isValidGeminiAudioBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(true);
-    expect(isValidGeminiAudioBase64("not-base64!!")).toBe(false);
-    expect(isValidGeminiAudioBase64("QUJDREVGR0hJSktMTU5PUA")).toBe(false);
-    expect(isValidGeminiAudioBase64("A".repeat(20_000_004))).toBe(false);
+  it("rejects malformed base64, non-WAV audio, and oversized data", () => {
+    expect(isValidGeminiWavBase64(validWav)).toBe(true);
+    expect(isValidGeminiWavBase64("not-base64!!")).toBe(false);
+    expect(isValidGeminiWavBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(false);
+    expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA")).toBe(false);
+    expect(isValidGeminiWavBase64("A".repeat(20_000_004))).toBe(false);
   });
 });

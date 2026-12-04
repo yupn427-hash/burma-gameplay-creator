@@ -89,9 +89,6 @@ export const Route = createFileRoute("/api/voiceover")({
               payload = null;
             }
           }
-          const upstreamError = payload && typeof payload === "object" && "error" in payload
-            ? (payload as { error?: { message?: unknown } }).error
-            : undefined;
           if (!response.ok) {
             // Never log request text, API keys, or untrusted upstream error bodies.
             console.error("Gemini TTS request failed", { status: response.status });
