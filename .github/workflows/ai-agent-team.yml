@@ -192,16 +192,17 @@ jobs:
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
-    name: Report quota or provider failure to task issue
-    needs: [generate]
-    if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    name: Report quota, validation or publication failure to task issue
+    needs: [generate, validate, publish]
+    if: ${{ always() && (needs.generate.result == 'failure' || needs.validate.result == 'failure' || needs.publish.result == 'failure') && (inputs.issue_number != '' || github.event.issue.number != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       issues: write
       actions: read
     steps:
-      - name: Download structured failure checkpoint when available
+      - name: Download structured generation failure checkpoint when available
+        if: always()
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -212,12 +213,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ID: ${{ inputs.task_id }}
+          FAILURE_STAGE: ${{ needs.publish.result == 'failure' && 'publish' || needs.validate.result == 'failure' && 'validate' || 'generate' }}
         run: |
           set -euo pipefail
-          if [ -s /tmp/agent-error/agent-error.json ]; then
+          if [ "$FAILURE_STAGE" = "publish" ]; then
+            RETRY_AFTER="$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg retry "$RETRY_AFTER" '{kind:"publish_error",retry_after:$retry,message:"Validated patch could not be published as a pull request. Check repository Actions pull-request creation permission; no policy bypass was attempted."}' > /tmp/agent-error.json
+          elif [ "$FAILURE_STAGE" = "validate" ]; then
+            RETRY_AFTER="$(date -u -d '+6 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg retry "$RETRY_AFTER" '{kind:"validation_error",retry_after:$retry,message:"Generated patch did not pass isolated validation; retry is delayed and bounded."}' > /tmp/agent-error.json
+          elif [ -s /tmp/agent-error/agent-error.json ]; then
             cp /tmp/agent-error/agent-error.json /tmp/agent-error.json
           else
-            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent workflow failed before a structured provider error was recorded."}' > /tmp/agent-error.json
+            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent generation failed before a structured provider error was recorded."}' > /tmp/agent-error.json
           fi
           ENCODED="$(base64 -w0 /tmp/agent-error.json)"
           KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
@@ -226,6 +234,7 @@ jobs:
           gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-task-failure:$ENCODED -->
           **Agent task failure checkpoint**
           Task: $TASK_ID
+          Stage: $FAILURE_STAGE
           Classification: $KIND
           Retry after: $RETRY_AFTER
           Detail: $MESSAGE
@@ -251,6 +260,8 @@ jobs:
       - name: Verify patch integrity and apply
         run: |
           set -euo pipefail
+          # Copy the trusted guard before applying model-generated files.
+          cp .github/agents/agent-patch-guard.mjs /tmp/agent-patch-guard.mjs
           cd /tmp/agent-patch
           echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
           cd "$GITHUB_WORKSPACE"
@@ -260,12 +271,14 @@ jobs:
           # paths intent-to-add so git diff includes them in scope validation.
           git add -N -- src .github/agents
           git diff --check
-          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
+          git diff --name-only -- src .github/agents | sort > /tmp/patch-pre-paths.txt
+          COUNT="$(wc -l < /tmp/patch-pre-paths.txt | tr -d ' ')"
           test "$COUNT" -ge 1
           test "$COUNT" -le 5
           while IFS= read -r file; do
             case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
-          done < <(git diff --name-only -- src .github/agents)
+          done < /tmp/patch-pre-paths.txt
+          node /tmp/agent-patch-guard.mjs snapshot --paths /tmp/patch-pre-paths.txt --out /tmp/patch-pre-manifest.json
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -284,10 +297,15 @@ jobs:
           set -euo pipefail
           for file in .github/agents/*.mjs; do node --check "$file"; done
           node --test .github/agents/*.test.mjs
-      - name: Re-export the exact validated patch
+      - name: Prove the build did not alter the validated patch
         run: |
-          git diff --binary -- src .github/agents > /tmp/validated-agent.patch
-          sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
+          set -euo pipefail
+          git diff --name-only -- src .github/agents | sort > /tmp/patch-post-paths.txt
+          node /tmp/agent-patch-guard.mjs snapshot --paths /tmp/patch-post-paths.txt --out /tmp/patch-post-manifest.json
+          node /tmp/agent-patch-guard.mjs verify --pre /tmp/patch-pre-manifest.json --post /tmp/patch-post-manifest.json --max-files 5
+          # Publish the original, hash-verified patch, never a post-build diff.
+          cp /tmp/agent-patch/agent.patch /tmp/validated-agent.patch
+          cp /tmp/agent-patch/agent.patch.sha256 /tmp/validated-agent.patch.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: validated-agent-patch-${{ github.run_id }}
@@ -329,7 +347,14 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git apply --check /tmp/validated-patch/validated-agent.patch
           git apply /tmp/validated-patch/validated-agent.patch
+          git add -N -- src .github/agents
           git diff --check
+          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
+          test "$COUNT" -ge 1
+          test "$COUNT" -le 5
+          while IFS= read -r file; do
+            case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
+          done < <(git diff --name-only -- src .github/agents)
           if [ -z "$(git status --porcelain -- src .github/agents)" ]; then echo "No generated changes."; exit 1; fi
 
           BASE_BRANCH="agents/task-${GITHUB_RUN_ID}"
