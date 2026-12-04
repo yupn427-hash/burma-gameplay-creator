@@ -123,8 +123,16 @@ export async function fetchAgentModel({
     }
     const choice = raw?.choices?.[0];
     const usage = raw?.usage || {};
-    const promptTokens = Number(usage.prompt_tokens) || 0;
-    const outputTokens = Number(usage.completion_tokens) || 0;
+    // Some compatible responses omit usage. Reconcile conservatively rather
+    // than allowing a successful model call to become an unaccounted run.
+    const reportedPromptTokens = Number(usage.prompt_tokens);
+    const reportedOutputTokens = Number(usage.completion_tokens);
+    const promptTokens = Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0
+      ? reportedPromptTokens
+      : new TextEncoder().encode(systemPrompt + "\\n" + inputText).byteLength;
+    const outputTokens = Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0
+      ? reportedOutputTokens
+      : maxOutputTokens;
     return {
       response,
       payload: {
