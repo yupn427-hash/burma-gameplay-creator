@@ -11,7 +11,7 @@ function encodeJson(value: unknown): string {
   return base64Url(new TextEncoder().encode(JSON.stringify(value)));
 }
 
-describe("Cloudflare Access owner authentication", () => {
+describe("Cloudflare Access JWT authentication", () => {
   it("fails closed when Access settings are missing", async () => {
     const result = await verifyCloudflareAccessRequest(new Request("https://example.test"), {});
     expect(result.status).toBe("not_configured");
@@ -62,6 +62,11 @@ describe("Cloudflare Access owner authentication", () => {
       headers: { "cf-access-jwt-assertion": token },
     });
     expect((await verifyCloudflareAccessRequest(request, config, { fetcher, now })).status).toBe("authorized");
+
+    // The deployed Worker uses the Cloudflare account-members policy as its
+    // identity gate, so a signed token for this exact Access app is sufficient.
+    const accountPolicyConfig = { teamDomain: domain, audience: config.audience };
+    expect((await verifyCloudflareAccessRequest(request, accountPolicyConfig, { fetcher, now })).status).toBe("authorized");
 
     const wrongOwner = { ...config, ownerEmail: "other@example.com" };
     expect((await verifyCloudflareAccessRequest(request, wrongOwner, { fetcher, now })).status).toBe("unauthorized");

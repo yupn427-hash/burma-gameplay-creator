@@ -6,9 +6,6 @@ import { verifyCloudflareAccessRequest } from "@/lib/cloudflare-access";
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
   TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
-  CF_ACCESS_TEAM_DOMAIN?: string;
-  CF_ACCESS_AUD?: string;
-  CF_ACCESS_OWNER_EMAIL?: string;
 };
 type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
 
@@ -18,9 +15,6 @@ function getRuntimeEnv(request: Request): RuntimeEnv {
   return {
     GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
-    CF_ACCESS_TEAM_DOMAIN: runtimeEnv?.CF_ACCESS_TEAM_DOMAIN ?? localEnv.CF_ACCESS_TEAM_DOMAIN,
-    CF_ACCESS_AUD: runtimeEnv?.CF_ACCESS_AUD ?? localEnv.CF_ACCESS_AUD,
-    CF_ACCESS_OWNER_EMAIL: runtimeEnv?.CF_ACCESS_OWNER_EMAIL ?? localEnv.CF_ACCESS_OWNER_EMAIL,
   };
 }
 
@@ -35,6 +29,11 @@ function jsonError(error: string, status: number) {
 const MAX_REQUEST_BYTES = 64_000;
 const MAX_TTS_RESPONSE_BYTES = 17_000_000;
 const TTS_TIMEOUT_MS = 90_000;
+
+// Public identifiers for this exact Cloudflare Access application. These are
+// not secrets; Cloudflare's Worker Access policy remains the authorization gate.
+const ACCESS_TEAM_DOMAIN = "long-tree-d4c2.cloudflareaccess.com";
+const ACCESS_AUDIENCE = "ce2225863fdef82f5466abc1fadeeb7063f4d3c30cc6dca3b1986392a637317f";
 
 const scriptSchema = {
   type: "object",
@@ -53,18 +52,17 @@ export const Route = createFileRoute("/api/voiceover")({
         try {
           const env = getRuntimeEnv(request);
           const access = await verifyCloudflareAccessRequest(request, {
-            teamDomain: env.CF_ACCESS_TEAM_DOMAIN,
-            audience: env.CF_ACCESS_AUD,
-            ownerEmail: env.CF_ACCESS_OWNER_EMAIL,
+            teamDomain: ACCESS_TEAM_DOMAIN,
+            audience: ACCESS_AUDIENCE,
           });
           if (access.status === "not_configured") {
-            return jsonError("Voice-over API ကို Owner-only ကာကွယ်မှု မသတ်မှတ်ရသေးပါ။ Cloudflare Access settings ကို စစ်ဆေးပါ။", 503);
+            return jsonError("Cloudflare Access ချိတ်ဆက်မှု မပြည့်စုံပါ။", 503);
           }
           if (access.status === "unavailable") {
-            return jsonError("Owner authentication ကို ယခုအချိန်တွင် အတည်မပြုနိုင်ပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။", 503);
+            return jsonError("Cloudflare Access ကို ယခုအချိန်တွင် အတည်မပြုနိုင်ပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။", 503);
           }
           if (access.status !== "authorized") {
-            return jsonError("ဤ Voice-over API ကို Owner သာ အသုံးပြုနိုင်ပါသည်။", 401);
+            return jsonError("Cloudflare Account ဖြင့် ဝင်ရောက်ခွင့် မအတည်ပြုနိုင်ပါ။", 401);
           }
 
           const declaredLength = request.headers.get("content-length");
@@ -114,7 +112,7 @@ export const Route = createFileRoute("/api/voiceover")({
                 // No Gemini Text, paid provider, alternate model, or cross-provider fallback.
                 onlyProvider: "cloudflare",
                 onlyModel: "@cf/google/gemma-4-26b-a4b-it",
-                // This route is Owner-authenticated; provider-native free quotas remain authoritative.
+                // Access is enforced by the Cloudflare Worker account-members policy; provider-native free quotas remain authoritative.
                 skipAppRateLimits: true,
               },
             );
