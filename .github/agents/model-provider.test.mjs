@@ -3,10 +3,8 @@ import assert from "node:assert/strict";
 import {
   CLOUDFLARE_FREE_MODEL,
   GROQ_FREE_MODEL,
-  assertAgentRequestBudget,
   fetchAgentModel,
   resolveAgentProvider,
-  waitForAgentProviderCooldown,
 } from "./model-provider.mjs";
 
 function mockResponse(status, body) {
@@ -30,17 +28,11 @@ test("unknown provider fails closed", () => {
   assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "other", GEMINI_API_KEY: "key" }), /gemini, groq, or cloudflare/);
 });
 
-test("Groq request budget rejects prompts that exceed the documented Free TPM ceiling", () => {
-  assert.throws(() => assertAgentRequestBudget({
-    provider: "groq", systemPrompt: "x".repeat(7000), inputText: "", maxOutputTokens: 1001,
-  }), /no provider request was made/);
-});
-
 test("Groq agent call uses prompt-directed JSON and normalizes response and usage", async () => {
   let request;
   const result = await fetchAgentModel({
     provider: "groq", model: "ignored", apiKey: "test-key", systemPrompt: "Return JSON",
-    inputText: "task", maxOutputTokens: 500,
+    inputText: "task",
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
       return mockResponse(200, {
@@ -58,11 +50,11 @@ test("Groq agent call uses prompt-directed JSON and normalizes response and usag
   assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 20, candidatesTokenCount: 10, totalTokenCount: 30 });
 });
 
-test("Groq request accepts low reasoning effort and forwards its completion cap", async () => {
+test("Groq request uses provider-managed output sizing and low reasoning effort", async () => {
   let requestBody;
   await fetchAgentModel({
     provider: "groq", apiKey: "test-key", systemPrompt: "Return JSON",
-    inputText: "task", maxOutputTokens: 3000, reasoningEffort: "low",
+    inputText: "task", reasoningEffort: "low",
     fetchImpl: async (_url, options) => {
       requestBody = JSON.parse(options.body);
       return mockResponse(200, {
@@ -71,14 +63,14 @@ test("Groq request accepts low reasoning effort and forwards its completion cap"
       });
     },
   });
-  assert.equal(requestBody.max_completion_tokens, 3000);
+  assert.equal(Object.hasOwn(requestBody, "max_completion_tokens"), false);
   assert.equal(requestBody.reasoning_effort, "low");
 });
 
 test("Groq provider errors are normalized without retries", async () => {
   let calls = 0;
   const result = await fetchAgentModel({
-    provider: "groq", apiKey: "test-key", systemPrompt: "s", inputText: "u", maxOutputTokens: 100,
+    provider: "groq", apiKey: "test-key", systemPrompt: "s", inputText: "u",
     fetchImpl: async () => { calls++; return mockResponse(429, { error: { message: "rate limited", code: "rate_limit_exceeded" } }); },
   });
   assert.equal(calls, 1);
@@ -111,7 +103,7 @@ test("Cloudflare Workers AI request uses its account endpoint and normalizes Ope
   const result = await fetchAgentModel({
     provider: "cloudflare", model: "ignored", apiKey: "test-token",
     accountId: "b".repeat(32), systemPrompt: "Return one JSON object",
-    inputText: "task", maxOutputTokens: 900,
+    inputText: "task",
     fetchImpl: async (url, options) => {
       request = { url, options, body: JSON.parse(options.body) };
       return mockResponse(200, {
@@ -123,7 +115,7 @@ test("Cloudflare Workers AI request uses its account endpoint and normalizes Ope
   assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "b".repeat(32) + "/ai/v1/chat/completions");
   assert.equal(request.options.headers.Authorization, "Bearer test-token");
   assert.equal(request.body.model, CLOUDFLARE_FREE_MODEL);
-  assert.equal(request.body.max_tokens, 900);
+  assert.equal(Object.hasOwn(request.body, "max_tokens"), false);
   assert.equal(Object.hasOwn(request.body, "response_format"), false);
   assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
   assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 25, candidatesTokenCount: 15, totalTokenCount: 40 });
@@ -149,16 +141,15 @@ test("Cloudflare Workers AI provider errors are normalized without retrying", as
 test("Cloudflare Workers AI estimates usage conservatively when the compatible endpoint omits it", async () => {
   const systemPrompt = "Return JSON";
   const inputText = "small task";
-  const maxOutputTokens = 123;
   const result = await fetchAgentModel({
     provider: "cloudflare", apiKey: "test-token", accountId: "e".repeat(32),
-    systemPrompt, inputText, maxOutputTokens,
+    systemPrompt, inputText,
     fetchImpl: async () => mockResponse(200, {
       choices: [{ finish_reason: "stop", message: { content: "{}" } }],
     }),
   });
   assert.equal(result.payload.usageMetadata.promptTokenCount, new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength);
-  assert.equal(result.payload.usageMetadata.candidatesTokenCount, maxOutputTokens);
+  assert.equal(result.payload.usageMetadata.candidatesTokenCount, 2);
   assert.equal(result.payload.usageMetadata.totalTokenCount,
-    result.payload.usageMetadata.promptTokenCount + maxOutputTokens);
+    result.payload.usageMetadata.promptTokenCount + 2);
 });
