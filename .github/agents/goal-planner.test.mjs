@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
-import { GROQ_FREE_MODEL } from "./model-provider.mjs";
+import { CLOUDFLARE_FREE_MODEL, GROQ_FREE_MODEL } from "./model-provider.mjs";
 
 const validPlan = {
   planning_version: 2,
@@ -359,5 +359,31 @@ test("planner uses Groq JSON mode and validates the normalized response locally"
   assert.match(request.body.messages[0].content, /Return 1-5 tasks/);
   assert.match(request.body.messages[0].content, /1-3 concise checks/);
   assert.equal(Object.hasOwn(request.body, "responseSchema"), false);
+  assert.equal(result.goal.id, "goal-1");
+});
+
+
+test("planner routes Cloudflare Workers AI through its account endpoint and validates JSON locally", async () => {
+  let request;
+  const accountId = "d".repeat(32);
+  const result = await invokeWithLedger({
+    provider: "cloudflare", model: "ignored-model", apiKey: "test-cloudflare-token", accountId,
+    task: "Implement a simple counter", context: "",
+    fetchImpl: async (url, options) => {
+      request = { url, options, body: JSON.parse(options.body) };
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(validPlan) } }],
+          usage: { prompt_tokens: 140, completion_tokens: 90, total_tokens: 230 },
+        }),
+      };
+    },
+  });
+  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions");
+  assert.equal(request.options.headers.Authorization, "Bearer test-cloudflare-token");
+  assert.equal(request.body.model, CLOUDFLARE_FREE_MODEL);
+  assert.equal(request.body.max_tokens, 8000);
+  assert.equal(Object.hasOwn(request.body, "response_format"), false);
   assert.equal(result.goal.id, "goal-1");
 });
