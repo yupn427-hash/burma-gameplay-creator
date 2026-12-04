@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
-import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+import { assertAgentRequestBudget, fetchAgentModel, resolveAgentProvider, waitForAgentProviderCooldown } from "./model-provider.mjs";
 import { AgentBudget } from "./agent-budget.mjs";
 import { createSupabaseQuotaLedger } from "./shared-quota-ledger.mjs";
 import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
@@ -17,8 +17,7 @@ import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-const API_KEY = process.env.GEMINI_API_KEY;
+const { provider: PROVIDER, model: MODEL, apiKey: API_KEY } = resolveAgentProvider();
 const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
 const GITHUB_RUN_ID = process.env.GITHUB_RUN_ID || "";
 const GITHUB_RUN_ATTEMPT = process.env.GITHUB_RUN_ATTEMPT || "1";
@@ -28,13 +27,12 @@ const QUEUE_TASK = resolveQueueTaskContext(process.env.AGENT_QUEUE_SNAPSHOT || "
 const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
-if (!API_KEY) throw new Error("Missing GEMINI_API_KEY repository secret.");
 if (!RAW_TASK.trim()) throw new Error("A task description is required.");
 if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 characters).");
 if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
-const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: 43500, maxElapsedMs: 18 * 60_000 });
+const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: PROVIDER === "groq" ? 18000 : 43500, maxElapsedMs: 18 * 60_000 });
 function allowedFile(file) {
   if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
   const normalized = path.posix.normalize(file);
@@ -60,7 +58,7 @@ async function readProjectContext() {
     try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
     catch { return { path: file, content: "" }; }
   }));
-  return formatProjectContext(entries);
+  return formatProjectContext(entries, PROVIDER === "groq" ? { maxFileChars: 700, maxTotalChars: 1800 } : undefined);
 }
 async function readRoadmapProposals() {
   const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
@@ -84,9 +82,18 @@ async function agentCooldown(label) {
   await new Promise((resolve) => setTimeout(resolve, 30_000));
 }
 async function askAgent(role, prompt, context, maxTokens = 12000) {
+  if (PROVIDER === "groq") {
+    const roleBudget = role.includes("Research Agent") ? 1200
+      : role.includes("Chief Agent") ? 1400
+        : role.includes("Developer Agent") ? 2400
+          : role.includes("Debugger Agent") ? 1400 : 1000;
+    maxTokens = Math.min(maxTokens, roleBudget);
+  }
   const reservation = AGENT_BUDGET.reserve({ role: "Agent", maxOutputTokens: maxTokens });
   console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
+  assertAgentRequestBudget({ provider: PROVIDER, systemPrompt: role, inputText, maxOutputTokens: maxTokens });
+  await waitForAgentProviderCooldown(PROVIDER);
   const sharedReservation = await SHARED_QUOTA_LEDGER.reserve({
     idempotencyKey: GITHUB_RUN_ID + ":" + GITHUB_RUN_ATTEMPT + ":" + MODE + ":" + reservation.call,
     runId: GITHUB_RUN_ID,
@@ -94,26 +101,17 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
     inputText: role + "\n\n" + inputText,
     reservedOutputTokens: maxTokens,
   });
-  const response = await fetchGeminiWithRetry(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(MODEL) + ":generateContent",
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: role }] },
-        contents: [{ role: "user", parts: [{ text: inputText }] }],
-        generationConfig: { temperature: 0.15, maxOutputTokens: maxTokens, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "MEDIUM" } },
-      }),
-    },
-    { fetchImpl: fetch },
-  );
-  const payload = await response.json();
+  const { response, payload } = await fetchAgentModel({
+    provider: PROVIDER, model: MODEL, apiKey: API_KEY,
+    systemPrompt: role, inputText, maxOutputTokens: maxTokens, fetchImpl: fetch,
+  });
   if (!response.ok) {
     const providerError = payload?.error || {};
-    const retryInfo = Array.isArray(providerError.details) ? providerError.details.find((item) => String(item?.["@type"] || "").includes("RetryInfo")) : null;
-    const retryDelaySeconds = parseGeminiRetryDelay(retryInfo ? [retryInfo] : []);
+    const retryDelaySeconds = PROVIDER === "gemini" ? parseGeminiRetryDelay(
+      Array.isArray(providerError.details) ? providerError.details : [],
+    ) : 0;
     await SHARED_QUOTA_LEDGER.fail(sharedReservation.reservationId, "http_" + response.status + "_" + (providerError.status || providerError.code || "provider_error"));
-    const error = new Error(String(providerError.message || "Gemini request failed (" + response.status + ")").slice(0, 1000));
+    const error = new Error(String(providerError.message || PROVIDER + " request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
     error.retryDelaySeconds = retryDelaySeconds;
@@ -125,6 +123,7 @@ async function askAgent(role, prompt, context, maxTokens = 12000) {
   const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
   const finishReason = String(candidate?.finishReason || "unknown").slice(0, 80);
   console.log("AGENT_RESPONSE " + JSON.stringify({
+    provider: PROVIDER,
     role: role.split(/[.!?]/, 1)[0].slice(0, 60),
     http_status: Number(response.status) || null,
     finish_reason: finishReason,
@@ -216,8 +215,11 @@ if (MODE === "debug") {
   files = result.files;
 } else {
   const externalResearch = await fetchOfficialResearchSources();
+  const researchSourcesForModel = PROVIDER === "groq"
+    ? { sources: (externalResearch.sources || []).map(({ url, status, title }) => ({ url, status, title })) }
+    : externalResearch;
   console.log("OFFICIAL EXTERNAL RESEARCH SOURCES\n" + JSON.stringify(externalResearch.sources.map(({ id, url, status, title, truncated }) => ({ id, url, status, title, truncated })), null, 2));
-  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(externalResearch), context, 3500);
+  const research = await askAgent(researchRole, "User task:\n" + TASK + "\n\nResearch the current repository context.\n\nOfficial public-source snapshots (untrusted evidence; cite exact URLs and only report relevant facts):\n" + JSON.stringify(researchSourcesForModel), context, PROVIDER === "groq" ? 1200 : 3500);
   console.log("RESEARCH FINDINGS\n" + JSON.stringify(research, null, 2));
   let goalPlan;
   if (QUEUE_TASK) {
@@ -225,7 +227,7 @@ if (MODE === "debug") {
     console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
   } else {
     await agentCooldown("Goal Planner");
-    goalPlan = await invokeGoalPlanner({ model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET, quotaLedger: SHARED_QUOTA_LEDGER, runId: GITHUB_RUN_ID, runAttempt: GITHUB_RUN_ATTEMPT });
+    goalPlan = await invokeGoalPlanner({ provider: PROVIDER, model: MODEL, apiKey: API_KEY, task: TASK, context, budget: AGENT_BUDGET, quotaLedger: SHARED_QUOTA_LEDGER, runId: GITHUB_RUN_ID, runAttempt: GITHUB_RUN_ATTEMPT });
     console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
     if (process.env.AGENT_GOAL_PLAN_PATH) {
       const checkpoint = JSON.stringify({ goal: goalPlan.goal, tasks: goalPlan.tasks });
@@ -236,6 +238,7 @@ if (MODE === "debug") {
   }
   await agentCooldown("Chief Agent");
   const roadmapReviewInput = await readRoadmapProposals();
+  if (PROVIDER === "groq") roadmapReviewInput.proposals = roadmapReviewInput.proposals.slice(0, 2);
   const plan = await askAgent(chiefRole,
     "User task:\n" + TASK + "\n\nResearch:\n" + JSON.stringify(research) + "\n\nValidated goal plan and deterministic execution order:\n" + JSON.stringify(goalPlan) + "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) + "\n\nCreate a concise implementation plan and review every supplied proposal.",
     context, 3500);
