@@ -7,6 +7,14 @@ on:
         description: "Describe the change for Chief and Developer agents"
         required: true
         type: string
+      provider:
+        description: "AI provider (Groq uses the Free Tier GPT-OSS 120B model)"
+        required: true
+        type: choice
+        options:
+          - gemini
+          - groq
+        default: gemini
       task_id:
         description: "Stable queue task ID (set by the dispatcher)"
         required: false
@@ -30,7 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-agent-team-${{ github.event.issue.number || github.ref }}
+  group: ai-agent-team-${{ inputs.provider == 'groq' && 'groq' || github.event.issue.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -95,7 +103,9 @@ jobs:
           node-version: 22
       - name: Generate files using trusted agent runner
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
+          GEMINI_API_KEY: ${{ inputs.provider == 'groq' && '' || secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || '' }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
