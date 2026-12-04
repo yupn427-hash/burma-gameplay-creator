@@ -153,3 +153,16 @@ test("Cloudflare Workers AI estimates usage conservatively when the compatible e
   assert.equal(result.payload.usageMetadata.totalTokenCount,
     result.payload.usageMetadata.promptTokenCount + 2);
 });
+
+test("Gemini planner requests can enforce an explicit output-token budget", async () => {
+  let requestBody;
+  await fetchAgentModel({
+    provider: "gemini", model: "test-model", apiKey: "test-key",
+    systemPrompt: "Return a compact JSON plan", inputText: "task", maxOutputTokens: 4096,
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return mockResponse(200, { candidates: [{ content: { parts: [{ text: "{}" }] } }] });
+    },
+  });
+  assert.equal(requestBody.generationConfig.maxOutputTokens, 4096);
+});

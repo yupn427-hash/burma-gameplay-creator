@@ -62,7 +62,8 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
     "Every task must have its own non-empty acceptance_criteria array and definition_of_done array, a finite numeric priority, a non-empty risk string, estimated_files as an integer from 1 to 5, and dependencies as an array (use [] when there are none).",
     "Every acceptance_criteria and definition_of_done item must be a concrete, non-empty, independently verifiable string. Do not use null, empty arrays, empty strings, or placeholder values.",
     "Goal and task IDs must be stable lowercase slugs of 3-64 characters matching letters, digits and hyphens. Dependency IDs must refer to tasks in this same plan; do not create self-dependencies, duplicate dependencies, missing references, or cycles.",
-    "Return a complete, useful plan with as many tasks as needed to cover the request. Each task must have concrete acceptance criteria and definition_of_done checks. Estimate the number of files each task will likely change. If any task would require more than five files, split it into smaller independently verifiable tasks, give each subtask its own stable ID, acceptance criteria and definition_of_done, and connect them with dependencies in execution order.",
+    "Return a compact, implementation-ready plan with no more than five tasks total. Prioritize the smallest useful vertical slices; do not create one task per file or repeat criteria. Each task must fit within five changed files. If the request is broader, describe the highest-value first five tasks and state remaining scope as a risk rather than expanding the plan.",
+    "Keep the goal to at most four acceptance criteria and four definition_of_done checks. Keep each task to at most four acceptance criteria and four definition_of_done checks. Each item must be one short, independently verifiable sentence.",
     "Before returning, self-check that every required field exists and every criteria/check array contains non-empty strings.",
     "Do not include status, completed, or completion evidence claims.",
   ].join(" ");
@@ -70,6 +71,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
   const { response, payload: data } = await fetchAgentModel({
     provider, model, apiKey, accountId, systemPrompt, inputText,
     responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
+    maxOutputTokens: provider === "gemini" ? 4096 : undefined,
     reasoningEffort: provider === "groq" ? "low" : "medium",
     jsonMode: true,
     fetchImpl, sleepImpl,
@@ -131,6 +133,9 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ac
   // because provider-side "required" constraints are intentionally omitted.
   if (candidate?.planning_version !== 2) {
     throw new Error("Goal planner must return planning_version 2.");
+  }
+  if (!Array.isArray(candidate?.tasks) || candidate.tasks.length > 5) {
+    throw new Error("Goal planner exceeded the five-task output budget; no partial plan will be accepted.");
   }
   const validated = validateGoalPlan(candidate);
   if (!validated.valid) {
