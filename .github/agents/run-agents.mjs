@@ -16,6 +16,7 @@ import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
+import { GROQ_AGENT_RUN_OUTPUT_LIMIT, fitGroqRequestContext, resolveAgentOutputLimit } from "./agent-runtime-policy.mjs";
 
 const { provider: PROVIDER, model: MODEL, apiKey: API_KEY } = resolveAgentProvider();
 const SHARED_QUOTA_LEDGER = createSupabaseQuotaLedger();
@@ -32,7 +33,7 @@ if (RAW_TASK.length > 5000) throw new Error("Task is too long (maximum 5,000 cha
 if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new Error("Dispatched task description does not match the claimed queue task.");
 
 const ROOT = process.cwd();
-const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: PROVIDER === "groq" ? 18000 : 43500, maxElapsedMs: 18 * 60_000 });
+const AGENT_BUDGET = new AgentBudget({ maxCalls: 9, maxOutputTokens: PROVIDER === "groq" ? GROQ_AGENT_RUN_OUTPUT_LIMIT : 43500, maxElapsedMs: 18 * 60_000 });
 function allowedFile(file) {
   if (typeof file !== "string" || file.includes("\0") || file.includes("\\")) return false;
   const normalized = path.posix.normalize(file);
@@ -82,17 +83,21 @@ async function agentCooldown(label) {
   await new Promise((resolve) => setTimeout(resolve, 30_000));
 }
 async function askAgent(role, prompt, context, maxTokens = 12000) {
+  maxTokens = resolveAgentOutputLimit(role, maxTokens, PROVIDER);
+  let inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   if (PROVIDER === "groq") {
-    const roleBudget = role.includes("Research Agent") ? 800
-      : role.includes("Chief Agent") ? 1000
-        : role.includes("Developer Agent") ? 1800
-          : role.includes("Debugger Agent") ? 1000
-          : role.includes("Security Review Agent") ? 400 : 600;
-    maxTokens = Math.min(maxTokens, roleBudget);
+    const fitted = fitGroqRequestContext({ systemPrompt: role, inputText, maxOutputTokens: maxTokens });
+    inputText = fitted.inputText;
+    console.log("GROQ_PROMPT_BUDGET " + JSON.stringify({
+      role: role.split(/[.!?]/, 1)[0].slice(0, 60),
+      original_input_bytes: fitted.originalInputBytes,
+      final_input_bytes: fitted.finalInputBytes,
+      context_trimmed: fitted.contextTrimmed,
+      reserved_output_tokens: maxTokens,
+    }));
   }
   const reservation = AGENT_BUDGET.reserve({ role: "Agent", maxOutputTokens: maxTokens });
   console.log("AGENT_BUDGET " + JSON.stringify(reservation));
-  const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   assertAgentRequestBudget({ provider: PROVIDER, systemPrompt: role, inputText, maxOutputTokens: maxTokens });
   await waitForAgentProviderCooldown(PROVIDER);
   const sharedReservation = await SHARED_QUOTA_LEDGER.reserve({
@@ -166,47 +171,48 @@ function compactGroqItems(items, limit = 3, maxChars = 180) {
 }
 function compactGroqResearch(research) {
   return {
-    findings: compactGroqItems(research?.findings, 3, 220),
-    constraints: compactGroqItems(research?.constraints, 3, 180),
-    recommendations: compactGroqItems(research?.recommendations, 3, 180),
-    external_findings: compactGroqItems(research?.external_findings, 1, 220),
+    findings: compactGroqItems(research?.findings, 2, 150),
+    constraints: compactGroqItems(research?.constraints, 2, 130),
+    recommendations: compactGroqItems(research?.recommendations, 2, 130),
+    external_findings: compactGroqItems(research?.external_findings, 1, 170),
   };
 }
 function compactGroqGoalPlan(goalPlan) {
   return {
     goal: goalPlan?.goal ? {
       id: goalPlan.goal.id, title: goalPlan.goal.title, outcome: goalPlan.goal.outcome,
-      acceptance_criteria: compactGroqItems(goalPlan.goal.acceptance_criteria, 2, 140),
-      definition_of_done: compactGroqItems(goalPlan.goal.definition_of_done, 2, 140),
+      acceptance_criteria: compactGroqItems(goalPlan.goal.acceptance_criteria, 1, 110),
+      definition_of_done: compactGroqItems(goalPlan.goal.definition_of_done, 1, 110),
     } : null,
-    tasks: (goalPlan?.tasks || []).slice(0, 3).map((task) => ({
-      id: task.id, title: task.title, acceptance_criteria: compactGroqItems(task.acceptance_criteria, 2, 140),
-      definition_of_done: compactGroqItems(task.definition_of_done, 2, 140),
-      priority: task.priority, risk: task.risk, estimated_files: task.estimated_files, dependencies: task.dependencies,
+    tasks: (goalPlan?.tasks || []).slice(0, 2).map((task) => ({
+      id: task.id, title: task.title, acceptance_criteria: compactGroqItems(task.acceptance_criteria, 1, 110),
+      definition_of_done: compactGroqItems(task.definition_of_done, 1, 110),
+      priority: task.priority, risk: task.risk, estimated_files: task.estimated_files,
+      dependencies: (task.dependencies || []).slice(0, 2),
     })),
     executionOrder: (goalPlan?.executionOrder || []).slice(0, 3),
   };
 }
 function compactGroqChiefPlan(plan) {
   return {
-    summary: String(plan?.summary || "").slice(0, 220),
-    plan: compactGroqItems(plan?.plan, 4, 160),
-    acceptance_criteria: compactGroqItems(plan?.acceptance_criteria, 3, 140),
-    risks: compactGroqItems(plan?.risks, 2, 140),
+    summary: String(plan?.summary || "").slice(0, 160),
+    plan: compactGroqItems(plan?.plan, 3, 120),
+    acceptance_criteria: compactGroqItems(plan?.acceptance_criteria, 2, 110),
+    risks: compactGroqItems(plan?.risks, 2, 100),
   };
 }
 function compactGroqUx(ux) {
   return {
-    user_flow: compactGroqItems(ux?.user_flow, 2, 140),
-    ui_requirements: compactGroqItems(ux?.ui_requirements, 2, 140),
-    accessibility: compactGroqItems(ux?.accessibility, 2, 120),
+    user_flow: compactGroqItems(ux?.user_flow, 2, 110),
+    ui_requirements: compactGroqItems(ux?.ui_requirements, 2, 110),
+    accessibility: compactGroqItems(ux?.accessibility, 2, 90),
   };
 }
 function compactGroqQa(qa) {
   return {
-    acceptance_tests: compactGroqItems(qa?.acceptance_tests, 2, 140),
-    edge_cases: compactGroqItems(qa?.edge_cases, 2, 140),
-    regression_checks: compactGroqItems(qa?.regression_checks, 2, 120),
+    acceptance_tests: compactGroqItems(qa?.acceptance_tests, 2, 110),
+    edge_cases: compactGroqItems(qa?.edge_cases, 2, 110),
+    regression_checks: compactGroqItems(qa?.regression_checks, 2, 90),
   };
 }
 async function writeGeneratedFiles(entries, label) {
