@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  CLOUDFLARE_FREE_MODEL,
   GROQ_FREE_MODEL,
   assertAgentRequestBudget,
   fetchAgentModel,
@@ -83,4 +84,63 @@ test("Groq provider errors are normalized without retries", async () => {
   assert.equal(calls, 1);
   assert.equal(result.response.status, 429);
   assert.equal(result.payload.error.status, "rate_limit_exceeded");
+});
+
+
+test("Cloudflare Workers AI selection requires its token and account ID and pins a Free model", () => {
+  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare" }), /CLOUDFLARE_API_TOKEN/);
+  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare", CLOUDFLARE_API_TOKEN: "test-token" }), /CLOUDFLARE_ACCOUNT_ID/);
+  assert.throws(() => resolveAgentProvider({
+    AGENT_PROVIDER: "cloudflare", CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ACCOUNT_ID: "invalid",
+  }), /32-character hexadecimal/);
+  assert.deepEqual(resolveAgentProvider({
+    AGENT_PROVIDER: "cloudflare",
+    CLOUDFLARE_API_TOKEN: "test-token",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    CLOUDFLARE_MODEL: "@cf/paid/model",
+  }), {
+    provider: "cloudflare",
+    model: CLOUDFLARE_FREE_MODEL,
+    apiKey: "test-token",
+    accountId: "a".repeat(32),
+  });
+});
+
+test("Cloudflare Workers AI request uses its account endpoint and normalizes OpenAI-compatible usage", async () => {
+  let request;
+  const result = await fetchAgentModel({
+    provider: "cloudflare", model: "ignored", apiKey: "test-token",
+    accountId: "b".repeat(32), systemPrompt: "Return one JSON object",
+    inputText: "task", maxOutputTokens: 900,
+    fetchImpl: async (url, options) => {
+      request = { url, options, body: JSON.parse(options.body) };
+      return mockResponse(200, {
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+        usage: { prompt_tokens: 25, completion_tokens: 15, total_tokens: 40 },
+      });
+    },
+  });
+  assert.equal(request.url, "https://api.cloudflare.com/client/v4/accounts/" + "b".repeat(32) + "/ai/v1/chat/completions");
+  assert.equal(request.options.headers.Authorization, "Bearer test-token");
+  assert.equal(request.body.model, CLOUDFLARE_FREE_MODEL);
+  assert.equal(request.body.max_tokens, 900);
+  assert.equal(Object.hasOwn(request.body, "response_format"), false);
+  assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
+  assert.deepEqual(result.payload.usageMetadata, { promptTokenCount: 25, candidatesTokenCount: 15, totalTokenCount: 40 });
+});
+
+test("Cloudflare Workers AI provider errors are normalized without retrying", async () => {
+  let calls = 0;
+  const result = await fetchAgentModel({
+    provider: "cloudflare", apiKey: "test-token", accountId: "c".repeat(32),
+    systemPrompt: "s", inputText: "u", maxOutputTokens: 100,
+    fetchImpl: async () => {
+      calls++;
+      return mockResponse(429, { errors: [{ code: 4290, message: "daily neuron limit reached" }] });
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.response.status, 429);
+  assert.equal(result.payload.error.message, "daily neuron limit reached");
+  assert.equal(result.payload.error.code, 4290);
 });
