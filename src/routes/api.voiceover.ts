@@ -25,13 +25,13 @@ function jsonError(error: string, status: number) {
   return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-const MAX_REQUEST_BYTES = 64_000;
-const MAX_TTS_RESPONSE_BYTES = 17_000_000;
-const TTS_TIMEOUT_MS = 90_000;
+const MAX_REQUEST_BYTES = 128_000;
+const MAX_TTS_RESPONSE_BYTES = 32_000_000;
+const TTS_TIMEOUT_MS = 120_000;
 
 const scriptSchema = {
   type: "object",
-  properties: { script: { type: "string", minLength: 80, maxLength: 6000 } },
+  properties: { script: { type: "string", minLength: 80, maxLength: 20000 } },
   required: ["script"],
   additionalProperties: false,
 };
@@ -88,10 +88,8 @@ export const Route = createFileRoute("/api/voiceover")({
                 language,
                 signal: request.signal,
                 cacheTtlSeconds: 0,
-                // Script generation is explicitly pinned to one Workers AI Free model.
-                // No Gemini Text, paid provider, alternate model, or cross-provider fallback.
-                onlyProvider: "cloudflare",
-                onlyModel: "@cf/google/gemma-4-26b-a4b-it",
+                // Script generation uses Gemini only. No cross-provider or paid fallback.
+                onlyProvider: "gemini",
                 // Access is enforced by the Cloudflare Worker account-members policy; provider-native free quotas remain authoritative.
                 skipAppRateLimits: true,
               },
@@ -101,7 +99,7 @@ export const Route = createFileRoute("/api/voiceover")({
 
           if (action !== "speak") return jsonError("မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။", 400);
           const text = typeof body.text === "string" ? body.text.trim() : "";
-          if (text.length < 2 || text.length > 6000) return jsonError("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၆၀၀၀ အတွင်း ထည့်ပါ။", 400);
+          if (text.length < 2 || text.length > 20000) return jsonError("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
           const apiKey = getGeminiKey(request);
