@@ -71,7 +71,7 @@ test("planner rejects invalid plans without returning an unvalidated fallback", 
   const invalid = { ...validPlan, tasks: [] };
   await assert.rejects(
     invokePlanner({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(invalid)) }),
-    /invalid plan after one repair attempt/,
+    /between 1 and 5 tasks after one repair attempt/,
   );
 });
 
