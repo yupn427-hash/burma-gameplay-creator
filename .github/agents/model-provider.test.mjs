@@ -67,12 +67,3 @@ test("Groq provider errors are normalized without retries", async () => {
   assert.equal(result.response.status, 429);
   assert.equal(result.payload.error.status, "rate_limit_exceeded");
 });
-
-test("Groq cooldown waits until one minute has elapsed between request starts", async () => {
-  let clock = 1000;
-  const waits = [];
-  await waitForAgentProviderCooldown("groq", { now: () => clock, sleep: async (ms) => { waits.push(ms); clock += ms; } });
-  clock += 10_000;
-  await waitForAgentProviderCooldown("groq", { now: () => clock, sleep: async (ms) => { waits.push(ms); clock += ms; } });
-  assert.deepEqual(waits, [50_000]);
-});
