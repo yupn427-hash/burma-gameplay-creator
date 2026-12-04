@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
 import { extractGeminiAudioBase64, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
-import { verifyCloudflareAccessRequest } from "@/lib/cloudflare-access";
 
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
@@ -30,11 +29,6 @@ const MAX_REQUEST_BYTES = 64_000;
 const MAX_TTS_RESPONSE_BYTES = 17_000_000;
 const TTS_TIMEOUT_MS = 90_000;
 
-// Public identifiers for this exact Cloudflare Access application. These are
-// not secrets; Cloudflare's Worker Access policy remains the authorization gate.
-const ACCESS_TEAM_DOMAIN = "long-tree-d4c2.cloudflareaccess.com";
-const ACCESS_AUDIENCE = "ce2225863fdef82f5466abc1fadeeb7063f4d3c30cc6dca3b1986392a637317f";
-
 const scriptSchema = {
   type: "object",
   properties: { script: { type: "string", minLength: 80, maxLength: 6000 } },
@@ -51,20 +45,6 @@ export const Route = createFileRoute("/api/voiceover")({
       POST: async ({ request }) => {
         try {
           const env = getRuntimeEnv(request);
-          const access = await verifyCloudflareAccessRequest(request, {
-            teamDomain: ACCESS_TEAM_DOMAIN,
-            audience: ACCESS_AUDIENCE,
-          });
-          if (access.status === "not_configured") {
-            return jsonError("Cloudflare Access ချိတ်ဆက်မှု မပြည့်စုံပါ။", 503);
-          }
-          if (access.status === "unavailable") {
-            return jsonError("Cloudflare Access ကို ယခုအချိန်တွင် အတည်မပြုနိုင်ပါ။ ခဏအကြာတွင် ပြန်ကြိုးစားပါ။", 503);
-          }
-          if (access.status !== "authorized") {
-            return jsonError("Cloudflare Account ဖြင့် ဝင်ရောက်ခွင့် မအတည်ပြုနိုင်ပါ။", 401);
-          }
-
           const declaredLength = request.headers.get("content-length");
           if (declaredLength !== null) {
             if (!/^\d+$/.test(declaredLength)) return jsonError("Request Content-Length မမှန်ကန်ပါ။", 400);
