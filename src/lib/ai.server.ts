@@ -961,8 +961,9 @@ async function requestJson(
   }
 
   if (lastError instanceof Error) throw lastError;
-  const missing = route.candidates[0]?.provider || "Gemini";
-  const error = new Error(`AI Provider ချိတ်ဆက်ရန် သက်ဆိုင်ရာ API Secret နှင့် Model ကို သတ်မှတ်ရန် လိုအပ်ပါသည်။ ပထမ Provider: ${missing}`) as ProviderError;
+  const missing = options?.onlyProvider || route.candidates[0]?.provider || "Gemini";
+  const modelDetail = options?.onlyModel ? ` Model: ${options.onlyModel}` : "";
+  const error = new Error(`AI Provider ချိတ်ဆက်ရန် သက်ဆိုင်ရာ API Secret၊ Binding နှင့် Model ကို သတ်မှတ်ရန် လိုအပ်ပါသည်။ ပထမ Provider: ${missing}.${modelDetail}`) as ProviderError;
   error.httpStatus = 503;
   throw error;
 }

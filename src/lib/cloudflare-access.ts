@@ -25,7 +25,7 @@ type JwksResponse = { keys?: AccessJwk[] };
 
 const CLOCK_SKEW_SECONDS = 60;
 const JWKS_CACHE_MS = 5 * 60_000;
-let jwksCache: { domain: string; keys: JsonWebKey[]; expiresAt: number } | undefined;
+let jwksCache: { domain: string; keys: AccessJwk[]; expiresAt: number } | undefined;
 
 function decodeBase64Url(value: string): Uint8Array {
   if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("Invalid base64url");
