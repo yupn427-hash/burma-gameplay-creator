@@ -91,6 +91,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
     provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
     responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
     reasoningEffort: provider === "groq" ? "low" : "medium",
+    jsonMode: true,
     fetchImpl, sleepImpl,
   });
   if (!response.ok) {
