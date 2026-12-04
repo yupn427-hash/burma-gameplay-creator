@@ -2,7 +2,7 @@ import { validateGoalPlan } from "./goal-plan-validator.mjs";
 import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 import { assertAgentRequestBudget, fetchAgentModel, waitForAgentProviderCooldown } from "./model-provider.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
-import { fitGroqRequestContext } from "./agent-runtime-policy.mjs";
+import { fitGroqRequestContext, GROQ_AGENT_OUTPUT_LIMITS } from "./agent-runtime-policy.mjs";
 
 // Keep the provider schema structural only. Gemini's constrained-output
 // compiler can reject deeply nested required/bounded schemas with HTTP 400
@@ -64,7 +64,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
       || typeof runAttempt !== "string" || !/^\d+$/.test(runAttempt)) {
     throw new Error("A valid GitHub run ID and attempt are required for quota accounting.");
   }
-  const maxOutputTokens = provider === "groq" ? 3500 : 8000;
+  const maxOutputTokens = provider === "groq" ? GROQ_AGENT_OUTPUT_LIMITS["Goal Planner"] : 8000;
   const systemPrompt = [
     "You are the Goal Planning Agent. Return exactly one JSON object matching the supplied response schema.",
     "planning_version must be 2. Include every required field; never omit acceptance_criteria or definition_of_done.",
