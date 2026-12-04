@@ -50,7 +50,7 @@ export async function fetchGeminiWithRetry(url, options, {
     }
     if (providerDelayMs <= 0) {
       const retryAfter = response?.headers?.get?.("retry-after");
-      if (retryAfter && /^\\d+(?:\\.\\d+)?$/.test(retryAfter.trim())) {
+      if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter.trim())) {
         providerDelayMs = Number(retryAfter.trim()) * 1000;
       } else if (retryAfter) {
         const retryAt = Date.parse(retryAfter);
