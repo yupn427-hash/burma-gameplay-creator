@@ -63,7 +63,7 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
       || typeof runAttempt !== "string" || !/^\d+$/.test(runAttempt)) {
     throw new Error("A valid GitHub run ID and attempt are required for quota accounting.");
   }
-  const maxOutputTokens = provider === "groq" ? 2500 : 8000;
+  const maxOutputTokens = provider === "groq" ? 1800 : 8000;
   const reservation = budget?.reserve({ role: "Goal Planner", maxOutputTokens });
   if (reservation) console.log("AGENT_BUDGET " + JSON.stringify(reservation));
   const systemPrompt = [
@@ -78,6 +78,8 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
     "Do not include status, completed, or completion evidence claims.",
   ].join(" ");
   const inputText = "Task:\n" + task + "\n\nRepository context:\n" + context;
+  assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens });
+  await waitForAgentProviderCooldown(provider);
   const sharedReservation = await quotaLedger.reserve({
     idempotencyKey: runId + ":" + runAttempt + ":build:" + (reservation?.call || "goal-planner") + ":Goal Planner",
     runId,
@@ -85,8 +87,6 @@ export async function invokeGoalPlanner({ provider = "gemini", model, apiKey, ta
     inputText: systemPrompt + "\n" + inputText,
     reservedOutputTokens: maxOutputTokens,
   });
-  assertAgentRequestBudget({ provider, systemPrompt, inputText, maxOutputTokens });
-  await waitForAgentProviderCooldown(provider);
   const { response, payload: data } = await fetchAgentModel({
     provider, model, apiKey, systemPrompt, inputText, maxOutputTokens,
     responseSchema: provider === "gemini" ? goalPlanResponseSchema : undefined,
