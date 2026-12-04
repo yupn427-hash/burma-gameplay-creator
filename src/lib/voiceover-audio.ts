@@ -1,0 +1,35 @@
+const MAX_AUDIO_BASE64_LENGTH = 20_000_000;
+const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+/**
+ * Extract the final audio block from a Gemini Interactions API response.
+ * Only model_output audio parts are accepted; arbitrary text and tool output
+ * are never treated as audio.
+ */
+export function extractGeminiAudioBase64(payload: unknown): string | null {
+  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
+  const steps = (payload as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return null;
+
+  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
+    const step = steps[stepIndex];
+    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
+    const content = (step as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+
+    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = content[partIndex];
+      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
+      const data = (part as { data?: unknown }).data;
+      if (typeof data === "string" && isValidGeminiAudioBase64(data)) return data;
+    }
+  }
+  return null;
+}
+
+export function isValidGeminiAudioBase64(value: string): boolean {
+  return value.length >= 16
+    && value.length <= MAX_AUDIO_BASE64_LENGTH
+    && value.length % 4 === 0
+    && BASE64_PATTERN.test(value);
+}

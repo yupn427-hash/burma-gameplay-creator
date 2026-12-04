@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
 import { enforceAnonymousAiRateLimit, type AiRateLimitStore } from "@/lib/ai-rate-limit";
+import { extractGeminiAudioBase64 } from "@/lib/voiceover-audio";
 
 type RuntimeEnv = { GEMINI_API_KEY?: string; TIKTOK_SESSIONS?: AiRateLimitStore };
 type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
@@ -26,16 +27,19 @@ export const Route = createFileRoute("/api/voiceover")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const body = await request.json() as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
+          const rawBody: unknown = await request.json();
+          if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+            return Response.json({ error: "Request ပုံစံ မမှန်ကန်ပါ။" }, { status: 400 });
+          }
+          const body = rawBody as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
           const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return Response.json({ error: "Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။" }, { status: 400 });
-            // Match the existing speak action: 10 requests/minute and 40/day per hashed client IP.
-            // Fail closed when the shared KV rate-limit store is unavailable.
-            await enforceAnonymousAiRateLimit(request, runtimeEnv?.TIKTOK_SESSIONS);
+            // askJson() applies the shared anonymous AI rate limit for this logical request.
+            // Do not count it again here; TTS below has its own single rate-limit check.
             const length = body.length === "short" ? "short" : body.length === "long" ? "long" : "standard";
             const duration = length === "short"
               ? "30-45 seconds (about 70-110 English words)"
@@ -60,29 +64,44 @@ export const Route = createFileRoute("/api/voiceover")({
           const apiKey = getGeminiKey(request);
           if (!apiKey) return Response.json({ error: "Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။" }, { status: 503 });
 
+          const languageGuidance = language === "my"
+            ? "Speak naturally in standard Myanmar Burmese pronunciation."
+            : language === "mixed"
+              ? "Use natural Burmese-English code-switching and pronounce each language naturally."
+              : "Speak naturally in English.";
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify({
               model: "gemini-3.8-flash-tts",
-              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
+              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style: `${style}; ${languageGuidance}` }] }] }],
               response_format: { type: "audio" },
               generation_config: { speech_config: [{ voice }] },
             }),
             signal: request.signal,
           });
-          const payload = await response.json() as {
-            steps?: Array<{ type?: string; content?: Array<{ type?: string; data?: string }> }>;
-            error?: { message?: string };
-          };
-          if (!response.ok) {
-            console.error("Gemini TTS request failed", { status: response.status, message: payload.error?.message });
-            return Response.json({ error: response.status === 429 ? "TTS Free Tier အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်နေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။" : "အသံထုတ်မရပါ။ Gemini TTS API နှင့် Secret ကို စစ်ဆေးပါ။" }, { status: response.status === 429 ? 429 : 502 });
+          const responseText = await response.text();
+          let payload: unknown = null;
+          if (responseText.length <= 24_000_000) {
+            try {
+              payload = responseText ? JSON.parse(responseText) as unknown : null;
+            } catch {
+              payload = null;
+            }
           }
-          const audioBase64 = payload.steps?.flatMap((step) => step.type === "model_output" ? (step.content ?? []) : []).filter((part) => part.type === "audio" && typeof part.data === "string").at(-1)?.data;
-          if (!audioBase64) return Response.json({ error: "Gemini မှ အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။" }, { status: 502 });
+          const upstreamError = payload && typeof payload === "object" && "error" in payload
+            ? (payload as { error?: { message?: unknown } }).error
+            : undefined;
+          if (!response.ok) {
+            // Never log request text, API keys, or untrusted upstream error bodies.
+            console.error("Gemini TTS request failed", { status: response.status });
+            return Response.json({ error: response.status === 429 ? "TTS Free Tier အသုံးပြုမှု ကန့်သတ်ချက် ပြည့်နေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းပါ။" : response.status === 401 || response.status === 403 ? "Gemini API ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။" : "အသံထုတ်မရပါ။ Gemini TTS API ကို စစ်ဆေးပါ။" }, { status: response.status === 429 ? 429 : 502 });
+          }
+          const audioBase64 = extractGeminiAudioBase64(payload);
+          if (!audioBase64) return Response.json({ error: "Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။" }, { status: 502 });
           return Response.json({ audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" }, { headers: { "Cache-Control": "no-store" } });
         } catch (error) {
+          if (error instanceof SyntaxError) return Response.json({ error: "Request JSON ပုံစံ မမှန်ကန်ပါ။" }, { status: 400 });
           if (request.signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
           const message = error instanceof Error ? error.message : "Unknown error";
           console.error("Voice-over route failed", message);
