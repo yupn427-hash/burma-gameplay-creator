@@ -1,0 +1,27 @@
+# Non-Gemini model benchmark
+
+Use the **Non-Gemini Model Benchmark** GitHub Actions workflow to smoke-test alternative Free Tier models without calling Gemini or changing the production Agent Team routing.
+
+## Models tested
+
+- Groq: `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`.
+- Cloudflare Workers AI: `@cf/zai-org/glm-4.7-flash`, `@cf/google/gemma-4-26b-a4b-it`, `@cf/nvidia/nemotron-3-120b-a12b`.
+
+The model catalog and provider Free Tier availability can change. Check the providers' current model and rate-limit documentation before relying on a model in production.
+
+## Required existing GitHub configuration
+
+- Groq: `GROQ_API_KEY` repository secret.
+- Cloudflare: `CLOUDFLARE_API_TOKEN` repository secret and `CLOUDFLARE_ACCOUNT_ID` repository variable.
+
+The benchmark step receives only the selected providers' credentials. It never receives `GEMINI_API_KEY` and contains no Gemini endpoint or fallback path. Credentials are not written to logs or artifacts.
+
+## Run
+
+1. Open **Actions → Non-Gemini Model Benchmark → Run workflow**.
+2. Choose `both` to test all six models, or select one provider.
+3. Download the `non-gemini-model-benchmark-<run-id>` artifact.
+
+Each model receives one fixed, small smoke-test request. The checks cover strict JSON output, a deterministic arithmetic result, normalized tag handling, and basic TypeScript implementation markers. The report includes HTTP status, latency, provider-reported usage when available, rate-limit headers, and check results.
+
+This is a smoke benchmark, not a comprehensive coding benchmark. It makes no retries, no automatic provider switching, no paid fallback, and no changes to the production Agent Team provider assignments or quota/retry policies. Cloudflare Neurons are not interchangeable with tokens; if the provider does not report usage, the report says so rather than inventing a token estimate.
