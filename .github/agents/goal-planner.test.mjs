@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
+import { GROQ_FREE_MODEL } from "./model-provider.mjs";
 
 const validPlan = {
   planning_version: 2,
@@ -331,4 +332,29 @@ test("planner locally requires explicit planning version 2", async () => {
     invokeWithLedger({ model: "test", apiKey: "key", task: "task", context: "", fetchImpl: mockedFetch(JSON.stringify(legacy)) }),
     /must return planning_version 2/,
   );
+});
+
+
+test("planner uses Groq JSON mode and validates the normalized response locally", async () => {
+  let request;
+  const result = await invokeWithLedger({
+    provider: "groq", model: "ignored-model", apiKey: "test-groq-key",
+    task: "Implement a simple counter", context: "",
+    fetchImpl: async (url, options) => {
+      request = { url, options, body: JSON.parse(options.body) };
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(validPlan) } }],
+          usage: { prompt_tokens: 120, completion_tokens: 80, total_tokens: 200 },
+        }),
+      };
+    },
+  });
+  assert.equal(request.url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(request.body.model, GROQ_FREE_MODEL);
+  assert.deepEqual(request.body.response_format, { type: "json_object" });
+  assert.equal(request.body.reasoning_effort, "medium");
+  assert.equal(Object.hasOwn(request.body, "responseSchema"), false);
+  assert.equal(result.goal.id, "goal-1");
 });
