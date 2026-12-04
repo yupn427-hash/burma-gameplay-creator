@@ -16,6 +16,86 @@ on:
           - groq
           - cloudflare
         default: gemini
+      research_provider:
+        description: "research agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      goal_planner_provider:
+        description: "goal planner agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      chief_provider:
+        description: "chief agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      product_ux_provider:
+        description: "product ux agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      qa_provider:
+        description: "qa agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      developer_provider:
+        description: "developer agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      debugger_provider:
+        description: "debugger agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
+      security_review_provider:
+        description: "security review agent provider (inherit uses the default provider)"
+        required: false
+        type: choice
+        options:
+          - inherit
+          - gemini
+          - groq
+          - cloudflare
+        default: inherit
       task_id:
         description: "Stable queue task ID (set by the dispatcher)"
         required: false
@@ -102,34 +182,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate files using Gemini
-        if: inputs.provider != 'groq' && inputs.provider != 'cloudflare'
+      - name: Generate Agent Team with per-agent provider routing
         env:
-          AGENT_PROVIDER: gemini
+          AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
+          AGENT_PROVIDER_RESEARCH: ${{ inputs.research_provider || 'inherit' }}
+          AGENT_PROVIDER_GOAL_PLANNER: ${{ inputs.goal_planner_provider || 'inherit' }}
+          AGENT_PROVIDER_CHIEF: ${{ inputs.chief_provider || 'inherit' }}
+          AGENT_PROVIDER_PRODUCT_UX: ${{ inputs.product_ux_provider || 'inherit' }}
+          AGENT_PROVIDER_QA: ${{ inputs.qa_provider || 'inherit' }}
+          AGENT_PROVIDER_DEVELOPER: ${{ inputs.developer_provider || 'inherit' }}
+          AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
+          AGENT_PROVIDER_SECURITY_REVIEW: ${{ inputs.security_review_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          AGENT_TASK: ${{ steps.task.outputs.task }}
-          AGENT_TASK_ID: ${{ inputs.task_id }}
-          AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
-          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
-          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
-          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
-        run: node .github/agents/run-agents.mjs build
-      - name: Generate files using Groq Free Tier
-        if: inputs.provider == 'groq'
-        env:
-          AGENT_PROVIDER: groq
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          AGENT_TASK: ${{ steps.task.outputs.task }}
-          AGENT_TASK_ID: ${{ inputs.task_id }}
-          AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
-          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
-          AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
-          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
-        run: node .github/agents/run-agents.mjs build
-      - name: Generate files using Cloudflare Workers AI Free Tier
-        if: inputs.provider == 'cloudflare'
-        env:
-          AGENT_PROVIDER: cloudflare
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
