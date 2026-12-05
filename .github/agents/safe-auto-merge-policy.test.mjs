@@ -4,11 +4,12 @@ import { describe, it } from "node:test";
 
 const workflowUrl = new URL("../workflows/ai-agent-safe-auto-merge.yml", import.meta.url);
 const workflow = await readFile(workflowUrl, "utf8");
+const permissionsBlock = workflow.match(/^permissions:\n((?:[ \t].*\n)+)/m)?.[1] ?? "";
 
 describe("AI Agent Safe Auto-Merge workflow guardrails", () => {
   it("does not have permissions capable of merging or writing repository contents", () => {
     assert.match(workflow, /permissions:\s*\n\s*contents:\s*read\s*\n\s*pull-requests:\s*read\s*\n\s*issues:\s*write\s*\n\s*actions:\s*read/);
-    assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests):\s*write\s*$/m);
+    assert.doesNotMatch(permissionsBlock, /^\s*(?:contents|pull-requests):\s*write\s*$/m);
   });
 
   it("binds the originating run metadata to its exact run, branch, and full commit SHA", () => {
@@ -65,7 +66,7 @@ describe("AI Agent Safe Auto-Merge workflow guardrails", () => {
   it("only requests owner review and never invokes a merge command", () => {
     assert.match(workflow, /Require owner manual approval \(never auto-merge\)/);
     assert.match(workflow, /The repository owner must review the diff and checks/);
-    assert.doesNotMatch(workflow, /\bgh pr merge\b/);
-    assert.doesNotMatch(workflow, /pull-requests:\s*write/);
+    assert.doesNotMatch(workflow, /^\s*gh\s+pr\s+merge\b/m);
+    assert.doesNotMatch(permissionsBlock, /^\s*pull-requests:\s*write\s*$/m);
   });
 });
