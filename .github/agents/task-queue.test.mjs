@@ -190,6 +190,7 @@ test("applies bounded retry backoff and blocks after the maximum attempts", asyn
   assert.equal(result.status, 0, result.stderr);
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
   assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
 });
 test("recovers stale in-progress tasks with exponential backoff and does not reclaim immediately", async (t) => {

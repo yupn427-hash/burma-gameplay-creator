@@ -231,6 +231,7 @@ async function transition(id, status, details = {}) {
       task.last_error = String(details.error || "Task did not complete.").slice(0, 1000);
       if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
+        task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached: " + task.last_error;
       }
     } else if (status === "awaiting_validation") {
