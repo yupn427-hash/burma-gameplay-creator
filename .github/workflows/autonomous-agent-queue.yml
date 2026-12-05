@@ -144,7 +144,7 @@ jobs:
           const dispatchNote='Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.';
           const previous=typeof task.checkpoint==='string'?task.checkpoint.trim():'';
           task.checkpoint=previous && !previous.includes(dispatchNote)
-            ? (previous+'\\n\\n'+dispatchNote).slice(-2000)
+            ? (previous+'\n\n'+dispatchNote).slice(-2000)
             : (previous || dispatchNote).slice(-2000);
           task.updated_at=new Date().toISOString();
           queue.updated_at=task.updated_at;
