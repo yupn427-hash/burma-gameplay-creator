@@ -14,7 +14,7 @@ export function createChiefIssueCommentArgs(issueNumber, comment, repository = p
   return ["issue", "comment", String(issueNumber), "--repo", repository, "--body", comment];
 }
 
-export function buildChiefProposalReviewCandidates({ roadmapMarkdown, queue, now = new Date().toISOString() } = {}) {
+export function buildChiefProposalReviewCandidates({ roadmapMarkdown, queue, now = queue?.updated_at || new Date().toISOString() } = {}) {
   if (typeof roadmapMarkdown !== "string" || !roadmapMarkdown.trim()) throw new Error("Trusted roadmap content is required.");
   validateTaskQueue(queue);
   const discovery = discoverUnmetRoadmapItems(roadmapMarkdown);
