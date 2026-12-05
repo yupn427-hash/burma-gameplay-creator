@@ -72,6 +72,7 @@ test("Chief checkpoint CLI always supplies an explicit repository", () => {
 test("revalidates the same bounded roadmap and maintenance proposal set used by Agent Team", () => {
   const queue = {
     schema_version: 1,
+    updated_at: "2026-12-05T07:00:00.000Z",
     tasks: Array.from({ length: 5 }, (_, index) => ({
       id: "blocked-task-" + index,
       title: "Blocked task " + index,
@@ -93,7 +94,6 @@ test("revalidates the same bounded roadmap and maintenance proposal set used by 
   const proposals = buildChiefProposalReviewCandidates({
     roadmapMarkdown,
     queue,
-    now: "2026-12-05T07:00:00.000Z",
   });
 
   assert.equal(proposals.length, 15);
