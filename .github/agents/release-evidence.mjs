@@ -19,7 +19,13 @@ function latestRunFor(runs, { name, sha, event, branch }) {
 }
 
 function successful(run) {
-  return Boolean(run && run.status === "completed" && run.conclusion === "success");
+  return Boolean(
+    run &&
+    Number.isSafeInteger(run.id) && run.id > 0 &&
+    Number.isSafeInteger(run.run_number) && run.run_number > 0 &&
+    run.status === "completed" &&
+    run.conclusion === "success"
+  );
 }
 
 export function requiredPullRequestWorkflows(changedFiles) {
@@ -124,7 +130,8 @@ export function evaluateReleaseEvidence({
     ];
     for (const [key, name] of requiredDeploymentSteps) {
       const step = stepsMatchDeployment ? stepRecord.steps.find((item) => item?.name === name) : null;
-      if (!step || step.status !== "completed" || step.conclusion !== "success") {
+      if (!step || !Number.isSafeInteger(step.number) || step.number < 1 ||
+          step.status !== "completed" || step.conclusion !== "success") {
         missing.push("Production deployment step '" + name + "' did not pass on deployment run " + String(deployment.id));
       } else {
         verifiedDeploymentSteps[key] = { number: step.number, conclusion: step.conclusion };
