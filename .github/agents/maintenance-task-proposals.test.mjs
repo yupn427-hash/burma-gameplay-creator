@@ -96,10 +96,12 @@ test("deduplicates evidence-backed proposals by their stable signal key", () => 
   const evidence = {
     schema_version: 1,
     workflow_history: {
+      available: true,
+      attempt_history_available: true,
       failed_deployment: { run_id: 777, run_number: 777, head_sha: "sha", conclusion: "failure" },
       flaky_tests: [],
     },
-    dependency_scan: { advisories: [] },
+    dependency_scan: { status: "ok", advisories: [] },
   };
   const first = buildMaintenanceTaskProposals({ queue: { schema_version: 1, tasks: [] }, evidence, now });
   const existing = first.proposals[0];

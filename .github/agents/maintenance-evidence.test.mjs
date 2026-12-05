@@ -57,6 +57,7 @@ test("detects a flaky test only when an earlier attempt failed and the latest pa
     workflowAttempts: [
       {
         run_id: 9, run_number: 9, name: "CI", head_sha: "same-sha",
+        complete: true,
         attempts: [
           { run_attempt: 1, conclusion: "failure" },
           { run_attempt: 2, conclusion: "success" },
@@ -64,6 +65,7 @@ test("detects a flaky test only when an earlier attempt failed and the latest pa
       },
       {
         run_id: 10, run_number: 10, name: "Browser E2E", head_sha: "other-sha",
+        complete: true,
         attempts: [
           { run_attempt: 1, conclusion: "success" },
           { run_attempt: 2, conclusion: "success" },

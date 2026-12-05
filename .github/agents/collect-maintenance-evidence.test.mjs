@@ -30,7 +30,8 @@ test("collects bounded workflow history and exact retry attempts", async () => {
     },
     ghJsonImpl: (args) => {
       calls.push(args);
-      const attempt = Number(args.at(-1));
+      const attemptPath = args.at(-1);
+      const attempt = Number(String(attemptPath).split("/").at(-1));
       return {
         run_attempt: attempt,
         status: "completed",

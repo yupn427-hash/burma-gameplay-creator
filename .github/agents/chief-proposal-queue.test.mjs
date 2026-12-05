@@ -309,7 +309,7 @@ test("imports a Chief-approved external maintenance proposal only while its evid
 
   const resolvedEvidence = {
     ...evidence,
-    workflow_history: { failed_deployment: null, flaky_tests: [] },
+    workflow_history: { ...evidence.workflow_history, failed_deployment: null },
   };
   const rejected = reconcileChiefProposalReview(queue, comments, {
     roadmapMarkdown: roadmap,
