@@ -250,6 +250,7 @@ export function normalizeMaintenanceEvidence({
       advisories: advisories.slice(0, MAX_ADVISORIES),
       truncated: dependencyScan.truncated === true || advisories.length > MAX_ADVISORIES,
       failed_details: Number.isSafeInteger(dependencyScan.failed_details) ? dependencyScan.failed_details : 0,
+      error: typeof dependencyScan.error === "string" ? dependencyScan.error.slice(0, 240) : null,
     },
   };
 }
