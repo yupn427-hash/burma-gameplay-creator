@@ -20,7 +20,17 @@ export function buildMaintenanceTaskProposals({ queue, evidence = null, now = ne
   if (!Number.isFinite(nowMs)) throw new Error("Maintenance discovery now must be a valid timestamp.");
   if (!Number.isFinite(staleAfterMinutes) || staleAfterMinutes < 1) throw new Error("staleAfterMinutes must be positive.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Maintenance proposal limit must be 1-50.");
-  if (evidence !== null && (!evidence || evidence.schema_version !== 1)) throw new Error("Maintenance evidence must use schema version 1.");
+  if (evidence !== null && (
+    !evidence || evidence.schema_version !== 1 ||
+    !evidence.workflow_history || typeof evidence.workflow_history.available !== "boolean" ||
+    typeof evidence.workflow_history.attempt_history_available !== "boolean" ||
+    !Array.isArray(evidence.workflow_history.flaky_tests) ||
+    !evidence.dependency_scan ||
+    !["ok", "partial", "unavailable"].includes(evidence.dependency_scan.status) ||
+    !Array.isArray(evidence.dependency_scan.advisories)
+  )) {
+    throw new Error("Maintenance evidence must match schema version 1.");
+  }
   const existingIds = new Set(queue.tasks.map((task) => task?.id).filter((id) => typeof id === "string"));
   const existingSignalKeys = new Set(queue.tasks.map((task) => task?.maintenance_signal_key).filter((key) => typeof key === "string"));
   const candidates = [];
