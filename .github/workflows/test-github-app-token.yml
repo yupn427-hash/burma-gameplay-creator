@@ -1,4 +1,4 @@
-name: GitHub App Token Smoke Test
+name: GitHub App PR Integration Test
 
 on:
   push:
@@ -11,24 +11,102 @@ permissions:
   contents: read
 
 jobs:
-  mint-installation-token:
+  app-token-pr-integration:
+    name: Create test PR using GitHub App token and verify CI triggers
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - name: Create short-lived GitHub App installation token
+      - name: Create short-lived GitHub App installation token with write permissions
         id: app-token
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: read
+          permission-contents: write
+          permission-pull-requests: write
 
-      - name: Verify token was created without exposing it
+      - name: Check out trusted main using the GitHub App token
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: true
+
+      - name: Create and push an isolated test branch
+        id: branch
         env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          RUN_ID: ${{ github.run_id }}
         run: |
-          if [ -z "$APP_TOKEN" ]; then
-            echo "::error::GitHub App token output is empty"
-            exit 1
-          fi
-          echo "SUCCESS: GitHub App installation token was created. Token value was not printed."
-          echo "Smoke test revision: 4"
+          set -euo pipefail
+          BRANCH="test/github-app-pr-${RUN_ID}"
+          git switch --create "$BRANCH" origin/main
+          mkdir -p docs
+          printf '# GitHub App integration test\n\nTemporary test-only file. Do not merge. Run: %s\n' "$RUN_ID" > "docs/github-app-integration-test-${RUN_ID}.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "docs/github-app-integration-test-${RUN_ID}.md"
+          git commit -m "test: verify GitHub App PR integration"
+          git push --set-upstream origin "$BRANCH"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Open test pull request using the GitHub App token
+        id: pr
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TEST_BRANCH: ${{ steps.branch.outputs.branch }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          BODY="Temporary integration test only. Verifies that a GitHub App installation token can push a branch and create a PR, and that pull_request workflows start. This PR must not be merged. It will be closed automatically after checks."
+          URL="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$TEST_BRANCH" --title "TEST ONLY: GitHub App PR integration ${RUN_ID}" --body "$BODY")"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "number=${URL##*/}" >> "$GITHUB_OUTPUT"
+          echo "Created test PR: $URL"
+
+      - name: Verify CI and Browser E2E were triggered by the App-created PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ steps.branch.outputs.head_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..180}; do
+            RUNS="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&per_page=100" --jq '.workflow_runs')"
+            ALL_PASSED=true
+            for NAME in "CI" "Browser E2E"; do
+              MATCH="$(printf '%s' "$RUNS" | jq -c --arg name "$NAME" --argjson pr "$PR_NUMBER" '[.[] | select(.name == $name and .event == "pull_request" and any(.pull_requests[]?; .number == $pr))] | sort_by(.created_at) | last // empty')"
+              if [ -z "$MATCH" ]; then
+                ALL_PASSED=false
+                continue
+              fi
+              STATUS="$(printf '%s' "$MATCH" | jq -r 'if .status == "completed" then .conclusion else "pending" end')"
+              if [ "$STATUS" = "pending" ]; then
+                ALL_PASSED=false
+              elif [ "$STATUS" != "success" ]; then
+                echo "::error::$NAME did not pass (conclusion: $STATUS)"
+                exit 1
+              fi
+            done
+            if [ "$ALL_PASSED" = "true" ]; then
+              echo "SUCCESS: App-created PR triggered both CI and Browser E2E, and both passed."
+              exit 0
+            fi
+            echo "Waiting for CI and Browser E2E on test PR #$PR_NUMBER (attempt $attempt/180)."
+            sleep 10
+          done
+          echo "::error::Timed out waiting for CI and Browser E2E on the test PR."
+          exit 1
+
+      - name: Close test PR and delete test branch
+        if: always() && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          TEST_BRANCH: ${{ steps.branch.outputs.branch }}
+        run: |
+          set -euo pipefail
+          gh pr close "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" || true
+          gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$TEST_BRANCH" || true
+          echo "Cleanup attempted for test PR #$PR_NUMBER and branch $TEST_BRANCH."
