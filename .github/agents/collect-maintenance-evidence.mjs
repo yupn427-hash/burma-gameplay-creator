@@ -42,19 +42,22 @@ export async function collectMaintenanceEvidenceFromGitHub({
   let workflowHistoryError = null;
   let workflowAttempts = [];
   let attemptHistoryAvailable = true;
+  let attemptHistoryTruncated = false;
+  let workflowHistoryTruncated = false;
 
   try {
     const cutoff = new Date(Date.parse(now) - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     workflowRuns = ghPaginatedArrayImpl([
       "repos/" + repository + "/actions/runs?per_page=100&created=%3E%3D" + cutoff,
     ], "workflow_runs");
+    workflowHistoryTruncated = workflowRuns.length >= 1000;
   } catch (error) {
     workflowHistoryAvailable = false;
     workflowHistoryError = String(error?.message || error).slice(0, 240);
   }
 
   if (workflowHistoryAvailable) {
-    const candidates = workflowRuns
+    const allCandidates = workflowRuns
       .filter((run) =>
         ["CI", "Browser E2E"].includes(run?.name) &&
         Number.isSafeInteger(run?.id) &&
@@ -62,7 +65,8 @@ export async function collectMaintenanceEvidenceFromGitHub({
         run.run_attempt > 1
       )
       .sort((a, b) => Date.parse(b.updated_at || b.created_at || "") - Date.parse(a.updated_at || a.created_at || ""))
-      .slice(0, 10);
+    attemptHistoryTruncated = allCandidates.length > 10;
+    const candidates = allCandidates.slice(0, 10);
 
     for (const run of candidates) {
       const attempts = [];
@@ -101,6 +105,8 @@ export async function collectMaintenanceEvidenceFromGitHub({
     workflowHistoryAvailable,
     workflowHistoryError,
     attemptHistoryAvailable,
+    attemptHistoryTruncated,
+    workflowHistoryTruncated,
     lockText,
     fetchImpl,
     now,
