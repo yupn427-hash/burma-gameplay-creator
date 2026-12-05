@@ -39,6 +39,9 @@ export function requiredPullRequestWorkflows(changedFiles) {
   )) {
     required.add("Validate Agent Queue");
   }
+  if (changedFiles.some((file) => file.startsWith(".github/workflows/"))) {
+    required.add("Validate GitHub Actions Workflows");
+  }
   return [...required];
 }
 
