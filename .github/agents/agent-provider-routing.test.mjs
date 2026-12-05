@@ -61,3 +61,17 @@ test("usage is aggregated by core Agent and provider", () => {
 test("unknown Agent route fails closed", () => {
   assert.throws(() => resolveAgentProviderForRole("release", {}), /Unknown Agent provider route/);
 });
+
+
+test("legacy QA and Security provider overrides remain independent after role consolidation", () => {
+  const env = {
+    AGENT_PROVIDER: "gemini",
+    AGENT_PROVIDER_QA: "groq",
+    AGENT_PROVIDER_SECURITY_REVIEW: "cloudflare",
+    GROQ_API_KEY: "groq-test",
+    CLOUDFLARE_API_TOKEN: "test-token",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  };
+  assert.equal(resolveAgentProviderForRole("qa", env).provider, "groq");
+  assert.equal(resolveAgentProviderForRole("security_review", env).provider, "cloudflare");
+});

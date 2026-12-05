@@ -193,6 +193,7 @@ jobs:
           AGENT_PROVIDER_GOAL_PLANNER: ${{ inputs.goal_planner_provider || 'inherit' }}
           AGENT_PROVIDER_CHIEF: ${{ inputs.chief_provider || 'inherit' }}
           AGENT_PROVIDER_PRODUCT_UX: ${{ inputs.product_ux_provider || 'inherit' }}
+          AGENT_PROVIDER_PRODUCT_DESIGN: ${{ inputs.product_ux_provider || 'inherit' }}
           AGENT_PROVIDER_QA: ${{ inputs.qa_provider || 'inherit' }}
           AGENT_PROVIDER_DEVELOPER: ${{ inputs.developer_provider || 'inherit' }}
           AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}

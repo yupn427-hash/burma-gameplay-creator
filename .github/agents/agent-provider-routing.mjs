@@ -24,7 +24,8 @@ export function resolveAgentProviderForRole(role, env = process.env) {
   if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
     throw new Error("Unknown Agent provider route: " + String(role));
   }
-  const configured = env["AGENT_PROVIDER_" + canonicalRole.toUpperCase()];
+  const aliasConfigured = canonicalRole !== role ? env["AGENT_PROVIDER_" + role.toUpperCase()] : undefined;
+  const configured = aliasConfigured ?? env["AGENT_PROVIDER_" + canonicalRole.toUpperCase()];
   const provider = configured && configured !== "inherit" ? configured : (env.AGENT_PROVIDER || "gemini");
   return resolveAgentProvider({ ...env, AGENT_PROVIDER: provider });
 }

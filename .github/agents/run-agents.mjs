@@ -100,7 +100,10 @@ async function readRoadmapProposals() {
 }
 async function askAgent(role, prompt, context, contractRole = null) {
   const agentKey = agentKeyForRole(role);
-  const route = resolveAgentProviderForRole(agentKey);
+  const routeRole = agentKey === "independent_reviewer"
+    ? (label.includes("security") ? "security_review" : "qa")
+    : agentKey;
+  const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   const { response, payload } = await fetchAgentModel({ provider, model, apiKey, accountId, systemPrompt: role, inputText, fetchImpl: fetch });
@@ -207,10 +210,12 @@ try {
 const context = await readProjectContext();
 let files;
 let selectedSpecialistsForApproval = [];
+let acceptanceCriteriaForReview = [TASK];
 if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
   const debugPrompt = "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG + "\n\nReturn minimal complete-file repairs.";
   const result = await askAgent(debuggerRole, debugPrompt, context);
+  validateAgentOutput("developer", result);
   files = result.files;
 } else {
   const initialSpecialists = selectOnDemandSpecialists({ task: TASK });
@@ -265,6 +270,7 @@ if (MODE === "debug") {
   });
   plan.specialists = selectedSpecialists;
   validateAgentOutput("chief", plan);
+  acceptanceCriteriaForReview = plan.acceptance_criteria;
 
   const proposalReview = validateChiefProposalReview(plan.proposal_decisions, roadmapReviewInput.proposals, roadmapReviewInput.knownTaskIds);
   if (!proposalReview.valid) throw new Error("Chief roadmap proposal review failed validation: " + proposalReview.errors.join("; "));
@@ -372,7 +378,7 @@ const review = await runIndependentReviewTracks({
   runQa: () => askAgent(
     qaRole,
     "Task:\n" + TASK +
-      "\n\nAcceptance criteria:\n" + JSON.stringify(selectedSpecialistsForApproval.length ? selectedSpecialistsForApproval : [TASK]) +
+      "\n\nAcceptance criteria:\n" + JSON.stringify(acceptanceCriteriaForReview) +
       "\n\nFinal changed files:\n" + JSON.stringify(finalFiles) +
       "\n\nReview test coverage, implementation evidence, edge cases and regressions. Do not claim tests were executed.",
     context,
