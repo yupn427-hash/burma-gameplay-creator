@@ -58,7 +58,7 @@ jobs:
           if (Buffer.byteLength(raw, 'utf8') > 20000) throw new Error('Maintenance evidence exceeds the 20 KB limit.');
           const compact = JSON.stringify(value);
           await fs.writeFile(file, compact, 'utf8');
-          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + compact + '\\n');
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + compact + '\n');
           NODE
 
       - name: Publish read-only queue discovery in the run summary
