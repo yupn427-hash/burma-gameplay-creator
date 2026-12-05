@@ -332,6 +332,7 @@ if (MODE === "debug") {
   files = result.files;
   if (!Array.isArray(files) || files.length === 0 || files.length > 5) throw new Error("Developer returned no changes or exceeded the 5-file limit.");
   selectedSpecialistsForApproval = selectedSpecialists;
+}
 
 if (!Array.isArray(files) || files.length === 0) throw new Error("No safe code changes were returned by the agent.");
 await writeGeneratedFiles(files, MODE === "debug" ? "DEBUGGER" : "DEVELOPER");
