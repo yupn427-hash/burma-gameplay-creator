@@ -2,9 +2,13 @@ name: AI Agent Safe Auto-Merge
 
 on:
   workflow_run:
-    workflows: ["AI Agent Team"]
+    workflows:
+      - "AI Agent Team"
+      - "CI"
+      - "Browser E2E"
+      - "Validate UI changes"
+      - "Validate Agent Queue"
     types: [completed]
-    branches: [main]
 
 permissions:
   contents: write
@@ -18,25 +22,49 @@ concurrency:
 
 jobs:
   merge-low-risk:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.name == 'AI Agent Team' ||
+       (startsWith(github.event.workflow_run.head_branch, 'agents/') &&
+        github.event.workflow_run.pull_requests[0].number != null))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Resolve the originating AI Agent Team run
+        id: origin
+        env:
+          EVENT_WORKFLOW: ${{ github.event.workflow_run.name }}
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT_PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_WORKFLOW" = "AI Agent Team" ]; then
+            ORIGIN_RUN_ID="$EVENT_RUN_ID"
+          else
+            if [[ ! "$EVENT_BRANCH" =~ ^agents/[a-z0-9-]+-([0-9]+)$ ]] || [ -z "$EVENT_PR_NUMBER" ]; then
+              echo "Workflow run is not linked to a validated agent PR. Skipping."
+              exit 1
+            fi
+            ORIGIN_RUN_ID="${BASH_REMATCH[1]}"
+          fi
+          echo "run_id=$ORIGIN_RUN_ID" >> "$GITHUB_OUTPUT"
+
       - name: Download metadata from the exact originating agent run
         uses: actions/download-artifact@v4
         with:
-          name: agent-pr-${{ github.event.workflow_run.id }}
+          name: agent-pr-${{ steps.origin.outputs.run_id }}
           path: /tmp/agent-pr
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ steps.origin.outputs.run_id }}
 
       - name: Find the pull request created by this agent run
         id: pr
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ID: ${{ steps.origin.outputs.run_id }}
         run: |
           set -euo pipefail
           META="/tmp/agent-pr/agent-pr-metadata.json"
