@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { recoverQueueStatePair, writeQueueStatePair } from "./restore-queue-checkpoint.mjs";
+import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persistence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
