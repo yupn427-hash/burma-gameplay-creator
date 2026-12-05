@@ -36,7 +36,7 @@ test("scans Markdown and CSS for credential literals without treating documentat
     "+Example leaked token: " + githubToken,
     "+++ b/src/styles.css",
     "@@ -0,0 +1 @@",
-    "+--api-key: \"ordinary-style-value\";",
+    "+color: #fff;",
   ].join("\n"));
   assert.equal(report.gate, "BLOCK");
   assert.equal(report.findings.length, 1);
