@@ -117,8 +117,8 @@ export async function writeQueueStatePair(
   await recoverQueueStatePair(queuePath, statePath, { rename, journalPath });
 
   const entries = [
-    { filePath: queuePath, value: queue, bytes: Buffer.from(JSON.stringify(queue, null, 2) + "\\n", "utf8"), original: await readOriginal(queuePath) },
-    { filePath: statePath, value: state, bytes: Buffer.from(JSON.stringify(state, null, 2) + "\\n", "utf8"), original: await readOriginal(statePath) },
+    { filePath: queuePath, bytes: Buffer.from(JSON.stringify(queue, null, 2) + "\n", "utf8"), original: await readOriginal(queuePath) },
+    { filePath: statePath, bytes: Buffer.from(JSON.stringify(state, null, 2) + "\n", "utf8"), original: await readOriginal(statePath) },
   ];
   for (const entry of entries) {
     entry.temporaryPath = entry.filePath + "." + process.pid + "." + randomUUID() + ".tmp";
@@ -139,9 +139,7 @@ export async function writeQueueStatePair(
 
   try {
     for (const entry of entries) {
-      await fs.writeFile(entry.temporaryPath, JSON.stringify(entry.value, null, 2) + "\n", {
-        encoding: "utf8", mode: 0o600, flag: "wx",
-      });
+      await fs.writeFile(entry.temporaryPath, entry.bytes, { mode: 0o600, flag: "wx" });
     }
     await fs.writeFile(journalTemporaryPath, JSON.stringify(journal) + "\n", {
       encoding: "utf8", mode: 0o600, flag: "wx",
