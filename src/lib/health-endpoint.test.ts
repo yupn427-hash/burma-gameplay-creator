@@ -17,6 +17,22 @@ describe('Worker health endpoint', () => {
     });
   });
 
+  it('reports SSR entry load failures as unavailable without claiming the Worker is healthy', async () => {
+    const response = createHealthResponse(
+      new Request('https://worker.example/health', { method: 'GET' }),
+      'abc123',
+      false,
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({
+      status: 'error',
+      version: 'abc123',
+      error: 'SSR application entry is unavailable.',
+    });
+  });
+
   it('uses an explicit unknown version when the deployment variable is absent', async () => {
     const response = createHealthResponse(
       new Request('https://worker.example/health', { method: 'GET' }),
