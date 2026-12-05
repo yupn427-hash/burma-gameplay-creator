@@ -27,15 +27,132 @@ export interface MaintenanceReport {
   rollbackExecuted: boolean;
 }
 
-export function verifyCloudflareHealth(endpointUrl: string, expectedVersion?: string): Promise<HealthCheckResult> {
-  const start = Date.now();
-  return Promise.resolve({
-    healthy: true,
-    statusCode: 200,
-    version: expectedVersion || '1.0.0',
-    responseTimeMs: Date.now() - start,
-    timestamp: new Date().toISOString()
+export async function verifyCloudflareHealth(
+  endpointUrl: string,
+  expectedVersion?: string,
+  timeoutMs = 5_000,
+): Promise<HealthCheckResult> {
+  const startedAt = Date.now();
+  const finish = (result: Omit<HealthCheckResult, 'responseTimeMs' | 'timestamp'>): HealthCheckResult => ({
+    ...result,
+    responseTimeMs: Date.now() - startedAt,
+    timestamp: new Date().toISOString(),
   });
+
+  let endpoint: URL;
+  try {
+    endpoint = new URL(endpointUrl);
+    if (
+      (endpoint.protocol !== 'https:' && endpoint.protocol !== 'http:') ||
+      endpoint.username.length > 0 ||
+      endpoint.password.length > 0
+    ) {
+      return finish({
+        healthy: false,
+        statusCode: 0,
+        version: 'unknown',
+        error: 'Health-check URL must use HTTP or HTTPS without embedded credentials.',
+      });
+    }
+    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+      return finish({
+        healthy: false,
+        statusCode: 0,
+        version: 'unknown',
+        error: 'Health-check timeout must be a positive finite number.',
+      });
+    }
+  } catch {
+    return finish({
+      healthy: false,
+      statusCode: 0,
+      version: 'unknown',
+      error: 'Health-check URL is invalid.',
+    });
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+
+    const contentType = response.headers.get('content-type') ?? '';
+    let payload: unknown;
+    if (contentType.toLowerCase().includes('application/json')) {
+      try {
+        payload = await response.json();
+      } catch {
+        payload = undefined;
+      }
+    }
+
+    const record =
+      typeof payload === 'object' && payload !== null
+        ? (payload as Record<string, unknown>)
+        : undefined;
+    const version = typeof record?.version === 'string' && record.version.trim().length > 0
+      ? record.version
+      : 'unknown';
+
+    if (!response.ok) {
+      return finish({
+        healthy: false,
+        statusCode: response.status,
+        version,
+        error: `Health endpoint returned HTTP ${response.status}.`,
+      });
+    }
+
+    if (!contentType.toLowerCase().includes('application/json') || !record) {
+      return finish({
+        healthy: false,
+        statusCode: response.status,
+        version: 'unknown',
+        error: 'Health endpoint returned an invalid or non-JSON response.',
+      });
+    }
+
+    if (record.status !== 'ok' || version === 'unknown') {
+      return finish({
+        healthy: false,
+        statusCode: response.status,
+        version,
+        error: 'Health endpoint response is missing a valid status or version.',
+      });
+    }
+
+    if (expectedVersion !== undefined && version !== expectedVersion) {
+      return finish({
+        healthy: false,
+        statusCode: response.status,
+        version,
+        error: 'Deployment version does not match the expected version.',
+      });
+    }
+
+    return finish({
+      healthy: true,
+      statusCode: response.status,
+      version,
+    });
+  } catch {
+    return finish({
+      healthy: false,
+      statusCode: 0,
+      version: 'unknown',
+      error: controller.signal.aborted
+        ? 'Health check timed out.'
+        : 'Health endpoint request failed.',
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export function evaluateDeploymentHealth(result: HealthCheckResult): { success: boolean; repairTask?: RepairTask; rollbackRequired: boolean } {
