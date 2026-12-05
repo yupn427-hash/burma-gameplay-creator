@@ -486,7 +486,7 @@ function Page() {
           <button type="button" onClick={() => void startTranscription()} disabled={!file || !uploadJobId || uploadProgress < 100 || serverJobStatus !== "queued" || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & start background subtitles" : "အသံဖမ်းပြီး Background Subtitle စမယ်"}</button>
           {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
         </div>
-        {progress && <NeonLoading variant="video" label={progress} caption={en ? "Video export is running in your browser" : "Video Export ကို Browser ထဲတွင် လုပ်ဆောင်နေပါသည်"} />}
+        {busy !== null ? <NeonLoading variant={busy === "render" ? "video" : busy === "record" ? "audio" : "agent"} label={progress || (en ? "Processing..." : "လုပ်ဆောင်နေပါသည်…")} caption={busy === "render" ? (en ? "Rendering the subtitled video in your browser" : "Subtitle ပါသော Video ကို Browser ထဲတွင် Render လုပ်နေပါသည်") : busy === "record" ? (en ? "Capturing audio from the video" : "Video မှ အသံကို ဖမ်းယူနေပါသည်") : (en ? "Uploading extracted audio for background transcription" : "အသံဖိုင်ကို Background Transcription အတွက် တင်နေပါသည်")} /> : progress && <p className="text-xs text-muted-foreground">{progress}</p>}
       </section>
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
