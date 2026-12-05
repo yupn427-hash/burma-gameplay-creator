@@ -270,6 +270,9 @@ test("imports a Chief-approved external maintenance proposal only while its evid
     schema_version: 1,
     generated_at: new Date(now).toISOString(),
     workflow_history: {
+      available: true,
+      attempt_history_available: true,
+      flaky_tests: [],
       failed_deployment: {
         run_id: 808,
         run_number: 808,
