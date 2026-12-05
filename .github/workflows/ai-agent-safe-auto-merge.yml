@@ -78,6 +78,11 @@ jobs:
           fi
           PRS="$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number,headRefName,headRefOid,baseRefName,isDraft)"
           COUNT="$(printf '%s' "$PRS" | jq 'length')"
+          if [ "$COUNT" -eq 0 ]; then
+            echo "No open PR remains for this agent branch; nothing to merge."
+            echo "number=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$COUNT" -ne 1 ]; then
             echo "Expected exactly one open PR for the artifact branch; found $COUNT. No merge."
             exit 1
@@ -152,6 +157,7 @@ jobs:
           echo "PR passed the narrow low-risk auto-merge policy."
 
       - name: Wait for all PR validation checks on the exact tested commit
+        if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -176,7 +182,7 @@ jobs:
                 ALL_PASSED=false
                 continue
               fi
-              STATUS="$(printf '%s' "$MATCH" | jq -r 'map(select(.status == "completed")) | last.conclusion // "pending"')"
+              STATUS="$(printf '%s' "$MATCH" | jq -r 'sort_by(.created_at) | last | if .status == "completed" then .conclusion else "pending" end')"
               if [ "$STATUS" != "success" ]; then
                 if [ "$STATUS" = "action_required" ]; then
                   echo "$NAME is awaiting GitHub workflow approval. Refusing auto-merge until it is approved and passes."
