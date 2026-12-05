@@ -167,6 +167,9 @@ export function normalizeMaintenanceEvidence({
   workflowRuns = [],
   workflowAttempts = [],
   dependencyScan = { status: "unavailable", scanned_packages: 0, advisories: [], truncated: false, failed_details: 0 },
+  workflowHistoryAvailable = true,
+  workflowHistoryError = null,
+  attemptHistoryAvailable = true,
   now = new Date().toISOString(),
 } = {}) {
   const nowMs = Date.parse(now);
@@ -228,7 +231,9 @@ export function normalizeMaintenanceEvidence({
     schema_version: 1,
     generated_at: new Date(nowMs).toISOString(),
     workflow_history: {
-      available: Array.isArray(workflowRuns),
+      available: workflowHistoryAvailable === true,
+      error: typeof workflowHistoryError === "string" ? workflowHistoryError.slice(0, 240) : null,
+      attempt_history_available: attemptHistoryAvailable === true,
       recent_run_count: recentRuns.length,
       latest_deployment: latestDeployment ? {
         run_id: latestDeployment.id,
@@ -252,6 +257,9 @@ export function normalizeMaintenanceEvidence({
 export async function collectMaintenanceEvidence({
   workflowRuns,
   workflowAttempts = [],
+  workflowHistoryAvailable = true,
+  workflowHistoryError = null,
+  attemptHistoryAvailable = true,
   lockText,
   fetchImpl = globalThis.fetch,
   now = new Date().toISOString(),
@@ -270,5 +278,13 @@ export async function collectMaintenanceEvidence({
       error: String(error?.message || error).slice(0, 300),
     };
   }
-  return normalizeMaintenanceEvidence({ workflowRuns, workflowAttempts, dependencyScan, now });
+  return normalizeMaintenanceEvidence({
+    workflowRuns,
+    workflowAttempts,
+    dependencyScan,
+    workflowHistoryAvailable,
+    workflowHistoryError,
+    attemptHistoryAvailable,
+    now,
+  });
 }
