@@ -184,3 +184,30 @@ test("follows per-package OSV querybatch pagination tokens", async () => {
   assert.deepEqual(detailIds.sort(), ["GHSA-page-one-1234", "GHSA-page-two-1234"]);
   assert.equal(result.advisory_count, 2);
 });
+
+test("does not surface withdrawn OSV advisories as actionable dependency risks", async () => {
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/querybatch")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ results: [{ vulns: [{ id: "GHSA-withdrawn-1234" }] }] }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        id: "GHSA-withdrawn-1234",
+        withdrawn: "2026-12-04T00:00:00.000Z",
+        summary: "Withdrawn advisory",
+      }),
+    };
+  };
+  const result = await scanLockedDependencies({
+    packages: { "react": ["react@19.2.0", "", {}, "integrity"] },
+  }, { fetchImpl });
+  assert.equal(result.advisory_count, 0);
+  assert.equal(result.withdrawn_count, 1);
+  assert.deepEqual(result.advisories, []);
+});
