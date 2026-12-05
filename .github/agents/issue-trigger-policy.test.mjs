@@ -195,3 +195,9 @@ test("matches approved maintainer logins case-insensitively", () => {
   });
   assert.equal(result.allowed, true);
 });
+
+test("rejects unsupported issue action for repository owner", () => {
+  const result = evaluateIssueTrigger({ ...base, action: "edited" });
+  assert.equal(result.allowed, false);
+  assert.match(result.reason, /Unsupported issue action/);
+});
