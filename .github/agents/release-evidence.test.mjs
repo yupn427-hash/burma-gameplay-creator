@@ -142,3 +142,18 @@ test("does not accept a deployment without both successful production health gat
   failedHomepage.deploymentWorkflowSteps.steps[1].conclusion = "failure";
   assert.equal(evaluateReleaseEvidence(failedHomepage).complete, false);
 });
+
+
+test("rejects successful-looking workflow evidence without verified run identifiers", () => {
+  const missingPrRunId = structuredClone(completeEvidence);
+  delete missingPrRunId.prWorkflowRuns[0].id;
+  assert.equal(evaluateReleaseEvidence(missingPrRunId).complete, false);
+
+  const missingMainRunNumber = structuredClone(completeEvidence);
+  delete missingMainRunNumber.mainWorkflowRuns[0].run_number;
+  assert.equal(evaluateReleaseEvidence(missingMainRunNumber).complete, false);
+
+  const missingHealthStepNumber = structuredClone(completeEvidence);
+  delete missingHealthStepNumber.deploymentWorkflowSteps.steps[0].number;
+  assert.equal(evaluateReleaseEvidence(missingHealthStepNumber).complete, false);
+});
