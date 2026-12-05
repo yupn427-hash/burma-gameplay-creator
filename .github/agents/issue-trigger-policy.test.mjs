@@ -41,6 +41,12 @@ test("rejects unsupported issue actions for the repository owner", () => {
   assert.match(result.reason, /Unsupported issue action/);
 });
 
+test("rejects unsupported issue actions for a non-owner issue author", () => {
+  const result = evaluateIssueTrigger({ ...base, action: "edited", authorAssociation: "CONTRIBUTOR" });
+  assert.equal(result.allowed, false);
+  assert.match(result.reason, /Unsupported issue action/);
+});
+
 test("rejects non-owner open and reopen without the approval label", () => {
   for (const authorAssociation of ["MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE"]) {
     const result = evaluateIssueTrigger({ ...base, action: "opened", authorAssociation });
