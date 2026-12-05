@@ -104,6 +104,21 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
   );
   const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
   if (failureComment) {
+    const failureCommentId = failureComment.id;
+    const failureCreatedAt = Date.parse(failureComment.created_at || "");
+    const taskStartedAt = Date.parse(task.started_at || task.updated_at || task.created_at || "");
+    if (!Number.isSafeInteger(failureCommentId) || failureCommentId < 1 || !Number.isFinite(failureCreatedAt)) {
+      task.reconciliation_warning = "Ignored failure checkpoint without a valid GitHub comment ID and creation timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (task.last_failure_comment_id === failureCommentId ||
+        (Number.isFinite(taskStartedAt) && failureCreatedAt <= taskStartedAt)) {
+      task.last_failure_comment_id = failureCommentId;
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    task.last_failure_comment_id = failureCommentId;
     const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
     let failure;
     try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }

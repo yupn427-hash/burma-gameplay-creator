@@ -118,6 +118,10 @@
         "last_error": {
           "type": "string"
         },
+        "last_failure_comment_id": {
+          "type": "integer",
+          "minimum": 1
+        },
         "claimed_by": {
           "type": "string"
         },
