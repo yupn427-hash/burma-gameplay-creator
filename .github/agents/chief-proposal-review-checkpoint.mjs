@@ -76,7 +76,16 @@ async function main() {
   if (typeof candidateProposalTimestamp(raw) !== "string") throw new Error("Chief proposal review artifact is missing its proposal-generation timestamp.");
   const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
   const artifact = JSON.parse(raw);
-  const maintenanceEvidence = artifact.maintenance_evidence ?? null;
+  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
+  if (Buffer.byteLength(evidenceText, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+  let environmentEvidence = null;
+  if (evidenceText) {
+    environmentEvidence = JSON.parse(evidenceText);
+    if (!environmentEvidence || environmentEvidence.schema_version !== 1) {
+      throw new Error("Maintenance evidence snapshot schema is invalid.");
+    }
+  }
+  const maintenanceEvidence = artifact.maintenance_evidence ?? environmentEvidence;
   const reviewInput = buildChiefProposalReviewInput({
     queue,
     roadmapText: roadmap,
