@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { recoverQueueStatePair, writeQueueStatePair } from "./restore-queue-checkpoint.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -12,11 +13,6 @@ const STALE_MINUTES = 90;
 async function readJson(file, fallback) {
   try { return JSON.parse(await fs.readFile(file, "utf8")); }
   catch (error) { if (error.code === "ENOENT") return structuredClone(fallback); throw error; }
-}
-async function atomicWrite(file, value) {
-  const temp = file + "." + process.pid + ".tmp";
-  await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-  await fs.rename(temp, file);
 }
 async function acquireLock() {
   await fs.mkdir(path.dirname(LOCK_PATH), { recursive: true });
@@ -46,14 +42,36 @@ async function acquireLock() {
 async function withLock(fn) {
   let handle;
   let acquired = false;
+  let operationError;
   try {
     handle = await acquireLock();
     acquired = true;
     await handle.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
+    await recoverQueueStatePair(QUEUE_PATH, STATE_PATH);
     return await fn();
+  } catch (error) {
+    operationError = error;
+    throw error;
   } finally {
-    await handle?.close().catch(() => {});
-    if (acquired) await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
+    const cleanupErrors = [];
+    if (handle) {
+      try {
+        await handle.close();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    if (acquired) {
+      try {
+        await fs.rm(LOCK_PATH, { force: true });
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    if (cleanupErrors.length) {
+      if (operationError) throw new AggregateError([operationError, ...cleanupErrors], "Queue operation failed and lock cleanup was incomplete.");
+      throw new AggregateError(cleanupErrors, "Queue lock cleanup failed.");
+    }
   }
 }
 export function validateTaskQueue(queue) {
@@ -137,16 +155,14 @@ async function load() {
   validateTaskQueue(queue);
   return queue;
 }
-async function save(queue) {
-  queue.updated_at = new Date().toISOString();
-  await atomicWrite(QUEUE_PATH, queue);
-}
-async function stateUpdate(patch) {
+async function savePair(queue, patch = {}) {
+  const now = new Date().toISOString();
+  queue.updated_at = now;
   const state = await readJson(STATE_PATH, { schema_version: 1 });
   Object.assign(state, patch);
-  state.last_checkpoint = { at: new Date().toISOString(), summary: patch.checkpoint_summary || "Task queue state updated." };
+  state.last_checkpoint = { at: now, summary: patch.checkpoint_summary || "Task queue state updated." };
   delete state.checkpoint_summary;
-  await atomicWrite(STATE_PATH, state);
+  await writeQueueStatePair(QUEUE_PATH, queue, STATE_PATH, state);
 }
 function preserveCheckpoint(previous, next) {
   const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
@@ -180,8 +196,7 @@ async function claim() {
     candidate.updated_at = candidate.started_at;
     candidate.claimed_by = process.env.GITHUB_RUN_ID ? "github-actions:" + process.env.GITHUB_RUN_ID : "local:" + process.pid;
     candidate.checkpoint = candidate.checkpoint || "Task claimed; implementation not yet started.";
-    await save(queue);
-    await stateUpdate({ active_task: candidate.id, status: "executing", checkpoint_summary: "Claimed task " + candidate.id + "." });
+    await savePair(queue, { active_task: candidate.id, status: "executing", checkpoint_summary: "Claimed task " + candidate.id + "." });
     console.log(JSON.stringify({ claimed: true, task: candidate }));
   });
 }
@@ -213,8 +228,7 @@ async function transition(id, status, details = {}) {
       if (details.commit_sha) task.commit_sha = details.commit_sha;
       else delete task.commit_sha;
     }
-    await save(queue);
-    await stateUpdate({ active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
+    await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
     console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
   });
 }
@@ -242,7 +256,9 @@ async function recoverStale() {
         recovered++;
       }
     }
-    await save(queue);
+    if (recovered > 0) {
+      await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Recovered " + recovered + " stale task(s)." });
+    }
     console.log(JSON.stringify({ recovered }));
   });
 }
