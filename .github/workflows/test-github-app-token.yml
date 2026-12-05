@@ -1,0 +1,33 @@
+name: GitHub App Token Smoke Test
+
+on:
+  push:
+    branches:
+      - test/github-app-token-check-20261205
+    paths:
+      - .github/workflows/test-github-app-token.yml
+
+permissions:
+  contents: read
+
+jobs:
+  mint-installation-token:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create short-lived GitHub App installation token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: read
+
+      - name: Verify token was created without exposing it
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          if [ -z "$APP_TOKEN" ]; then
+            echo "::error::GitHub App token output is empty"
+            exit 1
+          fi
+          echo "SUCCESS: GitHub App installation token was created. Token value was not printed."
