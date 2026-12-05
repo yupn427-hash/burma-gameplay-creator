@@ -10,9 +10,11 @@ on:
       - "Validate Agent Queue"
     types: [completed]
 
+# Deliberately no contents:write or pull-requests:write permission.
+# This workflow may validate and comment, but it cannot merge pull requests.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
   issues: write
   actions: read
 
@@ -205,7 +207,7 @@ jobs:
           echo "Timed out waiting for required PR validations. Refusing auto-merge."
           exit 1
 
-      - name: Merge eligible pull request
+      - name: Require owner manual approval (never auto-merge)
         if: steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -213,7 +215,7 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
           set -euo pipefail
-          gh pr merge "$PR_NUMBER" --repo "$REPO" --squash --delete-branch
+          gh pr comment "$PR_NUMBER" --repo "$REPO" --body "Automated validation completed. This workflow will not merge pull requests. The repository owner must review the diff and checks, then manually approve and merge this PR."
 
       - name: Report policy rejection or merge failure
         if: failure() && steps.pr.outputs.number != ''
