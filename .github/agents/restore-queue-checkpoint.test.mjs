@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
+  normalizeLegacyCompletedTasks,
   prepareQueueCheckpoint,
   recoverQueueStatePair,
   restoreQueueCheckpoint,
@@ -54,6 +55,91 @@ test("migrates legacy state and validates the complete checkpoint before restore
   assert.equal(prepared.state.resources.policy, "free-tier-only");
   assert.equal(prepared.state.resources.providers.gemini, undefined);
   assert.equal(prepared.state.quota.policy, "free-tier-only");
+});
+
+const legacyCompletedTask = () => ({
+  id: "legacy-release-task",
+  title: "Legacy release task",
+  description: "A completed task from a checkpoint predating strict release evidence.",
+  status: "completed",
+  priority: 60,
+  dependencies: [],
+  attempt_count: 1,
+  created_at: "2026-12-02T00:00:00.000Z",
+  retry_after: null,
+  checkpoint: "Pull request merged into main.",
+  acceptance_criteria: ["Exact-SHA release evidence is verified."],
+  issue_url: "https://github.com/acme/repo/issues/305",
+  pr_url: "https://github.com/acme/repo/pull/306",
+  commit_sha: "merge-sha-306",
+  evidence: "Merged PR #306.",
+  completed_at: "2026-12-03T00:00:00.000Z",
+});
+
+const verifiedReleaseEvidence = () => ({
+  schema_version: 1,
+  pr_head_sha: "pr-head-sha",
+  merge_commit_sha: "merge-sha-306",
+  pr_workflows: {
+    CI: { run_id: 11, run_number: 508, head_sha: "pr-head-sha" },
+    "Browser E2E": { run_id: 12, run_number: 36, head_sha: "pr-head-sha" },
+  },
+  main_ci_run_id: 13,
+  deployment_run_id: 14,
+  deployment_conclusion: "success",
+  deployment_health_steps: {
+    worker_health: { number: 8, conclusion: "success" },
+    homepage_smoke: { number: 9, conclusion: "success" },
+  },
+});
+
+test("downgrades legacy completed issue-backed tasks without verified release evidence", () => {
+  const task = legacyCompletedTask();
+  const savedQueue = { schema_version: 1, tasks: [task] };
+
+  assert.equal(normalizeLegacyCompletedTasks(savedQueue, { now: NOW }), 1);
+  assert.equal(task.status, "awaiting_validation");
+  assert.equal(task.completed_at, undefined);
+  assert.equal(task.completion_version, undefined);
+  assert.equal(task.release_evidence, undefined);
+  assert.equal(task.evidence, undefined);
+  assert.deepEqual(task.release_evidence_pending, [
+    "Legacy completed checkpoint has no complete verified release evidence; exact-SHA reconciliation is required.",
+  ]);
+  assert.equal(task.commit_sha, "merge-sha-306");
+  assert.match(task.checkpoint, /downgraded to awaiting_validation/);
+  assert.equal(task.updated_at, new Date(NOW).toISOString());
+  assert.doesNotThrow(() => validateTaskQueue(savedQueue));
+});
+
+test("preserves legacy completed tasks that already contain complete verified release evidence", () => {
+  const task = {
+    ...legacyCompletedTask(),
+    completion_version: 2,
+    release_evidence: verifiedReleaseEvidence(),
+  };
+  const savedQueue = { schema_version: 1, tasks: [task] };
+
+  assert.equal(normalizeLegacyCompletedTasks(savedQueue, { now: NOW }), 0);
+  assert.equal(task.status, "completed");
+  assert.equal(task.completed_at, "2026-12-03T00:00:00.000Z");
+  assert.doesNotThrow(() => validateTaskQueue(savedQueue));
+});
+
+test("normalizes legacy completed tasks before validating and restoring the checkpoint", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-legacy-completion-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const legacyQueue = { schema_version: 1, tasks: [legacyCompletedTask()] };
+
+  const result = await restoreQueueCheckpoint(
+    [comment(saved(legacyState, legacyQueue))],
+    { root, now: NOW },
+  );
+
+  assert.equal(result.queueTasks, 1);
+  const restoredQueue = JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
+  assert.equal(restoredQueue.tasks[0].status, "awaiting_validation");
+  assert.doesNotThrow(() => validateTaskQueue(restoredQueue));
 });
 
 test("rejects malformed latest trusted checkpoint instead of falling back to an older one", () => {
