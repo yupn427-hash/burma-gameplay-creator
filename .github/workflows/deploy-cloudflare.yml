@@ -115,7 +115,7 @@ jobs:
             --output "$body_file" \
             "$HOME_URL"
 
-          final_content_type="$(awk 'BEGIN { IGNORECASE = 1 } /^content-type:/ { value = $0 } END { print value }' "$headers_file")"
+          final_content_type="$(awk '/^[Cc]ontent-[Tt]ype:/ { value = tolower($0) } END { print value }' "$headers_file")"
           if ! grep -Eqi '^content-type:[[:space:]]*text/html([;[:space:]]|$)' <<<"$final_content_type"; then
             echo "::error::Homepage did not return an HTML content type."
             exit 1
