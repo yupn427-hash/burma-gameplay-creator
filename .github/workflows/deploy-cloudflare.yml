@@ -9,9 +9,11 @@ on:
 permissions:
   contents: read
 
+# Share one lock with the manual rollback workflow. Never cancel an in-flight
+# production deployment; queue the next operation instead.
 concurrency:
-  group: cloudflare-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: cloudflare-production
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -48,6 +50,7 @@ jobs:
         run: >-
           bunx wrangler@4 deploy
           --config .output/server/wrangler.json
+          --var APP_VERSION:${{ github.sha }}
           --var AI_PROVIDER:gemini
           --var AI_PROVIDER_FAST:gemini
           --var AI_PROVIDER_REASONING:gemini
