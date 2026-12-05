@@ -98,3 +98,22 @@ test("rejects unmerged PRs and malformed changed-file evidence", () => {
   assert.equal(malformed.complete, false);
   assert.match(malformed.missing[0], /array of paths/);
 });
+
+test("blocks completion when any triggered optional PR workflow fails", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns.push(run("Validate UI Changes", "pr-head-123", "pull_request", 14));
+  input.prWorkflowRuns.at(-1).conclusion = "failure";
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.ok(result.missing.some((item) => item.includes("Validate UI Changes")));
+});
+
+test("allows optional path-filtered workflows to be skipped", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns.push({
+    ...run("Validate UI Changes", "pr-head-123", "pull_request", 14),
+    conclusion: "skipped",
+  });
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, true);
+});
