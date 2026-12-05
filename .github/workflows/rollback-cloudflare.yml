@@ -1,0 +1,59 @@
+name: Owner-approved Cloudflare Worker rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_id:
+        description: Exact Cloudflare Worker Version UUID to restore
+        required: true
+        type: string
+      confirm_rollback:
+        description: I approve changing Production traffic to this exact Version ID
+        required: true
+        default: false
+        type: boolean
+      confirm_storage_compatibility:
+        description: I verified this version is compatible with current KV, R2, Supabase, secrets, and schema state
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+# Must match the production deploy workflow so deploy and rollback cannot overlap.
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Validate owner confirmations and restore exact Worker version
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKER_NAME: burma-gameplay-creator
+          ROLLBACK_VERSION_ID: ${{ inputs.version_id }}
+          CONFIRM_ROLLBACK: ${{ inputs.confirm_rollback }}
+          CONFIRM_STORAGE_COMPATIBILITY: ${{ inputs.confirm_storage_compatibility }}
+        run: node .github/agents/release-rollback.mjs
+
+      - name: Verify production endpoint responds successfully
+        run: >-
+          curl
+          --fail
+          --silent
+          --show-error
+          --retry 5
+          --retry-delay 3
+          --retry-connrefused
+          https://burma-gameplay-creator.yupn427.workers.dev/
