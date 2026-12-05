@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Link2, Upload, Unplug, UserRound, Brain, Palette, ShieldCheck, LogOut, Save, RotateCcw } from "lucide-react";
+import { Link2, Upload, Unplug, UserRound, Brain, Palette, ShieldCheck, LogOut, Save, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
 
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
@@ -171,7 +171,7 @@ function Page() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm">{en ? "Creator Name" : "Creator Name"}<input className="field mt-1" maxLength={80} value={profile.displayName} onChange={e=>setProfile({...profile,displayName:e.target.value})} placeholder={en ? "Your name" : "သင့်အမည်"} /></label>
           </div>
-          <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 sm:w-auto" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <Loader2 className="h-4 w-4 animate-spin"/> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
+          <button type="button" className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 sm:w-auto" onClick={saveProfile} disabled={profileBusy}>{profileBusy ? <NeonLoading compact label={en ? "Saving..." : "သိမ်းနေသည်…"} /> : <Save className="h-4 w-4"/>} {en ? "Save" : "သိမ်းရန်"}</button>
         </> : <p className="text-sm text-muted-foreground">{en ? "Sign in to save your creator profile." : "Creator Profile သိမ်းရန် အကောင့်ဝင်ပါ။"} <a className="text-primary underline" href="/auth">{en ? "Sign in" : "အကောင့်ဝင်ရန်"}</a></p>}
       </section>
 
@@ -237,7 +237,7 @@ function Page() {
             <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||(en ? "Unknown" : "မသိရှိပါ")}</p>
             <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
-            <button type="button" className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading?<Loader2 className="h-4 w-4 animate-spin"/>:<Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
+            <button type="button" className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading ? <NeonLoading compact label={en ? "Uploading..." : "တင်နေသည်…"} /> : <Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
             <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
             <button type="button" className="btn btn-ghost settings-action-btn" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
           </div> : <div className="mt-3 space-y-3">

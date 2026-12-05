@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
 export const Route = createFileRoute("/auth")({
@@ -235,7 +235,7 @@ function Page() {
           </p>
         )}
         <button type="submit" className="btn btn-primary w-full" disabled={busy}>
-          {busy ? <><Loader2 className="h-4 w-4 animate-spin" />{t.wait}</> : mode === "in" ? t.submitIn : t.submitUp}
+          {busy ? <NeonLoading compact label={t.wait} /> : mode === "in" ? t.submitIn : t.submitUp}
         </button>
         <button
           type="button"

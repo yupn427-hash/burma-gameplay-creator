@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, ChevronDown, HelpCircle, Search, Send, Sparkles, ArrowRight, BookOpen, MessageCircle, RotateCcw } from "lucide-react";
 import { askEditing, type EditingExchange } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 
 export const Route = createFileRoute("/contact")({
   head: () => seo("Help Center · FAQ", "MY GAMING AI AGENT အသုံးပြုပုံ၊ FAQ နှင့် AI အကူအညီ"),
@@ -252,7 +252,7 @@ function ContactPage() {
           <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-primary">{en ? "Your question" : "မေးထားသော မေးခွန်း"}</p>
           <p className="text-sm font-medium">{askedQuestion}</p>
         </div>}
-        {busy && <p className="animate-pulse text-sm text-muted-foreground">{en ? "Preparing an answer..." : "အဖြေပြင်ဆင်နေပါတယ်..."}</p>}
+        {busy && <NeonLoading variant="ai" label={en ? "Preparing an answer..." : "အဖြေပြင်ဆင်နေပါတယ်..."} caption={en ? "The AI assistant is preparing a response" : "AI အကူက အဖြေကို ပြင်ဆင်နေပါသည်"} />}
         {answer && <div className="rounded-xl border border-primary/20 bg-primary/[.04] p-4 text-sm leading-7">
           <p className="mb-2 text-xs font-bold text-primary">{en ? "AI ANSWER" : "AI အဖြေ"}</p>
           <p className="whitespace-pre-wrap">{answer}</p>
@@ -265,7 +265,7 @@ function ContactPage() {
         <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="space-y-2">
           <label htmlFor="help-question" className="text-sm font-medium">{en ? "Your question" : "မေးလိုတဲ့အကြောင်းအရာ"}</label>
           <textarea id="help-question" className="field min-h-24" maxLength={1000} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={en ? "Example: How do I save a content package?" : "ဥပမာ - Content Package ကို ဘယ်လိုသိမ်းဆည်းရမလဲ။"} />
-          <button type="submit" disabled={busy || !question.trim()} className="btn btn-primary"><Send className="h-4 w-4" />{busy ? (en ? "Thinking..." : "စဉ်းစားနေပါတယ်...") : (en ? "Ask AI" : "AI ကို မေးရန်")}</button>
+          <button type="submit" disabled={busy || !question.trim()} className="btn btn-primary">{busy ? <NeonLoading compact label={en ? "Thinking..." : "စဉ်းစားနေပါတယ်..."} /> : <><Send className="h-4 w-4" />{en ? "Ask AI" : "AI ကို မေးရန်"}</>}</button>
         </form>
         <p className="text-xs leading-5 text-muted-foreground">{en ? "Do not enter passwords, verification codes, or sensitive account information. AI answers may need verification." : "Password၊ Verification Code နဲ့ ကိုယ်ရေးကိုယ်တာ လျှို့ဝှက်အချက်အလက်များ မထည့်ပါနဲ့။ AI အဖြေတွေကို လိုအပ်ပါက တရားဝင်ရင်းမြစ်နဲ့ ထပ်စစ်ပါ။"}</p>
       </section>

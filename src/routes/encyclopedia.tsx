@@ -5,7 +5,7 @@ import { searchHeroEncyclopedia } from "@/lib/services";
 import { findHokGlobalLoreEntry } from "@/lib/hok-global-lore-registry";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
-import { LanguageSwitch, PageHeader, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
+import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/encyclopedia")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "", hero: typeof search.hero === "string" ? search.hero : "" }),
@@ -122,7 +122,7 @@ function Page() {
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
-      {task.status === "loading" && <div className="panel flex flex-wrap items-center gap-3 text-sm text-muted-foreground"><Search className="h-4 w-4 animate-pulse" /> {language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"}<button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div>}
+      {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"} caption={language === "en" ? "Checking the game knowledge base" : "Game အချက်အလက်များကို စစ်ဆေးနေပါသည်"} /><div className="flex justify-center"><button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div></div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4">

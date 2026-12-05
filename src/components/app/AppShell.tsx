@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight } from "lucide-react";
+import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight, Gamepad2 } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const brand = (
     <div className="mx-4 mb-3 mt-4 flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/25 px-3 py-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></span>
+      <span className="app-brand-mark grid h-9 w-9 shrink-0 place-items-center rounded-xl"><Gamepad2 className="h-5 w-5" /></span>
       <div className="min-w-0"><p className="truncate text-xs font-extrabold tracking-wide text-foreground">MY GAMING AI AGENT</p><p className="mt-0.5 text-[10px] text-muted-foreground">{language === "en" ? "Creator workspace" : "Creator Workspace"}</p></div>
     </div>
   );

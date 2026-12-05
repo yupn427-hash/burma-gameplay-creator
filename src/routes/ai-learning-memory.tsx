@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import {
-  BrainCircuit, RefreshCw, Search, Save, Trash2, Power, Loader2, Sparkles,
+  BrainCircuit, RefreshCw, Search, Save, Trash2, Power, Sparkles,
   Database, ShieldCheck, Pencil, X, RotateCcw,
 } from "lucide-react";
 import {
@@ -133,12 +133,12 @@ function Page() {
       <p className="text-sm text-muted-foreground">Burmese နှင့် English အပါအဝင် စကားလုံးတူမှသာမက အဓိပ္ပာယ်ဆင်တူမှုအရ Memory ရှာဖွေပါ။ AI Reviewer မှ ရရှိသော သင်ခန်းစာများကို ဒီနေရာတွင် စီမံနိုင်သည်။</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><input className="field w-full pl-9" value={query} onChange={e=>{setQuery(e.target.value);setResults(null);}} onKeyDown={e=>{if(e.key==="Enter") void runSearch();}} placeholder="ဥပမာ - Burmese output quality, game accuracy…"/></div>
-        <button className="btn btn-primary" type="button" onClick={()=>void runSearch()} disabled={searchBusy || busy || !token}><Search className="h-4 w-4"/>{searchBusy?"ရှာနေသည်…":"Semantic Search"}</button>
+        <button className="btn btn-primary" type="button" onClick={()=>void runSearch()} disabled={searchBusy || busy || !token}><Search className="h-4 w-4"/>{searchBusy ? <NeonLoading compact label="ရှာနေသည်…" /> : "Semantic Search"}</button>
         <button className="btn btn-secondary" type="button" onClick={()=>{setQuery("");setResults(null);}}><RotateCcw className="h-4 w-4"/> Reset</button>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={includeInactive} onChange={e=>setIncludeInactive(e.target.checked)}/> ပိတ်ထားသော Memory များပါ ပြရန်</label>
-        <button className="btn btn-secondary" type="button" onClick={()=>void reindex()} disabled={reindexBusy || busy || !token}><Sparkles className="h-4 w-4"/>{reindexBusy?"ပြန်တည်ဆောက်နေသည်…":"Embedding ပြန်တည်ဆောက်ရန် (25 ခု)"}</button>
+        <button className="btn btn-secondary" type="button" onClick={()=>void reindex()} disabled={reindexBusy || busy || !token}><Sparkles className="h-4 w-4"/>{reindexBusy ? <NeonLoading compact label="ပြန်တည်ဆောက်နေသည်…" /> : "Embedding ပြန်တည်ဆောက်ရန် (25 ခု)"}</button>
       </div>
     </section>
     {error && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
@@ -152,10 +152,10 @@ function Page() {
         <label className="block space-y-1 text-sm"><span>Tags (comma separated)</span><input className="field w-full" value={editTags} onChange={e=>setEditTags(e.target.value)} placeholder="accuracy, language, schema"/></label>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editActive} onChange={e=>setEditActive(e.target.checked)}/> AI က ဒီ Memory ကို ဆက်အသုံးပြုခွင့်ပေးမယ်</label>
-      <button className="btn btn-primary" type="button" onClick={()=>void saveEdit()} disabled={saving || editTask.trim().length===0 || editLesson.trim().length<30}><Save className="h-4 w-4"/>{saving?"သိမ်းနေသည်…":"ပြင်ဆင်ချက် သိမ်းရန်"}</button>
+      <button className="btn btn-primary" type="button" onClick={()=>void saveEdit()} disabled={saving || editTask.trim().length===0 || editLesson.trim().length<30}><Save className="h-4 w-4"/>{saving ? <NeonLoading compact label="သိမ်းနေသည်…" /> : "ပြင်ဆင်ချက် သိမ်းရန်"}</button>
     </section>}
     <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Database className="h-4 w-4 text-primary"/><h2 className="font-semibold">{results ? "Semantic Search ရလဒ်" : "သိမ်းထားသော Memory များ"}</h2></div><button className="btn btn-ghost" type="button" onClick={()=>void refresh()} disabled={busy}><RefreshCw className={`h-4 w-4 ${busy?"animate-spin":""}`}/> Refresh</button></div>
-    {busy ? <div className="panel flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin"/> Memory စာရင်း ရယူနေသည်…</div> : visibleRows.length===0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">ပြသရန် Memory မရှိသေးပါ။ Reviewer Audit မှ သင်ခန်းစာအသစ်များ ရရှိလာသည်နှင့် ဒီနေရာတွင် ပေါ်လာပါမည်။</div> : <div className="space-y-3">
+    {busy ? <div className="panel"><NeonLoading variant="agent" label="Memory စာရင်း ရယူနေသည်…" caption="သိမ်းဆည်းထားသော AI Memory များကို ဖတ်ရှုနေပါသည်" /></div> : visibleRows.length===0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">ပြသရန် Memory မရှိသေးပါ။ Reviewer Audit မှ သင်ခန်းစာအသစ်များ ရရှိလာသည်နှင့် ဒီနေရာတွင် ပေါ်လာပါမည်။</div> : <div className="space-y-3">
       {visibleRows.map(row=><article key={row.id} className="panel space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{row.task==="*"?"General":row.task}</span><span className={`rounded-full px-2.5 py-1 text-xs ${row.is_active?"bg-emerald-500/10 text-emerald-600":"bg-muted text-muted-foreground"}`}>{row.is_active?"Active":"Inactive"}</span>{typeof row.similarity==="number"&&<span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs text-sky-600">Similarity {pct(row.similarity)}</span>}</div>
