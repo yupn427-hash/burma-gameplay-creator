@@ -129,31 +129,12 @@ jobs:
           echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
 
       - name: Attach issue reference to the claimed task
-        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
+        if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
         env:
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           ISSUE_URL: ${{ steps.issue.outputs.url }}
-        run: |
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs/promises';
-          const file='.github/agents/tasks.json';
-          const queue=JSON.parse(await fs.readFile(file,'utf8'));
-          const task=queue.tasks.find(x=>x.id===process.env.TASK_ID);
-          if(!task) throw new Error('Claimed task disappeared from queue');
-          task.issue_url=process.env.ISSUE_URL;
-          const dispatchNote='Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.';
-          const previous=typeof task.checkpoint==='string'?task.checkpoint.trim().slice(0,2000):'';
-          const separator='\n\n';
-          const remaining=2000-previous.length-separator.length;
-          task.checkpoint=previous
-            ? (previous.includes(dispatchNote) || remaining<=0
-              ? previous
-              : previous+separator+dispatchNote.slice(0,remaining))
-            : dispatchNote.slice(0,2000);
-          task.updated_at=new Date().toISOString();
-          queue.updated_at=task.updated_at;
-          await fs.writeFile(file,JSON.stringify(queue,null,2)+'\n');
-          NODE
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node .github/agents/task-queue.mjs link-issue "$TASK_ID" "url=$ISSUE_URL"
 
       - name: Persist queue checkpoint as an issue comment
         if: always() && steps.restore.outcome == 'success'
