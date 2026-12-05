@@ -14,16 +14,21 @@ function quotaRelated(task) {
   return /quota|rate.?limit|resource.?exhausted|billing.?limit|monthly.?limit|daily.?limit/i.test(evidence);
 }
 /** Deterministic, read-only conversion of queue health/failure signals into advisory proposals. */
-export function buildMaintenanceTaskProposals({ queue, now = new Date().toISOString(), staleAfterMinutes = 90, limit = 10 } = {}) {
+export function buildMaintenanceTaskProposals({ queue, evidence = null, now = new Date().toISOString(), staleAfterMinutes = 90, limit = 10 } = {}) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Maintenance discovery requires a version 1 task queue.");
   const nowMs = Date.parse(now);
   if (!Number.isFinite(nowMs)) throw new Error("Maintenance discovery now must be a valid timestamp.");
   if (!Number.isFinite(staleAfterMinutes) || staleAfterMinutes < 1) throw new Error("staleAfterMinutes must be positive.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Maintenance proposal limit must be 1-50.");
+  if (evidence !== null && (!evidence || evidence.schema_version !== 1)) throw new Error("Maintenance evidence must use schema version 1.");
   const existingIds = new Set(queue.tasks.map((task) => task?.id).filter((id) => typeof id === "string"));
+  const existingSignalKeys = new Set(queue.tasks.map((task) => task?.maintenance_signal_key).filter((key) => typeof key === "string"));
   const candidates = [];
   let duplicateCount = 0;
-  const signalCounts = { stale_in_progress: 0, blocked_task: 0, awaiting_validation: 0, repeated_failure: 0 };
+  const signalCounts = {
+    stale_in_progress: 0, blocked_task: 0, awaiting_validation: 0, repeated_failure: 0,
+    failed_deployment: 0, flaky_test: 0, dependency_risk: 0,
+  };
   for (const task of queue.tasks) {
     if (!task || typeof task.id !== "string" || typeof task.title !== "string") continue;
     let type = null;
@@ -50,6 +55,118 @@ export function buildMaintenanceTaskProposals({ queue, now = new Date().toISOStr
       blocked_reason: ownerReview ? "Source task requires owner review; this proposal cannot be accepted automatically." : null,
     });
   }
+  if (evidence?.workflow_history?.failed_deployment) {
+    const deployment = evidence.workflow_history.failed_deployment;
+    if (Number.isSafeInteger(deployment.run_id) && deployment.run_id > 0) {
+      const signalKey = "failed_deployment:" + deployment.run_id;
+      signalCounts.failed_deployment++;
+      const id = "maintenance-failed-deployment-" + hash(signalKey);
+      if (existingIds.has(id) || existingSignalKeys.has(signalKey)) {
+        duplicateCount++;
+      } else {
+        candidates.push({
+          id,
+          title: "Investigate failed production deployment #" + String(deployment.run_number || deployment.run_id),
+          description: "Diagnose the latest failed production deployment. Commit: " + String(deployment.head_sha || "unknown") +
+            ". Run: " + String(deployment.url || "GitHub Actions run " + deployment.run_id) +
+            ". Identify the first failing step and recommend a bounded fix; do not rerun deployment, change deployment permissions, or claim production recovery.",
+          priority: 96,
+          risk: "routine",
+          requires_owner_review: false,
+          status: "proposed",
+          acceptance_criteria: [
+            "Inspect the exact failed production deployment run and identify the first failing job or step.",
+            "Classify the failure as build, test, deploy, Worker health, or homepage smoke-test failure.",
+            "Document a bounded remediation plan without triggering a deployment or changing production permissions.",
+          ],
+          dependencies: [],
+          requires_chief_planning: true,
+          auto_queue_eligible: false,
+          source_evidence_id: "workflow-run:" + deployment.run_id,
+          maintenance_signal_key: signalKey,
+          signal_type: "failed_deployment",
+          blocked_reason: null,
+        });
+      }
+    }
+  }
+
+  for (const flaky of evidence?.workflow_history?.flaky_tests || []) {
+    if (!Number.isSafeInteger(flaky?.run_id) || flaky.run_id < 1 ||
+        !["CI", "Browser E2E"].includes(flaky.workflow)) continue;
+    const signalKey = "flaky_test:" + flaky.run_id;
+    signalCounts.flaky_test++;
+    const id = "maintenance-flaky-test-" + hash(signalKey);
+    if (existingIds.has(id) || existingSignalKeys.has(signalKey)) {
+      duplicateCount++;
+      continue;
+    }
+    candidates.push({
+      id,
+      title: "Investigate flaky " + flaky.workflow + " run #" + String(flaky.run_number || flaky.run_id),
+      description: "A workflow attempt failed and a later attempt succeeded for the same commit " +
+        String(flaky.head_sha || "unknown") + ". Compare the recorded attempts and identify a reproducible nondeterministic failure. " +
+        String(flaky.url || "Workflow run " + flaky.run_id) + ". Do not claim a test is flaky without a reproducible cause.",
+      priority: 92,
+      risk: "routine",
+      requires_owner_review: false,
+      status: "proposed",
+      acceptance_criteria: [
+        "Compare all recorded attempt conclusions for the exact workflow run and commit.",
+        "Identify the failing job or test from the workflow evidence and reproduce the instability where possible.",
+        "Add a focused regression test or document why no safe deterministic fix is justified.",
+      ],
+      dependencies: [],
+      requires_chief_planning: true,
+      auto_queue_eligible: false,
+      source_evidence_id: "workflow-run:" + flaky.run_id,
+      maintenance_signal_key: signalKey,
+      signal_type: "flaky_test",
+      blocked_reason: null,
+    });
+  }
+
+  for (const advisory of evidence?.dependency_scan?.advisories || []) {
+    if (typeof advisory?.id !== "string" || !advisory.id.trim() || !Array.isArray(advisory.packages)) continue;
+    for (const dependency of advisory.packages) {
+      if (typeof dependency?.name !== "string" || typeof dependency?.version !== "string") continue;
+      const signalKey = "dependency_risk:" + advisory.id + ":" + dependency.name + "@" + dependency.version;
+      signalCounts.dependency_risk++;
+      const id = "maintenance-dependency-risk-" + hash(signalKey);
+      if (existingIds.has(id) || existingSignalKeys.has(signalKey)) {
+        duplicateCount++;
+        continue;
+      }
+      const severity = ["critical", "high", "medium", "low"].includes(advisory.severity) ? advisory.severity : "unknown";
+      const ownerReview = ["critical", "high", "unknown"].includes(severity);
+      candidates.push({
+        id,
+        title: "Review " + severity + " dependency advisory for " + dependency.name,
+        description: "OSV advisory " + advisory.id + " affects locked dependency " + dependency.name + "@" + dependency.version +
+          ". Severity: " + severity + ". " + String(advisory.summary || "No advisory summary supplied.") +
+          " Source: " + String(advisory.url || "https://osv.dev/vulnerability/" + encodeURIComponent(advisory.id)) +
+          ". Verify affected ranges and a safe patched version before proposing any dependency change.",
+        priority: severity === "critical" ? 100 : severity === "high" ? 98 : severity === "medium" ? 80 : 65,
+        risk: ownerReview ? "owner_review" : "routine",
+        requires_owner_review: ownerReview,
+        status: "proposed",
+        acceptance_criteria: [
+          "Verify the advisory ID, severity, affected package and locked version against the supplied OSV evidence.",
+          "Determine whether the locked version is affected and identify a compatible patched version if one exists.",
+          "Run the full relevant test suite and preserve the lockfile's reproducible dependency resolution.",
+          ...(ownerReview ? ["Obtain explicit owner review before accepting or changing a high-severity dependency."] : []),
+        ],
+        dependencies: [],
+        requires_chief_planning: true,
+        auto_queue_eligible: false,
+        source_evidence_id: "osv:" + advisory.id,
+        maintenance_signal_key: signalKey,
+        signal_type: "dependency_risk",
+        blocked_reason: ownerReview ? "High, critical, or unclassified dependency security evidence requires owner review." : null,
+      });
+    }
+  }
+
   candidates.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
   const proposals = candidates.slice(0, limit);
   return { generated_at: new Date(nowMs).toISOString(), read_only: true, signal_counts: signalCounts,
