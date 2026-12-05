@@ -79,7 +79,7 @@ test("reconstructs the exact combined roadmap and maintenance proposal families"
     "# Roadmap",
     "## Stage 2 — Planning",
     "- [ ] Add a bounded roadmap capability.",
-  ].join("\\n");
+  ].join("\n");
   const input = buildChiefProposalReviewInput({ queue, roadmapText, now });
   assert.equal(input.generated_at, now);
   assert.equal(input.proposals.length, 3);
