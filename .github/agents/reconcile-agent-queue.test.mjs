@@ -13,16 +13,39 @@ function queueWith(status = "in_progress") {
     updated_at: "2026-12-01T00:00:00.000Z"
   }] };
 }
-const comments = [{ user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
+const comments = [{ id: 900, created_at: "2026-12-02T00:00:00.000Z", user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
+
+const releaseProviders = {
+  getWorkflowRuns: async (sha, event) => event === "pull_request"
+    ? [
+      { id: 11, run_number: 11, name: "CI", head_sha: sha, event, status: "completed", conclusion: "success" },
+      { id: 12, run_number: 12, name: "Browser E2E", head_sha: sha, event, status: "completed", conclusion: "success" },
+    ]
+    : [
+      { id: 21, run_number: 21, name: "CI", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
+      { id: 22, run_number: 22, name: "Build and deploy to Cloudflare Workers", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
+    ],
+  getPullRequestFiles: async () => ["src/lib/example.ts"],
+  getDeploymentWorkflowSteps: async (runId) => ({
+    run_id: runId,
+    steps: [
+      { number: 8, name: "Verify deployed Worker health and version", status: "completed", conclusion: "success" },
+      { number: 9, name: "Smoke-test the deployed homepage", status: "completed", conclusion: "success" },
+    ],
+  }),
+};
 
 test("marks a task completed only when its PR is merged into main", async () => {
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => comments,
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "main" } }),
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "abc123", base: { ref: "main" } }),
+    ...releaseProviders,
     now: Date.parse("2026-12-02T00:00:00.000Z")
   });
   assert.equal(result.changed, 1);
   assert.equal(result.queue.tasks[0].status, "completed");
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /deployment health gates passed/);
   assert.match(result.queue.tasks[0].evidence, /abc123/);
 });
 
@@ -46,6 +69,21 @@ test("uses bounded retry backoff for a closed unmerged PR", async () => {
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 4 * 3600_000);
 });
 
+test("blocks closed PR retries after the maximum automatic attempt count", async () => {
+  const queue = queueWith("awaiting_validation");
+  queue.tasks[0].attempt_count = 4;
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /owner review is required/);
+});
+
 test("does not complete a merged PR against a non-main branch", async () => {
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => comments,
@@ -62,14 +100,71 @@ test("daily quota failure schedules a later resume without consuming an implemen
     message: "Daily quota exceeded"
   })).toString("base64");
   const result = await reconcileQueue(queueWith(), {
-    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getIssueComments: async () => [{ id: 501, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
     getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
     now
   });
   assert.equal(result.queue.tasks[0].status, "retry_wait");
   assert.equal(result.queue.tasks[0].failure_kind, "daily_quota");
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /Agent failure classified as daily_quota/);
+  assert.match(result.queue.tasks[0].checkpoint, /Quota deferral does not consume/);
+  assert.ok(result.queue.tasks[0].checkpoint.length <= 2000);
   assert.equal(result.queue.tasks[0].attempt_count, 1);
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+});
+
+test("does not reprocess a failure comment created before the current retry attempt", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "transient_error",
+    retry_after: new Date(now + 4 * 3600_000).toISOString(),
+    message: "Previous attempt failed"
+  })).toString("base64");
+  const queue = queueWith("in_progress");
+  queue.tasks[0].attempt_count = 2;
+  queue.tasks[0].started_at = "2026-12-02T00:00:00.000Z";
+  queue.tasks[0].updated_at = queue.tasks[0].started_at;
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => [{
+      id: 777,
+      created_at: "2026-12-01T23:59:00.000Z",
+      user: bot,
+      body: "<!-- agent-task-failure:" + payload + " -->"
+    }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for stale failure evidence"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.equal(result.queue.tasks[0].attempt_count, 2);
+  assert.equal(result.queue.tasks[0].failure_kind, undefined);
+  assert.equal(result.queue.tasks[0].last_failure_comment_id, 777);
+});
+
+test("does not process the same failure comment twice after a retry starts", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "transient_error",
+    retry_after: new Date(now + 4 * 3600_000).toISOString(),
+    message: "Previous attempt failed"
+  })).toString("base64");
+  const queue = queueWith("in_progress");
+  queue.tasks[0].attempt_count = 2;
+  queue.tasks[0].started_at = "2026-12-01T23:59:00.000Z";
+  queue.tasks[0].last_failure_comment_id = 777;
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => [{
+      id: 777,
+      created_at: "2026-12-01T23:59:30.000Z",
+      user: bot,
+      body: "<!-- agent-task-failure:" + payload + " -->"
+    }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for an already processed failure"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.equal(result.queue.tasks[0].attempt_count, 2);
+  assert.equal(result.queue.tasks[0].failure_kind, undefined);
 });
 
 test("agent output limit failures are blocked with an agent-specific reason, not a provider failure", async () => {
@@ -80,7 +175,7 @@ test("agent output limit failures are blocked with an agent-specific reason, not
     message: "Developer returned no changes or exceeded the 5-file limit."
   })).toString("base64");
   const result = await reconcileQueue(queueWith(), {
-    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getIssueComments: async () => [{ id: 501, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
     getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
     now
   });
@@ -99,7 +194,7 @@ test("monthly quota failure waits for the provider window without paid fallback"
     message: "Monthly quota exhausted"
   })).toString("base64");
   const result = await reconcileQueue(queueWith(), {
-    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getIssueComments: async () => [{ id: 501, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
     getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
     now
   });
@@ -118,10 +213,11 @@ test("newer successful PR evidence supersedes an older quota failure", async () 
   })).toString("base64");
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => [
-      { user: bot, body: "<!-- agent-task-failure:" + payload + " -->" },
-      { user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }
+      { id: 501, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" },
+      { id: 900, created_at: "2026-12-02T00:00:00.000Z", user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }
     ],
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "merged123", base: { ref: "main" } }),
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "merged123", base: { ref: "main" } }),
+    ...releaseProviders,
     now
   });
   assert.equal(result.queue.tasks[0].status, "completed");
@@ -223,8 +319,9 @@ test("a malformed goal-plan on one task does not abort reconciliation of another
   const result = await reconcileQueue(queue, {
     getIssueComments: async (number) => number === 1
       ? [{ user: bot, body: "<!-- agent-goal-plan-v1:bm90anNvbg== -->" }]
-      : [{ user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }],
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "main" } }),
+      : [{ id: 900, created_at: "2026-12-02T00:00:00.000Z", user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }],
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "abc123", base: { ref: "main" } }),
+    ...releaseProviders,
     now
   });
   assert.match(result.queue.tasks[0].reconciliation_warning, /malformed goal-plan/);

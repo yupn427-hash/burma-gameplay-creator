@@ -88,3 +88,21 @@ test("reconstructs the exact combined roadmap and maintenance proposal families"
   assert.ok(input.proposals.some((item) => item.signal_type === "blocked_task"));
   assert.deepEqual(input.knownTaskIds, ["stale", "blocked"]);
 });
+
+test("persists the exact maintenance evidence snapshot used for Chief proposal review", () => {
+  const maintenanceEvidence = {
+    schema_version: 1,
+    generated_at: "2026-12-05T08:00:00.000Z",
+    workflow_history: { failed_deployment: null, flaky_tests: [] },
+    dependency_scan: { status: "ok", scanned_packages: 12, advisories: [] },
+  };
+  const result = createChiefProposalReviewCheckpoint(review, {
+    proposals,
+    knownTaskIds: [],
+    maintenanceEvidence,
+    recordedAt: "2026-12-05T08:01:00.000Z",
+  });
+  const payload = JSON.parse(Buffer.from(result.encoded, "base64").toString("utf8"));
+  assert.deepEqual(payload.maintenance_evidence, maintenanceEvidence);
+  assert.equal(payload.schema_version, 1);
+});

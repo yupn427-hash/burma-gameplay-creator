@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { scanAddedLines } from "./agent-security-scan.mjs";
+
+test("ignores removed lines and diff metadata", () => {
+  const report = scanAddedLines([
+    "--- a/src/example.ts",
+    "+++ b/src/example.ts",
+    "@@ -1 +1 @@",
+    "-const token = \"old-secret-value-123456\";",
+    "+export const safe = true;",
+  ].join("\n"));
+  assert.equal(report.gate, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("blocks hardcoded private keys and known token formats", () => {
+  const key = "AIza" + "A".repeat(35);
+  const report = scanAddedLines([
+    "+++ b/src/config.ts",
+    "@@ -0,0 +1,2 @@",
+    "+const privateKey = \"" + "-----BEGIN " + "PRIVATE KEY-----" + "\";",
+    "+const apiKey = \"" + key + "\";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+  assert.ok(report.findings.every((item) => item.severity === "critical"));
+  assert.ok(report.findings.every((item) => !item.evidence.includes("PRIVATE KEY") && !item.evidence.includes(key)));
+});
+
+test("scans Markdown and CSS for credential literals without treating documentation examples as executable code", () => {
+  const githubToken = "ghp_" + "A".repeat(30);
+  const groqToken = "gsk_" + "C".repeat(30);
+  const report = scanAddedLines([
+    "+++ b/docs/security.md",
+    "@@ -0,0 +1,2 @@",
+    "+Example leaked token: " + githubToken,
+    "+Example code: eval(userInput);",
+    "+++ b/src/styles.css",
+    "@@ -0,0 +1 @@",
+    "+--comment: " + groqToken + ";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+  assert.deepEqual(report.findings.map((item) => item.file).sort(), ["docs/security.md", "src/styles.css"]);
+});
+
+test("detects modern OpenAI project and Groq token prefixes", () => {
+  const openAiProjectKey = "sk-proj-" + "A".repeat(32);
+  const groqKey = "gsk_" + "B".repeat(32);
+  const report = scanAddedLines([
+    "+++ b/src/config.ts",
+    "@@ -0,0 +1,2 @@",
+    "+const first = \"" + openAiProjectKey + "\";",
+    "+const second = \"" + groqKey + "\";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+});
+
+test("blocks dangerous dynamic execution and HTML injection patterns", () => {
+  const dynamicEval = "ev" + "al(";
+  const htmlWrite = "inner" + "HTML =";
+  const report = scanAddedLines([
+    "+++ b/src/unsafe.ts",
+    "@@ -0,0 +1,2 @@",
+    "+const result = " + dynamicEval + "input);",
+    "+element." + htmlWrite + " userContent;",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+});
+
+test("allows normal application code without suspicious patterns", () => {
+  const report = scanAddedLines([
+    "+++ b/src/feature.ts",
+    "@@ -0,0 +1,3 @@",
+    "+export function sum(left: number, right: number): number {",
+    "+  return left + right;",
+    "+}",
+  ].join("\n"));
+  assert.equal(report.gate, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("rejects malformed scan input", () => {
+  assert.throws(() => scanAddedLines(null), /unified diff string/);
+});

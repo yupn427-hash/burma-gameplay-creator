@@ -118,6 +118,10 @@
         "last_error": {
           "type": "string"
         },
+        "last_failure_comment_id": {
+          "type": "integer",
+          "minimum": 1
+        },
         "claimed_by": {
           "type": "string"
         },
@@ -184,6 +188,129 @@
         "maintenance_signal_key": {
           "type": "string",
           "minLength": 1
+        },
+        "completion_version": {
+          "const": 2
+        },
+        "release_evidence_pending": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "release_evidence": {
+          "type": "object",
+          "required": [
+            "schema_version",
+            "pr_head_sha",
+            "merge_commit_sha",
+            "pr_workflows",
+            "main_ci_run_id",
+            "deployment_run_id",
+            "deployment_conclusion",
+            "deployment_health_steps"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": 1
+            },
+            "pr_head_sha": {
+              "type": "string",
+              "minLength": 1
+            },
+            "merge_commit_sha": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pr_workflows": {
+              "type": "object",
+              "minProperties": 2,
+              "additionalProperties": {
+                "type": "object",
+                "required": [
+                  "run_id",
+                  "run_number",
+                  "head_sha"
+                ],
+                "properties": {
+                  "run_id": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "run_number": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "head_sha": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "main_ci_run_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "deployment_run_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "deployment_conclusion": {
+              "const": "success"
+            },
+            "deployment_health_steps": {
+              "type": "object",
+              "required": [
+                "worker_health",
+                "homepage_smoke"
+              ],
+              "properties": {
+                "worker_health": {
+                  "type": "object",
+                  "required": [
+                    "number",
+                    "conclusion"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "conclusion": {
+                      "const": "success"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "homepage_smoke": {
+                  "type": "object",
+                  "required": [
+                    "number",
+                    "conclusion"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "conclusion": {
+                      "const": "success"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "source_evidence_id": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true,
@@ -201,6 +328,33 @@
           "then": {
             "required": [
               "definition_of_done"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "completed"
+              },
+              "issue_url": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "status",
+              "issue_url"
+            ]
+          },
+          "then": {
+            "required": [
+              "completion_version",
+              "release_evidence",
+              "completed_at",
+              "evidence",
+              "pr_url",
+              "commit_sha"
             ]
           }
         }

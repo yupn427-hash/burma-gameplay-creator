@@ -21,7 +21,7 @@ export function createChiefIssueCommentArgs(issueNumber, comment, repository = p
   return ["issue", "comment", String(issueNumber), "--repo", repository, "--body", comment];
 }
 
-export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskIds, recordedAt = new Date().toISOString() } = {}) {
+export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskIds, maintenanceEvidence = null, recordedAt = new Date().toISOString() } = {}) {
   let candidate;
   try { candidate = typeof raw === "string" ? JSON.parse(raw) : raw; }
   catch { throw new Error("Chief proposal review artifact is not valid JSON."); }
@@ -31,6 +31,7 @@ export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskI
   const payload = JSON.stringify({
     schema_version: 1,
     recorded_at: recordedAt,
+    maintenance_evidence: maintenanceEvidence,
     decisions: validation.decisions,
     unreviewed_ids: validation.unreviewed_ids,
   });
@@ -74,10 +75,27 @@ async function main() {
   validateTaskQueue(queue);
   if (typeof candidateProposalTimestamp(raw) !== "string") throw new Error("Chief proposal review artifact is missing its proposal-generation timestamp.");
   const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
-  const reviewInput = buildChiefProposalReviewInput({ queue, roadmapText: roadmap, now: candidateProposalTimestamp(raw) });
+  const artifact = JSON.parse(raw);
+  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
+  if (Buffer.byteLength(evidenceText, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+  let environmentEvidence = null;
+  if (evidenceText) {
+    environmentEvidence = JSON.parse(evidenceText);
+    if (!environmentEvidence || environmentEvidence.schema_version !== 1) {
+      throw new Error("Maintenance evidence snapshot schema is invalid.");
+    }
+  }
+  const maintenanceEvidence = artifact.maintenance_evidence ?? environmentEvidence;
+  const reviewInput = buildChiefProposalReviewInput({
+    queue,
+    roadmapText: roadmap,
+    maintenanceEvidence,
+    now: candidateProposalTimestamp(raw),
+  });
   const checkpoint = createChiefProposalReviewCheckpoint(raw, {
     proposals: reviewInput.proposals,
     knownTaskIds: reviewInput.knownTaskIds,
+    maintenanceEvidence,
   });
   execFileSync("gh", createChiefIssueCommentArgs(issueNumber, checkpoint.comment), { stdio: "inherit", env: process.env });
   console.log("Persisted validated Chief proposal review to issue #" + issueNumber + ".");

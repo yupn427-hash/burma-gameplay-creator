@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persistence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -12,11 +13,6 @@ const STALE_MINUTES = 90;
 async function readJson(file, fallback) {
   try { return JSON.parse(await fs.readFile(file, "utf8")); }
   catch (error) { if (error.code === "ENOENT") return structuredClone(fallback); throw error; }
-}
-async function atomicWrite(file, value) {
-  const temp = file + "." + process.pid + ".tmp";
-  await fs.writeFile(temp, JSON.stringify(value, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-  await fs.rename(temp, file);
 }
 async function acquireLock() {
   await fs.mkdir(path.dirname(LOCK_PATH), { recursive: true });
@@ -46,14 +42,36 @@ async function acquireLock() {
 async function withLock(fn) {
   let handle;
   let acquired = false;
+  let operationError;
   try {
     handle = await acquireLock();
     acquired = true;
     await handle.writeFile(JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
+    await recoverQueueStatePair(QUEUE_PATH, STATE_PATH);
     return await fn();
+  } catch (error) {
+    operationError = error;
+    throw error;
   } finally {
-    await handle?.close().catch(() => {});
-    if (acquired) await fs.rm(LOCK_PATH, { force: true }).catch(() => {});
+    const cleanupErrors = [];
+    if (handle) {
+      try {
+        await handle.close();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    if (acquired) {
+      try {
+        await fs.rm(LOCK_PATH, { force: true });
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    if (cleanupErrors.length) {
+      if (operationError) throw new AggregateError([operationError, ...cleanupErrors], "Queue operation failed and lock cleanup was incomplete.");
+      throw new AggregateError(cleanupErrors, "Queue lock cleanup failed.");
+    }
   }
 }
 export function validateTaskQueue(queue) {
@@ -77,12 +95,48 @@ export function validateTaskQueue(queue) {
     if (task.estimated_files !== undefined && (!Number.isInteger(task.estimated_files) || task.estimated_files < 1 || task.estimated_files > 5)) throw new Error("Invalid estimated_files for " + task.id + "; expected an integer from 1 to 5.");
     if (task.definition_of_done !== undefined && (!Array.isArray(task.definition_of_done) || task.definition_of_done.length < 1 || task.definition_of_done.length > 8 || task.definition_of_done.some((item) => typeof item !== "string" || !item.trim()))) throw new Error("Invalid definition_of_done for " + task.id + "; expected 1 to 8 non-empty checks.");
     if ((task.source_proposal_id !== undefined) && task.definition_of_done === undefined) throw new Error("Missing definition_of_done for planned task " + task.id + ".");
-    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk", "source_proposal_id", "source_task_id", "signal_type", "maintenance_signal_key"]) {
+    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk", "source_proposal_id", "source_task_id", "source_evidence_id", "signal_type", "maintenance_signal_key"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !task[field].trim())) throw new Error("Invalid " + field + " for " + task.id);
     }
     if (task.goal_id !== undefined && !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.goal_id)) throw new Error("Invalid goal_id for " + task.id);
+    if (task.last_failure_comment_id !== undefined && (!Number.isSafeInteger(task.last_failure_comment_id) || task.last_failure_comment_id < 1)) throw new Error("Invalid last_failure_comment_id for " + task.id);
     for (const field of ["completed_at", "started_at", "updated_at"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !Number.isFinite(Date.parse(task[field])))) throw new Error("Invalid " + field + " for " + task.id);
+    }
+    if (task.release_evidence_pending !== undefined &&
+        (!Array.isArray(task.release_evidence_pending) || task.release_evidence_pending.some((item) => typeof item !== "string" || !item.trim()))) {
+      throw new Error("Invalid release_evidence_pending for " + task.id);
+    }
+    if (task.completion_version !== undefined && task.completion_version !== 2) {
+      throw new Error("Invalid completion_version for " + task.id);
+    }
+    if (task.status === "completed" && task.issue_url) {
+      const evidence = task.release_evidence;
+      if (task.completion_version !== 2 || !evidence || evidence.schema_version !== 1 ||
+          typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
+          typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
+          !evidence.pr_workflows || typeof evidence.pr_workflows !== "object" || Array.isArray(evidence.pr_workflows) ||
+          Object.keys(evidence.pr_workflows).length < 2 ||
+          !Object.hasOwn(evidence.pr_workflows, "CI") || !Object.hasOwn(evidence.pr_workflows, "Browser E2E") ||
+          evidence.merge_commit_sha !== task.commit_sha ||
+          !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
+          !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
+          evidence.deployment_conclusion !== "success" ||
+          !evidence.deployment_health_steps ||
+          !Number.isSafeInteger(evidence.deployment_health_steps.worker_health?.number) ||
+          evidence.deployment_health_steps.worker_health.number < 1 ||
+          evidence.deployment_health_steps.worker_health.conclusion !== "success" ||
+          !Number.isSafeInteger(evidence.deployment_health_steps.homepage_smoke?.number) ||
+          evidence.deployment_health_steps.homepage_smoke.number < 1 ||
+          evidence.deployment_health_steps.homepage_smoke.conclusion !== "success") {
+        throw new Error("Completed task " + task.id + " is missing verified release evidence.");
+      }
+      for (const [name, run] of Object.entries(evidence.pr_workflows)) {
+        if (!name || !run || !Number.isSafeInteger(run.run_id) || run.run_id < 1 ||
+            run.head_sha !== evidence.pr_head_sha || !Number.isSafeInteger(run.run_number) || run.run_number < 1) {
+          throw new Error("Invalid PR workflow release evidence for " + task.id);
+        }
+      }
     }
   }
   for (const task of queue.tasks) {
@@ -112,16 +166,14 @@ async function load() {
   validateTaskQueue(queue);
   return queue;
 }
-async function save(queue) {
-  queue.updated_at = new Date().toISOString();
-  await atomicWrite(QUEUE_PATH, queue);
-}
-async function stateUpdate(patch) {
+async function savePair(queue, patch = {}) {
+  const now = new Date().toISOString();
+  queue.updated_at = now;
   const state = await readJson(STATE_PATH, { schema_version: 1 });
   Object.assign(state, patch);
-  state.last_checkpoint = { at: new Date().toISOString(), summary: patch.checkpoint_summary || "Task queue state updated." };
+  state.last_checkpoint = { at: now, summary: patch.checkpoint_summary || "Task queue state updated." };
   delete state.checkpoint_summary;
-  await atomicWrite(STATE_PATH, state);
+  await writeQueueStatePair(QUEUE_PATH, queue, STATE_PATH, state);
 }
 function preserveCheckpoint(previous, next) {
   const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
@@ -155,13 +207,15 @@ async function claim() {
     candidate.updated_at = candidate.started_at;
     candidate.claimed_by = process.env.GITHUB_RUN_ID ? "github-actions:" + process.env.GITHUB_RUN_ID : "local:" + process.pid;
     candidate.checkpoint = candidate.checkpoint || "Task claimed; implementation not yet started.";
-    await save(queue);
-    await stateUpdate({ active_task: candidate.id, status: "executing", checkpoint_summary: "Claimed task " + candidate.id + "." });
+    await savePair(queue, { active_task: candidate.id, status: "executing", checkpoint_summary: "Claimed task " + candidate.id + "." });
     console.log(JSON.stringify({ claimed: true, task: candidate }));
   });
 }
 async function transition(id, status, details = {}) {
   if (!id) throw new Error("Task id is required.");
+  if (status === "completed") {
+    throw new Error("Direct task completion is disabled; only verified release reconciliation may complete a task.");
+  }
   return withLock(async () => {
     const queue = await load();
     const task = queue.tasks.find((item) => item.id === id);
@@ -171,17 +225,13 @@ async function transition(id, status, details = {}) {
     task.status = status;
     task.updated_at = now.toISOString();
     task.checkpoint = preserveCheckpoint(task.checkpoint, details.checkpoint);
-    if (status === "completed") {
-      if (!details.evidence) throw new Error("Completion requires evidence (commit, PR, CI, or deployment reference).");
-      task.evidence = String(details.evidence).slice(0, 2000);
-      task.completed_at = now.toISOString();
-      task.retry_after = null;
-    } else if (status === "retry_wait") {
+    if (status === "retry_wait") {
       const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
       task.retry_after = new Date(now.getTime() + delayHours * 3600_000).toISOString();
       task.last_error = String(details.error || "Task did not complete.").slice(0, 1000);
       if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
+        task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached: " + task.last_error;
       }
     } else if (status === "awaiting_validation") {
@@ -190,11 +240,54 @@ async function transition(id, status, details = {}) {
       if (details.commit_sha) task.commit_sha = details.commit_sha;
       else delete task.commit_sha;
     }
-    await save(queue);
-    await stateUpdate({ active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
+    await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Task " + id + " transitioned to " + task.status + "." });
     console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
   });
 }
+async function linkIssue(id, rawUrl) {
+  if (!id) throw new Error("Task id is required.");
+  const repository = process.env.GITHUB_REPOSITORY || "";
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("GITHUB_REPOSITORY must be set to owner/name before linking a task issue.");
+  }
+  let issueUrl;
+  try {
+    const parsed = new URL(String(rawUrl || ""));
+    const match = parsed.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9][0-9]*)$/);
+    if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" ||
+        parsed.username || parsed.password || parsed.search || parsed.hash ||
+        !match || match[1] + "/" + match[2] !== repository) {
+      throw new Error("Issue URL must be a canonical issue in the current repository.");
+    }
+    issueUrl = parsed.toString();
+  } catch (error) {
+    if (error.message.includes("canonical issue")) throw error;
+    throw new Error("Issue URL is invalid: " + String(error.message || error));
+  }
+
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress") throw new Error("Only an in-progress task can be linked to its dispatcher issue.");
+    if (task.issue_url && task.issue_url !== issueUrl) {
+      throw new Error("Task is already linked to a different issue; refusing to replace the durable issue reference.");
+    }
+    task.issue_url = issueUrl;
+    task.updated_at = new Date().toISOString();
+    task.checkpoint = preserveCheckpoint(
+      task.checkpoint,
+      "Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.",
+    );
+    await savePair(queue, {
+      active_task: task.id,
+      status: "executing",
+      checkpoint_summary: "Linked task " + id + " to its durable issue.",
+    });
+    console.log(JSON.stringify({ id, issue_url: issueUrl, linked: true }));
+  });
+}
+
 async function recoverStale() {
   return withLock(async () => {
     const queue = await load();
@@ -219,7 +312,9 @@ async function recoverStale() {
         recovered++;
       }
     }
-    await save(queue);
+    if (recovered > 0) {
+      await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Recovered " + recovered + " stale task(s)." });
+    }
     console.log(JSON.stringify({ recovered }));
   });
 }
@@ -227,12 +322,13 @@ async function main() {
   const [command, id, ...rest] = process.argv.slice(2);
   const args = Object.fromEntries(rest.map((arg) => { const i = arg.indexOf("="); return [arg.slice(0, i), arg.slice(i + 1)]; }));
   if (command === "claim") return claim();
+  if (command === "link-issue") return linkIssue(id, args.url);
   if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
-  throw new Error("Usage: node task-queue.mjs <claim|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+  throw new Error("Usage: node task-queue.mjs <claim|link-issue|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });

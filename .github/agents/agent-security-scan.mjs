@@ -1,0 +1,100 @@
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+
+const SECRET_PATTERNS = [
+  { severity: "critical", name: "Private key material", pattern: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
+  { severity: "critical", name: "GitHub token literal", pattern: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/ },
+  { severity: "critical", name: "Google API key literal", pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
+  { severity: "critical", name: "AWS access key literal", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
+  { severity: "critical", name: "OpenAI-style secret literal", pattern: /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/ },
+  { severity: "critical", name: "Groq API key literal", pattern: /\bgsk_[A-Za-z0-9_-]{20,}\b/ },
+  {
+    severity: "high",
+    name: "Credential assigned as a literal",
+    pattern: /\b(?:api[_-]?key|secret|token|password|service[_-]?role[_-]?key)\b\s*[:=]\s*["'][^"']{16,}["']/i,
+  },
+];
+
+const DANGEROUS_PATTERNS = [
+  { severity: "high", name: "Dynamic code evaluation", pattern: /\beval\s*\(/ },
+  { severity: "high", name: "Dynamic Function constructor", pattern: /\bnew\s+Function\s*\(/ },
+  { severity: "high", name: "Unsafe HTML injection", pattern: /\b(?:dangerouslySetInnerHTML|innerHTML\s*=|document\.write\s*\()/ },
+  { severity: "high", name: "Shell command execution", pattern: /\b(?:execSync|exec)\s*\(/ },
+  { severity: "medium", name: "SQL template interpolation requires manual review", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
+];
+
+function sourceExtension(path) {
+  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md)$/i.test(path);
+}
+
+function executableSource(path) {
+  return /\.(?:[cm]?js|tsx?|jsx?)$/i.test(path);
+}
+
+export function scanAddedLines(unifiedDiff) {
+  if (typeof unifiedDiff !== "string") throw new Error("Security scan input must be a unified diff string.");
+  const findings = [];
+  let file = "";
+  let lineNumber = 0;
+  for (const line of unifiedDiff.split("\n")) {
+    if (line.startsWith("+++ b/")) {
+      file = line.slice(6);
+      continue;
+    }
+    if (line.startsWith("@@")) {
+      const match = line.match(/\+(\d+)/);
+      lineNumber = match ? Number(match[1]) : 0;
+      continue;
+    }
+    if (line.startsWith("+") && !line.startsWith("+++")) {
+      const added = line.slice(1);
+      if (sourceExtension(file)) {
+        const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
+        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : SECRET_PATTERNS;
+        for (const item of patterns) {
+          if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
+          if (item.pattern.test(added)) {
+            findings.push({
+              severity: item.severity,
+              file,
+              line: lineNumber || null,
+              vulnerability: item.name,
+              evidence: "Added line matched deterministic rule \"" + item.name + "\"; source content is redacted to prevent credential disclosure.",
+              remediation: item.severity === "critical"
+                ? "Remove the credential or key material and rotate it if it was real."
+                : "Replace the unsafe pattern with a validated, context-safe implementation.",
+            });
+          }
+        }
+      }
+      lineNumber++;
+      continue;
+    }
+    if (!line.startsWith("-") && !line.startsWith("\\") && lineNumber > 0) lineNumber++;
+  }
+  const blocked = findings.some((finding) => finding.severity === "critical" || finding.severity === "high");
+  return { schema_version: 1, gate: blocked ? "BLOCK" : "PASS", findings };
+}
+
+export function scanGitDiff() {
+  const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", "docs"], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return scanAddedLines(diff);
+}
+
+function main() {
+  const report = scanGitDiff();
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+  if (report.gate !== "PASS") process.exitCode = 1;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try {
+    main();
+  } catch (error) {
+    console.error("Security scan failed closed: " + String(error?.message || error));
+    process.exitCode = 1;
+  }
+}

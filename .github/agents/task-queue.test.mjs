@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { validateTaskQueue } from "./task-queue.mjs";
 
@@ -21,10 +21,32 @@ async function fixture(tasks) {
   return root;
 }
 function run(root, ...args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: "utf8" });
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_REPOSITORY: "acme/repo" },
+  });
+}
+function runAsync(root, ...args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], {
+      cwd: root,
+      env: { ...process.env, GITHUB_REPOSITORY: "acme/repo" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (status, signal) => resolve({ status, signal, stdout, stderr }));
+  });
 }
 async function readQueue(root) {
   return JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
+}
+async function readState(root) {
+  return JSON.parse(await fs.readFile(path.join(root, ".github/agents/state.json"), "utf8"));
 }
 test("claims the highest-priority task whose dependencies are complete", async (t) => {
   const root = await fixture([
@@ -41,7 +63,63 @@ test("claims the highest-priority task whose dependencies are complete", async (
   assert.equal(parsed.claimed, true);
   assert.equal(parsed.task.id, "ready-high");
   assert.equal((await readQueue(root)).tasks.find((x) => x.id === "ready-high").attempt_count, 1);
+  const state = await readState(root);
+  assert.equal(state.active_task, "ready-high");
+  assert.equal(state.status, "executing");
+  assert.match(state.last_checkpoint.summary, /Claimed task ready-high/);
+  await assert.rejects(
+    fs.access(path.join(root, ".github/agents/.queue-state-restore-journal.json")),
+    { code: "ENOENT" },
+  );
 });
+test("links a dispatcher issue through atomic queue-state persistence and refuses replacement", async (t) => {
+  const root = await fixture([baseTask("linkable-task", { status: "in_progress", attempt_count: 1 })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const url = "https://github.com/acme/repo/issues/42";
+  const linked = run(root, "link-issue", "linkable-task", "url=" + url);
+  assert.equal(linked.status, 0, linked.stderr);
+  const queue = await readQueue(root);
+  const task = queue.tasks[0];
+  assert.equal(task.issue_url, url);
+  assert.match(task.checkpoint, /durable task issue/);
+  const state = await readState(root);
+  assert.equal(state.active_task, "linkable-task");
+  assert.equal(state.status, "executing");
+
+  const repeated = run(root, "link-issue", "linkable-task", "url=" + url);
+  assert.equal(repeated.status, 0, repeated.stderr);
+  const replacement = run(root, "link-issue", "linkable-task", "url=https://github.com/acme/repo/issues/43");
+  assert.notEqual(replacement.status, 0);
+  assert.match(replacement.stderr, /different issue/);
+  assert.equal((await readQueue(root)).tasks[0].issue_url, url);
+});
+
+test("rejects issue links outside the current repository", async (t) => {
+  const root = await fixture([baseTask("linkable-task", { status: "in_progress", attempt_count: 1 })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "link-issue", "linkable-task", "url=https://github.com/other/repo/issues/42");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /canonical issue/);
+  assert.equal((await readQueue(root)).tasks[0].issue_url, undefined);
+});
+
+test("prevents duplicate concurrent claims for the same ready task", async (t) => {
+  const root = await fixture([baseTask("single-ready-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const results = await Promise.all([
+    runAsync(root, "claim"),
+    runAsync(root, "claim"),
+  ]);
+  const claimed = results
+    .filter((result) => result.status === 0 && result.stdout.trim())
+    .map((result) => JSON.parse(result.stdout.trim()))
+    .filter((result) => result.claimed === true);
+  assert.equal(claimed.length, 1);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "in_progress");
+  assert.equal(task.attempt_count, 1);
+});
+
 test("does not claim tasks with unfinished dependencies", async (t) => {
   const root = await fixture([baseTask("parent-task"), baseTask("child-task", { dependencies: ["parent-task"] })]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -51,18 +129,59 @@ test("does not claim tasks with unfinished dependencies", async (t) => {
   const second = run(root, "claim");
   assert.equal(JSON.parse(second.stdout.trim()).claimed, false);
 });
-test("requires evidence before marking a task completed", async (t) => {
+test("rejects direct task completion even when an arbitrary evidence string is supplied", async (t) => {
   const root = await fixture([baseTask("evidence-task")]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   assert.equal(run(root, "claim").status, 0);
-  const rejected = run(root, "complete", "evidence-task");
+  const rejected = run(root, "complete", "evidence-task", "evidence=commit-abc123");
   assert.notEqual(rejected.status, 0);
-  assert.match(rejected.stderr, /Completion requires evidence/);
-  const accepted = run(root, "complete", "evidence-task", "evidence=commit-abc123");
-  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(rejected.stderr, /only verified release reconciliation may complete a task/);
   const task = (await readQueue(root)).tasks[0];
-  assert.equal(task.status, "completed");
-  assert.equal(task.evidence, "commit-abc123");
+  assert.equal(task.status, "in_progress");
+  assert.equal(task.evidence, undefined);
+});
+
+test("requires exact verified release evidence for newly completed issue-backed tasks", () => {
+  const task = baseTask("released-task", {
+    status: "completed",
+    issue_url: "https://github.com/acme/repo/issues/42",
+    pr_url: "https://github.com/acme/repo/pull/42",
+    commit_sha: "merge-456",
+    completed_at: "2026-12-05T00:00:00.000Z",
+    evidence: "Merged PR #42",
+  });
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [task] }),
+    /missing verified release evidence/,
+  );
+  const verified = {
+    ...task,
+    completion_version: 2,
+    release_evidence: {
+      schema_version: 1,
+      pr_head_sha: "pr-head-123",
+      merge_commit_sha: "merge-456",
+      pr_workflows: {
+        CI: { run_id: 1, run_number: 1, head_sha: "pr-head-123" },
+        "Browser E2E": { run_id: 2, run_number: 2, head_sha: "pr-head-123" },
+      },
+      main_ci_run_id: 3,
+      deployment_run_id: 4,
+      deployment_conclusion: "success",
+      deployment_health_steps: {
+        worker_health: { number: 8, conclusion: "success" },
+        homepage_smoke: { number: 9, conclusion: "success" },
+      },
+    },
+  };
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [verified] }));
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{
+      ...verified,
+      release_evidence: { ...verified.release_evidence, deployment_conclusion: "failure" },
+    }] }),
+    /missing verified release evidence/,
+  );
 });
 test("applies bounded retry backoff and blocks after the maximum attempts", async (t) => {
   const root = await fixture([baseTask("retry-task", { attempt_count: 4, status: "in_progress" })]);
@@ -71,6 +190,7 @@ test("applies bounded retry backoff and blocks after the maximum attempts", asyn
   assert.equal(result.status, 0, result.stderr);
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
   assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
 });
 test("recovers stale in-progress tasks with exponential backoff and does not reclaim immediately", async (t) => {
@@ -148,6 +268,21 @@ test("does not steal a fresh queue lock", async (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /locked by another run/);
   assert.equal(JSON.parse(await fs.readFile(lock, "utf8")).pid, process.pid);
+});
+
+test("fails closed on a corrupt queue/state recovery journal and releases the queue lock", async (t) => {
+  const root = await fixture([baseTask("journal-protected-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const journal = path.join(root, ".github/agents/.queue-state-restore-journal.json");
+  await fs.writeFile(journal, "{not-json");
+  const result = run(root, "claim");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /recovery journal is not valid JSON/);
+  assert.equal((await readQueue(root)).tasks[0].status, "queued");
+  await assert.rejects(
+    fs.access(path.join(root, ".github/agents/.task-queue.lock")),
+    { code: "ENOENT" },
+  );
 });
 
 test("validates optional file estimates and definition-of-done metadata", () => {

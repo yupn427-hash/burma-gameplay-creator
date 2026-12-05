@@ -25,6 +25,7 @@ function skipped(queue, reason) {
  */
 export function reconcileChiefProposalReview(queue, comments, {
   roadmapMarkdown,
+  maintenanceEvidence,
   issueNumber = "",
   now = Date.now(),
 } = {}) {
@@ -70,7 +71,15 @@ export function reconcileChiefProposalReview(queue, comments, {
 
   const discovery = discoverUnmetRoadmapItems(roadmapMarkdown);
   const roadmapResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
-  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now: new Date(now).toISOString(), limit: 10 });
+  const evidenceForRevalidation = maintenanceEvidence === undefined
+    ? payload.maintenance_evidence ?? null
+    : maintenanceEvidence;
+  const maintenanceResult = buildMaintenanceTaskProposals({
+    queue,
+    evidence: evidenceForRevalidation,
+    now: new Date(now).toISOString(),
+    limit: 10,
+  });
   const allProposals = [...roadmapResult.proposals, ...maintenanceResult.proposals].slice(0, 15);
   const proposalById = new Map(allProposals.map((proposal) => [proposal.id, proposal]));
   const taskById = new Map(queue.tasks.map((task) => [task.id, task]));
@@ -122,7 +131,8 @@ export function reconcileChiefProposalReview(queue, comments, {
     if (proposal.source_task_id && decision.dependencies.includes(proposal.source_task_id)) {
       return skipped(queue, "Maintenance diagnosis must not wait for its blocked or failing source task: " + proposal.source_task_id);
     }
-    const isMaintenance = typeof proposal.signal_type === "string" && typeof proposal.source_task_id === "string";
+    const isMaintenance = typeof proposal.signal_type === "string" &&
+      (typeof proposal.source_task_id === "string" || typeof proposal.source_evidence_id === "string");
     nextQueue.tasks.push({
       id: decision.id,
       title: proposal.title,
@@ -142,7 +152,12 @@ export function reconcileChiefProposalReview(queue, comments, {
       estimated_files: decision.estimated_files,
       source_proposal_id: decision.id,
       source_proposal_kind: isMaintenance ? "maintenance" : "roadmap",
-      ...(isMaintenance ? { source_task_id: proposal.source_task_id, signal_type: proposal.signal_type, maintenance_signal_key: proposal.maintenance_signal_key } : {}),
+      ...(isMaintenance ? {
+        ...(proposal.source_task_id ? { source_task_id: proposal.source_task_id } : {}),
+        ...(proposal.source_evidence_id ? { source_evidence_id: proposal.source_evidence_id } : {}),
+        signal_type: proposal.signal_type,
+        maintenance_signal_key: proposal.maintenance_signal_key,
+      } : {}),
       source_review_issue: String(issueNumber || ""),
       source_review_comment_id: String(comment.id || ""),
       source_review_recorded_at: createdAt,

@@ -4,9 +4,13 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
+import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
+import { writeQueueStatePair } from "./queue-state-persistence.mjs";
+import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
+const MAX_ATTEMPTS = 4;
 
 export const TRUSTED_AGENT_LOGIN = "github-actions[bot]";
 
@@ -14,12 +18,32 @@ export function isTrustedAgentComment(comment) {
   return comment?.user?.login === TRUSTED_AGENT_LOGIN && comment?.user?.type === "Bot";
 }
 
+function preserveCheckpoint(previous, next) {
+  const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
+  const update = typeof next === "string" ? next.trim() : "";
+  if (!update || prior === update) return prior;
+  if (!prior) return update.slice(0, 2000);
+  const separator = "\n\n";
+  const remaining = 2000 - prior.length - separator.length;
+  if (remaining <= 0) return prior;
+  return prior + separator + update.slice(0, remaining);
+}
+
 function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
+  let maintenanceEvidence;
+  if (typeof getMaintenanceEvidence === "function") {
+    try {
+      maintenanceEvidence = await getMaintenanceEvidence();
+    } catch (error) {
+      maintenanceEvidence = null;
+      console.warn("External maintenance evidence unavailable; external proposals will be revalidated as absent: " + String(error?.message || error).slice(0, 240));
+    }
+  }
   let changed = 0;
   for (const task of queue.tasks) {
     if (!["in_progress", "awaiting_validation"].includes(task.status) || !task.issue_url) continue;
@@ -28,7 +52,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -39,7 +63,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   return { queue, changed };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
@@ -65,7 +89,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
       changed++;
     }
   }
-  const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
+  const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, maintenanceEvidence, issueNumber: issueMatch[1], now });
   if (chiefResult.addedTaskIds.length) {
     queue.tasks = chiefResult.queue.tasks;
     queue.updated_at = chiefResult.queue.updated_at;
@@ -80,6 +104,26 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
   );
   const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
   if (failureComment) {
+    const failureCommentId = failureComment.id;
+    const failureCreatedAt = Date.parse(failureComment.created_at || "");
+    const taskStartedAt = Date.parse(task.started_at || task.updated_at || task.created_at || "");
+    if (!Number.isSafeInteger(failureCommentId) || failureCommentId < 1 || !Number.isFinite(failureCreatedAt)) {
+      task.reconciliation_warning = "Ignored failure checkpoint without a valid GitHub comment ID and creation timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (task.last_failure_comment_id === failureCommentId) return changed;
+    if (!Number.isFinite(taskStartedAt)) {
+      task.reconciliation_warning = "Ignored failure checkpoint because the current attempt has no valid start timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (failureCreatedAt <= taskStartedAt) {
+      task.last_failure_comment_id = failureCommentId;
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    task.last_failure_comment_id = failureCommentId;
     const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
     let failure;
     try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }
@@ -88,14 +132,14 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
     const updatedAt = new Date(now).toISOString();
     task.last_error = String(failure.message || kind).slice(0, 1000);
     task.failure_kind = kind;
-    task.checkpoint = "Agent failure classified as " + kind + "; no paid fallback was attempted.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Agent failure classified as " + kind + "; no paid fallback was attempted.");
     if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
       task.status = "retry_wait";
       task.retry_after = new Date(failure.retry_after).toISOString();
       task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
-      task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Quota deferral does not consume the implementation retry budget.");
     } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
-      if ((task.attempt_count ?? 0) >= 4) {
+      if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
         task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
@@ -128,30 +172,78 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
   const prUrl = prMatch[0];
   const pr = await getPullRequest(Number(prMatch[1]));
   const updatedAt = new Date(now).toISOString();
-  if (pr.merged === true && pr.merge_commit_sha && pr.base?.ref === "main") {
-    task.status = "completed";
+  if (pr.merged === true && pr.base?.ref === "main") {
+    if (typeof getWorkflowRuns !== "function" || typeof getPullRequestFiles !== "function" || typeof getDeploymentWorkflowSteps !== "function") {
+      throw new Error("Release evidence providers are required before a merged task can be completed.");
+    }
+    const prHeadSha = pr.head?.sha || pr.head_sha;
+    if (typeof prHeadSha !== "string" || !prHeadSha || typeof pr.merge_commit_sha !== "string" || !pr.merge_commit_sha) {
+      throw new Error("Merged PR is missing its exact head or merge commit SHA.");
+    }
+    const [prWorkflowRuns, mainWorkflowRuns, changedFiles] = await Promise.all([
+      getWorkflowRuns(prHeadSha, "pull_request"),
+      getWorkflowRuns(pr.merge_commit_sha, "push"),
+      getPullRequestFiles(Number(prMatch[1])),
+    ]);
+    const deploymentWorkflowRuns = mainWorkflowRuns;
+    const deploymentRun = deploymentWorkflowRuns
+      .filter((run) => run?.name === "Build and deploy to Cloudflare Workers" &&
+        run.head_sha === pr.merge_commit_sha && run.event === "push" && run.head_branch === "main")
+      .sort((a, b) => (Date.parse(b.updated_at || b.created_at || "") || 0) - (Date.parse(a.updated_at || a.created_at || "") || 0))[0] || null;
+    const deploymentWorkflowSteps = deploymentRun
+      ? await getDeploymentWorkflowSteps(deploymentRun.id)
+      : null;
+    const release = evaluateReleaseEvidence({
+      pullRequest: pr,
+      prWorkflowRuns,
+      mainWorkflowRuns,
+      deploymentWorkflowRuns,
+      deploymentWorkflowSteps,
+      changedFiles,
+    });
     task.pr_url = prUrl;
-    task.commit_sha = pr.merge_commit_sha;
-    task.evidence = "Merged " + prUrl + " at " + pr.merge_commit_sha;
-    task.completed_at = updatedAt;
+    task.commit_sha = pr.merge_commit_sha || prHeadSha;
     task.retry_after = null;
-    task.checkpoint = "Pull request merged into main; completion evidence recorded.";
+    if (!release.complete) {
+      task.status = "awaiting_validation";
+      delete task.completed_at;
+      delete task.completion_version;
+      delete task.release_evidence;
+      delete task.evidence;
+      task.release_evidence_pending = release.missing;
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "PR merged into main, but completion is blocked until all exact-SHA release evidence passes: " + release.missing.join("; "));
+    } else {
+      task.status = "completed";
+      task.completion_version = 2;
+      task.release_evidence = release.evidence;
+      task.evidence = "Verified release evidence: " + JSON.stringify(release.evidence);
+      task.completed_at = updatedAt;
+      delete task.release_evidence_pending;
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "PR CI, main CI, production deployment and deployment health gates passed on their exact commit SHAs.");
+    }
   } else if (pr.state === "open" && pr.base?.ref === "main") {
     task.status = "awaiting_validation";
     task.pr_url = prUrl;
     if (pr.head?.sha) task.commit_sha = pr.head.sha;
     else delete task.commit_sha;
-    task.checkpoint = "Pull request is open; waiting for required checks and merge.";
-  } else if (pr.state === "closed" && pr.merged !== true) {
-    const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
-    task.status = "retry_wait";
-    task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Pull request is open; waiting for required checks and merge.");
+  } else if (pr.state === "closed" && pr.merged !== true && pr.base?.ref === "main") {
     task.last_error = "Agent pull request was closed without merging: " + prUrl;
-    task.checkpoint = "Retry is scheduled after bounded backoff; existing task issue will be reused.";
+    if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Maximum automatic attempts reached after repeated unmerged pull requests: " + prUrl;
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Automatic retry limit reached; owner review is required before further work.");
+    } else {
+      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+      task.status = "retry_wait";
+      task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Retry is scheduled after bounded backoff; existing task issue will be reused.");
+    }
   } else {
     task.status = "blocked";
     task.blocked_reason = "PR evidence failed the main-branch merge policy: " + prUrl;
-    task.checkpoint = "Manual review required; queue will not claim this task automatically.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Manual review required; queue will not claim this task automatically.");
   }
   task.updated_at = updatedAt;
   changed++;
@@ -163,6 +255,16 @@ function ghJson(args) {
   return JSON.parse(output);
 }
 
+function ghPaginatedArray(args, field) {
+  const pages = ghJson(["api", "--paginate", "--slurp", ...args]);
+  if (!Array.isArray(pages)) throw new Error("GitHub paginated API response was not an array.");
+  return pages.flatMap((page) => {
+    const value = field ? page?.[field] : page;
+    if (!Array.isArray(value)) throw new Error("GitHub paginated API response did not contain an array.");
+    return value;
+  });
+}
+
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) throw new Error("GITHUB_REPOSITORY and GH_TOKEN are required.");
@@ -170,13 +272,49 @@ async function main() {
   const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
     roadmapMarkdown,
-    getIssueComments: (number) => ghJson(["api", "--paginate", "--slurp", "repos/" + repo + "/issues/" + number + "/comments?per_page=100"]).flat(),
+    getIssueComments: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
+    getWorkflowRuns: (sha, event) => ghPaginatedArray([
+      "repos/" + repo + "/actions/runs?head_sha=" + encodeURIComponent(sha) + "&event=" + encodeURIComponent(event) + "&per_page=100"
+    ], "workflow_runs"),
+    getPullRequestFiles: (number) => ghPaginatedArray([
+      "repos/" + repo + "/pulls/" + number + "/files?per_page=100"
+    ]).map((file) => file.filename),
+    getDeploymentWorkflowSteps: async (runId) => {
+      const jobs = ghPaginatedArray([
+        "repos/" + repo + "/actions/runs/" + runId + "/jobs?per_page=100"
+      ], "jobs");
+      return {
+        run_id: runId,
+        steps: jobs.flatMap((job) => Array.isArray(job.steps) ? job.steps : []),
+      };
+    },
+    getMaintenanceEvidence: async () => {
+      if (process.env.MAINTENANCE_EVIDENCE_PATH) {
+        const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
+        if (Buffer.byteLength(raw, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+        const evidence = JSON.parse(raw);
+        if (!evidence || evidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
+        return evidence;
+      }
+      return collectMaintenanceEvidenceFromGitHub({
+        repository: repo,
+        lockText: await fs.readFile(path.join(ROOT, "bun.lock"), "utf8"),
+      });
+    },
   });
   if (result.changed) {
-    const temp = QUEUE_PATH + "." + process.pid + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(result.queue, null, 2) + "\n", { mode: 0o600 });
-    await fs.rename(temp, QUEUE_PATH);
+    const statePath = path.join(ROOT, ".github/agents/state.json");
+    const state = JSON.parse(await fs.readFile(statePath, "utf8"));
+    if (state.active_task && !result.queue.tasks.some((task) => task.id === state.active_task && task.status === "in_progress")) {
+      state.active_task = null;
+      state.status = "queued";
+    }
+    state.last_checkpoint = {
+      at: new Date().toISOString(),
+      summary: "Queue reconciliation updated task or Chief proposal evidence.",
+    };
+    await writeQueueStatePair(QUEUE_PATH, result.queue, statePath, state);
   }
   console.log(JSON.stringify({ reconciled: result.changed }));
 }

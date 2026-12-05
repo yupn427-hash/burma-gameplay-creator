@@ -23,6 +23,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Reject manual production deployment from non-main refs
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error::Production deployment is restricted to the main branch."
+          exit 1
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -50,6 +58,7 @@ jobs:
         run: >-
           bunx wrangler@4 deploy
           --config .output/server/wrangler.json
+          --var APP_VERSION:${{ github.sha }}
           --var AI_PROVIDER:gemini
           --var AI_PROVIDER_FAST:gemini
           --var AI_PROVIDER_REASONING:gemini
@@ -57,3 +66,80 @@ jobs:
           --var AI_FALLBACK_PROVIDERS:gemini
           --var AI_PEER_REVIEW_ENABLED:true
           --var WEB_SEARCH_ENABLED:false
+
+      - name: Verify deployed Worker health and version
+        env:
+          HEALTH_URL: https://burma-gameplay-creator.yupn427.workers.dev/health
+          EXPECTED_VERSION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+
+          for attempt in 1 2 3 4 5 6; do
+            http_status=""
+            if http_status="$(curl --silent --show-error --max-time 10 --output "$response_file" --write-out '%{http_code}' "$HEALTH_URL")"; then
+              if [[ "$http_status" == "200" ]] && jq -e --arg expected "$EXPECTED_VERSION" '
+                .status == "ok" and
+                .version == $expected
+              ' "$response_file" >/dev/null 2>&1; then
+                echo "Production Worker health verified for commit $EXPECTED_VERSION."
+                exit 0
+              fi
+            fi
+
+            echo "Health verification attempt $attempt/6 failed (HTTP ${http_status:-no response}); expected HTTP 200 and the exact commit version."
+            if [[ "$attempt" -lt 6 ]]; then
+              sleep 5
+            fi
+          done
+
+          echo "::error::Production Worker health check failed or returned an unexpected deployment version."
+          exit 1
+
+      - name: Smoke-test the deployed homepage
+        env:
+          HOME_URL: https://burma-gameplay-creator.yupn427.workers.dev/
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          headers_file="$(mktemp)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$headers_file" "$body_file"' EXIT
+
+          http_status="$(curl --location --fail --silent --show-error --max-time 20 \
+            --dump-header "$headers_file" \
+            --output "$body_file" \
+            --write-out '%{http_code}' \
+            "$HOME_URL")"
+
+          if [[ "$http_status" != "200" ]]; then
+            echo "::error::Homepage returned HTTP $http_status; expected HTTP 200."
+            exit 1
+          fi
+
+          final_content_type="$(awk '/^[Cc]ontent-[Tt]ype:/ { value = tolower($0) } END { print value }' "$headers_file")"
+          if ! grep -Eqi '^content-type:[[:space:]]*text/html([;[:space:]]|$)' <<<"$final_content_type"; then
+            echo "::error::Homepage did not return an HTML content type."
+            exit 1
+          fi
+
+          if ! grep -Eqi '<!doctype[[:space:]]+html|<html([[:space:]>])' "$body_file"; then
+            echo "::error::Homepage response did not contain an HTML document."
+            exit 1
+          fi
+
+          if ! grep -Fq 'MY GAMING AI AGENT' "$body_file"; then
+            echo "::error::Homepage HTML is missing the expected Gaming Creator dashboard identity."
+            exit 1
+          fi
+
+          if ! grep -Fq 'PLAY WITH' "$body_file" || ! grep -Fq 'CREATE WITH AI.' "$body_file"; then
+            echo "::error::Homepage HTML is missing the expected dashboard hero content."
+            exit 1
+          fi
+
+          echo "Production homepage returned the expected Gaming Creator dashboard HTML."
