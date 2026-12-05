@@ -55,7 +55,7 @@ export function buildMaintenanceTaskProposals({ queue, evidence = null, now = ne
       blocked_reason: ownerReview ? "Source task requires owner review; this proposal cannot be accepted automatically." : null,
     });
   }
-  if (evidence?.workflow_history?.failed_deployment) {
+  if (evidence?.workflow_history?.available === true && evidence.workflow_history.failed_deployment) {
     const deployment = evidence.workflow_history.failed_deployment;
     if (Number.isSafeInteger(deployment.run_id) && deployment.run_id > 0) {
       const signalKey = "failed_deployment:" + deployment.run_id;
@@ -91,7 +91,7 @@ export function buildMaintenanceTaskProposals({ queue, evidence = null, now = ne
     }
   }
 
-  for (const flaky of evidence?.workflow_history?.flaky_tests || []) {
+  for (const flaky of evidence?.workflow_history?.available === true && evidence.workflow_history.attempt_history_available === true ? evidence.workflow_history.flaky_tests || [] : []) {
     if (!Number.isSafeInteger(flaky?.run_id) || flaky.run_id < 1 ||
         !["CI", "Browser E2E"].includes(flaky.workflow)) continue;
     const signalKey = "flaky_test:" + flaky.run_id;
@@ -126,7 +126,7 @@ export function buildMaintenanceTaskProposals({ queue, evidence = null, now = ne
     });
   }
 
-  for (const advisory of evidence?.dependency_scan?.advisories || []) {
+  for (const advisory of evidence?.dependency_scan?.status !== "unavailable" ? evidence?.dependency_scan?.advisories || [] : []) {
     if (typeof advisory?.id !== "string" || !advisory.id.trim() || !Array.isArray(advisory.packages)) continue;
     for (const dependency of advisory.packages) {
       if (typeof dependency?.name !== "string" || typeof dependency?.version !== "string") continue;
