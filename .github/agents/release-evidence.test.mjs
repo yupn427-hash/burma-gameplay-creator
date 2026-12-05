@@ -1,0 +1,100 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateReleaseEvidence, requiredPullRequestWorkflows } from "./release-evidence.mjs";
+
+const pullRequest = {
+  merged: true,
+  base: { ref: "main" },
+  head: { sha: "pr-head-123" },
+  merge_commit_sha: "main-merge-456",
+};
+const run = (name, sha, event, id, branch) => ({
+  name,
+  head_sha: sha,
+  event,
+  status: "completed",
+  conclusion: "success",
+  id,
+  run_number: id,
+  head_branch: branch,
+  updated_at: "2026-12-05T12:00:00.000Z",
+});
+const completeEvidence = {
+  pullRequest,
+  changedFiles: [".github/agents/task-queue.mjs"],
+  prWorkflowRuns: [
+    run("CI", "pr-head-123", "pull_request", 11),
+    run("Browser E2E", "pr-head-123", "pull_request", 12),
+    run("Validate Agent Queue", "pr-head-123", "pull_request", 13),
+  ],
+  mainWorkflowRuns: [run("CI", "main-merge-456", "push", 21, "main")],
+  deploymentWorkflowRuns: [
+    run("Build and deploy to Cloudflare Workers", "main-merge-456", "push", 22, "main"),
+  ],
+};
+
+test("requires queue validation only when Agent Ops paths change", () => {
+  assert.deepEqual(requiredPullRequestWorkflows(["src/lib/example.ts"]), ["CI", "Browser E2E"]);
+  assert.deepEqual(
+    requiredPullRequestWorkflows([".github/agents/task-queue.mjs"]),
+    ["CI", "Browser E2E", "Validate Agent Queue"],
+  );
+});
+
+test("accepts complete exact-SHA PR, main CI and deployment evidence", () => {
+  const result = evaluateReleaseEvidence(completeEvidence);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.missing, []);
+  assert.equal(result.evidence.pr_head_sha, "pr-head-123");
+  assert.equal(result.evidence.merge_commit_sha, "main-merge-456");
+  assert.equal(result.evidence.deployment_run_id, 22);
+});
+
+test("does not accept a PR check from a different head SHA", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns[0].head_sha = "stale-head";
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.ok(result.missing.some((item) => item.includes("CI") && item.includes("pr-head-123")));
+});
+
+test("does not accept a failed or incomplete required workflow", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns[1].conclusion = "failure";
+  input.prWorkflowRuns[2].status = "in_progress";
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.equal(result.missing.length, 2);
+});
+
+test("does not complete before main CI and production deployment finish", () => {
+  const input = structuredClone(completeEvidence);
+  input.mainWorkflowRuns = [];
+  input.deploymentWorkflowRuns = [];
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.ok(result.missing.some((item) => item.includes("Main CI")));
+  assert.ok(result.missing.some((item) => item.includes("Production deployment")));
+});
+
+test("does not accept main CI or deployment from another merge SHA or branch", () => {
+  const input = structuredClone(completeEvidence);
+  input.mainWorkflowRuns[0].head_sha = "other-merge";
+  input.deploymentWorkflowRuns[0].head_branch = "feature";
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.equal(result.missing.length, 2);
+});
+
+test("rejects unmerged PRs and malformed changed-file evidence", () => {
+  const unmerged = evaluateReleaseEvidence({
+    ...completeEvidence,
+    pullRequest: { ...pullRequest, merged: false },
+  });
+  assert.equal(unmerged.complete, false);
+  assert.match(unmerged.missing[0], /merged PR/);
+
+  const malformed = evaluateReleaseEvidence({ ...completeEvidence, changedFiles: "not-an-array" });
+  assert.equal(malformed.complete, false);
+  assert.match(malformed.missing[0], /array of paths/);
+});
