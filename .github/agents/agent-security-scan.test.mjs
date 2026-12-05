@@ -25,6 +25,7 @@ test("blocks hardcoded private keys and known token formats", () => {
   assert.equal(report.gate, "BLOCK");
   assert.equal(report.findings.length, 2);
   assert.ok(report.findings.every((item) => item.severity === "critical"));
+  assert.ok(report.findings.every((item) => !item.evidence.includes("PRIVATE KEY") && !item.evidence.includes(key)));
 });
 
 test("blocks dangerous dynamic execution and HTML injection patterns", () => {

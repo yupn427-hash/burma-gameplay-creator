@@ -53,7 +53,7 @@ export function scanAddedLines(unifiedDiff) {
               file,
               line: lineNumber || null,
               vulnerability: item.name,
-              evidence: added.trim().slice(0, 240),
+              evidence: "Added line matched deterministic rule \"" + item.name + "\"; source content is redacted to prevent credential disclosure.",
               remediation: item.severity === "critical"
                 ? "Remove the credential or key material and rotate it if it was real."
                 : "Replace the unsafe pattern with a validated, context-safe implementation.",
