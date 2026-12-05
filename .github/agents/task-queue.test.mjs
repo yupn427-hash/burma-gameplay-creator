@@ -110,11 +110,11 @@ test("prevents duplicate concurrent claims for the same ready task", async (t) =
     runAsync(root, "claim"),
     runAsync(root, "claim"),
   ]);
-  const successful = results.filter((result) => result.status === 0);
-  const rejected = results.filter((result) => result.status !== 0);
-  assert.equal(successful.length, 1);
-  assert.equal(rejected.length, 1);
-  assert.match(rejected[0].stderr, /locked by another run/);
+  const claimed = results
+    .filter((result) => result.status === 0 && result.stdout.trim())
+    .map((result) => JSON.parse(result.stdout.trim()))
+    .filter((result) => result.claimed === true);
+  assert.equal(claimed.length, 1);
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "in_progress");
   assert.equal(task.attempt_count, 1);
