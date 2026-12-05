@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 async function readOriginal(filePath) {
   try {
@@ -34,6 +34,10 @@ async function writeBytesAtomic(filePath, bytes, rename = fs.rename) {
   }
 }
 
+function sha256(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
 function decodeJournalBytes(value, label) {
   if (value === null) return null;
   if (typeof value !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
@@ -64,8 +68,9 @@ export async function recoverQueueStatePair(
     throw new Error("Queue/state recovery journal is not valid JSON; refusing to continue.");
   }
   if (!journal ||
-      ![1, 2].includes(journal.schema_version) ||
-      (journal.schema_version === 2 && !["prepared", "committed"].includes(journal.phase)) ||
+      ![1, 2, 3].includes(journal.schema_version) ||
+      ([2, 3].includes(journal.schema_version) && !["prepared", "committed"].includes(journal.phase)) ||
+      (journal.schema_version === 3 && (!/^[a-f0-9]{64}$/.test(journal.queue_sha256 || "") || !/^[a-f0-9]{64}$/.test(journal.state_sha256 || ""))) ||
       journal.queue_file !== path.basename(queuePath) ||
       journal.state_file !== path.basename(statePath)) {
     throw new Error("Queue/state recovery journal does not match the expected files; refusing to continue.");
@@ -73,14 +78,18 @@ export async function recoverQueueStatePair(
 
   const originalQueue = decodeJournalBytes(journal.original_queue, "queue");
   const originalState = decodeJournalBytes(journal.original_state, "state");
-  if (journal.schema_version === 2 && journal.phase === "committed") {
+  if ([2, 3].includes(journal.schema_version) && journal.phase === "committed") {
     const [currentQueue, currentState] = await Promise.all([
-      fs.readFile(queuePath, "utf8"),
-      fs.readFile(statePath, "utf8"),
+      fs.readFile(queuePath),
+      fs.readFile(statePath),
     ]);
+    if (journal.schema_version === 3 &&
+        (sha256(currentQueue) !== journal.queue_sha256 || sha256(currentState) !== journal.state_sha256)) {
+      throw new Error("Committed queue/state journal hashes do not match the current file pair; refusing to discard recovery evidence.");
+    }
     try {
-      JSON.parse(currentQueue);
-      JSON.parse(currentState);
+      JSON.parse(currentQueue.toString("utf8"));
+      JSON.parse(currentState.toString("utf8"));
     } catch {
       throw new Error("Committed queue/state journal points to an invalid current file pair; refusing to discard recovery evidence.");
     }
@@ -108,19 +117,21 @@ export async function writeQueueStatePair(
   await recoverQueueStatePair(queuePath, statePath, { rename, journalPath });
 
   const entries = [
-    { filePath: queuePath, value: queue, original: await readOriginal(queuePath) },
-    { filePath: statePath, value: state, original: await readOriginal(statePath) },
+    { filePath: queuePath, bytes: Buffer.from(JSON.stringify(queue, null, 2) + "\n", "utf8"), original: await readOriginal(queuePath) },
+    { filePath: statePath, bytes: Buffer.from(JSON.stringify(state, null, 2) + "\n", "utf8"), original: await readOriginal(statePath) },
   ];
   for (const entry of entries) {
     entry.temporaryPath = entry.filePath + "." + process.pid + "." + randomUUID() + ".tmp";
   }
   const journal = {
-    schema_version: 2,
+    schema_version: 3,
     phase: "prepared",
     queue_file: path.basename(queuePath),
     state_file: path.basename(statePath),
     original_queue: entries[0].original?.toString("base64") ?? null,
     original_state: entries[1].original?.toString("base64") ?? null,
+    queue_sha256: sha256(entries[0].bytes),
+    state_sha256: sha256(entries[1].bytes),
   };
   const journalTemporaryPath = journalPath + "." + process.pid + "." + randomUUID() + ".tmp";
   let journalPublished = false;
@@ -128,9 +139,7 @@ export async function writeQueueStatePair(
 
   try {
     for (const entry of entries) {
-      await fs.writeFile(entry.temporaryPath, JSON.stringify(entry.value, null, 2) + "\n", {
-        encoding: "utf8", mode: 0o600, flag: "wx",
-      });
+      await fs.writeFile(entry.temporaryPath, entry.bytes, { mode: 0o600, flag: "wx" });
     }
     await fs.writeFile(journalTemporaryPath, JSON.stringify(journal) + "\n", {
       encoding: "utf8", mode: 0o600, flag: "wx",
