@@ -194,6 +194,24 @@ export function requiresOwnerApproval({ task = "", changedFiles = [], specialist
     );
 }
 
+
+export async function runIndependentReviewTracks({ runQa, runSecurity } = {}) {
+  if (typeof runQa !== "function" || typeof runSecurity !== "function") {
+    throw new Error("Independent review tracks require QA and Security callbacks.");
+  }
+
+  const [qa, security] = await Promise.all([
+    Promise.resolve().then(runQa),
+    Promise.resolve().then(runSecurity),
+  ]);
+
+  validateAgentOutput("qa", qa);
+  validateAgentOutput("security", security);
+
+  const gate = evaluateIndependentReview({ qa, security });
+  return { qa, security, ...gate };
+}
+
 export function evaluateIndependentReview({ qa, security } = {}) {
   const blockers = [];
   if (!qa || qa.approved !== true) blockers.push("Independent QA review did not approve the patch.");

@@ -134,3 +134,49 @@ test("review gate independently blocks critical and high findings", () => {
   assert.equal(result.passed, false);
   assert.match(result.blockers.join(" "), /CRITICAL/);
 });
+
+test("runs QA and Security review tracks concurrently and validates both results", async () => {
+  const events = [];
+  let releaseQa;
+  let releaseSecurity;
+  const qaWait = new Promise((resolve) => { releaseQa = resolve; });
+  const securityWait = new Promise((resolve) => { releaseSecurity = resolve; });
+
+  const resultPromise = import("./agent-pipeline.mjs").then(({ runIndependentReviewTracks }) =>
+    runIndependentReviewTracks({
+      runQa: async () => {
+        events.push("qa-start");
+        await qaWait;
+        events.push("qa-end");
+        return { approved: true, findings: [], untested_criteria: [] };
+      },
+      runSecurity: async () => {
+        events.push("security-start");
+        await securityWait;
+        events.push("security-end");
+        return { approved: true, gate: "PASS", findings: [] };
+      },
+    }),
+  );
+
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(events, ["qa-start", "security-start"]);
+  releaseQa();
+  releaseSecurity();
+  const result = await resultPromise;
+  assert.equal(result.passed, true);
+  assert.deepEqual(result.blockers, []);
+  assert.deepEqual(events, ["qa-start", "security-start", "qa-end", "security-end"]);
+});
+
+test("independent review runner fails closed when either track returns malformed output", async () => {
+  const { runIndependentReviewTracks } = await import("./agent-pipeline.mjs");
+  await assert.rejects(
+    runIndependentReviewTracks({
+      runQa: async () => ({ approved: true, findings: [], untested_criteria: [] }),
+      runSecurity: async () => ({ approved: true, findings: [] }),
+    }),
+    /strict JSON contract/,
+  );
+});
+
