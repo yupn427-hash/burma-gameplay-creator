@@ -252,22 +252,22 @@ function Home() {
     .slice(0, 4), [routeUsage]);
 
   return (
-    <div className="space-y-8 pb-6 sm:space-y-10">
-      <section className="esports-hero relative isolate min-h-[440px] overflow-hidden rounded-3xl border border-white/10 p-5 shadow-2xl shadow-black/20 sm:min-h-[470px] sm:p-8 lg:p-11">
+    <div className="home-dashboard space-y-5 pb-6 sm:space-y-6">
+      <section className="esports-hero home-hero relative isolate min-h-[330px] overflow-hidden rounded-3xl border border-white/10 p-5 shadow-2xl shadow-black/20 sm:min-h-[360px] sm:p-7 lg:p-8">
         <CrossfadeHeroArtwork />
-        <div className="relative z-10 flex min-h-[395px] flex-col justify-between sm:min-h-[410px]">
+        <div className="relative z-10 flex min-h-[290px] flex-col justify-between sm:min-h-[310px]">
           <div className="max-w-2xl">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[.2em] text-primary backdrop-blur">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
               MY GAMING AI AGENT <span className="text-white/40">/</span> CREATOR COMMAND CENTER
             </div>
-            <h1 className="max-w-2xl font-display text-[2.65rem] font-black leading-[.98] tracking-[-.045em] text-white sm:text-6xl lg:text-7xl">
+            <h1 className="max-w-2xl font-display text-[2.15rem] font-black leading-[.98] tracking-[-.045em] text-white sm:text-5xl lg:text-6xl">
               PLAY WITH<br /><span className="text-primary [text-shadow:0_0_34px_rgba(163,230,53,.2)]">PURPOSE.</span><br />CREATE WITH AI.
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200/85 sm:text-base">
               {en ? "Your all-in-one gaming creator workspace. Plan smarter, create faster, and turn gameplay into content worth sharing." : "Gaming Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ AI Tools တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။ Idea ရှာဖွေခြင်းကနေ Content ဖန်တီးခြင်း၊ တိုးတက်မှုစီမံခြင်းအထိ ပိုမိုစနစ်ကျစွာ လုပ်ဆောင်လိုက်ပါ။"}
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-3">
               <Link to="/ideas" search={{ game: "" }} className="esports-action group inline-flex items-center gap-2 px-5 py-3.5 text-sm font-extrabold shadow-lg shadow-primary/15">
                 <Sparkles className="h-4 w-4" /> {en ? "Create with AI" : "AI နဲ့ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
@@ -325,7 +325,7 @@ function Home() {
         </div>
       </section>
 
-      <AgentTaskCenter />
+      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "AI Agent Team · tasks and reports" : "AI Agent Team · Task နှင့် Report များ"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><AgentTaskCenter /></div></details>
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -334,11 +334,11 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">5 WORKSPACES</span>
         </div>
-        <div className="grid grid-cols-3 gap-x-2 gap-y-7 sm:gap-x-4 sm:gap-y-9">
+        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
           {TOOL_CARDS.map((tool) => (
-            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="group flex min-h-[104px] flex-col items-center justify-start px-1 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[116px] sm:py-4">
+            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-2 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[126px] sm:py-4">
               <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
                 <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
               </span>
@@ -348,7 +348,7 @@ function Home() {
         </div>
       </section>
 
-      <section className="space-y-4">
+      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "AI Game Spotlight · explore heroes" : "AI Game Spotlight · Hero များကို လေ့လာရန်"}</summary><div className="space-y-4 border-t border-border/70 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="esports-kicker">AI GAME SPOTLIGHT</div>
@@ -396,10 +396,9 @@ function Home() {
             <div className="mt-3"><Link to="/encyclopedia" search={{ game: "", hero: "" }} className="inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Discover a hero" : "Hero ရှာဖွေရန်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link></div>
           </div>
         )}
-        {spotlightFallback && <p className="text-[10px] text-muted-foreground">{en ? "Spotlight memory is temporarily unavailable." : "Spotlight မှတ်ဉာဏ်ကို ယာယီဖတ်မရပါ။"}</p>}
-      </section>
+        
 
-      <section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
+      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">CREATOR PLAYBOOK</div>
           <h2 className="mt-2 text-lg font-bold">{en ? "A simple workflow. Better content." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး Content ပိုကောင်းအောင် ဖန်တီးပါ"}</h2>
@@ -430,9 +429,10 @@ function Home() {
           </div>
           <p className="mt-3 text-[10px] text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
         </div>
-      </section>
+      </div></details>
 
-      <section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      </div></details>
+      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Community & updates" : "Community နှင့် Update များ"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Gamepad2 className="h-5 w-5" /></div>
           <div><div className="esports-kicker">STAY CONNECTED</div><h2 className="mt-1 font-bold">{en ? "Keep building with the community" : "Creator Community နဲ့ ဆက်သွယ်ထားပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Share feedback and follow creator updates." : "အကြံပြုချက်ပေးပို့ခြင်းနဲ့ Creator update များကို လိုက်လံကြည့်ရှုနိုင်ပါတယ်။"}</p></div>
@@ -441,7 +441,7 @@ function Home() {
           <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><Facebook className="h-4 w-4 text-primary" />Facebook</a>
           <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><span className="font-bold">♪</span>TikTok</a>
         </div>
-      </section>
+      </section></div></details>
     </div>
   );
 }
