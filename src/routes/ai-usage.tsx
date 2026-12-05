@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import { getAiUsageSummary } from "@/lib/ai-usage.functions";
 import { getAiAdmins, addAiAdmin, removeAiAdmin } from "@/lib/ai-admin.functions";
-import { Loader2, RefreshCw, ShieldCheck, Coins, Activity, UserRound } from "lucide-react";
+import { RefreshCw, ShieldCheck, Coins, Activity, UserRound } from "lucide-react";
 
 type Summary = {
   email: string; isAdmin: boolean;
@@ -50,7 +50,7 @@ function Page() {
   return <div className="space-y-5">
     <PageHeader title="AI Usage & Limits" desc="သင့် AI အသုံးပြုမှု၊ သတ်မှတ်ထားသော Limit နှင့် Admin အတွက် App တစ်ခုလုံး၏ Gemini အသုံးပြုမှုကို ကြည့်ရှုပါ။"/>
     <div className="flex justify-end"><button type="button" className="btn btn-secondary" onClick={()=>void load()} disabled={busy}><RefreshCw className={`h-4 w-4 ${busy?"animate-spin":""}`}/> ပြန်လည်စစ်ဆေးရန်</button></div>
-    {busy ? <div className="panel flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin"/> အသုံးပြုမှုမှတ်တမ်း ရယူနေသည်…</div> : error ? <div className="panel text-sm text-destructive">{error}</div> : summary ? <>
+    {busy ? <div className="panel"><NeonLoading variant="ai" label="အသုံးပြုမှုမှတ်တမ်း ရယူနေသည်…" caption="AI usage data ကို စစ်ဆေးနေပါသည်" /></div> : error ? <div className="panel text-sm text-destructive">{error}</div> : summary ? <>
       <section className="panel space-y-3"><div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-primary"/><h2 className="font-semibold">Admin စာရင်း — လက်ရှိအကောင့်</h2></div><p className="text-sm text-muted-foreground">{summary.email}</p><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Stat label="နေ့စဉ် Request Limit" value={summary.limits.dailyRequests===null?"မသတ်မှတ်ရသေး":fmt(summary.limits.dailyRequests)}/><Stat label="လစဉ် Request Limit" value={summary.limits.monthlyRequests===null?"မသတ်မှတ်ရသေး":fmt(summary.limits.monthlyRequests)}/></div><p className="text-xs text-muted-foreground">Limit များကို Server Secret/Environment တွင် သတ်မှတ်ထားမှသာ ပြသပါမည်။ လက်ရှိတွင် Limit မသတ်မှတ်ထားပါက အသုံးပြုမှုကို ပိတ်ဆို့ခြင်း မရှိပါ။</p></section>
       {summary.isAdmin && <><StatsPanel title="သင့်အသုံးပြုမှု — ယနေ့ (UTC)" stats={summary.user.daily} cost={summary.user.dailyEstimatedCostUsd}/><StatsPanel title="သင့်အသုံးပြုမှု — ယခုလ (UTC)" stats={summary.user.monthly} cost={summary.user.monthlyEstimatedCostUsd}/></>}
       {summary.isAdmin && <section className="panel space-y-3"><div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-primary"/><h2 className="font-semibold">Admin Email ထည့်သွင်းရန်</h2></div><p className="text-xs text-muted-foreground">ဤစီမံခန့်ခွဲမှုကို Admin များသာ မြင်နိုင်ပြီး Server ကလည်း ခွင့်ပြုချက်ကို သီးခြားစစ်ဆေးပါသည်။ မူလ Bootstrap Admin ကို ဖယ်ရှား၍မရပါ။</p><form className="flex flex-col gap-2 sm:flex-row" onSubmit={e=>{e.preventDefault(); void saveAdmin();}}><input className="field min-w-0 flex-1" type="email" required maxLength={254} value={newAdmin} onChange={e=>setNewAdmin(e.target.value)} placeholder="admin@example.com"/><button className="btn btn-primary" type="submit" disabled={adminBusy}>Admin ထည့်ရန်</button></form>{summary.isAdmin ? <div className="space-y-2"><h3 className="text-sm font-semibold">လက်ရှိ Admin Email များ</h3>{admins.map(email=><div key={email} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm"><span className="break-all">{email}</span><button type="button" className="btn btn-ghost text-xs" disabled={adminBusy || email.toLowerCase()===summary.email.toLowerCase()} onClick={()=>void deleteAdmin(email)}>ဖယ်ရှားရန်</button></div>)}</div> : <p className="text-xs text-muted-foreground">သင့်အကောင့်တွင် Admin ခွင့်ပြုချက်မရှိပါက ထည့်သွင်းမှုကို Server က ပယ်ချပါမည်။ မူလ Admin Email ဖြင့် ဝင်ထားကြောင်း စစ်ဆေးပါ။</p>}</section>}
