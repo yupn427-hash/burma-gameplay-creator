@@ -163,3 +163,9 @@ svg.animate-spin, .lucide-loader-circle, .lucide-loader-2 {
   .neon-loading-orbit::before, .neon-loading-orbit::after, .neon-loading-icon, .neon-loading-track::after { animation: none; }
   .neon-loading-orbit::before { border-color: rgba(34,211,238,.7); }
 }
+
+.neon-loading-compact { flex-direction: row; gap: .45rem; padding: 0; }
+.neon-loading-compact .neon-loading-orbit { width: 1.6rem; height: 1.6rem; border-radius: .5rem; }
+.neon-loading-compact .neon-loading-orbit::before { inset: 2px; border-width: 1px; }
+.neon-loading-compact .neon-loading-orbit::after, .neon-loading-compact .neon-loading-track, .neon-loading-compact .neon-loading-caption { display: none; }
+.neon-loading-compact .neon-loading-icon { width: .85rem; height: .85rem; }
