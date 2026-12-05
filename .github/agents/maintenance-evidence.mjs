@@ -148,6 +148,7 @@ export async function scanLockedDependencies(lockText, {
         { method: "GET", headers: { accept: "application/json" } },
         timeoutMs,
       );
+      if (vulnerability.withdrawn) return { id, withdrawn: true };
       return {
         id,
         summary: String(vulnerability.summary || vulnerability.details || "No advisory summary supplied.").replace(/[\r\n]+/g, " ").slice(0, 300),
@@ -161,12 +162,14 @@ export async function scanLockedDependencies(lockText, {
       return null;
     }
   });
-  const advisories = details.filter(Boolean);
+  const withdrawnCount = details.filter((item) => item?.withdrawn === true).length;
+  const advisories = details.filter((item) => item && item.withdrawn !== true);
   return {
     status: failedDetails ? "partial" : "ok",
     scanned_packages: packages.length,
-    advisory_count: advisoryIds.length,
+    advisory_count: advisories.length,
     advisories,
+    withdrawn_count: withdrawnCount,
     truncated: advisoryIds.length > selectedIds.length,
     failed_details: failedDetails,
   };
