@@ -50,6 +50,13 @@ function providers({ includeReleaseRuns }) {
       merge_commit_sha: mergeSha,
     }),
     getPullRequestFiles: async () => ["src/lib/feature.ts"],
+    getDeploymentWorkflowSteps: async (runId) => ({
+      run_id: runId,
+      steps: [
+        { number: 8, name: "Verify deployed Worker health and version", status: "completed", conclusion: "success" },
+        { number: 9, name: "Smoke-test the deployed homepage", status: "completed", conclusion: "success" },
+      ],
+    }),
     getWorkflowRuns: async (sha, event) => {
       if (event === "pull_request" && sha === prHeadSha) {
         return [
@@ -95,6 +102,10 @@ test("resumes a merged task from awaiting_validation to completed only after exa
   assert.equal(completed.release_evidence.main_ci_run_id, 21);
   assert.equal(completed.release_evidence.deployment_run_id, 22);
   assert.equal(completed.release_evidence.deployment_conclusion, "success");
+  assert.deepEqual(completed.release_evidence.deployment_health_steps, {
+    worker_health: { number: 8, conclusion: "success" },
+    homepage_smoke: { number: 9, conclusion: "success" },
+  });
   assert.equal(completed.release_evidence_pending, undefined);
   assert.doesNotThrow(() => validateTaskQueue(second.queue));
 });
