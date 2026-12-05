@@ -19,7 +19,7 @@ test("blocks hardcoded private keys and known token formats", () => {
   const report = scanAddedLines([
     "+++ b/src/config.ts",
     "@@ -0,0 +1,2 @@",
-    "+const privateKey = \"-----BEGIN PRIVATE KEY-----\";",
+    "+const privateKey = \"-----BEGIN \" + \"PRIVATE KEY-----\";",
     "+const apiKey = \"" + key + "\";",
   ].join("\n"));
   assert.equal(report.gate, "BLOCK");
