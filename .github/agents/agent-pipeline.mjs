@@ -1,0 +1,214 @@
+export const CORE_AGENT_ROLES = Object.freeze([
+  "chief",
+  "developer",
+  "independent_reviewer",
+]);
+
+export const ON_DEMAND_SPECIALISTS = Object.freeze([
+  "research",
+  "product_design",
+  "database",
+  "devops",
+  "performance",
+]);
+
+const SEVERITIES = Object.freeze(["critical", "high", "medium", "low"]);
+const SECURITY_SEVERITIES = Object.freeze(["critical", "high", "medium", "low", "info"]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasExactKeys(value, keys) {
+  if (!isRecord(value)) return false;
+  const actual = Object.keys(value).sort();
+  const expected = [...keys].sort();
+  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
+}
+
+function stringArray(value, { min = 0, max = 20 } = {}) {
+  return Array.isArray(value) &&
+    value.length >= min &&
+    value.length <= max &&
+    value.every((item) => typeof item === "string" && item.trim().length > 0);
+}
+
+function validateChief(value) {
+  if (!hasExactKeys(value, ["summary", "plan", "acceptance_criteria", "risks", "specialists", "proposal_decisions"])) {
+    throw new Error("Chief output must contain exactly summary, plan, acceptance_criteria, risks, specialists and proposal_decisions.");
+  }
+  if (typeof value.summary !== "string" || !value.summary.trim() ||
+      !stringArray(value.plan, { min: 1, max: 12 }) ||
+      !stringArray(value.acceptance_criteria, { min: 1, max: 12 }) ||
+      !stringArray(value.risks, { max: 12 }) ||
+      !Array.isArray(value.specialists) ||
+      !value.specialists.every((item) => ON_DEMAND_SPECIALISTS.includes(item)) ||
+      new Set(value.specialists).size !== value.specialists.length ||
+      !Array.isArray(value.proposal_decisions)) {
+    throw new Error("Chief output failed its strict JSON contract.");
+  }
+  return value;
+}
+
+function validateDeveloper(value) {
+  if (!hasExactKeys(value, ["files", "notes"]) ||
+      !Array.isArray(value.files) ||
+      value.files.length < 1 ||
+      value.files.length > 5 ||
+      !stringArray(value.notes, { max: 20 })) {
+    throw new Error("Developer output must contain 1-5 files and a notes array.");
+  }
+  for (const file of value.files) {
+    if (!hasExactKeys(file, ["path", "content"]) ||
+        typeof file.path !== "string" || !file.path.trim() ||
+        typeof file.content !== "string") {
+      throw new Error("Developer output contains an invalid file entry.");
+    }
+  }
+  return value;
+}
+
+function validateQa(value) {
+  if (!hasExactKeys(value, ["approved", "findings", "untested_criteria"]) ||
+      typeof value.approved !== "boolean" ||
+      !Array.isArray(value.findings) ||
+      !stringArray(value.untested_criteria, { max: 30 })) {
+    throw new Error("Independent QA review output failed its strict JSON contract.");
+  }
+  for (const finding of value.findings) {
+    if (!hasExactKeys(finding, ["criterion", "severity", "evidence", "recommendation"]) ||
+        typeof finding.criterion !== "string" || !finding.criterion.trim() ||
+        !SEVERITIES.includes(finding.severity) ||
+        typeof finding.evidence !== "string" || !finding.evidence.trim() ||
+        typeof finding.recommendation !== "string" || !finding.recommendation.trim()) {
+      throw new Error("Independent QA review contains an invalid finding.");
+    }
+  }
+  if (value.untested_criteria.length > 0 && value.approved) {
+    throw new Error("QA cannot approve a patch while acceptance criteria remain untested.");
+  }
+  return value;
+}
+
+function validateSecurity(value) {
+  if (!hasExactKeys(value, ["approved", "gate", "findings"]) ||
+      typeof value.approved !== "boolean" ||
+      !["PASS", "BLOCK"].includes(value.gate) ||
+      !Array.isArray(value.findings)) {
+    throw new Error("Independent Security review output failed its strict JSON contract.");
+  }
+  for (const finding of value.findings) {
+    if (!hasExactKeys(finding, ["severity", "file", "line", "vulnerability", "evidence", "remediation"]) ||
+        !SECURITY_SEVERITIES.includes(finding.severity) ||
+        typeof finding.file !== "string" || !finding.file.trim() ||
+        !(finding.line === null || (Number.isSafeInteger(finding.line) && finding.line > 0)) ||
+        typeof finding.vulnerability !== "string" || !finding.vulnerability.trim() ||
+        typeof finding.evidence !== "string" || !finding.evidence.trim() ||
+        typeof finding.remediation !== "string" || !finding.remediation.trim()) {
+      throw new Error("Independent Security review contains an invalid finding.");
+    }
+  }
+  const blockingFinding = value.findings.some((finding) =>
+    finding.severity === "critical" || finding.severity === "high"
+  );
+  if (blockingFinding && (value.approved || value.gate !== "BLOCK")) {
+    throw new Error("Security cannot approve a patch with CRITICAL or HIGH findings.");
+  }
+  if (value.approved !== (value.gate === "PASS")) {
+    throw new Error("Security approval and gate verdict must agree.");
+  }
+  return value;
+}
+
+function validateSpecialist(value) {
+  if (!hasExactKeys(value, ["findings", "constraints", "recommendations"]) ||
+      !stringArray(value.findings, { max: 20 }) ||
+      !stringArray(value.constraints, { max: 20 }) ||
+      !stringArray(value.recommendations, { max: 20 })) {
+    throw new Error("Specialist output must contain findings, constraints and recommendations arrays.");
+  }
+  return value;
+}
+
+export function validateAgentOutput(role, value) {
+  switch (role) {
+    case "chief": return validateChief(value);
+    case "developer": return validateDeveloper(value);
+    case "qa": return validateQa(value);
+    case "security": return validateSecurity(value);
+    case "research":
+    case "product_design":
+    case "database":
+    case "devops":
+    case "performance":
+      return validateSpecialist(value);
+    default:
+      throw new Error("Unknown Agent output contract: " + String(role));
+  }
+}
+
+export function selectOnDemandSpecialists({
+  task = "",
+  requested = [],
+  changedFiles = [],
+} = {}) {
+  if (typeof task !== "string" || !Array.isArray(requested) || !Array.isArray(changedFiles) ||
+      requested.some((item) => typeof item !== "string") ||
+      changedFiles.some((item) => typeof item !== "string")) {
+    throw new Error("Specialist routing inputs have an invalid shape.");
+  }
+  const invalid = requested.filter((item) => !ON_DEMAND_SPECIALISTS.includes(item));
+  if (invalid.length) throw new Error("Unknown requested specialist: " + invalid.join(", "));
+  const text = [task, ...changedFiles].join("\n").toLowerCase();
+  const selected = new Set(requested);
+  if (/\b(current|latest|official|documentation|docs|api|model|version|dependency|osv|research|compare)\b/.test(text)) {
+    selected.add("research");
+  }
+  if (/\b(ui|ux|design|layout|visual|accessibility|mobile|user flow|new feature|product idea|creator experience)\b/.test(text)) {
+    selected.add("product_design");
+  }
+  if (/\b(database|supabase|postgres|postgresql|sql|rls|row level security|migration|schema)\b/.test(text) ||
+      changedFiles.some((file) => /\.(?:sql|prisma)$/.test(file) || /(^|\/)(?:migrations|supabase)\//i.test(file))) {
+    selected.add("database");
+  }
+  if (/\b(devops|cloudflare|worker|wrangler|deployment|deploy|github actions|workflow|ci\/cd|pipeline)\b/.test(text) ||
+      changedFiles.some((file) => file.startsWith(".github/workflows/") || /wrangler\.(?:toml|jsonc?)$/.test(file))) {
+    selected.add("devops");
+  }
+  if (/\b(performance|latency|throughput|memory|bundle size|optimization|fps|frame rate)\b/.test(text)) {
+    selected.add("performance");
+  }
+  return ON_DEMAND_SPECIALISTS.filter((role) => selected.has(role));
+}
+
+export function requiresOwnerApproval({ task = "", changedFiles = [], specialists = [] } = {}) {
+  const text = String(task).toLowerCase();
+  const paths = Array.isArray(changedFiles) ? changedFiles : [];
+  return specialists.includes("database") ||
+    specialists.includes("devops") ||
+    /\b(authentication|authorization|secret|credential|production deploy|database migration|rls policy)\b/.test(text) ||
+    paths.some((file) =>
+      /(^|\/)(?:migrations|supabase)\//i.test(file) ||
+      file.startsWith(".github/workflows/") ||
+      /(^|\/)(?:auth|session|secrets?)\//i.test(file)
+    );
+}
+
+export function evaluateIndependentReview({ qa, security } = {}) {
+  const blockers = [];
+  if (!qa || qa.approved !== true) blockers.push("Independent QA review did not approve the patch.");
+  if (qa && Array.isArray(qa.untested_criteria) && qa.untested_criteria.length) {
+    blockers.push("Acceptance criteria remain untested: " + qa.untested_criteria.join("; "));
+  }
+  if (!security || security.approved !== true || security.gate !== "PASS") {
+    blockers.push("Independent Security review did not pass.");
+  }
+  if (security && Array.isArray(security.findings)) {
+    for (const finding of security.findings) {
+      if (finding?.severity === "critical" || finding?.severity === "high") {
+        blockers.push("Blocking " + String(finding.severity).toUpperCase() + " security finding: " + String(finding.vulnerability || finding.file));
+      }
+    }
+  }
+  return { passed: blockers.length === 0, blockers };
+}

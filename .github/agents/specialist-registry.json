@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "core_agents": [
+    {
+      "id": "chief",
+      "responsibility": "Own task planning, risk classification, specialist routing, checkpoint state and escalation."
+    },
+    {
+      "id": "developer",
+      "responsibility": "Implement the approved scope, run safe local preflight checks and repair only evidenced failures."
+    },
+    {
+      "id": "independent_reviewer",
+      "responsibility": "Independently review the exact diff through parallel QA and Security review tracks."
+    }
+  ],
+  "on_demand_specialists": [
+    {
+      "id": "research",
+      "trigger": "Current external documentation, model, API, dependency or ecosystem facts materially affect the task.",
+      "authority": "Advisory evidence only."
+    },
+    {
+      "id": "product_design",
+      "trigger": "A new user-facing feature, mobile flow, accessibility, layout or interaction design is involved.",
+      "authority": "Advisory product and UX requirements; no scope expansion."
+    },
+    {
+      "id": "database",
+      "trigger": "Supabase, SQL, schema, RLS, migration or data-integrity work is involved.",
+      "authority": "Analysis only; owner approval is mandatory before schema or policy changes."
+    },
+    {
+      "id": "devops",
+      "trigger": "Cloudflare, GitHub Actions, CI/CD, deployment or infrastructure work is involved.",
+      "authority": "Analysis only; owner approval is mandatory before deployment-pipeline or production changes."
+    },
+    {
+      "id": "performance",
+      "trigger": "Latency, throughput, memory, bundle size, FPS or resource optimization is involved.",
+      "authority": "Evidence-backed performance recommendations only."
+    }
+  ],
+  "release_policy": {
+    "release_agent": false,
+    "release_gate": "deterministic",
+    "owner_approval_required_for": [
+      "database_schema_or_rls",
+      "authentication_or_authorization",
+      "secrets_or_credentials",
+      "production_deployment",
+      "deployment_workflows",
+      "rollback"
+    ],
+    "automatic_merge": false,
+    "automatic_production_deploy": false
+  }
+}

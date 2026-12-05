@@ -1,7 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createProviderUsageTracker, resolveAgentProviderForRole } from "./agent-provider-routing.mjs";
-test("per-Agent override and inherit default provider",()=>{const env={AGENT_PROVIDER:"gemini",AGENT_PROVIDER_RESEARCH:"groq",GROQ_API_KEY:"groq-test",GEMINI_API_KEY:"gemini-test"};assert.equal(resolveAgentProviderForRole("research",env).provider,"groq");assert.equal(resolveAgentProviderForRole("qa",env).provider,"gemini");assert.equal(resolveAgentProviderForRole("qa",{...env,AGENT_PROVIDER_QA:"inherit"}).provider,"gemini");});
-test("Cloudflare route uses its own account credentials",()=>{const r=resolveAgentProviderForRole("security_review",{AGENT_PROVIDER:"gemini",AGENT_PROVIDER_SECURITY_REVIEW:"cloudflare",CLOUDFLARE_API_TOKEN:"test",CLOUDFLARE_ACCOUNT_ID:"a".repeat(32)});assert.equal(r.provider,"cloudflare");assert.equal(r.accountId,"a".repeat(32));});
-test("usage is aggregated by provider with per-Agent attribution",()=>{const t=createProviderUsageTracker();t.record("research","groq",{ok:true},{prompt_tokens:10,output_tokens:5,total_tokens:15});t.record("qa","groq",{ok:false},{prompt_tokens:20,total_tokens:20,estimated:true});t.record("developer","gemini",{ok:true},{prompt_tokens:7,output_tokens:3,total_tokens:10});const s=t.summary(),g=s.find(x=>x.provider==="groq");assert.equal(s.length,2);assert.equal(g.requests,2);assert.equal(g.succeeded,1);assert.equal(g.failed,1);assert.equal(g.total_tokens,35);assert.equal(g.estimated_records,1);assert.equal(g.agents.research.total_tokens,15);assert.equal(g.agents.qa.total_tokens,20);});
-test("unknown Agent route fails closed",()=>assert.throws(()=>resolveAgentProviderForRole("unknown",{}),/Unknown Agent provider route/));
+import { AGENT_PROVIDER_ROLES, createProviderUsageTracker, resolveAgentProviderForRole } from "./agent-provider-routing.mjs";
+
+test("exposes only core Agent and on-demand specialist provider routes", () => {
+  assert.deepEqual(AGENT_PROVIDER_ROLES, [
+    "chief", "developer", "independent_reviewer",
+    "research", "product_design", "database", "devops", "performance",
+  ]);
+});
+
+test("core Agent routes support per-role overrides and inherited defaults", () => {
+  const env = {
+    AGENT_PROVIDER: "gemini",
+    AGENT_PROVIDER_CHIEF: "groq",
+    AGENT_PROVIDER_INDEPENDENT_REVIEWER: "cloudflare",
+    GROQ_API_KEY: "groq-test",
+    CLOUDFLARE_API_TOKEN: "test-token",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    GEMINI_API_KEY: "gemini-test",
+  };
+  assert.equal(resolveAgentProviderForRole("chief", env).provider, "groq");
+  assert.equal(resolveAgentProviderForRole("independent_reviewer", env).provider, "cloudflare");
+  assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
+});
+
+test("legacy internal role names resolve to their owning core Agent", () => {
+  const env = { AGENT_PROVIDER: "gemini", GEMINI_API_KEY: "gemini-test" };
+  assert.equal(resolveAgentProviderForRole("goal_planner", env).provider, "gemini");
+  assert.equal(resolveAgentProviderForRole("debugger", env).provider, "gemini");
+  assert.equal(resolveAgentProviderForRole("qa", env).provider, "gemini");
+  assert.equal(resolveAgentProviderForRole("security_review", env).provider, "gemini");
+  assert.equal(resolveAgentProviderForRole("product_ux", env).provider, "gemini");
+});
+
+test("on-demand specialists can use dedicated providers", () => {
+  const env = {
+    AGENT_PROVIDER: "gemini",
+    AGENT_PROVIDER_DATABASE: "groq",
+    GROQ_API_KEY: "groq-test",
+  };
+  assert.equal(resolveAgentProviderForRole("database", env).provider, "groq");
+});
+
+test("usage is aggregated by core Agent and provider", () => {
+  const tracker = createProviderUsageTracker();
+  tracker.record("independent_reviewer", "groq", { ok: true }, { prompt_tokens: 10, output_tokens: 5, total_tokens: 15 });
+  tracker.record("independent_reviewer", "groq", { ok: false }, { prompt_tokens: 20, total_tokens: 20, estimated: true });
+  tracker.record("developer", "gemini", { ok: true }, { prompt_tokens: 7, output_tokens: 3, total_tokens: 10 });
+  const summary = tracker.summary();
+  const groq = summary.find((item) => item.provider === "groq");
+  assert.equal(summary.length, 2);
+  assert.equal(groq.requests, 2);
+  assert.equal(groq.succeeded, 1);
+  assert.equal(groq.failed, 1);
+  assert.equal(groq.total_tokens, 35);
+  assert.equal(groq.estimated_records, 1);
+  assert.equal(groq.agents.independent_reviewer.total_tokens, 35);
+});
+
+test("unknown Agent route fails closed", () => {
+  assert.throws(() => resolveAgentProviderForRole("release", {}), /Unknown Agent provider route/);
+});
