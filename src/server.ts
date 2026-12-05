@@ -155,7 +155,24 @@ export default {
     const workerEnv = await resolveWorkerEnv(env);
     const url = new URL(request.url);
     if (url.pathname === "/health") {
-      return createHealthResponse(request, workerEnv.APP_VERSION);
+      if (request.method !== "GET") {
+        return createHealthResponse(request, workerEnv.APP_VERSION, false);
+      }
+
+      try {
+        const handler = await getServerEntry();
+        return createHealthResponse(
+          request,
+          workerEnv.APP_VERSION,
+          typeof handler.fetch === "function",
+        );
+      } catch (error) {
+        console.error("SSR server entry failed to load during health check", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: error instanceof Error ? error.message : "Non-Error rejection",
+        });
+        return createHealthResponse(request, workerEnv.APP_VERSION, false);
+      }
     }
     if (url.pathname === "/internal/ai-maintenance/diagnostics") {
       if (request.method !== "GET") {
