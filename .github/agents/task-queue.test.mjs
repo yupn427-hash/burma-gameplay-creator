@@ -145,6 +145,8 @@ test("requires exact verified release evidence for newly completed issue-backed 
   const task = baseTask("released-task", {
     status: "completed",
     issue_url: "https://github.com/acme/repo/issues/42",
+    pr_url: "https://github.com/acme/repo/pull/42",
+    commit_sha: "merge-456",
     completed_at: "2026-12-05T00:00:00.000Z",
     evidence: "Merged PR #42",
   });
