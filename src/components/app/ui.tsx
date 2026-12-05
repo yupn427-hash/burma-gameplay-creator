@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import { NeonLoading } from "./NeonLoading";
 export { NeonLoading } from "./NeonLoading";
 import type { TaskStatus } from "@/lib/use-task";
@@ -123,7 +123,7 @@ export function RunButton({ status, onClick, onCancel, label, disabled }: { stat
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
-        {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />{en ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
+        {status === "loading" ? <NeonLoading compact label={en ? "Working..." : "လုပ်ဆောင်နေသည်..."} /> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
       </button>
       {status === "loading" && onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
     </div>
