@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createChiefProposalReviewCheckpoint, createChiefIssueCommentArgs } from "./chief-proposal-review-checkpoint.mjs";
+import { buildChiefProposalReviewInput } from "./chief-proposal-review-input.mjs";
 
 const proposals = [
   { id: "roadmap-stage-2-add-search-a1", title: "Add search", risk: "routine", requires_owner_review: false },
@@ -66,4 +67,24 @@ test("Chief checkpoint CLI always supplies an explicit repository", () => {
   assert.deepEqual(createChiefIssueCommentArgs("239", "checkpoint", "owner/repo"), ["issue", "comment", "239", "--repo", "owner/repo", "--body", "checkpoint"]);
   assert.throws(() => createChiefIssueCommentArgs("239", "checkpoint", ""), /GITHUB_REPOSITORY/);
   assert.throws(() => createChiefIssueCommentArgs("not-an-issue", "checkpoint", "owner/repo"), /issue number/);
+});
+
+test("reconstructs the exact combined roadmap and maintenance proposal families", () => {
+  const now = "2026-12-05T08:00:00.000Z";
+  const queue = { schema_version: 1, tasks: [
+    { id: "stale", title: "Stale task", status: "in_progress", updated_at: "2026-12-05T05:00:00.000Z" },
+    { id: "blocked", title: "Blocked task", status: "blocked" },
+  ] };
+  const roadmapText = [
+    "# Roadmap",
+    "## Stage 2 — Planning",
+    "- [ ] Add a bounded roadmap capability.",
+  ].join("\n");
+  const input = buildChiefProposalReviewInput({ queue, roadmapText, now });
+  assert.equal(input.generated_at, now);
+  assert.equal(input.proposals.length, 3);
+  assert.ok(input.proposals.some((item) => item.id.startsWith("roadmap-")));
+  assert.ok(input.proposals.some((item) => item.signal_type === "stale_in_progress"));
+  assert.ok(input.proposals.some((item) => item.signal_type === "blocked_task"));
+  assert.deepEqual(input.knownTaskIds, ["stale", "blocked"]);
 });
