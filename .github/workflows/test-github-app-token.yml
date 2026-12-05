@@ -31,3 +31,4 @@ jobs:
             exit 1
           fi
           echo "SUCCESS: GitHub App installation token was created. Token value was not printed."
+          echo "Smoke test revision: 2"
