@@ -213,3 +213,41 @@ test("a malformed goal-plan on one task does not abort reconciliation of another
   assert.equal(result.queue.tasks[1].status, "completed");
   assert.equal(result.queue.tasks[1].commit_sha, "abc123");
 });
+
+test("publication failures retry after 24 hours without consuming an implementation attempt", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  for (const kind of ["publish_error", "github_permissions"]) {
+    const payload = Buffer.from(JSON.stringify({
+      kind,
+      retry_after: new Date(now + 24 * 3600_000).toISOString(),
+      message: "PR publication is unavailable"
+    })).toString("base64");
+    const result = await reconcileQueue(queueWith(), {
+      getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+      getPullRequest: async () => { throw new Error("PR lookup must not run after publication failure"); },
+      now
+    });
+    assert.equal(result.queue.tasks[0].status, "retry_wait");
+    assert.equal(result.queue.tasks[0].failure_kind, kind);
+    assert.equal(result.queue.tasks[0].attempt_count, 1);
+    assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+  }
+});
+
+test("validation failures use bounded six-hour retry and retain the consumed attempt", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "validation_error",
+    retry_after: new Date(now + 6 * 3600_000).toISOString(),
+    message: "Isolated patch validation failed"
+  })).toString("base64");
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [{ user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after validation failure"); },
+    now
+  });
+  assert.equal(result.queue.tasks[0].status, "retry_wait");
+  assert.equal(result.queue.tasks[0].failure_kind, "validation_error");
+  assert.equal(result.queue.tasks[0].attempt_count, 2);
+  assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 6 * 3600_000);
+});
