@@ -270,3 +270,26 @@ test("refuses corrupt journal bytes without deleting the recovery journal", asyn
   await assert.rejects(recoverQueueStatePair(queuePath, statePath), /invalid queue bytes/);
   await fs.access(journalPath);
 });
+
+test("preserves committed recovery evidence when either current file is invalid", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-invalid-committed-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const journalPath = path.join(root, ".queue-state-restore-journal.json");
+  await fs.writeFile(queuePath, "{invalid");
+  await fs.writeFile(statePath, JSON.stringify({ schema_version: 1 }));
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 2,
+    phase: "committed",
+    queue_file: "tasks.json",
+    state_file: "state.json",
+    original_queue: Buffer.from(JSON.stringify({ schema_version: 1 })).toString("base64"),
+    original_state: Buffer.from(JSON.stringify({ schema_version: 1 })).toString("base64"),
+  }));
+  await assert.rejects(
+    recoverQueueStatePair(queuePath, statePath),
+    /invalid current file pair/,
+  );
+  await fs.access(journalPath);
+});
