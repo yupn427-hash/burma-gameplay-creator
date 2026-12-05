@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo } from "@/components/app/ui";
+import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 
 type SavedIdea = { id: string; game: string | null; idea: string; created_at?: string };
@@ -90,7 +90,7 @@ function Page() {
         {loading && <button type="button" className="btn btn-ghost" onClick={() => { loadController.current?.abort(); setLoading(false); }}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
         {deleting && <button type="button" className="btn btn-ghost" onClick={() => { deleteController.current?.abort(); setDeleting(null); }}>{en ? "Cancel delete" : "ဖျက်မှုရပ်ရန်"}</button>}
       </div>
-      {loading ? <div className="panel py-10 text-center text-sm text-muted-foreground">{en ? "Loading saved results..." : "မှတ်တမ်းများ ဖတ်နေသည်..."}</div>
+      {loading ? <div className="panel"><NeonLoading variant="agent" label={en ? "Loading saved results..." : "မှတ်တမ်းများ ဖတ်နေသည်..."} caption={en ? "Syncing your saved creator work" : "သိမ်းဆည်းထားသော Creator မှတ်တမ်းများကို ဖတ်နေပါသည်"} /></div>
         : filtered.length === 0 ? <div className="panel py-10 text-center text-sm text-muted-foreground">{items.length ? (en ? "No saved results match your search." : "ရှာဖွေမှုနှင့် ကိုက်ညီသော မှတ်တမ်း မရှိပါ။") : (en ? "No saved results yet. Use the Save button below an AI result to keep it here." : "သိမ်းထားသော ရလဒ် မရှိသေးပါ။ AI ရလဒ်တစ်ခုချင်းစီအောက်ရှိ သိမ်းရန် ခလုတ်ကို အသုံးပြုပါ။")}</div>
         : <div className="grid gap-3 md:grid-cols-2">
           {filtered.map((item) => (
