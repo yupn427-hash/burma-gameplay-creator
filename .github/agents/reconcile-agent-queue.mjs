@@ -4,8 +4,9 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
-import { evaluateReleaseEvidence } from "./release-evidence.mjs";
+import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
 import { writeQueueStatePair } from "./queue-state-persistence.mjs";
+import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -20,8 +21,17 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
+  let maintenanceEvidence;
+  if (typeof getMaintenanceEvidence === "function") {
+    try {
+      maintenanceEvidence = await getMaintenanceEvidence();
+    } catch (error) {
+      maintenanceEvidence = null;
+      console.warn("External maintenance evidence unavailable; external proposals will be revalidated as absent: " + String(error?.message || error).slice(0, 240));
+    }
+  }
   let changed = 0;
   for (const task of queue.tasks) {
     if (!["in_progress", "awaiting_validation"].includes(task.status) || !task.issue_url) continue;
@@ -30,7 +40,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, maintenanceEvidence, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -41,7 +51,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   return { queue, changed };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, maintenanceEvidence, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
@@ -67,7 +77,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
       changed++;
     }
   }
-  const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, issueNumber: issueMatch[1], now });
+  const chiefResult = reconcileChiefProposalReview(queue, comments, { roadmapMarkdown, maintenanceEvidence, issueNumber: issueMatch[1], now });
   if (chiefResult.addedTaskIds.length) {
     queue.tasks = chiefResult.queue.tasks;
     queue.updated_at = chiefResult.queue.updated_at;
@@ -223,6 +233,19 @@ async function main() {
     getPullRequestFiles: (number) => ghPaginatedArray([
       "repos/" + repo + "/pulls/" + number + "/files?per_page=100"
     ]).map((file) => file.filename),
+    getMaintenanceEvidence: async () => {
+      if (process.env.MAINTENANCE_EVIDENCE_PATH) {
+        const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
+        if (Buffer.byteLength(raw, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+        const evidence = JSON.parse(raw);
+        if (!evidence || evidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
+        return evidence;
+      }
+      return collectMaintenanceEvidenceFromGitHub({
+        repository: repo,
+        lockText: await fs.readFile(path.join(ROOT, "bun.lock"), "utf8"),
+      });
+    },
   });
   if (result.changed) {
     const statePath = path.join(ROOT, ".github/agents/state.json");
