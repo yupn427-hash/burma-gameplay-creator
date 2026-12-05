@@ -34,10 +34,16 @@ const proposals = [
   { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-a-6gsth9", title: "Add a bounded research cache.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
   { id: "roadmap-stage-2-autonomous-discovery-and-planning-add-r-41qm3a", title: "Add routine planning telemetry.", stage: "Stage 2 — Autonomous discovery and planning", risk: "routine" },
 ];
-function checkpoint(decisions, { user = "github-actions[bot]", userType = "Bot", recordedAt = "2026-12-02T01:00:00.000Z" } = {}) {
+function checkpoint(decisions, {
+  user = "github-actions[bot]",
+  userType = "Bot",
+  recordedAt = "2026-12-02T01:00:00.000Z",
+  maintenanceEvidence = null,
+} = {}) {
   const payload = Buffer.from(JSON.stringify({
     schema_version: 1,
     recorded_at: recordedAt,
+    maintenance_evidence: maintenanceEvidence,
     decisions,
     unreviewed_ids: [],
   })).toString("base64");
@@ -255,4 +261,59 @@ test("does not import a maintenance proposal after its source signal has resolve
   const result = reconcileChiefProposalReview(resolved, checkpoint([decision]), { roadmapMarkdown: roadmap, now });
   assert.deepEqual(result.addedTaskIds, []);
   assert.match(result.skipped, /stale or absent/);
+});
+
+test("imports a Chief-approved external maintenance proposal only while its evidence is current", () => {
+  const queue = seedQueue();
+  const now = Date.parse("2026-12-02T02:00:00.000Z");
+  const evidence = {
+    schema_version: 1,
+    generated_at: new Date(now).toISOString(),
+    workflow_history: {
+      failed_deployment: {
+        run_id: 808,
+        run_number: 808,
+        head_sha: "failed-deploy-sha",
+        conclusion: "failure",
+        url: "https://github.com/acme/repo/actions/runs/808",
+      },
+      flaky_tests: [],
+    },
+    dependency_scan: { status: "ok", advisories: [] },
+  };
+  const proposal = buildMaintenanceTaskProposals({ queue, evidence, now: new Date(now).toISOString() })
+    .proposals.find((item) => item.signal_type === "failed_deployment");
+  assert.ok(proposal);
+  const decision = {
+    ...accepted,
+    id: proposal.id,
+    proposal_title: proposal.title,
+    dependencies: [],
+    description: "Inspect the exact failed deployment and document the first failing step.",
+  };
+  const comments = checkpoint([decision], { maintenanceEvidence: evidence });
+  const imported = reconcileChiefProposalReview(queue, comments, {
+    roadmapMarkdown: roadmap,
+    maintenanceEvidence: evidence,
+    issueNumber: 44,
+    now,
+  });
+  assert.deepEqual(imported.addedTaskIds, [proposal.id]);
+  const task = imported.queue.tasks.find((item) => item.id === proposal.id);
+  assert.equal(task.source_proposal_kind, "maintenance");
+  assert.equal(task.source_evidence_id, "workflow-run:808");
+  assert.equal(task.signal_type, "failed_deployment");
+  assert.equal(task.maintenance_signal_key, proposal.maintenance_signal_key);
+
+  const resolvedEvidence = {
+    ...evidence,
+    workflow_history: { failed_deployment: null, flaky_tests: [] },
+  };
+  const rejected = reconcileChiefProposalReview(queue, comments, {
+    roadmapMarkdown: roadmap,
+    maintenanceEvidence: resolvedEvidence,
+    now,
+  });
+  assert.deepEqual(rejected.addedTaskIds, []);
+  assert.match(rejected.skipped, /stale or absent/);
 });
