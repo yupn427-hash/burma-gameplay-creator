@@ -62,6 +62,8 @@ jobs:
           NODE
 
       - name: Publish read-only queue discovery in the run summary
+        env:
+          MAINTENANCE_EVIDENCE_PATH: /tmp/maintenance-evidence.json
         run: node .github/agents/discovery-report.mjs >> "$GITHUB_STEP_SUMMARY"
 
       - name: Reconcile previous task issues with PR merge evidence
