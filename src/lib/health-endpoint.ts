@@ -1,7 +1,7 @@
 export function createHealthResponse(
   request: Request,
   appVersion?: string,
-  serverEntryAvailable = true,
+  serverEntryAvailable: boolean,
 ): Response {
   if (request.method !== 'GET') {
     return new Response('Method Not Allowed', {
