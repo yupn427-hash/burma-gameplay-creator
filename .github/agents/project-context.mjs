@@ -30,36 +30,60 @@ function priority(file) {
   return 3;
 }
 
-/** Select a deterministic, bounded set of non-sensitive repository context files. */
-export function selectProjectContextFiles(trackedFiles, limit = 90) {
+/** Select safe context files, placing task-referenced files before general context. */
+export function selectProjectContextFiles(trackedFiles, limit = 90, preferredFiles = []) {
   if (!Array.isArray(trackedFiles)) throw new Error("Tracked files must be an array.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new Error("Context file limit must be an integer from 1 to 200.");
-  return [...new Set(trackedFiles.filter(isSafeContextPath))]
-    .sort((a, b) => priority(a) - priority(b) || (a < b ? -1 : a > b ? 1 : 0))
-    .slice(0, limit);
+  if (!Array.isArray(preferredFiles)) throw new Error("Preferred context files must be an array.");
+  const safeFiles = [...new Set(trackedFiles.filter(isSafeContextPath))];
+  const available = new Set(safeFiles);
+  const preferred = [...new Set(preferredFiles.filter((file) => isSafeContextPath(file) && available.has(file)))];
+  if (preferred.length > limit) throw new Error("Task references more required context files than the configured file limit.");
+  const general = safeFiles
+    .filter((file) => !preferred.includes(file))
+    .sort((a, b) => priority(a) - priority(b) || (a < b ? -1 : a > b ? 1 : 0));
+  return [...preferred, ...general].slice(0, limit);
 }
 
-/** Format selected files under strict per-file and total character budgets. */
-export function formatProjectContext(entries, { maxFileChars = 3500, maxTotalChars = 60000 } = {}) {
+/** Format context with bounded files; required task files must be complete or fail closed. */
+export function formatProjectContext(entries, { maxFileChars = 12000, maxTotalChars = 80000, requiredFullPaths = [] } = {}) {
   if (!Array.isArray(entries)) throw new Error("Context entries must be an array.");
+  if (!Array.isArray(requiredFullPaths)) throw new Error("Required full context paths must be an array.");
   if (!Number.isInteger(maxFileChars) || maxFileChars < 1 || !Number.isInteger(maxTotalChars) || maxTotalChars < 1) {
     throw new Error("Context character limits must be positive integers.");
+  }
+  const byPath = new Map(entries.filter((entry) => entry && typeof entry.path === "string").map((entry) => [entry.path, entry]));
+  for (const requiredPath of requiredFullPaths) {
+    const entry = byPath.get(requiredPath);
+    if (!entry || typeof entry.content !== "string") throw new Error("Required task context file could not be read: " + requiredPath);
+    if (entry.content.length > maxFileChars) throw new Error("Required task context file exceeds the complete-file context limit: " + requiredPath);
   }
   const chunks = [];
   let used = 0;
   for (const entry of entries) {
     if (!entry || typeof entry.path !== "string" || typeof entry.content !== "string") continue;
+    const required = requiredFullPaths.includes(entry.path);
     const header = "\n--- " + entry.path + " ---\n";
     const remaining = maxTotalChars - used;
     const available = remaining - header.length;
-    if (available <= 0) break;
+    if (available <= 0) {
+      if (required) throw new Error("Required task context file does not fit in the total context budget: " + entry.path);
+      break;
+    }
     const truncated = entry.content.length > Math.min(maxFileChars, available);
+    if (required && truncated) throw new Error("Required task context file would be truncated: " + entry.path);
     const marker = truncated ? "\n[truncated]" : "";
     const contentBudget = Math.min(maxFileChars, available - marker.length);
-    if (contentBudget < 0) break;
+    if (contentBudget < 0) {
+      if (required) throw new Error("Required task context file does not fit in the total context budget: " + entry.path);
+      break;
+    }
     const content = entry.content.slice(0, contentBudget);
     const chunk = header + content + (truncated ? marker : "");
-    if (chunk.length > remaining) break;
+    if (chunk.length > remaining) {
+      if (required) throw new Error("Required task context file does not fit in the total context budget: " + entry.path);
+      break;
+    }
     chunks.push(chunk);
     used += chunk.length;
     if (truncated || used >= maxTotalChars) break;

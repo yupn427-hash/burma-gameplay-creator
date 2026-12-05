@@ -44,12 +44,29 @@ const ROOT = process.cwd();
 
 async function readProjectContext() {
   const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
-  const selected = selectProjectContextFiles(tracked);
+  // Exact paths named in the task are the most reliable signal of required context.
+  // Prioritize these files and fail closed rather than silently supplying a truncated file.
+  const preferredFiles = tracked.filter((file) => TASK.includes(file));
+  const selected = selectProjectContextFiles(tracked, 90, preferredFiles);
   const entries = await Promise.all(selected.map(async (file) => {
     try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
-    catch { return { path: file, content: "" }; }
+    catch (error) {
+      if (preferredFiles.includes(file)) throw new Error("Could not read required task context file " + file + ": " + String(error.message || error));
+      return { path: file, content: "" };
+    }
   }));
-  return formatProjectContext(entries);
+  const context = formatProjectContext(entries, {
+    maxFileChars: 12000,
+    maxTotalChars: 80000,
+    requiredFullPaths: preferredFiles,
+  });
+  console.log("PROJECT_CONTEXT " + JSON.stringify({
+    selected_files: selected.length,
+    required_task_files: preferredFiles,
+    complete_required_files: preferredFiles.length,
+    context_chars: context.length,
+  }));
+  return context;
 }
 async function readRoadmapProposals() {
   const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()

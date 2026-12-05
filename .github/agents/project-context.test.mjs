@@ -28,7 +28,18 @@ test("selection is deterministic and respects the file limit", () => {
   assert.deepEqual(selectProjectContextFiles(files, 4), selectProjectContextFiles([...files].reverse(), 4));
 });
 
-test("formats bounded context and marks truncated files", () => {
+test("prioritizes exact task-referenced files ahead of general context", () => {
+  const target = ".github/agents/issue-trigger-policy.test.mjs";
+  const selected = selectProjectContextFiles([
+    "README.md",
+    ".github/agents/a-agent.mjs",
+    target,
+    ".github/agents/z-agent.mjs",
+  ], 3, [target]);
+  assert.deepEqual(selected, [target, "README.md", ".github/agents/a-agent.mjs"]);
+});
+
+test("formats bounded context and marks non-required files that are truncated", () => {
   const context = formatProjectContext([
     { path: "package.json", content: "1234567890" },
     { path: "README.md", content: "should not fit" },
@@ -39,9 +50,35 @@ test("formats bounded context and marks truncated files", () => {
   assert.ok(context.length <= 40);
 });
 
+test("includes complete required task files even when they exceed the legacy per-file budget", () => {
+  const source = "const completeSource = true;\n".repeat(250);
+  const context = formatProjectContext([
+    { path: ".github/agents/issue-trigger-policy.test.mjs", content: source },
+    { path: "README.md", content: "general context" },
+  ], {
+    maxFileChars: 12000,
+    maxTotalChars: 14000,
+    requiredFullPaths: [".github/agents/issue-trigger-policy.test.mjs"],
+  });
+  assert.ok(context.includes(source));
+  assert.doesNotMatch(context, /truncated/);
+});
+
+test("fails closed when a required task file is missing or would be truncated", () => {
+  const target = ".github/agents/issue-trigger-policy.test.mjs";
+  assert.throws(() => formatProjectContext([], { requiredFullPaths: [target] }), /could not be read/);
+  assert.throws(() => formatProjectContext([
+    { path: target, content: "x".repeat(20) },
+  ], { maxFileChars: 10, requiredFullPaths: [target] }), /exceeds the complete-file context limit/);
+  assert.throws(() => formatProjectContext([
+    { path: target, content: "x".repeat(20) },
+  ], { maxFileChars: 30, maxTotalChars: 10, requiredFullPaths: [target] }), /does not fit/);
+});
+
 test("rejects invalid limits and malformed input collections", () => {
   assert.throws(() => selectProjectContextFiles("not-an-array"), /array/);
   assert.throws(() => selectProjectContextFiles([], 0), /limit/);
+  assert.throws(() => selectProjectContextFiles([], 90, "bad"), /array/);
   assert.throws(() => formatProjectContext({}, {}), /array/);
   assert.throws(() => formatProjectContext([], { maxTotalChars: 0 }), /limits/);
 });
