@@ -51,18 +51,53 @@ test("does not claim tasks with unfinished dependencies", async (t) => {
   const second = run(root, "claim");
   assert.equal(JSON.parse(second.stdout.trim()).claimed, false);
 });
-test("requires evidence before marking a task completed", async (t) => {
+test("rejects direct task completion even when an arbitrary evidence string is supplied", async (t) => {
   const root = await fixture([baseTask("evidence-task")]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   assert.equal(run(root, "claim").status, 0);
-  const rejected = run(root, "complete", "evidence-task");
+  const rejected = run(root, "complete", "evidence-task", "evidence=commit-abc123");
   assert.notEqual(rejected.status, 0);
-  assert.match(rejected.stderr, /Completion requires evidence/);
-  const accepted = run(root, "complete", "evidence-task", "evidence=commit-abc123");
-  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(rejected.stderr, /only verified release reconciliation may complete a task/);
   const task = (await readQueue(root)).tasks[0];
-  assert.equal(task.status, "completed");
-  assert.equal(task.evidence, "commit-abc123");
+  assert.equal(task.status, "in_progress");
+  assert.equal(task.evidence, undefined);
+});
+
+test("requires exact verified release evidence for newly completed issue-backed tasks", () => {
+  const task = baseTask("released-task", {
+    status: "completed",
+    issue_url: "https://github.com/acme/repo/issues/42",
+    completed_at: "2026-12-05T00:00:00.000Z",
+    evidence: "Merged PR #42",
+  });
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [task] }),
+    /missing verified release evidence/,
+  );
+  const verified = {
+    ...task,
+    completion_version: 2,
+    release_evidence: {
+      schema_version: 1,
+      pr_head_sha: "pr-head-123",
+      merge_commit_sha: "merge-456",
+      pr_workflows: {
+        CI: { run_id: 1, run_number: 1, head_sha: "pr-head-123" },
+        "Browser E2E": { run_id: 2, run_number: 2, head_sha: "pr-head-123" },
+      },
+      main_ci_run_id: 3,
+      deployment_run_id: 4,
+      deployment_conclusion: "success",
+    },
+  };
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [verified] }));
+  assert.throws(
+    () => validateTaskQueue({ schema_version: 1, tasks: [{
+      ...verified,
+      release_evidence: { ...verified.release_evidence, deployment_conclusion: "failure" },
+    }] }),
+    /missing verified release evidence/,
+  );
 });
 test("applies bounded retry backoff and blocks after the maximum attempts", async (t) => {
   const root = await fixture([baseTask("retry-task", { attempt_count: 4, status: "in_progress" })]);
