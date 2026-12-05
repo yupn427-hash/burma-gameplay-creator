@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { validateTaskQueue } from "./task-queue.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
 import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
+import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 
 export function createChiefIssueCommentArgs(issueNumber, comment, repository = process.env.GITHUB_REPOSITORY || "") {
@@ -11,6 +12,15 @@ export function createChiefIssueCommentArgs(issueNumber, comment, repository = p
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) throw new Error("GITHUB_REPOSITORY must be set to owner/repository for issue checkpoint persistence.");
   if (typeof comment !== "string" || !comment.trim()) throw new Error("A non-empty checkpoint comment is required.");
   return ["issue", "comment", String(issueNumber), "--repo", repository, "--body", comment];
+}
+
+export function buildChiefProposalReviewCandidates({ roadmapMarkdown, queue, now = queue?.updated_at || new Date().toISOString() } = {}) {
+  if (typeof roadmapMarkdown !== "string" || !roadmapMarkdown.trim()) throw new Error("Trusted roadmap content is required.");
+  validateTaskQueue(queue);
+  const discovery = discoverUnmetRoadmapItems(roadmapMarkdown);
+  const roadmapResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
+  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now, limit: 10 });
+  return [...roadmapResult.proposals, ...maintenanceResult.proposals].slice(0, 15);
 }
 
 export function createChiefProposalReviewCheckpoint(raw, { proposals, knownTaskIds, recordedAt = new Date().toISOString() } = {}) {
@@ -65,10 +75,9 @@ async function main() {
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
   const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
-  const discovery = discoverUnmetRoadmapItems(roadmap);
-  const proposalResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
+  const proposals = buildChiefProposalReviewCandidates({ roadmapMarkdown: roadmap, queue });
   const checkpoint = createChiefProposalReviewCheckpoint(raw, {
-    proposals: proposalResult.proposals,
+    proposals,
     knownTaskIds: queue.tasks.map((task) => task.id),
   });
   execFileSync("gh", createChiefIssueCommentArgs(issueNumber, checkpoint.comment), { stdio: "inherit", env: process.env });
