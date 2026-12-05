@@ -99,28 +99,40 @@ export async function scanLockedDependencies(lockText, {
   const packageAdvisories = new Map();
   for (let offset = 0; offset < packages.length; offset += MAX_QUERY_BATCH) {
     const batch = packages.slice(offset, offset + MAX_QUERY_BATCH);
-    const payload = {
-      queries: batch.map((item) => ({
+    let pending = batch.map((item) => ({
+      item,
+      query: {
         package: { name: item.name, ecosystem: "npm" },
         version: item.version,
-      })),
-    };
-    const response = await requestJson(fetchImpl, OSV_QUERY_BATCH_URL, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify(payload),
-    }, timeoutMs);
-    if (!Array.isArray(response?.results) || response.results.length !== batch.length) {
-      throw new Error("OSV querybatch returned a result count that does not match the package batch.");
-    }
-    response.results.forEach((result, index) => {
-      for (const vulnerability of Array.isArray(result?.vulns) ? result.vulns : []) {
-        if (typeof vulnerability?.id !== "string" || !vulnerability.id.trim()) continue;
-        const existing = packageAdvisories.get(vulnerability.id) || [];
-        existing.push(batch[index]);
-        packageAdvisories.set(vulnerability.id, existing);
+      },
+    }));
+    while (pending.length) {
+      const response = await requestJson(fetchImpl, OSV_QUERY_BATCH_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ queries: pending.map((entry) => entry.query) }),
+      }, timeoutMs);
+      if (!Array.isArray(response?.results) || response.results.length !== pending.length) {
+        throw new Error("OSV querybatch returned a result count that does not match the package batch.");
       }
-    });
+      const nextPage = [];
+      response.results.forEach((result, index) => {
+        const entry = pending[index];
+        for (const vulnerability of Array.isArray(result?.vulns) ? result.vulns : []) {
+          if (typeof vulnerability?.id !== "string" || !vulnerability.id.trim()) continue;
+          const existing = packageAdvisories.get(vulnerability.id) || [];
+          existing.push(entry.item);
+          packageAdvisories.set(vulnerability.id, existing);
+        }
+        if (typeof result?.next_page_token === "string" && result.next_page_token) {
+          nextPage.push({
+            item: entry.item,
+            query: { ...entry.query, page_token: result.next_page_token },
+          });
+        }
+      });
+      pending = nextPage;
+    }
   }
 
   const advisoryIds = [...packageAdvisories.keys()].sort();
