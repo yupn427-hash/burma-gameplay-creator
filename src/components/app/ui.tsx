@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
 import { NeonLoading } from "./NeonLoading";
+export { NeonLoading } from "./NeonLoading";
 import type { TaskStatus } from "@/lib/use-task";
 import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
