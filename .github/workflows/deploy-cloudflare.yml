@@ -110,10 +110,16 @@ jobs:
           body_file="$(mktemp)"
           trap 'rm -f "$headers_file" "$body_file"' EXIT
 
-          curl --location --fail --silent --show-error --max-time 20 \
+          http_status="$(curl --location --fail --silent --show-error --max-time 20 \
             --dump-header "$headers_file" \
             --output "$body_file" \
-            "$HOME_URL"
+            --write-out '%{http_code}' \
+            "$HOME_URL")"
+
+          if [[ "$http_status" != "200" ]]; then
+            echo "::error::Homepage returned HTTP $http_status; expected HTTP 200."
+            exit 1
+          fi
 
           final_content_type="$(awk '/^[Cc]ontent-[Tt]ype:/ { value = tolower($0) } END { print value }' "$headers_file")"
           if ! grep -Eqi '^content-type:[[:space:]]*text/html([;[:space:]]|$)' <<<"$final_content_type"; then
