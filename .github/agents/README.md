@@ -62,7 +62,7 @@ The GitHub-connected client must have permission to create issues in this reposi
 - A failed first validation gets one Debugger attempt. If the repair still fails, the workflow fails and does not create a PR.
 - The validation workflow does not check out or execute PR code with privileged write permissions.
 - A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
-- The separate policy workflow has read-only repository permissions and cannot merge PRs.
+- The separate policy workflow has no `contents: write` or `pull-requests: write` permission and cannot merge PRs.
 
 ## Autonomous organization foundation
 
