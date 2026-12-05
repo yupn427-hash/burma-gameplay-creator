@@ -30,7 +30,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -41,7 +41,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   return { queue, changed };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, roadmapMarkdown, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
