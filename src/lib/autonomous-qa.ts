@@ -100,12 +100,12 @@ export async function verifyCloudflareHealth(
       ? record.version
       : 'unknown';
 
-    if (!response.ok) {
+    if (response.status !== 200) {
       return finish({
         healthy: false,
         statusCode: response.status,
         version,
-        error: `Health endpoint returned HTTP ${response.status}.`,
+        error: `Health endpoint returned HTTP ${response.status}; expected HTTP 200.`,
       });
     }
 
