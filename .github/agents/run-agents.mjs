@@ -134,7 +134,7 @@ async function collectGeneratedPreflightErrors(entries) {
       try {
         const baseline = execFileSync("git", ["show", "HEAD:" + entry.path], { encoding: "utf8" });
         const current = await fs.readFile(destination, "utf8");
-        const countTests = (source) => (source.match(/\\b(?:test|it)\\s*\\(/g) || []).length;
+        const countTests = (source) => (source.match(/\b(?:test|it)\s*\(/g) || []).length;
         const baselineCount = countTests(baseline);
         const currentCount = countTests(current);
         if (currentCount < baselineCount) {
