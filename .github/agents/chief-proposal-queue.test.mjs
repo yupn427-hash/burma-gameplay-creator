@@ -280,7 +280,6 @@ test("imports a Chief-approved external maintenance proposal only while its evid
         conclusion: "failure",
         url: "https://github.com/acme/repo/actions/runs/808",
       },
-      flaky_tests: [],
     },
     dependency_scan: { status: "ok", advisories: [] },
   };
