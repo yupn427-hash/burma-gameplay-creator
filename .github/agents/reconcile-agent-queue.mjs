@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
+import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -18,7 +19,7 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let changed = 0;
   for (const task of queue.tasks) {
@@ -128,14 +129,43 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
   const prUrl = prMatch[0];
   const pr = await getPullRequest(Number(prMatch[1]));
   const updatedAt = new Date(now).toISOString();
-  if (pr.merged === true && pr.merge_commit_sha && pr.base?.ref === "main") {
-    task.status = "completed";
+  if (pr.merged === true && pr.base?.ref === "main") {
+    if (typeof getWorkflowRuns !== "function" || typeof getPullRequestFiles !== "function") {
+      throw new Error("Release evidence providers are required before a merged task can be completed.");
+    }
+    const prHeadSha = pr.head?.sha || pr.head_sha;
+    const [prWorkflowRuns, mainWorkflowRuns, deploymentWorkflowRuns, changedFiles] = await Promise.all([
+      getWorkflowRuns(prHeadSha, "pull_request"),
+      getWorkflowRuns(pr.merge_commit_sha, "push"),
+      getWorkflowRuns(pr.merge_commit_sha, "push"),
+      getPullRequestFiles(Number(prMatch[1])),
+    ]);
+    const release = evaluateReleaseEvidence({
+      pullRequest: pr,
+      prWorkflowRuns,
+      mainWorkflowRuns,
+      deploymentWorkflowRuns,
+      changedFiles,
+    });
     task.pr_url = prUrl;
-    task.commit_sha = pr.merge_commit_sha;
-    task.evidence = "Merged " + prUrl + " at " + pr.merge_commit_sha;
-    task.completed_at = updatedAt;
+    task.commit_sha = pr.merge_commit_sha || prHeadSha;
     task.retry_after = null;
-    task.checkpoint = "Pull request merged into main; completion evidence recorded.";
+    if (!release.complete) {
+      task.status = "awaiting_validation";
+      delete task.completed_at;
+      delete task.completion_version;
+      delete task.release_evidence;
+      task.release_evidence_pending = release.missing;
+      task.checkpoint = "PR merged into main, but completion is blocked until all exact-SHA release evidence passes: " + release.missing.join("; ");
+    } else {
+      task.status = "completed";
+      task.completion_version = 2;
+      task.release_evidence = release.evidence;
+      task.evidence = "Verified release evidence: " + JSON.stringify(release.evidence);
+      task.completed_at = updatedAt;
+      delete task.release_evidence_pending;
+      task.checkpoint = "PR CI, main CI, production deployment and deployment health gates passed on their exact commit SHAs.";
+    }
   } else if (pr.state === "open" && pr.base?.ref === "main") {
     task.status = "awaiting_validation";
     task.pr_url = prUrl;
@@ -163,6 +193,16 @@ function ghJson(args) {
   return JSON.parse(output);
 }
 
+function ghPaginatedArray(args, field) {
+  const pages = ghJson(["api", "--paginate", "--slurp", ...args]);
+  if (!Array.isArray(pages)) throw new Error("GitHub paginated API response was not an array.");
+  return pages.flatMap((page) => {
+    const value = field ? page?.[field] : page;
+    if (!Array.isArray(value)) throw new Error("GitHub paginated API response did not contain an array.");
+    return value;
+  });
+}
+
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) throw new Error("GITHUB_REPOSITORY and GH_TOKEN are required.");
@@ -170,8 +210,14 @@ async function main() {
   const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
     roadmapMarkdown,
-    getIssueComments: (number) => ghJson(["api", "--paginate", "--slurp", "repos/" + repo + "/issues/" + number + "/comments?per_page=100"]).flat(),
+    getIssueComments: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
+    getWorkflowRuns: (sha, event) => ghPaginatedArray([
+      "repos/" + repo + "/actions/runs?head_sha=" + encodeURIComponent(sha) + "&event=" + encodeURIComponent(event) + "&per_page=100"
+    ], "workflow_runs"),
+    getPullRequestFiles: (number) => ghPaginatedArray([
+      "repos/" + repo + "/pulls/" + number + "/files?per_page=100"
+    ]).map((file) => file.filename),
   });
   if (result.changed) {
     const temp = QUEUE_PATH + "." + process.pid + ".tmp";
