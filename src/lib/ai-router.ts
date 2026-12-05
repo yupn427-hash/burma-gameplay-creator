@@ -1,11 +1,14 @@
 export type AiRouteKind = "fast" | "reasoning" | "creative";
 export type AiProvider = "gemini" | "openai" | "cloudflare" | "openrouter";
-export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" | "backup" };
+export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" };
 export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
   AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string; GEMINI_API_KEY_BACKUP?: string; OPENAI_API_KEY?: string; OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  /** Accepted for compatibility in tests/config input, but never used for routing. */
+  GEMINI_API_KEY_BACKUP?: string;
+  OPENAI_API_KEY?: string; OPENROUTER_API_KEY?: string;
   AI?: unknown;
   GEMINI_MODEL?: string; GEMINI_MODEL_FAST?: string; GEMINI_MODEL_REASONING?: string; GEMINI_MODEL_CREATIVE?: string;
   OPENAI_MODEL?: string; OPENAI_MODEL_FAST?: string; OPENAI_MODEL_REASONING?: string; OPENAI_MODEL_CREATIVE?: string;
@@ -23,7 +26,7 @@ function isProvider(value: string | undefined): value is AiProvider {
   return value === "gemini" || value === "openai" || value === "cloudflare" || value === "openrouter";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
-  if (provider === "gemini") return env.GEMINI_API_KEY || env.GEMINI_API_KEY_BACKUP;
+  if (provider === "gemini") return env.GEMINI_API_KEY;
   if (provider === "openai") return env.OPENAI_API_KEY;
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
@@ -58,7 +61,7 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
     kind === "reasoning" ? env.AI_PROVIDER_REASONING || env.AI_PROVIDER : env.AI_PROVIDER_CREATIVE || env.AI_PROVIDER;
   const randomMode = configuredPreference?.trim().toLowerCase() === "random";
   const preferred: AiProvider = isProvider(configuredPreference) ? configuredPreference : "gemini";
-  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
+  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
   let order: AiProvider[];
   if (randomMode) {
     order = [...PROVIDERS];
@@ -70,13 +73,11 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
   const candidates: AiProviderCandidate[] = [];
   for (const provider of order) {
     if (provider === "gemini") {
-      const keySlots: Array<"primary" | "backup"> = [];
-      if (env.GEMINI_API_KEY?.trim()) keySlots.push("primary");
-      if (env.GEMINI_API_KEY_BACKUP?.trim()) keySlots.push("backup");
-      for (const apiKeySlot of keySlots) {
-        for (const model of providerModels(provider, kind, env)) {
-          candidates.push({ provider, model, apiKeySlot });
-        }
+      // Free-tier safety: only the explicitly configured primary credential is
+      // eligible. A backup key may belong to a different billing project.
+      if (!env.GEMINI_API_KEY?.trim()) continue;
+      for (const model of providerModels(provider, kind, env)) {
+        candidates.push({ provider, model, apiKeySlot: "primary" });
       }
       continue;
     }

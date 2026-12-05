@@ -77,38 +77,38 @@ describe("Multi-AI provider routing", () => {
     expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
   });
 
-  it("uses Gemini as the backwards-compatible default and orders OpenRouter before other fallbacks", () => {
+  it("defaults to Gemini only when other provider credentials are present", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key", 
+      GEMINI_API_KEY: "gemini-key",
+      OPENROUTER_API_KEY: "router-key",
       AI: {},
       AI_MODEL: "gemini-base",
     });
-    expect(route.candidates[0]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
-    expect(route.candidates[1]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
-    expect(route.candidates[2].provider).toBe("cloudflare");
+    expect(route.candidates).toEqual([
+      { provider: "gemini", model: "gemini-base", apiKeySlot: "primary" },
+    ]);
   });
 
-  it("tries the Gemini backup credential immediately after the primary credential", () => {
+  it("never falls back to a secondary Gemini credential when the primary is configured", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
       GEMINI_API_KEY: "primary-key",
-      GEMINI_API_KEY_BACKUP: "backup-key",
+      GEMINI_API_KEY_BACKUP: "secondary-project-key",
       AI_MODEL: "gemini-base",
       AI_FALLBACK_PROVIDERS: "gemini",
     });
     expect(route.candidates).toEqual([
       { provider: "gemini", model: "gemini-base", apiKeySlot: "primary" },
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
     ]);
   });
 
-  it("uses the backup Gemini credential when the primary is absent", () => {
+  it("does not use a secondary Gemini credential when the primary is absent", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY_BACKUP: "backup-key",
+      GEMINI_API_KEY_BACKUP: "secondary-project-key",
       AI_MODEL: "gemini-base",
       AI_FALLBACK_PROVIDERS: "gemini",
     });
     expect(route.candidates).toEqual([
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
+      { provider: "gemini", model: "gemini-base" },
     ]);
   });
 
