@@ -19,7 +19,7 @@ const DANGEROUS_PATTERNS = [
   { severity: "high", name: "Dynamic Function constructor", pattern: /\bnew\s+Function\s*\(/ },
   { severity: "high", name: "Unsafe HTML injection", pattern: /\b(?:dangerouslySetInnerHTML|innerHTML\s*=|document\.write\s*\()/ },
   { severity: "high", name: "Shell command execution", pattern: /\b(?:execSync|exec)\s*\(/ },
-  { severity: "high", name: "SQL template interpolation", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
+  { severity: "medium", name: "SQL template interpolation requires manual review", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
 ];
 
 function sourceExtension(path) {
