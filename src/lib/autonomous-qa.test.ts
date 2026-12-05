@@ -55,6 +55,18 @@ describe('Autonomous QA, Release Verification & Maintenance', () => {
     expect(result.error).toContain('HTTP 503');
   });
 
+  it('rejects successful non-200 responses such as HTTP 204', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(null, { status: 204 }),
+    ));
+
+    const result = await verifyCloudflareHealth('https://example.com/health', 'v2');
+
+    expect(result.healthy).toBe(false);
+    expect(result.statusCode).toBe(204);
+    expect(result.error).toContain('expected HTTP 200');
+  });
+
   it('rejects malformed and non-JSON health responses', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response('<html>upstream error</html>', {
