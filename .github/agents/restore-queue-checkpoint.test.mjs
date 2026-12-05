@@ -12,6 +12,7 @@ import {
   selectLatestTrustedCheckpoint,
   writeQueueStatePair,
 } from "./restore-queue-checkpoint.mjs";
+import { validateTaskQueue } from "./task-queue.mjs";
 
 const NOW = Date.parse("2026-12-03T00:00:00.000Z");
 const queue = { schema_version: 1, updated_at: "2026-12-02T00:00:00.000Z", tasks: [] };
