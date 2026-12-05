@@ -90,6 +90,7 @@ export async function collectMaintenanceEvidenceFromGitHub({
         event: run.event,
         html_url: run.html_url,
         attempts,
+        complete: attempts.length === run.run_attempt && run.run_attempt <= 5,
       });
     }
   }
