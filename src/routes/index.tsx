@@ -397,7 +397,7 @@ function Home() {
           </div>
         )}
         
-
+      </div></details>
       <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">CREATOR PLAYBOOK</div>
@@ -429,8 +429,6 @@ function Home() {
           </div>
           <p className="mt-3 text-[10px] text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
         </div>
-      </div></details>
-
       </div></details>
       <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Community & updates" : "Community နှင့် Update များ"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3">
