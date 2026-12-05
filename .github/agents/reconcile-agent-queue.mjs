@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
+import { writeQueueStatePair } from "./restore-queue-checkpoint.mjs";
 import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
@@ -232,15 +233,32 @@ async function main() {
     getPullRequestFiles: (number) => ghPaginatedArray([
       "repos/" + repo + "/pulls/" + number + "/files?per_page=100"
     ]).map((file) => file.filename),
-    getMaintenanceEvidence: async () => collectMaintenanceEvidenceFromGitHub({
-      repository: repo,
-      lockText: await fs.readFile(path.join(ROOT, "bun.lock"), "utf8"),
-    }),
+    getMaintenanceEvidence: async () => {
+      if (process.env.MAINTENANCE_EVIDENCE_PATH) {
+        const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
+        if (Buffer.byteLength(raw, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+        const evidence = JSON.parse(raw);
+        if (!evidence || evidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
+        return evidence;
+      }
+      return collectMaintenanceEvidenceFromGitHub({
+        repository: repo,
+        lockText: await fs.readFile(path.join(ROOT, "bun.lock"), "utf8"),
+      });
+    },
   });
   if (result.changed) {
-    const temp = QUEUE_PATH + "." + process.pid + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(result.queue, null, 2) + "\n", { mode: 0o600 });
-    await fs.rename(temp, QUEUE_PATH);
+    const statePath = path.join(ROOT, ".github/agents/state.json");
+    const state = JSON.parse(await fs.readFile(statePath, "utf8"));
+    if (state.active_task && !result.queue.tasks.some((task) => task.id === state.active_task && task.status === "in_progress")) {
+      state.active_task = null;
+      state.status = "queued";
+    }
+    state.last_checkpoint = {
+      at: new Date().toISOString(),
+      summary: "Queue reconciliation updated task or Chief proposal evidence.",
+    };
+    await writeQueueStatePair(QUEUE_PATH, result.queue, statePath, state);
   }
   console.log(JSON.stringify({ reconciled: result.changed }));
 }
