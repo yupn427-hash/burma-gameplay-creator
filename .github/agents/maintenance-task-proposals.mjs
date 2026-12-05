@@ -138,43 +138,49 @@ export function buildMaintenanceTaskProposals({ queue, evidence = null, now = ne
 
   for (const advisory of evidence?.dependency_scan?.status !== "unavailable" ? evidence?.dependency_scan?.advisories || [] : []) {
     if (typeof advisory?.id !== "string" || !advisory.id.trim() || !Array.isArray(advisory.packages)) continue;
-    for (const dependency of advisory.packages) {
-      if (typeof dependency?.name !== "string" || typeof dependency?.version !== "string") continue;
-      const signalKey = "dependency_risk:" + advisory.id + ":" + dependency.name + "@" + dependency.version;
-      signalCounts.dependency_risk++;
-      const id = "maintenance-dependency-risk-" + hash(signalKey);
-      if (existingIds.has(id) || existingSignalKeys.has(signalKey)) {
-        duplicateCount++;
-        continue;
-      }
-      const severity = ["critical", "high", "medium", "low"].includes(advisory.severity) ? advisory.severity : "unknown";
-      const ownerReview = ["critical", "high", "unknown"].includes(severity);
-      candidates.push({
-        id,
-        title: "Review " + severity + " dependency advisory for " + dependency.name,
-        description: "OSV advisory " + advisory.id + " affects locked dependency " + dependency.name + "@" + dependency.version +
-          ". Severity: " + severity + ". " + String(advisory.summary || "No advisory summary supplied.") +
-          " Source: " + String(advisory.url || "https://osv.dev/vulnerability/" + encodeURIComponent(advisory.id)) +
-          ". Verify affected ranges and a safe patched version before proposing any dependency change.",
-        priority: severity === "critical" ? 100 : severity === "high" ? 98 : severity === "medium" ? 80 : 65,
-        risk: ownerReview ? "owner_review" : "routine",
-        requires_owner_review: ownerReview,
-        status: "proposed",
-        acceptance_criteria: [
-          "Verify the advisory ID, severity, affected package and locked version against the supplied OSV evidence.",
-          "Determine whether the locked version is affected and identify a compatible patched version if one exists.",
-          "Run the full relevant test suite and preserve the lockfile's reproducible dependency resolution.",
-          ...(ownerReview ? ["Obtain explicit owner review before accepting or changing a high-severity dependency."] : []),
-        ],
-        dependencies: [],
-        requires_chief_planning: true,
-        auto_queue_eligible: false,
-        source_evidence_id: "osv:" + advisory.id,
-        maintenance_signal_key: signalKey,
-        signal_type: "dependency_risk",
-        blocked_reason: ownerReview ? "High, critical, or unclassified dependency security evidence requires owner review." : null,
-      });
+    const affectedPackages = advisory.packages.filter((dependency) =>
+      typeof dependency?.name === "string" && typeof dependency?.version === "string"
+    );
+    if (!affectedPackages.length) continue;
+    const signalKey = "dependency_risk:" + advisory.id;
+    signalCounts.dependency_risk++;
+    const id = "maintenance-dependency-risk-" + hash(signalKey);
+    if (existingIds.has(id) || existingSignalKeys.has(signalKey)) {
+      duplicateCount++;
+      continue;
     }
+    const severity = ["critical", "high", "medium", "low"].includes(advisory.severity) ? advisory.severity : "unknown";
+    const ownerReview = ["critical", "high", "unknown"].includes(severity);
+    const packageSummary = affectedPackages
+      .map((dependency) => dependency.name + "@" + dependency.version)
+      .join(", ");
+    candidates.push({
+      id,
+      title: "Review " + severity + " dependency advisory " + advisory.id,
+      description: "OSV advisory " + advisory.id + " affects these locked dependencies: " + packageSummary +
+        (advisory.packages_truncated ? " (the package list was capped; inspect the full lockfile before acting)." : "") +
+        ". Severity: " + severity + ". " + String(advisory.summary || "No advisory summary supplied.") +
+        " Source: " + String(advisory.url || "https://osv.dev/vulnerability/" + encodeURIComponent(advisory.id)) +
+        ". Verify affected ranges and compatible patched versions before proposing dependency changes.",
+      priority: severity === "critical" ? 100 : severity === "high" ? 98 : severity === "medium" ? 80 : 65,
+      risk: ownerReview ? "owner_review" : "routine",
+      requires_owner_review: ownerReview,
+      status: "proposed",
+      acceptance_criteria: [
+        "Verify the advisory ID, severity, affected packages and locked versions against the supplied OSV evidence.",
+        "Determine which listed packages are affected and identify compatible patched versions if they exist.",
+        "Run the full relevant test suite and preserve the lockfile's reproducible dependency resolution.",
+        ...(advisory.packages_truncated ? ["Inspect the complete lockfile because the evidence package list was capped."] : []),
+        ...(ownerReview ? ["Obtain explicit owner review before accepting or changing a high-severity dependency."] : []),
+      ],
+      dependencies: [],
+      requires_chief_planning: true,
+      auto_queue_eligible: false,
+      source_evidence_id: "osv:" + advisory.id,
+      maintenance_signal_key: signalKey,
+      signal_type: "dependency_risk",
+      blocked_reason: ownerReview ? "High, critical, or unclassified dependency security evidence requires owner review." : null,
+    });
   }
 
   candidates.sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id));
