@@ -23,6 +23,14 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Reject manual production deployment from non-main refs
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "::error::Production deployment is restricted to the main branch."
+          exit 1
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -90,3 +98,32 @@ jobs:
 
           echo "::error::Production Worker health check failed or returned an unexpected deployment version."
           exit 1
+
+      - name: Smoke-test the deployed homepage
+        env:
+          HOME_URL: https://burma-gameplay-creator.yupn427.workers.dev/
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          headers_file="$(mktemp)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$headers_file" "$body_file"' EXIT
+
+          curl --location --fail --silent --show-error --max-time 20 \
+            --dump-header "$headers_file" \
+            --output "$body_file" \
+            "$HOME_URL"
+
+          final_content_type="$(awk 'BEGIN { IGNORECASE = 1 } /^content-type:/ { value = $0 } END { print value }' "$headers_file")"
+          if ! grep -Eqi '^content-type:[[:space:]]*text/html([;[:space:]]|$)' <<<"$final_content_type"; then
+            echo "::error::Homepage did not return an HTML content type."
+            exit 1
+          fi
+
+          if ! grep -Eqi '<!doctype[[:space:]]+html|<html([[:space:]>])' "$body_file"; then
+            echo "::error::Homepage response did not contain an HTML document."
+            exit 1
+          fi
+
+          echo "Production homepage returned an HTML document."
