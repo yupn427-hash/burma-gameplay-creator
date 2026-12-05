@@ -88,6 +88,21 @@ test("rejects QA approval while any acceptance criterion is untested", () => {
   }));
 });
 
+test("QA cannot approve critical or high-severity findings", () => {
+  for (const severity of ["critical", "high"]) {
+    assert.throws(() => validateAgentOutput("qa", {
+      approved: true,
+      findings: [{
+        criterion: "Input validation",
+        severity,
+        evidence: "Untrusted input reaches an unsafe sink.",
+        recommendation: "Validate and constrain the input.",
+      }],
+      untested_criteria: [],
+    }), /cannot approve.*CRITICAL or HIGH/);
+  }
+});
+
 test("blocks CRITICAL and HIGH security findings and rejects malformed findings", () => {
   assert.throws(() => validateAgentOutput("security", {
     approved: true,

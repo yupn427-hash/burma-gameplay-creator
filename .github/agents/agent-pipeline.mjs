@@ -87,6 +87,12 @@ function validateQa(value) {
   if (value.untested_criteria.length > 0 && value.approved) {
     throw new Error("QA cannot approve a patch while acceptance criteria remain untested.");
   }
+  const blockingFinding = value.findings.some((finding) =>
+    finding.severity === "critical" || finding.severity === "high"
+  );
+  if (blockingFinding && value.approved) {
+    throw new Error("QA cannot approve a patch with CRITICAL or HIGH findings.");
+  }
   return value;
 }
 
