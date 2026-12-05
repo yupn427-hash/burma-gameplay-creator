@@ -132,7 +132,7 @@ export function RunButton({ status, onClick, onCancel, label, disabled }: { stat
 export function Result({ status, error, empty, children, onCancel }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode; onCancel?: () => void }) {
   const en = useUiLanguage() === "en";
   if (status === "loading") return (
-    <div role="status" aria-live="polite" className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
+    <div className="panel flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
       <NeonLoading variant="ai" label={en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."} caption={en ? "AI core is processing your request" : "AI က သင့်တောင်းဆိုချက်ကို လုပ်ဆောင်နေပါသည်"} />
       {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
     </div>
