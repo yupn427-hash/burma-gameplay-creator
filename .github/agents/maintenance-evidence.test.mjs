@@ -151,3 +151,36 @@ test("bounds vulnerability details and marks truncation", async () => {
   assert.equal(result.advisories.length, 2);
   assert.equal(result.truncated, true);
 });
+
+test("follows per-package OSV querybatch pagination tokens", async () => {
+  const queryPages = [];
+  const detailIds = [];
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/querybatch")) {
+      const query = JSON.parse(options.body).queries[0];
+      queryPages.push(query.page_token || null);
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: query.page_token
+            ? [{ vulns: [{ id: "GHSA-page-two-1234" }] }]
+            : [{ vulns: [{ id: "GHSA-page-one-1234" }], next_page_token: "page-two-token" }],
+        }),
+      };
+    }
+    const id = url.split("/").at(-1);
+    detailIds.push(id);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ id, summary: id, database_specific: { severity: "MEDIUM" } }),
+    };
+  };
+  const result = await scanLockedDependencies({
+    packages: { "react": ["react@19.2.0", "", {}, "integrity"] },
+  }, { fetchImpl });
+  assert.deepEqual(queryPages, [null, "page-two-token"]);
+  assert.deepEqual(detailIds.sort(), ["GHSA-page-one-1234", "GHSA-page-two-1234"]);
+  assert.equal(result.advisory_count, 2);
+});
