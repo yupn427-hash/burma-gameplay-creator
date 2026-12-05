@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
+import { CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "lucide-react";
+import { NeonLoading } from "./NeonLoading";
 import type { TaskStatus } from "@/lib/use-task";
 import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
@@ -121,7 +122,7 @@ export function RunButton({ status, onClick, onCancel, label, disabled }: { stat
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="btn btn-primary" onClick={onClick} disabled={disabled || status === "loading"}>
-        {status === "loading" ? <><Loader2 className="h-4 w-4 animate-spin" />{en ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
+        {status === "loading" ? <><NeonLoading variant="ai" label={en ? "Working..." : "လုပ်ဆောင်နေသည်..."} compact />{en ? "Working..." : "လုပ်ဆောင်နေသည်..."}</> : status === "success" ? <><CheckCircle2 className="h-4 w-4" />{en ? "Run again" : "ထပ်လုပ်ရန်"}</> : en ? ({ "အိုင်ဒီယာ ယူရန်": "Generate Ideas", "Caption ဖန်တီးရန်": "Generate Captions", "Editing အကြံပြုချက် ရယူရန်": "Get Editing Advice", "ရှာဖွေမယ်": "Search", "Statistics ရှာဖွေပြီး သုံးသပ်ရန်": "Fetch & Analyze Statistics" } as Record<string,string>)[label] ?? label : label}
       </button>
       {status === "loading" && onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
     </div>
@@ -132,7 +133,7 @@ export function Result({ status, error, empty, children, onCancel }: { status: T
   const en = useUiLanguage() === "en";
   if (status === "loading") return (
     <div role="status" aria-live="polite" className="panel flex flex-col items-center gap-3 py-10 text-center text-sm text-muted-foreground">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />{en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."}
+      <NeonLoading variant="ai" label={en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."} caption={en ? "AI core is processing your request" : "AI က သင့်တောင်းဆိုချက်ကို လုပ်ဆောင်နေပါသည်"} />
       {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
     </div>
   );
