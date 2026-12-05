@@ -31,6 +31,13 @@ const completeEvidence = {
   deploymentWorkflowRuns: [
     run("Build and deploy to Cloudflare Workers", "main-merge-456", "push", 22, "main"),
   ],
+  deploymentWorkflowSteps: {
+    run_id: 22,
+    steps: [
+      { number: 8, name: "Verify deployed Worker health and version", status: "completed", conclusion: "success" },
+      { number: 9, name: "Smoke-test the deployed homepage", status: "completed", conclusion: "success" },
+    ],
+  },
 };
 
 test("requires queue validation only when Agent Ops paths change", () => {
@@ -97,4 +104,21 @@ test("rejects unmerged PRs and malformed changed-file evidence", () => {
   const malformed = evaluateReleaseEvidence({ ...completeEvidence, changedFiles: "not-an-array" });
   assert.equal(malformed.complete, false);
   assert.match(malformed.missing[0], /array of paths/);
+});
+
+test("does not accept a deployment without both successful production smoke gates", () => {
+  const noSteps = structuredClone(completeEvidence);
+  noSteps.deploymentWorkflowSteps = { run_id: 22, steps: [] };
+  const missing = evaluateReleaseEvidence(noSteps);
+  assert.equal(missing.complete, false);
+  assert.ok(missing.missing.some((item) => item.includes("Verify deployed Worker health")));
+  assert.ok(missing.missing.some((item) => item.includes("Smoke-test the deployed homepage")));
+
+  const wrongRun = structuredClone(completeEvidence);
+  wrongRun.deploymentWorkflowSteps.run_id = 99;
+  assert.equal(evaluateReleaseEvidence(wrongRun).complete, false);
+
+  const failedHomepage = structuredClone(completeEvidence);
+  failedHomepage.deploymentWorkflowSteps.steps[1].conclusion = "failure";
+  assert.equal(evaluateReleaseEvidence(failedHomepage).complete, false);
 });
