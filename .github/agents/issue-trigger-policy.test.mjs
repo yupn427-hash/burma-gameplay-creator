@@ -35,6 +35,12 @@ test("allows the repository owner on open and reopen", () => {
   assert.equal(evaluateIssueTrigger({ ...base, action: "reopened" }).allowed, true);
 });
 
+test("rejects unsupported issue actions for the repository owner", () => {
+  const result = evaluateIssueTrigger({ ...base, action: "edited" });
+  assert.equal(result.allowed, false);
+  assert.match(result.reason, /Unsupported issue action/);
+});
+
 test("rejects non-owner open and reopen without the approval label", () => {
   for (const authorAssociation of ["MEMBER", "COLLABORATOR", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "NONE"]) {
     const result = evaluateIssueTrigger({ ...base, action: "opened", authorAssociation });
