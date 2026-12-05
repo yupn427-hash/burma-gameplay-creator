@@ -124,11 +124,14 @@ async function stateUpdate(patch) {
   await atomicWrite(STATE_PATH, state);
 }
 function preserveCheckpoint(previous, next) {
-  const prior = typeof previous === "string" ? previous.trim() : "";
+  const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
   const update = typeof next === "string" ? next.trim() : "";
-  if (!update) return prior.slice(-2000);
-  if (!prior || prior === update) return update.slice(-2000);
-  return (prior + "\n\n" + update).slice(-2000);
+  if (!update || prior === update) return prior;
+  if (!prior) return update.slice(0, 2000);
+  const separator = "\n\n";
+  const remaining = 2000 - prior.length - separator.length;
+  if (remaining <= 0) return prior;
+  return prior + separator + update.slice(0, remaining);
 }
 function ready(task, queue, now) {
   if (!["queued", "retry_wait"].includes(task.status)) return false;
