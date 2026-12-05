@@ -202,7 +202,7 @@ export function normalizeMaintenanceEvidence({
 
   const flakyTests = [];
   for (const record of workflowAttempts) {
-    if (!record || !["CI", "Browser E2E"].includes(record.name) ||
+    if (!record || record.complete !== true || !["CI", "Browser E2E"].includes(record.name) ||
         !Number.isSafeInteger(record.run_id) || !Array.isArray(record.attempts)) continue;
     const attempts = record.attempts
       .filter((item) => Number.isSafeInteger(item?.run_attempt) && typeof item.conclusion === "string")
