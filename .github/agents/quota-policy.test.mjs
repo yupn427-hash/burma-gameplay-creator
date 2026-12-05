@@ -48,6 +48,19 @@ test("HTTP-success malformed model output is classified separately and is not re
   assert.equal(result.retry_after, null);
 });
 
+test("agent output that is empty or exceeds the five-file limit is not mislabeled as a provider failure", () => {
+  const messages = [
+    "Developer returned no changes or exceeded the 5-file limit.",
+    "Developer returned no files or exceeded the 5-file limit.",
+  ];
+  for (const message of messages) {
+    const result = classifyGeminiFailure({ status: 0, message, now });
+    assert.equal(result.kind, "agent_output_error");
+    assert.equal(result.retry_after, null);
+    assert.equal(result.provider_status, null);
+  }
+});
+
 test("unknown zero-status errors remain non-retryable", () => {
   const result = classifyGeminiFailure({ status: 0, message: "Malformed agent response", now });
   assert.equal(result.kind, "provider_error");
@@ -59,7 +72,6 @@ test("non-retryable provider errors are blocked", () => {
   assert.equal(result.kind, "provider_error");
   assert.equal(result.retry_after, null);
 });
-
 
 test("parses provider RetryInfo duration values", () => {
   const details = [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "1.25s" }];

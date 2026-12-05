@@ -106,6 +106,10 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
           ? new Date(failure.retry_after).toISOString()
           : new Date(now + hours * 3600_000).toISOString();
       }
+    } else if (kind === "agent_output_error") {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Agent output was empty or exceeded the five-file limit; revise or split the task before retrying: " + task.last_error;
     } else {
       task.status = "blocked";
       task.retry_after = null;
