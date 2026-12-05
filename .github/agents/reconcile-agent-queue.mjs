@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
-import { writeQueueStatePair } from "./restore-queue-checkpoint.mjs";
+import { writeQueueStatePair } from "./queue-state-persistence.mjs";
 import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
