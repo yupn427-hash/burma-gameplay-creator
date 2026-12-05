@@ -51,6 +51,7 @@ describe('Worker health endpoint', () => {
     const response = createHealthResponse(
       new Request('https://worker.example/health', { method: 'POST' }),
       'abc123',
+      false,
     );
 
     expect(response.status).toBe(405);
@@ -63,6 +64,7 @@ describe('Worker health endpoint', () => {
     const response = createHealthResponse(
       new Request('https://worker.example/health', { method: 'GET' }),
       'abc123',
+      true,
     );
     const body = await response.text();
 
