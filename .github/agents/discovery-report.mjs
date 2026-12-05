@@ -3,12 +3,13 @@ import { buildDiscoverySnapshot } from "./discovery-snapshot.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
 import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
 import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
+import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs";
 
 function safe(value) {
   return String(value ?? "").replace(/[|\r\n]/g, " ").slice(0, 160);
 }
 
-export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_review_count: 0, items: [], truncated: false }, proposals = { proposed_count: 0, duplicate_count: 0, proposals: [], truncated: false }) {
+export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_review_count: 0, items: [], truncated: false }, proposals = { proposed_count: 0, duplicate_count: 0, proposals: [], truncated: false }, maintenanceEvidence = null) {
   const lines = [
     "## Autonomous queue discovery",
     "",
@@ -42,6 +43,16 @@ export function renderDiscoveryReport(snapshot, roadmap = { total: 0, owner_revi
     ...(proposals.proposals.length ? proposals.proposals.slice(0, 6).map((item) => `- \`${safe(item.id)}\` — ${safe(item.title)} (priority ${item.priority}${item.requires_owner_review ? "; owner review required" : "; Chief planning required"})`) : ["No new roadmap task proposals."]),
     ...(proposals.truncated ? ["Additional proposals omitted; no queue records were created."] : []),
     "",
+    "## External maintenance evidence",
+    "",
+    `**GitHub workflow history:** ${maintenanceEvidence?.workflow_history?.available === true ? "Available (" + Number(maintenanceEvidence.workflow_history.recent_run_count || 0) + " recent runs)" : "Unavailable; no workflow health conclusion is drawn"}`,
+    `**Latest production deployment:** ${maintenanceEvidence?.workflow_history?.available === true ? (maintenanceEvidence.workflow_history.latest_deployment?.conclusion || "No recent deployment run found") : "Unknown"}`,
+    `**Latest deployment failure:** ${maintenanceEvidence?.workflow_history?.available === true ? (maintenanceEvidence.workflow_history.failed_deployment ? "Run #" + safe(maintenanceEvidence.workflow_history.failed_deployment.run_number || maintenanceEvidence.workflow_history.failed_deployment.run_id) : "No failure in the latest deployment run") : "Unknown"}`,
+    `**Flaky CI/E2E evidence:** ${maintenanceEvidence?.workflow_history?.available === true && maintenanceEvidence.workflow_history.attempt_history_available === true ? (maintenanceEvidence.workflow_history.flaky_tests?.length || 0) + " verified rerun(s)" : "Unavailable; attempt history was not verified"}`,
+    `**OSV dependency scan:** ${safe(maintenanceEvidence?.dependency_scan?.status || "unavailable")} · ${Number(maintenanceEvidence?.dependency_scan?.scanned_packages || 0)} packages · ${Number(maintenanceEvidence?.dependency_scan?.advisory_count || 0)} advisories`,
+    ...(maintenanceEvidence?.dependency_scan?.error ? ["Dependency scan detail: " + safe(maintenanceEvidence.dependency_scan.error)] : []),
+    ...(maintenanceEvidence?.dependency_scan?.truncated ? ["Dependency advisory details were capped; the scan is incomplete."] : []),
+    "",
     "> Advisory only. This report does not claim tasks, change statuses, or create work.",
     ""
   ];
@@ -55,8 +66,28 @@ async function main() {
   validateTaskQueue(queue);
   const snapshot = buildDiscoverySnapshot({ queue, state });
   const roadmap = discoverUnmetRoadmapItems(roadmapText);
-  const proposals = buildRoadmapTaskProposals(roadmap, queue);
-  process.stdout.write(renderDiscoveryReport(snapshot, roadmap, proposals));
+  const roadmapProposals = buildRoadmapTaskProposals(roadmap, queue);
+  let maintenanceEvidence = null;
+  if (process.env.MAINTENANCE_EVIDENCE_PATH) {
+    const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
+    if (Buffer.byteLength(raw, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+    maintenanceEvidence = JSON.parse(raw);
+    if (!maintenanceEvidence || maintenanceEvidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
+  }
+  const maintenanceProposals = buildMaintenanceTaskProposals({
+    queue,
+    evidence: maintenanceEvidence,
+    now: snapshot.generated_at,
+    limit: 10,
+  });
+  const combined = [...roadmapProposals.proposals, ...maintenanceProposals.proposals].slice(0, 15);
+  const proposals = {
+    proposed_count: combined.length,
+    duplicate_count: roadmapProposals.duplicate_count + maintenanceProposals.duplicate_count,
+    proposals: combined,
+    truncated: roadmapProposals.truncated || maintenanceProposals.truncated || roadmapProposals.proposals.length + maintenanceProposals.proposals.length > combined.length,
+  };
+  process.stdout.write(renderDiscoveryReport(snapshot, roadmap, proposals, maintenanceEvidence));
 }
 
 if (import.meta.url === new URL(process.argv[1], "file://").href) {
