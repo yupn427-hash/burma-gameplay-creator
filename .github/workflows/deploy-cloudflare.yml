@@ -67,18 +67,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          for attempt in 1 2 3 4 5 6; do
-            response="$(curl --fail --silent --show-error --max-time 10 "$HEALTH_URL" 2>/dev/null || true)"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
 
-            if [[ -n "$response" ]] && jq -e --arg expected "$EXPECTED_VERSION" '
-              .status == "ok" and
-              .version == $expected
-            ' <<<"$response" >/dev/null 2>&1; then
-              echo "Production Worker health verified for commit $EXPECTED_VERSION."
-              exit 0
+          for attempt in 1 2 3 4 5 6; do
+            http_status=""
+            if http_status="$(curl --silent --show-error --max-time 10 --output "$response_file" --write-out '%{http_code}' "$HEALTH_URL")"; then
+              if [[ "$http_status" == "200" ]] && jq -e --arg expected "$EXPECTED_VERSION" '
+                .status == "ok" and
+                .version == $expected
+              ' "$response_file" >/dev/null 2>&1; then
+                echo "Production Worker health verified for commit $EXPECTED_VERSION."
+                exit 0
+              fi
             fi
 
-            echo "Health verification attempt $attempt/6 did not confirm the expected deployment."
+            echo "Health verification attempt $attempt/6 failed (HTTP ${http_status:-no response}); expected HTTP 200 and the exact commit version."
             if [[ "$attempt" -lt 6 ]]; then
               sleep 5
             fi
