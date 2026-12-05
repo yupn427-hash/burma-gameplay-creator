@@ -100,8 +100,9 @@ async function readRoadmapProposals() {
 }
 async function askAgent(role, prompt, context, contractRole = null) {
   const agentKey = agentKeyForRole(role);
+  const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
   const routeRole = agentKey === "independent_reviewer"
-    ? (label.includes("security") ? "security_review" : "qa")
+    ? (roleLabel.includes("security") ? "security_review" : "qa")
     : agentKey;
   const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
