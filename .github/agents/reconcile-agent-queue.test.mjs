@@ -69,6 +69,21 @@ test("uses bounded retry backoff for a closed unmerged PR", async () => {
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 4 * 3600_000);
 });
 
+test("blocks closed PR retries after the maximum automatic attempt count", async () => {
+  const queue = queueWith("awaiting_validation");
+  queue.tasks[0].attempt_count = 4;
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /owner review is required/);
+});
+
 test("does not complete a merged PR against a non-main branch", async () => {
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => comments,
@@ -93,6 +108,8 @@ test("daily quota failure schedules a later resume without consuming an implemen
   assert.equal(result.queue.tasks[0].failure_kind, "daily_quota");
   assert.match(result.queue.tasks[0].checkpoint, /Started/);
   assert.match(result.queue.tasks[0].checkpoint, /Agent failure classified as daily_quota/);
+  assert.match(result.queue.tasks[0].checkpoint, /Quota deferral does not consume/);
+  assert.ok(result.queue.tasks[0].checkpoint.length <= 2000);
   assert.equal(result.queue.tasks[0].attempt_count, 1);
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
 });

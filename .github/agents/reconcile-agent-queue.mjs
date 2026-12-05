@@ -10,6 +10,7 @@ import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
+const MAX_ATTEMPTS = 4;
 
 export const TRUSTED_AGENT_LOGIN = "github-actions[bot]";
 
@@ -116,9 +117,9 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       task.status = "retry_wait";
       task.retry_after = new Date(failure.retry_after).toISOString();
       task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
-      task.checkpoint += " Quota deferral does not consume the implementation retry budget.";
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Quota deferral does not consume the implementation retry budget.");
     } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
-      if ((task.attempt_count ?? 0) >= 4) {
+      if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
         task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
@@ -206,12 +207,19 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     if (pr.head?.sha) task.commit_sha = pr.head.sha;
     else delete task.commit_sha;
     task.checkpoint = preserveCheckpoint(task.checkpoint, "Pull request is open; waiting for required checks and merge.");
-  } else if (pr.state === "closed" && pr.merged !== true) {
-    const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
-    task.status = "retry_wait";
-    task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+  } else if (pr.state === "closed" && pr.merged !== true && pr.base?.ref === "main") {
     task.last_error = "Agent pull request was closed without merging: " + prUrl;
-    task.checkpoint = preserveCheckpoint(task.checkpoint, "Retry is scheduled after bounded backoff; existing task issue will be reused.");
+    if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Maximum automatic attempts reached after repeated unmerged pull requests: " + prUrl;
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Automatic retry limit reached; owner review is required before further work.");
+    } else {
+      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+      task.status = "retry_wait";
+      task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Retry is scheduled after bounded backoff; existing task issue will be reused.");
+    }
   } else {
     task.status = "blocked";
     task.blocked_reason = "PR evidence failed the main-branch merge policy: " + prUrl;
