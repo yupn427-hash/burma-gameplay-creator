@@ -7,6 +7,7 @@ import { runDailyAiReview } from "./lib/ai-review-queue";
 import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 import { finishAiMaintenanceRun, startAiMaintenanceRun } from "./lib/ai-maintenance-runs";
 import { processNextSubtitleJob } from "./lib/subtitle-jobs.server";
+import { createHealthResponse } from "./lib/health-endpoint";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -16,6 +17,7 @@ let serverEntryPromise: Promise<ServerEntry> | undefined;
 let manualAuditRunning = false;
 
 type ManualAuditEnv = {
+  APP_VERSION?: string;
   AI_CRON_TEST_TOKEN?: string;
   TIKTOK_SESSIONS?: {
     get(key: string): Promise<string | null>;
@@ -152,6 +154,26 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     const workerEnv = await resolveWorkerEnv(env);
     const url = new URL(request.url);
+    if (url.pathname === "/health") {
+      if (request.method !== "GET") {
+        return createHealthResponse(request, workerEnv.APP_VERSION, false);
+      }
+
+      try {
+        const handler = await getServerEntry();
+        return createHealthResponse(
+          request,
+          workerEnv.APP_VERSION,
+          typeof handler.fetch === "function",
+        );
+      } catch (error) {
+        console.error("SSR server entry failed to load during health check", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+          errorMessage: error instanceof Error ? error.message : "Non-Error rejection",
+        });
+        return createHealthResponse(request, workerEnv.APP_VERSION, false);
+      }
+    }
     if (url.pathname === "/internal/ai-maintenance/diagnostics") {
       if (request.method !== "GET") {
         return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET" } });
