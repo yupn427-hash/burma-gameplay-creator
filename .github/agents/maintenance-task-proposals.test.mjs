@@ -45,13 +45,8 @@ test("creates read-only proposals from verified workflow and OSV evidence", () =
   const evidence = {
     schema_version: 1,
     workflow_history: {
-      failed_deployment: {
-        run_id: 901,
-        run_number: 901,
-        head_sha: "deploy-sha",
-        conclusion: "failure",
-        url: "https://github.com/acme/repo/actions/runs/901",
-      },
+      available: true,
+      attempt_history_available: true,
       flaky_tests: [{
         run_id: 902,
         run_number: 902,
@@ -63,6 +58,13 @@ test("creates read-only proposals from verified workflow and OSV evidence", () =
         ],
         url: "https://github.com/acme/repo/actions/runs/902",
       }],
+      failed_deployment: {
+        run_id: 901,
+        run_number: 901,
+        head_sha: "deploy-sha",
+        conclusion: "failure",
+        url: "https://github.com/acme/repo/actions/runs/901",
+      },
     },
     dependency_scan: {
       status: "ok",
