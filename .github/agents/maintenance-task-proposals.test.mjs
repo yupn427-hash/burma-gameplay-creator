@@ -14,7 +14,7 @@ test("creates bounded read-only proposals from actionable maintenance and failur
   const before = JSON.stringify(queue);
   const result = buildMaintenanceTaskProposals({ queue, now });
   assert.equal(JSON.stringify(queue), before);
-  assert.deepEqual(result.signal_counts, { stale_in_progress: 1, blocked_task: 1, awaiting_validation: 1, repeated_failure: 1 });
+  assert.deepEqual(result.signal_counts, { stale_in_progress: 1, blocked_task: 1, awaiting_validation: 1, repeated_failure: 1, failed_deployment: 0, flaky_test: 0, dependency_risk: 0 });
   assert.equal(result.proposed_count, 4);
   assert.ok(result.proposals.every((item) => item.status === "proposed" && item.auto_queue_eligible === false));
   assert.ok(!result.proposals.some((item) => item.source_task_id === "quota-task" || item.source_task_id === "fresh-task"));
@@ -39,4 +39,85 @@ test("enforces bounds and rejects malformed input", () => {
   assert.throws(() => buildMaintenanceTaskProposals({ queue: {}, now }), /version 1/);
   assert.throws(() => buildMaintenanceTaskProposals({ queue, now: "bad" }), /timestamp/);
   assert.throws(() => buildMaintenanceTaskProposals({ queue, now, limit: 0 }), /limit/);
+});
+
+test("creates read-only proposals from verified workflow and OSV evidence", () => {
+  const evidence = {
+    schema_version: 1,
+    workflow_history: {
+      failed_deployment: {
+        run_id: 901,
+        run_number: 901,
+        head_sha: "deploy-sha",
+        conclusion: "failure",
+        url: "https://github.com/acme/repo/actions/runs/901",
+      },
+      flaky_tests: [{
+        run_id: 902,
+        run_number: 902,
+        workflow: "Browser E2E",
+        head_sha: "test-sha",
+        attempts: [
+          { run_attempt: 1, conclusion: "failure" },
+          { run_attempt: 2, conclusion: "success" },
+        ],
+        url: "https://github.com/acme/repo/actions/runs/902",
+      }],
+    },
+    dependency_scan: {
+      status: "ok",
+      advisories: [{
+        id: "GHSA-example-1234-5678",
+        severity: "high",
+        summary: "A high severity test advisory.",
+        url: "https://osv.dev/vulnerability/GHSA-example-1234-5678",
+        packages: [{ name: "example-package", version: "1.2.3" }],
+      }],
+    },
+  };
+  const result = buildMaintenanceTaskProposals({ queue, evidence, now });
+  assert.equal(result.signal_counts.failed_deployment, 1);
+  assert.equal(result.signal_counts.flaky_test, 1);
+  assert.equal(result.signal_counts.dependency_risk, 1);
+  const deployment = result.proposals.find((item) => item.signal_type === "failed_deployment");
+  const flaky = result.proposals.find((item) => item.signal_type === "flaky_test");
+  const dependency = result.proposals.find((item) => item.signal_type === "dependency_risk");
+  assert.equal(deployment.source_evidence_id, "workflow-run:901");
+  assert.equal(flaky.source_evidence_id, "workflow-run:902");
+  assert.equal(dependency.source_evidence_id, "osv:GHSA-example-1234-5678");
+  assert.equal(dependency.risk, "owner_review");
+  assert.equal(dependency.requires_owner_review, true);
+  assert.ok(result.proposals.every((item) => item.auto_queue_eligible === false));
+});
+
+test("deduplicates evidence-backed proposals by their stable signal key", () => {
+  const evidence = {
+    schema_version: 1,
+    workflow_history: {
+      failed_deployment: { run_id: 777, run_number: 777, head_sha: "sha", conclusion: "failure" },
+      flaky_tests: [],
+    },
+    dependency_scan: { advisories: [] },
+  };
+  const first = buildMaintenanceTaskProposals({ queue: { schema_version: 1, tasks: [] }, evidence, now });
+  const existing = first.proposals[0];
+  const second = buildMaintenanceTaskProposals({
+    queue: { schema_version: 1, tasks: [{
+      id: existing.id,
+      title: existing.title,
+      status: "queued",
+      maintenance_signal_key: existing.maintenance_signal_key,
+    }] },
+    evidence,
+    now,
+  });
+  assert.equal(second.proposed_count, 0);
+  assert.equal(second.duplicate_count, 1);
+});
+
+test("rejects unsupported external evidence schema", () => {
+  assert.throws(
+    () => buildMaintenanceTaskProposals({ queue, evidence: { schema_version: 2 }, now }),
+    /schema version 1/,
+  );
 });
