@@ -96,11 +96,11 @@ test("reports external workflow, flaky-test and dependency evidence without over
     },
   };
   const report = renderDiscoveryReport(snapshot, undefined, undefined, evidence);
-  assert.match(report, /GitHub workflow history:\\*\\* Available \\(12 recent runs\\)/);
-  assert.match(report, /Latest deployment failure:\\*\\* Run #91/);
-  assert.match(report, /Flaky CI\\/E2E evidence:\\*\\* 1 verified rerun/);
-  assert.match(report, /OSV dependency scan:\\*\\* partial · 240 packages · 3 advisories/);
-  assert.match(report, /Dependency advisory details were capped/);
+  assert.ok(report.includes("GitHub workflow history:** Available (12 recent runs)"));
+  assert.ok(report.includes("Latest deployment failure:** Run #91"));
+  assert.ok(report.includes("Flaky CI/E2E evidence:** 1 verified rerun"));
+  assert.ok(report.includes("OSV dependency scan:** partial · 240 packages · 3 advisories"));
+  assert.ok(report.includes("Dependency advisory details were capped"));
 
   const unavailable = renderDiscoveryReport(snapshot, undefined, undefined, {
     schema_version: 1,
