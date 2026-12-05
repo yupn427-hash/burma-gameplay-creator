@@ -1,3 +1,6 @@
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 const API_BASE_URL = 'https://api.cloudflare.com/client/v4';
 const VERSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -165,7 +168,7 @@ async function runFromEnvironment() {
   console.log(`Rollback deployment verified: worker=${result.workerName}, version=${result.versionId}, deployment=${result.deploymentId}`);
 }
 
-if (process.argv[1] && new URL(import.meta.url).href === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   runFromEnvironment().catch((error) => {
     const token = process.env.CLOUDFLARE_API_TOKEN;
     const message = error instanceof Error ? error.message : String(error);
