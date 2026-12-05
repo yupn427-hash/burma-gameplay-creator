@@ -9,20 +9,20 @@ This repository includes an AI coding workflow that can be started either from G
 
 The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
 
+## Pull-request validation and manual merge
 
-## Autonomous merge and deployment
+After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merge** workflow validates the pull request associated with that exact run. Despite its historical name, this workflow **never merges pull requests**. It verifies the originating-run metadata, exact tested commit, same-repository/main-branch policy, changed-file scope, and required CI checks, then asks the repository owner to review and merge manually.
 
-After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merge** workflow checks the PR created by that exact run. It uses metadata from the exact originating workflow artifact and rejects a PR if its head commit has changed since testing.
+The current low-risk validation policy is deliberately narrow:
 
-The initial auto-merge policy is deliberately narrow:
-- Only changes under `src/components/ui/` or to `src/styles.css` are eligible.
-- The PR must come from this repository, target `main`, be non-draft and contain no more than five changed files.
+- The PR must come from this repository, target `main`, be non-draft, and contain no more than five changed files.
+- Allowed paths are Markdown files under `docs/`, `src/components/ui/`, `src/styles.css`, and the specifically allowlisted Agent Ops files under `.github/agents/`.
 - Added lines are screened for selected sensitive runtime capabilities.
-- Both **Validate UI changes** and **Validate AI feature changes** must pass on the exact tested commit.
-- GitHub merge rules are not bypassed. If GitHub refuses the merge, the PR remains open.
-- Workflow, deployment, auth, server, database, secrets and other application-logic changes stay outside the current allowlist.
+- **CI** and **Browser E2E** must pass on the exact tested commit. Agent Ops changes also require **Validate Agent Queue**; UI changes also require **Validate UI changes**.
+- Workflow, deployment, auth, server, database, secrets, and other application-logic changes remain outside the low-risk allowlist.
+- GitHub merge rules are not bypassed. The owner must inspect the diff and checks, then manually approve and merge.
 
-When an eligible PR is merged to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. This is a staged policy, not unrestricted autonomous production access.
+When the owner merges an approved PR to `main`, the existing **Build and deploy to Cloudflare Workers** workflow remains the production deployment authority. Validation or preview success alone does not mean that Production was deployed.
 
 ## One-time setup
 
@@ -45,12 +45,12 @@ When an issue is opened or reopened, only an issue created by the repository own
 
 The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
 
-## Run it from GitHub Actions
+## Run the Agent Team from GitHub Actions
 
 1. Open **Actions → AI Agent Team**.
 2. Tap **Run workflow**, enter a specific task, then start it.
 3. Open the run to view the Chief plan and validation logs.
-4. Eligible UI-only PRs may be merged automatically after exact-commit policy and CI checks. Other PRs remain open.
+4. Review the generated PR and its exact-commit checks. The repository owner must merge it manually.
 
 ## Guardrails
 
@@ -60,26 +60,30 @@ The GitHub-connected client must have permission to create issues in this reposi
 - The workflow uses GitHub's short-lived workflow token rather than a personal access token.
 - No production secrets are exposed to the model.
 - A failed first validation gets one Debugger attempt. If the repair still fails, the workflow fails and does not create a PR.
-- The auto-merge workflow is separate and privileged; it does not check out or execute PR code. It only merges a narrow UI-only allowlist after exact tested SHA and all required PR checks pass.
-- Agent validation runs without persisted checkout credentials. A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
+- The validation workflow does not check out or execute PR code with privileged write permissions.
+- A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
+- The separate policy workflow has no `contents: write` or `pull-requests: write` permission and cannot merge PRs.
 
 ## Autonomous organization foundation
 
 The long-term organization charter, staged capability roadmap and durable execution state are tracked in:
 - `.github/agents/PROJECT.md` — mission, roles, lifecycle and completion rules.
-- `.github/agents/ROADMAP.md` — staged implementation plan; unchecked items are not implemented yet.
+- `.github/agents/ROADMAP.md` — staged implementation plan; unchecked items are not implemented or fully verified yet.
 - `.github/agents/state.json` — current organization checkpoint and free-tier-only policy.
 - `.github/agents/tasks.json` — prioritized task queue.
 - `.github/agents/task-queue.mjs` — queue state machine for claiming, retrying, completing and recovering tasks.
 
-The task queue helper is a persistence primitive, not yet a fully autonomous scheduler. Scheduled dispatch, safe queue-to-agent execution, quota-aware resume and completion evidence integration remain roadmap work. Do not describe the team as fully autonomous until those stages are implemented and verified.
+The task queue is integrated with the scheduled/manual dispatcher in `.github/workflows/autonomous-agent-queue.yml`. The dispatcher runs every six hours (`23 */6 * * *`) and can also be started manually with **Actions → Autonomous Agent Queue Dispatcher → Run workflow**. This is periodic GitHub Actions execution, not an always-on worker.
 
-The queue helper is covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs`. The read-only `Validate Agent Queue` workflow syntax-checks the helper and runs those state-machine tests for pull requests touching agent files. Queue execution itself remains disabled until the scheduler milestone is implemented.
+Each dispatcher run restores the latest trusted queue checkpoint from project issue #78, publishes read-only discovery, reconciles task issues against PR merge evidence, recovers stale work, claims at most one ready task, dispatches the Agent Team, and persists the updated queue/state checkpoint back to issue #78. A task PR that is still open remains `awaiting_validation`; merge evidence is reconciled on a later dispatcher run.
+
+The queue and checkpoint helpers are covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs` and `.github/agents/restore-queue-checkpoint.test.mjs`. The `Validate Agent Queue` workflow runs the agent maintenance tests for pull requests touching Agent Ops files.
 
 ### Scheduled/Manual Queue Dispatcher (Issue #78)
 
-The scheduled or manual queue dispatcher claims **at most one ready task per run** from the prioritized task queue.
-
-- **Durable Checkpoint**: Project issue #78 serves as the durable queue checkpoint for tracking task state and execution progress.
-- **Separate Dispatch**: Agent Team work is dispatched separately via GitHub Actions when a ready task is claimed.
-- **Verification**: Maintainers can verify the dispatcher run in GitHub Actions, confirm the resulting Agent Team run, review the generated PR, and ensure that all required PR checks pass successfully before merge.
+- **Schedule:** Every six hours, with manual dispatch also available from GitHub Actions.
+- **One task per run:** The dispatcher claims no more than one ready task per run. Dependencies and retry-after timestamps are respected.
+- **Durable checkpoint:** Project issue #78 stores the trusted machine-readable queue and organization state snapshot.
+- **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four automatic attempts it is blocked for owner review.
+- **Task completion:** A task is not marked complete merely because an Agent Team run succeeded. The dispatcher reconciles the linked PR and records completion only after it verifies that the PR was merged into `main`.
+- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix scheduled run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
