@@ -48,7 +48,7 @@ test("sign-in shows the app error when credentials are rejected", async ({ page 
 });
 
 test("Content Studio's editing tab responds to a real browser interaction", async ({ page }) => {
-  await page.goto("/ideas");
+  await page.goto("/ideas", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Gaming Creator Studio" })).toBeVisible();
 
   const contentTab = page.getByRole("button", { name: "Content ဖန်တီးရန်" }).first();
