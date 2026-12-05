@@ -112,8 +112,13 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       task.updated_at = new Date(now).toISOString();
       return changed + 1;
     }
-    if (task.last_failure_comment_id === failureCommentId ||
-        (Number.isFinite(taskStartedAt) && failureCreatedAt <= taskStartedAt)) {
+    if (task.last_failure_comment_id === failureCommentId) return changed;
+    if (!Number.isFinite(taskStartedAt)) {
+      task.reconciliation_warning = "Ignored failure checkpoint because the current attempt has no valid start timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (failureCreatedAt <= taskStartedAt) {
       task.last_failure_comment_id = failureCommentId;
       task.updated_at = new Date(now).toISOString();
       return changed + 1;
