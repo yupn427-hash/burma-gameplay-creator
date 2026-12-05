@@ -123,6 +123,13 @@ async function stateUpdate(patch) {
   delete state.checkpoint_summary;
   await atomicWrite(STATE_PATH, state);
 }
+function preserveCheckpoint(previous, next) {
+  const prior = typeof previous === "string" ? previous.trim() : "";
+  const update = typeof next === "string" ? next.trim() : "";
+  if (!update) return prior.slice(-2000);
+  if (!prior || prior === update) return update.slice(-2000);
+  return (prior + "\n\n" + update).slice(-2000);
+}
 function ready(task, queue, now) {
   if (!["queued", "retry_wait"].includes(task.status)) return false;
   if (task.retry_after && Date.parse(task.retry_after) > now) return false;
@@ -160,7 +167,7 @@ async function transition(id, status, details = {}) {
     const now = new Date();
     task.status = status;
     task.updated_at = now.toISOString();
-    task.checkpoint = String(details.checkpoint || "").slice(0, 2000);
+    task.checkpoint = preserveCheckpoint(task.checkpoint, details.checkpoint);
     if (status === "completed") {
       if (!details.evidence) throw new Error("Completion requires evidence (commit, PR, CI, or deployment reference).");
       task.evidence = String(details.evidence).slice(0, 2000);
@@ -198,11 +205,11 @@ async function recoverStale() {
         if (task.status === "retry_wait") {
           const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
           task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
-          task.checkpoint = "Recovered interrupted work; retry is delayed by bounded exponential backoff.";
+          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
         } else {
           task.retry_after = null;
           task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
-          task.checkpoint = "Recovered interrupted work after the automatic attempt limit; owner review is required.";
+          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work reached the automatic attempt limit; owner review is required.");
         }
         task.last_error = "Recovered stale in-progress task after runner interruption.";
         task.updated_at = new Date(now).toISOString();
