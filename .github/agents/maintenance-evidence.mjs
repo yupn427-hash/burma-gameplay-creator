@@ -184,6 +184,8 @@ export function normalizeMaintenanceEvidence({
   workflowHistoryAvailable = true,
   workflowHistoryError = null,
   attemptHistoryAvailable = true,
+  attemptHistoryTruncated = false,
+  workflowHistoryTruncated = false,
   now = new Date().toISOString(),
 } = {}) {
   const nowMs = Date.parse(now);
@@ -248,6 +250,8 @@ export function normalizeMaintenanceEvidence({
       available: workflowHistoryAvailable === true,
       error: typeof workflowHistoryError === "string" ? workflowHistoryError.slice(0, 240) : null,
       attempt_history_available: attemptHistoryAvailable === true,
+      attempt_history_truncated: attemptHistoryTruncated === true,
+      history_truncated: workflowHistoryTruncated === true,
       recent_run_count: recentRuns.length,
       latest_deployment: latestDeployment ? {
         run_id: latestDeployment.id,
@@ -275,6 +279,8 @@ export async function collectMaintenanceEvidence({
   workflowHistoryAvailable = true,
   workflowHistoryError = null,
   attemptHistoryAvailable = true,
+  attemptHistoryTruncated = false,
+  workflowHistoryTruncated = false,
   lockText,
   fetchImpl = globalThis.fetch,
   now = new Date().toISOString(),
@@ -300,6 +306,8 @@ export async function collectMaintenanceEvidence({
     workflowHistoryAvailable,
     workflowHistoryError,
     attemptHistoryAvailable,
+    attemptHistoryTruncated,
+    workflowHistoryTruncated,
     now,
   });
 }
