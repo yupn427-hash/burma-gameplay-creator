@@ -71,13 +71,22 @@ export async function recoverQueueStatePair(
     throw new Error("Queue/state recovery journal does not match the expected files; refusing to continue.");
   }
 
+  const originalQueue = decodeJournalBytes(journal.original_queue, "queue");
+  const originalState = decodeJournalBytes(journal.original_state, "state");
   if (journal.schema_version === 2 && journal.phase === "committed") {
+    const [currentQueue, currentState] = await Promise.all([
+      fs.readFile(queuePath, "utf8"),
+      fs.readFile(statePath, "utf8"),
+    ]);
+    try {
+      JSON.parse(currentQueue);
+      JSON.parse(currentState);
+    } catch {
+      throw new Error("Committed queue/state journal points to an invalid current file pair; refusing to discard recovery evidence.");
+    }
     await fs.rm(journalPath, { force: true });
     return true;
   }
-
-  const originalQueue = decodeJournalBytes(journal.original_queue, "queue");
-  const originalState = decodeJournalBytes(journal.original_state, "state");
   if (originalQueue === null) await fs.rm(queuePath, { force: true });
   else await writeBytesAtomic(queuePath, originalQueue, rename);
   if (originalState === null) await fs.rm(statePath, { force: true });
