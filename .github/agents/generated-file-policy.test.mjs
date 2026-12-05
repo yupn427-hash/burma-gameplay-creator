@@ -22,6 +22,7 @@ test("preserves existing application source and agent tooling allowlists", () =>
 test("rejects protected application files and workflow changes", () => {
   assert.equal(isAllowedGeneratedFile("src/server.ts"), false);
   assert.equal(isAllowedGeneratedFile("src/routes/__root.tsx"), false);
+  assert.equal(isAllowedGeneratedFile("src/routeTree.gen.ts"), false);
   assert.equal(isAllowedGeneratedFile("src/lib/auth.ts"), false);
   assert.equal(isAllowedGeneratedFile(".github/workflows/ci.yml"), false);
   assert.equal(isAllowedGeneratedFile("package.json"), false);
