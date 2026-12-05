@@ -218,6 +218,7 @@ const roadmapReviewInput = await readRoadmapProposals();
     const reviewArtifact = {
       schema_version: 1,
       generated_at: new Date().toISOString(),
+      proposal_generated_at: roadmapReviewInput.generated_at,
       proposal_decisions: proposalReview.decisions,
       unreviewed_ids: proposalReview.unreviewed_ids,
     };
