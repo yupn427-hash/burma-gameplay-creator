@@ -27,7 +27,8 @@ export function selectLatestTrustedCheckpoint(comments) {
 
 function hasVerifiedReleaseEvidence(task) {
   const evidence = task.release_evidence;
-  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence) ||
+  if (task.completion_version !== 2 ||
+      !evidence || typeof evidence !== "object" || Array.isArray(evidence) ||
       evidence.schema_version !== 1 ||
       typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
       typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
