@@ -2,23 +2,25 @@ const MAX_AUDIO_BASE64_LENGTH = 16_000_000;
 const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
- * Extract the final complete WAV audio block from a unary Gemini Interactions
- * API response. Streaming responses use a different, headerless PCM format.
+ * Extract the complete WAV audio block from a Gemini GenerateContent response.
  */
 export function extractGeminiAudioBase64(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
-  const steps = (payload as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) return null;
-
-  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
-    const step = steps[stepIndex];
-    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
-    const content = (step as { content?: unknown }).content;
-    if (!Array.isArray(content)) continue;
-    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
-      const part = content[partIndex];
-      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
-      const data = (part as { data?: unknown }).data;
+  if (!payload || typeof payload !== "object" || !("candidates" in payload)) return null;
+  const candidates = (payload as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates)) return null;
+  for (let candidateIndex = candidates.length - 1; candidateIndex >= 0; candidateIndex -= 1) {
+    const candidate = candidates[candidateIndex];
+    if (!candidate || typeof candidate !== "object" || !("content" in candidate)) continue;
+    const content = (candidate as { content?: unknown }).content;
+    if (!content || typeof content !== "object" || !("parts" in content)) continue;
+    const parts = (content as { parts?: unknown }).parts;
+    if (!Array.isArray(parts)) continue;
+    for (let partIndex = parts.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = parts[partIndex];
+      if (!part || typeof part !== "object" || !("inlineData" in part)) continue;
+      const inlineData = (part as { inlineData?: unknown }).inlineData;
+      if (!inlineData || typeof inlineData !== "object" || !("data" in inlineData)) continue;
+      const data = (inlineData as { data?: unknown }).data;
       if (typeof data === "string" && isValidGeminiWavBase64(data)) return data;
     }
   }

@@ -39,11 +39,22 @@ const fmtChunk = (() => {
 const sampleChunk = new Uint8Array([0, 0]);
 
 describe("Gemini TTS WAV response validation", () => {
-  it("extracts audio from the last model output step", () => {
+  it("extracts WAV audio from the last GenerateContent candidate and part", () => {
     expect(extractGeminiAudioBase64({
-      steps: [
-        { type: "model_output", content: [{ type: "audio", data: validWav }] },
-        { type: "tool_output", content: [{ type: "audio", data: validWav }] },
+      candidates: [
+        { content: { parts: [{ text: "first candidate" }, { inlineData: { mimeType: "audio/wav", data: validWav } }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } },
+      ],
+    })).toBe(validWav);
+  });
+
+  it("ignores malformed candidates and non-audio parts while searching backwards", () => {
+    expect(extractGeminiAudioBase64({
+      candidates: [
+        null,
+        { content: { parts: [{ text: "transcript only" }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "not-base64!!" } }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } },
       ],
     })).toBe(validWav);
   });
