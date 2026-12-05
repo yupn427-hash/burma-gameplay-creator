@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImagePlus, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
+import { NeonLoading } from "./NeonLoading";
 import { toast } from "sonner";
 import { CREATOR_PREFERENCES_KEY } from "@/lib/creator-preferences";
 
@@ -161,7 +162,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary settings-action-btn" disabled={saving} onClick={() => void save()}>{saving ? <span className="animate-spin">◌</span> : <Save className="h-4 w-4" />}{en ? "Save" : "သိမ်းရန်"}</button>
+        <button type="button" className="btn btn-primary settings-action-btn" disabled={saving} onClick={() => void save()}>{saving ? <NeonLoading compact label={en ? "Saving..." : "သိမ်းနေသည်…"} /> : <Save className="h-4 w-4" />}{en ? "Save" : "သိမ်းရန်"}</button>
         <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
         {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
       </div>
