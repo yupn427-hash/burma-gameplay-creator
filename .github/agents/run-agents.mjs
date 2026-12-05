@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure } from "./quota-policy.mjs";
@@ -407,6 +408,36 @@ console.log("OWNER_APPROVAL_REQUIRED " + JSON.stringify({
   required: ownerApprovalRequired,
   reason: ownerApprovalRequired ? "Sensitive database, DevOps, authentication, secrets or deployment scope requires explicit owner approval." : "No high-risk owner-approval trigger was detected.",
 }));
+const patchBytes = execFileSync("git", ["diff", "--binary", "--", "src", ".github/agents", "docs"]);
+const patchSha256 = createHash("sha256").update(patchBytes).digest("hex");
+const reviewEvidence = {
+  schema_version: 1,
+  task_id: TASK_ID || null,
+  base_sha: process.env.AGENT_BASE_SHA || null,
+  run_id: process.env.GITHUB_RUN_ID || null,
+  run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
+  generated_at: new Date().toISOString(),
+  patch_sha256: patchSha256,
+  acceptance_criteria: acceptanceCriteriaForReview,
+  specialists: selectedSpecialistsForApproval,
+  security_scan: securityScan,
+  reviewers: { qa: review.qa, security: review.security },
+  review_gate: { passed: review.passed, blockers: review.blockers },
+  owner_approval_required: ownerApprovalRequired,
+};
+const reviewEvidenceText = JSON.stringify(reviewEvidence);
+if (Buffer.byteLength(reviewEvidenceText, "utf8") > 100000) {
+  throw new Error("Independent review evidence exceeds the 100 KB artifact limit.");
+}
+if (process.env.AGENT_REVIEW_PATH) {
+  if (!/^[a-f0-9]{40}$/i.test(String(reviewEvidence.base_sha || "")) ||
+      !/^\\d+$/.test(String(reviewEvidence.run_id || "")) ||
+      !Number.isSafeInteger(reviewEvidence.run_attempt) || reviewEvidence.run_attempt < 1) {
+    throw new Error("Independent review evidence is missing its exact base SHA or workflow run identity.");
+  }
+  await fs.writeFile(process.env.AGENT_REVIEW_PATH, reviewEvidenceText + "\\n", { encoding: "utf8", mode: 0o600 });
+  console.log("Wrote patch-bound independent review evidence " + patchSha256);
+}
 const changed = execFileSync("git", ["status", "--short"], { encoding: "utf8" }).trim();
 if (!changed) throw new Error("Agent produced no repository changes.");
 console.log("CHANGED FILES\n" + changed);

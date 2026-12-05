@@ -207,6 +207,8 @@ jobs:
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
+          AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
+          AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
           AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
           AGENT_MAINTENANCE_EVIDENCE: ${{ inputs.maintenance_evidence }}
         run: node .github/agents/run-agents.mjs build
@@ -224,6 +226,14 @@ jobs:
         with:
           name: agent-chief-review-${{ github.run_id }}
           path: /tmp/agent-chief-review.json
+          if-no-files-found: ignore
+          retention-days: 2
+      - name: Upload patch-bound independent review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-independent-review-${{ github.run_id }}
+          path: /tmp/agent-independent-review.json
           if-no-files-found: ignore
           retention-days: 2
       - name: Upload structured agent failure checkpoint
@@ -356,6 +366,31 @@ jobs:
         with:
           name: agent-patch-${{ github.run_id }}
           path: /tmp/agent-patch
+      - name: Download patch-bound independent review evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-independent-review-${{ github.run_id }}
+          path: /tmp/agent-review
+      - name: Verify review evidence matches the exact patch
+        env:
+          PATCH_SHA_FILE: /tmp/agent-patch/agent.patch.sha256
+          REVIEW_EVIDENCE: /tmp/agent-review/agent-independent-review.json
+        run: |
+          set -euo pipefail
+          test -s "$PATCH_SHA_FILE"
+          test -s "$REVIEW_EVIDENCE"
+          PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
+          jq -e --arg patch "$PATCH_SHA" '
+            .schema_version == 1 and
+            .review_gate.passed == true and
+            .patch_sha256 == $patch and
+            (.base_sha | type == "string" and test("^[a-fA-F0-9]{40}$")) and
+            (.run_id | type == "string" and length > 0) and
+            (.run_attempt | type == "number" and . >= 1) and
+            .reviewers.qa.approved == true and
+            .reviewers.security.approved == true
+          ' "$REVIEW_EVIDENCE" >/dev/null
+          echo "Independent review evidence is bound to patch SHA-256 $PATCH_SHA."
       - name: Verify patch integrity and apply
         run: |
           set -euo pipefail
