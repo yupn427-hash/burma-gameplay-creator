@@ -252,7 +252,7 @@ function ContactPage() {
           <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-primary">{en ? "Your question" : "မေးထားသော မေးခွန်း"}</p>
           <p className="text-sm font-medium">{askedQuestion}</p>
         </div>}
-        {busy && <p className="animate-pulse text-sm text-muted-foreground">{en ? "Preparing an answer..." : "အဖြေပြင်ဆင်နေပါတယ်..."}</p>}
+        {busy && <NeonLoading variant="ai" label={en ? "Preparing an answer..." : "အဖြေပြင်ဆင်နေပါတယ်..."} caption={en ? "The AI assistant is preparing a response" : "AI အကူက အဖြေကို ပြင်ဆင်နေပါသည်"} />}
         {answer && <div className="rounded-xl border border-primary/20 bg-primary/[.04] p-4 text-sm leading-7">
           <p className="mb-2 text-xs font-bold text-primary">{en ? "AI ANSWER" : "AI အဖြေ"}</p>
           <p className="whitespace-pre-wrap">{answer}</p>
