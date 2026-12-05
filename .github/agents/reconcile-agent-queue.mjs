@@ -134,12 +134,15 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
       throw new Error("Release evidence providers are required before a merged task can be completed.");
     }
     const prHeadSha = pr.head?.sha || pr.head_sha;
-    const [prWorkflowRuns, mainWorkflowRuns, deploymentWorkflowRuns, changedFiles] = await Promise.all([
+    if (typeof prHeadSha !== "string" || !prHeadSha || typeof pr.merge_commit_sha !== "string" || !pr.merge_commit_sha) {
+      throw new Error("Merged PR is missing its exact head or merge commit SHA.");
+    }
+    const [prWorkflowRuns, mainWorkflowRuns, changedFiles] = await Promise.all([
       getWorkflowRuns(prHeadSha, "pull_request"),
-      getWorkflowRuns(pr.merge_commit_sha, "push"),
       getWorkflowRuns(pr.merge_commit_sha, "push"),
       getPullRequestFiles(Number(prMatch[1])),
     ]);
+    const deploymentWorkflowRuns = mainWorkflowRuns;
     const release = evaluateReleaseEvidence({
       pullRequest: pr,
       prWorkflowRuns,
