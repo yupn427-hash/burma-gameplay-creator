@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  CORE_AGENT_ROLES,
+  ON_DEMAND_SPECIALISTS,
+  evaluateIndependentReview,
+  requiresOwnerApproval,
+  selectOnDemandSpecialists,
+  validateAgentOutput,
+} from "./agent-pipeline.mjs";
+
+test("defines only three core Agent roles and keeps specialists on demand", () => {
+  assert.deepEqual(CORE_AGENT_ROLES, ["chief", "developer", "independent_reviewer"]);
+  assert.deepEqual(ON_DEMAND_SPECIALISTS, ["research", "product_design", "database", "devops", "performance"]);
+});
+
+test("routes only the specialists needed by task scope and changed paths", () => {
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Update the mobile homepage UI and improve accessibility",
+    changedFiles: ["src/routes/index.tsx", "src/styles.css"],
+  }), ["product_design"]);
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Audit current Supabase RLS policies and latest PostgreSQL guidance",
+    changedFiles: ["supabase/migrations/001.sql"],
+  }), ["research", "database"]);
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Fix the Cloudflare Worker deployment workflow",
+    changedFiles: [".github/workflows/deploy-cloudflare.yml"],
+  }), ["devops"]);
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Improve frame rate and reduce memory usage",
+  }), ["performance"]);
+});
+
+test("rejects unknown specialists and malformed routing inputs", () => {
+  assert.throws(() => selectOnDemandSpecialists({ requested: ["release"] }), /Unknown requested specialist/);
+  assert.throws(() => selectOnDemandSpecialists({ task: 123 }), /invalid shape/);
+});
+
+test("requires owner approval for database, deployment and sensitive-path changes", () => {
+  assert.equal(requiresOwnerApproval({ specialists: ["database"] }), true);
+  assert.equal(requiresOwnerApproval({ changedFiles: [".github/workflows/deploy.yml"] }), true);
+  assert.equal(requiresOwnerApproval({ task: "Update the button label", changedFiles: ["src/components/Button.tsx"] }), false);
+});
+
+test("validates exact Chief and Developer JSON contracts", () => {
+  assert.doesNotThrow(() => validateAgentOutput("chief", {
+    summary: "Implement the scoped change.",
+    plan: ["Inspect source", "Implement", "Verify"],
+    acceptance_criteria: ["The requested behavior works."],
+    risks: [],
+    specialists: ["product_design"],
+    proposal_decisions: [],
+  }));
+  assert.throws(() => validateAgentOutput("chief", {
+    summary: "Plan",
+    plan: [],
+    acceptance_criteria: [],
+    risks: [],
+    specialists: ["unknown"],
+    proposal_decisions: [],
+  }), /strict JSON contract/);
+  assert.doesNotThrow(() => validateAgentOutput("developer", {
+    files: [{ path: "src/example.ts", content: "export const value = 1;\n" }],
+    notes: [],
+  }));
+  assert.throws(() => validateAgentOutput("developer", {
+    files: [{ path: "src/example.ts" }],
+    notes: [],
+  }), /invalid file entry/);
+});
+
+test("rejects QA approval while any acceptance criterion is untested", () => {
+  assert.throws(() => validateAgentOutput("qa", {
+    approved: true,
+    findings: [],
+    untested_criteria: ["Boundary behavior"],
+  }), /cannot approve/);
+  assert.doesNotThrow(() => validateAgentOutput("qa", {
+    approved: false,
+    findings: [{
+      criterion: "Boundary behavior",
+      severity: "high",
+      evidence: "No boundary test covers empty input.",
+      recommendation: "Add an empty-input test.",
+    }],
+    untested_criteria: ["Boundary behavior"],
+  }));
+});
+
+test("blocks CRITICAL and HIGH security findings and rejects malformed findings", () => {
+  assert.throws(() => validateAgentOutput("security", {
+    approved: true,
+    gate: "PASS",
+    findings: [{
+      severity: "high",
+      file: "src/server.ts",
+      line: 20,
+      vulnerability: "Unsafe URL fetch",
+      evidence: "Untrusted URL reaches fetch.",
+      remediation: "Validate protocol and host.",
+    }],
+  }), /cannot approve/);
+  assert.throws(() => validateAgentOutput("security", {
+    approved: true,
+    gate: "PASS",
+    findings: [{ severity: "medium", file: "src/server.ts" }],
+  }), /invalid finding/);
+});
+
+test("independent review gate requires both QA and Security approval", () => {
+  const qa = { approved: true, findings: [], untested_criteria: [] };
+  const security = { approved: true, gate: "PASS", findings: [] };
+  assert.deepEqual(evaluateIndependentReview({ qa, security }), { passed: true, blockers: [] });
+  assert.equal(evaluateIndependentReview({ qa: { ...qa, approved: false }, security }).passed, false);
+  assert.equal(evaluateIndependentReview({ qa, security: { ...security, gate: "BLOCK", approved: false } }).passed, false);
+});
+
+test("review gate independently blocks critical and high findings", () => {
+  const qa = { approved: true, findings: [], untested_criteria: [] };
+  const security = {
+    approved: false,
+    gate: "BLOCK",
+    findings: [{
+      severity: "critical",
+      file: "src/server.ts",
+      line: 1,
+      vulnerability: "Hardcoded credential",
+      evidence: "Credential literal in changed lines.",
+      remediation: "Move credential to a secret store.",
+    }],
+  };
+  const result = evaluateIndependentReview({ qa, security });
+  assert.equal(result.passed, false);
+  assert.match(result.blockers.join(" "), /Critical/);
+});
