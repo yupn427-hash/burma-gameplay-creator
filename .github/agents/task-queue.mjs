@@ -235,6 +235,51 @@ async function transition(id, status, details = {}) {
     console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
   });
 }
+async function linkIssue(id, rawUrl) {
+  if (!id) throw new Error("Task id is required.");
+  const repository = process.env.GITHUB_REPOSITORY || "";
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("GITHUB_REPOSITORY must be set to owner/name before linking a task issue.");
+  }
+  let issueUrl;
+  try {
+    const parsed = new URL(String(rawUrl || ""));
+    if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" ||
+        parsed.username || parsed.password || parsed.search || parsed.hash ||
+        parsed.pathname !== "/" + repository + "/issues/" + parsed.pathname.split("/").at(-1) ||
+        !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9][0-9]*$/.test(parsed.pathname) ||
+        parsed.pathname.split("/").slice(1, 3).join("/") !== repository) {
+      throw new Error("Issue URL must be a canonical issue in the current repository.");
+    }
+    issueUrl = parsed.toString();
+  } catch (error) {
+    if (error.message.includes("canonical issue")) throw error;
+    throw new Error("Issue URL is invalid: " + String(error.message || error));
+  }
+
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress") throw new Error("Only an in-progress task can be linked to its dispatcher issue.");
+    if (task.issue_url && task.issue_url !== issueUrl) {
+      throw new Error("Task is already linked to a different issue; refusing to replace the durable issue reference.");
+    }
+    task.issue_url = issueUrl;
+    task.updated_at = new Date().toISOString();
+    task.checkpoint = preserveCheckpoint(
+      task.checkpoint,
+      "Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.",
+    );
+    await savePair(queue, {
+      active_task: task.id,
+      status: "executing",
+      checkpoint_summary: "Linked task " + id + " to its durable issue.",
+    });
+    console.log(JSON.stringify({ id, issue_url: issueUrl, linked: true }));
+  });
+}
+
 async function recoverStale() {
   return withLock(async () => {
     const queue = await load();
@@ -269,12 +314,13 @@ async function main() {
   const [command, id, ...rest] = process.argv.slice(2);
   const args = Object.fromEntries(rest.map((arg) => { const i = arg.indexOf("="); return [arg.slice(0, i), arg.slice(i + 1)]; }));
   if (command === "claim") return claim();
+  if (command === "link-issue") return linkIssue(id, args.url);
   if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
-  throw new Error("Usage: node task-queue.mjs <claim|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+  throw new Error("Usage: node task-queue.mjs <claim|link-issue|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
