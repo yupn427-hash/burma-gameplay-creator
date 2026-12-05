@@ -120,7 +120,14 @@ export function validateTaskQueue(queue) {
           evidence.merge_commit_sha !== task.commit_sha ||
           !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
           !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
-          evidence.deployment_conclusion !== "success") {
+          evidence.deployment_conclusion !== "success" ||
+          !evidence.deployment_health_steps ||
+          !Number.isSafeInteger(evidence.deployment_health_steps.worker_health?.number) ||
+          evidence.deployment_health_steps.worker_health.number < 1 ||
+          evidence.deployment_health_steps.worker_health.conclusion !== "success" ||
+          !Number.isSafeInteger(evidence.deployment_health_steps.homepage_smoke?.number) ||
+          evidence.deployment_health_steps.homepage_smoke.number < 1 ||
+          evidence.deployment_health_steps.homepage_smoke.conclusion !== "success") {
         throw new Error("Completed task " + task.id + " is missing verified release evidence.");
       }
       for (const [name, run] of Object.entries(evidence.pr_workflows)) {
