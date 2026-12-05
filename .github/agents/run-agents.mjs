@@ -7,9 +7,7 @@ import { resolveAgentProviderForRole, createProviderUsageTracker } from "./agent
 import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
-import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
-import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
-import { buildMaintenanceTaskProposals } from "./maintenance-task-proposals.mjs";
+import { buildChiefProposalReviewInput } from "./chief-proposal-review-input.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
@@ -75,15 +73,9 @@ async function readRoadmapProposals() {
   const roadmapText = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
-  const discovery = discoverUnmetRoadmapItems(roadmapText);
-  const roadmapResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
-  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now: new Date().toISOString(), limit: 10 });
-  const proposals = [...roadmapResult.proposals, ...maintenanceResult.proposals].slice(0, 15);
-  console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify({
-    counts: maintenanceResult.signal_counts, proposed: maintenanceResult.proposed_count,
-    duplicates: maintenanceResult.duplicate_count, truncated: maintenanceResult.truncated,
-  }));
-  return { proposals, knownTaskIds: queue.tasks.map((task) => task.id) };
+  const reviewInput = buildChiefProposalReviewInput({ queue, roadmapText, now: new Date().toISOString() });
+  console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify(reviewInput.maintenance_summary));
+  return reviewInput;
 }
 async function askAgent(role, prompt, context) {
   const agentKey = agentKeyForRole(role);
