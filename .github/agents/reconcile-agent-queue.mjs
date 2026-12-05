@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { evaluateReleaseEvidence } from "./release-evidence.mjs";
+import { writeQueueStatePair } from "./queue-state-persistence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -224,9 +225,17 @@ async function main() {
     ]).map((file) => file.filename),
   });
   if (result.changed) {
-    const temp = QUEUE_PATH + "." + process.pid + ".tmp";
-    await fs.writeFile(temp, JSON.stringify(result.queue, null, 2) + "\n", { mode: 0o600 });
-    await fs.rename(temp, QUEUE_PATH);
+    const statePath = path.join(ROOT, ".github/agents/state.json");
+    const state = JSON.parse(await fs.readFile(statePath, "utf8"));
+    if (state.active_task && !result.queue.tasks.some((task) => task.id === state.active_task && task.status === "in_progress")) {
+      state.active_task = null;
+      state.status = "queued";
+    }
+    state.last_checkpoint = {
+      at: new Date().toISOString(),
+      summary: "Queue reconciliation updated task or Chief proposal evidence.",
+    };
+    await writeQueueStatePair(QUEUE_PATH, result.queue, statePath, state);
   }
   console.log(JSON.stringify({ reconciled: result.changed }));
 }
