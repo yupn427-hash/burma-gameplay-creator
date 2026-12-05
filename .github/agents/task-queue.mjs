@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { recoverQueueStatePair, writeQueueStatePair } from "./restore-queue-checkpoint.mjs";
+import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persistence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -95,7 +95,7 @@ export function validateTaskQueue(queue) {
     if (task.estimated_files !== undefined && (!Number.isInteger(task.estimated_files) || task.estimated_files < 1 || task.estimated_files > 5)) throw new Error("Invalid estimated_files for " + task.id + "; expected an integer from 1 to 5.");
     if (task.definition_of_done !== undefined && (!Array.isArray(task.definition_of_done) || task.definition_of_done.length < 1 || task.definition_of_done.length > 8 || task.definition_of_done.some((item) => typeof item !== "string" || !item.trim()))) throw new Error("Invalid definition_of_done for " + task.id + "; expected 1 to 8 non-empty checks.");
     if ((task.source_proposal_id !== undefined) && task.definition_of_done === undefined) throw new Error("Missing definition_of_done for planned task " + task.id + ".");
-    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk", "source_proposal_id", "source_task_id", "signal_type", "maintenance_signal_key"]) {
+    for (const field of ["issue_url", "pr_url", "commit_sha", "evidence", "blocked_reason", "last_error", "claimed_by", "goal_id", "goal_title", "goal_outcome", "risk", "source_proposal_id", "source_task_id", "source_evidence_id", "signal_type", "maintenance_signal_key"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !task[field].trim())) throw new Error("Invalid " + field + " for " + task.id);
     }
     if (task.goal_id !== undefined && !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.goal_id)) throw new Error("Invalid goal_id for " + task.id);
@@ -235,6 +235,50 @@ async function transition(id, status, details = {}) {
     console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
   });
 }
+async function linkIssue(id, rawUrl) {
+  if (!id) throw new Error("Task id is required.");
+  const repository = process.env.GITHUB_REPOSITORY || "";
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("GITHUB_REPOSITORY must be set to owner/name before linking a task issue.");
+  }
+  let issueUrl;
+  try {
+    const parsed = new URL(String(rawUrl || ""));
+    const match = parsed.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9][0-9]*)$/);
+    if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" ||
+        parsed.username || parsed.password || parsed.search || parsed.hash ||
+        !match || match[1] + "/" + match[2] !== repository) {
+      throw new Error("Issue URL must be a canonical issue in the current repository.");
+    }
+    issueUrl = parsed.toString();
+  } catch (error) {
+    if (error.message.includes("canonical issue")) throw error;
+    throw new Error("Issue URL is invalid: " + String(error.message || error));
+  }
+
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress") throw new Error("Only an in-progress task can be linked to its dispatcher issue.");
+    if (task.issue_url && task.issue_url !== issueUrl) {
+      throw new Error("Task is already linked to a different issue; refusing to replace the durable issue reference.");
+    }
+    task.issue_url = issueUrl;
+    task.updated_at = new Date().toISOString();
+    task.checkpoint = preserveCheckpoint(
+      task.checkpoint,
+      "Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.",
+    );
+    await savePair(queue, {
+      active_task: task.id,
+      status: "executing",
+      checkpoint_summary: "Linked task " + id + " to its durable issue.",
+    });
+    console.log(JSON.stringify({ id, issue_url: issueUrl, linked: true }));
+  });
+}
+
 async function recoverStale() {
   return withLock(async () => {
     const queue = await load();
@@ -269,12 +313,13 @@ async function main() {
   const [command, id, ...rest] = process.argv.slice(2);
   const args = Object.fromEntries(rest.map((arg) => { const i = arg.indexOf("="); return [arg.slice(0, i), arg.slice(i + 1)]; }));
   if (command === "claim") return claim();
+  if (command === "link-issue") return linkIssue(id, args.url);
   if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
-  throw new Error("Usage: node task-queue.mjs <claim|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+  throw new Error("Usage: node task-queue.mjs <claim|link-issue|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
