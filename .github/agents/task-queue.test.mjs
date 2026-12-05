@@ -210,3 +210,31 @@ test("appends a new checkpoint without discarding prior execution context", asyn
   assert.match(task.checkpoint, /Research completed/);
   assert.match(task.checkpoint, /Focused tests passed/);
 });
+
+test("keeps the complete prior checkpoint when the 2000-character limit is reached", async (t) => {
+  const checkpoint = "P".repeat(2000);
+  const root = await fixture([baseTask("full-checkpoint-task", { checkpoint })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  assert.equal(run(root, "claim").status, 0);
+  const result = run(root, "awaiting-validation", "full-checkpoint-task",
+    "pr_url=https://github.com/example/repo/pull/3",
+    "checkpoint=New recovery note must not erase the existing checkpoint.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.checkpoint, checkpoint);
+  assert.equal(task.checkpoint.length, 2000);
+});
+
+test("truncates only the appended checkpoint when the combined value exceeds the limit", async (t) => {
+  const checkpoint = "P".repeat(1990);
+  const root = await fixture([baseTask("bounded-checkpoint-task", { checkpoint })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  assert.equal(run(root, "claim").status, 0);
+  const result = run(root, "awaiting-validation", "bounded-checkpoint-task",
+    "pr_url=https://github.com/example/repo/pull/4",
+    "checkpoint=New progress note.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.ok(task.checkpoint.startsWith(checkpoint));
+  assert.equal(task.checkpoint.length, 2000);
+});
