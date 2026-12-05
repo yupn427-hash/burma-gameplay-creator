@@ -148,6 +148,33 @@ test("recovers both original files from a journal left by an interrupted restore
   await assert.rejects(fs.access(journalPath), { code: "ENOENT" });
 });
 
+test("preserves a fully committed queue/state pair when cleanup was interrupted", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-committed-journal-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const journalPath = path.join(root, ".queue-state-restore-journal.json");
+  const oldQueue = { schema_version: 1, marker: "old-queue" };
+  const oldState = { schema_version: 1, marker: "old-state" };
+  const committedQueue = { schema_version: 1, marker: "committed-queue" };
+  const committedState = { schema_version: 1, marker: "committed-state" };
+  await fs.writeFile(queuePath, JSON.stringify(committedQueue));
+  await fs.writeFile(statePath, JSON.stringify(committedState));
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 2,
+    phase: "committed",
+    queue_file: "tasks.json",
+    state_file: "state.json",
+    original_queue: Buffer.from(JSON.stringify(oldQueue)).toString("base64"),
+    original_state: Buffer.from(JSON.stringify(oldState)).toString("base64"),
+  }));
+
+  assert.equal(await recoverQueueStatePair(queuePath, statePath), true);
+  assert.deepEqual(JSON.parse(await fs.readFile(queuePath, "utf8")), committedQueue);
+  assert.deepEqual(JSON.parse(await fs.readFile(statePath, "utf8")), committedState);
+  await assert.rejects(fs.access(journalPath), { code: "ENOENT" });
+});
+
 test("refuses a recovery journal that names unexpected files", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-invalid-journal-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
