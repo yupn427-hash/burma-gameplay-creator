@@ -204,7 +204,8 @@
             "pr_workflows",
             "main_ci_run_id",
             "deployment_run_id",
-            "deployment_conclusion"
+            "deployment_conclusion",
+            "deployment_health_steps"
           ],
           "properties": {
             "schema_version": {
@@ -255,6 +256,50 @@
             },
             "deployment_conclusion": {
               "const": "success"
+            },
+            "deployment_health_steps": {
+              "type": "object",
+              "required": [
+                "worker_health",
+                "homepage_smoke"
+              ],
+              "properties": {
+                "worker_health": {
+                  "type": "object",
+                  "required": [
+                    "number",
+                    "conclusion"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "conclusion": {
+                      "const": "success"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "homepage_smoke": {
+                  "type": "object",
+                  "required": [
+                    "number",
+                    "conclusion"
+                  ],
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "conclusion": {
+                      "const": "success"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
