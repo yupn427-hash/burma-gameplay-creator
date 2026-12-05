@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { AudioLines, Captions, Download, FileVideo, LoaderCircle, Scissors, Square, Upload, Video } from "lucide-react";
-import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
+import { AudioLines, Captions, Download, FileVideo, Scissors, Square, Upload, Video } from "lucide-react";
+import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/subtitle-studio")({
@@ -486,7 +486,7 @@ function Page() {
           <button type="button" onClick={() => void startTranscription()} disabled={!file || !uploadJobId || uploadProgress < 100 || serverJobStatus !== "queued" || busy !== null || recording} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><AudioLines className="h-4 w-4"/>{en ? "Capture audio & start background subtitles" : "အသံဖမ်းပြီး Background Subtitle စမယ်"}</button>
           {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
         </div>
-        {progress && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle className="h-4 w-4 animate-spin"/>{progress}</p>}
+        {progress && <NeonLoading variant="video" label={progress} caption={en ? "Video export is running in your browser" : "Video Export ကို Browser ထဲတွင် လုပ်ဆောင်နေပါသည်"} />}
       </section>
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
