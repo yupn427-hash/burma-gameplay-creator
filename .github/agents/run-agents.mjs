@@ -77,7 +77,8 @@ async function readRoadmapProposals() {
   validateTaskQueue(queue);
   const discovery = discoverUnmetRoadmapItems(roadmapText);
   const roadmapResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
-  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now: new Date().toISOString(), limit: 10 });
+  const proposalNow = queue.updated_at || new Date().toISOString();
+  const maintenanceResult = buildMaintenanceTaskProposals({ queue, now: proposalNow, limit: 10 });
   const proposals = [...roadmapResult.proposals, ...maintenanceResult.proposals].slice(0, 15);
   console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify({
     counts: maintenanceResult.signal_counts, proposed: maintenanceResult.proposed_count,
