@@ -244,11 +244,10 @@ async function linkIssue(id, rawUrl) {
   let issueUrl;
   try {
     const parsed = new URL(String(rawUrl || ""));
+    const match = parsed.pathname.match(/^\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)\\/issues\\/([1-9][0-9]*)$/);
     if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" ||
         parsed.username || parsed.password || parsed.search || parsed.hash ||
-        parsed.pathname !== "/" + repository + "/issues/" + parsed.pathname.split("/").at(-1) ||
-        !/^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9][0-9]*$/.test(parsed.pathname) ||
-        parsed.pathname.split("/").slice(1, 3).join("/") !== repository) {
+        !match || match[1] + "/" + match[2] !== repository) {
       throw new Error("Issue URL must be a canonical issue in the current repository.");
     }
     issueUrl = parsed.toString();
