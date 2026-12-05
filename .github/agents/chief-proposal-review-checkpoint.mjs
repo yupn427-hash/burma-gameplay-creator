@@ -2,9 +2,17 @@ import fs from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { validateTaskQueue } from "./task-queue.mjs";
-import { discoverUnmetRoadmapItems } from "./roadmap-discovery.mjs";
-import { buildRoadmapTaskProposals } from "./roadmap-task-proposals.mjs";
+import { buildChiefProposalReviewInput } from "./chief-proposal-review-input.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
+
+function candidateProposalTimestamp(raw) {
+  try {
+    const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return value?.proposal_generated_at;
+  } catch {
+    return null;
+  }
+}
 
 export function createChiefIssueCommentArgs(issueNumber, comment, repository = process.env.GITHUB_REPOSITORY || "") {
   if (!/^[0-9]+$/.test(String(issueNumber))) throw new Error("A valid originating issue number is required.");
@@ -64,12 +72,12 @@ async function main() {
   if (Buffer.byteLength(queueText, "utf8") > 50000) throw new Error("Queue snapshot exceeds the 50 KB workflow input limit.");
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
+  if (typeof candidateProposalTimestamp(raw) !== "string") throw new Error("Chief proposal review artifact is missing its proposal-generation timestamp.");
   const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
-  const discovery = discoverUnmetRoadmapItems(roadmap);
-  const proposalResult = buildRoadmapTaskProposals(discovery, queue, { limit: 10 });
+  const reviewInput = buildChiefProposalReviewInput({ queue, roadmapText: roadmap, now: candidateProposalTimestamp(raw) });
   const checkpoint = createChiefProposalReviewCheckpoint(raw, {
-    proposals: proposalResult.proposals,
-    knownTaskIds: queue.tasks.map((task) => task.id),
+    proposals: reviewInput.proposals,
+    knownTaskIds: reviewInput.knownTaskIds,
   });
   execFileSync("gh", createChiefIssueCommentArgs(issueNumber, checkpoint.comment), { stdio: "inherit", env: process.env });
   console.log("Persisted validated Chief proposal review to issue #" + issueNumber + ".");
