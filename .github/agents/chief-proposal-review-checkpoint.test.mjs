@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createChiefProposalReviewCheckpoint, createChiefIssueCommentArgs } from "./chief-proposal-review-checkpoint.mjs";
+import { buildChiefProposalReviewCandidates, createChiefProposalReviewCheckpoint, createChiefIssueCommentArgs } from "./chief-proposal-review-checkpoint.mjs";
 
 const proposals = [
   { id: "roadmap-stage-2-add-search-a1", title: "Add search", risk: "routine", requires_owner_review: false },
@@ -66,4 +66,53 @@ test("Chief checkpoint CLI always supplies an explicit repository", () => {
   assert.deepEqual(createChiefIssueCommentArgs("239", "checkpoint", "owner/repo"), ["issue", "comment", "239", "--repo", "owner/repo", "--body", "checkpoint"]);
   assert.throws(() => createChiefIssueCommentArgs("239", "checkpoint", ""), /GITHUB_REPOSITORY/);
   assert.throws(() => createChiefIssueCommentArgs("not-an-issue", "checkpoint", "owner/repo"), /issue number/);
+});
+
+
+test("revalidates the same bounded roadmap and maintenance proposal set used by Agent Team", () => {
+  const queue = {
+    schema_version: 1,
+    tasks: Array.from({ length: 5 }, (_, index) => ({
+      id: "blocked-task-" + index,
+      title: "Blocked task " + index,
+      description: "A blocked task for checkpoint regression coverage.",
+      status: "blocked",
+      priority: 1,
+      dependencies: [],
+      attempt_count: 1,
+      created_at: "2026-12-05T00:00:00.000Z",
+      retry_after: null,
+      checkpoint: "Owner-independent blocked task.",
+      acceptance_criteria: ["Inspect the blocker."],
+    })),
+  };
+  const roadmapMarkdown = [
+    "## Stage 5 — Autonomous release and maintenance",
+    ...Array.from({ length: 10 }, (_, index) => "- [ ] Roadmap task " + index),
+  ].join("\n");
+  const proposals = buildChiefProposalReviewCandidates({
+    roadmapMarkdown,
+    queue,
+    now: "2026-12-05T07:00:00.000Z",
+  });
+
+  assert.equal(proposals.length, 15);
+  assert.equal(proposals.filter((proposal) => proposal.id.startsWith("roadmap-")).length, 10);
+  assert.equal(proposals.filter((proposal) => proposal.id.startsWith("maintenance-")).length, 5);
+
+  const checkpoint = createChiefProposalReviewCheckpoint({
+    schema_version: 1,
+    proposal_decisions: proposals.map((proposal) => ({
+      id: proposal.id,
+      action: "defer",
+      reason: "Deferred by the checkpoint regression test.",
+    })),
+  }, {
+    proposals,
+    knownTaskIds: queue.tasks.map((task) => task.id),
+    recordedAt: "2026-12-05T07:00:00.000Z",
+  });
+  const payload = JSON.parse(Buffer.from(checkpoint.encoded, "base64").toString("utf8"));
+  assert.equal(payload.decisions.length, 15);
+  assert.ok(payload.decisions.some((decision) => decision.id.startsWith("maintenance-")));
 });
