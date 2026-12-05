@@ -141,7 +141,15 @@ jobs:
           const task=queue.tasks.find(x=>x.id===process.env.TASK_ID);
           if(!task) throw new Error('Claimed task disappeared from queue');
           task.issue_url=process.env.ISSUE_URL;
-          task.checkpoint='Dispatched as a GitHub Issue; implementation and validation are pending.';
+          const dispatchNote='Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.';
+          const previous=typeof task.checkpoint==='string'?task.checkpoint.trim().slice(0,2000):'';
+          const separator='\n\n';
+          const remaining=2000-previous.length-separator.length;
+          task.checkpoint=previous
+            ? (previous.includes(dispatchNote) || remaining<=0
+              ? previous
+              : previous+separator+dispatchNote.slice(0,remaining))
+            : dispatchNote.slice(0,2000);
           task.updated_at=new Date().toISOString();
           queue.updated_at=task.updated_at;
           await fs.writeFile(file,JSON.stringify(queue,null,2)+'\n');
