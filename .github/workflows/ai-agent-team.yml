@@ -112,6 +112,10 @@ on:
         description: "Validated durable queue snapshot supplied by the dispatcher"
         required: false
         type: string
+      maintenance_evidence:
+        description: "Read-only workflow and OSV dependency evidence supplied by the queue dispatcher"
+        required: false
+        type: string
   issues:
     types: [opened, reopened, labeled]
 
@@ -203,6 +207,7 @@ jobs:
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
           AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
+          AGENT_MAINTENANCE_EVIDENCE: ${{ inputs.maintenance_evidence }}
         run: node .github/agents/run-agents.mjs build
       - name: Upload validated goal-plan checkpoint
         if: always()
@@ -290,6 +295,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
+          AGENT_MAINTENANCE_EVIDENCE: ${{ inputs.maintenance_evidence }}
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
