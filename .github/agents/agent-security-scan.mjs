@@ -44,7 +44,9 @@ export function scanAddedLines(unifiedDiff) {
     if (line.startsWith("+") && !line.startsWith("+++")) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
+        const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
         for (const item of [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS]) {
+          if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
             findings.push({
               severity: item.severity,
