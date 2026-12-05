@@ -21,7 +21,11 @@ async function fixture(tasks) {
   return root;
 }
 function run(root, ...args) {
-  return spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: "utf8" });
+  return spawnSync(process.execPath, [SCRIPT, ...args], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_REPOSITORY: "acme/repo" },
+  });
 }
 async function readQueue(root) {
   return JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
@@ -53,6 +57,37 @@ test("claims the highest-priority task whose dependencies are complete", async (
     { code: "ENOENT" },
   );
 });
+test("links a dispatcher issue through atomic queue-state persistence and refuses replacement", async (t) => {
+  const root = await fixture([baseTask("linkable-task", { status: "in_progress", attempt_count: 1 })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const url = "https://github.com/acme/repo/issues/42";
+  const linked = run(root, "link-issue", "linkable-task", "url=" + url);
+  assert.equal(linked.status, 0, linked.stderr);
+  const queue = await readQueue(root);
+  const task = queue.tasks[0];
+  assert.equal(task.issue_url, url);
+  assert.match(task.checkpoint, /durable task issue/);
+  const state = await readState(root);
+  assert.equal(state.active_task, "linkable-task");
+  assert.equal(state.status, "executing");
+
+  const repeated = run(root, "link-issue", "linkable-task", "url=" + url);
+  assert.equal(repeated.status, 0, repeated.stderr);
+  const replacement = run(root, "link-issue", "linkable-task", "url=https://github.com/acme/repo/issues/43");
+  assert.notEqual(replacement.status, 0);
+  assert.match(replacement.stderr, /different issue/);
+  assert.equal((await readQueue(root)).tasks[0].issue_url, url);
+});
+
+test("rejects issue links outside the current repository", async (t) => {
+  const root = await fixture([baseTask("linkable-task", { status: "in_progress", attempt_count: 1 })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "link-issue", "linkable-task", "url=https://github.com/other/repo/issues/42");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /canonical issue/);
+  assert.equal((await readQueue(root)).tasks[0].issue_url, undefined);
+});
+
 test("does not claim tasks with unfinished dependencies", async (t) => {
   const root = await fixture([baseTask("parent-task"), baseTask("child-task", { dependencies: ["parent-task"] })]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
