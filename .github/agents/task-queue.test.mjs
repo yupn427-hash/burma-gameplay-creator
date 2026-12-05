@@ -26,6 +26,9 @@ function run(root, ...args) {
 async function readQueue(root) {
   return JSON.parse(await fs.readFile(path.join(root, ".github/agents/tasks.json"), "utf8"));
 }
+async function readState(root) {
+  return JSON.parse(await fs.readFile(path.join(root, ".github/agents/state.json"), "utf8"));
+}
 test("claims the highest-priority task whose dependencies are complete", async (t) => {
   const root = await fixture([
     baseTask("parent-task", { status: "completed" }),
@@ -41,6 +44,14 @@ test("claims the highest-priority task whose dependencies are complete", async (
   assert.equal(parsed.claimed, true);
   assert.equal(parsed.task.id, "ready-high");
   assert.equal((await readQueue(root)).tasks.find((x) => x.id === "ready-high").attempt_count, 1);
+  const state = await readState(root);
+  assert.equal(state.active_task, "ready-high");
+  assert.equal(state.status, "executing");
+  assert.match(state.last_checkpoint.summary, /Claimed task ready-high/);
+  await assert.rejects(
+    fs.access(path.join(root, ".github/agents/.queue-state-restore-journal.json")),
+    { code: "ENOENT" },
+  );
 });
 test("does not claim tasks with unfinished dependencies", async (t) => {
   const root = await fixture([baseTask("parent-task"), baseTask("child-task", { dependencies: ["parent-task"] })]);
@@ -183,6 +194,21 @@ test("does not steal a fresh queue lock", async (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /locked by another run/);
   assert.equal(JSON.parse(await fs.readFile(lock, "utf8")).pid, process.pid);
+});
+
+test("fails closed on a corrupt queue/state recovery journal and releases the queue lock", async (t) => {
+  const root = await fixture([baseTask("journal-protected-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const journal = path.join(root, ".github/agents/.queue-state-restore-journal.json");
+  await fs.writeFile(journal, "{not-json");
+  const result = run(root, "claim");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /recovery journal is not valid JSON/);
+  assert.equal((await readQueue(root)).tasks[0].status, "queued");
+  await assert.rejects(
+    fs.access(path.join(root, ".github/agents/.task-queue.lock")),
+    { code: "ENOENT" },
+  );
 });
 
 test("validates optional file estimates and definition-of-done metadata", () => {
