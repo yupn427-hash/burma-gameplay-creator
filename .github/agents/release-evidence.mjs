@@ -107,24 +107,25 @@ export function evaluateReleaseEvidence({
     missing.push("Production deployment did not pass on merge SHA " + mergeSha);
   }
 
-  const stepRecord = deploymentWorkflowSteps;
-  const stepsMatchDeployment = Boolean(
-    deployment &&
-    stepRecord &&
-    stepRecord.run_id === deployment.id &&
-    Array.isArray(stepRecord.steps)
-  );
-  const requiredDeploymentSteps = [
-    ["worker_health", "Verify deployed Worker health and version"],
-    ["homepage_smoke", "Smoke-test the deployed homepage"],
-  ];
   const verifiedDeploymentSteps = {};
-  for (const [key, name] of requiredDeploymentSteps) {
-    const step = stepsMatchDeployment ? stepRecord.steps.find((item) => item?.name === name) : null;
-    if (!step || step.status !== "completed" || step.conclusion !== "success") {
-      missing.push("Production deployment step '" + name + "' did not pass on deployment run " + String(deployment?.id || "unknown"));
-    } else {
-      verifiedDeploymentSteps[key] = { number: step.number, conclusion: step.conclusion };
+  if (successful(deployment)) {
+    const stepRecord = deploymentWorkflowSteps;
+    const stepsMatchDeployment = Boolean(
+      stepRecord &&
+      stepRecord.run_id === deployment.id &&
+      Array.isArray(stepRecord.steps)
+    );
+    const requiredDeploymentSteps = [
+      ["worker_health", "Verify deployed Worker health and version"],
+      ["homepage_smoke", "Smoke-test the deployed homepage"],
+    ];
+    for (const [key, name] of requiredDeploymentSteps) {
+      const step = stepsMatchDeployment ? stepRecord.steps.find((item) => item?.name === name) : null;
+      if (!step || step.status !== "completed" || step.conclusion !== "success") {
+        missing.push("Production deployment step '" + name + "' did not pass on deployment run " + String(deployment.id));
+      } else {
+        verifiedDeploymentSteps[key] = { number: step.number, conclusion: step.conclusion };
+      }
     }
   }
 
