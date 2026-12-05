@@ -75,3 +75,11 @@ The long-term organization charter, staged capability roadmap and durable execut
 The task queue helper is a persistence primitive, not yet a fully autonomous scheduler. Scheduled dispatch, safe queue-to-agent execution, quota-aware resume and completion evidence integration remain roadmap work. Do not describe the team as fully autonomous until those stages are implemented and verified.
 
 The queue helper is covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs`. The read-only `Validate Agent Queue` workflow syntax-checks the helper and runs those state-machine tests for pull requests touching agent files. Queue execution itself remains disabled until the scheduler milestone is implemented.
+
+### Scheduled/Manual Queue Dispatcher (Issue #78)
+
+The scheduled or manual queue dispatcher claims **at most one ready task per run** from the prioritized task queue.
+
+- **Durable Checkpoint**: Project issue #78 serves as the durable queue checkpoint for tracking task state and execution progress.
+- **Separate Dispatch**: Agent Team work is dispatched separately via GitHub Actions when a ready task is claimed.
+- **Verification**: Maintainers can verify the dispatcher run in GitHub Actions, confirm the resulting Agent Team run, review the generated PR, and ensure that all required PR checks pass successfully before merge.
