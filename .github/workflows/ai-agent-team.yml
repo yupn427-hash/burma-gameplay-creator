@@ -154,6 +154,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       base_sha: ${{ steps.base.outputs.sha }}
+      task: ${{ steps.task.outputs.task }}
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -332,6 +333,7 @@ jobs:
           Detail: $MESSAGE
           No paid fallback was attempted."
 
+
   validate:
     name: Validate generated patch (no secrets or write token)
     needs: generate
@@ -339,6 +341,8 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+    outputs:
+      validation_result: ${{ steps.result.outputs.result }}
     steps:
       - name: Check out exact trusted base
         uses: actions/checkout@v4
@@ -350,46 +354,68 @@ jobs:
           name: agent-patch-${{ github.run_id }}
           path: /tmp/agent-patch
       - name: Verify patch integrity and apply
+        id: patch
+        continue-on-error: true
         run: |
           set -euo pipefail
-          cd /tmp/agent-patch
-          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
-          cd "$GITHUB_WORKSPACE"
-          git apply --check /tmp/agent-patch/agent.patch
-          git apply /tmp/agent-patch/agent.patch
-          # New files are untracked after applying an inert patch. Mark allowed
-          # paths intent-to-add so git diff includes them in scope validation.
-          git add -N -- src .github/agents
-          git diff --check
-          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
-          test "$COUNT" -ge 1
-          test "$COUNT" -le 5
-          while IFS= read -r file; do
-            case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac
-          done < <(git diff --name-only -- src .github/agents)
+          mkdir -p /tmp/validation-logs
+          { cd /tmp/agent-patch; echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -; cd "$GITHUB_WORKSPACE"; git apply --check /tmp/agent-patch/agent.patch; git apply /tmp/agent-patch/agent.patch; git add -N -- src .github/agents; git diff --check; COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"; test "$COUNT" -ge 1; test "$COUNT" -le 5; while IFS= read -r file; do case "$file" in src/*|.github/agents/*) ;; *) echo "Disallowed path: $file"; exit 1;; esac; done < <(git diff --name-only -- src .github/agents); } 2>&1 | tee /tmp/validation-logs/patch.log
       - name: Set up Bun
+        if: ${{ always() }}
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-      - name: Build, type-check, lint and test
+      - name: Install locked dependencies
+        id: install
+        if: ${{ always() && steps.patch.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/validation-logs
+          bun install --frozen-lockfile 2>&1 | tee /tmp/validation-logs/install.log
+      - name: Production build
+        id: build
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: bun run build 2>&1 | tee /tmp/validation-logs/build.log
+      - name: TypeScript check
+        id: typecheck
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false 2>&1 | tee /tmp/validation-logs/typecheck.log
+      - name: ESLint
+        id: lint
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: "bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/validation-logs/lint.log"
+      - name: Project tests
+        id: test
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        continue-on-error: true
+        run: bun run test 2>&1 | tee /tmp/validation-logs/test.log
+      - name: Agent maintenance tests
+        id: agent-tests
+        if: ${{ always() && steps.patch.outcome == 'success' }}
+        continue-on-error: true
         run: |
           set -euo pipefail
-          bun run build
-          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
-          bunx eslint . --rule 'prettier/prettier: off'
-          bun run test
-      - name: Validate agent maintenance modules and tests
+          { for file in .github/agents/*.mjs; do node --check "$file"; done; node --test .github/agents/*.test.mjs; } 2>&1 | tee /tmp/validation-logs/agent-tests.log
+      - name: Upload validation logs for the bounded repair stage
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-validation-logs-${{ github.run_id }}
+          path: /tmp/validation-logs/
+          if-no-files-found: warn
+          retention-days: 2
+      - name: Export exact validated patch
+        if: ${{ always() && steps.patch.outcome == 'success' && steps.install.outcome == 'success' && steps.build.outcome == 'success' && steps.typecheck.outcome == 'success' && steps.lint.outcome == 'success' && steps.test.outcome == 'success' && steps.agent-tests.outcome == 'success' }}
         run: |
           set -euo pipefail
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-          node --test .github/agents/*.test.mjs
-      - name: Re-export the exact validated patch
-        run: |
           git diff --binary -- src .github/agents > /tmp/validated-agent.patch
           sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
-      - uses: actions/upload-artifact@v4
+      - name: Upload exact validated patch
+        if: ${{ always() && steps.patch.outcome == 'success' && steps.install.outcome == 'success' && steps.build.outcome == 'success' && steps.typecheck.outcome == 'success' && steps.lint.outcome == 'success' && steps.test.outcome == 'success' && steps.agent-tests.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
         with:
           name: validated-agent-patch-${{ github.run_id }}
           path: |
@@ -397,10 +423,154 @@ jobs:
             /tmp/validated-agent.patch.sha256
           if-no-files-found: error
           retention-days: 2
+      - name: Record validation outcome for repair decision
+        id: result
+        if: ${{ always() }}
+        run: |
+          if [ "${{ steps.patch.outcome }}" = "success" ] && [ "${{ steps.install.outcome }}" = "success" ] && [ "${{ steps.build.outcome }}" = "success" ] && [ "${{ steps.typecheck.outcome }}" = "success" ] && [ "${{ steps.lint.outcome }}" = "success" ] && [ "${{ steps.test.outcome }}" = "success" ] && [ "${{ steps.agent-tests.outcome }}" = "success" ]; then
+            echo "result=success" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=failure" >> "$GITHUB_OUTPUT"
+          fi
+
+  repair-and-revalidate:
+    name: Repair validation failures and rerun all checks (bounded, no write token)
+    needs: [generate, validate]
+    if: ${{ always() && needs.generate.result == 'success' && needs.validate.outputs.validation_result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check out the exact workflow revision's trusted Agent Ops
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: .agent-workflow-source
+          persist-credentials: false
+      - name: Preserve trusted Agent Ops code before applying generated patch
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/trusted-agent-ops
+          cp -a .agent-workflow-source/.github/agents/. /tmp/trusted-agent-ops/
+          rm -rf .agent-workflow-source
+      - name: Download original inert patch
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - name: Download validation failure logs
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-validation-logs-${{ github.run_id }}
+          path: /tmp/agent-validation-logs
+      - name: Apply original patch and lock repair to its exact file set
+        run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/agent-patch/agent.patch
+          git apply /tmp/agent-patch/agent.patch
+          git add -N -- src .github/agents
+          COUNT="$(git diff --name-only -- src .github/agents | wc -l | tr -d ' ')"
+          if [ "$COUNT" -lt 1 ] || [ "$COUNT" -gt 5 ]; then echo "Original patch file count outside 1-5."; exit 1; fi
+          git diff --name-only -- src .github/agents | jq -Rsc 'split("\n") | map(select(length > 0))' > /tmp/allowed-repair-paths.json
+      - name: Run bounded Debugger Agent on validation logs
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ needs.generate.outputs.task }}
+        run: |
+          set -euo pipefail
+          LOG_CONTENT="$(find /tmp/agent-validation-logs -type f -name '*.log' -print0 | sort -z | xargs -0 -r cat | tail -c 18000)"
+          if [ -z "$LOG_CONTENT" ]; then echo "Validation logs missing; refusing blind repair."; exit 1; fi
+          export AGENT_FAILURE_LOG="$LOG_CONTENT"
+          export AGENT_ALLOWED_REPAIR_PATHS="$(cat /tmp/allowed-repair-paths.json)"
+          node /tmp/trusted-agent-ops/run-agents.mjs debug
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies before revalidation
+        id: repair-install
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/revalidation-logs
+          bun install --frozen-lockfile 2>&1 | tee /tmp/revalidation-logs/install.log
+      - name: Rebuild repaired patch
+        id: repair-build
+        if: ${{ always() && steps.repair-install.outcome == 'success' }}
+        continue-on-error: true
+        run: bun run build 2>&1 | tee /tmp/revalidation-logs/build.log
+      - name: Recheck TypeScript
+        id: repair-typecheck
+        if: ${{ always() && steps.repair-install.outcome == 'success' }}
+        continue-on-error: true
+        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false 2>&1 | tee /tmp/revalidation-logs/typecheck.log
+      - name: Rerun ESLint
+        id: repair-lint
+        if: ${{ always() && steps.repair-install.outcome == 'success' }}
+        continue-on-error: true
+        run: "bunx eslint . --rule 'prettier/prettier: off' 2>&1 | tee /tmp/revalidation-logs/lint.log"
+      - name: Rerun project tests
+        id: repair-test
+        if: ${{ always() && steps.repair-install.outcome == 'success' }}
+        continue-on-error: true
+        run: bun run test 2>&1 | tee /tmp/revalidation-logs/test.log
+      - name: Rerun Agent maintenance tests
+        id: repair-agent-tests
+        if: ${{ always() }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          { for file in .github/agents/*.mjs; do node --check "$file"; done; node --test .github/agents/*.test.mjs; } 2>&1 | tee /tmp/revalidation-logs/agent-tests.log
+      - name: Upload repair validation logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-revalidation-logs-${{ github.run_id }}
+          path: /tmp/revalidation-logs/
+          if-no-files-found: warn
+          retention-days: 2
+      - name: Export repaired patch after all checks pass
+        if: ${{ always() && steps.repair-install.outcome == 'success' && steps.repair-build.outcome == 'success' && steps.repair-typecheck.outcome == 'success' && steps.repair-lint.outcome == 'success' && steps.repair-test.outcome == 'success' && steps.repair-agent-tests.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          git diff --check
+          git diff --binary -- src .github/agents > /tmp/validated-agent.patch
+          sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
+      - name: Upload repaired and fully revalidated patch
+        if: ${{ always() && steps.repair-install.outcome == 'success' && steps.repair-build.outcome == 'success' && steps.repair-typecheck.outcome == 'success' && steps.repair-lint.outcome == 'success' && steps.repair-test.outcome == 'success' && steps.repair-agent-tests.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-agent-patch-${{ github.run_id }}
+          path: |
+            /tmp/validated-agent.patch
+            /tmp/validated-agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 2
+      - name: Fail closed if any revalidation check failed
+        if: ${{ always() }}
+        run: |
+          if [ "${{ steps.repair-install.outcome }}" != "success" ] || [ "${{ steps.repair-build.outcome }}" != "success" ] || [ "${{ steps.repair-typecheck.outcome }}" != "success" ] || [ "${{ steps.repair-lint.outcome }}" != "success" ] || [ "${{ steps.repair-test.outcome }}" != "success" ] || [ "${{ steps.repair-agent-tests.outcome }}" != "success" ]; then
+            echo "Repair did not pass every required check. No PR will be published."
+            exit 1
+          fi
 
   publish:
     name: Publish validated patch as a pull request
-    needs: [generate, validate]
+    needs: [generate, validate, repair-and-revalidate]
+    if: ${{ always() && needs.generate.result == 'success' && (needs.validate.outputs.validation_result == 'success' || needs.repair-and-revalidate.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
