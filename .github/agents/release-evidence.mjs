@@ -46,6 +46,7 @@ export function evaluateReleaseEvidence({
   prWorkflowRuns,
   mainWorkflowRuns,
   deploymentWorkflowRuns,
+  deploymentWorkflowSteps,
   changedFiles,
 } = {}) {
   const missing = [];
@@ -109,6 +110,28 @@ export function evaluateReleaseEvidence({
     missing.push("Production deployment and its health gates did not pass on merge SHA " + mergeSha);
   }
 
+  const verifiedDeploymentSteps = {};
+  if (successful(deployment)) {
+    const stepRecord = deploymentWorkflowSteps;
+    const stepsMatchDeployment = Boolean(
+      stepRecord &&
+      stepRecord.run_id === deployment.id &&
+      Array.isArray(stepRecord.steps)
+    );
+    const requiredDeploymentSteps = [
+      ["worker_health", "Verify deployed Worker health and version"],
+      ["homepage_smoke", "Smoke-test the deployed homepage"],
+    ];
+    for (const [key, name] of requiredDeploymentSteps) {
+      const step = stepsMatchDeployment ? stepRecord.steps.find((item) => item?.name === name) : null;
+      if (!step || step.status !== "completed" || step.conclusion !== "success") {
+        missing.push("Production deployment step '" + name + "' did not pass on deployment run " + String(deployment.id));
+      } else {
+        verifiedDeploymentSteps[key] = { number: step.number, conclusion: step.conclusion };
+      }
+    }
+  }
+
   if (missing.length) {
     return { complete: false, missing, evidence: null };
   }
@@ -124,6 +147,7 @@ export function evaluateReleaseEvidence({
       main_ci_run_id: mainCi.id,
       deployment_run_id: deployment.id,
       deployment_conclusion: deployment.conclusion,
+      deployment_health_steps: verifiedDeploymentSteps,
     },
   };
 }
