@@ -132,5 +132,5 @@ test("review gate independently blocks critical and high findings", () => {
   };
   const result = evaluateIndependentReview({ qa, security });
   assert.equal(result.passed, false);
-  assert.match(result.blockers.join(" "), /Critical/);
+  assert.match(result.blockers.join(" "), /CRITICAL/);
 });
