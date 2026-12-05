@@ -431,11 +431,11 @@ if (Buffer.byteLength(reviewEvidenceText, "utf8") > 100000) {
 }
 if (process.env.AGENT_REVIEW_PATH) {
   if (!/^[a-f0-9]{40}$/i.test(String(reviewEvidence.base_sha || "")) ||
-      !/^\\d+$/.test(String(reviewEvidence.run_id || "")) ||
+      !/^\d+$/.test(String(reviewEvidence.run_id || "")) ||
       !Number.isSafeInteger(reviewEvidence.run_attempt) || reviewEvidence.run_attempt < 1) {
     throw new Error("Independent review evidence is missing its exact base SHA or workflow run identity.");
   }
-  await fs.writeFile(process.env.AGENT_REVIEW_PATH, reviewEvidenceText + "\\n", { encoding: "utf8", mode: 0o600 });
+  await fs.writeFile(process.env.AGENT_REVIEW_PATH, reviewEvidenceText + "\n", { encoding: "utf8", mode: 0o600 });
   console.log("Wrote patch-bound independent review evidence " + patchSha256);
 }
 const changed = execFileSync("git", ["status", "--short"], { encoding: "utf8" }).trim();
