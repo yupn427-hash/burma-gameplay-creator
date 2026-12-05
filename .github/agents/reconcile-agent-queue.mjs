@@ -17,6 +17,17 @@ export function isTrustedAgentComment(comment) {
   return comment?.user?.login === TRUSTED_AGENT_LOGIN && comment?.user?.type === "Bot";
 }
 
+function preserveCheckpoint(previous, next) {
+  const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
+  const update = typeof next === "string" ? next.trim() : "";
+  if (!update || prior === update) return prior;
+  if (!prior) return update.slice(0, 2000);
+  const separator = "\n\n";
+  const remaining = 2000 - prior.length - separator.length;
+  if (remaining <= 0) return prior;
+  return prior + separator + update.slice(0, remaining);
+}
+
 function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
@@ -100,7 +111,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     const updatedAt = new Date(now).toISOString();
     task.last_error = String(failure.message || kind).slice(0, 1000);
     task.failure_kind = kind;
-    task.checkpoint = "Agent failure classified as " + kind + "; no paid fallback was attempted.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Agent failure classified as " + kind + "; no paid fallback was attempted.");
     if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
       task.status = "retry_wait";
       task.retry_after = new Date(failure.retry_after).toISOString();
@@ -179,7 +190,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       delete task.release_evidence;
       delete task.evidence;
       task.release_evidence_pending = release.missing;
-      task.checkpoint = "PR merged into main, but completion is blocked until all exact-SHA release evidence passes: " + release.missing.join("; ");
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "PR merged into main, but completion is blocked until all exact-SHA release evidence passes: " + release.missing.join("; "));
     } else {
       task.status = "completed";
       task.completion_version = 2;
@@ -187,24 +198,24 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       task.evidence = "Verified release evidence: " + JSON.stringify(release.evidence);
       task.completed_at = updatedAt;
       delete task.release_evidence_pending;
-      task.checkpoint = "PR CI, main CI, production deployment and deployment health gates passed on their exact commit SHAs.";
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "PR CI, main CI, production deployment and deployment health gates passed on their exact commit SHAs.");
     }
   } else if (pr.state === "open" && pr.base?.ref === "main") {
     task.status = "awaiting_validation";
     task.pr_url = prUrl;
     if (pr.head?.sha) task.commit_sha = pr.head.sha;
     else delete task.commit_sha;
-    task.checkpoint = "Pull request is open; waiting for required checks and merge.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Pull request is open; waiting for required checks and merge.");
   } else if (pr.state === "closed" && pr.merged !== true) {
     const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
     task.status = "retry_wait";
     task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
     task.last_error = "Agent pull request was closed without merging: " + prUrl;
-    task.checkpoint = "Retry is scheduled after bounded backoff; existing task issue will be reused.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Retry is scheduled after bounded backoff; existing task issue will be reused.");
   } else {
     task.status = "blocked";
     task.blocked_reason = "PR evidence failed the main-branch merge policy: " + prUrl;
-    task.checkpoint = "Manual review required; queue will not claim this task automatically.";
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Manual review required; queue will not claim this task automatically.");
   }
   task.updated_at = updatedAt;
   changed++;

@@ -44,6 +44,8 @@ test("marks a task completed only when its PR is merged into main", async () => 
   });
   assert.equal(result.changed, 1);
   assert.equal(result.queue.tasks[0].status, "completed");
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /deployment health gates passed/);
   assert.match(result.queue.tasks[0].evidence, /abc123/);
 });
 
@@ -89,6 +91,8 @@ test("daily quota failure schedules a later resume without consuming an implemen
   });
   assert.equal(result.queue.tasks[0].status, "retry_wait");
   assert.equal(result.queue.tasks[0].failure_kind, "daily_quota");
+  assert.match(result.queue.tasks[0].checkpoint, /Started/);
+  assert.match(result.queue.tasks[0].checkpoint, /Agent failure classified as daily_quota/);
   assert.equal(result.queue.tasks[0].attempt_count, 1);
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
 });
