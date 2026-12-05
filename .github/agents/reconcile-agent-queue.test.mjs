@@ -26,6 +26,13 @@ const releaseProviders = {
       { id: 22, run_number: 22, name: "Build and deploy to Cloudflare Workers", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
     ],
   getPullRequestFiles: async () => ["src/lib/example.ts"],
+  getDeploymentWorkflowSteps: async (runId) => ({
+    run_id: runId,
+    steps: [
+      { number: 8, name: "Verify deployed Worker health and version", status: "completed", conclusion: "success" },
+      { number: 9, name: "Smoke-test the deployed homepage", status: "completed", conclusion: "success" },
+    ],
+  }),
 };
 
 test("marks a task completed only when its PR is merged into main", async () => {
