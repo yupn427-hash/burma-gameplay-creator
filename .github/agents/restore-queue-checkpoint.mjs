@@ -95,10 +95,17 @@ export async function recoverQueueStatePair(queuePath, statePath, { rename = fs.
   } catch {
     throw new Error("Queue/state recovery journal is not valid JSON; refusing to continue.");
   }
-  if (!journal || journal.schema_version !== 1 ||
+  if (!journal ||
+      ![1, 2].includes(journal.schema_version) ||
+      (journal.schema_version === 2 && !["prepared", "committed"].includes(journal.phase)) ||
       journal.queue_file !== path.basename(queuePath) ||
       journal.state_file !== path.basename(statePath)) {
     throw new Error("Queue/state recovery journal does not match the expected files; refusing to continue.");
+  }
+
+  if (journal.schema_version === 2 && journal.phase === "committed") {
+    await fs.rm(journalPath, { force: true });
+    return true;
   }
 
   const originalQueue = decodeJournalBytes(journal.original_queue, "queue");
@@ -125,7 +132,8 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
     entry.temporaryPath = entry.filePath + "." + process.pid + "." + randomUUID() + ".tmp";
   }
   const journal = {
-    schema_version: 1,
+    schema_version: 2,
+    phase: "prepared",
     queue_file: path.basename(queuePath),
     state_file: path.basename(statePath),
     original_queue: entries[0].original?.toString("base64") ?? null,
@@ -148,6 +156,11 @@ export async function writeQueueStatePair(queuePath, queue, statePath, state, { 
 
     await rename(entries[0].temporaryPath, entries[0].filePath);
     await rename(entries[1].temporaryPath, entries[1].filePath);
+    await writeBytesAtomic(
+      journalPath,
+      Buffer.from(JSON.stringify({ ...journal, phase: "committed" }) + "\n", "utf8"),
+      rename,
+    );
     await fs.rm(journalPath, { force: true });
     journalPublished = false;
   } catch (error) {
