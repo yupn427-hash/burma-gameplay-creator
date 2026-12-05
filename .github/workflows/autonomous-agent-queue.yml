@@ -143,7 +143,7 @@ jobs:
           task.issue_url=process.env.ISSUE_URL;
           const dispatchNote='Dispatcher: linked to the durable task issue; implementation and validation are pending or continuing.';
           const previous=typeof task.checkpoint==='string'?task.checkpoint.trim().slice(0,2000):'';
-          const separator='\\n\\n';
+          const separator='\n\n';
           const remaining=2000-previous.length-separator.length;
           task.checkpoint=previous
             ? (previous.includes(dispatchNote) || remaining<=0
