@@ -24,6 +24,17 @@ test("core Agent routes support per-role overrides and inherited defaults", () =
   assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
 });
 
+test("debugger provider override remains effective after role consolidation", () => {
+  const env = {
+    AGENT_PROVIDER: "gemini",
+    AGENT_PROVIDER_DEBUGGER: "groq",
+    GEMINI_API_KEY: "gemini-test",
+    GROQ_API_KEY: "groq-test",
+  };
+  assert.equal(resolveAgentProviderForRole("debugger", env).provider, "groq");
+  assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
+});
+
 test("legacy internal role names resolve to their owning core Agent", () => {
   const env = { AGENT_PROVIDER: "gemini", GEMINI_API_KEY: "gemini-test" };
   assert.equal(resolveAgentProviderForRole("goal_planner", env).provider, "gemini");
