@@ -7,7 +7,7 @@ import {
   Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles, Bot, Workflow, ClipboardList, ExternalLink,
   Target, WandSparkles, Zap,
 } from "lucide-react";
-import { seo, useUiLanguage } from "@/components/app/ui";
+import { seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({
@@ -157,7 +157,7 @@ function AgentTaskCenter() {
           <h3 className="text-sm font-extrabold text-foreground">{en ? "Task progress reports" : "Task တိုးတက်မှု အစီရင်ခံစာများ"}</h3>
           <span className="text-[10px] text-muted-foreground">{tasks.length} {en ? "recent tasks" : "ခု"}</span>
         </div>
-        {loading ? <p className="rounded-lg bg-background/40 p-4 text-xs text-muted-foreground">{en ? "Loading reports..." : "အစီရင်ခံစာများ ဖတ်နေသည်..."}</p>
+        {loading ? <NeonLoading variant="agent" label={en ? "Loading Agent reports..." : "Agent အစီရင်ခံစာများ ဖတ်နေသည်..."} caption={en ? "Syncing task activity" : "Task လုပ်ဆောင်မှုများကို စစ်ဆေးနေပါသည်"} />
           : tasks.length === 0 ? <p className="rounded-lg bg-background/40 p-4 text-xs leading-6 text-muted-foreground">{en ? "No tasks yet. Send your first task above and its plain-language report will appear here." : "Task မရှိသေးပါ။ အပေါ်မှာ ပထမဆုံး Task ပို့လိုက်ပါ။ လုပ်ဆောင်မှုအစီရင်ခံစာကို ဒီနေရာမှာ ဖတ်နိုင်ပါမယ်။"}</p>
           : <div className="space-y-2">{tasks.map((task) => (
             <article key={task.number} className="rounded-xl border border-border bg-background/35 p-3 sm:p-4">
