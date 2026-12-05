@@ -84,6 +84,31 @@ export function validateTaskQueue(queue) {
     for (const field of ["completed_at", "started_at", "updated_at"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !Number.isFinite(Date.parse(task[field])))) throw new Error("Invalid " + field + " for " + task.id);
     }
+    if (task.release_evidence_pending !== undefined &&
+        (!Array.isArray(task.release_evidence_pending) || task.release_evidence_pending.some((item) => typeof item !== "string" || !item.trim()))) {
+      throw new Error("Invalid release_evidence_pending for " + task.id);
+    }
+    if (task.completion_version !== undefined && task.completion_version !== 2) {
+      throw new Error("Invalid completion_version for " + task.id);
+    }
+    if (task.status === "completed" && task.issue_url) {
+      const evidence = task.release_evidence;
+      if (task.completion_version !== 2 || !evidence || evidence.schema_version !== 1 ||
+          typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
+          typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
+          !evidence.pr_workflows || typeof evidence.pr_workflows !== "object" || Array.isArray(evidence.pr_workflows) ||
+          !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
+          !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
+          evidence.deployment_conclusion !== "success") {
+        throw new Error("Completed task " + task.id + " is missing verified release evidence.");
+      }
+      for (const [name, run] of Object.entries(evidence.pr_workflows)) {
+        if (!name || !run || !Number.isSafeInteger(run.run_id) || run.run_id < 1 ||
+            run.head_sha !== evidence.pr_head_sha || !Number.isSafeInteger(run.run_number) || run.run_number < 1) {
+          throw new Error("Invalid PR workflow release evidence for " + task.id);
+        }
+      }
+    }
   }
   for (const task of queue.tasks) {
     const dependencies = new Set();
@@ -162,6 +187,9 @@ async function claim() {
 }
 async function transition(id, status, details = {}) {
   if (!id) throw new Error("Task id is required.");
+  if (status === "completed") {
+    throw new Error("Direct task completion is disabled; only verified release reconciliation may complete a task.");
+  }
   return withLock(async () => {
     const queue = await load();
     const task = queue.tasks.find((item) => item.id === id);
@@ -171,12 +199,7 @@ async function transition(id, status, details = {}) {
     task.status = status;
     task.updated_at = now.toISOString();
     task.checkpoint = preserveCheckpoint(task.checkpoint, details.checkpoint);
-    if (status === "completed") {
-      if (!details.evidence) throw new Error("Completion requires evidence (commit, PR, CI, or deployment reference).");
-      task.evidence = String(details.evidence).slice(0, 2000);
-      task.completed_at = now.toISOString();
-      task.retry_after = null;
-    } else if (status === "retry_wait") {
+    if (status === "retry_wait") {
       const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
       task.retry_after = new Date(now.getTime() + delayHours * 3600_000).toISOString();
       task.last_error = String(details.error || "Task did not complete.").slice(0, 1000);
