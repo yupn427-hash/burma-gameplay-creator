@@ -17,6 +17,9 @@ export function classifyGeminiFailure({ status = 0, code = "", message = "", ret
     message: reason.slice(0, 1000),
     provider_status: Number(status) || null,
   });
+  if (/returned no changes or exceeded the 5-file limit|returned no files or exceeded the 5-file limit|exceeded the 5-file limit/.test(normalized)) {
+    return result("agent_output_error", null, text || "Agent did not produce a valid patch within the five-file limit.");
+  }
   if (/malformed_response|empty_model_response|invalid_model_response/.test(normalized)) {
     return result("invalid_model_response", null, text || "Gemini returned a response that did not match the required JSON contract.");
   }
