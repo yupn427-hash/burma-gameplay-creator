@@ -244,7 +244,7 @@ async function linkIssue(id, rawUrl) {
   let issueUrl;
   try {
     const parsed = new URL(String(rawUrl || ""));
-    const match = parsed.pathname.match(/^\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)\\/issues\\/([1-9][0-9]*)$/);
+    const match = parsed.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/([1-9][0-9]*)$/);
     if (parsed.protocol !== "https:" || parsed.hostname !== "github.com" ||
         parsed.username || parsed.password || parsed.search || parsed.hash ||
         !match || match[1] + "/" + match[2] !== repository) {
