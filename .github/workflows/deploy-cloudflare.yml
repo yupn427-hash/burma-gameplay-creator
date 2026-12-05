@@ -58,3 +58,31 @@ jobs:
           --var AI_FALLBACK_PROVIDERS:gemini
           --var AI_PEER_REVIEW_ENABLED:true
           --var WEB_SEARCH_ENABLED:false
+
+      - name: Verify deployed Worker health and version
+        env:
+          HEALTH_URL: https://burma-gameplay-creator.yupn427.workers.dev/health
+          EXPECTED_VERSION: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for attempt in 1 2 3 4 5 6; do
+            response="$(curl --fail --silent --show-error --max-time 10 "$HEALTH_URL" 2>/dev/null || true)"
+
+            if [[ -n "$response" ]] && jq -e --arg expected "$EXPECTED_VERSION" '
+              .status == "ok" and
+              .version == $expected
+            ' <<<"$response" >/dev/null 2>&1; then
+              echo "Production Worker health verified for commit $EXPECTED_VERSION."
+              exit 0
+            fi
+
+            echo "Health verification attempt $attempt/6 did not confirm the expected deployment."
+            if [[ "$attempt" -lt 6 ]]; then
+              sleep 5
+            fi
+          done
+
+          echo "::error::Production Worker health check failed or returned an unexpected deployment version."
+          exit 1
