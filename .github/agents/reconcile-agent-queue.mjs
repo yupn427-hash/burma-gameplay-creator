@@ -20,7 +20,7 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let changed = 0;
   for (const task of queue.tasks) {
@@ -30,7 +30,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -41,7 +41,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   return { queue, changed };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, roadmapMarkdown, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
@@ -144,11 +144,19 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       getPullRequestFiles(Number(prMatch[1])),
     ]);
     const deploymentWorkflowRuns = mainWorkflowRuns;
+    const deploymentRun = deploymentWorkflowRuns
+      .filter((run) => run?.name === "Build and deploy to Cloudflare Workers" &&
+        run.head_sha === pr.merge_commit_sha && run.event === "push" && run.head_branch === "main")
+      .sort((a, b) => (Date.parse(b.updated_at || b.created_at || "") || 0) - (Date.parse(a.updated_at || a.created_at || "") || 0))[0];
+    const deploymentWorkflowSteps = deploymentRun && typeof getDeploymentWorkflowSteps === "function"
+      ? await getDeploymentWorkflowSteps(deploymentRun.id)
+      : null;
     const release = evaluateReleaseEvidence({
       pullRequest: pr,
       prWorkflowRuns,
       mainWorkflowRuns,
       deploymentWorkflowRuns,
+      deploymentWorkflowSteps,
       changedFiles,
     });
     task.pr_url = prUrl;
@@ -223,6 +231,15 @@ async function main() {
     getPullRequestFiles: (number) => ghPaginatedArray([
       "repos/" + repo + "/pulls/" + number + "/files?per_page=100"
     ]).map((file) => file.filename),
+    getDeploymentWorkflowSteps: async (runId) => {
+      const jobs = ghPaginatedArray([
+        "repos/" + repo + "/actions/runs/" + runId + "/jobs?per_page=100"
+      ], "jobs");
+      return {
+        run_id: runId,
+        steps: jobs.flatMap((job) => Array.isArray(job.steps) ? job.steps : []),
+      };
+    },
   });
   if (result.changed) {
     const statePath = path.join(ROOT, ".github/agents/state.json");
