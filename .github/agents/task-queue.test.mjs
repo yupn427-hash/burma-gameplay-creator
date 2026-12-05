@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { validateTaskQueue } from "./task-queue.mjs";
 
@@ -25,6 +25,21 @@ function run(root, ...args) {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, GITHUB_REPOSITORY: "acme/repo" },
+  });
+}
+function runAsync(root, ...args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], {
+      cwd: root,
+      env: { ...process.env, GITHUB_REPOSITORY: "acme/repo" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (status, signal) => resolve({ status, signal, stdout, stderr }));
   });
 }
 async function readQueue(root) {
@@ -86,6 +101,23 @@ test("rejects issue links outside the current repository", async (t) => {
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /canonical issue/);
   assert.equal((await readQueue(root)).tasks[0].issue_url, undefined);
+});
+
+test("prevents duplicate concurrent claims for the same ready task", async (t) => {
+  const root = await fixture([baseTask("single-ready-task")]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const results = await Promise.all([
+    runAsync(root, "claim"),
+    runAsync(root, "claim"),
+  ]);
+  const successful = results.filter((result) => result.status === 0);
+  const rejected = results.filter((result) => result.status !== 0);
+  assert.equal(successful.length, 1);
+  assert.equal(rejected.length, 1);
+  assert.match(rejected[0].stderr, /locked by another run/);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "in_progress");
+  assert.equal(task.attempt_count, 1);
 });
 
 test("does not claim tasks with unfinished dependencies", async (t) => {
