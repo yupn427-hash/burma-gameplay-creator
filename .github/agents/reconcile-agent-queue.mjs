@@ -158,6 +158,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ro
       delete task.completed_at;
       delete task.completion_version;
       delete task.release_evidence;
+      delete task.evidence;
       task.release_evidence_pending = release.missing;
       task.checkpoint = "PR merged into main, but completion is blocked until all exact-SHA release evidence passes: " + release.missing.join("; ");
     } else {
