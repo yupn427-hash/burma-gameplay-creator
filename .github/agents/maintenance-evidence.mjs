@@ -1,7 +1,7 @@
 const OSV_QUERY_BATCH_URL = "https://api.osv.dev/v1/querybatch";
 const OSV_VULNERABILITY_URL = "https://api.osv.dev/v1/vulns/";
 const MAX_QUERY_BATCH = 500;
-const MAX_ADVISORIES = 40;
+const MAX_ADVISORIES = 15;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function isRecord(value) {
@@ -151,11 +151,12 @@ export async function scanLockedDependencies(lockText, {
       if (vulnerability.withdrawn) return { id, withdrawn: true };
       return {
         id,
-        summary: String(vulnerability.summary || vulnerability.details || "No advisory summary supplied.").replace(/[\r\n]+/g, " ").slice(0, 300),
+        summary: String(vulnerability.summary || vulnerability.details || "No advisory summary supplied.").replace(/[\r\n]+/g, " ").slice(0, 180),
         severity: severityOf(vulnerability),
         modified: typeof vulnerability.modified === "string" ? vulnerability.modified : null,
         url: "https://osv.dev/vulnerability/" + encodeURIComponent(id),
-        packages: packageAdvisories.get(id).map((item) => ({ name: item.name, version: item.version })),
+        packages: packageAdvisories.get(id).slice(0, 25).map((item) => ({ name: item.name, version: item.version })),
+        packages_truncated: packageAdvisories.get(id).length > 25,
       };
     } catch {
       failedDetails++;
