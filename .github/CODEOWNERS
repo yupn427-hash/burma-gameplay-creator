@@ -1,0 +1,14 @@
+# Default owner for every path.
+* @yupn427-hash
+
+# Agent infrastructure and workflows.
+/.github/ @yupn427-hash
+/.github/agents/ @yupn427-hash
+/.github/workflows/ @yupn427-hash
+
+# Authentication, API, and Supabase boundaries.
+/src/routes/_authenticated/ @yupn427-hash
+/src/routes/api.* @yupn427-hash
+/src/hooks/use-auth.ts @yupn427-hash
+/src/integrations/supabase/ @yupn427-hash
+/src/lib/services.ts @yupn427-hash
