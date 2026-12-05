@@ -6,6 +6,7 @@ describe('Worker health endpoint', () => {
     const response = createHealthResponse(
       new Request('https://worker.example/health', { method: 'GET' }),
       'abc123',
+      true,
     );
 
     expect(response.status).toBe(200);
@@ -36,6 +37,8 @@ describe('Worker health endpoint', () => {
   it('uses an explicit unknown version when the deployment variable is absent', async () => {
     const response = createHealthResponse(
       new Request('https://worker.example/health', { method: 'GET' }),
+      undefined,
+      true,
     );
 
     await expect(response.json()).resolves.toEqual({
