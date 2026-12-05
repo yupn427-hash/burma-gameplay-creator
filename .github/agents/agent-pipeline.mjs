@@ -206,7 +206,7 @@ export function evaluateIndependentReview({ qa, security } = {}) {
   if (security && Array.isArray(security.findings)) {
     for (const finding of security.findings) {
       if (finding?.severity === "critical" || finding?.severity === "high") {
-        blockers.push("Blocking security finding: " + String(finding.vulnerability || finding.file));
+        blockers.push("Blocking " + String(finding.severity).toUpperCase() + " security finding: " + String(finding.vulnerability || finding.file));
       }
     }
   }
