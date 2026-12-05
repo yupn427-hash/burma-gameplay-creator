@@ -51,7 +51,7 @@ test("Content Studio's editing tab responds to a real browser interaction", asyn
   await page.goto("/ideas");
   await expect(page.getByRole("heading", { name: "Gaming Creator Studio" })).toBeVisible();
 
-  const contentTab = page.getByRole("button", { name: "Content ဖန်တီးရန်" });
+  const contentTab = page.getByRole("button", { name: "Content ဖန်တီးရန်" }).first();
   const editingTab = page.getByRole("button", { name: "Video တည်းဖြတ်ရန်" });
 
   await expect(contentTab).toHaveAttribute("aria-pressed", "true");
