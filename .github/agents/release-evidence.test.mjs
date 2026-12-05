@@ -162,7 +162,7 @@ test("rejects successful-looking workflow evidence without verified run identifi
   delete missingHealthStepNumber.deploymentWorkflowSteps.steps[0].number;
   assert.equal(evaluateReleaseEvidence(missingHealthStepNumber).complete, false);
 });
-requires queue validation only when Agent Ops paths change", () => {
+test("requires queue validation only when Agent Ops paths change", () => {
   assert.deepEqual(requiredPullRequestWorkflows(["src/lib/example.ts"]), ["CI", "Browser E2E"]);
   assert.deepEqual(
     requiredPullRequestWorkflows([".github/agents/task-queue.mjs"]),
