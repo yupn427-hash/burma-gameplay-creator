@@ -66,6 +66,9 @@ export function normalizeLegacyCompletedTasks(queue, { now = Date.now() } = {}) 
   for (const task of queue.tasks) {
     if (task?.status !== "completed" || !task.issue_url || hasVerifiedReleaseEvidence(task)) continue;
 
+    if (typeof task.checkpoint !== "string" || !task.checkpoint.trim()) {
+      throw new Error("Invalid checkpoint for " + String(task.id || "unknown task") + " during legacy completion normalization.");
+    }
     task.status = "awaiting_validation";
     delete task.completed_at;
     delete task.completion_version;
