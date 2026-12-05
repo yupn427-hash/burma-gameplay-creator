@@ -121,7 +121,9 @@ export async function scanLockedDependencies(lockText, {
         for (const vulnerability of Array.isArray(result?.vulns) ? result.vulns : []) {
           if (typeof vulnerability?.id !== "string" || !vulnerability.id.trim()) continue;
           const existing = packageAdvisories.get(vulnerability.id) || [];
-          existing.push(entry.item);
+          if (!existing.some((item) => item.name === entry.item.name && item.version === entry.item.version)) {
+            existing.push(entry.item);
+          }
           packageAdvisories.set(vulnerability.id, existing);
         }
         if (typeof result?.next_page_token === "string" && result.next_page_token) {
