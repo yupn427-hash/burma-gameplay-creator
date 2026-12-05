@@ -46,3 +46,16 @@ test("sign-in shows the app error when credentials are rejected", async ({ page 
   await expect(page.getByRole("status")).toContainText(/မမှန်ပါ|ချိတ်ဆက်မှု/);
   expect(authCalls.length).toBeGreaterThan(0);
 });
+
+test("Content Studio's editing tab responds to a real browser interaction", async ({ page }) => {
+  await page.goto("/ideas");
+  await expect(page.getByRole("heading", { name: "Gaming Creator Studio" })).toBeVisible();
+
+  const contentTab = page.getByRole("button", { name: "Content ဖန်တီးရန်" });
+  const editingTab = page.getByRole("button", { name: "Video တည်းဖြတ်ရန်" });
+
+  await expect(contentTab).toHaveAttribute("aria-pressed", "true");
+  await editingTab.click();
+  await expect(editingTab).toHaveAttribute("aria-pressed", "true");
+  await expect(contentTab).toHaveAttribute("aria-pressed", "false");
+});
