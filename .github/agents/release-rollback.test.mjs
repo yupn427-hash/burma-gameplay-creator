@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { rollbackWorkerVersion, validateRollbackInput } from './release-rollback.mjs';
 
 const accountId = 'account-123';
@@ -27,122 +28,139 @@ function validInput(overrides = {}) {
   };
 }
 
-describe('validateRollbackInput', () => {
-  it('requires a valid version UUID and both owner confirmations', () => {
-    expect(() => validateRollbackInput(validInput({ versionId: 'latest' }))).toThrow(/Version UUID/);
-    expect(() => validateRollbackInput(validInput({ confirmRollback: false }))).toThrow(/owner confirmation/);
-    expect(() => validateRollbackInput(validInput({ confirmStorageCompatibility: false }))).toThrow(/compatibility confirmation/);
-  });
+test('validateRollbackInput requires a valid Version UUID and both owner confirmations', () => {
+  assert.throws(() => validateRollbackInput(validInput({ versionId: 'latest' })), /Version UUID/);
+  assert.throws(() => validateRollbackInput(validInput({ confirmRollback: false })), /owner confirmation/);
+  assert.throws(() => validateRollbackInput(validInput({ confirmStorageCompatibility: false })), /compatibility confirmation/);
 });
 
-describe('rollbackWorkerVersion', () => {
-  it('creates a 100% deployment and verifies the exact deployment returned by Cloudflare', async () => {
-    const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: { items: [{ id: versionId }] }
-      }))
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: {
-          id: deploymentId,
-          versions: [{ version_id: versionId, percentage: 100 }]
-        }
-      }))
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: {
-          id: deploymentId,
-          versions: [{ version_id: versionId, percentage: 100 }]
-        }
-      }));
+test('rollbackWorkerVersion creates and verifies a 100% deployment for the exact version', async () => {
+  const calls = [];
+  const responses = [
+    apiResponse({ success: true, result: { items: [{ id: versionId }] } }),
+    apiResponse({
+      success: true,
+      result: { id: deploymentId, versions: [{ version_id: versionId, percentage: 100 }] }
+    }),
+    apiResponse({
+      success: true,
+      result: { id: deploymentId, versions: [{ version_id: versionId, percentage: 100 }] }
+    })
+  ];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    return responses.shift();
+  };
 
-    const result = await rollbackWorkerVersion({ ...validInput(), fetchImpl });
+  const result = await rollbackWorkerVersion({ ...validInput(), fetchImpl });
 
-    expect(result).toEqual({
-      status: 'verified',
-      workerName,
-      versionId,
-      deploymentId
-    });
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
-    expect(fetchImpl.mock.calls[1][1].method).toBe('POST');
-    expect(JSON.parse(fetchImpl.mock.calls[1][1].body)).toMatchObject({
-      strategy: 'percentage',
-      versions: [{ version_id: versionId, percentage: 100 }]
-    });
-    expect(fetchImpl.mock.calls[2][0]).toContain(`/deployments/${deploymentId}`);
+  assert.deepStrictEqual(result, {
+    status: 'verified',
+    workerName,
+    versionId,
+    deploymentId
   });
+  assert.strictEqual(calls.length, 3);
+  assert.strictEqual(calls[1].options.method, 'POST');
+  assert.deepStrictEqual(JSON.parse(calls[1].options.body), {
+    strategy: 'percentage',
+    versions: [{ version_id: versionId, percentage: 100 }],
+    annotations: {
+      'workers/message': `Manual rollback to version ${versionId}`,
+      'workers/triggered_by': 'owner-approved-github-actions-rollback'
+    }
+  });
+  assert.ok(calls[2].url.endsWith(`/deployments/${deploymentId}`));
+});
 
-  it('does not call Cloudflare without both explicit confirmations', async () => {
-    const fetchImpl = vi.fn();
-    await expect(rollbackWorkerVersion({
+test('rollbackWorkerVersion does not call Cloudflare without both explicit confirmations', async () => {
+  let callCount = 0;
+  const fetchImpl = async () => {
+    callCount += 1;
+    return apiResponse({ success: true, result: {} });
+  };
+
+  await assert.rejects(
+    rollbackWorkerVersion({
       ...validInput({ confirmStorageCompatibility: false }),
       fetchImpl
-    })).rejects.toThrow(/compatibility confirmation/);
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
+    }),
+    /compatibility confirmation/
+  );
+  assert.strictEqual(callCount, 0);
+});
 
-  it('stops before creating a deployment when the requested version is not deployable', async () => {
-    const fetchImpl = vi.fn().mockResolvedValueOnce(apiResponse({
+test('rollbackWorkerVersion stops when the requested version is not deployable', async () => {
+  let callCount = 0;
+  const fetchImpl = async () => {
+    callCount += 1;
+    return apiResponse({
       success: true,
       result: { items: [{ id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }] }
-    }));
+    });
+  };
 
-    await expect(rollbackWorkerVersion({ ...validInput(), fetchImpl }))
-      .rejects.toThrow(/not currently deployable/);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-  });
+  await assert.rejects(
+    rollbackWorkerVersion({ ...validInput(), fetchImpl }),
+    /not currently deployable/
+  );
+  assert.strictEqual(callCount, 1);
+});
 
-  it('stops when Cloudflare rejects the version preflight request', async () => {
-    const fetchImpl = vi.fn().mockResolvedValueOnce(apiResponse({
+test('rollbackWorkerVersion stops when Cloudflare rejects the preflight request', async () => {
+  let callCount = 0;
+  const fetchImpl = async () => {
+    callCount += 1;
+    return apiResponse({
       success: false,
       errors: [{ message: 'permission denied' }]
-    }, 403));
+    }, 403);
+  };
 
-    await expect(rollbackWorkerVersion({ ...validInput(), fetchImpl }))
-      .rejects.toThrow(/permission denied/);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-  });
+  await assert.rejects(
+    rollbackWorkerVersion({ ...validInput(), fetchImpl }),
+    /permission denied/
+  );
+  assert.strictEqual(callCount, 1);
+});
 
-  it('fails verification if Cloudflare reports a different active version', async () => {
-    const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: { items: [{ id: versionId }] }
-      }))
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: {
-          id: deploymentId,
-          versions: [{ version_id: versionId, percentage: 100 }]
-        }
-      }))
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: {
-          id: deploymentId,
-          versions: [{ version_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', percentage: 100 }]
-        }
-      }));
+test('rollbackWorkerVersion fails if Cloudflare reports a different deployed version', async () => {
+  const responses = [
+    apiResponse({ success: true, result: { items: [{ id: versionId }] } }),
+    apiResponse({
+      success: true,
+      result: { id: deploymentId, versions: [{ version_id: versionId, percentage: 100 }] }
+    }),
+    apiResponse({
+      success: true,
+      result: {
+        id: deploymentId,
+        versions: [{ version_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', percentage: 100 }]
+      }
+    })
+  ];
+  const fetchImpl = async () => responses.shift();
 
-    await expect(rollbackWorkerVersion({ ...validInput(), fetchImpl }))
-      .rejects.toThrow(/Rollback verification failed/);
-  });
+  await assert.rejects(
+    rollbackWorkerVersion({ ...validInput(), fetchImpl }),
+    /Rollback verification failed/
+  );
+});
 
-  it('fails closed when the create-deployment response is malformed', async () => {
-    const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: { items: [{ id: versionId }] }
-      }))
-      .mockResolvedValueOnce(apiResponse({
-        success: true,
-        result: { id: deploymentId, versions: [] }
-      }));
+test('rollbackWorkerVersion fails closed when the create response is malformed', async () => {
+  const responses = [
+    apiResponse({ success: true, result: { items: [{ id: versionId }] } }),
+    apiResponse({ success: true, result: { id: deploymentId, versions: [] } })
+  ];
+  let callCount = 0;
+  const fetchImpl = async () => {
+    callCount += 1;
+    return responses.shift();
+  };
 
-    await expect(rollbackWorkerVersion({ ...validInput(), fetchImpl }))
-      .rejects.toThrow(/Rollback verification failed/);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
+  await assert.rejects(
+    rollbackWorkerVersion({ ...validInput(), fetchImpl }),
+    /Rollback verification failed/
+  );
+  assert.strictEqual(callCount, 2);
 });
