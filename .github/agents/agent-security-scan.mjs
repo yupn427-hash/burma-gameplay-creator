@@ -6,7 +6,8 @@ const SECRET_PATTERNS = [
   { severity: "critical", name: "GitHub token literal", pattern: /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/ },
   { severity: "critical", name: "Google API key literal", pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { severity: "critical", name: "AWS access key literal", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
-  { severity: "critical", name: "OpenAI-style secret literal", pattern: /\bsk-[A-Za-z0-9]{24,}\b/ },
+  { severity: "critical", name: "OpenAI-style secret literal", pattern: /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/ },
+  { severity: "critical", name: "Groq API key literal", pattern: /\bgsk_[A-Za-z0-9_-]{20,}\b/ },
   {
     severity: "high",
     name: "Credential assigned as a literal",
@@ -23,7 +24,11 @@ const DANGEROUS_PATTERNS = [
 ];
 
 function sourceExtension(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|json)$/i.test(path);
+  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md)$/i.test(path);
+}
+
+function executableSource(path) {
+  return /\.(?:[cm]?js|tsx?|jsx?)$/i.test(path);
 }
 
 export function scanAddedLines(unifiedDiff) {
@@ -45,7 +50,8 @@ export function scanAddedLines(unifiedDiff) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
         const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
-        for (const item of [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS]) {
+        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : SECRET_PATTERNS;
+        for (const item of patterns) {
           if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
             findings.push({

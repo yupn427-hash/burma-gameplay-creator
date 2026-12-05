@@ -28,6 +28,34 @@ test("blocks hardcoded private keys and known token formats", () => {
   assert.ok(report.findings.every((item) => !item.evidence.includes("PRIVATE KEY") && !item.evidence.includes(key)));
 });
 
+test("scans Markdown and CSS for credential literals without treating documentation examples as executable code", () => {
+  const githubToken = "ghp_" + "A".repeat(30);
+  const report = scanAddedLines([
+    "+++ b/docs/security.md",
+    "@@ -0,0 +1 @@",
+    "+Example leaked token: " + githubToken,
+    "+++ b/src/styles.css",
+    "@@ -0,0 +1 @@",
+    "+--api-key: \"ordinary-style-value\";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 1);
+  assert.equal(report.findings[0].file, "docs/security.md");
+});
+
+test("detects modern OpenAI project and Groq token prefixes", () => {
+  const openAiProjectKey = "sk-proj-" + "A".repeat(32);
+  const groqKey = "gsk_" + "B".repeat(32);
+  const report = scanAddedLines([
+    "+++ b/src/config.ts",
+    "@@ -0,0 +1,2 @@",
+    "+const first = \"" + openAiProjectKey + "\";",
+    "+const second = \"" + groqKey + "\";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+});
+
 test("blocks dangerous dynamic execution and HTML injection patterns", () => {
   const dynamicEval = "ev" + "al(";
   const htmlWrite = "inner" + "HTML =";
