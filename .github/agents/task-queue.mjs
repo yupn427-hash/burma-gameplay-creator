@@ -115,6 +115,9 @@ export function validateTaskQueue(queue) {
           typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
           typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
           !evidence.pr_workflows || typeof evidence.pr_workflows !== "object" || Array.isArray(evidence.pr_workflows) ||
+          Object.keys(evidence.pr_workflows).length < 2 ||
+          !Object.hasOwn(evidence.pr_workflows, "CI") || !Object.hasOwn(evidence.pr_workflows, "Browser E2E") ||
+          evidence.merge_commit_sha !== task.commit_sha ||
           !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
           !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
           evidence.deployment_conclusion !== "success") {
