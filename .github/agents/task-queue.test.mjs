@@ -168,6 +168,10 @@ test("requires exact verified release evidence for newly completed issue-backed 
       main_ci_run_id: 3,
       deployment_run_id: 4,
       deployment_conclusion: "success",
+      deployment_health_steps: {
+        worker_health: { number: 8, conclusion: "success" },
+        homepage_smoke: { number: 9, conclusion: "success" },
+      },
     },
   };
   assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [verified] }));
