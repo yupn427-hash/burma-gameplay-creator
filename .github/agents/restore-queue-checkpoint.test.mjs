@@ -113,6 +113,20 @@ test("downgrades legacy completed issue-backed tasks without verified release ev
   assert.doesNotThrow(() => validateTaskQueue(savedQueue));
 });
 
+test("downgrades completed tasks with release evidence but missing completion version", () => {
+  const task = {
+    ...legacyCompletedTask(),
+    release_evidence: verifiedReleaseEvidence(),
+  };
+  const savedQueue = { schema_version: 1, tasks: [task] };
+
+  assert.equal(normalizeLegacyCompletedTasks(savedQueue, { now: NOW }), 1);
+  assert.equal(task.status, "awaiting_validation");
+  assert.equal(task.completion_version, undefined);
+  assert.equal(task.release_evidence, undefined);
+  assert.doesNotThrow(() => validateTaskQueue(savedQueue));
+});
+
 test("preserves legacy completed tasks that already contain complete verified release evidence", () => {
   const task = {
     ...legacyCompletedTask(),
