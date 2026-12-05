@@ -1,6 +1,6 @@
 export function createHealthResponse(
   request: Request,
-  appVersion?: string,
+  appVersion: string | undefined,
   serverEntryAvailable: boolean,
 ): Response {
   if (request.method !== 'GET') {
