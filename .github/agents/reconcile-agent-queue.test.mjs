@@ -15,10 +15,24 @@ function queueWith(status = "in_progress") {
 }
 const comments = [{ user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
 
+const releaseProviders = {
+  getWorkflowRuns: async (sha, event) => event === "pull_request"
+    ? [
+      { id: 11, run_number: 11, name: "CI", head_sha: sha, event, status: "completed", conclusion: "success" },
+      { id: 12, run_number: 12, name: "Browser E2E", head_sha: sha, event, status: "completed", conclusion: "success" },
+    ]
+    : [
+      { id: 21, run_number: 21, name: "CI", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
+      { id: 22, run_number: 22, name: "Build and deploy to Cloudflare Workers", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
+    ],
+  getPullRequestFiles: async () => ["src/lib/example.ts"],
+};
+
 test("marks a task completed only when its PR is merged into main", async () => {
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => comments,
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "main" } }),
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "abc123", base: { ref: "main" } }),
+    ...releaseProviders,
     now: Date.parse("2026-12-02T00:00:00.000Z")
   });
   assert.equal(result.changed, 1);
@@ -121,7 +135,8 @@ test("newer successful PR evidence supersedes an older quota failure", async () 
       { user: bot, body: "<!-- agent-task-failure:" + payload + " -->" },
       { user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }
     ],
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "merged123", base: { ref: "main" } }),
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "merged123", base: { ref: "main" } }),
+    ...releaseProviders,
     now
   });
   assert.equal(result.queue.tasks[0].status, "completed");
@@ -224,7 +239,8 @@ test("a malformed goal-plan on one task does not abort reconciliation of another
     getIssueComments: async (number) => number === 1
       ? [{ user: bot, body: "<!-- agent-goal-plan-v1:bm90anNvbg== -->" }]
       : [{ user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }],
-    getPullRequest: async () => ({ merged: true, state: "closed", merge_commit_sha: "abc123", base: { ref: "main" } }),
+    getPullRequest: async () => ({ merged: true, state: "closed", head: { sha: "pr-head" }, merge_commit_sha: "abc123", base: { ref: "main" } }),
+    ...releaseProviders,
     now
   });
   assert.match(result.queue.tasks[0].reconciliation_warning, /malformed goal-plan/);
