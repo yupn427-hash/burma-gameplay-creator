@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -290,6 +291,59 @@ test("preserves committed recovery evidence when either current file is invalid"
   await assert.rejects(
     recoverQueueStatePair(queuePath, statePath),
     /invalid current file pair/,
+  );
+  await fs.access(journalPath);
+});
+
+
+test("verifies committed queue/state journal hashes before discarding recovery evidence", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "queue-restore-committed-hashes-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const statePath = path.join(root, "state.json");
+  const journalPath = path.join(root, ".queue-state-restore-journal.json");
+  const oldQueue = { schema_version: 1, marker: "old-queue" };
+  const oldState = { schema_version: 1, marker: "old-state" };
+  const committedQueue = { schema_version: 1, marker: "committed-queue" };
+  const committedState = { schema_version: 1, marker: "committed-state" };
+  const queueBytes = Buffer.from(JSON.stringify(committedQueue, null, 2) + "\n", "utf8");
+  const stateBytes = Buffer.from(JSON.stringify(committedState, null, 2) + "\n", "utf8");
+  const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+  await fs.writeFile(queuePath, queueBytes);
+  await fs.writeFile(statePath, stateBytes);
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 3,
+    phase: "committed",
+    queue_file: "tasks.json",
+    state_file: "state.json",
+    original_queue: Buffer.from(JSON.stringify(oldQueue)).toString("base64"),
+    original_state: Buffer.from(JSON.stringify(oldState)).toString("base64"),
+    queue_sha256: digest(queueBytes),
+    state_sha256: digest(stateBytes),
+  }));
+
+  assert.equal(await recoverQueueStatePair(queuePath, statePath), true);
+  assert.deepEqual(JSON.parse(await fs.readFile(queuePath, "utf8")), committedQueue);
+  assert.deepEqual(JSON.parse(await fs.readFile(statePath, "utf8")), committedState);
+  await assert.rejects(fs.access(journalPath), { code: "ENOENT" });
+
+  const mismatchedQueueBytes = Buffer.from(JSON.stringify({ schema_version: 1, marker: "different-valid-json" }, null, 2) + "\n", "utf8");
+  await fs.writeFile(queuePath, mismatchedQueueBytes);
+  await fs.writeFile(journalPath, JSON.stringify({
+    schema_version: 3,
+    phase: "committed",
+    queue_file: "tasks.json",
+    state_file: "state.json",
+    original_queue: Buffer.from(JSON.stringify(oldQueue)).toString("base64"),
+    original_state: Buffer.from(JSON.stringify(oldState)).toString("base64"),
+    queue_sha256: digest(queueBytes),
+    state_sha256: digest(stateBytes),
+  }));
+
+  await assert.rejects(
+    recoverQueueStatePair(queuePath, statePath),
+    /hashes do not match the current file pair/,
   );
   await fs.access(journalPath);
 });
