@@ -21,7 +21,7 @@ export function isAllowedGeneratedFile(file) {
 
   const blocked = [
     "src/routes/subtitle-studio.tsx", "src/lib/subtitle-jobs.server.ts", "src/lib/subtitle",
-    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx",
+    "src/lib/services.ts", "src/server.ts", "src/routes/__root.tsx", "src/routeTree.gen.ts",
   ];
   if (inSource && blocked.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
 
