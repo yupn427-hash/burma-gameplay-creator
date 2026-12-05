@@ -223,6 +223,9 @@ svg.animate-spin, .lucide-loader-circle, .lucide-loader-2 {
   .home-tool-card h3 { font-size: .72rem; line-height: 1.2rem; overflow-wrap: anywhere; }
   .app-topbar { padding-top: max(.75rem, env(safe-area-inset-top)); }
 }
-@media (prefers-reduced-motion: reduce), (:root[data-motion="off"]) {
+@media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+  scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important;
 }
