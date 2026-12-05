@@ -30,17 +30,19 @@ test("blocks hardcoded private keys and known token formats", () => {
 
 test("scans Markdown and CSS for credential literals without treating documentation examples as executable code", () => {
   const githubToken = "ghp_" + "A".repeat(30);
+  const groqToken = "gsk_" + "C".repeat(30);
   const report = scanAddedLines([
     "+++ b/docs/security.md",
-    "@@ -0,0 +1 @@",
+    "@@ -0,0 +1,2 @@",
     "+Example leaked token: " + githubToken,
+    "+Example code: eval(userInput);",
     "+++ b/src/styles.css",
     "@@ -0,0 +1 @@",
-    "+color: #fff;",
+    "+--comment: " + groqToken + ";",
   ].join("\n"));
   assert.equal(report.gate, "BLOCK");
-  assert.equal(report.findings.length, 1);
-  assert.equal(report.findings[0].file, "docs/security.md");
+  assert.equal(report.findings.length, 2);
+  assert.deepEqual(report.findings.map((item) => item.file).sort(), ["docs/security.md", "src/styles.css"]);
 });
 
 test("detects modern OpenAI project and Groq token prefixes", () => {
