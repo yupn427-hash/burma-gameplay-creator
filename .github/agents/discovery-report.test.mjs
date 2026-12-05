@@ -75,3 +75,38 @@ test("renders deduplicated roadmap task proposals without claiming queue work", 
   assert.match(report, /Chief planning required/);
   assert.match(report, /no queue records were created|does not claim tasks, change statuses, or create work/);
 });
+
+test("reports external workflow, flaky-test and dependency evidence without overstating unavailable sources", () => {
+  const evidence = {
+    schema_version: 1,
+    workflow_history: {
+      available: true,
+      recent_run_count: 12,
+      latest_deployment: { run_id: 91, conclusion: "failure" },
+      failed_deployment: { run_id: 91, run_number: 91 },
+      attempt_history_available: true,
+      flaky_tests: [{ run_id: 92, workflow: "CI" }],
+    },
+    dependency_scan: {
+      status: "partial",
+      scanned_packages: 240,
+      advisory_count: 3,
+      advisories: [],
+      truncated: true,
+    },
+  };
+  const report = renderDiscoveryReport(snapshot, undefined, undefined, evidence);
+  assert.ok(report.includes("GitHub workflow history:** Available (12 recent runs)"));
+  assert.ok(report.includes("Latest deployment failure:** Run #91"));
+  assert.ok(report.includes("Flaky CI/E2E evidence:** 1 verified rerun"));
+  assert.ok(report.includes("OSV dependency scan:** partial · 240 packages · 3 advisories"));
+  assert.ok(report.includes("Dependency advisory details were capped"));
+
+  const unavailable = renderDiscoveryReport(snapshot, undefined, undefined, {
+    schema_version: 1,
+    workflow_history: { available: false, error: "permission denied", flaky_tests: [] },
+    dependency_scan: { status: "unavailable", scanned_packages: 0, advisories: [] },
+  });
+  assert.match(unavailable, /no workflow health conclusion is drawn/);
+  assert.match(unavailable, /attempt history was not verified/);
+});

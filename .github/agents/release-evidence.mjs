@@ -73,16 +73,19 @@ export function evaluateReleaseEvidence({
     };
   }
 
+  const matchingPrRuns = (Array.isArray(prWorkflowRuns) ? prWorkflowRuns : [])
+    .filter((run) => run && run.head_sha === headSha && run.event === "pull_request");
+  const workflowNames = new Set([...requiredChecks, ...matchingPrRuns.map((run) => run.name).filter((name) => typeof name === "string" && name)]);
   const prEvidence = {};
-  for (const name of requiredChecks) {
-    const run = latestRunFor(prWorkflowRuns, {
+  for (const name of workflowNames) {
+    const run = latestRunFor(matchingPrRuns, {
       name,
       sha: headSha,
       event: "pull_request",
     });
-    if (!successful(run)) {
+    if (!successful(run) && !(run && run.status === "completed" && run.conclusion === "skipped" && !requiredChecks.includes(name))) {
       missing.push("PR workflow '" + name + "' did not pass on head SHA " + headSha);
-    } else {
+    } else if (successful(run)) {
       prEvidence[name] = { run_id: run.id, run_number: run.run_number, head_sha: headSha };
     }
   }
@@ -104,7 +107,7 @@ export function evaluateReleaseEvidence({
     branch: "main",
   });
   if (!successful(deployment)) {
-    missing.push("Production deployment did not pass on merge SHA " + mergeSha);
+    missing.push("Production deployment and its health gates did not pass on merge SHA " + mergeSha);
   }
 
   const verifiedDeploymentSteps = {};

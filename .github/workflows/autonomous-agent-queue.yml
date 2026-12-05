@@ -41,13 +41,36 @@ jobs:
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
           printf '%s' "$COMMENTS" | node .github/agents/restore-queue-checkpoint.mjs
 
+      - name: Collect read-only maintenance evidence
+        id: maintenance_evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          node .github/agents/collect-maintenance-evidence.mjs > /tmp/maintenance-evidence.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          const file = '/tmp/maintenance-evidence.json';
+          const raw = await fs.readFile(file, 'utf8');
+          const value = JSON.parse(raw);
+          if (value.schema_version !== 1) throw new Error('Maintenance evidence schema is invalid.');
+          if (Buffer.byteLength(raw, 'utf8') > 20000) throw new Error('Maintenance evidence exceeds the 20 KB limit.');
+          const compact = JSON.stringify(value);
+          await fs.writeFile(file, compact, 'utf8');
+          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + compact + '\n');
+          NODE
+
       - name: Publish read-only queue discovery in the run summary
+        env:
+          MAINTENANCE_EVIDENCE_PATH: /tmp/maintenance-evidence.json
         run: node .github/agents/discovery-report.mjs >> "$GITHUB_STEP_SUMMARY"
 
       - name: Reconcile previous task issues with PR merge evidence
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          MAINTENANCE_EVIDENCE_PATH: /tmp/maintenance-evidence.json
         run: node .github/agents/reconcile-agent-queue.mjs
 
       - name: Recover interrupted work and claim at most one task
@@ -117,6 +140,7 @@ jobs:
           ISSUE_URL: ${{ steps.issue.outputs.url }}
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
           QUEUE_SNAPSHOT: ${{ steps.queue_snapshot.outputs.queue_snapshot }}
+          MAINTENANCE_EVIDENCE: ${{ steps.maintenance_evidence.outputs.snapshot }}
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
@@ -125,7 +149,8 @@ jobs:
             -f task_id="$TASK_ID" \
             -f issue_number="$ISSUE_NUMBER" \
             -f attempt_count="${ATTEMPT_COUNT}" \
-            -f queue_snapshot="$QUEUE_SNAPSHOT"
+            -f queue_snapshot="$QUEUE_SNAPSHOT" \
+            -f maintenance_evidence="$MAINTENANCE_EVIDENCE"
           echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
 
       - name: Attach issue reference to the claimed task

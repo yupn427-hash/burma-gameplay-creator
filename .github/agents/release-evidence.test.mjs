@@ -106,7 +106,27 @@ test("rejects unmerged PRs and malformed changed-file evidence", () => {
   assert.match(malformed.missing[0], /array of paths/);
 });
 
-test("does not accept a deployment without both successful production smoke gates", () => {
+test("blocks completion when any triggered optional PR workflow fails", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns.push(run("Validate UI Changes", "pr-head-123", "pull_request", 14));
+  input.prWorkflowRuns.at(-1).conclusion = "failure";
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, false);
+  assert.ok(result.missing.some((item) => item.includes("Validate UI Changes")));
+});
+
+test("allows optional path-filtered workflows to be skipped", () => {
+  const input = structuredClone(completeEvidence);
+  input.prWorkflowRuns.push({
+    ...run("Validate UI Changes", "pr-head-123", "pull_request", 14),
+    conclusion: "skipped",
+  });
+  const result = evaluateReleaseEvidence(input);
+  assert.equal(result.complete, true);
+});
+
+
+test("does not accept a deployment without both successful production health gates", () => {
   const noSteps = structuredClone(completeEvidence);
   noSteps.deploymentWorkflowSteps = { run_id: 22, steps: [] };
   const missing = evaluateReleaseEvidence(noSteps);

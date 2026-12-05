@@ -73,7 +73,25 @@ async function readRoadmapProposals() {
   const roadmapText = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
-  const reviewInput = buildChiefProposalReviewInput({ queue, roadmapText, now: new Date().toISOString() });
+  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
+  if (Buffer.byteLength(evidenceText, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB workflow input limit.");
+  let maintenanceEvidence = null;
+  if (evidenceText) {
+    try {
+      maintenanceEvidence = JSON.parse(evidenceText);
+    } catch {
+      throw new Error("Maintenance evidence snapshot is not valid JSON.");
+    }
+    if (!maintenanceEvidence || maintenanceEvidence.schema_version !== 1) {
+      throw new Error("Maintenance evidence snapshot schema is invalid.");
+    }
+  }
+  const reviewInput = buildChiefProposalReviewInput({
+    queue,
+    roadmapText,
+    maintenanceEvidence,
+    now: new Date().toISOString(),
+  });
   console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify(reviewInput.maintenance_summary));
   return reviewInput;
 }
@@ -219,6 +237,7 @@ const roadmapReviewInput = await readRoadmapProposals();
       schema_version: 1,
       generated_at: new Date().toISOString(),
       proposal_generated_at: roadmapReviewInput.generated_at,
+      maintenance_evidence: roadmapReviewInput.maintenance_evidence,
       proposal_decisions: proposalReview.decisions,
       unreviewed_ids: proposalReview.unreviewed_ids,
     };
