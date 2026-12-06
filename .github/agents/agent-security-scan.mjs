@@ -82,12 +82,33 @@ export function scanSourceFiles(files) {
   )) {
     throw new Error("Source scan input must be an array of path/content files.");
   }
-  const diff = files.map((file) => {
+  const findings = [];
+  for (const file of files) {
+    if (!sourceExtension(file.path)) continue;
+    const patterns = executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : SECRET_PATTERNS;
     const lines = file.content.split("\n");
-    return "+++ b/" + file.path + "\n@@ -0,0 +" + lines.length + " @@\n" +
-      lines.map((line) => "+" + line).join("\n");
-  }).join("\n");
-  return scanAddedLines(diff);
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(line));
+      for (const item of patterns) {
+        if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
+        if (item.pattern.test(line)) {
+          findings.push({
+            severity: item.severity,
+            file: file.path,
+            line: index + 1,
+            vulnerability: item.name,
+            evidence: "Source line matched deterministic rule \"" + item.name + "\"; source content is redacted to prevent credential disclosure.",
+            remediation: item.severity === "critical"
+              ? "Remove the credential or key material and rotate it if it was real."
+              : "Replace the unsafe pattern with a validated, context-safe implementation.",
+          });
+        }
+      }
+    }
+  }
+  const blocked = findings.some((finding) => finding.severity === "critical" || finding.severity === "high");
+  return { schema_version: 1, gate: blocked ? "BLOCK" : "PASS", findings };
 }
 
 export function scanGitDiff() {

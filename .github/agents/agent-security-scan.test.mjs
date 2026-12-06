@@ -95,5 +95,5 @@ test("scans existing source files for no-op evidence using the same deterministi
   const unsafe = scanSourceFiles([{ path: "src/example.ts", content: "const result = eval(input);" }]);
   assert.equal(unsafe.gate, "BLOCK");
   assert.equal(unsafe.findings[0].vulnerability, "Dynamic code evaluation");
-  assert.throws(() => scanSourceFiles([{ path: "src/example.ts" }]), /path\\/content files/);
+  assert.throws(() => scanSourceFiles([{ path: "src/example.ts" }]), /Source scan input must be an array of path\/content files/);
 });
