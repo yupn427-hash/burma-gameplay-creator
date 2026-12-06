@@ -92,6 +92,23 @@ test("prioritizes exact task-referenced files ahead of general context", () => {
   assert.deepEqual(selected, [target, ".github/agents/a-agent.mjs", ".github/agents/z-agent.mjs"]);
 });
 
+
+test("allows task-referenced subtitle application source files while excluding non-source subtitle paths", () => {
+  const target = "src/lib/subtitle-jobs.server.ts";
+  const selected = selectProjectContextFiles([
+    "docs/subtitle-studio-notes.md",
+    "src/routes/subtitle-studio.tsx",
+    target,
+    "src/lib/auth.server.ts",
+    "src/lib/ordinary-helper.ts",
+  ], 5, [target]);
+  assert.deepEqual(selected, [
+    target,
+    "src/lib/ordinary-helper.ts",
+    "src/routes/subtitle-studio.tsx",
+  ]);
+});
+
 test("formats bounded context and marks non-required files that are truncated", () => {
   const context = formatProjectContext([
     { path: "package.json", content: "1234567890" },
