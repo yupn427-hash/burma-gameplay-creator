@@ -86,3 +86,14 @@ test("allows normal application code without suspicious patterns", () => {
 test("rejects malformed scan input", () => {
   assert.throws(() => scanAddedLines(null), /unified diff string/);
 });
+
+
+test("scans existing source files for no-op evidence using the same deterministic rules", async () => {
+  const { scanSourceFiles } = await import("./agent-security-scan.mjs");
+  const safe = scanSourceFiles([{ path: "src/example.ts", content: "export const ready = true;" }]);
+  assert.equal(safe.gate, "PASS");
+  const unsafe = scanSourceFiles([{ path: "src/example.ts", content: "const result = eval(input);" }]);
+  assert.equal(unsafe.gate, "BLOCK");
+  assert.equal(unsafe.findings[0].vulnerability, "Dynamic code evaluation");
+  assert.throws(() => scanSourceFiles([{ path: "src/example.ts" }]), /path\\/content files/);
+});

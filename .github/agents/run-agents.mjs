@@ -47,7 +47,7 @@ const CHIEF_RESPONSE_SCHEMA = {
 
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
-import { scanGitDiff } from "./agent-security-scan.mjs";
+import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
@@ -405,7 +405,7 @@ if (outcome === "no_changes") {
     existingFiles.push({ path: filePath, content, sha256: createHash("sha256").update(content, "utf8").digest("hex") });
   }
   const finalFiles = existingFiles.map(({ path: filePath, content }) => ({ path: filePath, content }));
-  const securityScan = scanGitDiff();
+  const securityScan = scanSourceFiles(existingFiles);
   if (securityScan.gate !== "PASS") throw new Error("Deterministic security scan blocked no-op verification.");
   const review = await runIndependentReviewTracks({
     runQa: () => askAgent(qaRole,

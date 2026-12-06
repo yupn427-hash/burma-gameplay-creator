@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseNoOpEvidenceComment, validateNoOpEvidence } from "./no-op-evidence.mjs";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { parseNoOpEvidenceComment, validateNoOpEvidence, verifyNoOpEvidenceFiles } from "./no-op-evidence.mjs";
 function fixture() {
   return {
     schema_version: 1, outcome: "no_changes", task_id: "sample-task", issue_number: 42,
@@ -38,4 +42,18 @@ test("accepts only a single canonical marker at the beginning of the comment", (
   assert.equal(parseNoOpEvidenceComment({ body: "<!-- agent-task-noop-v1:" + encoded + " -->\nVerified." }).success, true);
   assert.equal(parseNoOpEvidenceComment({ body: "prefix <!-- agent-task-noop-v1:" + encoded + " -->" }).success, false);
   assert.equal(parseNoOpEvidenceComment({ body: "<!-- agent-task-noop-v1:" + encoded + " -->\n<!-- agent-task-noop-v1:" + encoded + " -->" }).success, false);
+});
+
+
+test("verifies every referenced file hash against the checked-out base and re-runs security scanning", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-noop-evidence-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, "src"), { recursive: true });
+  const source = "export const existing = true;\n";
+  await fs.writeFile(path.join(root, "src/example.ts"), source);
+  const evidence = fixture();
+  evidence.no_change_evidence[0].files[0].sha256 = createHash("sha256").update(source, "utf8").digest("hex");
+  await assert.doesNotReject(() => verifyNoOpEvidenceFiles(evidence, { root }));
+  await fs.writeFile(path.join(root, "src/example.ts"), "const unsafe = eval(input);\n");
+  await assert.rejects(() => verifyNoOpEvidenceFiles(evidence, { root }), /source hash does not match/);
 });

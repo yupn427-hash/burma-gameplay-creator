@@ -1,5 +1,9 @@
 import { pathToFileURL } from "node:url";
 import fs from "node:fs/promises";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
+import { scanSourceFiles } from "./agent-security-scan.mjs";
 
 const MARKER = /^<!-- agent-task-noop-v1:([A-Za-z0-9+/]+={0,2}) -->(?:\r?\n|$)/;
 const MAX_BYTES = 100_000;
@@ -45,6 +49,37 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
   return value;
 }
 
+
+export async function verifyNoOpEvidenceFiles(evidence, { root = process.cwd() } = {}) {
+  validateNoOpEvidence(evidence);
+  const rootPath = path.resolve(root);
+  const paths = [...new Set(evidence.no_change_evidence.flatMap((item) => item.files.map((file) => file.path)))];
+  if (paths.length < 1 || paths.length > 5) throw new Error("No-op evidence must reference 1-5 unique existing source files.");
+  const existingFiles = [];
+  const hashes = new Map();
+  for (const filePath of paths) {
+    if (!isAllowedGeneratedFile(filePath)) throw new Error("No-op evidence references a disallowed repository path: " + filePath);
+    const absolutePath = path.resolve(rootPath, filePath);
+    if (!absolutePath.startsWith(rootPath + path.sep)) throw new Error("No-op evidence path escapes the repository root: " + filePath);
+    const stat = await fs.stat(absolutePath);
+    if (!stat.isFile()) throw new Error("No-op evidence path is not a regular file: " + filePath);
+    const content = await fs.readFile(absolutePath, "utf8");
+    if (Buffer.byteLength(content, "utf8") > 70_000) throw new Error("No-op evidence source file exceeds 70 KB: " + filePath);
+    const sha256 = createHash("sha256").update(content, "utf8").digest("hex");
+    hashes.set(filePath, sha256);
+    existingFiles.push({ path: filePath, content });
+  }
+  for (const item of evidence.no_change_evidence) {
+    for (const file of item.files) {
+      if (hashes.get(file.path) !== file.sha256) throw new Error("No-op evidence source hash does not match the checked-out base commit: " + file.path);
+    }
+  }
+  const securityScan = scanSourceFiles(existingFiles);
+  if (securityScan.gate !== "PASS") throw new Error("Deterministic security scan blocked no-op source evidence.");
+  if (JSON.stringify(securityScan) !== JSON.stringify(evidence.security_scan)) throw new Error("No-op security scan evidence does not match the re-scanned source files.");
+  return { files: existingFiles, securityScan };
+}
+
 export function parseNoOpEvidenceComment(comment) {
   if (typeof comment?.body !== "string" || !comment.body) return { success: false, error: "No-op evidence comment body is missing." };
   if ((comment.body.match(/<!-- agent-task-noop-v1:/g) || []).length !== 1) return { success: false, error: "No-op evidence comment must contain exactly one marker." };
@@ -67,6 +102,7 @@ async function main() {
   if (Buffer.byteLength(raw, "utf8") > MAX_BYTES) throw new Error("Generated no-op evidence exceeds 100 KB.");
   const evidence = JSON.parse(raw);
   validateNoOpEvidence(evidence);
+  await verifyNoOpEvidenceFiles(evidence);
   const expected = {
     base_sha: process.env.BASE_SHA,
     run_id: Number(process.env.RUN_ID),

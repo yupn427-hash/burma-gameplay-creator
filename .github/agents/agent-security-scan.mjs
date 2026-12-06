@@ -76,6 +76,20 @@ export function scanAddedLines(unifiedDiff) {
   return { schema_version: 1, gate: blocked ? "BLOCK" : "PASS", findings };
 }
 
+export function scanSourceFiles(files) {
+  if (!Array.isArray(files) || files.some((file) =>
+    !file || typeof file.path !== "string" || !file.path.trim() || typeof file.content !== "string"
+  )) {
+    throw new Error("Source scan input must be an array of path/content files.");
+  }
+  const diff = files.map((file) => {
+    const lines = file.content.split("\n");
+    return "+++ b/" + file.path + "\n@@ -0,0 +" + lines.length + " @@\n" +
+      lines.map((line) => "+" + line).join("\n");
+  }).join("\n");
+  return scanAddedLines(diff);
+}
+
 export function scanGitDiff() {
   const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", "docs"], {
     encoding: "utf8",
