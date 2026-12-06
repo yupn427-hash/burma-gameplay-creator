@@ -357,8 +357,28 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
 }
 
 function ghJson(args) {
-  const output = execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const output = execFileSync("gh", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 8 * 1024 * 1024,
+  });
   return JSON.parse(output);
+}
+
+const OWNER_TASK_ISSUES_JQ = 'add | map(select(.body? | strings | contains("<!-- ai-agent-task -->")) | select(has("pull_request") | not) | {number, body: "<!-- ai-agent-task -->", user: {login: .user.login}})';
+
+export function listOwnerTaskIssues(repository, owner, runGh = ghJson) {
+  if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("Repository must be in owner/name format.");
+  }
+  if (typeof owner !== "string" || !owner.trim() || repository.split("/")[0].toLowerCase() !== owner.toLowerCase()) {
+    throw new Error("Owner must match the repository owner.");
+  }
+  if (typeof runGh !== "function") throw new Error("GitHub API runner must be a function.");
+  const endpoint = "repos/" + repository + "/issues?state=all&creator=" + encodeURIComponent(owner) + "&per_page=100";
+  const issues = runGh(["api", "--paginate", "--slurp", "--jq", OWNER_TASK_ISSUES_JQ, endpoint]);
+  if (!Array.isArray(issues)) throw new Error("Projected owner task issue response was not an array.");
+  return issues;
 }
 
 function ghPaginatedArray(args, field) {
@@ -378,9 +398,7 @@ async function main() {
   const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
     roadmapMarkdown,
-    getOwnerIssues: () => ghPaginatedArray([
-      "repos/" + repo + "/issues?state=all&creator=" + encodeURIComponent(repo.split("/")[0]) + "&per_page=100"
-    ]),
+    getOwnerIssues: () => listOwnerTaskIssues(repo, repo.split("/")[0]),
     getIssueComments: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
     getPullRequestEvents: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/events?per_page=100"]),
