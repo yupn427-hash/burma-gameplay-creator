@@ -9,6 +9,7 @@ import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
 import { writeQueueStatePair } from "./queue-state-persistence.mjs";
 import { evaluateReleaseEvidence } from "./release-evidence.mjs";
+import { parseNoOpEvidenceComment } from "./no-op-evidence.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -93,7 +94,7 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getWorkflowRun, getWorkflowJobs, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let maintenanceEvidence;
   if (typeof getMaintenanceEvidence === "function") {
@@ -119,7 +120,7 @@ export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, 
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getWorkflowRun, getWorkflowJobs, roadmapMarkdown, maintenanceEvidence, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -130,7 +131,7 @@ export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, 
   return { queue, changed, warnings: standaloneImport.warnings };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getWorkflowRun, getWorkflowJobs, roadmapMarkdown, maintenanceEvidence, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
@@ -166,6 +167,103 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
   const prIndex = comments.findLastIndex((comment) =>
     isTrustedMarker(comment, /validated pull request:/i)
   );
+  const noOpIndex = comments.findLastIndex((comment) =>
+    isTrustedMarker(comment, /<!-- agent-task-noop-v1:[A-Za-z0-9+/=]+ -->/)
+  );
+  if (noOpIndex > Math.max(failureIndex, prIndex)) {
+    const comment = comments[noOpIndex];
+    if (!Number.isSafeInteger(comment.id) || comment.id < 1 || !Number.isFinite(Date.parse(comment.created_at || ""))) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "No-op completion marker is missing a valid GitHub comment identity or timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (task.last_noop_comment_id === comment.id) return changed;
+    const createdAt = Date.parse(comment.created_at);
+    const taskStartedAt = Date.parse(task.started_at || task.updated_at || task.created_at || "");
+    if (Number.isFinite(taskStartedAt) && createdAt <= taskStartedAt) {
+      task.last_noop_comment_id = comment.id;
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    const parsed = parseNoOpEvidenceComment(comment);
+    if (!parsed.success) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "No-op completion evidence is malformed: " + parsed.error.slice(0, 300);
+      task.reconciliation_warning = task.blocked_reason;
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    const evidence = parsed.evidence;
+    const issueNumber = Number(issueMatch[1]);
+    if (evidence.task_id !== task.id || evidence.issue_number !== issueNumber ||
+        evidence.task_attempt !== task.attempt_count) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "No-op completion evidence does not match the current task, issue and attempt.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    if (typeof getWorkflowRun !== "function" || typeof getWorkflowJobs !== "function") {
+      throw new Error("Exact workflow-run and job verification providers are required for no-op completion.");
+    }
+    const [run, jobs] = await Promise.all([
+      getWorkflowRun(evidence.run_id),
+      getWorkflowJobs(evidence.run_id),
+    ]);
+    const expectedRun = run && run.id === evidence.run_id &&
+      run.name === "AI Agent Team" &&
+      run.path === ".github/workflows/ai-agent-team.yml" &&
+      run.head_branch === "main" &&
+      run.head_sha === evidence.base_sha &&
+      run.run_attempt === evidence.run_attempt &&
+      ["workflow_dispatch", "issues"].includes(run.event) &&
+      run.status === "completed" && run.conclusion === "success";
+    const requiredJobs = [
+      "Generate proposed patch (secret-isolated)",
+      "Validate no-op completion (secret-isolated)",
+      "Publish verified no-op completion",
+    ];
+    const jobsPassed = Array.isArray(jobs) && requiredJobs.every((name) => {
+      const job = jobs.find((item) => item?.name === name);
+      return job && job.status === "completed" && job.conclusion === "success" &&
+        (job.run_attempt === undefined || job.run_attempt === evidence.run_attempt);
+    });
+    if (!expectedRun || !jobsPassed) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "No-op completion workflow provenance or required job evidence did not pass exact run/SHA/attempt verification.";
+      task.reconciliation_warning = task.blocked_reason;
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    const runCreatedAt = Date.parse(run.created_at || "");
+    if (!Number.isFinite(runCreatedAt) || (Number.isFinite(taskStartedAt) && runCreatedAt < taskStartedAt)) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "No-op workflow run predates the current task attempt or has no valid creation timestamp.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
+    task.status = "completed";
+    task.completion_version = 3;
+    task.no_op_evidence = evidence;
+    task.commit_sha = evidence.base_sha;
+    task.completed_at = new Date(now).toISOString();
+    task.evidence = "Verified no-op completion on " + evidence.base_sha + " in workflow run " + evidence.run_id + " attempt " + evidence.run_attempt + ".";
+    task.retry_after = null;
+    delete task.release_evidence;
+    delete task.release_evidence_pending;
+    delete task.pr_url;
+    delete task.blocked_reason;
+    delete task.reconciliation_warning;
+    task.last_noop_comment_id = comment.id;
+    task.checkpoint = preserveCheckpoint(task.checkpoint, "Existing implementation verified by independent QA and Security, deterministic build/tests and exact successful workflow provenance; no source changes were required.");
+    task.updated_at = new Date(now).toISOString();
+    return changed + 1;
+  }
   const failureComment = failureIndex > prIndex ? comments[failureIndex] : null;
   if (failureComment) {
     const failureCommentId = failureComment.id;
@@ -469,6 +567,10 @@ async function main() {
         steps: jobs.flatMap((job) => Array.isArray(job.steps) ? job.steps : []),
       };
     },
+    getWorkflowRun: (runId) => ghJson(["api", "repos/" + repo + "/actions/runs/" + runId]),
+    getWorkflowJobs: (runId) => ghPaginatedArray([
+      "repos/" + repo + "/actions/runs/" + runId + "/jobs?per_page=100"
+    ], "jobs"),
     getMaintenanceEvidence: async () => {
       if (process.env.MAINTENANCE_EVIDENCE_PATH) {
         const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
