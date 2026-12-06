@@ -23,12 +23,25 @@ export function findTaskIssueUrl(issues, taskId) {
   return match?.html_url || (match?.url ? match.url.replace("https://api.github.com/repos/", "https://github.com/").replace("/issues/", "/issues/") : "");
 }
 
+export function parseProjectedTaskIssues(input) {
+  if (Array.isArray(input)) return input;
+  if (typeof input !== "string") throw new Error("Projected task issue input must be text or an array.");
+  const trimmed = input.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    const parsed = JSON.parse(trimmed);
+    if (!Array.isArray(parsed)) throw new Error("Projected task issue JSON must be an array.");
+    return parsed;
+  }
+  return trimmed.split(/\\r?\\n/).map((line) => JSON.parse(line));
+}
+
 function main() {
   const taskId = process.argv[2];
   if (!taskId) throw new Error("Task id is required.");
-  const issues = JSON.parse(fs.readFileSync(0, "utf8") || "[]");
+  const issues = parseProjectedTaskIssues(fs.readFileSync(0, "utf8") || "[]");
   const url = findTaskIssueUrl(issues, taskId);
-  if (url) process.stdout.write(url + "\n");
+  if (url) process.stdout.write(url + "\\n");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
