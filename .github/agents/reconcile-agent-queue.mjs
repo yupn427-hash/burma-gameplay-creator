@@ -393,12 +393,25 @@ export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
   if (typeof runGh !== "function") throw new Error("GitHub API runner must be a function.");
   const endpoint = "repos/" + repository + "/issues?state=all&creator=" + encodeURIComponent(owner) + "&per_page=100";
   const output = runGh(["api", "--paginate", "--jq", OWNER_TASK_ISSUES_JQ, endpoint]);
-  if (Array.isArray(output)) return output;
-  if (typeof output !== "string") throw new Error("Projected owner task issue response was not text or an array.");
-  const issues = output.trim()
-    ? output.trim().split(/\r?\n/).map((line) => JSON.parse(line))
-    : [];
-  if (!issues.every((issue) => issue && Number.isSafeInteger(issue.number) && typeof issue.body === "string" && issue.user?.login === owner)) {
+  let issues;
+  if (Array.isArray(output)) {
+    issues = output;
+  } else if (typeof output === "string") {
+    issues = output.trim()
+      ? output.trim().split(/\r?\n/).map((line) => JSON.parse(line))
+      : [];
+  } else {
+    throw new Error("Projected owner task issue response was not text or an array.");
+  }
+  const validIssues = issues.every((issue) =>
+    issue &&
+    Number.isSafeInteger(issue.number) &&
+    typeof issue.body === "string" &&
+    issue.body.includes("<!-- ai-agent-task -->") &&
+    typeof issue.user?.login === "string" &&
+    issue.user.login.toLowerCase() === owner.toLowerCase()
+  );
+  if (!validIssues) {
     throw new Error("Projected owner task issue response contained invalid metadata.");
   }
   return issues;
