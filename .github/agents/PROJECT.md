@@ -17,9 +17,8 @@ Never invent a route, component, service, database table, column, environment va
 - **Owner:** supplies the requested outcome and approves high-impact changes, PR merge and production release.
 - **Chief / Coordinator:** converts the request into a small plan, acceptance criteria, risks and deterministic specialist routing.
 - **Developer:** implements only the approved scope using verified repository contracts.
-- **Tester / QA:** runs applicable tests and checks each acceptance criterion against evidence.
-- **Reviewer:** independently reviews the exact diff for correctness, regressions and scope.
-- **Security:** independently checks secrets, trust boundaries, auth, data handling and unsafe changes.
+- **Independent Reviewer:** the core review agent runs two separate tracks in parallel: QA checks acceptance criteria, test evidence and regressions; Security checks secrets, trust boundaries, auth, data handling and unsafe changes. Both must approve.
+- **Debugger:** a bounded repair mode of Developer, not a separate always-running agent. It may repair only evidenced validation failures and must use the Developer output contract.
 - **On-demand specialists:** Research, Product Design, Database, DevOps and Performance are called only when task content or affected paths establish a material need. Their findings are advisory, not implementation authority.
 
 ## Execution rules
