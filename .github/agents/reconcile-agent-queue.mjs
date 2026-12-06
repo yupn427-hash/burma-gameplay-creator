@@ -3,6 +3,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
+import { isTrustedAgentComment, parseAgentGoalPlanComment } from "./import-parser.mjs";
+export { isTrustedAgentComment } from "./import-parser.mjs";
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
 import { writeQueueStatePair } from "./queue-state-persistence.mjs";
@@ -12,29 +14,7 @@ const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
 const MAX_ATTEMPTS = 4;
 
-export const TRUSTED_AGENT_LOGIN = "github-actions[bot]";
 
-export function isTrustedAgentComment(comment) {
-  return comment?.user?.login === TRUSTED_AGENT_LOGIN && comment?.user?.type === "Bot";
-}
-
-function decodeGoalPlanComment(comment) {
-  const match = typeof comment?.body === "string"
-    ? comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)
-    : null;
-  if (!match) throw new Error("Goal-plan checkpoint marker is missing.");
-  const encoded = match[1];
-  if (encoded.length > 54616) throw new Error("Goal-plan checkpoint exceeds the 40 KB limit.");
-  const bytes = Buffer.from(encoded, "base64");
-  if (bytes.length > 40000 || bytes.toString("base64") !== encoded) {
-    throw new Error("Goal-plan checkpoint encoding is invalid or exceeds the 40 KB limit.");
-  }
-  try {
-    return JSON.parse(bytes.toString("utf8"));
-  } catch {
-    throw new Error("Goal-plan checkpoint payload is not valid JSON.");
-  }
-}
 
 async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, repositoryOwner, now }) {
   if (typeof getOwnerIssues !== "function") return { queue, changed: 0, warnings: [] };
@@ -76,12 +56,16 @@ async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, r
     }
 
     const planComments = comments.filter((comment) =>
-      isTrustedMarker(comment, /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/)
+      typeof comment?.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
     );
     for (const comment of planComments) {
+      const parsed = parseAgentGoalPlanComment(comment);
+      if (!parsed.success) {
+        warnings.push("Ignored invalid Goal Plan on owner task issue #" + issueNumber + ": " + parsed.error.slice(0, 300));
+        continue;
+      }
       try {
-        const plan = decodeGoalPlanComment(comment);
-        const merged = mergeGoalPlanIntoQueue(nextQueue, plan, { now });
+        const merged = mergeGoalPlanIntoQueue(nextQueue, parsed.payload, { now });
         if (merged.addedTaskIds.length) {
           nextQueue = merged.queue;
           changed += merged.addedTaskIds.length;
@@ -153,20 +137,17 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
   if (!issueMatch) return 0;
   const comments = await getIssueComments(Number(issueMatch[1]));
   const goalPlanComments = comments.filter((comment) =>
-    isTrustedMarker(comment, /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/)
+    typeof comment?.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
   );
   for (const comment of goalPlanComments) {
-    const encodedPlan = comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)?.[1];
-    let plan;
-    try {
-      plan = JSON.parse(Buffer.from(encodedPlan || "", "base64").toString("utf8"));
-    } catch {
-      task.reconciliation_warning = "Ignored malformed goal-plan checkpoint on issue #" + issueMatch[1] + ".";
+    const parsed = parseAgentGoalPlanComment(comment);
+    if (!parsed.success) {
+      task.reconciliation_warning = "Ignored malformed goal-plan checkpoint on issue #" + issueMatch[1] + ": " + parsed.error.slice(0, 300);
       task.updated_at = new Date(now).toISOString();
       changed++;
       continue;
     }
-    const mergedPlan = mergeGoalPlanIntoQueue(queue, plan, { now });
+    const mergedPlan = mergeGoalPlanIntoQueue(queue, parsed.payload, { now });
     if (mergedPlan.addedTaskIds.length) {
       queue.tasks = mergedPlan.queue.tasks;
       queue.updated_at = mergedPlan.queue.updated_at;
