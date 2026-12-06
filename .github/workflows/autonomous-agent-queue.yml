@@ -165,7 +165,7 @@ jobs:
             -f task_id="$TASK_ID" \
             -f issue_number="$ISSUE_NUMBER" \
             -f attempt_count="${ATTEMPT_COUNT}" \
-            -f context_artifact_run_id="$GITHUB_RUN_ID" \
+            -f context_artifact_run_id="$GITHUB_RUN_ID"
           echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using its run-scoped artifact."
 
       - name: Attach issue reference to the claimed task
