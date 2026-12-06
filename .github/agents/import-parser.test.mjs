@@ -106,7 +106,7 @@ test("rejects structurally invalid goal plans", () => {
   plan.tasks[0].dependencies = ["missing-task"];
   const result = parseAgentGoalPlanComment(checkpoint(plan));
   assert.equal(result.success, false);
-  assert.match(result.error, /failed validation/i);
+  assert.match(result.error, /Invalid goal plan/i);
 });
 
 test("rejects payloads larger than 40 KB", () => {
