@@ -548,7 +548,7 @@ test("retries transient and rate-limited read-only GitHub CLI requests with boun
   });
   assert.equal(result, "[]");
   assert.equal(calls, 3);
-  assert.deepEqual(delays, [1000, 10000]);
+  assert.deepEqual(delays, [1000, 30000]);
 });
 
 test("does not retry permission or validation failures and enforces retry bounds", () => {
