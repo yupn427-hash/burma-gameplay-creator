@@ -36,9 +36,14 @@ function sha256(bytes) {
 }
 
 async function readBounded(filePath, maximumBytes, label) {
-  const bytes = await fs.readFile(filePath);
-  if (bytes.byteLength === 0 || bytes.byteLength > maximumBytes) {
+  const stat = await fs.lstat(filePath);
+  if (!stat.isFile()) throw new Error(label + " must be a regular file.");
+  if (stat.size === 0 || stat.size > maximumBytes) {
     throw new Error(label + " must be between 1 and " + maximumBytes + " bytes.");
+  }
+  const bytes = await fs.readFile(filePath);
+  if (bytes.byteLength !== stat.size || bytes.byteLength > maximumBytes) {
+    throw new Error(label + " changed while being read or exceeded its configured size limit.");
   }
   return bytes;
 }
