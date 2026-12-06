@@ -1,0 +1,45 @@
+{
+  "source": "Captured contract from the OpenHands agent server v1.65.0. The runtime schema lives outside this repository.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "command": { "type": "string", "title": "Command" },
+      "is_input": { "type": "boolean" },
+      "timeout": { "type": "number" },
+      "reset": { "type": "boolean" },
+      "kind": { "type": "string" }
+    },
+    "required": ["command", "kind"],
+    "additionalProperties": false
+  },
+  "action": {
+    "kind": "ActionEvent",
+    "tool_name": "terminal",
+    "tool_call": {
+      "id": "call-empty",
+      "name": "terminal",
+      "arguments": "{}",
+      "origin": "completion"
+    },
+    "action": null
+  },
+  "error": {
+    "kind": "AgentErrorEvent",
+    "tool_name": "terminal",
+    "tool_call_id": "call-empty",
+    "error": "Error validating tool 'terminal': 1 validation error for TerminalAction\ncommand\n  Field required [type=missing, input_value={}, input_type=dict]",
+    "validation_errors": [{ "type": "missing", "loc": ["command"] }],
+    "classification": { "kind": "agent_action", "retryable": true, "user_action": "retry" }
+  },
+  "next_action": {
+    "kind": "ActionEvent",
+    "tool_name": "terminal",
+    "tool_call": {
+      "id": "call-retry",
+      "name": "terminal",
+      "arguments": "{\"command\": \"echo safe\"}",
+      "origin": "completion"
+    }
+  },
+  "observation": null
+}
