@@ -10,7 +10,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: autonomous-agent-queue-dispatcher
+  group: manual-agent-queue-dispatcher
   cancel-in-progress: false
 
 jobs:
