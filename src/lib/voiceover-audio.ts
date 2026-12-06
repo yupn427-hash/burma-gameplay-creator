@@ -31,8 +31,25 @@ export function extractGeminiAudioBase64(payload: unknown): string | null {
 }
 
 export function extractGeminiAudioBytes(payload: unknown): Uint8Array | null {
-  const data = findGeminiAudioBase64(payload);
-  return data ? decodeGeminiWavBase64(data) : null;
+  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
+  const steps = (payload as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return null;
+
+  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
+    const step = steps[stepIndex];
+    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
+    const content = (step as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = content[partIndex];
+      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
+      const data = (part as { data?: unknown }).data;
+      if (typeof data !== "string") continue;
+      const bytes = decodeGeminiWavBase64(data);
+      if (bytes) return bytes;
+    }
+  }
+  return null;
 }
 
 export function buildGeminiTtsRequest(text: string, voice: string, style: string) {
