@@ -1,8 +1,6 @@
-name: Autonomous Agent Queue Dispatcher
+name: Manual Agent Queue Dispatcher
 
 on:
-  schedule:
-    - cron: "23 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -12,7 +10,7 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: autonomous-agent-queue-dispatcher
+  group: manual-agent-queue-dispatcher
   cancel-in-progress: false
 
 jobs:
