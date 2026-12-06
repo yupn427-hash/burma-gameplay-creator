@@ -29,7 +29,11 @@ function decodeGoalPlanComment(comment) {
   if (bytes.length > 40000 || bytes.toString("base64") !== encoded) {
     throw new Error("Goal-plan checkpoint encoding is invalid or exceeds the 40 KB limit.");
   }
-  return JSON.parse(bytes.toString("utf8"));
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    throw new Error("Goal-plan checkpoint payload is not valid JSON.");
+  }
 }
 
 async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, repositoryOwner, now }) {
