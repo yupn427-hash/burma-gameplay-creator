@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { packContext, verifyContext } from "./agent-context-artifact.mjs";
+import { packContext, validateDispatcherRun, verifyContext } from "./agent-context-artifact.mjs";
 
 function task(id, status = "in_progress") {
   return {
@@ -110,4 +110,23 @@ test("rejects corrupted manifest metadata", async (t) => {
     verifyContext({ inputDir: paths.outputDir, runId: "600", taskId: "transfer-task" }),
     /does not match/,
   );
+});
+
+test("accepts only an active or completed main-branch queue dispatcher run from this repository", () => {
+  const run = {
+    id: 700,
+    name: "Autonomous Agent Queue Dispatcher",
+    path: ".github/workflows/autonomous-agent-queue.yml",
+    head_branch: "main",
+    event: "workflow_dispatch",
+    status: "in_progress",
+    head_sha: "a".repeat(40),
+    repository: { full_name: "acme/repo" },
+  };
+  assert.equal(validateDispatcherRun(run, "700", "acme/repo").run_id, 700);
+  assert.throws(() => validateDispatcherRun({ ...run, head_branch: "feature" }, "700", "acme/repo"), /trusted main-branch/);
+  assert.throws(() => validateDispatcherRun({ ...run, name: "Other Workflow" }, "700", "acme/repo"), /trusted main-branch/);
+  assert.throws(() => validateDispatcherRun({ ...run, event: "pull_request" }, "700", "acme/repo"), /trusted main-branch/);
+  assert.throws(() => validateDispatcherRun({ ...run, repository: { full_name: "other/repo" } }, "700", "acme/repo"), /trusted main-branch/);
+  assert.throws(() => validateDispatcherRun(run, "701", "acme/repo"), /run ID does not match/);
 });
