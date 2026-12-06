@@ -33,7 +33,7 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let maintenanceEvidence;
   if (typeof getMaintenanceEvidence === "function") {
@@ -46,13 +46,13 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   }
   let changed = 0;
   for (const task of queue.tasks) {
-    if (!["in_progress", "awaiting_validation"].includes(task.status) || !task.issue_url) continue;
+    if (!["in_progress", "awaiting_validation", "retry_wait"].includes(task.status) || !task.issue_url) continue;
     if (task.reconciliation_warning) {
       delete task.reconciliation_warning;
       changed++;
     }
     try {
-      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now });
+      changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
       task.updated_at = new Date(now).toISOString();
@@ -63,7 +63,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   return { queue, changed };
 }
 
-async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now }) {
+async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now }) {
   let changed = 0;
   const issueMatch = task.issue_url.match(/\/issues\/(\d+)(?:$|[?#])/);
   if (!issueMatch) return 0;
@@ -228,8 +228,30 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     else delete task.commit_sha;
     task.checkpoint = preserveCheckpoint(task.checkpoint, "Pull request is open; waiting for required checks and merge.");
   } else if (pr.state === "closed" && pr.merged !== true && pr.base?.ref === "main") {
+    let closeEvents = null;
+    let closeEventsError = "";
+    try {
+      if (typeof getPullRequestEvents !== "function") throw new Error("GitHub PR event lookup is unavailable.");
+      closeEvents = await getPullRequestEvents(Number(prMatch[1]));
+    } catch (error) {
+      closeEventsError = String(error?.message || error).slice(0, 300);
+    }
+    const closeEvent = Array.isArray(closeEvents) ? [...closeEvents].reverse().find((event) => event?.event === "closed") : null;
+    const closer = typeof closeEvent?.actor?.login === "string" ? closeEvent.actor.login : "";
     task.last_error = "Agent pull request was closed without merging: " + prUrl;
-    if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+    if (closeEventsError || !repositoryOwner || !closer) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Could not verify who closed the unmerged pull request; automatic retry is disabled pending owner review: " + prUrl + (closeEventsError ? " Event lookup error: " + closeEventsError : "");
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Closed PR actor could not be verified from GitHub issue events; task is blocked fail-closed.");
+    } else if (closer.toLowerCase() === repositoryOwner.toLowerCase()) {
+      task.status = "cancelled";
+      task.retry_after = null;
+      delete task.blocked_reason;
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Repository owner " + closer + " closed the unmerged PR; task was cancelled and will not be retried.");
+    } else if (task.status === "retry_wait") {
+      return changed;
+    } else if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
       task.status = "blocked";
       task.retry_after = null;
       task.blocked_reason = "Maximum automatic attempts reached after repeated unmerged pull requests: " + prUrl;
@@ -274,6 +296,8 @@ async function main() {
     roadmapMarkdown,
     getIssueComments: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
+    getPullRequestEvents: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/events?per_page=100"]),
+    repositoryOwner: repo.split("/")[0],
     getWorkflowRuns: (sha, event) => ghPaginatedArray([
       "repos/" + repo + "/actions/runs?head_sha=" + encodeURIComponent(sha) + "&event=" + encodeURIComponent(event) + "&per_page=100"
     ], "workflow_runs"),

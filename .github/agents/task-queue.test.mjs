@@ -48,6 +48,18 @@ async function readQueue(root) {
 async function readState(root) {
   return JSON.parse(await fs.readFile(path.join(root, ".github/agents/state.json"), "utf8"));
 }
+test("does not claim cancelled tasks even when they have the highest priority", async (t) => {
+  const root = await fixture([
+    baseTask("cancelled-high", { status: "cancelled", priority: 100 }),
+    baseTask("queued-low", { priority: 1 }),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "claim");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout.trim()).task.id, "queued-low");
+  assert.equal((await readQueue(root)).tasks[0].status, "cancelled");
+});
+
 test("claims the highest-priority task whose dependencies are complete", async (t) => {
   const root = await fixture([
     baseTask("parent-task", { status: "completed" }),

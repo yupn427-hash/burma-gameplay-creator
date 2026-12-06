@@ -63,6 +63,8 @@ test("uses bounded retry backoff for a closed unmerged PR", async () => {
   const result = await reconcileQueue(queueWith("awaiting_validation"), {
     getIssueComments: async () => comments,
     getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => [{ event: "closed", actor: { login: "agent-bot" } }],
+    repositoryOwner: "acme",
     now
   });
   assert.equal(result.queue.tasks[0].status, "retry_wait");
@@ -75,6 +77,8 @@ test("blocks closed PR retries after the maximum automatic attempt count", async
   const result = await reconcileQueue(queue, {
     getIssueComments: async () => comments,
     getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => [{ event: "closed", actor: { login: "agent-bot" } }],
+    repositoryOwner: "acme",
     now: Date.parse("2026-12-02T00:00:00.000Z"),
   });
   assert.equal(result.queue.tasks[0].status, "blocked");
@@ -82,6 +86,45 @@ test("blocks closed PR retries after the maximum automatic attempt count", async
   assert.match(result.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
   assert.match(result.queue.tasks[0].checkpoint, /Started/);
   assert.match(result.queue.tasks[0].checkpoint, /owner review is required/);
+});
+
+test("cancels a retry-wait task when its unmerged PR was closed by the repository owner", async () => {
+  const result = await reconcileQueue(queueWith("retry_wait"), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => [{ event: "closed", actor: { login: "AcMe" } }],
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "cancelled");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].checkpoint, /task was cancelled/);
+});
+
+test("blocks an unmerged PR when its closing actor cannot be verified", async () => {
+  const result = await reconcileQueue(queueWith("awaiting_validation"), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => [],
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].blocked_reason, /Could not verify who closed/);
+});
+
+test("blocks an unmerged PR when GitHub event lookup fails", async () => {
+  const result = await reconcileQueue(queueWith("retry_wait"), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => { throw new Error("GitHub API unavailable"); },
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].blocked_reason, /GitHub API unavailable/);
 });
 
 test("does not complete a merged PR against a non-main branch", async () => {

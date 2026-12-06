@@ -59,7 +59,8 @@
             "retry_wait",
             "awaiting_validation",
             "blocked",
-            "completed"
+            "completed",
+            "cancelled"
           ]
         },
         "priority": {
