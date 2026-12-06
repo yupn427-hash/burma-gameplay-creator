@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
-import { extractGeminiAudioBase64, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
+import { buildGeminiTtsRequest, extractGeminiAudioBytes, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
 
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
@@ -37,8 +37,6 @@ const scriptSchema = {
 };
 
 const VOICES = new Set(["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"]);
-const STYLES = new Set(["energetic gaming narrator", "calm and clear storyteller", "excited esports commentator", "friendly conversational creator"]);
-
 export const Route = createFileRoute("/api/voiceover")({
   server: {
     handlers: {
@@ -101,19 +99,19 @@ export const Route = createFileRoute("/api/voiceover")({
           const text = typeof body.text === "string" ? body.text.trim() : "";
           if (text.length < 2 || text.length > 20000) return jsonError("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
-          const style = typeof body.style === "string" && STYLES.has(body.style) ? body.style : "energetic gaming narrator";
+          if (body.style !== undefined && (typeof body.style !== "string" || body.style.trim().length > 240)) {
+            return jsonError("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၂၄၀ အတွင်း ထည့်ပါ။", 400);
+          }
+          const style = typeof body.style === "string" && body.style.trim()
+            ? body.style.trim()
+            : "energetic gaming narrator";
           const apiKey = getGeminiKey(request);
           if (!apiKey) return jsonError("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
 
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              model: "gemini-3.8-flash-tts",
-              input: [{ type: "user_input", content: [{ type: "text", text, annotations: [{ type: "speech_metadata", style }] }] }],
-              response_format: { type: "audio", mime_type: "audio/wav" },
-              generation_config: { speech_config: [{ voice }] },
-            }),
+            body: JSON.stringify(buildGeminiTtsRequest(text, voice, style)),
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(TTS_TIMEOUT_MS)]),
           });
 
@@ -143,12 +141,16 @@ export const Route = createFileRoute("/api/voiceover")({
           } catch {
             return jsonError("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
           }
-          const audioBase64 = extractGeminiAudioBase64(payload);
-          if (!audioBase64) return jsonError("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
-          return Response.json(
-            { audioBase64, mimeType: "audio/wav", fileName: "burma-gameplay-voiceover.wav" },
-            { headers: { "Cache-Control": "no-store" } },
-          );
+          const audioBytes = extractGeminiAudioBytes(payload);
+          if (!audioBytes) return jsonError("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
+          return new Response(audioBytes.buffer as ArrayBuffer, {
+            headers: {
+              "Cache-Control": "no-store",
+              "Content-Disposition": 'attachment; filename="burma-gameplay-voiceover.wav"',
+              "Content-Type": "audio/wav",
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
         } catch (error) {
           if (request.signal.aborted) return new Response(null, { status: 499 });
           if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {

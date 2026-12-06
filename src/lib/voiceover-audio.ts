@@ -2,10 +2,10 @@ const MAX_AUDIO_BASE64_LENGTH = 16_000_000;
 const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
- * Extract the final complete WAV audio block from a unary Gemini Interactions
- * API response. Streaming responses use a different, headerless PCM format.
+ * Find the final complete WAV audio block in a unary Gemini Interactions response.
+ * Streaming responses use a different, headerless PCM format.
  */
-export function extractGeminiAudioBase64(payload: unknown): string | null {
+function findGeminiAudioBase64(payload: unknown): string | null {
   if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
   const steps = (payload as { steps?: unknown }).steps;
   if (!Array.isArray(steps)) return null;
@@ -23,6 +23,49 @@ export function extractGeminiAudioBase64(payload: unknown): string | null {
     }
   }
   return null;
+}
+
+export function extractGeminiAudioBase64(payload: unknown): string | null {
+  const data = findGeminiAudioBase64(payload);
+  return data && isValidGeminiWavBase64(data) ? data : null;
+}
+
+export function extractGeminiAudioBytes(payload: unknown): Uint8Array | null {
+  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
+  const steps = (payload as { steps?: unknown }).steps;
+  if (!Array.isArray(steps)) return null;
+
+  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
+    const step = steps[stepIndex];
+    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
+    const content = (step as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = content[partIndex];
+      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
+      const data = (part as { data?: unknown }).data;
+      if (typeof data !== "string") continue;
+      const bytes = decodeGeminiWavBase64(data);
+      if (bytes) return bytes;
+    }
+  }
+  return null;
+}
+
+export function buildGeminiTtsRequest(text: string, voice: string, style: string) {
+  return {
+    model: "gemini-3.8-flash-tts",
+    input: [{
+      type: "user_input",
+      content: [{
+        type: "text",
+        text,
+        annotations: [{ type: "speech_metadata", style }],
+      }],
+    }],
+    response_format: { type: "audio", mime_type: "audio/wav" },
+    generation_config: { speech_config: [{ voice }] },
+  };
 }
 
 
@@ -62,22 +105,22 @@ export async function readBoundedText(
   }
 }
 
-/** Validate a bounded base64-encoded PCM WAV, parsing RIFF chunks rather than assuming fixed offsets. */
-export function isValidGeminiWavBase64(value: string): boolean {
+/** Decode and validate a bounded base64-encoded PCM WAV. */
+function decodeGeminiWavBase64(value: string): Uint8Array | null {
   if (value.length < 24
     || value.length > MAX_AUDIO_BASE64_LENGTH
     || value.length % 4 !== 0
-    || !BASE64_PATTERN.test(value)) return false;
+    || !BASE64_PATTERN.test(value)) return null;
 
   try {
     const binary = atob(value);
     const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-    if (bytes.length < 44) return false;
+    if (bytes.length < 44) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const readFourCC = (offset: number) => String.fromCharCode(
       bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3],
     );
-    if (readFourCC(0) !== "RIFF" || readFourCC(8) !== "WAVE" || view.getUint32(4, true) !== bytes.length - 8) return false;
+    if (readFourCC(0) !== "RIFF" || readFourCC(8) !== "WAVE" || view.getUint32(4, true) !== bytes.length - 8) return null;
 
     let offset = 12;
     let format: { channels: number; sampleRate: number; byteRate: number; blockAlign: number; bitsPerSample: number } | undefined;
@@ -87,12 +130,12 @@ export function isValidGeminiWavBase64(value: string): boolean {
       const chunkSize = view.getUint32(offset + 4, true);
       const chunkStart = offset + 8;
       const chunkEnd = chunkStart + chunkSize;
-      if (chunkEnd > bytes.length) return false;
+      if (chunkEnd > bytes.length) return null;
 
       if (chunkId === "fmt ") {
-        if (chunkSize < 16 || format) return false;
+        if (chunkSize < 16 || format) return null;
         const audioFormat = view.getUint16(chunkStart, true);
-        if (audioFormat !== 1) return false; // PCM only; reject compressed/ambiguous formats.
+        if (audioFormat !== 1) return null; // PCM only; reject compressed/ambiguous formats.
         format = {
           channels: view.getUint16(chunkStart + 2, true),
           sampleRate: view.getUint32(chunkStart + 4, true),
@@ -101,22 +144,26 @@ export function isValidGeminiWavBase64(value: string): boolean {
           bitsPerSample: view.getUint16(chunkStart + 14, true),
         };
       } else if (chunkId === "data") {
-        if (chunkSize === 0) return false;
+        if (chunkSize === 0) return null;
         dataBytes += chunkSize;
       }
 
       offset = chunkEnd + (chunkSize & 1);
-      if (offset > bytes.length) return false;
+      if (offset > bytes.length) return null;
     }
-    if (offset !== bytes.length || !format || dataBytes === 0) return false;
+    if (offset !== bytes.length || !format || dataBytes === 0) return null;
     const { channels, sampleRate, byteRate, blockAlign, bitsPerSample } = format;
     return (channels === 1 || channels === 2)
       && sampleRate >= 16_000 && sampleRate <= 48_000
       && bitsPerSample === 16
       && blockAlign === channels * 2
       && byteRate === sampleRate * blockAlign
-      && dataBytes % blockAlign === 0;
+      && dataBytes % blockAlign === 0 ? bytes : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function isValidGeminiWavBase64(value: string): boolean {
+  return decodeGeminiWavBase64(value) !== null;
 }

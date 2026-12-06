@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
+
+vi.mock("sonner", () => ({ toast: toastMocks }));
 
 vi.mock("@/components/app/ui", () => ({
   PageHeader: ({ title, desc }: { title: string; desc: string }) => (
@@ -14,6 +17,9 @@ vi.mock("@/components/app/ui", () => ({
 describe("Voice Over Studio", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    toastMocks.success.mockClear();
+    toastMocks.error.mockClear();
+    toastMocks.info.mockClear();
     window.localStorage.clear();
   });
 
@@ -52,6 +58,71 @@ describe("Voice Over Studio", () => {
       prompt: "Create a gaming highlight narration",
     });
     expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
+  });
+
+  it("inserts official speech cues at the selected script cursor", async () => {
+    render(<Page />);
+    const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Hello world" } });
+    editor.setSelectionRange(5, 5);
+    fireEvent.click(screen.getByRole("button", { name: /Short pause/i }));
+
+    await waitFor(() => expect(editor.value).toBe("Hello <short pause> world"));
+  });
+
+  it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
+    const audio = new Uint8Array(44);
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(audio.buffer, {
+      status: 200,
+      headers: { "Content-Type": "audio/wav" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Hello gaming world" },
+    });
+    fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
+      target: { value: "Speak clearly and confidently at a fast pace." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      action: "speak",
+      text: "Hello gaming world",
+      style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
+    });
+    await waitFor(() => expect(toastMocks.success.mock.calls.length + toastMocks.error.mock.calls.length).toBeGreaterThan(0));
+    expect(toastMocks.error.mock.calls).toEqual([]);
+    expect(toastMocks.success).toHaveBeenCalled();
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+  });
+
+  it("aborts an in-flight script generation request when cancelled", async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Video prompt/i), {
+      target: { value: "Create a gaming highlight narration" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: /Cancel generation/i }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls[0][1] as RequestInit;
+      expect(request.signal?.aborted).toBe(true);
+      expect(screen.getByRole("button", { name: /Generate script from prompt/i })).not.toBeDisabled();
+    });
   });
 
   it("estimates Burmese, English and mixed-language speech duration", () => {

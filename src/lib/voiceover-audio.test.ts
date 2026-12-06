@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BoundedBodyError, extractGeminiAudioBase64, isValidGeminiWavBase64, readBoundedText } from "./voiceover-audio";
+import { BoundedBodyError, buildGeminiTtsRequest, extractGeminiAudioBase64, extractGeminiAudioBytes, isValidGeminiWavBase64, readBoundedText } from "./voiceover-audio";
 
 const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
 
@@ -39,12 +39,40 @@ const fmtChunk = (() => {
 const sampleChunk = new Uint8Array([0, 0]);
 
 describe("Gemini TTS WAV response validation", () => {
+  it("builds the documented single-speaker Gemini 3.8 TTS request", () => {
+    const request = buildGeminiTtsRequest("မင်္ဂလာပါ", "Kore", "clear and energetic");
+    expect(request.model).toBe("gemini-3.8-flash-tts");
+    expect(request.input[0].content[0].text).toBe("မင်္ဂလာပါ");
+    expect(request.input[0].content[0].annotations[0]).toEqual({ type: "speech_metadata", style: "clear and energetic" });
+    expect(request.generation_config.speech_config).toEqual([{ voice: "Kore" }]);
+    expect(request.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
+  });
+
+  it("extracts validated WAV bytes without returning base64 to the client", () => {
+    const bytes = extractGeminiAudioBytes({ steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] });
+    expect(bytes).toBeInstanceOf(Uint8Array);
+    expect(bytes?.length).toBeGreaterThanOrEqual(44);
+    expect(extractGeminiAudioBytes({ steps: [{ type: "model_output", content: [{ type: "audio", data: "bad" }] }] })).toBeNull();
+  });
+
   it("extracts audio from the last model output step", () => {
     expect(extractGeminiAudioBase64({
       steps: [
         { type: "model_output", content: [{ type: "audio", data: validWav }] },
         { type: "tool_output", content: [{ type: "audio", data: validWav }] },
       ],
+    })).toBe(validWav);
+  });
+
+  it("skips malformed trailing audio and retains the previous valid WAV block", () => {
+    expect(extractGeminiAudioBase64({
+      steps: [{
+        type: "model_output",
+        content: [
+          { type: "audio", data: validWav },
+          { type: "audio", data: "malformed" },
+        ],
+      }],
     })).toBe(validWav);
   });
 
