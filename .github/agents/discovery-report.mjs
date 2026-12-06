@@ -72,7 +72,7 @@ async function main() {
   let maintenanceEvidence = null;
   if (process.env.MAINTENANCE_EVIDENCE_PATH) {
     const raw = await fs.readFile(process.env.MAINTENANCE_EVIDENCE_PATH, "utf8");
-    if (Buffer.byteLength(raw, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+    if (Buffer.byteLength(raw, "utf8") > 1024 * 1024) throw new Error("Maintenance evidence snapshot exceeds the 1 MiB artifact limit.");
     maintenanceEvidence = JSON.parse(raw);
     if (!maintenanceEvidence || maintenanceEvidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
   }
