@@ -486,10 +486,19 @@ jobs:
         with:
           name: validated-agent-patch-${{ github.run_id }}
           path: /tmp/validated-patch
+      - name: Create GitHub App installation token for PR publication
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - name: Verify patch and prepare idempotent publication
         id: commit
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
           cd /tmp/validated-patch
@@ -534,7 +543,7 @@ jobs:
       - name: Push branch and open or reuse pull request
         id: pr
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
           HEAD_SHA: ${{ steps.commit.outputs.sha }}
           EXISTING_PR_URL: ${{ steps.commit.outputs.url }}
