@@ -208,6 +208,21 @@ test("runs QA and Security review tracks concurrently and validates both results
   assert.deepEqual(events, ["qa-start", "security-start", "qa-end", "security-end"]);
 });
 
+test("validates the strict JSON contract for every on-demand specialist", () => {
+  const valid = {
+    findings: ["Observed behavior is documented."],
+    constraints: ["Only the requested file may change."],
+    recommendations: ["Keep the patch narrowly scoped."],
+  };
+  for (const role of ["research", "product_design", "database", "devops", "performance"]) {
+    assert.doesNotThrow(() => validateAgentOutput(role, valid), role);
+    assert.throws(() => validateAgentOutput(role, {
+      findings: ["Observed behavior is documented."],
+      constraints: ["Only the requested file may change."],
+    }), /Specialist output must contain findings, constraints and recommendations arrays/, role);
+  }
+});
+
 test("independent review runner fails closed when either track returns malformed output", async () => {
   const { runIndependentReviewTracks } = await import("./agent-pipeline.mjs");
   await assert.rejects(
