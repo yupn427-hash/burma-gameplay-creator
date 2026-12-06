@@ -474,3 +474,18 @@ test("malformed and invalid standalone goal plans are ignored with bounded warni
   assert.match(result.warnings[0], /Ignored invalid Goal Plan/);
   assert.match(result.warnings[1], /Invalid goal plan/);
 });
+
+
+test("owner issue discovery failures do not prevent existing queue reconciliation", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getOwnerIssues: async () => { throw new Error("GitHub issue listing unavailable"); },
+    getIssueComments: async () => [],
+    getPullRequest: async () => { throw new Error("No PR lookup expected."); },
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-06T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks.length, 1);
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.equal(result.changed, 0);
+  assert.match(result.warnings[0], /issue discovery failed/);
+});
