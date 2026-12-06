@@ -4,10 +4,10 @@ import { isTrustedAgentComment, listOwnerTaskIssues, reconcileQueue } from "./re
 
 const bot = { login: "github-actions[bot]", type: "Bot" };
 
-test("projects owner task issue discovery to bounded metadata before reading CLI output", () => {
+test("projects owner task issue discovery to bounded metadata and accepts owner casing differences", () => {
   let command;
   const issues = [{ number: 317, body: "<!-- ai-agent-task -->", user: { login: "acme" } }];
-  const result = listOwnerTaskIssues("acme/repo", "acme", (args) => {
+  const result = listOwnerTaskIssues("acme/repo", "AcMe", (args) => {
     command = args;
     return issues;
   });
@@ -19,6 +19,21 @@ test("projects owner task issue discovery to bounded metadata before reading CLI
   assert.match(command[3], /body: "<!-- ai-agent-task -->"/);
   assert.match(command[3], /tojson$/);
   assert.equal(command[4], "repos/acme/repo/issues?state=all&creator=acme&per_page=100");
+});
+
+test("rejects invalid projected owner issue metadata for array responses", () => {
+  const invalidResponses = [
+    [{ number: 317, body: "<!-- ai-agent-task -->", user: { login: "someone-else" } }],
+    [{ number: 317, body: "missing task marker", user: { login: "acme" } }],
+    [{ number: 0, body: "<!-- ai-agent-task -->", user: { login: "acme" } }],
+    [{ number: 317, body: "<!-- ai-agent-task -->", user: {} }],
+  ];
+  for (const issues of invalidResponses) {
+    assert.throws(
+      () => listOwnerTaskIssues("acme/repo", "acme", () => issues),
+      /invalid metadata/
+    );
+  }
 });
 
 test("parses compact paginated owner issue output as one JSON object per line", () => {
