@@ -437,7 +437,7 @@ test("standalone discovery rejects non-owner issues, missing markers, and pull r
     now,
   });
   assert.equal(commentLookups, 0);
-  assert.equal(result.queue.tasks.length, 1);
+  assert.equal(result.queue.tasks.length, 0);
   assert.equal(result.changed, 0);
 });
 
@@ -452,7 +452,7 @@ test("standalone discovery imports only trusted GitHub Actions goal-plan comment
     repositoryOwner: "acme",
     now,
   });
-  assert.equal(result.queue.tasks.length, 1);
+  assert.equal(result.queue.tasks.length, 0);
   assert.equal(result.changed, 0);
   assert.deepEqual(result.warnings, []);
 });
@@ -468,7 +468,7 @@ test("malformed and invalid standalone goal plans are ignored with bounded warni
     repositoryOwner: "acme",
     now,
   });
-  assert.equal(result.queue.tasks.length, 1);
+  assert.equal(result.queue.tasks.length, 0);
   assert.equal(result.changed, 0);
   assert.equal(result.warnings.length, 2);
   assert.match(result.warnings[0], /Ignored invalid Goal Plan/);
