@@ -391,7 +391,8 @@ export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
     throw new Error("Owner must match the repository owner.");
   }
   if (typeof runGh !== "function") throw new Error("GitHub API runner must be a function.");
-  const endpoint = "repos/" + repository + "/issues?state=all&creator=" + encodeURIComponent(owner) + "&per_page=100";
+  const repositoryOwner = repository.split("/")[0];
+  const endpoint = "repos/" + repository + "/issues?state=all&creator=" + encodeURIComponent(repositoryOwner) + "&per_page=100";
   const output = runGh(["api", "--paginate", "--jq", OWNER_TASK_ISSUES_JQ, endpoint]);
   let issues;
   if (Array.isArray(output)) {
@@ -406,6 +407,7 @@ export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
   const validIssues = issues.every((issue) =>
     issue &&
     Number.isSafeInteger(issue.number) &&
+    issue.number > 0 &&
     typeof issue.body === "string" &&
     issue.body.includes("<!-- ai-agent-task -->") &&
     typeof issue.user?.login === "string" &&
