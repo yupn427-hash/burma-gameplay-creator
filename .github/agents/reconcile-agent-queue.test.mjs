@@ -88,8 +88,8 @@ test("blocks closed PR retries after the maximum automatic attempt count", async
   assert.match(result.queue.tasks[0].checkpoint, /owner review is required/);
 });
 
-test("cancels an unmerged PR closed by the repository owner", async () => {
-  const result = await reconcileQueue(queueWith("awaiting_validation"), {
+test("cancels a retry-wait task when its unmerged PR was closed by the repository owner", async () => {
+  const result = await reconcileQueue(queueWith("retry_wait"), {
     getIssueComments: async () => comments,
     getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
     getPullRequestEvents: async () => [{ event: "closed", actor: { login: "AcMe" } }],
