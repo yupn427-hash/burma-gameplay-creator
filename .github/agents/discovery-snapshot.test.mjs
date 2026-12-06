@@ -46,6 +46,15 @@ test("surfaces stale work, blocked tasks, validation waits and quota waits", () 
   ]);
 });
 
+test("counts cancelled tasks without treating them as ready", () => {
+  const snapshot = buildDiscoverySnapshot({
+    queue: queue([task("cancelled-task", "cancelled"), task("ready-task", "queued")]),
+    now,
+  });
+  assert.equal(snapshot.task_counts.cancelled, 1);
+  assert.deepEqual(snapshot.ready_task_ids, ["ready-task"]);
+});
+
 test("does not mutate the supplied queue or state", () => {
   const input = {
     queue: queue([task("immutable-task")]),

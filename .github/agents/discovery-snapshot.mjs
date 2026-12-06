@@ -3,7 +3,7 @@
  * This module emits advisory signals only: it never mutates the queue or creates tasks.
  */
 const ACTIVE_QUEUE_STATUSES = new Set(["queued", "retry_wait"]);
-const VALID_STATUSES = ["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"];
+const VALID_STATUSES = ["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed", "cancelled"];
 
 function timestamp(value, fallback = null) {
   if (value === null || value === undefined || value === "") return fallback;
