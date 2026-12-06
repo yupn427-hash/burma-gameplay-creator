@@ -64,6 +64,18 @@ describe("Gemini TTS WAV response validation", () => {
     })).toBe(validWav);
   });
 
+  it("skips malformed trailing audio and retains the previous valid WAV block", () => {
+    expect(extractGeminiAudioBase64({
+      steps: [{
+        type: "model_output",
+        content: [
+          { type: "audio", data: validWav },
+          { type: "audio", data: "malformed" },
+        ],
+      }],
+    })).toBe(validWav);
+  });
+
   it("ignores non-audio and malformed model output", () => {
     expect(extractGeminiAudioBase64(null)).toBeNull();
     expect(extractGeminiAudioBase64({ steps: [] })).toBeNull();
