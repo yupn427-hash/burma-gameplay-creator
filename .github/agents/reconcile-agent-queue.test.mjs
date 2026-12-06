@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTrustedAgentComment, listOwnerTaskIssues, reconcileQueue } from "./reconcile-agent-queue.mjs";
+import { isRetryableGitHubCliError, isTrustedAgentComment, listOwnerTaskIssues, reconcileQueue, runGhWithRetry } from "./reconcile-agent-queue.mjs";
 
 const bot = { login: "github-actions[bot]", type: "Bot" };
 
@@ -529,4 +529,35 @@ test("owner issue discovery failures do not prevent existing queue reconciliatio
   assert.equal(result.queue.tasks[0].status, "in_progress");
   assert.equal(result.changed, 0);
   assert.match(result.warnings[0], /issue discovery failed/);
+});
+
+test("retries transient and rate-limited read-only GitHub CLI requests with bounded backoff", () => {
+  let calls = 0;
+  const delays = [];
+  const result = runGhWithRetry(["api", "repos/acme/repo/issues"], {
+    execute: () => {
+      calls += 1;
+      if (calls < 3) {
+        const error = new Error("request failed");
+        error.stderr = Buffer.from(calls === 1 ? "HTTP 503 Service Unavailable" : "API rate limit exceeded");
+        throw error;
+      }
+      return "[]";
+    },
+    sleep: (milliseconds) => delays.push(milliseconds),
+  });
+  assert.equal(result, "[]");
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [1000, 10000]);
+});
+
+test("does not retry permission or validation failures and enforces retry bounds", () => {
+  const permissionError = new Error("HTTP 403 Resource not accessible by integration");
+  assert.equal(isRetryableGitHubCliError(permissionError), false);
+  assert.equal(isRetryableGitHubCliError(new Error("HTTP 502 Bad Gateway")), true);
+  assert.throws(() => runGhWithRetry(["api"], {
+    execute: () => { throw permissionError; },
+    sleep: () => assert.fail("Permission failures must not be retried."),
+  }), /after 1 attempt/);
+  assert.throws(() => runGhWithRetry(["api"], { maxAttempts: 6 }), /between 1 and 5/);
 });
