@@ -66,7 +66,7 @@ export function parseAgentGoalPlanComment(comment) {
   if (!validation.valid) {
     return {
       success: false,
-      error: "Goal-plan checkpoint failed validation: " + validation.errors.join("; "),
+      error: "Invalid goal plan: " + validation.errors.join("; "),
     };
   }
 
