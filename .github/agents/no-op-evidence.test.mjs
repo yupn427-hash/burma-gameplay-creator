@@ -11,7 +11,7 @@ function fixture() {
     task_attempt: 1, base_sha: "a".repeat(40), run_id: 123, run_attempt: 1,
     acceptance_criteria: ["The existing implementation satisfies the task."],
     no_change_evidence: [{ criterion: "The existing implementation satisfies the task.", rationale: "Source and regression test already exist.", files: [{ path: "src/lib/example.ts", sha256: "b".repeat(64) }] }],
-    security_scan: { gate: "PASS", findings: [] },
+    security_scan: { schema_version: 1, gate: "PASS", findings: [] },
     reviewers: { qa: { approved: true, findings: [], untested_criteria: [] }, security: { approved: true, gate: "PASS", findings: [] } },
     review_gate: { passed: true, blockers: [] }, validation: null,
   };

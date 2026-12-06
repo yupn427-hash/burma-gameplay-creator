@@ -578,7 +578,7 @@ function noOpEvidence(overrides = {}) {
       rationale: "Existing source and regression tests cover the requirement.",
       files: [{ path: "src/lib/example.ts", sha256: "b".repeat(64) }],
     }],
-    security_scan: { gate: "PASS", findings: [] },
+    security_scan: { schema_version: 1, gate: "PASS", findings: [] },
     reviewers: {
       qa: { approved: true, findings: [], untested_criteria: [] },
       security: { approved: true, gate: "PASS", findings: [] },

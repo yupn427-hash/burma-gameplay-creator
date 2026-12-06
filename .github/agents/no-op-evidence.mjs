@@ -40,7 +40,7 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
     }
   }
   if (criteria.size !== value.acceptance_criteria.length || value.acceptance_criteria.some((criterion) => !criteria.has(criterion))) throw new Error("No-op evidence does not cover every acceptance criterion.");
-  if (!isRecord(value.security_scan) || value.security_scan.gate !== "PASS" || !Array.isArray(value.security_scan.findings) || value.security_scan.findings.some((finding) => finding?.severity === "critical" || finding?.severity === "high")) throw new Error("No-op evidence is missing a passing deterministic security scan.");
+  if (!exactKeys(value.security_scan, ["schema_version", "gate", "findings"]) || value.security_scan.schema_version !== 1 || value.security_scan.gate !== "PASS" || !Array.isArray(value.security_scan.findings) || value.security_scan.findings.some((finding) => finding?.severity === "critical" || finding?.severity === "high")) throw new Error("No-op evidence is missing a passing deterministic security scan.");
   if (!isRecord(value.reviewers) || !isRecord(value.reviewers.qa) || !isRecord(value.reviewers.security) || value.reviewers.qa.approved !== true || !Array.isArray(value.reviewers.qa.untested_criteria) || value.reviewers.qa.untested_criteria.length !== 0 || value.reviewers.security.approved !== true || value.reviewers.security.gate !== "PASS") throw new Error("No-op evidence requires independent QA and Security approval.");
   if (!isRecord(value.review_gate) || value.review_gate.passed !== true || !Array.isArray(value.review_gate.blockers) || value.review_gate.blockers.length !== 0) throw new Error("No-op evidence review gate did not pass.");
   if (!requireValidation) {

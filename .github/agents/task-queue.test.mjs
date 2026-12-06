@@ -411,7 +411,7 @@ test("accepts no-op completion only with validated evidence bound to the exact t
         rationale: "The implementation and regression test exist on main.",
         files: [{ path: "src/lib/example.ts", sha256: "b".repeat(64) }],
       }],
-      security_scan: { gate: "PASS", findings: [] },
+      security_scan: { schema_version: 1, gate: "PASS", findings: [] },
       reviewers: {
         qa: { approved: true, findings: [], untested_criteria: [] },
         security: { approved: true, gate: "PASS", findings: [] },
