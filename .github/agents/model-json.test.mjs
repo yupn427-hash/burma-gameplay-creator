@@ -26,3 +26,10 @@ test("rejects arrays and scalar JSON because agent contracts require objects", (
   assert.throws(() => parseModelJsonObject('[]'), /top-level JSON value must be an object/);
   assert.throws(() => parseModelJsonObject('"hello"'), /top-level JSON value must be an object/);
 });
+
+test("reports JSON syntax diagnostics without echoing response contents", () => {
+  assert.throws(
+    () => parseModelJsonObject('{"ok": truX}'),
+    (error) => /malformed JSON/.test(error.message) && /position|unexpected|expected/i.test(error.message) && !error.message.includes('truX'),
+  );
+});
