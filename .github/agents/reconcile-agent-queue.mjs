@@ -365,9 +365,25 @@ function ghJson(args) {
   return JSON.parse(output);
 }
 
-const OWNER_TASK_ISSUES_JQ = 'add | map(select(.body? | strings | contains("<!-- ai-agent-task -->")) | select(has("pull_request") | not) | {number, body: "<!-- ai-agent-task -->", user: {login: .user.login}})';
+const OWNER_TASK_ISSUES_JQ = '.[] | select(.body? | strings | contains("<!-- ai-agent-task -->")) | select(has("pull_request") | not) | {number, body: "<!-- ai-agent-task -->", user: {login: .user.login}} | tojson';
 
-export function listOwnerTaskIssues(repository, owner, runGh = ghJson) {
+function ghText(args) {
+  try {
+    return execFileSync("gh", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  } catch (error) {
+    const stderr = Buffer.isBuffer(error?.stderr)
+      ? error.stderr.toString("utf8").trim()
+      : String(error?.stderr || "").trim();
+    const detail = (stderr || error?.message || "Unknown GitHub CLI error").slice(0, 500);
+    throw new Error("GitHub CLI request failed: " + detail);
+  }
+}
+
+export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
   if (typeof repository !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
     throw new Error("Repository must be in owner/name format.");
   }
@@ -376,8 +392,15 @@ export function listOwnerTaskIssues(repository, owner, runGh = ghJson) {
   }
   if (typeof runGh !== "function") throw new Error("GitHub API runner must be a function.");
   const endpoint = "repos/" + repository + "/issues?state=all&creator=" + encodeURIComponent(owner) + "&per_page=100";
-  const issues = runGh(["api", "--paginate", "--slurp", "--jq", OWNER_TASK_ISSUES_JQ, endpoint]);
-  if (!Array.isArray(issues)) throw new Error("Projected owner task issue response was not an array.");
+  const output = runGh(["api", "--paginate", "--jq", OWNER_TASK_ISSUES_JQ, endpoint]);
+  if (Array.isArray(output)) return output;
+  if (typeof output !== "string") throw new Error("Projected owner task issue response was not text or an array.");
+  const issues = output.trim()
+    ? output.trim().split(/\\r?\\n/).map((line) => JSON.parse(line))
+    : [];
+  if (!issues.every((issue) => issue && Number.isSafeInteger(issue.number) && typeof issue.body === "string" && issue.user?.login === owner)) {
+    throw new Error("Projected owner task issue response contained invalid metadata.");
+  }
   return issues;
 }
 
