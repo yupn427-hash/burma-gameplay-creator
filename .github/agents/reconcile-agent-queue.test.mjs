@@ -669,3 +669,35 @@ test("ignores no-op markers from untrusted users and blocks mismatched task or i
   assert.equal(mismatch.queue.tasks[0].status, "blocked");
   assert.match(mismatch.queue.tasks[0].blocked_reason, /does not match/);
 });
+
+
+test("waits without blocking while the exact no-op workflow is still running", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), status: "in_progress", conclusion: null }),
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.match(result.queue.tasks[0].reconciliation_warning, /still running/);
+});
+
+test("blocks failed or cancelled no-op workflow runs and mismatched run attempts", async () => {
+  for (const conclusion of ["failure", "cancelled"]) {
+    const failed = await reconcileQueue(queueWith(), {
+      getIssueComments: async () => [noOpComment()],
+      ...noOpProviders,
+      getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), conclusion }),
+      now: Date.parse("2026-12-02T00:01:00.000Z"),
+    });
+    assert.equal(failed.queue.tasks[0].status, "blocked");
+    assert.match(failed.queue.tasks[0].blocked_reason, /provenance/);
+  }
+  const attemptMismatch = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), run_attempt: 2 }),
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(attemptMismatch.queue.tasks[0].status, "blocked");
+});

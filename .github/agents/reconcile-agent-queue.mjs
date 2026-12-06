@@ -213,6 +213,11 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       getWorkflowRun(evidence.run_id),
       getWorkflowJobs(evidence.run_id),
     ]);
+    if (run && run.status !== "completed") {
+      task.reconciliation_warning = "No-op completion workflow is still running; reconciliation will retry after the exact run completes.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
     const expectedRun = run && run.id === evidence.run_id &&
       run.name === "AI Agent Team" &&
       run.path === ".github/workflows/ai-agent-team.yml" &&
@@ -231,6 +236,12 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       return job && job.status === "completed" && job.conclusion === "success" &&
         (job.run_attempt === undefined || job.run_attempt === evidence.run_attempt);
     });
+    if (expectedRun && Array.isArray(jobs) &&
+        jobs.some((job) => job?.name === "Publish verified no-op completion" && job.status !== "completed")) {
+      task.reconciliation_warning = "No-op completion publisher has not finished; reconciliation will retry after the workflow completes.";
+      task.updated_at = new Date(now).toISOString();
+      return changed + 1;
+    }
     if (!expectedRun || !jobsPassed) {
       task.status = "blocked";
       task.retry_after = null;
