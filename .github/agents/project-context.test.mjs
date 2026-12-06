@@ -45,6 +45,21 @@ test("includes nested application routes and components while excluding protecte
   ]);
 });
 
+test("includes project test files and safe top-level runtime contracts", () => {
+  const selected = selectProjectContextFiles([
+    "src/test/app-routing.test.tsx",
+    "src/server.test.ts",
+    "src/router.tsx",
+    "src/integrations/supabase/client.ts",
+    "src/generated/ai-gateway/models.d.ts",
+  ]);
+  assert.deepEqual(selected, [
+    "src/router.tsx",
+    "src/server.test.ts",
+    "src/test/app-routing.test.tsx",
+  ]);
+});
+
 test("prioritizes application implementation over unrelated Agent Ops files", () => {
   const selected = selectProjectContextFiles([
     ".github/agents/a-agent.mjs",
