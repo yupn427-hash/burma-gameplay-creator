@@ -1,11 +1,13 @@
 import { validateGoalPlan } from "./goal-plan-validator.mjs";
 
+export const TRUSTED_AGENT_LOGIN = "github-actions[bot]";
+
 const MAX_PAYLOAD_BYTES = 40_000;
 const MAX_ENCODED_LENGTH = Math.ceil(MAX_PAYLOAD_BYTES / 3) * 4;
 const MARKER_PATTERN = /^<!-- agent-goal-plan-v1:([A-Za-z0-9+/]+={0,2}) -->(?:\r?\n|$)/;
 
 export function isTrustedAgentComment(comment) {
-  return comment?.user?.login === "github-actions[bot]" &&
+  return comment?.user?.login === TRUSTED_AGENT_LOGIN &&
     comment?.user?.type === "Bot";
 }
 
