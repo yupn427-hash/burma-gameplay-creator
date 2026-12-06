@@ -41,8 +41,19 @@ async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, r
   if (typeof repositoryOwner !== "string" || !repositoryOwner.trim()) {
     throw new Error("Repository owner is required for standalone Goal Plan import.");
   }
-  const issues = await getOwnerIssues();
-  if (!Array.isArray(issues)) throw new Error("Owner issue discovery did not return an array.");
+  let issues;
+  try {
+    issues = await getOwnerIssues();
+  } catch (error) {
+    return {
+      queue,
+      changed: 0,
+      warnings: ["Owner task issue discovery failed; standalone Goal Plan import was skipped: " + String(error?.message || error).slice(0, 240)],
+    };
+  }
+  if (!Array.isArray(issues)) {
+    return { queue, changed: 0, warnings: ["Owner task issue discovery returned an invalid response; standalone Goal Plan import was skipped."] };
+  }
   let nextQueue = queue;
   let changed = 0;
   const warnings = [];
