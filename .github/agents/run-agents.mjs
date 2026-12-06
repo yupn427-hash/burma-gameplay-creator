@@ -23,7 +23,7 @@ const CHIEF_RESPONSE_SCHEMA = {
     plan: { type: "ARRAY", items: { type: "STRING" } },
     acceptance_criteria: { type: "ARRAY", items: { type: "STRING" } },
     risks: { type: "ARRAY", items: { type: "STRING" } },
-    specialists: { type: "ARRAY", items: { type: "STRING" } },
+    specialists: { type: "ARRAY", items: { type: "STRING", enum: ["research", "product_design", "database", "devops", "performance"] } },
     proposal_decisions: {
       type: "ARRAY",
       items: {
@@ -181,9 +181,9 @@ async function askAgent(role, prompt, context, contractRole = null) {
     const error = new Error(agentLabel + " returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "EMPTY_MODEL_RESPONSE"; throw error;
   }
+  let parsed;
   try {
-    const parsed = parseModelJsonObject(output, agentLabel);
-    return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+    parsed = parseModelJsonObject(output, agentLabel);
   }
   catch (cause) {
     const detail = finishReason === "MAX_TOKENS" ? "response may have been truncated by the provider" : "response content was not one complete JSON object";
@@ -191,6 +191,7 @@ async function askAgent(role, prompt, context, contractRole = null) {
     const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + "; parser: " + parserDetail + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
+  return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
@@ -315,6 +316,7 @@ if (MODE === "debug") {
       "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) +
       "\n\nCreate a concise implementation plan, select only necessary on-demand specialists, and review every supplied proposal.",
     context,
+    "chief",
   );
   const selectedSpecialists = selectOnDemandSpecialists({
     task: TASK,

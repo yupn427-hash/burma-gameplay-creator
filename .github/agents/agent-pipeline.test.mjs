@@ -59,7 +59,7 @@ test("validates exact Chief and Developer JSON contracts", () => {
     risks: [],
     specialists: ["unknown"],
     proposal_decisions: [],
-  }), /strict JSON contract/);
+  }), /Chief output\.plan must contain 1-12 non-empty strings/);
   assert.doesNotThrow(() => validateAgentOutput("developer", {
     files: [{ path: "src/example.ts", content: "export const value = 1;\n" }],
     notes: [],
@@ -68,6 +68,30 @@ test("validates exact Chief and Developer JSON contracts", () => {
     files: [{ path: "src/example.ts" }],
     notes: [],
   }), /invalid file entry/);
+});
+
+
+test("reports the exact Chief contract field that fails validation", () => {
+  const valid = {
+    summary: "Implement the scoped change.",
+    plan: ["Inspect source", "Implement", "Verify"],
+    acceptance_criteria: ["The requested behavior works."],
+    risks: [],
+    specialists: ["product_design"],
+    proposal_decisions: [],
+  };
+  const cases = [
+    [{ summary: "" }, /Chief output\.summary/],
+    [{ plan: [] }, /Chief output\.plan/],
+    [{ acceptance_criteria: [] }, /Chief output\.acceptance_criteria/],
+    [{ risks: [""] }, /Chief output\.risks/],
+    [{ specialists: ["unknown"] }, /Chief output\.specialists/],
+    [{ specialists: ["research", "research"] }, /Chief output\.specialists must not contain duplicates/],
+    [{ proposal_decisions: null }, /Chief output\.proposal_decisions/],
+  ];
+  for (const [override, expected] of cases) {
+    assert.throws(() => validateAgentOutput("chief", { ...valid, ...override }), expected);
+  }
 });
 
 test("rejects QA approval while any acceptance criterion is untested", () => {

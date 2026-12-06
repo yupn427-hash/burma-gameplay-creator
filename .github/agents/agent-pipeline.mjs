@@ -37,15 +37,27 @@ function validateChief(value) {
   if (!hasExactKeys(value, ["summary", "plan", "acceptance_criteria", "risks", "specialists", "proposal_decisions"])) {
     throw new Error("Chief output must contain exactly summary, plan, acceptance_criteria, risks, specialists and proposal_decisions.");
   }
-  if (typeof value.summary !== "string" || !value.summary.trim() ||
-      !stringArray(value.plan, { min: 1, max: 12 }) ||
-      !stringArray(value.acceptance_criteria, { min: 1, max: 12 }) ||
-      !stringArray(value.risks, { max: 12 }) ||
-      !Array.isArray(value.specialists) ||
-      !value.specialists.every((item) => ON_DEMAND_SPECIALISTS.includes(item)) ||
-      new Set(value.specialists).size !== value.specialists.length ||
-      !Array.isArray(value.proposal_decisions)) {
-    throw new Error("Chief output failed its strict JSON contract.");
+  if (typeof value.summary !== "string" || !value.summary.trim()) {
+    throw new Error("Chief output.summary must be a non-empty string.");
+  }
+  if (!stringArray(value.plan, { min: 1, max: 12 })) {
+    throw new Error("Chief output.plan must contain 1-12 non-empty strings.");
+  }
+  if (!stringArray(value.acceptance_criteria, { min: 1, max: 12 })) {
+    throw new Error("Chief output.acceptance_criteria must contain 1-12 non-empty strings.");
+  }
+  if (!stringArray(value.risks, { max: 12 })) {
+    throw new Error("Chief output.risks must contain at most 12 non-empty strings.");
+  }
+  if (!Array.isArray(value.specialists) ||
+      !value.specialists.every((item) => ON_DEMAND_SPECIALISTS.includes(item))) {
+    throw new Error("Chief output.specialists must contain only supported on-demand specialist IDs.");
+  }
+  if (new Set(value.specialists).size !== value.specialists.length) {
+    throw new Error("Chief output.specialists must not contain duplicates.");
+  }
+  if (!Array.isArray(value.proposal_decisions)) {
+    throw new Error("Chief output.proposal_decisions must be an array.");
   }
   return value;
 }
