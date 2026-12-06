@@ -396,7 +396,7 @@ export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
   if (Array.isArray(output)) return output;
   if (typeof output !== "string") throw new Error("Projected owner task issue response was not text or an array.");
   const issues = output.trim()
-    ? output.trim().split(/\\r?\\n/).map((line) => JSON.parse(line))
+    ? output.trim().split(/\r?\n/).map((line) => JSON.parse(line))
     : [];
   if (!issues.every((issue) => issue && Number.isSafeInteger(issue.number) && typeof issue.body === "string" && issue.user?.login === owner)) {
     throw new Error("Projected owner task issue response contained invalid metadata.");
