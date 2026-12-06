@@ -81,6 +81,7 @@ export function Page() {
     }
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
   const clearAudio = () => {
     if (audioRef.current) audioRef.current.pause();
@@ -294,6 +295,7 @@ export function Page() {
         </label>
         <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
         {busy === "script" && <NeonLoading variant="ai" label={en ? "Writing your script..." : "Script ရေးသားနေပါသည်..."} caption={en ? "AI is shaping your gaming story" : "AI က Gaming ဇာတ်လမ်းကို ဖန်တီးနေပါသည်"} /> }
+        {busy === "script" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-6">
@@ -322,7 +324,7 @@ export function Page() {
           <button type="button" disabled={busy!==null || script.trim().length<2} onClick={saveProject} className="btn btn-secondary inline-flex items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
         </div>
         {busy === "speak" && <NeonLoading variant="audio" label={en ? "Generating voice-over..." : "Voice-over အသံဖန်တီးနေပါသည်..."} caption={en ? "Building your narration waveform" : "Narration အသံလှိုင်းကို ပြင်ဆင်နေပါသည်"} />}
-        {busy !== null && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
+        {busy === "speak" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
         <p className="text-xs leading-5 text-muted-foreground">{en ? "Script and voice generation use Gemini Free Tier. Burmese is generated with Gemini 3.8 Flash TTS; language is detected from the transcript. Both stop when provider free quotas are reached; there is no paid fallback. Google may use Gemini Free Tier requests to improve its products. Do not submit private or sensitive content." : "Script ရေးခြင်းနဲ့ အသံထုတ်ခြင်းကို Gemini Free Tier ဖြင့် လုပ်ဆောင်ပါတယ်။ မြန်မာအသံအတွက် Gemini 3.8 Flash TTS ကို အသုံးပြုပြီး စာသားထဲက ဘာသာစကားကို အလိုအလျောက် ခွဲခြားသိရှိပါတယ်။ Free Tier quota ပြည့်ရင် Paid API သို့ အလိုအလျောက် မပြောင်းပါ။ Google က Free Tier Request များကို Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
       </section>
 
