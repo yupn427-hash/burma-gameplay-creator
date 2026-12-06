@@ -19,7 +19,7 @@ function findGeminiAudioBase64(payload: unknown): string | null {
       const part = content[partIndex];
       if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
       const data = (part as { data?: unknown }).data;
-      if (typeof data === "string") return data;
+      if (typeof data === "string" && isValidGeminiWavBase64(data)) return data;
     }
   }
   return null;
