@@ -21,9 +21,9 @@ test("prioritizes the current project charter and runtime manifest over historic
     ".github/agents/PROJECT.md",
     ".github/agents/specialist-registry.json",
     "package.json",
+    "src/routes/index.tsx",
     ".github/workflows/ci.yml",
     ".github/agents/tasks.json",
-    "src/routes/index.tsx",
     "README.md",
   ]);
 });
