@@ -46,7 +46,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
   }
   let changed = 0;
   for (const task of queue.tasks) {
-    if (!["in_progress", "awaiting_validation"].includes(task.status) || !task.issue_url) continue;
+    if (!["in_progress", "awaiting_validation", "retry_wait"].includes(task.status) || !task.issue_url) continue;
     if (task.reconciliation_warning) {
       delete task.reconciliation_warning;
       changed++;
@@ -242,6 +242,8 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       task.retry_after = null;
       delete task.blocked_reason;
       task.checkpoint = preserveCheckpoint(task.checkpoint, "Repository owner " + closer + " closed the unmerged PR; task was cancelled and will not be retried.");
+    } else if (task.status === "retry_wait") {
+      return changed;
     } else if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
       task.status = "blocked";
       task.retry_after = null;
