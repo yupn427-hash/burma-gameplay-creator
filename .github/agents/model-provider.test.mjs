@@ -163,7 +163,17 @@ test("Gemini requests forward strict response schemas to the API", async () => {
       outcome: { type: "STRING", enum: ["changes", "no_changes"] },
       files: { type: "ARRAY", items: { type: "OBJECT", properties: { path: { type: "STRING" }, content: { type: "STRING" } } } },
       notes: { type: "ARRAY", items: { type: "STRING" } },
-      no_change_evidence: { type: "ARRAY", items: { type: "OBJECT", properties: { criterion: { type: "STRING" }, rationale: { type: "STRING" }, files: { type: "ARRAY", items: { type: "STRING" } } } },
+      no_change_evidence: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            criterion: { type: "STRING" },
+            rationale: { type: "STRING" },
+            files: { type: "ARRAY", items: { type: "STRING" } },
+          },
+        },
+      },
     },
   };
   await fetchAgentModel({
