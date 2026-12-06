@@ -58,7 +58,7 @@ jobs:
           if (Buffer.byteLength(raw, 'utf8') > 20000) throw new Error('Maintenance evidence exceeds the 20 KB limit.');
           const compact = JSON.stringify(value);
           await fs.writeFile(file, compact, 'utf8');
-          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + compact + '\n');
+
           NODE
 
       - name: Publish read-only queue discovery in the run summary
@@ -90,20 +90,29 @@ jobs:
           echo "attempt_count=$(printf '%s' "$RESULT" | jq -r '.task.attempt_count')" >> "$GITHUB_OUTPUT"
           { echo 'task_description<<TASK_EOF'; printf '%s\n' "$(printf '%s' "$RESULT" | jq -r '.task.description')"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
 
-      - name: Export validated durable queue snapshot for Agent Team
-        id: queue_snapshot
+      - name: Package validated queue context for Agent Team
         if: ${{ steps.claim.outputs.claimed == 'true' }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
         run: |
           set -euo pipefail
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs/promises';
-          import { validateTaskQueue } from './.github/agents/task-queue.mjs';
-          const queue = JSON.parse(await fs.readFile('.github/agents/tasks.json', 'utf8'));
-          validateTaskQueue(queue);
-          const snapshot = JSON.stringify(queue);
-          if (Buffer.byteLength(snapshot, 'utf8') > 50000) throw new Error('Queue snapshot exceeds the 50 KB workflow input limit.');
-          await fs.appendFile(process.env.GITHUB_OUTPUT, 'queue_snapshot=' + snapshot + '\n');
-          NODE
+          node .github/agents/agent-context-artifact.mjs pack \
+            --queue .github/agents/tasks.json \
+            --maintenance /tmp/maintenance-evidence.json \
+            --output /tmp/agent-queue-context \
+            --run-id "$GITHUB_RUN_ID" \
+            --task-id "$TASK_ID"
+
+      - name: Upload immutable queue context artifact
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-queue-context-${{ github.run_id }}
+          path: /tmp/agent-queue-context/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 6
+
       - name: Reuse an existing task issue or create one
         if: ${{ steps.claim.outputs.claimed == 'true' }}
         id: issue
@@ -139,19 +148,18 @@ jobs:
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           ISSUE_URL: ${{ steps.issue.outputs.url }}
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
-          QUEUE_SNAPSHOT: ${{ steps.queue_snapshot.outputs.queue_snapshot }}
-          MAINTENANCE_EVIDENCE: ${{ steps.maintenance_evidence.outputs.snapshot }}
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
+          ARTIFACT_NAME="agent-queue-context-$GITHUB_RUN_ID"
           gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f task="$TASK_DESCRIPTION" \
             -f task_id="$TASK_ID" \
             -f issue_number="$ISSUE_NUMBER" \
             -f attempt_count="${ATTEMPT_COUNT}" \
-            -f queue_snapshot="$QUEUE_SNAPSHOT" \
-            -f maintenance_evidence="$MAINTENANCE_EVIDENCE"
-          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
+            -f context_artifact_run_id="$GITHUB_RUN_ID" \
+            -f context_artifact_name="$ARTIFACT_NAME"
+          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using artifact $ARTIFACT_NAME."
 
       - name: Attach issue reference to the claimed task
         if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
