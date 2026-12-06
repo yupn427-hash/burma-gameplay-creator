@@ -18,7 +18,7 @@ concurrency:
 jobs:
   dispatch-one:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - name: Check out trusted queue definitions
         uses: actions/checkout@v4
@@ -55,10 +55,10 @@ jobs:
           const raw = await fs.readFile(file, 'utf8');
           const value = JSON.parse(raw);
           if (value.schema_version !== 1) throw new Error('Maintenance evidence schema is invalid.');
-          if (Buffer.byteLength(raw, 'utf8') > 20000) throw new Error('Maintenance evidence exceeds the 20 KB limit.');
+          if (Buffer.byteLength(raw, 'utf8') > 1024 * 1024) throw new Error('Maintenance evidence exceeds the 1 MiB artifact limit.');
           const compact = JSON.stringify(value);
           await fs.writeFile(file, compact, 'utf8');
-          await fs.appendFile(process.env.GITHUB_OUTPUT, 'snapshot=' + compact + '\n');
+
           NODE
 
       - name: Publish read-only queue discovery in the run summary
@@ -90,20 +90,29 @@ jobs:
           echo "attempt_count=$(printf '%s' "$RESULT" | jq -r '.task.attempt_count')" >> "$GITHUB_OUTPUT"
           { echo 'task_description<<TASK_EOF'; printf '%s\n' "$(printf '%s' "$RESULT" | jq -r '.task.description')"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
 
-      - name: Export validated durable queue snapshot for Agent Team
-        id: queue_snapshot
+      - name: Package validated queue context for Agent Team
         if: ${{ steps.claim.outputs.claimed == 'true' }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
         run: |
           set -euo pipefail
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs/promises';
-          import { validateTaskQueue } from './.github/agents/task-queue.mjs';
-          const queue = JSON.parse(await fs.readFile('.github/agents/tasks.json', 'utf8'));
-          validateTaskQueue(queue);
-          const snapshot = JSON.stringify(queue);
-          if (Buffer.byteLength(snapshot, 'utf8') > 50000) throw new Error('Queue snapshot exceeds the 50 KB workflow input limit.');
-          await fs.appendFile(process.env.GITHUB_OUTPUT, 'queue_snapshot=' + snapshot + '\n');
-          NODE
+          node .github/agents/agent-context-artifact.mjs pack \
+            --queue .github/agents/tasks.json \
+            --maintenance /tmp/maintenance-evidence.json \
+            --output /tmp/agent-queue-context \
+            --run-id "$GITHUB_RUN_ID" \
+            --task-id "$TASK_ID"
+
+      - name: Upload immutable queue context artifact
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-queue-context-${{ github.run_id }}
+          path: /tmp/agent-queue-context/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 6
+
       - name: Reuse an existing task issue or create one
         if: ${{ steps.claim.outputs.claimed == 'true' }}
         id: issue
@@ -115,7 +124,7 @@ jobs:
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" | jq -c 'add // []' | node .github/agents/task-issue-link.mjs "$TASK_ID")"
+          EXISTING="$(gh api --paginate --jq '.[] | select(.body? | strings | contains("<!-- queue-task-id: ")) | select(has("pull_request") | not) | {body: (.body | match("<!-- queue-task-id: [a-z0-9-]+ -->").string), user: {login: .user.login, type: .user.type}, url, html_url} | tojson' "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" | node .github/agents/task-issue-link.mjs "$TASK_ID")"
           if [ -n "$EXISTING" ]; then
             URL="$EXISTING"
             ISSUE_NUMBER="${URL##*/}"
@@ -139,19 +148,25 @@ jobs:
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           ISSUE_URL: ${{ steps.issue.outputs.url }}
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
-          QUEUE_SNAPSHOT: ${{ steps.queue_snapshot.outputs.queue_snapshot }}
-          MAINTENANCE_EVIDENCE: ${{ steps.maintenance_evidence.outputs.snapshot }}
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
+          DISPATCH_MARKER="<!-- agent-dispatch-v1:$GITHUB_RUN_ID:$TASK_ID:$ATTEMPT_COUNT -->"
+          EXISTING_MARKERS="$(gh api --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body? | strings | contains("agent-dispatch-v1:")) | .body' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$EXISTING_MARKERS" | grep -Fq -- "$DISPATCH_MARKER"; then
+            echo "Dispatch already reserved for this run, task and attempt; refusing duplicate dispatch."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
+            -f body="$DISPATCH_MARKER
+          Dispatch reserved by queue run $GITHUB_RUN_ID for task $TASK_ID attempt $ATTEMPT_COUNT."
           gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f task="$TASK_DESCRIPTION" \
             -f task_id="$TASK_ID" \
             -f issue_number="$ISSUE_NUMBER" \
             -f attempt_count="${ATTEMPT_COUNT}" \
-            -f queue_snapshot="$QUEUE_SNAPSHOT" \
-            -f maintenance_evidence="$MAINTENANCE_EVIDENCE"
-          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER)."
+            -f context_artifact_run_id="$GITHUB_RUN_ID"
+          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using its run-scoped artifact."
 
       - name: Attach issue reference to the claimed task
         if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
@@ -161,7 +176,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node .github/agents/task-queue.mjs link-issue "$TASK_ID" "url=$ISSUE_URL"
 
-      - name: Persist queue checkpoint as an issue comment
+      - name: Persist compressed queue checkpoint as an issue comment
         if: always() && steps.restore.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -169,21 +184,40 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from 'node:fs/promises';
-          const queue=JSON.parse(await fs.readFile('.github/agents/tasks.json','utf8'));
-          const state=JSON.parse(await fs.readFile('.github/agents/state.json','utf8'));
-          const snapshot={schema_version:1,queue,state};
-          await fs.writeFile('/tmp/agent-queue-state.json',JSON.stringify(snapshot));
+          import { createHash } from 'node:crypto';
+          import { gzipSync } from 'node:zlib';
+          const queue = JSON.parse(await fs.readFile('.github/agents/tasks.json', 'utf8'));
+          const state = JSON.parse(await fs.readFile('.github/agents/state.json', 'utf8'));
+          const snapshot = Buffer.from(JSON.stringify({ schema_version: 1, queue, state }), 'utf8');
+          const maxJsonBytes = 6 * 1024 * 1024;
+          const maxCompressedBytes = 1024 * 1024;
+          const maxCommentBytes = 110 * 1024;
+          if (snapshot.byteLength === 0 || snapshot.byteLength > maxJsonBytes) {
+            throw new Error('Durable queue checkpoint exceeds the 6 MiB uncompressed size limit.');
+          }
+          const compressed = gzipSync(snapshot, { level: 9 });
+          if (compressed.byteLength === 0 || compressed.byteLength > maxCompressedBytes) {
+            throw new Error('Compressed queue checkpoint exceeds the 1 MiB storage limit.');
+          }
+          const digest = createHash('sha256').update(compressed).digest('hex');
+          const encoded = compressed.toString('base64');
+          const body = [
+            '<!-- agent-queue-state-v2:' + digest + ':' + encoded + ' -->',
+            '**Autonomous Agent Queue checkpoint (compressed)**',
+            'Updated: ' + new Date().toISOString(),
+            'Compressed with gzip and verified by SHA-256. This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually.',
+          ].join('\n');
+          if (Buffer.byteLength(body, 'utf8') > maxCommentBytes) {
+            throw new Error('Compressed queue checkpoint comment exceeds the 110 KiB safe storage limit.');
+          }
+          await fs.writeFile('/tmp/agent-queue-state-comment.md', body, { encoding: 'utf8', mode: 0o600 });
           NODE
-          ENCODED="$(base64 -w0 /tmp/agent-queue-state.json)"
-          BODY="<!-- agent-queue-state-v1:$ENCODED -->
-          **Autonomous Agent Queue checkpoint**
-          Updated: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-          This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually."
+          BODY="$(cat /tmp/agent-queue-state-comment.md)"
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
-          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body | contains("<!-- agent-queue-state-v1:"))] | last.id // empty')"
+          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select((.body | contains("<!-- agent-queue-state-v1:")) or (.body | contains("<!-- agent-queue-state-v2:")))] | last.id // empty')"
           if [ -n "$COMMENT_ID" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" --method PATCH -f body="$BODY" >/dev/null
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/78/comments" --method POST -f body="$BODY" >/dev/null
           fi
-          echo "Durable queue checkpoint saved."
+          echo "Compressed durable queue checkpoint saved with SHA-256 verification."

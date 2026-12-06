@@ -119,8 +119,8 @@ async function main() {
   const lockText = await fs.readFile("bun.lock", "utf8");
   const evidence = await collectMaintenanceEvidenceFromGitHub({ repository, lockText });
   const serialized = JSON.stringify(evidence);
-  if (Buffer.byteLength(serialized, "utf8") > 20000) {
-    throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+  if (Buffer.byteLength(serialized, "utf8") > 1024 * 1024) {
+    throw new Error("Maintenance evidence snapshot exceeds the 1 MiB artifact limit.");
   }
   process.stdout.write(serialized + "\n");
 }

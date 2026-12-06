@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { findTaskIssueUrl } from "./task-issue-link.mjs";
+import { findTaskIssueUrl, parseProjectedTaskIssues } from "./task-issue-link.mjs";
 
 const bot = { login: "github-actions[bot]", type: "Bot" };
 const trustedIssue = (number, taskId) => ({
@@ -49,4 +49,14 @@ test("CLI reads issue JSON from stdin and prints the matching URL", () => {
     encoding: "utf8"
   });
   assert.equal(output.trim(), "https://github.com/acme/repo/issues/7");
+});
+
+test("parses projected newline-delimited issue metadata without full GitHub issue payloads", () => {
+  const lines = [
+    JSON.stringify(trustedIssue(11, "task-11")),
+    JSON.stringify(trustedIssue(12, "task-12")),
+  ].join("\n");
+  assert.deepEqual(parseProjectedTaskIssues(lines).map((issue) => issue.number), [11, 12]);
+  assert.deepEqual(parseProjectedTaskIssues(""), []);
+  assert.throws(() => parseProjectedTaskIssues("{bad json"), /JSON/);
 });

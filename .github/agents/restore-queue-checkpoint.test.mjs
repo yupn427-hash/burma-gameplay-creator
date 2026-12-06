@@ -1,5 +1,6 @@
 import test from "node:test";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -34,6 +35,17 @@ function comment(payload, { login = "github-actions[bot]", type = "Bot", id = 1 
 
 function saved(state = legacyState, savedQueue = queue) {
   return { schema_version: 1, queue: savedQueue, state };
+}
+
+function compressedComment(payload, { login = "github-actions[bot]", type = "Bot", id = 1 } = {}) {
+  const compressed = gzipSync(Buffer.from(JSON.stringify(payload), "utf8"), { level: 9 });
+  const digest = createHash("sha256").update(compressed).digest("hex");
+  const encoded = compressed.toString("base64");
+  return {
+    id,
+    user: { login, type },
+    body: "<!-- agent-queue-state-v2:" + digest + ":" + encoded + " -->",
+  };
 }
 
 test("selects only the latest checkpoint authored by the trusted GitHub Actions bot", () => {
@@ -447,4 +459,52 @@ test("verifies committed queue/state journal hashes before discarding recovery e
     /hashes do not match the current file pair/,
   );
   await fs.access(journalPath);
+});
+
+test("selects and restores a compressed SHA-256 verified v2 checkpoint", () => {
+  const legacy = comment(saved(), { id: 1 });
+  const compressed = compressedComment(saved(), { id: 2 });
+  assert.equal(selectLatestTrustedCheckpoint([legacy, compressed]).id, 2);
+  const prepared = prepareQueueCheckpoint([compressed], { now: NOW });
+  assert.deepEqual(prepared.queue, queue);
+  assert.equal(prepared.commentId, 2);
+});
+
+test("rejects compressed checkpoint payloads whose SHA-256 digest does not match", () => {
+  const compressed = compressedComment(saved(), { id: 3 });
+  const tampered = {
+    ...compressed,
+    body: compressed.body.replace(/agent-queue-state-v2:([a-f0-9])/, (_, first) =>
+      "agent-queue-state-v2:" + (first === "0" ? "1" : "0")),
+  };
+  assert.throws(
+    () => prepareQueueCheckpoint([tampered], { now: NOW }),
+    /SHA-256 verification failed/,
+  );
+});
+
+test("rejects compressed checkpoint payloads that exceed the compressed byte limit", () => {
+  const oversized = {
+    id: 4,
+    user: { login: "github-actions[bot]", type: "Bot" },
+    body: "<!-- agent-queue-state-v2:" + "a".repeat(64) + ":" + Buffer.alloc(1024 * 1024 + 1).toString("base64") + " -->",
+  };
+  assert.throws(
+    () => prepareQueueCheckpoint([oversized], { now: NOW }),
+    /invalid or oversized base64/,
+  );
+});
+
+test("rejects compressed checkpoints whose decompressed JSON exceeds the restore limit", () => {
+  const compressed = gzipSync(Buffer.alloc(6 * 1024 * 1024 + 1, "a"), { level: 9 });
+  const digest = createHash("sha256").update(compressed).digest("hex");
+  const oversized = {
+    id: 5,
+    user: { login: "github-actions[bot]", type: "Bot" },
+    body: "<!-- agent-queue-state-v2:" + digest + ":" + compressed.toString("base64") + " -->",
+  };
+  assert.throws(
+    () => prepareQueueCheckpoint([oversized], { now: NOW }),
+    /corrupt or exceeds the decompressed size limit/,
+  );
 });

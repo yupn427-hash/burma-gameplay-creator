@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { migrateState, validateState } from "./resource-ledger-state.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
@@ -8,7 +10,10 @@ import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persis
 export { recoverQueueStatePair, writeQueueStatePair };
 
 export const TRUSTED_CHECKPOINT_LOGIN = "github-actions[bot]";
-const CHECKPOINT_PATTERN = /<!-- agent-queue-state-v1:([A-Za-z0-9+/]+={0,2}) -->/g;
+const LEGACY_CHECKPOINT_PATTERN = /<!-- agent-queue-state-v1:([A-Za-z0-9+/]+={0,2}) -->/g;
+const COMPRESSED_CHECKPOINT_PATTERN = /<!-- agent-queue-state-v2:([a-f0-9]{64}):([A-Za-z0-9+/]+={0,2}) -->/g;
+const MAX_CHECKPOINT_COMPRESSED_BYTES = 1024 * 1024;
+const MAX_CHECKPOINT_JSON_BYTES = 6 * 1024 * 1024;
 
 function flattenComments(value) {
   if (!Array.isArray(value)) throw new Error("Issue comments response must be an array.");
@@ -20,7 +25,7 @@ export function selectLatestTrustedCheckpoint(comments) {
     comment?.user?.login === TRUSTED_CHECKPOINT_LOGIN &&
     comment?.user?.type === "Bot" &&
     typeof comment.body === "string" &&
-    comment.body.includes("<!-- agent-queue-state-v1:")
+    (comment.body.includes("<!-- agent-queue-state-v1:") || comment.body.includes("<!-- agent-queue-state-v2:"))
   );
   return candidates.length ? candidates[candidates.length - 1] : null;
 }
@@ -91,12 +96,34 @@ export function prepareQueueCheckpoint(comments, { now = Date.now() } = {}) {
   const comment = selectLatestTrustedCheckpoint(comments);
   if (!comment) return null;
 
-  const matches = [...comment.body.matchAll(CHECKPOINT_PATTERN)];
-  if (matches.length !== 1) throw new Error("Trusted queue checkpoint must contain exactly one valid payload marker.");
-  const encoded = matches[0][1];
-  const bytes = Buffer.from(encoded, "base64");
-  if (bytes.toString("base64").replace(/=+$/, "") !== encoded.replace(/=+$/, "")) {
-    throw new Error("Trusted queue checkpoint contains invalid base64.");
+  const legacyMatches = [...comment.body.matchAll(LEGACY_CHECKPOINT_PATTERN)];
+  const compressedMatches = [...comment.body.matchAll(COMPRESSED_CHECKPOINT_PATTERN)];
+  if (legacyMatches.length + compressedMatches.length !== 1) {
+    throw new Error("Trusted queue checkpoint must contain exactly one valid payload marker.");
+  }
+
+  let bytes;
+  if (compressedMatches.length === 1) {
+    const [, expectedHash, encoded] = compressedMatches[0];
+    const compressedBytes = Buffer.from(encoded, "base64");
+    if (compressedBytes.byteLength === 0 || compressedBytes.byteLength > MAX_CHECKPOINT_COMPRESSED_BYTES ||
+        compressedBytes.toString("base64").replace(/=+$/, "") !== encoded.replace(/=+$/, "")) {
+      throw new Error("Trusted compressed queue checkpoint contains invalid or oversized base64.");
+    }
+    const actualHash = createHash("sha256").update(compressedBytes).digest("hex");
+    if (actualHash !== expectedHash) throw new Error("Trusted compressed queue checkpoint SHA-256 verification failed.");
+    try {
+      bytes = gunzipSync(compressedBytes, { maxOutputLength: MAX_CHECKPOINT_JSON_BYTES });
+    } catch {
+      throw new Error("Trusted compressed queue checkpoint is corrupt or exceeds the decompressed size limit.");
+    }
+  } else {
+    const encoded = legacyMatches[0][1];
+    bytes = Buffer.from(encoded, "base64");
+    if (bytes.byteLength > MAX_CHECKPOINT_JSON_BYTES ||
+        bytes.toString("base64").replace(/=+$/, "") !== encoded.replace(/=+$/, "")) {
+      throw new Error("Trusted queue checkpoint contains invalid or oversized base64.");
+    }
   }
 
   let saved;
