@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
+const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
-vi.mock("sonner", () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
-}));
+vi.mock("sonner", () => ({ toast: toastMocks }));
 
 vi.mock("@/components/app/ui", () => ({
   PageHeader: ({ title, desc }: { title: string; desc: string }) => (
@@ -19,9 +17,9 @@ vi.mock("@/components/app/ui", () => ({
 describe("Voice Over Studio", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(toast.success).mockClear();
-    vi.mocked(toast.error).mockClear();
-    vi.mocked(toast.info).mockClear();
+    toastMocks.success.mockClear();
+    toastMocks.error.mockClear();
+    toastMocks.info.mockClear();
     window.localStorage.clear();
   });
 
@@ -98,9 +96,9 @@ describe("Voice Over Studio", () => {
       text: "Hello gaming world",
       style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
     });
-    await waitFor(() => expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBeGreaterThan(0));
-    expect(toast.error.mock.calls).toEqual([]);
-    expect(toast.success).toHaveBeenCalled();
+    await waitFor(() => expect(toastMocks.success.mock.calls.length + toastMocks.error.mock.calls.length).toBeGreaterThan(0));
+    expect(toastMocks.error.mock.calls).toEqual([]);
+    expect(toastMocks.success).toHaveBeenCalled();
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
