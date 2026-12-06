@@ -23,8 +23,8 @@ test("prioritizes the current project charter and runtime manifest over historic
     "package.json",
     ".github/workflows/ci.yml",
     ".github/agents/tasks.json",
-    "README.md",
     "src/routes/index.tsx",
+    "README.md",
   ]);
 });
 
