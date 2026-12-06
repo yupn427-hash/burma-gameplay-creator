@@ -356,31 +356,64 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
   return changed;
 }
 
-function ghJson(args) {
-  const output = execFileSync("gh", args, {
+function githubCliErrorDetail(error) {
+  const stderr = Buffer.isBuffer(error?.stderr)
+    ? error.stderr.toString("utf8").trim()
+    : String(error?.stderr || "").trim();
+  return (stderr || error?.message || "Unknown GitHub CLI error").slice(0, 500);
+}
+
+export function isRetryableGitHubCliError(error) {
+  const detail = githubCliErrorDetail(error);
+  return /API rate limit exceeded|secondary rate limit|abuse detection|HTTP 429|HTTP 5(?:02|03|04)|(?:^|\\D)5(?:02|03|04)(?:\\D|$)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|network timeout|TLS handshake timeout/i.test(detail);
+}
+
+function sleepSync(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+export function runGhWithRetry(args, {
+  execute = (commandArgs) => execFileSync("gh", commandArgs, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 8 * 1024 * 1024,
-  });
-  return JSON.parse(output);
+    maxBuffer: 16 * 1024 * 1024,
+  }),
+  sleep = sleepSync,
+  maxAttempts = 4,
+} = {}) {
+  if (!Array.isArray(args) || !args.every((value) => typeof value === "string")) {
+    throw new Error("GitHub CLI arguments must be an array of strings.");
+  }
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 5) {
+    throw new Error("GitHub CLI retry attempts must be between 1 and 5.");
+  }
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return execute(args);
+    } catch (error) {
+      const retryable = isRetryableGitHubCliError(error);
+      if (!retryable || attempt === maxAttempts) {
+        throw new Error("GitHub CLI request failed after " + attempt + " attempt(s): " + githubCliErrorDetail(error), { cause: error });
+      }
+      const rateLimited = /rate limit|abuse detection|HTTP 429/i.test(githubCliErrorDetail(error));
+      const delay = rateLimited
+        ? Math.min(30000, 5000 * (2 ** (attempt - 1)))
+        : Math.min(8000, 1000 * (2 ** (attempt - 1)));
+      console.warn("Retryable GitHub API failure; retrying read-only request in " + delay + " ms (attempt " + attempt + "/" + maxAttempts + ").");
+      sleep(delay);
+    }
+  }
+  throw new Error("GitHub CLI retry loop exited unexpectedly.");
+}
+
+function ghJson(args) {
+  return JSON.parse(runGhWithRetry(args));
 }
 
 const OWNER_TASK_ISSUES_JQ = '.[] | select(.body? | strings | contains("<!-- ai-agent-task -->")) | select(has("pull_request") | not) | {number, body: "<!-- ai-agent-task -->", user: {login: .user.login}} | tojson';
 
 function ghText(args) {
-  try {
-    return execFileSync("gh", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 8 * 1024 * 1024,
-    });
-  } catch (error) {
-    const stderr = Buffer.isBuffer(error?.stderr)
-      ? error.stderr.toString("utf8").trim()
-      : String(error?.stderr || "").trim();
-    const detail = (stderr || error?.message || "Unknown GitHub CLI error").slice(0, 500);
-    throw new Error("GitHub CLI request failed: " + detail);
-  }
+  return runGhWithRetry(args);
 }
 
 export function listOwnerTaskIssues(repository, owner, runGh = ghText) {
