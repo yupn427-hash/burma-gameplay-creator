@@ -2,6 +2,7 @@ import { pathToFileURL } from "node:url";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { scanSourceFiles } from "./agent-security-scan.mjs";
 
@@ -108,6 +109,12 @@ async function main() {
   const evidence = JSON.parse(raw);
   const requireValidation = command === "verify-completed";
   validateNoOpEvidence(evidence, { requireValidation });
+  const checkedOutSha = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: process.cwd(),
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+  if (checkedOutSha !== evidence.base_sha) throw new Error("Checked-out Git commit does not match no-op evidence base_sha.");
   await verifyNoOpEvidenceFiles(evidence, { requireValidation });
   const expected = {
     base_sha: process.env.BASE_SHA,
