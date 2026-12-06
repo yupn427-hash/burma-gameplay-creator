@@ -151,7 +151,6 @@ jobs:
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
-          ARTIFACT_NAME="agent-queue-context-$GITHUB_RUN_ID"
           DISPATCH_MARKER="<!-- agent-dispatch-v1:$GITHUB_RUN_ID:$TASK_ID:$ATTEMPT_COUNT -->"
           EXISTING_MARKERS="$(gh api --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body? | strings | contains("agent-dispatch-v1:")) | .body' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
           if printf '%s' "$EXISTING_MARKERS" | grep -Fq -- "$DISPATCH_MARKER"; then
@@ -167,8 +166,7 @@ jobs:
             -f issue_number="$ISSUE_NUMBER" \
             -f attempt_count="${ATTEMPT_COUNT}" \
             -f context_artifact_run_id="$GITHUB_RUN_ID" \
-            -f context_artifact_name="$ARTIFACT_NAME"
-          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using artifact $ARTIFACT_NAME."
+          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using its run-scoped artifact."
 
       - name: Attach issue reference to the claimed task
         if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
