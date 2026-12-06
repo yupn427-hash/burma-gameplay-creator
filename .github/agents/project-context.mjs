@@ -14,7 +14,8 @@ function isSafeContextPath(file) {
   const normalized = file.replace(/\\/g, "/");
   if (normalized !== file || normalized.startsWith("/") || normalized.split("/").includes("..")) return false;
   const lower = normalized.toLowerCase();
-  if (lower.includes("subtitle") || lower.startsWith(".env") || lower.includes("/.env")) return false;
+  const applicationSourcePath = /^src\/(routes|lib|components|test)\/.+\.(tsx?|jsx?)$/.test(normalized);
+  if ((lower.includes("subtitle") && !applicationSourcePath) || lower.startsWith(".env") || lower.includes("/.env")) return false;
   const protectedSegments = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
   if (lower.split("/").some((segment) => protectedSegments.includes(segment.split(".")[0].split("-")[0]))) return false;
   return ROOT_CONTEXT.has(normalized)
