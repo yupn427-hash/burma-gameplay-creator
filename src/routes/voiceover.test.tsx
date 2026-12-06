@@ -74,7 +74,7 @@ describe("Voice Over Studio", () => {
     const audio = new Uint8Array(44);
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob([audio], { type: "audio/wav" }), {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(audio.buffer, {
       status: 200,
       headers: { "Content-Type": "audio/wav" },
     }));
