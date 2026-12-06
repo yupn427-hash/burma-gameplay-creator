@@ -68,16 +68,24 @@ async function main() {
     }
     throw error;
   }
-  const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
-    || await fs.readFile(".github/agents/tasks.json", "utf8");
-  if (Buffer.byteLength(queueText, "utf8") > 50000) throw new Error("Queue snapshot exceeds the 50 KB workflow input limit.");
+  const queueText = process.env.AGENT_QUEUE_SNAPSHOT_PATH
+    ? await fs.readFile(process.env.AGENT_QUEUE_SNAPSHOT_PATH, "utf8")
+    : process.env.AGENT_QUEUE_SNAPSHOT?.trim()
+      || await fs.readFile(".github/agents/tasks.json", "utf8");
+  if (Buffer.byteLength(queueText, "utf8") > 5 * 1024 * 1024) {
+    throw new Error("Queue snapshot exceeds the 5 MiB artifact context limit.");
+  }
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
   if (typeof candidateProposalTimestamp(raw) !== "string") throw new Error("Chief proposal review artifact is missing its proposal-generation timestamp.");
   const roadmap = await fs.readFile(".github/agents/ROADMAP.md", "utf8");
   const artifact = JSON.parse(raw);
-  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
-  if (Buffer.byteLength(evidenceText, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB limit.");
+  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE_PATH
+    ? await fs.readFile(process.env.AGENT_MAINTENANCE_EVIDENCE_PATH, "utf8")
+    : process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
+  if (Buffer.byteLength(evidenceText, "utf8") > 1024 * 1024) {
+    throw new Error("Maintenance evidence exceeds the 1 MiB artifact context limit.");
+  }
   let environmentEvidence = null;
   if (evidenceText) {
     environmentEvidence = JSON.parse(evidenceText);
