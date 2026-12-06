@@ -21,6 +21,7 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
   if (!exactKeys(value, keys) || value.schema_version !== 1 || value.outcome !== "no_changes") throw new Error("No-op evidence has an invalid schema or outcome.");
   if (value.task_id !== null && (typeof value.task_id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(value.task_id))) throw new Error("No-op evidence task_id is invalid.");
   if (value.issue_number !== null && (!Number.isSafeInteger(value.issue_number) || value.issue_number < 1)) throw new Error("No-op evidence issue_number is invalid.");
+  if (value.task_id !== null && value.issue_number === null) throw new Error("Queue no-op evidence requires its originating issue number.");
   for (const field of ["task_attempt", "run_id", "run_attempt"]) if (!Number.isSafeInteger(value[field]) || value[field] < 1) throw new Error("No-op evidence " + field + " is invalid.");
   if (typeof value.base_sha !== "string" || !/^[a-f0-9]{40}$/i.test(value.base_sha)) throw new Error("No-op evidence base_sha must be a full Git commit SHA.");
   if (!Array.isArray(value.acceptance_criteria) || value.acceptance_criteria.length < 1 || value.acceptance_criteria.length > 12 || !value.acceptance_criteria.every(nonEmpty)) throw new Error("No-op evidence must contain 1-12 acceptance criteria.");
@@ -88,7 +89,7 @@ export function parseNoOpEvidenceComment(comment) {
   const match = MARKER.exec(comment.body);
   if (!match) return { success: false, error: "No-op evidence marker must be at the start of the comment." };
   const bytes = Buffer.from(match[1], "base64");
-  if (bytes.length > MAX_BYTES || bytes.toString("base64") !== match[1]) return { success: false, error: "No-op evidence base64 is non-canonical or exceeds 100 KB." };
+  if (bytes.length > MAX_BYTES || bytes.toString("base64") !== match[1]) return { success: false, error: "No-op evidence base64 is non-canonical or exceeds 40 KB." };
   let decoded;
   try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return { success: false, error: "No-op evidence is not valid UTF-8." }; }
   let evidence;
