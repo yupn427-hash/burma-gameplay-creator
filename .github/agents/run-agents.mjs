@@ -46,7 +46,7 @@ const CHIEF_RESPONSE_SCHEMA = {
 };
 
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
-import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, SPECIALIST_RESPONSE_SCHEMA, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
+import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 
@@ -176,9 +176,13 @@ async function askAgent(role, prompt, context, contractRole = null) {
         ? CHIEF_RESPONSE_SCHEMA
         : contractRole === "developer"
           ? DEVELOPER_RESPONSE_SCHEMA
-          : ON_DEMAND_SPECIALISTS.includes(contractRole)
-            ? SPECIALIST_RESPONSE_SCHEMA
-            : undefined
+          : contractRole === "qa"
+          ? QA_RESPONSE_SCHEMA
+          : contractRole === "security"
+            ? SECURITY_RESPONSE_SCHEMA
+            : ON_DEMAND_SPECIALISTS.includes(contractRole)
+              ? SPECIALIST_RESPONSE_SCHEMA
+              : undefined
       : undefined,
     fetchImpl: fetch,
   });
@@ -293,7 +297,7 @@ let acceptanceCriteriaForReview = [TASK];
 if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No validation log was supplied to Debugger Agent.");
   const debugPrompt = "Original task:\n" + TASK + "\n\nValidation failure log:\n" + FAILURE_LOG + "\n\nReturn minimal complete-file repairs.";
-  const result = await askAgent(debuggerRole, debugPrompt, context);
+  const result = await askAgent(debuggerRole, debugPrompt, context, "developer");
   validateAgentOutput("developer", result);
   if (result.outcome !== "changes") throw new Error("Debugger Agent must return a concrete changes outcome.");
   files = result.files;
@@ -496,7 +500,7 @@ const repair = await askAgent(debuggerRole,
     "\n\nGenerated patch preflight errors (fix only these errors):\n" + preflightErrors +
     "\n\nCurrent generated files:\n" + JSON.stringify(currentFiles) +
     "\n\nReturn complete corrected contents only for files in this existing file set. Do not expand scope.",
-    context, 4500);
+    context, "developer");
   if (!Array.isArray(repair.files) || repair.files.length === 0 || repair.files.length > 5) {
     throw new Error("Debugger Agent self-repair returned no files or exceeded the 5-file limit.");
   }
