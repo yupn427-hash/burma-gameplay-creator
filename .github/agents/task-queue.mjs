@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persistence.mjs";
 
 const ROOT = process.cwd();
@@ -107,35 +108,59 @@ export function validateTaskQueue(queue) {
         (!Array.isArray(task.release_evidence_pending) || task.release_evidence_pending.some((item) => typeof item !== "string" || !item.trim()))) {
       throw new Error("Invalid release_evidence_pending for " + task.id);
     }
-    if (task.completion_version !== undefined && task.completion_version !== 2) {
+    if (task.completion_version !== undefined && ![2, 3].includes(task.completion_version)) {
       throw new Error("Invalid completion_version for " + task.id);
     }
     if (task.status === "completed" && task.issue_url) {
-      const evidence = task.release_evidence;
-      if (task.completion_version !== 2 || !evidence || evidence.schema_version !== 1 ||
-          typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
-          typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
-          !evidence.pr_workflows || typeof evidence.pr_workflows !== "object" || Array.isArray(evidence.pr_workflows) ||
-          Object.keys(evidence.pr_workflows).length < 2 ||
-          !Object.hasOwn(evidence.pr_workflows, "CI") || !Object.hasOwn(evidence.pr_workflows, "Browser E2E") ||
-          evidence.merge_commit_sha !== task.commit_sha ||
-          !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
-          !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
-          evidence.deployment_conclusion !== "success" ||
-          !evidence.deployment_health_steps ||
-          !Number.isSafeInteger(evidence.deployment_health_steps.worker_health?.number) ||
-          evidence.deployment_health_steps.worker_health.number < 1 ||
-          evidence.deployment_health_steps.worker_health.conclusion !== "success" ||
-          !Number.isSafeInteger(evidence.deployment_health_steps.homepage_smoke?.number) ||
-          evidence.deployment_health_steps.homepage_smoke.number < 1 ||
-          evidence.deployment_health_steps.homepage_smoke.conclusion !== "success") {
-        throw new Error("Completed task " + task.id + " is missing verified release evidence.");
-      }
-      for (const [name, run] of Object.entries(evidence.pr_workflows)) {
-        if (!name || !run || !Number.isSafeInteger(run.run_id) || run.run_id < 1 ||
-            run.head_sha !== evidence.pr_head_sha || !Number.isSafeInteger(run.run_number) || run.run_number < 1) {
-          throw new Error("Invalid PR workflow release evidence for " + task.id);
+      if (task.completion_version === 2) {
+        const evidence = task.release_evidence;
+        if (!evidence || evidence.schema_version !== 1 ||
+            typeof evidence.pr_head_sha !== "string" || !evidence.pr_head_sha.trim() ||
+            typeof evidence.merge_commit_sha !== "string" || !evidence.merge_commit_sha.trim() ||
+            !evidence.pr_workflows || typeof evidence.pr_workflows !== "object" || Array.isArray(evidence.pr_workflows) ||
+            Object.keys(evidence.pr_workflows).length < 2 ||
+            !Object.hasOwn(evidence.pr_workflows, "CI") || !Object.hasOwn(evidence.pr_workflows, "Browser E2E") ||
+            evidence.merge_commit_sha !== task.commit_sha ||
+            !Number.isSafeInteger(evidence.main_ci_run_id) || evidence.main_ci_run_id < 1 ||
+            !Number.isSafeInteger(evidence.deployment_run_id) || evidence.deployment_run_id < 1 ||
+            evidence.deployment_conclusion !== "success" ||
+            !evidence.deployment_health_steps ||
+            !Number.isSafeInteger(evidence.deployment_health_steps.worker_health?.number) ||
+            evidence.deployment_health_steps.worker_health.number < 1 ||
+            evidence.deployment_health_steps.worker_health.conclusion !== "success" ||
+            !Number.isSafeInteger(evidence.deployment_health_steps.homepage_smoke?.number) ||
+            evidence.deployment_health_steps.homepage_smoke.number < 1 ||
+            evidence.deployment_health_steps.homepage_smoke.conclusion !== "success") {
+          throw new Error("Completed task " + task.id + " is missing verified release evidence.");
         }
+        for (const [name, run] of Object.entries(evidence.pr_workflows)) {
+          if (!name || !run || !Number.isSafeInteger(run.run_id) || run.run_id < 1 ||
+              run.head_sha !== evidence.pr_head_sha || !Number.isSafeInteger(run.run_number) || run.run_number < 1) {
+            throw new Error("Invalid PR workflow release evidence for " + task.id);
+          }
+        }
+      } else if (task.completion_version === 3) {
+        const evidence = task.no_op_evidence;
+        let issueNumber = null;
+        try {
+          const parsed = new URL(task.issue_url);
+          const match = parsed.pathname.match(/^\\/[^/]+\\/[^/]+\\/issues\\/([1-9][0-9]*)$/);
+          if (parsed.protocol === "https:" && parsed.hostname === "github.com" && !parsed.search && !parsed.hash && match) issueNumber = Number(match[1]);
+        } catch {
+          issueNumber = null;
+        }
+        try {
+          validateNoOpEvidence(evidence, { requireValidation: true });
+        } catch (error) {
+          throw new Error("Completed no-op task " + task.id + " has invalid evidence: " + String(error?.message || error));
+        }
+        if (evidence.task_id !== task.id || evidence.issue_number !== issueNumber ||
+            evidence.base_sha !== task.commit_sha || evidence.task_attempt !== task.attempt_count ||
+            task.release_evidence !== undefined) {
+          throw new Error("Completed no-op task " + task.id + " has mismatched task, issue, commit or attempt evidence.");
+        }
+      } else {
+        throw new Error("Completed task " + task.id + " is missing verified release evidence.");
       }
     }
   }
