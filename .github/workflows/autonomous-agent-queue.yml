@@ -124,7 +124,7 @@ jobs:
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count }}
         run: |
           set -euo pipefail
-          EXISTING="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" | jq -c 'add // []' | node .github/agents/task-issue-link.mjs "$TASK_ID")"
+          EXISTING="$(gh api --paginate --jq '.[] | select(.body? | strings | contains("<!-- queue-task-id: ")) | select(has("pull_request") | not) | {body: (.body | match("<!-- queue-task-id: [a-z0-9-]+ -->").string), user: {login: .user.login, type: .user.type}, url, html_url} | tojson' "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" | node .github/agents/task-issue-link.mjs "$TASK_ID")"
           if [ -n "$EXISTING" ]; then
             URL="$EXISTING"
             ISSUE_NUMBER="${URL##*/}"
@@ -152,6 +152,15 @@ jobs:
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
           ARTIFACT_NAME="agent-queue-context-$GITHUB_RUN_ID"
+          DISPATCH_MARKER="<!-- agent-dispatch-v1:$GITHUB_RUN_ID:$TASK_ID:$ATTEMPT_COUNT -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq -c 'add // []')"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$DISPATCH_MARKER" 'any(.[]; (.body // "") | contains($marker))' >/dev/null; then
+            echo "Dispatch already reserved for this run, task and attempt; refusing duplicate dispatch."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
+            -f body="$DISPATCH_MARKER
+          Dispatch reserved by queue run $GITHUB_RUN_ID for task $TASK_ID attempt $ATTEMPT_COUNT."
           gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
             -f task="$TASK_DESCRIPTION" \
             -f task_id="$TASK_ID" \
