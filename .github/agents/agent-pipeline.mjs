@@ -54,6 +54,52 @@ export const SPECIALIST_RESPONSE_SCHEMA = Object.freeze({
   },
 });
 
+export const QA_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["approved", "findings", "untested_criteria"],
+  properties: {
+    approved: { type: "BOOLEAN" },
+    findings: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["criterion", "severity", "evidence", "recommendation"],
+        properties: {
+          criterion: { type: "STRING" },
+          severity: { type: "STRING", enum: ["critical", "high", "medium", "low"] },
+          evidence: { type: "STRING" },
+          recommendation: { type: "STRING" },
+        },
+      },
+    },
+    untested_criteria: { type: "ARRAY", items: { type: "STRING" } },
+  },
+});
+
+export const SECURITY_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["approved", "gate", "findings"],
+  properties: {
+    approved: { type: "BOOLEAN" },
+    gate: { type: "STRING", enum: ["PASS", "BLOCK"] },
+    findings: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["severity", "file", "line", "vulnerability", "evidence", "remediation"],
+        properties: {
+          severity: { type: "STRING", enum: ["critical", "high", "medium", "low", "info"] },
+          file: { type: "STRING" },
+          line: { type: "INTEGER", nullable: true },
+          vulnerability: { type: "STRING" },
+          evidence: { type: "STRING" },
+          remediation: { type: "STRING" },
+        },
+      },
+    },
+  },
+});
+
 const SEVERITIES = Object.freeze(["critical", "high", "medium", "low"]);
 const SECURITY_SEVERITIES = Object.freeze(["critical", "high", "medium", "low", "info"]);
 
