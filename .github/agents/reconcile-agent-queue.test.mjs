@@ -251,23 +251,42 @@ test("does not process the same failure comment twice after a retry starts", asy
   assert.equal(result.queue.tasks[0].failure_kind, undefined);
 });
 
-test("agent output limit failures are blocked with an agent-specific reason, not a provider failure", async () => {
+test("agent output-contract failures receive a bounded retry and block after the attempt limit", async () => {
   const now = Date.parse("2026-12-02T00:00:00.000Z");
-  const payload = Buffer.from(JSON.stringify({
-    kind: "agent_output_error",
-    retry_after: null,
-    message: "Developer returned no changes or exceeded the 5-file limit."
-  })).toString("base64");
-  const result = await reconcileQueue(queueWith(), {
-    getIssueComments: async () => [{ id: 501, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" }],
+  const makeComment = (kind, message, id = 501) => {
+    const payload = Buffer.from(JSON.stringify({ kind, retry_after: null, message })).toString("base64");
+    return { id, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" };
+  };
+  const newFailure = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [makeComment("agent_output_error", "Developer returned no changes or exceeded the 5-file limit.")],
     getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
-    now
+    now,
   });
-  assert.equal(result.queue.tasks[0].status, "blocked");
-  assert.equal(result.queue.tasks[0].failure_kind, "agent_output_error");
-  assert.equal(result.queue.tasks[0].retry_after, null);
-  assert.match(result.queue.tasks[0].blocked_reason, /Agent output was empty or exceeded the five-file limit/);
-  assert.doesNotMatch(result.queue.tasks[0].blocked_reason, /provider failure/i);
+  assert.equal(newFailure.queue.tasks[0].status, "retry_wait");
+  assert.equal(newFailure.queue.tasks[0].failure_kind, "agent_output_error");
+  assert.equal(Date.parse(newFailure.queue.tasks[0].retry_after), now + 15 * 60_000);
+  assert.equal(newFailure.queue.tasks[0].attempt_count, 2);
+  assert.match(newFailure.queue.tasks[0].checkpoint, /bounded retry/);
+
+  const legacyFailure = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [makeComment("provider_error", "Developer output must contain 1-5 files and a notes array.", 502)],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
+    now,
+  });
+  assert.equal(legacyFailure.queue.tasks[0].status, "retry_wait");
+  assert.equal(legacyFailure.queue.tasks[0].failure_kind, "provider_error");
+  assert.equal(Date.parse(legacyFailure.queue.tasks[0].retry_after), now + 15 * 60_000);
+
+  const exhaustedQueue = queueWith();
+  exhaustedQueue.tasks[0].attempt_count = 4;
+  const exhausted = await reconcileQueue(exhaustedQueue, {
+    getIssueComments: async () => [makeComment("agent_output_error", "Developer output must contain 1-5 files and a notes array.", 503)],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
+    now,
+  });
+  assert.equal(exhausted.queue.tasks[0].status, "blocked");
+  assert.equal(exhausted.queue.tasks[0].retry_after, null);
+  assert.match(exhausted.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
 });
 
 test("monthly quota failure waits for the provider window without paid fallback", async () => {

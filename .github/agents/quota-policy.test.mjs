@@ -48,15 +48,17 @@ test("HTTP-success malformed model output is classified separately and is not re
   assert.equal(result.retry_after, null);
 });
 
-test("agent output that is empty or exceeds the five-file limit is not mislabeled as a provider failure", () => {
+test("agent output contract failures receive a bounded retry instead of a permanent provider block", () => {
   const messages = [
     "Developer returned no changes or exceeded the 5-file limit.",
     "Developer returned no files or exceeded the 5-file limit.",
+    "Developer output must contain 1-5 files and a notes array.",
+    "Developer output must declare changes or no_changes, files, notes and no_change_evidence.",
   ];
   for (const message of messages) {
     const result = classifyGeminiFailure({ status: 0, message, now });
     assert.equal(result.kind, "agent_output_error");
-    assert.equal(result.retry_after, null);
+    assert.equal(Date.parse(result.retry_after), now + 15 * 60_000);
     assert.equal(result.provider_status, null);
   }
 });
