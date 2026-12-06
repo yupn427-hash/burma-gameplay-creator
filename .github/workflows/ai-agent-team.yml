@@ -112,10 +112,6 @@ on:
         description: "Dispatcher run ID containing the validated queue context artifact"
         required: false
         type: string
-      context_artifact_name:
-        description: "Immutable queue context artifact name created by the dispatcher"
-        required: false
-        type: string
   issues:
     types: [opened, reopened, labeled]
 
@@ -208,7 +204,7 @@ jobs:
         if: ${{ inputs.task_id != '' }}
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.context_artifact_name }}
+          name: agent-queue-context-${{ inputs.context_artifact_run_id }}
           path: /tmp/agent-context
           run-id: ${{ inputs.context_artifact_run_id }}
           github-token: ${{ github.token }}
