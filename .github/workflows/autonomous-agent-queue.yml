@@ -55,7 +55,7 @@ jobs:
           const raw = await fs.readFile(file, 'utf8');
           const value = JSON.parse(raw);
           if (value.schema_version !== 1) throw new Error('Maintenance evidence schema is invalid.');
-          if (Buffer.byteLength(raw, 'utf8') > 20000) throw new Error('Maintenance evidence exceeds the 20 KB limit.');
+          if (Buffer.byteLength(raw, 'utf8') > 1024 * 1024) throw new Error('Maintenance evidence exceeds the 1 MiB artifact limit.');
           const compact = JSON.stringify(value);
           await fs.writeFile(file, compact, 'utf8');
 
