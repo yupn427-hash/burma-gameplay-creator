@@ -28,6 +28,38 @@ test("prioritizes the current project charter and runtime manifest over historic
   ]);
 });
 
+test("includes nested application routes and components while excluding protected integration paths", () => {
+  const selected = selectProjectContextFiles([
+    "src/routes/_authenticated/account.tsx",
+    "src/components/app/AppShell.tsx",
+    "src/components/ui/button.tsx",
+    "src/integrations/supabase/client.ts",
+    "src/server.ts",
+    "src/styles.css",
+  ]);
+  assert.deepEqual(selected, [
+    "src/components/app/AppShell.tsx",
+    "src/components/ui/button.tsx",
+    "src/routes/_authenticated/account.tsx",
+    "src/styles.css",
+  ]);
+});
+
+test("prioritizes application implementation over unrelated Agent Ops files", () => {
+  const selected = selectProjectContextFiles([
+    ".github/agents/a-agent.mjs",
+    "src/routes/voiceover.tsx",
+    "src/components/app/nav.ts",
+    "package.json",
+  ]);
+  assert.deepEqual(selected, [
+    "package.json",
+    "src/components/app/nav.ts",
+    "src/routes/voiceover.tsx",
+    ".github/agents/a-agent.mjs",
+  ]);
+});
+
 test("selection is deterministic and respects the file limit", () => {
   const files = ["src/routes/z.tsx", "src/lib/a.ts", "README.md", "package.json"];
   assert.deepEqual(selectProjectContextFiles(files, 2), ["README.md", "package.json"]);
