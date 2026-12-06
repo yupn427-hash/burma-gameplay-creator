@@ -30,6 +30,17 @@ describe("Voice Over local project history", () => {
     ]))).toEqual([makeProject("ok")]);
   });
 
+  it("preserves custom delivery directions and accepts legacy projects without them", () => {
+    const legacy = makeProject("legacy");
+    const custom = { ...makeProject("custom"), customStyle: "Speak clearly and confidently at a fast pace." };
+    expect(parseVoiceoverHistory(JSON.stringify([legacy, custom]))).toEqual([legacy, custom]);
+  });
+
+  it("rejects oversized custom delivery directions", () => {
+    const invalid = { ...makeProject("invalid"), customStyle: "x".repeat(181) };
+    expect(parseVoiceoverHistory(JSON.stringify([invalid]))).toEqual([]);
+  });
+
   it("restores legacy projects with the standard script length", () => {
     const legacy = { ...makeProject("legacy") } as Partial<VoiceoverProject>;
     delete legacy.scriptLength;
