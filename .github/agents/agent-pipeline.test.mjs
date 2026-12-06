@@ -4,6 +4,8 @@ import {
   CORE_AGENT_ROLES,
   DEVELOPER_RESPONSE_SCHEMA,
   ON_DEMAND_SPECIALISTS,
+  QA_RESPONSE_SCHEMA,
+  SECURITY_RESPONSE_SCHEMA,
   SPECIALIST_RESPONSE_SCHEMA,
   evaluateIndependentReview,
   requiresOwnerApproval,
@@ -55,6 +57,9 @@ test("exports Gemini response schemas matching Developer and specialist contract
   assert.deepEqual(DEVELOPER_RESPONSE_SCHEMA.properties.outcome.enum, ["changes", "no_changes"]);
   assert.deepEqual(Object.keys(DEVELOPER_RESPONSE_SCHEMA.properties), ["outcome", "files", "notes", "no_change_evidence"]);
   assert.deepEqual(SPECIALIST_RESPONSE_SCHEMA.required, ["findings", "constraints", "recommendations"]);
+  assert.deepEqual(QA_RESPONSE_SCHEMA.required, ["approved", "findings", "untested_criteria"]);
+  assert.deepEqual(SECURITY_RESPONSE_SCHEMA.required, ["approved", "gate", "findings"]);
+  assert.deepEqual(SECURITY_RESPONSE_SCHEMA.properties.gate.enum, ["PASS", "BLOCK"]);
 });
 
 test("requires owner approval for database, deployment and sensitive-path changes", () => {
