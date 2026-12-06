@@ -23,7 +23,7 @@ const CHIEF_RESPONSE_SCHEMA = {
     plan: { type: "ARRAY", items: { type: "STRING" } },
     acceptance_criteria: { type: "ARRAY", items: { type: "STRING" } },
     risks: { type: "ARRAY", items: { type: "STRING" } },
-    specialists: { type: "ARRAY", items: { type: "STRING" } },
+    specialists: { type: "ARRAY", items: { type: "STRING", enum: ["research", "product_design", "database", "devops", "performance"] } },
     proposal_decisions: {
       type: "ARRAY",
       items: {
@@ -315,6 +315,7 @@ if (MODE === "debug") {
       "\n\nAdvisory roadmap and maintenance task proposals (do not insert them into the queue):\n" + JSON.stringify(roadmapReviewInput.proposals) +
       "\n\nCreate a concise implementation plan, select only necessary on-demand specialists, and review every supplied proposal.",
     context,
+    "chief",
   );
   const selectedSpecialists = selectOnDemandSpecialists({
     task: TASK,
