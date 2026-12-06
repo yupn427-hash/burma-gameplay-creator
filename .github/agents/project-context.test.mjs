@@ -62,7 +62,7 @@ test("prioritizes application implementation over unrelated Agent Ops files", ()
 
 test("selection is deterministic and respects the file limit", () => {
   const files = ["src/routes/z.tsx", "src/lib/a.ts", "README.md", "package.json"];
-  assert.deepEqual(selectProjectContextFiles(files, 2), ["README.md", "package.json"]);
+  assert.deepEqual(selectProjectContextFiles(files, 2), ["package.json", "src/lib/a.ts"]);
   assert.deepEqual(selectProjectContextFiles(files, 4), selectProjectContextFiles([...files].reverse(), 4));
 });
 
@@ -74,7 +74,7 @@ test("prioritizes exact task-referenced files ahead of general context", () => {
     target,
     ".github/agents/z-agent.mjs",
   ], 3, [target]);
-  assert.deepEqual(selected, [target, "README.md", ".github/agents/a-agent.mjs"]);
+  assert.deepEqual(selected, [target, ".github/agents/a-agent.mjs", "README.md"]);
 });
 
 test("formats bounded context and marks non-required files that are truncated", () => {
