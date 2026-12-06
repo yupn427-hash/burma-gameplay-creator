@@ -33,7 +33,7 @@ export function parseProjectedTaskIssues(input) {
     if (!Array.isArray(parsed)) throw new Error("Projected task issue JSON must be an array.");
     return parsed;
   }
-  return trimmed.split(/\\r?\\n/).map((line) => JSON.parse(line));
+  return trimmed.split(/\r?\n/).map((line) => JSON.parse(line));
 }
 
 function main() {
@@ -41,7 +41,7 @@ function main() {
   if (!taskId) throw new Error("Task id is required.");
   const issues = parseProjectedTaskIssues(fs.readFileSync(0, "utf8") || "[]");
   const url = findTaskIssueUrl(issues, taskId);
-  if (url) process.stdout.write(url + "\\n");
+  if (url) process.stdout.write(url + "\n");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
