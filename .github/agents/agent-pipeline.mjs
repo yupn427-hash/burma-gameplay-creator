@@ -63,19 +63,37 @@ function validateChief(value) {
 }
 
 function validateDeveloper(value) {
-  if (!hasExactKeys(value, ["files", "notes"]) ||
-      !Array.isArray(value.files) ||
-      value.files.length < 1 ||
-      value.files.length > 5 ||
-      !stringArray(value.notes, { max: 20 })) {
-    throw new Error("Developer output must contain 1-5 files and a notes array.");
+  if (!isRecord(value) || !["changes", "no_changes"].includes(value.outcome) ||
+      !Array.isArray(value.files) || !stringArray(value.notes, { max: 20 }) ||
+      !Array.isArray(value.no_change_evidence)) {
+    throw new Error("Developer output must declare changes or no_changes, files, notes and no_change_evidence.");
   }
-  for (const file of value.files) {
-    if (!hasExactKeys(file, ["path", "content"]) ||
-        typeof file.path !== "string" || !file.path.trim() ||
-        typeof file.content !== "string") {
-      throw new Error("Developer output contains an invalid file entry.");
+  if (value.outcome === "changes") {
+    if (!hasExactKeys(value, ["outcome", "files", "notes", "no_change_evidence"]) ||
+        value.files.length < 1 || value.files.length > 5 || value.no_change_evidence.length !== 0) {
+      throw new Error("Developer changes output must contain 1-5 files and an empty no_change_evidence array.");
     }
+    for (const file of value.files) {
+      if (!hasExactKeys(file, ["path", "content"]) || typeof file.path !== "string" ||
+          !file.path.trim() || typeof file.content !== "string") {
+        throw new Error("Developer output contains an invalid file entry.");
+      }
+    }
+    return value;
+  }
+  if (!hasExactKeys(value, ["outcome", "files", "notes", "no_change_evidence"]) ||
+      value.files.length !== 0 || value.no_change_evidence.length < 1 || value.no_change_evidence.length > 12) {
+    throw new Error("Developer no_changes output must contain no files and 1-12 evidence entries.");
+  }
+  const criteria = new Set();
+  for (const entry of value.no_change_evidence) {
+    if (!hasExactKeys(entry, ["criterion", "rationale", "files"]) ||
+        typeof entry.criterion !== "string" || !entry.criterion.trim() ||
+        typeof entry.rationale !== "string" || !entry.rationale.trim() ||
+        !stringArray(entry.files, { min: 1, max: 5 }) || criteria.has(entry.criterion.trim())) {
+      throw new Error("Developer no_changes output contains invalid or duplicate criterion evidence.");
+    }
+    criteria.add(entry.criterion.trim());
   }
   return value;
 }
