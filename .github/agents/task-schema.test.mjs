@@ -29,6 +29,7 @@ test("publishes a versioned machine-readable task schema", async () => {
   assert.deepEqual(schema.required, ["schema_version", "tasks"]);
   assert.ok(schema.$defs.task.required.includes("attempt_count"));
   assert.ok(schema.$defs.task.required.includes("checkpoint"));
+  assert.ok(schema.$defs.task.properties.status.enum.includes("cancelled"));
 });
 test("accepts a task that satisfies the queue contract", async (t) => {
   const root = await fixture([baseTask("valid-task")]);
