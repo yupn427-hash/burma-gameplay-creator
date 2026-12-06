@@ -3,8 +3,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mergeGoalPlanIntoQueue } from "./goal-plan-queue.mjs";
-import { isTrustedAgentComment, parseAgentGoalPlanComment } from "./import-parser.mjs";
-export { isTrustedAgentComment } from "./import-parser.mjs";
+import { isTrustedAgentComment, parseAgentGoalPlanComment, TRUSTED_AGENT_LOGIN } from "./import-parser.mjs";
+export { isTrustedAgentComment, TRUSTED_AGENT_LOGIN };
 import { reconcileChiefProposalReview } from "./chief-proposal-queue.mjs";
 import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evidence.mjs";
 import { writeQueueStatePair } from "./queue-state-persistence.mjs";
@@ -13,7 +13,6 @@ import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
 const MAX_ATTEMPTS = 4;
-
 
 
 async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, repositoryOwner, now }) {
