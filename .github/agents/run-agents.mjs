@@ -181,9 +181,9 @@ async function askAgent(role, prompt, context, contractRole = null) {
     const error = new Error(agentLabel + " returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "EMPTY_MODEL_RESPONSE"; throw error;
   }
+  let parsed;
   try {
-    const parsed = parseModelJsonObject(output, agentLabel);
-    return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+    parsed = parseModelJsonObject(output, agentLabel);
   }
   catch (cause) {
     const detail = finishReason === "MAX_TOKENS" ? "response may have been truncated by the provider" : "response content was not one complete JSON object";
@@ -191,6 +191,7 @@ async function askAgent(role, prompt, context, contractRole = null) {
     const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + "; parser: " + parserDetail + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
+  return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
