@@ -98,8 +98,9 @@ describe("Voice Over Studio", () => {
       text: "Hello gaming world",
       style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
     });
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(toast.error).not.toHaveBeenCalled();
+    await waitFor(() => expect(toast.success.mock.calls.length + toast.error.mock.calls.length).toBeGreaterThan(0));
+    expect(toast.error.mock.calls).toEqual([]);
+    expect(toast.success).toHaveBeenCalled();
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
