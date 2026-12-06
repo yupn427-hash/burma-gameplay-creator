@@ -397,7 +397,7 @@ export function runGhWithRetry(args, {
       }
       const rateLimited = /rate limit|abuse detection|HTTP 429/i.test(githubCliErrorDetail(error));
       const delay = rateLimited
-        ? Math.min(30000, 5000 * (2 ** (attempt - 1)))
+        ? Math.min(60000, 15000 * (2 ** (attempt - 1)))
         : Math.min(8000, 1000 * (2 ** (attempt - 1)));
       console.warn("Retryable GitHub API failure; retrying read-only request in " + delay + " ms (attempt " + attempt + "/" + maxAttempts + ").");
       sleep(delay);
