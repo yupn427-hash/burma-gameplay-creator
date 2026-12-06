@@ -57,3 +57,14 @@ test("verifies every referenced file hash against the checked-out base and re-ru
   await fs.writeFile(path.join(root, "src/example.ts"), "const unsafe = eval(input);\n");
   await assert.rejects(() => verifyNoOpEvidenceFiles(evidence, { root }), /source hash does not match/);
 });
+
+test("blocks no-op evidence whose existing source contains deterministic high-risk patterns", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-noop-security-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, "src", "lib"), { recursive: true });
+  const unsafe = "const result = eval(input);\n";
+  await fs.writeFile(path.join(root, "src", "lib", "example.ts"), unsafe);
+  const evidence = fixture();
+  evidence.no_change_evidence[0].files[0].sha256 = createHash("sha256").update(unsafe, "utf8").digest("hex");
+  await assert.rejects(() => verifyNoOpEvidenceFiles(evidence, { root }), /security scan blocked/);
+});

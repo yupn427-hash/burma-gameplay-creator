@@ -450,7 +450,7 @@ if (outcome === "no_changes") {
   validateNoOpEvidence(noOpEvidence);
   if (!process.env.AGENT_NOOP_PATH) throw new Error("AGENT_NOOP_PATH is required to persist no-op evidence.");
   const noOpText = JSON.stringify(noOpEvidence);
-  if (Buffer.byteLength(noOpText, "utf8") > 100000) throw new Error("No-op evidence exceeds the 100 KB artifact limit.");
+  if (Buffer.byteLength(noOpText, "utf8") > 40000) throw new Error("No-op evidence exceeds the 40 KB GitHub comment-safe artifact limit.");
   await fs.writeFile(process.env.AGENT_NOOP_PATH, noOpText + "\n", { encoding: "utf8", mode: 0o600 });
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "outcome=no_changes\n", "utf8");
   console.log("NO_OP_EVIDENCE " + JSON.stringify({ task_id: noOpEvidence.task_id, base_sha: noOpEvidence.base_sha, criteria: mappedEvidence.length, files: existingFiles.length, review_gate: review.passed }));

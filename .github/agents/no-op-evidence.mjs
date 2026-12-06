@@ -6,7 +6,7 @@ import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { scanSourceFiles } from "./agent-security-scan.mjs";
 
 const MARKER = /^<!-- agent-task-noop-v1:([A-Za-z0-9+/]+={0,2}) -->(?:\r?\n|$)/;
-const MAX_BYTES = 100_000;
+const MAX_BYTES = 40_000;
 const TEST_KEYS = ["build", "typecheck", "lint", "app_tests", "agent_tests", "security_scan"];
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const nonEmpty = (value) => typeof value === "string" && value.trim().length > 0;
