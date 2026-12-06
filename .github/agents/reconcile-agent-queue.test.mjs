@@ -13,7 +13,7 @@ test("projects owner task issue discovery to bounded metadata before reading CLI
   });
   assert.deepEqual(result, issues);
   assert.deepEqual(command.slice(0, 3), ["api", "--paginate", "--jq"]);
-  assert.match(command[3], /^\\.\\[\\] \\| select\\(/);
+  assert.match(command[3], /^\.\[\] \| select\(/);
   assert.match(command[3], /contains\("<!-- ai-agent-task -->"\)/);
   assert.match(command[3], /select\(has\("pull_request"\) \| not\)/);
   assert.match(command[3], /body: "<!-- ai-agent-task -->"/);
@@ -25,7 +25,7 @@ test("parses compact paginated owner issue output as one JSON object per line", 
   const output = [
     JSON.stringify({ number: 317, body: "<!-- ai-agent-task -->", user: { login: "acme" } }),
     JSON.stringify({ number: 318, body: "<!-- ai-agent-task -->", user: { login: "acme" } }),
-  ].join("\\n");
+  ].join("\n");
   const result = listOwnerTaskIssues("acme/repo", "acme", () => output);
   assert.deepEqual(result.map((issue) => issue.number), [317, 318]);
 });
