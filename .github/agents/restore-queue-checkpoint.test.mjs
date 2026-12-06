@@ -494,3 +494,17 @@ test("rejects compressed checkpoint payloads that exceed the compressed byte lim
     /invalid or oversized base64/,
   );
 });
+
+test("rejects compressed checkpoints whose decompressed JSON exceeds the restore limit", () => {
+  const compressed = gzipSync(Buffer.alloc(6 * 1024 * 1024 + 1, "a"), { level: 9 });
+  const digest = createHash("sha256").update(compressed).digest("hex");
+  const oversized = {
+    id: 5,
+    user: { login: "github-actions[bot]", type: "Bot" },
+    body: "<!-- agent-queue-state-v2:" + digest + ":" + compressed.toString("base64") + " -->",
+  };
+  assert.throws(
+    () => prepareQueueCheckpoint([oversized], { now: NOW }),
+    /corrupt or exceeds the decompressed size limit/,
+  );
+});
