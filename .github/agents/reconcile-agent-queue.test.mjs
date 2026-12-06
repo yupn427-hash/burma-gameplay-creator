@@ -12,11 +12,22 @@ test("projects owner task issue discovery to bounded metadata before reading CLI
     return issues;
   });
   assert.deepEqual(result, issues);
-  assert.deepEqual(command.slice(0, 4), ["api", "--paginate", "--slurp", "--jq"]);
-  assert.match(command[4], /contains\("<!-- ai-agent-task -->"\)/);
-  assert.match(command[4], /select\(has\("pull_request"\) \| not\)/);
-  assert.match(command[4], /body: "<!-- ai-agent-task -->"/);
-  assert.equal(command[5], "repos/acme/repo/issues?state=all&creator=acme&per_page=100");
+  assert.deepEqual(command.slice(0, 3), ["api", "--paginate", "--jq"]);
+  assert.match(command[3], /^\\.\\[\\] \\| select\\(/);
+  assert.match(command[3], /contains\("<!-- ai-agent-task -->"\)/);
+  assert.match(command[3], /select\(has\("pull_request"\) \| not\)/);
+  assert.match(command[3], /body: "<!-- ai-agent-task -->"/);
+  assert.match(command[3], /tojson$/);
+  assert.equal(command[4], "repos/acme/repo/issues?state=all&creator=acme&per_page=100");
+});
+
+test("parses compact paginated owner issue output as one JSON object per line", () => {
+  const output = [
+    JSON.stringify({ number: 317, body: "<!-- ai-agent-task -->", user: { login: "acme" } }),
+    JSON.stringify({ number: 318, body: "<!-- ai-agent-task -->", user: { login: "acme" } }),
+  ].join("\\n");
+  const result = listOwnerTaskIssues("acme/repo", "acme", () => output);
+  assert.deepEqual(result.map((issue) => issue.number), [317, 318]);
 });
 
 function queueWith(status = "in_progress") {
