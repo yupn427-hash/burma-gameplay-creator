@@ -162,6 +162,33 @@ export async function verifyContext({ inputDir, runId, taskId }) {
   };
 }
 
+export function validateDispatcherRun(run, expectedRunId, expectedRepository) {
+  if (!run || typeof run !== "object" || Array.isArray(run)) {
+    throw new Error("Dispatcher workflow run metadata is invalid.");
+  }
+  if (!Number.isSafeInteger(Number(expectedRunId)) || Number(expectedRunId) < 1 ||
+      run.id !== Number(expectedRunId)) {
+    throw new Error("Dispatcher workflow run ID does not match the requested artifact source.");
+  }
+  if (run.name !== "Autonomous Agent Queue Dispatcher" ||
+      run.path !== ".github/workflows/autonomous-agent-queue.yml" ||
+      run.head_branch !== "main" ||
+      !["schedule", "workflow_dispatch"].includes(run.event) ||
+      !["in_progress", "completed"].includes(run.status) ||
+      !/^[a-f0-9]{40}$/i.test(run.head_sha || "") ||
+      run.repository?.full_name !== expectedRepository) {
+    throw new Error("Artifact source is not a trusted main-branch queue dispatcher run.");
+  }
+  return {
+    run_id: run.id,
+    workflow: run.name,
+    branch: run.head_branch,
+    event: run.event,
+    status: run.status,
+    head_sha: run.head_sha,
+  };
+}
+
 async function main() {
   const [command, ...argv] = process.argv.slice(2);
   const values = parseArgs(argv);
@@ -185,7 +212,23 @@ async function main() {
     console.log(JSON.stringify(result));
     return;
   }
-  throw new Error("Command must be pack or verify.");
+  if (command === "verify-run") {
+    const raw = await fs.readFile(required(values, "run-json"), "utf8");
+    let run;
+    try {
+      run = JSON.parse(raw);
+    } catch {
+      throw new Error("Dispatcher workflow run response is not valid JSON.");
+    }
+    const result = validateDispatcherRun(
+      run,
+      required(values, "run-id"),
+      required(values, "repository"),
+    );
+    console.log(JSON.stringify(result));
+    return;
+  }
+  throw new Error("Command must be pack, verify, or verify-run.");
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
