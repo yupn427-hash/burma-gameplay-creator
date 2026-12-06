@@ -89,7 +89,7 @@ test("prioritizes exact task-referenced files ahead of general context", () => {
     target,
     ".github/agents/z-agent.mjs",
   ], 3, [target]);
-  assert.deepEqual(selected, [target, ".github/agents/a-agent.mjs", "README.md"]);
+  assert.deepEqual(selected, [target, ".github/agents/a-agent.mjs", ".github/agents/z-agent.mjs"]);
 });
 
 test("formats bounded context and marks non-required files that are truncated", () => {
