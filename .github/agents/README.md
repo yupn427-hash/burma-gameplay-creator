@@ -66,31 +66,21 @@ The GitHub-connected client must have permission to create issues in this reposi
 - A write token is exposed only to the later branch-push/PR-creation steps, after generated code has finished running.
 - The separate policy workflow has no `contents: write` or `pull-requests: write` permission and cannot merge PRs.
 
-## Autonomous organization foundation
+## Optional manual queue tools
 
-The long-term organization charter, staged capability roadmap and durable execution state are tracked in:
-- `.github/agents/PROJECT.md` — mission, roles, lifecycle and completion rules.
-- `.github/agents/ROADMAP.md` — staged implementation plan; unchecked items are not implemented or fully verified yet.
-- `.github/agents/state.json` — current organization checkpoint and free-tier-only policy.
+The durable task queue remains available as an optional tool for the project owner. It is not scheduled and does not start background work automatically. Start it only when you choose **Actions → Autonomous Agent Queue Dispatcher → Run workflow**.
+
+The queue definitions and checkpoint logic are tracked in:
+- `.github/agents/PROJECT.md` — project and Agent Team operating charter.
+- `.github/agents/ROADMAP.md` — staged proposals; unchecked items are not implemented or fully verified.
+- `.github/agents/state.json` — organization checkpoint and free-tier-only policy.
 - `.github/agents/tasks.json` — prioritized task queue.
 - `.github/agents/task-queue.mjs` — queue state machine for claiming, retrying, completing and recovering tasks.
 
-The task queue is integrated with the scheduled/manual dispatcher in `.github/workflows/autonomous-agent-queue.yml`. The dispatcher runs every six hours (`23 */6 * * *`) and can also be started manually with **Actions → Autonomous Agent Queue Dispatcher → Run workflow**. This is periodic GitHub Actions execution, not an always-on worker.
+Each manual dispatcher run restores the trusted checkpoint from project issue #78, publishes read-only discovery, reconciles previous task issues against PR merge evidence, recovers stale work, claims at most one ready task, dispatches the Agent Team and persists the updated checkpoint. A task PR that is still open remains `awaiting_validation`; a task is completed only after the dispatcher verifies that its PR was merged into `main`.
 
-Each dispatcher run restores the latest trusted queue checkpoint from project issue #78, publishes read-only discovery, reconciles task issues against PR merge evidence, recovers stale work, claims at most one ready task, dispatches the Agent Team, and persists the updated queue/state checkpoint back to issue #78. A task PR that is still open remains `awaiting_validation`; merge evidence is reconciled on a later dispatcher run.
-
-The queue and checkpoint helpers are covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs` and `.github/agents/restore-queue-checkpoint.test.mjs`. The `Validate Agent Queue` workflow runs the agent maintenance tests for pull requests touching Agent Ops files.
-
-### Scheduled/Manual Queue Dispatcher (Issue #78)
-
-- **Schedule:** Every six hours, with manual dispatch also available from GitHub Actions.
-- **One task per run:** The dispatcher claims no more than one ready task per run. Dependencies and retry-after timestamps are respected.
-- **Durable checkpoint:** Project issue #78 stores the trusted machine-readable queue and organization state snapshot.
-- **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four automatic attempts it is blocked for owner review.
-- **Task completion:** A task is not marked complete merely because an Agent Team run succeeded. The dispatcher reconciles the linked PR and records completion only after it verifies that the PR was merged into `main`.
-- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix scheduled run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
-
+The dispatcher supports bounded retries. An `in_progress` task older than 90 minutes is treated as stale and moved to retry backoff; after four automatic attempts it is blocked for owner review. The owner can inspect the queue and start a manual run when needed. This is not a 24/7 worker and no cron schedule is enabled.
 
 ### Cancelled queue tasks
 
-When an unmerged task PR is closed, reconciliation checks its GitHub issue-event history. If the repository owner is the recorded closing actor, the task becomes `cancelled` and is excluded from automatic claiming. If another actor closed it, the existing bounded retry policy applies. If the closing actor or event history cannot be verified, the task becomes `blocked` for owner review; the dispatcher does not guess or retry. Cancelled tasks remain in the durable checkpoint for auditability.
+When an unmerged task PR is closed, reconciliation checks its GitHub issue-event history. If the repository owner is the recorded closing actor, the task becomes `cancelled` and is excluded from future manual claims. If another actor closed it, the existing bounded retry policy applies. If the closing actor or event history cannot be verified, the task becomes `blocked` for owner review; the dispatcher does not guess or retry. Cancelled tasks remain in the durable checkpoint for auditability.
