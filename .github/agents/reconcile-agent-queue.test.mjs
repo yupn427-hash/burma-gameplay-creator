@@ -372,3 +372,120 @@ test("a malformed goal-plan on one task does not abort reconciliation of another
   assert.equal(result.queue.tasks[1].status, "completed");
   assert.equal(result.queue.tasks[1].commit_sha, "abc123");
 });
+
+
+function standaloneGoalPlanIssue(number, { author = "acme", marker = true, pullRequest = false } = {}) {
+  return {
+    number,
+    user: { login: author },
+    body: marker ? "Owner-approved Agent Team task.\\n<!-- ai-agent-task -->" : "Ordinary issue without the task marker.",
+    ...(pullRequest ? { pull_request: { url: "https://api.github.com/repos/acme/repo/pulls/" + number } } : {}),
+  };
+}
+
+function goalPlanComment(plan, author = bot) {
+  const payload = Buffer.from(JSON.stringify(plan)).toString("base64");
+  return { user: author, body: "<!-- agent-goal-plan-v1:" + payload + " -->" };
+}
+
+function standalonePlan() {
+  return {
+    goal: { id: "goal-standalone-import", title: "Standalone goal", outcome: "Import safely", acceptance_criteria: ["Imported once"] },
+    tasks: [
+      { id: "standalone-task-a", title: "First task", acceptance_criteria: ["First is queued"], priority: 10, risk: "low", dependencies: [] },
+      { id: "standalone-task-b", title: "Second task", acceptance_criteria: ["Second is queued"], priority: 5, risk: "low", dependencies: ["standalone-task-a"] },
+    ],
+  };
+}
+
+test("imports a validated plan from a standalone owner-authored task issue and remains idempotent", async () => {
+  const now = Date.parse("2026-12-06T00:00:00.000Z");
+  const issue = standaloneGoalPlanIssue(317);
+  const checkpoint = goalPlanComment(standalonePlan());
+  const options = {
+    getOwnerIssues: async () => [issue],
+    getIssueComments: async (number) => number === 317 ? [checkpoint] : [],
+    getPullRequest: async () => { throw new Error("No pull request should be inspected for a newly imported task."); },
+    repositoryOwner: "acme",
+    now,
+  };
+  const first = await reconcileQueue(queueWith(), options);
+  assert.deepEqual(first.queue.tasks.slice(1).map((task) => task.id), ["standalone-task-a", "standalone-task-b"]);
+  assert.equal(first.changed, 2);
+  assert.equal(first.queue.tasks[1].goal_id, "goal-standalone-import");
+  assert.equal(first.queue.tasks[1].status, "queued");
+  assert.deepEqual(first.queue.tasks[2].dependencies, ["standalone-task-a"]);
+
+  const second = await reconcileQueue(first.queue, options);
+  assert.equal(second.queue.tasks.length, first.queue.tasks.length);
+  assert.equal(second.changed, 0);
+});
+
+test("standalone discovery rejects non-owner issues, missing markers, and pull requests", async () => {
+  const now = Date.parse("2026-12-06T00:00:00.000Z");
+  const planComment = goalPlanComment(standalonePlan());
+  let commentLookups = 0;
+  const result = await reconcileQueue({ schema_version: 1, tasks: [] }, {
+    getOwnerIssues: async () => [
+      standaloneGoalPlanIssue(51, { author: "untrusted-user" }),
+      standaloneGoalPlanIssue(52, { marker: false }),
+      standaloneGoalPlanIssue(53, { pullRequest: true }),
+    ],
+    getIssueComments: async () => { commentLookups++; return [planComment]; },
+    getPullRequest: async () => { throw new Error("No PR lookup expected."); },
+    repositoryOwner: "acme",
+    now,
+  });
+  assert.equal(commentLookups, 0);
+  assert.equal(result.queue.tasks.length, 0);
+  assert.equal(result.changed, 0);
+});
+
+test("standalone discovery imports only trusted GitHub Actions goal-plan comments", async () => {
+  const now = Date.parse("2026-12-06T00:00:00.000Z");
+  const issue = standaloneGoalPlanIssue(317);
+  const untrusted = { login: "external-user", type: "User" };
+  const result = await reconcileQueue({ schema_version: 1, tasks: [] }, {
+    getOwnerIssues: async () => [issue],
+    getIssueComments: async () => [goalPlanComment(standalonePlan(), untrusted)],
+    getPullRequest: async () => { throw new Error("No PR lookup expected."); },
+    repositoryOwner: "acme",
+    now,
+  });
+  assert.equal(result.queue.tasks.length, 0);
+  assert.equal(result.changed, 0);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("malformed and invalid standalone goal plans are ignored with bounded warnings", async () => {
+  const now = Date.parse("2026-12-06T00:00:00.000Z");
+  const invalidPlan = { goal: { id: "invalid-goal", title: "Invalid", outcome: "Invalid", acceptance_criteria: ["criteria"] }, tasks: [] };
+  const malformed = { user: bot, body: "<!-- agent-goal-plan-v1:bm90anNvbg== -->" };
+  const result = await reconcileQueue({ schema_version: 1, tasks: [] }, {
+    getOwnerIssues: async () => [standaloneGoalPlanIssue(317)],
+    getIssueComments: async () => [malformed, goalPlanComment(invalidPlan)],
+    getPullRequest: async () => { throw new Error("No PR lookup expected."); },
+    repositoryOwner: "acme",
+    now,
+  });
+  assert.equal(result.queue.tasks.length, 0);
+  assert.equal(result.changed, 0);
+  assert.equal(result.warnings.length, 2);
+  assert.match(result.warnings[0], /Ignored invalid Goal Plan/);
+  assert.match(result.warnings[1], /Invalid goal plan/);
+});
+
+
+test("owner issue discovery failures do not prevent existing queue reconciliation", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getOwnerIssues: async () => { throw new Error("GitHub issue listing unavailable"); },
+    getIssueComments: async () => [],
+    getPullRequest: async () => { throw new Error("No PR lookup expected."); },
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-06T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks.length, 1);
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.equal(result.changed, 0);
+  assert.match(result.warnings[0], /issue discovery failed/);
+});

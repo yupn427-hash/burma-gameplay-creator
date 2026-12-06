@@ -18,6 +18,83 @@ export function isTrustedAgentComment(comment) {
   return comment?.user?.login === TRUSTED_AGENT_LOGIN && comment?.user?.type === "Bot";
 }
 
+function decodeGoalPlanComment(comment) {
+  const match = typeof comment?.body === "string"
+    ? comment.body.match(/<!-- agent-goal-plan-v1:([A-Za-z0-9+/=]+) -->/)
+    : null;
+  if (!match) throw new Error("Goal-plan checkpoint marker is missing.");
+  const encoded = match[1];
+  if (encoded.length > 54616) throw new Error("Goal-plan checkpoint exceeds the 40 KB limit.");
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length > 40000 || bytes.toString("base64") !== encoded) {
+    throw new Error("Goal-plan checkpoint encoding is invalid or exceeds the 40 KB limit.");
+  }
+  try {
+    return JSON.parse(bytes.toString("utf8"));
+  } catch {
+    throw new Error("Goal-plan checkpoint payload is not valid JSON.");
+  }
+}
+
+async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, repositoryOwner, now }) {
+  if (typeof getOwnerIssues !== "function") return { queue, changed: 0, warnings: [] };
+  if (typeof repositoryOwner !== "string" || !repositoryOwner.trim()) {
+    throw new Error("Repository owner is required for standalone Goal Plan import.");
+  }
+  let issues;
+  try {
+    issues = await getOwnerIssues();
+  } catch (error) {
+    return {
+      queue,
+      changed: 0,
+      warnings: ["Owner task issue discovery failed; standalone Goal Plan import was skipped: " + String(error?.message || error).slice(0, 240)],
+    };
+  }
+  if (!Array.isArray(issues)) {
+    return { queue, changed: 0, warnings: ["Owner task issue discovery returned an invalid response; standalone Goal Plan import was skipped."] };
+  }
+  let nextQueue = queue;
+  let changed = 0;
+  const warnings = [];
+
+  for (const issue of issues) {
+    const issueNumber = issue?.number;
+    const issueBody = issue?.body;
+    if (!Number.isSafeInteger(issueNumber) || issueNumber < 1 ||
+        issue?.user?.login?.toLowerCase() !== repositoryOwner.toLowerCase() ||
+        issue.pull_request || typeof issueBody !== "string" ||
+        !issueBody.includes("<!-- ai-agent-task -->")) continue;
+
+    let comments;
+    try {
+      comments = await getIssueComments(issueNumber);
+      if (!Array.isArray(comments)) throw new Error("Issue comments response was not an array.");
+    } catch (error) {
+      warnings.push("Could not inspect owner task issue #" + issueNumber + ": " + String(error?.message || error).slice(0, 240));
+      continue;
+    }
+
+    const planComments = comments.filter((comment) =>
+      isTrustedMarker(comment, /<!-- agent-goal-plan-v1:[A-Za-z0-9+/=]+ -->/)
+    );
+    for (const comment of planComments) {
+      try {
+        const plan = decodeGoalPlanComment(comment);
+        const merged = mergeGoalPlanIntoQueue(nextQueue, plan, { now });
+        if (merged.addedTaskIds.length) {
+          nextQueue = merged.queue;
+          changed += merged.addedTaskIds.length;
+        }
+      } catch (error) {
+        warnings.push("Ignored invalid Goal Plan on owner task issue #" + issueNumber + ": " + String(error?.message || error).slice(0, 300));
+      }
+    }
+  }
+
+  return { queue: nextQueue, changed, warnings };
+}
+
 function preserveCheckpoint(previous, next) {
   const prior = typeof previous === "string" ? previous.trim().slice(0, 2000) : "";
   const update = typeof next === "string" ? next.trim() : "";
@@ -33,7 +110,7 @@ function isTrustedMarker(comment, pattern) {
   return isTrustedAgentComment(comment) && typeof comment.body === "string" && pattern.test(comment.body);
 }
 
-export async function reconcileQueue(queue, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
+export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getMaintenanceEvidence, roadmapMarkdown = "", now = Date.now() }) {
   if (!queue || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid queue schema.");
   let maintenanceEvidence;
   if (typeof getMaintenanceEvidence === "function") {
@@ -44,7 +121,14 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
       console.warn("External maintenance evidence unavailable; external proposals will be revalidated as absent: " + String(error?.message || error).slice(0, 240));
     }
   }
-  let changed = 0;
+  const standaloneImport = await importOwnerGoalPlans(queue, {
+    getOwnerIssues,
+    getIssueComments,
+    repositoryOwner,
+    now,
+  });
+  queue = standaloneImport.queue;
+  let changed = standaloneImport.changed;
   for (const task of queue.tasks) {
     if (!["in_progress", "awaiting_validation", "retry_wait"].includes(task.status) || !task.issue_url) continue;
     if (task.reconciliation_warning) {
@@ -60,7 +144,7 @@ export async function reconcileQueue(queue, { getIssueComments, getPullRequest, 
     }
   }
   if (changed) queue.updated_at = new Date(now).toISOString();
-  return { queue, changed };
+  return { queue, changed, warnings: standaloneImport.warnings };
 }
 
 async function reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, roadmapMarkdown, maintenanceEvidence, now }) {
@@ -294,6 +378,9 @@ async function main() {
   const roadmapMarkdown = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const result = await reconcileQueue(queue, {
     roadmapMarkdown,
+    getOwnerIssues: () => ghPaginatedArray([
+      "repos/" + repo + "/issues?state=all&creator=" + encodeURIComponent(repo.split("/")[0]) + "&per_page=100"
+    ]),
     getIssueComments: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/comments?per_page=100"]),
     getPullRequest: (number) => ghJson(["api", "repos/" + repo + "/pulls/" + number]),
     getPullRequestEvents: (number) => ghPaginatedArray(["repos/" + repo + "/issues/" + number + "/events?per_page=100"]),
@@ -340,7 +427,8 @@ async function main() {
     };
     await writeQueueStatePair(QUEUE_PATH, result.queue, statePath, state);
   }
-  console.log(JSON.stringify({ reconciled: result.changed }));
+  for (const warning of result.warnings || []) console.warn(warning);
+  console.log(JSON.stringify({ reconciled: result.changed, warnings: (result.warnings || []).length }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
