@@ -70,7 +70,9 @@ test("rejects comments from untrusted users and non-canonical bot identities", (
     { login: "other-bot[bot]", type: "Bot" },
     undefined,
   ]) {
-    const result = parseAgentGoalPlanComment(checkpoint(validPlan(), user));
+    const comment = checkpoint(validPlan(), user);
+    if (user === undefined) delete comment.user;
+    const result = parseAgentGoalPlanComment(comment);
     assert.equal(result.success, false);
     assert.match(result.error, /trusted GitHub Actions bot/i);
   }
