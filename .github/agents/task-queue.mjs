@@ -145,7 +145,10 @@ export function validateTaskQueue(queue) {
         let issueNumber = null;
         try {
           const parsed = new URL(task.issue_url);
-          const match = parsed.pathname.match(/^\\/[^/]+\\/[^/]+\\/issues\\/([1-9][0-9]*)$/);
+          const segments = parsed.pathname.split("/");
+          const match = segments.length === 5 && segments[1] && segments[2] && segments[3] === "issues" && /^[1-9][0-9]*$/.test(segments[4])
+            ? [parsed.pathname, segments[4]]
+            : null;
           if (parsed.protocol === "https:" && parsed.hostname === "github.com" && !parsed.search && !parsed.hash && match) issueNumber = Number(match[1]);
         } catch {
           issueNumber = null;

@@ -797,7 +797,7 @@ jobs:
           node --input-type=module - /tmp/agent-noop/verified-noop-evidence.json <<'NODE'
           import fs from "node:fs";
           import { validateNoOpEvidence } from "./.github/agents/no-op-evidence.mjs";
-          const evidence = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          const evidence = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
           validateNoOpEvidence(evidence, { requireValidation: true });
           NODE
           ENCODED="$(base64 -w0 /tmp/agent-noop/verified-noop-evidence.json)"
