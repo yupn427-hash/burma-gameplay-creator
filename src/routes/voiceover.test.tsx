@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
 
 vi.mock("@/components/app/ui", () => ({
   PageHeader: ({ title, desc }: { title: string; desc: string }) => (
@@ -14,6 +19,9 @@ vi.mock("@/components/app/ui", () => ({
 describe("Voice Over Studio", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.info).mockClear();
     window.localStorage.clear();
   });
 
@@ -90,6 +98,8 @@ describe("Voice Over Studio", () => {
       text: "Hello gaming world",
       style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
     });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(toast.error).not.toHaveBeenCalled();
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
