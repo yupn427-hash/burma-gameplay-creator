@@ -1,6 +1,6 @@
 # AI Agent Team
 
-This repository includes an AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
+This repository includes an AI coding workflow that can be started from the signed-in homepage Agent Task Center (which creates a marked GitHub Issue), by creating a specially marked GitHub Issue directly, or manually from GitHub Actions. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
 
 1. **Chief / Coordinator** inspects the task and repository context, defines acceptance criteria, and routes only materially relevant specialists.
 2. **Developer** proposes complete file updates on an isolated branch using the repository's current source, tests, package manifest and configuration as the implementation source of truth.
