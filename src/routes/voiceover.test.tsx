@@ -54,6 +54,66 @@ describe("Voice Over Studio", () => {
     expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
   });
 
+  it("inserts official speech cues at the selected script cursor", async () => {
+    render(<Page />);
+    const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
+    fireEvent.change(editor, { target: { value: "Hello world" } });
+    editor.setSelectionRange(5, 5);
+    fireEvent.click(screen.getByRole("button", { name: /Short pause/i }));
+
+    await waitFor(() => expect(editor.value).toBe("Hello <short pause> world"));
+  });
+
+  it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
+    const audio = new Uint8Array(44);
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob([audio], { type: "audio/wav" }), {
+      status: 200,
+      headers: { "Content-Type": "audio/wav" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Hello gaming world" },
+    });
+    fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
+      target: { value: "Speak clearly and confidently at a fast pace." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      action: "speak",
+      text: "Hello gaming world",
+      style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
+    });
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+  });
+
+  it("aborts an in-flight script generation request when cancelled", async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Video prompt/i), {
+      target: { value: "Create a gaming highlight narration" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: /Cancel generation/i }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls[0][1] as RequestInit;
+      expect(request.signal?.aborted).toBe(true);
+      expect(screen.getByRole("button", { name: /Generate script from prompt/i })).not.toBeDisabled();
+    });
+  });
+
   it("estimates Burmese, English and mixed-language speech duration", () => {
     expect(estimateVoiceoverSeconds("မင်္ဂလာပါ".repeat(8), "my")).toBeGreaterThan(0);
     expect(estimateVoiceoverSeconds("one two three four five six", "en")).toBeGreaterThan(0);
