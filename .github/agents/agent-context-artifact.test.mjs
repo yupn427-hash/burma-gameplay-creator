@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { packContext, verifyContext } from "./agent-context-artifact.mjs";
+
+function task(id, status = "in_progress") {
+  return {
+    id,
+    title: "Artifact transfer test",
+    description: "Verify durable context transfer.",
+    status,
+    priority: 10,
+    dependencies: [],
+    attempt_count: 1,
+    created_at: "2026-12-01T00:00:00.000Z",
+    retry_after: null,
+    checkpoint: "Claimed for transfer test.",
+    acceptance_criteria: ["Context is transferred safely."],
+  };
+}
+
+async function fixture(t, options = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-context-artifact-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const queuePath = path.join(root, "tasks.json");
+  const maintenancePath = path.join(root, "maintenance.json");
+  const outputDir = path.join(root, "artifact");
+  await fs.writeFile(queuePath, JSON.stringify({ schema_version: 1, tasks: [task("transfer-task", options.status || "in_progress")] }));
+  await fs.writeFile(maintenancePath, JSON.stringify({ schema_version: 1, workflows: [] }));
+  return { root, queuePath, maintenancePath, outputDir };
+}
+
+test("packs and verifies a claimed queue task with integrity metadata", async (t) => {
+  const paths = await fixture(t);
+  const packed = await packContext({ ...paths, runId: "47612974785", taskId: "transfer-task" });
+  assert.equal(packed.task_id, "transfer-task");
+  const verified = await verifyContext({ inputDir: paths.outputDir, runId: "47612974785", taskId: "transfer-task" });
+  assert.equal(verified.dispatcher_run_id, 47612974785);
+});
+
+test("rejects an artifact from another dispatcher run or task", async (t) => {
+  const paths = await fixture(t);
+  await packContext({ ...paths, runId: "100", taskId: "transfer-task" });
+  await assert.rejects(
+    verifyContext({ inputDir: paths.outputDir, runId: "101", taskId: "transfer-task" }),
+    /does not match/,
+  );
+  await assert.rejects(
+    verifyContext({ inputDir: paths.outputDir, runId: "100", taskId: "different-task" }),
+    /does not match/,
+  );
+});
+
+test("rejects modified payload bytes even when the JSON remains valid", async (t) => {
+  const paths = await fixture(t);
+  await packContext({ ...paths, runId: "200", taskId: "transfer-task" });
+  await fs.writeFile(path.join(paths.outputDir, "queue.json"), JSON.stringify({
+    schema_version: 1,
+    tasks: [task("transfer-task")],
+  }));
+  await assert.rejects(
+    verifyContext({ inputDir: paths.outputDir, runId: "200", taskId: "transfer-task" }),
+    /integrity check failed/,
+  );
+});
+
+test("rejects queue snapshots whose claimed task is not in progress", async (t) => {
+  const paths = await fixture(t, { status: "queued" });
+  await assert.rejects(
+    packContext({ ...paths, runId: "300", taskId: "transfer-task" }),
+    /must be in_progress/,
+  );
+});
+
+test("rejects missing tasks and invalid maintenance evidence", async (t) => {
+  const paths = await fixture(t);
+  await assert.rejects(
+    packContext({ ...paths, runId: "400", taskId: "unknown-task" }),
+    /does not contain task/,
+  );
+  await fs.writeFile(paths.maintenancePath, JSON.stringify({ schema_version: 2 }));
+  await assert.rejects(
+    packContext({ ...paths, runId: "400", taskId: "transfer-task" }),
+    /Maintenance evidence schema is invalid/,
+  );
+});
+
+test("rejects oversized queue and maintenance payloads before publishing an artifact", async (t) => {
+  const paths = await fixture(t);
+  await fs.writeFile(paths.queuePath, "x".repeat(5 * 1024 * 1024 + 1));
+  await assert.rejects(
+    packContext({ ...paths, runId: "500", taskId: "transfer-task" }),
+    /Queue snapshot must be between/,
+  );
+  await fs.writeFile(paths.queuePath, JSON.stringify({ schema_version: 1, tasks: [task("transfer-task")] }));
+  await fs.writeFile(paths.maintenancePath, "x".repeat(1024 * 1024 + 1));
+  await assert.rejects(
+    packContext({ ...paths, runId: "500", taskId: "transfer-task" }),
+    /Maintenance evidence must be between/,
+  );
+});
+
+test("rejects corrupted manifest metadata", async (t) => {
+  const paths = await fixture(t);
+  await packContext({ ...paths, runId: "600", taskId: "transfer-task" });
+  await fs.writeFile(path.join(paths.outputDir, "manifest.json"), JSON.stringify({ schema_version: 1 }));
+  await assert.rejects(
+    verifyContext({ inputDir: paths.outputDir, runId: "600", taskId: "transfer-task" }),
+    /does not match/,
+  );
+});
