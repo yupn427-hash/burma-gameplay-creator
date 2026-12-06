@@ -14,6 +14,37 @@ import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
 import { fetchOfficialResearchSources } from "./external-research.mjs";
 import { normalizeGeneratedFileContent } from "./normalize-generated-content.mjs";
 import { parseModelJsonObject } from "./model-json.mjs";
+
+const CHIEF_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  required: ["summary", "plan", "acceptance_criteria", "risks", "specialists", "proposal_decisions"],
+  properties: {
+    summary: { type: "STRING" },
+    plan: { type: "ARRAY", items: { type: "STRING" } },
+    acceptance_criteria: { type: "ARRAY", items: { type: "STRING" } },
+    risks: { type: "ARRAY", items: { type: "STRING" } },
+    specialists: { type: "ARRAY", items: { type: "STRING" } },
+    proposal_decisions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["id", "action", "reason"],
+        properties: {
+          id: { type: "STRING" },
+          action: { type: "STRING", enum: ["accept", "defer", "reject"] },
+          reason: { type: "STRING" },
+          description: { type: "STRING" },
+          acceptance_criteria: { type: "ARRAY", items: { type: "STRING" } },
+          priority: { type: "NUMBER" },
+          estimated_files: { type: "INTEGER" },
+          definition_of_done: { type: "ARRAY", items: { type: "STRING" } },
+          dependencies: { type: "ARRAY", items: { type: "STRING" } },
+        },
+      },
+    },
+  },
+};
+
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff } from "./agent-security-scan.mjs";
@@ -108,7 +139,11 @@ async function askAgent(role, prompt, context, contractRole = null) {
   const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
-  const { response, payload } = await fetchAgentModel({ provider, model, apiKey, accountId, systemPrompt: role, inputText, fetchImpl: fetch });
+  const { response, payload } = await fetchAgentModel({
+    provider, model, apiKey, accountId, systemPrompt: role, inputText,
+    responseSchema: contractRole === "chief" && provider === "gemini" ? CHIEF_RESPONSE_SCHEMA : undefined,
+    fetchImpl: fetch,
+  });
   const usage = {
     prompt_tokens: Number(payload?.usageMetadata?.promptTokenCount) || 0,
     output_tokens: Number(payload?.usageMetadata?.candidatesTokenCount) || 0,
@@ -138,7 +173,8 @@ async function askAgent(role, prompt, context, contractRole = null) {
   }
   catch (cause) {
     const detail = finishReason === "MAX_TOKENS" ? "response may have been truncated by the provider" : "response content was not one complete JSON object";
-    const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + ").");
+    const parserDetail = String(cause?.message || "JSON parser rejected the response").slice(0, 300);
+    const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + "; parser: " + parserDetail + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
 }

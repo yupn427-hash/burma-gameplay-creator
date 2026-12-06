@@ -27,5 +27,7 @@ export function parseModelJsonObject(text, label = "Model") {
     }
   }
 
-  throw new Error(label + " returned malformed JSON.");
+  // Native JSON.parse errors may include a fragment of the rejected input.
+  // Never forward those messages into logs or persisted agent checkpoints.
+  throw new Error(label + " returned malformed JSON (invalid JSON syntax).");
 }
