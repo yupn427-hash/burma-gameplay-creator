@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isTrustedAgentComment, reconcileQueue } from "./reconcile-agent-queue.mjs";
+import { isTrustedAgentComment, listOwnerTaskIssues, reconcileQueue } from "./reconcile-agent-queue.mjs";
 
 const bot = { login: "github-actions[bot]", type: "Bot" };
+
+test("projects owner task issue discovery to bounded metadata before reading CLI output", () => {
+  let command;
+  const issues = [{ number: 317, body: "<!-- ai-agent-task -->", user: { login: "acme" } }];
+  const result = listOwnerTaskIssues("acme/repo", "acme", (args) => {
+    command = args;
+    return issues;
+  });
+  assert.deepEqual(result, issues);
+  assert.deepEqual(command.slice(0, 4), ["api", "--paginate", "--slurp", "--jq"]);
+  assert.match(command[4], /contains\("<!-- ai-agent-task -->"\)/);
+  assert.match(command[4], /select\(has\("pull_request"\) \| not\)/);
+  assert.match(command[4], /body: "<!-- ai-agent-task -->"/);
+  assert.equal(command[5], "repos/acme/repo/issues?state=all&creator=acme&per_page=100");
+});
 
 function queueWith(status = "in_progress") {
   return { schema_version: 1, tasks: [{
