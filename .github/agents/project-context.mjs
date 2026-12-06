@@ -29,8 +29,8 @@ function priority(file) {
   if (file === "package.json" || file === "tsconfig.json" || file === "wrangler.toml" || file === "wrangler.jsonc") return 2;
   if (file.startsWith(".github/workflows/")) return 3;
   if (file.startsWith(".github/agents/")) return 4;
-  if (file === "README.md") return 6;
   if (ROOT_CONTEXT.has(file)) return 5;
+  if (file === "README.md") return 8;
   return 7;
 }
 
