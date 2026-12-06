@@ -20,7 +20,9 @@ function isSafeContextPath(file) {
   return ROOT_CONTEXT.has(normalized)
     || /^\.github\/agents\/.*\.(mjs|js|json|md)$/.test(normalized)
     || /^\.github\/workflows\/[^/]+\.ya?ml$/.test(normalized)
-    || /^src\/(routes|lib|components)\/.+\.(tsx?|jsx?)$/.test(normalized)
+    || /^src\/(routes|lib|components|test)\/.+\.(tsx?|jsx?)$/.test(normalized)
+    || /^src\/[^/]+\.test\.(tsx?|jsx?)$/.test(normalized)
+    || ["src/ai-gateway.types.ts", "src/cloudflare-workers.d.ts", "src/router.tsx", "src/start.ts"].includes(normalized)
     || normalized === "src/styles.css"
     || normalized === "src/neon-ui.css";
 }
@@ -29,7 +31,7 @@ function priority(file) {
   if (file === ".github/agents/PROJECT.md") return 0;
   if (file === ".github/agents/specialist-registry.json") return 1;
   if (file === "package.json" || file === "tsconfig.json" || file === "wrangler.toml" || file === "wrangler.jsonc") return 2;
-  if (/^src\/(routes|lib|components)\//.test(file) || file === "src/styles.css" || file === "src/neon-ui.css") return 3;
+  if (/^src\/(routes|lib|components|test)\//.test(file) || /^src\/[^/]+\.test\./.test(file) || ["src/ai-gateway.types.ts", "src/cloudflare-workers.d.ts", "src/router.tsx", "src/start.ts", "src/styles.css", "src/neon-ui.css"].includes(file)) return 3;
   if (file.startsWith(".github/workflows/")) return 4;
   if (file.startsWith(".github/agents/")) return 5;
   if (file === "README.md") return 8;
