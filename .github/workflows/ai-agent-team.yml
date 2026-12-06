@@ -794,12 +794,7 @@ jobs:
               }
             }
           }' "$INPUT" > /tmp/agent-noop/verified-noop-evidence.json
-          node --input-type=module - /tmp/agent-noop/verified-noop-evidence.json <<'NODE'
-          import fs from "node:fs";
-          import { validateNoOpEvidence } from "./.github/agents/no-op-evidence.mjs";
-          const evidence = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-          validateNoOpEvidence(evidence, { requireValidation: true });
-          NODE
+          node .github/agents/no-op-evidence.mjs verify-completed /tmp/agent-noop/verified-noop-evidence.json
           ENCODED="$(base64 -w0 /tmp/agent-noop/verified-noop-evidence.json)"
           RUN_MARKER="<!-- agent-task-noop-run:$RUN_ID:$RUN_ATTEMPT -->"
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"

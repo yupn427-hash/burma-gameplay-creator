@@ -50,8 +50,8 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
 }
 
 
-export async function verifyNoOpEvidenceFiles(evidence, { root = process.cwd() } = {}) {
-  validateNoOpEvidence(evidence);
+export async function verifyNoOpEvidenceFiles(evidence, { root = process.cwd(), requireValidation = false } = {}) {
+  validateNoOpEvidence(evidence, { requireValidation });
   const rootPath = await fs.realpath(root);
   const paths = [...new Set(evidence.no_change_evidence.flatMap((item) => item.files.map((file) => file.path)))];
   if (paths.length < 1 || paths.length > 5) throw new Error("No-op evidence must reference 1-5 unique existing source files.");
@@ -99,12 +99,15 @@ export function parseNoOpEvidenceComment(comment) {
 
 async function main() {
   const [command, file] = process.argv.slice(2);
-  if (command !== "verify-generated" || !file) throw new Error("Usage: node no-op-evidence.mjs verify-generated <evidence-file>");
+  if (!["verify-generated", "verify-completed"].includes(command) || !file) {
+    throw new Error("Usage: node no-op-evidence.mjs <verify-generated|verify-completed> <evidence-file>");
+  }
   const raw = await fs.readFile(file, "utf8");
-  if (Buffer.byteLength(raw, "utf8") > MAX_BYTES) throw new Error("Generated no-op evidence exceeds 100 KB.");
+  if (Buffer.byteLength(raw, "utf8") > MAX_BYTES) throw new Error("No-op evidence exceeds the 40 KB limit.");
   const evidence = JSON.parse(raw);
-  validateNoOpEvidence(evidence);
-  await verifyNoOpEvidenceFiles(evidence);
+  const requireValidation = command === "verify-completed";
+  validateNoOpEvidence(evidence, { requireValidation });
+  await verifyNoOpEvidenceFiles(evidence, { requireValidation });
   const expected = {
     base_sha: process.env.BASE_SHA,
     run_id: Number(process.env.RUN_ID),
