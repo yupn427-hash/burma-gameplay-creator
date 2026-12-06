@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
 
-test("selects config and workflow evidence before bounded source context", () => {
+test("prioritizes the current project charter and runtime manifest over historical README context", () => {
   const selected = selectProjectContextFiles([
     "src/routes/index.tsx",
     ".github/agents/tasks.json",
+    ".github/agents/PROJECT.md",
+    ".github/agents/specialist-registry.json",
     ".github/workflows/ci.yml",
+    "README.md",
     "package.json",
     "package.json",
     "src/lib/auth.server.ts",
@@ -15,10 +18,13 @@ test("selects config and workflow evidence before bounded source context", () =>
     "node_modules/pkg/index.js",
   ]);
   assert.deepEqual(selected, [
+    ".github/agents/PROJECT.md",
+    ".github/agents/specialist-registry.json",
     "package.json",
     ".github/workflows/ci.yml",
     ".github/agents/tasks.json",
     "src/routes/index.tsx",
+    "README.md",
   ]);
 });
 
