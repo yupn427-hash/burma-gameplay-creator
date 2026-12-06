@@ -153,8 +153,8 @@ jobs:
           ISSUE_NUMBER="${ISSUE_URL##*/}"
           ARTIFACT_NAME="agent-queue-context-$GITHUB_RUN_ID"
           DISPATCH_MARKER="<!-- agent-dispatch-v1:$GITHUB_RUN_ID:$TASK_ID:$ATTEMPT_COUNT -->"
-          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq -c 'add // []')"
-          if printf '%s' "$COMMENTS" | jq -e --arg marker "$DISPATCH_MARKER" 'any(.[]; (.body // "") | contains($marker))' >/dev/null; then
+          EXISTING_MARKERS="$(gh api --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body? | strings | contains("agent-dispatch-v1:")) | .body' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$EXISTING_MARKERS" | grep -Fq -- "$DISPATCH_MARKER"; then
             echo "Dispatch already reserved for this run, task and attempt; refusing duplicate dispatch."
             exit 0
           fi
