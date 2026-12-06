@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles, Play, Pause, Clock3 } from "lucide-react";
+import { AudioLines, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles, Play, Pause, Clock3, XCircle } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -48,12 +48,15 @@ export function Page() {
   const [script, setScript] = useState("");
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
+  const [customStyle, setCustomStyle] = useState("");
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
   const [audioUrl, setAudioUrl] = useState("");
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const [history, setHistory] = useState<VoiceoverProject[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const scriptInputRef = useRef<HTMLTextAreaElement>(null);
+  const activeRequestRef = useRef<AbortController | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -78,6 +81,7 @@ export function Page() {
     }
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
   const clearAudio = () => {
     if (audioRef.current) audioRef.current.pause();
@@ -129,6 +133,7 @@ export function Page() {
       language,
       voice,
       style,
+      customStyle: customStyle.trim(),
       scriptLength,
       updatedAt: now,
     };
@@ -142,6 +147,7 @@ export function Page() {
     setLanguage(project.language);
     setVoice(project.voice);
     setStyle(project.style);
+    setCustomStyle(project.customStyle ?? "");
     setScriptLength(project.scriptLength);
     clearAudio();
     toast.success(en ? "Project loaded. Generate audio to preview it." : "Project ပြန်ဖွင့်ပြီးပါပြီ။ နားထောင်ရန် အသံပြန်ထုတ်ပါ။");
@@ -151,11 +157,12 @@ export function Page() {
     setHistory((items) => removeVoiceoverProject(items, id));
   };
 
-  const callApi = async (body: Record<string, string>) => {
+  const callApi = async (body: Record<string, string>, signal?: AbortSignal) => {
     const response = await fetch("/api/voiceover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
+      signal,
     });
     const responseText = await response.text();
     let result: ApiResult = {};
@@ -168,38 +175,94 @@ export function Page() {
     return result;
   };
 
+  const callAudio = async (body: Record<string, string>, signal: AbortSignal): Promise<Blob> => {
+    const response = await fetch("/api/voiceover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+    if (!response.ok) {
+      const responseText = await response.text();
+      let result: ApiResult = {};
+      try {
+        result = responseText ? JSON.parse(responseText) as ApiResult : {};
+      } catch {
+        result = {};
+      }
+      throw new Error(result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`));
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.toLowerCase().startsWith("audio/wav")) {
+      throw new Error(en ? "The server returned an unsupported audio format." : "Server မှ မထောက်ပံ့သော Audio Format ပြန်လာပါသည်။");
+    }
+    const blob = await response.blob();
+    if (blob.size < 44) throw new Error(en ? "The generated WAV file is incomplete." : "ထုတ်ပေးသော WAV ဖိုင် မပြည့်စုံပါ။");
+    return blob;
+  };
+
+  const cancelGeneration = () => {
+    activeRequestRef.current?.abort();
+  };
+
+  const insertSpeechTag = (tag: "<short pause>" | "<long pause>" | "<breath>" | "<laugh>") => {
+    const textarea = scriptInputRef.current;
+    const start = textarea?.selectionStart ?? script.length;
+    const end = textarea?.selectionEnd ?? script.length;
+    const prefix = start > 0 && !/\s$/.test(script.slice(0, start)) ? " " : "";
+    const suffix = end < script.length && !/^\s/.test(script.slice(end)) ? " " : "";
+    const insertion = `${prefix}${tag}${suffix}`;
+    updateScript(script.slice(0, start) + insertion + script.slice(end));
+    const cursor = start + insertion.length;
+    window.requestAnimationFrame(() => {
+      const current = scriptInputRef.current;
+      current?.focus();
+      current?.setSelectionRange(cursor, cursor);
+    });
+  };
+
   const generateScript = async () => {
     if (prompt.trim().length < 5) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
     setBusy("script");
     try {
-      const result = await callApi({ action: "script", prompt, language, length: scriptLength });
+      const result = await callApi({ action: "script", prompt, language, length: scriptLength }, controller.signal);
       if (typeof result.script !== "string" || result.script.trim().length < 2) {
         throw new Error(en ? "The AI returned an empty script. Please try again." : "AI မှ Script မရရှိပါ။ ပြန်စမ်းကြည့်ပါ။");
       }
       updateScript(result.script);
       toast.success(en ? "Script generated." : "Voice-over Script ရေးပြီးပါပြီ။");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Script ဖန်တီး၍ မရပါ။");
-    } finally { setBusy(null); }
+      if (controller.signal.aborted) toast.info(en ? "Script generation cancelled." : "Script ဖန်တီးမှုကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Script ဖန်တီး၍ မရပါ။");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
   };
 
   const generateVoice = async () => {
     if (script.trim().length < 2) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
     setBusy("speak");
     try {
       const requestedScript = script.trim();
-      const result = await callApi({ action: "speak", text: requestedScript, language, voice, style });
+      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: customStyle.trim() ? `${style}; ${customStyle.trim()}` : style }, controller.signal);
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
-      if (!result.audioBase64) throw new Error(en ? "No audio returned." : "အသံဖိုင် မရရှိပါ။");
-      const bytes = Uint8Array.from(atob(result.audioBase64), (char) => char.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: result.mimeType || "audio/wav" }));
+      const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioUrl(url);
-      setFileName(result.fileName || "burma-gameplay-voiceover.wav");
+      setFileName("burma-gameplay-voiceover.wav");
       toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
-    } finally { setBusy(null); }
+      if (controller.signal.aborted) toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
   };
 
   return (
@@ -232,24 +295,37 @@ export function Page() {
         </label>
         <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
         {busy === "script" && <NeonLoading variant="ai" label={en ? "Writing your script..." : "Script ရေးသားနေပါသည်..."} caption={en ? "AI is shaping your gaming story" : "AI က Gaming ဇာတ်လမ်းကို ဖန်တီးနေပါသည်"} /> }
+        {busy === "script" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
       </section>
 
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Voice-over" : "၀၂ · အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Edit the script, choose a voice and generate audio." : "Script ကို ပြင်ဆင်ပြီး အသံပုံစံ ရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
+        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea ref={scriptInputRef} disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
           <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
           <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
         </span></label>
+        <div className="space-y-2 rounded-lg border border-border p-3">
+          <p className="text-xs font-semibold">{en ? "Insert speech cues at cursor" : "Cursor နေရာတွင် အသံညွှန်ကြားချက် ထည့်ရန်"}</p>
+          <div className="flex flex-wrap gap-2">
+            {([{tag:"<short pause>",label:en?"Short pause":"ခဏနား"},{tag:"<long pause>",label:en?"Long pause":"ကြာကြာနား"},{tag:"<breath>",label:en?"Breath":"အသက်ရှူသံ"},{tag:"<laugh>",label:en?"Laugh":"ရယ်သံ"}] as const).map((item) => <button key={item.tag} type="button" disabled={busy !== null} onClick={() => insertSpeechTag(item.tag)} className="rounded-md border border-border px-2 py-1.5 text-xs hover:border-primary disabled:opacity-50">{item.label}</button>)}
+          </div>
+          <p className="text-[11px] text-muted-foreground">{en ? "Gemini recognizes these English inline tags for pauses and human vocalizations. They are not spoken as ordinary words." : "Gemini က Pause နဲ့ လူ့အသံဆိုင်ရာ English Tag တွေကို အသံညွှန်ကြားချက်အဖြစ် ဖတ်ရှုနိုင်ပါတယ်။ ပုံမှန်စကားလုံးလို ဖတ်မှာမဟုတ်ပါ။"}</p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={voice} onChange={(event) => { setVoice(event.target.value); clearAudio(); }}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={style} onChange={(event) => { setStyle(event.target.value); clearAudio(); }}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option></select></label>
         </div>
+        <label className="block space-y-1 text-sm font-medium">{en ? "Custom delivery direction (optional)" : "ကိုယ်ပိုင် အသံပြောဟန်ညွှန်ကြားချက် (မဖြစ်မနေ မဟုတ်ပါ)"}
+          <textarea disabled={busy !== null} className="field min-h-20 w-full" maxLength={180} value={customStyle} onChange={(event) => { setCustomStyle(event.target.value); clearAudio(); }} placeholder={en ? "Example: Speak clearly at a slightly fast pace, with confident and excited esports energy." : "ဥပမာ - စကားလုံးတိုင်းကို ရှင်းလင်းစွာ၊ အနည်းငယ်မြန်ဆန်ပြီး ယုံကြည်မှုရှိတဲ့ Esports Commentator ဟန်နဲ့ ပြောပါ။"} />
+          <span className="block text-[11px] text-muted-foreground">{customStyle.length}/180 · {en ? "Controls delivery, pace and expression; keep the script as the exact words to speak." : "အသံပြောဟန်၊ အမြန်နှုန်းနဲ့ ခံစားချက်ကို ထိန်းညှိရန်ဖြစ်ပြီး Script ထဲမှာ ဖတ်စေချင်တဲ့ စကားလုံးတွေသာ ထားပါ။"}</span>
+        </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy!==null || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
           <button type="button" disabled={busy!==null || script.trim().length<2} onClick={saveProject} className="btn btn-secondary inline-flex items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
         </div>
         {busy === "speak" && <NeonLoading variant="audio" label={en ? "Generating voice-over..." : "Voice-over အသံဖန်တီးနေပါသည်..."} caption={en ? "Building your narration waveform" : "Narration အသံလှိုင်းကို ပြင်ဆင်နေပါသည်"} />}
-        <p className="text-xs leading-5 text-muted-foreground">{en ? "Script and voice generation use Gemini Free Tier. Both stop when provider free quotas are reached; there is no paid fallback. Google may use Gemini Free Tier requests to improve its products. Do not submit private or sensitive content." : "Script ရေးခြင်းနဲ့ အသံထုတ်ခြင်း နှစ်မျိုးလုံးကို Gemini Free Tier ဖြင့် လုပ်ဆောင်ပါတယ်။ Provider ရဲ့ အခမဲ့ quota ပြည့်ရင် ရပ်သွားမှာဖြစ်ပြီး Paid API သို့ အလိုအလျောက် မပြောင်းပါ။ Gemini Free Tier သို့ ပေးပို့သောစာသားကို Google က Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
+        {busy === "speak" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
+        <p className="text-xs leading-5 text-muted-foreground">{en ? "Script and voice generation use Gemini Free Tier. Burmese is generated with Gemini 3.8 Flash TTS; language is detected from the transcript. Both stop when provider free quotas are reached; there is no paid fallback. Google may use Gemini Free Tier requests to improve its products. Do not submit private or sensitive content." : "Script ရေးခြင်းနဲ့ အသံထုတ်ခြင်းကို Gemini Free Tier ဖြင့် လုပ်ဆောင်ပါတယ်။ မြန်မာအသံအတွက် Gemini 3.8 Flash TTS ကို အသုံးပြုပြီး စာသားထဲက ဘာသာစကားကို အလိုအလျောက် ခွဲခြားသိရှိပါတယ်။ Free Tier quota ပြည့်ရင် Paid API သို့ အလိုအလျောက် မပြောင်းပါ။ Google က Free Tier Request များကို Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
       </section>
 
       <section className="panel space-y-3 p-4 sm:p-6">
