@@ -2,7 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CORE_AGENT_ROLES,
+  DEVELOPER_RESPONSE_SCHEMA,
   ON_DEMAND_SPECIALISTS,
+  QA_RESPONSE_SCHEMA,
+  SECURITY_RESPONSE_SCHEMA,
+  SPECIALIST_RESPONSE_SCHEMA,
   evaluateIndependentReview,
   requiresOwnerApproval,
   selectOnDemandSpecialists,
@@ -35,6 +39,27 @@ test("routes only the specialists needed by task scope and changed paths", () =>
 test("rejects unknown specialists and malformed routing inputs", () => {
   assert.throws(() => selectOnDemandSpecialists({ requested: ["release"] }), /Unknown requested specialist/);
   assert.throws(() => selectOnDemandSpecialists({ task: 123 }), /invalid shape/);
+});
+
+test("does not run specialists solely because Chief requested them", () => {
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Ensure queue task imports are idempotent",
+    requested: ["research", "database"],
+  }), []);
+  assert.deepEqual(selectOnDemandSpecialists({
+    task: "Improve the mobile editor layout",
+    requested: ["database"],
+  }), ["product_design"]);
+});
+
+test("exports Gemini response schemas matching Developer and specialist contracts", () => {
+  assert.deepEqual(DEVELOPER_RESPONSE_SCHEMA.required, ["outcome", "files", "notes", "no_change_evidence"]);
+  assert.deepEqual(DEVELOPER_RESPONSE_SCHEMA.properties.outcome.enum, ["changes", "no_changes"]);
+  assert.deepEqual(Object.keys(DEVELOPER_RESPONSE_SCHEMA.properties), ["outcome", "files", "notes", "no_change_evidence"]);
+  assert.deepEqual(SPECIALIST_RESPONSE_SCHEMA.required, ["findings", "constraints", "recommendations"]);
+  assert.deepEqual(QA_RESPONSE_SCHEMA.required, ["approved", "findings", "untested_criteria"]);
+  assert.deepEqual(SECURITY_RESPONSE_SCHEMA.required, ["approved", "gate", "findings"]);
+  assert.deepEqual(SECURITY_RESPONSE_SCHEMA.properties.gate.enum, ["PASS", "BLOCK"]);
 });
 
 test("requires owner approval for database, deployment and sensitive-path changes", () => {

@@ -1,11 +1,13 @@
 # AI Agent Team
 
-This repository includes an AI coding workflow that can be started either from GitHub Actions or by creating a specially marked GitHub Issue (for example, from ChatGPT when the GitHub connection is available).
+This repository includes an AI coding workflow that can be started from the signed-in homepage Agent Task Center (which creates a marked GitHub Issue), by creating a specially marked GitHub Issue directly, or manually from GitHub Actions. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
 
-1. **Chief** plans a small change from the task description.
-2. **Developer** proposes complete file updates on an isolated branch.
-3. **Tester** runs the same build, type-check, lint, and test commands used by the project validation pipeline.
-4. **Debugger** gets one repair attempt when validation fails, followed by a complete re-test.
+1. **Chief / Coordinator** inspects the task and repository context, defines acceptance criteria, and routes only materially relevant specialists.
+2. **Developer** proposes complete file updates on an isolated branch using the repository's current source, tests, package manifest and configuration as the implementation source of truth.
+3. **Independent Reviewer** runs separate QA and Security review tracks in parallel. QA checks every acceptance criterion and evidence; Security checks trust boundaries, secrets, permissions and data handling. Both must approve.
+4. **CI** runs the applicable build, type-check, lint, project tests, Agent maintenance tests and browser smoke checks. These automated checks are distinct from the review tracks.
+5. **Debugger** is invoked only for bounded, evidenced validation repairs. It uses the same strict Developer output contract and cannot expand the approved file set.
+6. The workflow publishes an isolated pull request. The project owner reviews and merges it; production deployment remains a separate, explicitly authorized action.
 
 The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
 

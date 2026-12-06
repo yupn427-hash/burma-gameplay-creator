@@ -2,11 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
 
-test("selects config and workflow evidence before bounded source context", () => {
+test("prioritizes the current project charter and runtime manifest over historical README context", () => {
   const selected = selectProjectContextFiles([
     "src/routes/index.tsx",
     ".github/agents/tasks.json",
+    ".github/agents/PROJECT.md",
+    ".github/agents/specialist-registry.json",
     ".github/workflows/ci.yml",
+    "README.md",
     "package.json",
     "package.json",
     "src/lib/auth.server.ts",
@@ -15,16 +18,66 @@ test("selects config and workflow evidence before bounded source context", () =>
     "node_modules/pkg/index.js",
   ]);
   assert.deepEqual(selected, [
+    ".github/agents/PROJECT.md",
+    ".github/agents/specialist-registry.json",
     "package.json",
+    "src/routes/index.tsx",
     ".github/workflows/ci.yml",
     ".github/agents/tasks.json",
-    "src/routes/index.tsx",
+    "README.md",
+  ]);
+});
+
+test("includes nested application routes and components while excluding protected integration paths", () => {
+  const selected = selectProjectContextFiles([
+    "src/routes/_authenticated/account.tsx",
+    "src/components/app/AppShell.tsx",
+    "src/components/ui/button.tsx",
+    "src/integrations/supabase/client.ts",
+    "src/server.ts",
+    "src/styles.css",
+  ]);
+  assert.deepEqual(selected, [
+    "src/components/app/AppShell.tsx",
+    "src/components/ui/button.tsx",
+    "src/routes/_authenticated/account.tsx",
+    "src/styles.css",
+  ]);
+});
+
+test("includes project test files and safe top-level runtime contracts", () => {
+  const selected = selectProjectContextFiles([
+    "src/test/app-routing.test.tsx",
+    "src/server.test.ts",
+    "src/router.tsx",
+    "src/integrations/supabase/client.ts",
+    "src/generated/ai-gateway/models.d.ts",
+  ]);
+  assert.deepEqual(selected, [
+    "src/router.tsx",
+    "src/server.test.ts",
+    "src/test/app-routing.test.tsx",
+  ]);
+});
+
+test("prioritizes application implementation over unrelated Agent Ops files", () => {
+  const selected = selectProjectContextFiles([
+    ".github/agents/a-agent.mjs",
+    "src/routes/voiceover.tsx",
+    "src/components/app/nav.ts",
+    "package.json",
+  ]);
+  assert.deepEqual(selected, [
+    "package.json",
+    "src/components/app/nav.ts",
+    "src/routes/voiceover.tsx",
+    ".github/agents/a-agent.mjs",
   ]);
 });
 
 test("selection is deterministic and respects the file limit", () => {
   const files = ["src/routes/z.tsx", "src/lib/a.ts", "README.md", "package.json"];
-  assert.deepEqual(selectProjectContextFiles(files, 2), ["README.md", "package.json"]);
+  assert.deepEqual(selectProjectContextFiles(files, 2), ["package.json", "src/lib/a.ts"]);
   assert.deepEqual(selectProjectContextFiles(files, 4), selectProjectContextFiles([...files].reverse(), 4));
 });
 
@@ -36,7 +89,7 @@ test("prioritizes exact task-referenced files ahead of general context", () => {
     target,
     ".github/agents/z-agent.mjs",
   ], 3, [target]);
-  assert.deepEqual(selected, [target, "README.md", ".github/agents/a-agent.mjs"]);
+  assert.deepEqual(selected, [target, ".github/agents/a-agent.mjs", ".github/agents/z-agent.mjs"]);
 });
 
 test("formats bounded context and marks non-required files that are truncated", () => {

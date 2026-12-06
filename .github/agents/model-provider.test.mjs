@@ -154,6 +154,39 @@ test("Cloudflare Workers AI estimates usage conservatively when the compatible e
     result.payload.usageMetadata.promptTokenCount + 2);
 });
 
+test("Gemini requests forward strict response schemas to the API", async () => {
+  let requestBody;
+  const responseSchema = {
+    type: "OBJECT",
+    required: ["outcome", "files", "notes", "no_change_evidence"],
+    properties: {
+      outcome: { type: "STRING", enum: ["changes", "no_changes"] },
+      files: { type: "ARRAY", items: { type: "OBJECT", properties: { path: { type: "STRING" }, content: { type: "STRING" } } } },
+      notes: { type: "ARRAY", items: { type: "STRING" } },
+      no_change_evidence: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            criterion: { type: "STRING" },
+            rationale: { type: "STRING" },
+            files: { type: "ARRAY", items: { type: "STRING" } },
+          },
+        },
+      },
+    },
+  };
+  await fetchAgentModel({
+    provider: "gemini", model: "test-model", apiKey: "test-key",
+    systemPrompt: "Return the specified JSON", inputText: "task", responseSchema,
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return mockResponse(200, { candidates: [{ content: { parts: [{ text: "{}" }] } }] });
+    },
+  });
+  assert.deepEqual(requestBody.generationConfig.responseSchema, responseSchema);
+});
+
 test("Gemini planner requests can enforce an explicit output-token budget", async () => {
   let requestBody;
   await fetchAgentModel({

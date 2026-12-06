@@ -12,6 +12,94 @@ export const ON_DEMAND_SPECIALISTS = Object.freeze([
   "performance",
 ]);
 
+export const DEVELOPER_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["outcome", "files", "notes", "no_change_evidence"],
+  properties: {
+    outcome: { type: "STRING", enum: ["changes", "no_changes"] },
+    files: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["path", "content"],
+        properties: {
+          path: { type: "STRING" },
+          content: { type: "STRING" },
+        },
+      },
+    },
+    notes: { type: "ARRAY", items: { type: "STRING" } },
+    no_change_evidence: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["criterion", "rationale", "files"],
+        properties: {
+          criterion: { type: "STRING" },
+          rationale: { type: "STRING" },
+          files: { type: "ARRAY", items: { type: "STRING" } },
+        },
+      },
+    },
+  },
+});
+
+export const SPECIALIST_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["findings", "constraints", "recommendations"],
+  properties: {
+    findings: { type: "ARRAY", items: { type: "STRING" } },
+    constraints: { type: "ARRAY", items: { type: "STRING" } },
+    recommendations: { type: "ARRAY", items: { type: "STRING" } },
+  },
+});
+
+export const QA_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["approved", "findings", "untested_criteria"],
+  properties: {
+    approved: { type: "BOOLEAN" },
+    findings: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["criterion", "severity", "evidence", "recommendation"],
+        properties: {
+          criterion: { type: "STRING" },
+          severity: { type: "STRING", enum: ["critical", "high", "medium", "low"] },
+          evidence: { type: "STRING" },
+          recommendation: { type: "STRING" },
+        },
+      },
+    },
+    untested_criteria: { type: "ARRAY", items: { type: "STRING" } },
+  },
+});
+
+export const SECURITY_RESPONSE_SCHEMA = Object.freeze({
+  type: "OBJECT",
+  required: ["approved", "gate", "findings"],
+  properties: {
+    approved: { type: "BOOLEAN" },
+    gate: { type: "STRING", enum: ["PASS", "BLOCK"] },
+    findings: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        required: ["severity", "file", "line", "vulnerability", "evidence", "remediation"],
+        properties: {
+          severity: { type: "STRING", enum: ["critical", "high", "medium", "low", "info"] },
+          file: { type: "STRING" },
+          line: { type: "INTEGER", nullable: true },
+          vulnerability: { type: "STRING" },
+          evidence: { type: "STRING" },
+          remediation: { type: "STRING" },
+        },
+      },
+    },
+  },
+});
+
 const SEVERITIES = Object.freeze(["critical", "high", "medium", "low"]);
 const SECURITY_SEVERITIES = Object.freeze(["critical", "high", "medium", "low", "info"]);
 
@@ -196,7 +284,9 @@ export function selectOnDemandSpecialists({
   const invalid = requested.filter((item) => !ON_DEMAND_SPECIALISTS.includes(item));
   if (invalid.length) throw new Error("Unknown requested specialist: " + invalid.join(", "));
   const text = [task, ...changedFiles].join("\n").toLowerCase();
-  const selected = new Set(requested);
+  // Chief suggestions are advisory only. Deterministic task/path signals decide
+  // whether a specialist is actually needed, preventing unnecessary model calls.
+  const selected = new Set();
   if (/\b(current|latest|official|documentation|docs|api|model|version|dependency|osv|research|compare)\b/.test(text)) {
     selected.add("research");
   }
