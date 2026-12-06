@@ -228,14 +228,21 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     else delete task.commit_sha;
     task.checkpoint = preserveCheckpoint(task.checkpoint, "Pull request is open; waiting for required checks and merge.");
   } else if (pr.state === "closed" && pr.merged !== true && pr.base?.ref === "main") {
-    const closeEvents = typeof getPullRequestEvents === "function" ? await getPullRequestEvents(Number(prMatch[1])) : null;
+    let closeEvents = null;
+    let closeEventsError = "";
+    try {
+      if (typeof getPullRequestEvents !== "function") throw new Error("GitHub PR event lookup is unavailable.");
+      closeEvents = await getPullRequestEvents(Number(prMatch[1]));
+    } catch (error) {
+      closeEventsError = String(error?.message || error).slice(0, 300);
+    }
     const closeEvent = Array.isArray(closeEvents) ? [...closeEvents].reverse().find((event) => event?.event === "closed") : null;
     const closer = typeof closeEvent?.actor?.login === "string" ? closeEvent.actor.login : "";
     task.last_error = "Agent pull request was closed without merging: " + prUrl;
-    if (!repositoryOwner || !closer) {
+    if (closeEventsError || !repositoryOwner || !closer) {
       task.status = "blocked";
       task.retry_after = null;
-      task.blocked_reason = "Could not verify who closed the unmerged pull request; automatic retry is disabled pending owner review: " + prUrl;
+      task.blocked_reason = "Could not verify who closed the unmerged pull request; automatic retry is disabled pending owner review: " + prUrl + (closeEventsError ? " Event lookup error: " + closeEventsError : "");
       task.checkpoint = preserveCheckpoint(task.checkpoint, "Closed PR actor could not be verified from GitHub issue events; task is blocked fail-closed.");
     } else if (closer.toLowerCase() === repositoryOwner.toLowerCase()) {
       task.status = "cancelled";
