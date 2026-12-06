@@ -99,8 +99,8 @@ export const Route = createFileRoute("/api/voiceover")({
           const text = typeof body.text === "string" ? body.text.trim() : "";
           if (text.length < 2 || text.length > 20000) return jsonError("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
-          if (body.style !== undefined && (typeof body.style !== "string" || body.style.trim().length > 180)) {
-            return jsonError("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၁၈၀ အတွင်း ထည့်ပါ။", 400);
+          if (body.style !== undefined && (typeof body.style !== "string" || body.style.trim().length > 240)) {
+            return jsonError("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၂၄၀ အတွင်း ထည့်ပါ။", 400);
           }
           const style = typeof body.style === "string" && body.style.trim()
             ? body.style.trim()
