@@ -83,3 +83,15 @@ export function buildQueueTaskPlan(task) {
     resumed_from_queue: true,
   };
 }
+
+/** Preserve the durable queue's acceptance criteria against model-authored rewrites. */
+export function bindPersistedAcceptanceCriteria(plan, task) {
+  if (!plan || typeof plan !== "object" || Array.isArray(plan) ||
+      !Array.isArray(plan.acceptance_criteria) ||
+      !task || typeof task !== "object" || Array.isArray(task) ||
+      !Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length < 1 ||
+      task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) {
+    throw new Error("A validated Chief plan and durable queue acceptance criteria are required.");
+  }
+  return { ...plan, acceptance_criteria: [...task.acceptance_criteria] };
+}
