@@ -157,6 +157,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       base_sha: ${{ steps.base.outputs.sha }}
+      outcome: ${{ steps.agents.outputs.outcome }}
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -227,6 +228,7 @@ jobs:
             --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
             --task-id "$CONTEXT_TASK_ID"
       - name: Generate Agent Team with per-agent provider routing
+        id: agents
         env:
           AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
           AGENT_PROVIDER_RESEARCH: ${{ inputs.research_provider || 'inherit' }}
@@ -248,6 +250,8 @@ jobs:
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
           AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
+          AGENT_NOOP_PATH: /tmp/agent-noop-evidence.json
+          AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
           AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/queue.json' || '' }}
           AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
@@ -276,6 +280,14 @@ jobs:
           path: /tmp/agent-independent-review.json
           if-no-files-found: ignore
           retention-days: 2
+      - name: Upload verified no-op evidence
+        if: steps.agents.outputs.outcome == 'no_changes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-noop-evidence-${{ github.run_id }}
+          path: /tmp/agent-noop-evidence.json
+          if-no-files-found: error
+          retention-days: 2
       - name: Upload structured agent failure checkpoint
         if: failure()
         uses: actions/upload-artifact@v4
@@ -286,6 +298,7 @@ jobs:
           retention-days: 2
 
       - name: Export patch as inert data
+        if: steps.agents.outputs.outcome == 'changes'
         run: |
           set -euo pipefail
           git add -N -- src .github/agents docs
@@ -293,6 +306,7 @@ jobs:
           test -s /tmp/agent.patch
           sha256sum /tmp/agent.patch | awk '{print $1}' > /tmp/agent.patch.sha256
       - uses: actions/upload-artifact@v4
+        if: steps.agents.outputs.outcome == 'changes'
         with:
           name: agent-patch-${{ github.run_id }}
           path: |
@@ -432,6 +446,7 @@ jobs:
   validate:
     name: Validate generated patch (no secrets or write token)
     needs: generate
+    if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -545,9 +560,60 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+
+  validate-noop:
+    name: Validate no-op completion (secret-isolated)
+    needs: generate
+    if: needs.generate.outputs.outcome == 'no_changes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+      - name: Download generated no-op evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-noop-evidence-\${{ github.run_id }}
+          path: /tmp/agent-noop
+      - name: Verify generated no-op evidence identity and source hashes
+        env:
+          BASE_SHA: \${{ needs.generate.outputs.base_sha }}
+          RUN_ID: \${{ github.run_id }}
+          RUN_ATTEMPT: \${{ github.run_attempt }}
+          TASK_ID: \${{ inputs.task_id }}
+          ISSUE_NUMBER: \${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ATTEMPT: \${{ inputs.attempt_count || 1 }}
+        run: node .github/agents/no-op-evidence.mjs verify-generated /tmp/agent-noop/agent-noop-evidence.json
+      - name: Re-run deterministic security scan on the trusted base
+        run: node .github/agents/agent-security-scan.mjs
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build, type-check, lint and test the exact base commit
+        run: |
+          set -euo pipefail
+          bun run build
+          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+          bunx eslint . --rule 'prettier/prettier: off'
+          bun run test
+      - name: Validate every Agent module and regression test
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+          node --test .github/agents/*.test.mjs
+
   publish:
     name: Publish validated patch as a pull request
     needs: [generate, validate]
+    if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -670,3 +736,81 @@ jobs:
             gh issue comment "$ISSUE_NUMBER" --body "$MARKER
           The isolated Agent Team opened or reused a validated pull request: $PR_URL"
           fi
+
+  publish-noop:
+    name: Publish verified no-op completion
+    needs: [generate, validate-noop]
+    if: \${{ needs.generate.outputs.outcome == 'no_changes' && inputs.task_id != '' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ needs.generate.outputs.base_sha }}
+          persist-credentials: false
+      - name: Download generated no-op evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-noop-evidence-\${{ github.run_id }}
+          path: /tmp/agent-noop
+      - name: Bind successful validation results and publish trusted completion marker
+        env:
+          GH_TOKEN: \${{ github.token }}
+          BASE_SHA: \${{ needs.generate.outputs.base_sha }}
+          RUN_ID: \${{ github.run_id }}
+          RUN_ATTEMPT: \${{ github.run_attempt }}
+          TASK_ID: \${{ inputs.task_id }}
+          ISSUE_NUMBER: \${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ATTEMPT: \${{ inputs.attempt_count || 1 }}
+        run: |
+          set -euo pipefail
+          INPUT=/tmp/agent-noop/agent-noop-evidence.json
+          test -s "$INPUT"
+          jq -e --arg base "$BASE_SHA" --arg task "$TASK_ID" --argjson issue "$ISSUE_NUMBER" --argjson run "$RUN_ID" --argjson run_attempt "$RUN_ATTEMPT" --argjson task_attempt "$TASK_ATTEMPT" '
+            .outcome == "no_changes" and
+            .base_sha == $base and .task_id == $task and .issue_number == $issue and
+            .run_id == $run and .run_attempt == $run_attempt and .task_attempt == $task_attempt and
+            .review_gate.passed == true and
+            .reviewers.qa.approved == true and
+            .reviewers.security.approved == true and
+            .security_scan.gate == "PASS"
+          ' "$INPUT" >/dev/null
+          jq '. + {
+            validation: {
+              job_name: "Validate no-op completion (secret-isolated)",
+              conclusion: "success",
+              tests: {
+                build: "success",
+                typecheck: "success",
+                lint: "success",
+                app_tests: "success",
+                agent_tests: "success",
+                security_scan: "success"
+              }
+            }
+          }' "$INPUT" > /tmp/agent-noop/verified-noop-evidence.json
+          node --input-type=module - /tmp/agent-noop/verified-noop-evidence.json <<'NODE'
+          import fs from "node:fs";
+          import { validateNoOpEvidence } from "./.github/agents/no-op-evidence.mjs";
+          const evidence = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          validateNoOpEvidence(evidence, { requireValidation: true });
+          NODE
+          ENCODED="$(base64 -w0 /tmp/agent-noop/verified-noop-evidence.json)"
+          RUN_MARKER="<!-- agent-task-noop-run:$RUN_ID:$RUN_ATTEMPT -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$RUN_MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "No-op completion marker already exists for this exact workflow attempt."
+            exit 0
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-task-noop-v1:$ENCODED -->
+          $RUN_MARKER
+          **Verified no-op completion**
+          Task: $TASK_ID
+          Base commit: $BASE_SHA
+          Workflow run: $RUN_ID (attempt $RUN_ATTEMPT)
+          Independent QA, Security and exact-base deterministic validation passed. No source changes were required."
