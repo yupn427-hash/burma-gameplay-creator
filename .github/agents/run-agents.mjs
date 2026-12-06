@@ -394,14 +394,19 @@ if (MODE === "debug") {
 
 if (outcome === "no_changes") {
   const evidencePaths = [...new Set(developerNoChangeEvidence.flatMap((item) => item.files))];
+  if (evidencePaths.length < 1 || evidencePaths.length > 5) throw new Error("No-op evidence must reference 1-5 unique existing source files.");
+  const repositoryRoot = await fs.realpath(ROOT);
   const existingFiles = [];
   for (const filePath of evidencePaths) {
     if (!isAllowedGeneratedFile(filePath)) throw new Error("No-op evidence references a disallowed repository path: " + filePath);
-    const absolutePath = path.resolve(ROOT, filePath);
-    if (!absolutePath.startsWith(ROOT + path.sep)) throw new Error("No-op evidence path escapes the repository root: " + filePath);
-    const stat = await fs.stat(absolutePath);
+    const absolutePath = path.resolve(repositoryRoot, filePath);
+    if (!absolutePath.startsWith(repositoryRoot + path.sep)) throw new Error("No-op evidence path escapes the repository root: " + filePath);
+    const realPath = await fs.realpath(absolutePath);
+    if (!realPath.startsWith(repositoryRoot + path.sep)) throw new Error("No-op evidence symlink escapes the repository root: " + filePath);
+    const stat = await fs.stat(realPath);
+    if (stat.size > 70000) throw new Error("No-op evidence source file exceeds 70 KB: " + filePath);
     if (!stat.isFile()) throw new Error("No-op evidence path is not a regular file: " + filePath);
-    const content = await fs.readFile(absolutePath, "utf8");
+    const content = await fs.readFile(realPath, "utf8");
     existingFiles.push({ path: filePath, content, sha256: createHash("sha256").update(content, "utf8").digest("hex") });
   }
   const finalFiles = existingFiles.map(({ path: filePath, content }) => ({ path: filePath, content }));

@@ -48,9 +48,9 @@ test("accepts only a single canonical marker at the beginning of the comment", (
 test("verifies every referenced file hash against the checked-out base and re-runs security scanning", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-noop-evidence-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
-  await fs.mkdir(path.join(root, "src"), { recursive: true });
+  await fs.mkdir(path.join(root, "src", "lib"), { recursive: true });
   const source = "export const existing = true;\n";
-  await fs.writeFile(path.join(root, "src/example.ts"), source);
+  await fs.writeFile(path.join(root, "src", "lib", "example.ts"), source);
   const evidence = fixture();
   evidence.no_change_evidence[0].files[0].sha256 = createHash("sha256").update(source, "utf8").digest("hex");
   await assert.doesNotReject(() => verifyNoOpEvidenceFiles(evidence, { root }));
