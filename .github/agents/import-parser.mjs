@@ -1,39 +1,72 @@
-// .github/agents/import-parser.mjs
+import { validateGoalPlan } from "./goal-plan-validator.mjs";
 
-const MARKER = "<!-- agent-goal-plan-v1 -->";
+const MAX_PAYLOAD_BYTES = 40_000;
+const MAX_ENCODED_LENGTH = Math.ceil(MAX_PAYLOAD_BYTES / 3) * 4;
+const MARKER_PATTERN = /^<!-- agent-goal-plan-v1:([A-Za-z0-9+/]+={0,2}) -->(?:\r?\n|$)/;
 
-export function parseAgentGoalPlanComment(commentBody, commentAuthor, eligibleOwners = []) {
-  if (!commentBody || typeof commentBody !== "string") {
-    return { success: false, error: "Missing or invalid comment body" };
+export function isTrustedAgentComment(comment) {
+  return comment?.user?.login === "github-actions[bot]" &&
+    comment?.user?.type === "Bot";
+}
+
+/**
+ * Parse a trusted GitHub Actions goal-plan checkpoint comment.
+ * The marker and payload format must match createGoalPlanCheckpoint().
+ */
+export function parseAgentGoalPlanComment(comment) {
+  if (!comment || typeof comment !== "object") {
+    return { success: false, error: "Goal-plan comment must be an object." };
   }
 
-  if (!commentBody.includes(MARKER) && !commentBody.includes("agent-goal-plan-v1")) {
-    return { success: false, error: "Comment lacks correct agent-goal-plan-v1 marker" };
+  if (!isTrustedAgentComment(comment)) {
+    return { success: false, error: "Goal-plan comment author is not the trusted GitHub Actions bot." };
   }
 
-  if (eligibleOwners.length > 0 && (!commentAuthor || !eligibleOwners.includes(commentAuthor))) {
-    return { success: false, error: "Comment author is not from an eligible trusted source" };
+  if (typeof comment.body !== "string" || !comment.body) {
+    return { success: false, error: "Goal-plan comment body is missing or invalid." };
   }
 
-  let jsonStr = "";
-  const codeBlockMatch = commentBody.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-  if (codeBlockMatch && codeBlockMatch[1]) {
-    jsonStr = codeBlockMatch[1].trim();
-  } else {
-    const markerIndex = commentBody.indexOf(MARKER);
-    const afterMarker = markerIndex !== -1 ? commentBody.slice(markerIndex + MARKER.length) : commentBody;
-    const jsonMatch = afterMarker.match(/(\{[\s\S]*\})/);
-    if (jsonMatch && jsonMatch[1]) {
-      jsonStr = jsonMatch[1].trim();
-    } else {
-      jsonStr = afterMarker.trim();
-    }
+  const matches = comment.body.match(/<!-- agent-goal-plan-v1:/g) || [];
+  if (matches.length !== 1) {
+    return { success: false, error: "Goal-plan checkpoint must contain exactly one versioned marker." };
   }
 
+  const markerMatch = MARKER_PATTERN.exec(comment.body);
+  if (!markerMatch) {
+    return { success: false, error: "Goal-plan checkpoint marker is malformed or is not at the start of the comment." };
+  }
+
+  const encoded = markerMatch[1];
+  if (encoded.length > MAX_ENCODED_LENGTH) {
+    return { success: false, error: "Goal-plan checkpoint exceeds the 40 KB limit." };
+  }
+
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length > MAX_PAYLOAD_BYTES || bytes.toString("base64") !== encoded) {
+    return { success: false, error: "Goal-plan checkpoint encoding is invalid or exceeds the 40 KB limit." };
+  }
+
+  let json;
   try {
-    const payload = JSON.parse(jsonStr);
-    return { success: true, payload };
-  } catch (err) {
-    return { success: false, error: `Malformed JSON payload: ${err.message}` };
+    json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { success: false, error: "Goal-plan checkpoint payload is not valid UTF-8." };
   }
+
+  let candidate;
+  try {
+    candidate = JSON.parse(json);
+  } catch {
+    return { success: false, error: "Goal-plan checkpoint payload is not valid JSON." };
+  }
+
+  const validation = validateGoalPlan(candidate);
+  if (!validation.valid) {
+    return {
+      success: false,
+      error: "Goal-plan checkpoint failed validation: " + validation.errors.join("; "),
+    };
+  }
+
+  return { success: true, payload: validation.plan };
 }
