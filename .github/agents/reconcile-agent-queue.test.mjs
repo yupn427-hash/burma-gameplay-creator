@@ -114,6 +114,19 @@ test("blocks an unmerged PR when its closing actor cannot be verified", async ()
   assert.match(result.queue.tasks[0].blocked_reason, /Could not verify who closed/);
 });
 
+test("blocks an unmerged PR when GitHub event lookup fails", async () => {
+  const result = await reconcileQueue(queueWith("retry_wait"), {
+    getIssueComments: async () => comments,
+    getPullRequest: async () => ({ merged: false, state: "closed", base: { ref: "main" } }),
+    getPullRequestEvents: async () => { throw new Error("GitHub API unavailable"); },
+    repositoryOwner: "acme",
+    now: Date.parse("2026-12-02T00:00:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "blocked");
+  assert.equal(result.queue.tasks[0].retry_after, null);
+  assert.match(result.queue.tasks[0].blocked_reason, /GitHub API unavailable/);
+});
+
 test("does not complete a merged PR against a non-main branch", async () => {
   const result = await reconcileQueue(queueWith(), {
     getIssueComments: async () => comments,
