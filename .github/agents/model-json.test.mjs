@@ -27,9 +27,13 @@ test("rejects arrays and scalar JSON because agent contracts require objects", (
   assert.throws(() => parseModelJsonObject('"hello"'), /top-level JSON value must be an object/);
 });
 
-test("reports JSON syntax diagnostics without echoing response contents", () => {
+test("reports safe JSON syntax diagnostics without echoing response contents", () => {
+  const secretFragment = "private-model-fragment-7f3a";
   assert.throws(
-    () => parseModelJsonObject('{"ok": truX}'),
-    (error) => /malformed JSON/.test(error.message) && /position|unexpected|expected/i.test(error.message) && !error.message.includes('truX'),
+    () => parseModelJsonObject('{"payload":"' + secretFragment + '", "ok": truX}'),
+    (error) => /malformed JSON/.test(error.message)
+      && /invalid JSON syntax/.test(error.message)
+      && !error.message.includes(secretFragment)
+      && !error.message.includes("truX"),
   );
 });
