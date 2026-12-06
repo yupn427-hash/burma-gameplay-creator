@@ -108,12 +108,12 @@ on:
         description: "Current bounded queue attempt count"
         required: false
         type: string
-      queue_snapshot:
-        description: "Validated durable queue snapshot supplied by the dispatcher"
+      context_artifact_run_id:
+        description: "Dispatcher run ID containing the validated queue context artifact"
         required: false
         type: string
-      maintenance_evidence:
-        description: "Read-only workflow and OSV dependency evidence supplied by the queue dispatcher"
+      context_artifact_name:
+        description: "Immutable queue context artifact name created by the dispatcher"
         required: false
         type: string
   issues:
@@ -186,6 +186,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Download dispatcher queue context artifact
+        if: ${{ inputs.task_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.context_artifact_name }}
+          path: /tmp/agent-context
+          run-id: ${{ inputs.context_artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify dispatcher artifact identity, size and integrity
+        if: ${{ inputs.task_id != '' }}
+        env:
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+          CONTEXT_TASK_ID: ${{ inputs.task_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] || [ -z "$CONTEXT_TASK_ID" ]; then
+            echo "Queue task dispatch requires a dispatcher run ID and task ID."
+            exit 1
+          fi
+          node .github/agents/agent-context-artifact.mjs verify \
+            --input /tmp/agent-context \
+            --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
+            --task-id "$CONTEXT_TASK_ID"
       - name: Generate Agent Team with per-agent provider routing
         env:
           AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
@@ -209,8 +232,8 @@ jobs:
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
           AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
           AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
-          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
-          AGENT_MAINTENANCE_EVIDENCE: ${{ inputs.maintenance_evidence }}
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
         run: node .github/agents/run-agents.mjs build
       - name: Upload validated goal-plan checkpoint
         if: always()
