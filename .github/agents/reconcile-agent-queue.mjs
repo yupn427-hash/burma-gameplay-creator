@@ -56,7 +56,7 @@ async function importOwnerGoalPlans(queue, { getOwnerIssues, getIssueComments, r
     }
 
     const planComments = comments.filter((comment) =>
-      typeof comment?.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
+      isTrustedAgentComment(comment) && typeof comment.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
     );
     for (const comment of planComments) {
       const parsed = parseAgentGoalPlanComment(comment);
@@ -137,7 +137,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
   if (!issueMatch) return 0;
   const comments = await getIssueComments(Number(issueMatch[1]));
   const goalPlanComments = comments.filter((comment) =>
-    typeof comment?.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
+    isTrustedAgentComment(comment) && typeof comment.body === "string" && comment.body.includes("<!-- agent-goal-plan-v1")
   );
   for (const comment of goalPlanComments) {
     const parsed = parseAgentGoalPlanComment(comment);
