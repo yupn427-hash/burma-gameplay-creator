@@ -323,10 +323,20 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
           ? new Date(failure.retry_after).toISOString()
           : new Date(now + hours * 3600_000).toISOString();
       }
-    } else if (kind === "agent_output_error") {
-      task.status = "blocked";
-      task.retry_after = null;
-      task.blocked_reason = "Agent output was empty or exceeded the five-file limit; revise or split the task before retrying: " + task.last_error;
+    } else if (kind === "agent_output_error" ||
+        (kind === "provider_error" && /developer output must contain 1-5 files and a notes array/i.test(task.last_error))) {
+      if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+        task.status = "blocked";
+        task.retry_after = null;
+        task.blocked_reason = "Maximum automatic attempts reached after repeated Agent output-contract failures: " + task.last_error;
+      } else {
+        const retryAt = failure.retry_after && Date.parse(failure.retry_after) > now
+          ? Date.parse(failure.retry_after)
+          : now + 15 * 60_000;
+        task.status = "retry_wait";
+        task.retry_after = new Date(retryAt).toISOString();
+        task.checkpoint = preserveCheckpoint(task.checkpoint, "Agent output-contract failure is scheduled for one bounded retry after the structured-output contract is corrected.");
+      }
     } else {
       task.status = "blocked";
       task.retry_after = null;
