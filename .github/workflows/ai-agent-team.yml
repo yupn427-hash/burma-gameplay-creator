@@ -322,6 +322,46 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify dispatcher run provenance for checkpoint persistence
+        id: checkpoint_dispatcher_run
+        if: ${{ inputs.task_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$CONTEXT_ARTIFACT_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "A positive dispatcher run ID is required for queue task checkpoint persistence."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CONTEXT_ARTIFACT_RUN_ID" > /tmp/checkpoint-dispatcher-run.json
+          node .github/agents/agent-context-artifact.mjs verify-run \
+            --run-json /tmp/checkpoint-dispatcher-run.json \
+            --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
+            --repository "$GITHUB_REPOSITORY"
+      - name: Download dispatcher context for checkpoint validation
+        id: checkpoint_context_download
+        if: ${{ inputs.task_id != '' && steps.checkpoint_dispatcher_run.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.context_artifact_name }}
+          path: /tmp/checkpoint-agent-context
+          run-id: ${{ inputs.context_artifact_run_id }}
+          github-token: ${{ github.token }}
+      - name: Verify dispatcher context before checkpoint persistence
+        id: checkpoint_context_verify
+        if: ${{ inputs.task_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
+        env:
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+          CONTEXT_TASK_ID: ${{ inputs.task_id }}
+        run: |
+          set -euo pipefail
+          node .github/agents/agent-context-artifact.mjs verify \
+            --input /tmp/checkpoint-agent-context \
+            --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
+            --task-id "$CONTEXT_TASK_ID"
       - name: Download validated goal-plan checkpoint when available
         if: ${{ !inputs.task_id }}
         continue-on-error: true
@@ -342,12 +382,12 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: node .github/agents/goal-plan-checkpoint.mjs /tmp/agent-goal-plan/agent-goal-plan.json
       - name: Validate and persist Chief proposal review checkpoint
-        if: always()
+        if: ${{ always() && (inputs.task_id == '' || steps.checkpoint_context_verify.outcome == 'success') }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
-          AGENT_QUEUE_SNAPSHOT: ${{ inputs.queue_snapshot }}
-          AGENT_MAINTENANCE_EVIDENCE: ${{ inputs.maintenance_evidence }}
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/maintenance-evidence.json' || '' }}
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
