@@ -61,12 +61,16 @@ test("validates exact Chief and Developer JSON contracts", () => {
     proposal_decisions: [],
   }), /Chief output\.plan must contain 1-12 non-empty strings/);
   assert.doesNotThrow(() => validateAgentOutput("developer", {
+    outcome: "changes",
     files: [{ path: "src/example.ts", content: "export const value = 1;\n" }],
     notes: [],
+    no_change_evidence: [],
   }));
   assert.throws(() => validateAgentOutput("developer", {
+    outcome: "changes",
     files: [{ path: "src/example.ts" }],
     notes: [],
+    no_change_evidence: [],
   }), /invalid file entry/);
 });
 
@@ -219,3 +223,22 @@ test("independent review runner fails closed when either track returns malformed
   );
 });
 
+
+test("validates no-change evidence as a distinct Developer outcome", () => {
+  assert.doesNotThrow(() => validateAgentOutput("developer", {
+    outcome: "no_changes",
+    files: [],
+    notes: ["The requested behavior already exists."],
+    no_change_evidence: [{
+      criterion: "The requested behavior works.",
+      rationale: "The existing implementation and regression test cover this criterion.",
+      files: ["src/example.ts", "src/example.test.ts"],
+    }],
+  }));
+  assert.throws(() => validateAgentOutput("developer", {
+    outcome: "no_changes", files: [], notes: [], no_change_evidence: [],
+  }), /1-12 evidence entries/);
+  assert.throws(() => validateAgentOutput("developer", {
+    outcome: "changes", files: [], notes: [], no_change_evidence: [],
+  }), /1-5 files/);
+});

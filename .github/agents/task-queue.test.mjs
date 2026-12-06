@@ -385,3 +385,59 @@ test("truncates only the appended checkpoint when the combined value exceeds the
   assert.ok(task.checkpoint.startsWith(checkpoint));
   assert.equal(task.checkpoint.length, 2000);
 });
+
+
+test("accepts no-op completion only with validated evidence bound to the exact task, issue, base SHA and attempt", () => {
+  const baseSha = "a".repeat(40);
+  const task = baseTask("no-op-task", {
+    status: "completed",
+    issue_url: "https://github.com/acme/repo/issues/42",
+    commit_sha: baseSha,
+    attempt_count: 1,
+    completed_at: "2026-12-06T00:00:00.000Z",
+    completion_version: 3,
+    no_op_evidence: {
+      schema_version: 1,
+      outcome: "no_changes",
+      task_id: "no-op-task",
+      issue_number: 42,
+      task_attempt: 1,
+      base_sha: baseSha,
+      run_id: 123,
+      run_attempt: 1,
+      acceptance_criteria: ["The requested behavior is already implemented."],
+      no_change_evidence: [{
+        criterion: "The requested behavior is already implemented.",
+        rationale: "The implementation and regression test exist on main.",
+        files: [{ path: "src/lib/example.ts", sha256: "b".repeat(64) }],
+      }],
+      security_scan: { schema_version: 1, gate: "PASS", findings: [] },
+      reviewers: {
+        qa: { approved: true, findings: [], untested_criteria: [] },
+        security: { approved: true, gate: "PASS", findings: [] },
+      },
+      review_gate: { passed: true, blockers: [] },
+      validation: {
+        job_name: "Validate no-op completion (secret-isolated)",
+        conclusion: "success",
+        tests: {
+          build: "success",
+          typecheck: "success",
+          lint: "success",
+          app_tests: "success",
+          agent_tests: "success",
+          security_scan: "success",
+        },
+      },
+    },
+  });
+  assert.doesNotThrow(() => validateTaskQueue({ schema_version: 1, tasks: [task] }));
+  assert.throws(() => validateTaskQueue({ schema_version: 1, tasks: [{
+    ...task,
+    no_op_evidence: { ...task.no_op_evidence, issue_number: 43 },
+  }] }), /mismatched task, issue, commit or attempt evidence/);
+  assert.throws(() => validateTaskQueue({ schema_version: 1, tasks: [{
+    ...task,
+    no_op_evidence: { ...task.no_op_evidence, validation: null },
+  }] }), /invalid evidence/);
+});

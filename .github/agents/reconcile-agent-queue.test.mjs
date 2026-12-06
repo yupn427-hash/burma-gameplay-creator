@@ -561,3 +561,143 @@ test("does not retry permission or validation failures and enforces retry bounds
   }), /after 1 attempt/);
   assert.throws(() => runGhWithRetry(["api"], { maxAttempts: 6 }), /between 1 and 5/);
 });
+
+function noOpEvidence(overrides = {}) {
+  return {
+    schema_version: 1,
+    outcome: "no_changes",
+    task_id: "sample-task",
+    issue_number: 42,
+    task_attempt: 2,
+    base_sha: "a".repeat(40),
+    run_id: 7654321,
+    run_attempt: 1,
+    acceptance_criteria: ["The existing implementation satisfies the task."],
+    no_change_evidence: [{
+      criterion: "The existing implementation satisfies the task.",
+      rationale: "Existing source and regression tests cover the requirement.",
+      files: [{ path: "src/lib/example.ts", sha256: "b".repeat(64) }],
+    }],
+    security_scan: { schema_version: 1, gate: "PASS", findings: [] },
+    reviewers: {
+      qa: { approved: true, findings: [], untested_criteria: [] },
+      security: { approved: true, gate: "PASS", findings: [] },
+    },
+    review_gate: { passed: true, blockers: [] },
+    validation: {
+      job_name: "Validate no-op completion (secret-isolated)",
+      conclusion: "success",
+      tests: { build: "success", typecheck: "success", lint: "success", app_tests: "success", agent_tests: "success", security_scan: "success" },
+    },
+    ...overrides,
+  };
+}
+function noOpComment(evidence = noOpEvidence(), user = bot) {
+  const encoded = Buffer.from(JSON.stringify(evidence)).toString("base64");
+  return {
+    id: 901,
+    created_at: "2026-12-02T00:00:01.000Z",
+    user,
+    body: "<!-- agent-task-noop-v1:" + encoded + " -->\nThe existing implementation passed no-op verification.",
+  };
+}
+const noOpProviders = {
+  getWorkflowRun: async (runId) => ({
+    id: runId, name: "AI Agent Team", path: ".github/workflows/ai-agent-team.yml",
+    head_branch: "main", head_sha: "a".repeat(40), run_attempt: 1,
+    event: "workflow_dispatch", status: "completed", conclusion: "success",
+    created_at: "2026-12-02T00:00:00.500Z",
+  }),
+  getWorkflowJobs: async () => [
+    { name: "Generate proposed patch (secret-isolated)", status: "completed", conclusion: "success", run_attempt: 1 },
+    { name: "Validate no-op completion (secret-isolated)", status: "completed", conclusion: "success", run_attempt: 1 },
+    { name: "Publish verified no-op completion", status: "completed", conclusion: "success", run_attempt: 1 },
+  ],
+};
+
+test("completes a no-op task only after exact successful workflow, QA, Security and deterministic test evidence", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  const task = result.queue.tasks[0];
+  assert.equal(task.status, "completed");
+  assert.equal(task.completion_version, 3);
+  assert.equal(task.commit_sha, "a".repeat(40));
+  assert.equal(task.no_op_evidence.run_id, 7654321);
+  assert.match(task.evidence, /Verified no-op completion/);
+  const again = await reconcileQueue(result.queue, {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    now: Date.parse("2026-12-02T00:02:00.000Z"),
+  });
+  assert.equal(again.changed, 0);
+  assert.equal(again.queue.tasks[0].status, "completed");
+});
+
+test("blocks no-op completion when workflow SHA, attempt or required jobs do not match", async () => {
+  const badSha = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), head_sha: "c".repeat(40) }),
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(badSha.queue.tasks[0].status, "blocked");
+  assert.match(badSha.queue.tasks[0].blocked_reason, /provenance/);
+  const missingJob = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowJobs: async () => [],
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(missingJob.queue.tasks[0].status, "blocked");
+});
+
+test("ignores no-op markers from untrusted users and blocks mismatched task or issue evidence", async () => {
+  const untrusted = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment(noOpEvidence(), { login: "attacker", type: "User" })],
+    ...noOpProviders,
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(untrusted.queue.tasks[0].status, "in_progress");
+  const mismatch = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment(noOpEvidence({ task_id: "other-task" }))],
+    ...noOpProviders,
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(mismatch.queue.tasks[0].status, "blocked");
+  assert.match(mismatch.queue.tasks[0].blocked_reason, /does not match/);
+});
+
+
+test("waits without blocking while the exact no-op workflow is still running", async () => {
+  const result = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), status: "in_progress", conclusion: null }),
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(result.queue.tasks[0].status, "in_progress");
+  assert.match(result.queue.tasks[0].reconciliation_warning, /still running/);
+});
+
+test("blocks failed or cancelled no-op workflow runs and mismatched run attempts", async () => {
+  for (const conclusion of ["failure", "cancelled"]) {
+    const failed = await reconcileQueue(queueWith(), {
+      getIssueComments: async () => [noOpComment()],
+      ...noOpProviders,
+      getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), conclusion }),
+      now: Date.parse("2026-12-02T00:01:00.000Z"),
+    });
+    assert.equal(failed.queue.tasks[0].status, "blocked");
+    assert.match(failed.queue.tasks[0].blocked_reason, /provenance/);
+  }
+  const attemptMismatch = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [noOpComment()],
+    ...noOpProviders,
+    getWorkflowRun: async (runId) => ({ ...(await noOpProviders.getWorkflowRun(runId)), run_attempt: 2 }),
+    now: Date.parse("2026-12-02T00:01:00.000Z"),
+  });
+  assert.equal(attemptMismatch.queue.tasks[0].status, "blocked");
+});

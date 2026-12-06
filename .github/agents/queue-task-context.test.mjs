@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
+import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 
 const task = {
   id: "queue-task-one", title: "Implement saved filters", description: "Add saved filters to the library.",
@@ -63,4 +63,16 @@ test("supplies a bounded planning contract for legacy queue tasks without option
   assert.equal(plan.tasks[0].estimated_files, 5);
   assert.equal(plan.tasks[0].definition_of_done.length, 3);
   assert.deepEqual(plan.goal.definition_of_done, plan.tasks[0].definition_of_done);
+});
+
+test("binds Chief review criteria to the immutable durable queue criteria", () => {
+  const modelPlan = {
+    summary: "Model-authored summary",
+    acceptance_criteria: ["The model attempted to weaken this criterion."],
+  };
+  const bound = bindPersistedAcceptanceCriteria(modelPlan, task);
+  assert.deepEqual(bound.acceptance_criteria, task.acceptance_criteria);
+  assert.notEqual(bound.acceptance_criteria, task.acceptance_criteria);
+  assert.deepEqual(modelPlan.acceptance_criteria, ["The model attempted to weaken this criterion."]);
+  assert.throws(() => bindPersistedAcceptanceCriteria(modelPlan, { acceptance_criteria: [] }), /durable queue acceptance criteria/);
 });
