@@ -147,6 +147,9 @@ jobs:
         run: node .github/agents/issue-trigger-policy.mjs
 
   generate:
+    permissions:
+      actions: read
+      contents: read
     name: Generate proposed patch (secret-isolated)
     needs: preflight
     if: needs.preflight.outputs.allowed == 'true'
