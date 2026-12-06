@@ -36,6 +36,13 @@ describe("Voice Over local project history", () => {
     expect(parseVoiceoverHistory(JSON.stringify([legacy]))[0].scriptLength).toBe("standard");
   });
 
+  it("restores scripts up to the Voice Over editor limit", () => {
+    const longScript = "က".repeat(20000);
+    const parsed = parseVoiceoverHistory(JSON.stringify([{ ...makeProject("long"), script: longScript }]));
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0].script).toHaveLength(20000);
+  });
+
   it("moves updated projects to the front without duplicates", () => {
     const result = upsertVoiceoverProject([makeProject("a"), makeProject("b")], { ...makeProject("b"), title: "Updated" });
     expect(result.map((item) => item.id)).toEqual(["b", "a"]);

@@ -35,7 +35,7 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 100
       && typeof item.title === "string" && item.title.length > 0 && item.title.length <= 100
       && typeof item.prompt === "string" && item.prompt.length <= 1200
-      && typeof item.script === "string" && item.script.length <= 6000
+      && typeof item.script === "string" && item.script.length <= 20000
       && (item.language === "my" || item.language === "en" || item.language === "mixed")
       && typeof item.voice === "string" && (VOICEOVER_VOICES as readonly string[]).includes(item.voice)
       && typeof item.style === "string" && (VOICEOVER_STYLES as readonly string[]).includes(item.style)
