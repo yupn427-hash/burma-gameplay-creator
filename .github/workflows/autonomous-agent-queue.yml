@@ -176,7 +176,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node .github/agents/task-queue.mjs link-issue "$TASK_ID" "url=$ISSUE_URL"
 
-      - name: Persist queue checkpoint as an issue comment
+      - name: Persist compressed queue checkpoint as an issue comment
         if: always() && steps.restore.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -184,21 +184,40 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from 'node:fs/promises';
-          const queue=JSON.parse(await fs.readFile('.github/agents/tasks.json','utf8'));
-          const state=JSON.parse(await fs.readFile('.github/agents/state.json','utf8'));
-          const snapshot={schema_version:1,queue,state};
-          await fs.writeFile('/tmp/agent-queue-state.json',JSON.stringify(snapshot));
+          import { createHash } from 'node:crypto';
+          import { gzipSync } from 'node:zlib';
+          const queue = JSON.parse(await fs.readFile('.github/agents/tasks.json', 'utf8'));
+          const state = JSON.parse(await fs.readFile('.github/agents/state.json', 'utf8'));
+          const snapshot = Buffer.from(JSON.stringify({ schema_version: 1, queue, state }), 'utf8');
+          const maxJsonBytes = 6 * 1024 * 1024;
+          const maxCompressedBytes = 1024 * 1024;
+          const maxCommentBytes = 110 * 1024;
+          if (snapshot.byteLength === 0 || snapshot.byteLength > maxJsonBytes) {
+            throw new Error('Durable queue checkpoint exceeds the 6 MiB uncompressed size limit.');
+          }
+          const compressed = gzipSync(snapshot, { level: 9 });
+          if (compressed.byteLength === 0 || compressed.byteLength > maxCompressedBytes) {
+            throw new Error('Compressed queue checkpoint exceeds the 1 MiB storage limit.');
+          }
+          const digest = createHash('sha256').update(compressed).digest('hex');
+          const encoded = compressed.toString('base64');
+          const body = [
+            '<!-- agent-queue-state-v2:' + digest + ':' + encoded + ' -->',
+            '**Autonomous Agent Queue checkpoint (compressed)**',
+            'Updated: ' + new Date().toISOString(),
+            'Compressed with gzip and verified by SHA-256. This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually.',
+          ].join('\\n');
+          if (Buffer.byteLength(body, 'utf8') > maxCommentBytes) {
+            throw new Error('Compressed queue checkpoint comment exceeds the 110 KiB safe storage limit.');
+          }
+          await fs.writeFile('/tmp/agent-queue-state-comment.md', body, { encoding: 'utf8', mode: 0o600 });
           NODE
-          ENCODED="$(base64 -w0 /tmp/agent-queue-state.json)"
-          BODY="<!-- agent-queue-state-v1:$ENCODED -->
-          **Autonomous Agent Queue checkpoint**
-          Updated: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-          This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually."
+          BODY="$(cat /tmp/agent-queue-state-comment.md)"
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
-          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body | contains("<!-- agent-queue-state-v1:"))] | last.id // empty')"
+          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select((.body | contains("<!-- agent-queue-state-v1:")) or (.body | contains("<!-- agent-queue-state-v2:")))] | last.id // empty')"
           if [ -n "$COMMENT_ID" ]; then
             gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" --method PATCH -f body="$BODY" >/dev/null
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/78/comments" --method POST -f body="$BODY" >/dev/null
           fi
-          echo "Durable queue checkpoint saved."
+          echo "Compressed durable queue checkpoint saved with SHA-256 verification."
