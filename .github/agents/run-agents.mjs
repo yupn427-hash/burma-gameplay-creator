@@ -46,7 +46,7 @@ const CHIEF_RESPONSE_SCHEMA = {
 };
 
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
-import { requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
+import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, SPECIALIST_RESPONSE_SCHEMA, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 
@@ -156,7 +156,15 @@ async function askAgent(role, prompt, context, contractRole = null) {
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   const { response, payload } = await fetchAgentModel({
     provider, model, apiKey, accountId, systemPrompt: role, inputText,
-    responseSchema: contractRole === "chief" && provider === "gemini" ? CHIEF_RESPONSE_SCHEMA : undefined,
+    responseSchema: provider === "gemini"
+      ? contractRole === "chief"
+        ? CHIEF_RESPONSE_SCHEMA
+        : contractRole === "developer"
+          ? DEVELOPER_RESPONSE_SCHEMA
+          : ON_DEMAND_SPECIALISTS.includes(contractRole)
+            ? SPECIALIST_RESPONSE_SCHEMA
+            : undefined
+      : undefined,
     fetchImpl: fetch,
   });
   const usage = {
