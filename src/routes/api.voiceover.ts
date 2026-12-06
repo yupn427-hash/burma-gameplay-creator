@@ -37,8 +37,6 @@ const scriptSchema = {
 };
 
 const VOICES = new Set(["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"]);
-const STYLES = new Set(["energetic gaming narrator", "calm and clear storyteller", "excited esports commentator", "friendly conversational creator"]);
-
 export const Route = createFileRoute("/api/voiceover")({
   server: {
     handlers: {
