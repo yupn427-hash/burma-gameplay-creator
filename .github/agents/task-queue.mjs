@@ -101,6 +101,7 @@ export function validateTaskQueue(queue) {
     }
     if (task.goal_id !== undefined && !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.goal_id)) throw new Error("Invalid goal_id for " + task.id);
     if (task.last_failure_comment_id !== undefined && (!Number.isSafeInteger(task.last_failure_comment_id) || task.last_failure_comment_id < 1)) throw new Error("Invalid last_failure_comment_id for " + task.id);
+    if (task.last_noop_comment_id !== undefined && (!Number.isSafeInteger(task.last_noop_comment_id) || task.last_noop_comment_id < 1)) throw new Error("Invalid last_noop_comment_id for " + task.id);
     for (const field of ["completed_at", "started_at", "updated_at"]) {
       if (task[field] !== undefined && (typeof task[field] !== "string" || !Number.isFinite(Date.parse(task[field])))) throw new Error("Invalid " + field + " for " + task.id);
     }

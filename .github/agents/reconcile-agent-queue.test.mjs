@@ -598,7 +598,7 @@ function noOpComment(evidence = noOpEvidence(), user = bot) {
     id: 901,
     created_at: "2026-12-02T00:00:01.000Z",
     user,
-    body: "<!-- agent-task-noop-v1:" + encoded + " -->\\nThe existing implementation passed no-op verification.",
+    body: "<!-- agent-task-noop-v1:" + encoded + " -->\nThe existing implementation passed no-op verification.",
   };
 }
 const noOpProviders = {
