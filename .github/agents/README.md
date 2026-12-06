@@ -87,3 +87,8 @@ The queue and checkpoint helpers are covered by Node's built-in test runner in `
 - **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four automatic attempts it is blocked for owner review.
 - **Task completion:** A task is not marked complete merely because an Agent Team run succeeded. The dispatcher reconciles the linked PR and records completion only after it verifies that the PR was merged into `main`.
 - **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix scheduled run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
+
+
+### Cancelled queue tasks
+
+When an unmerged task PR is closed, reconciliation checks its GitHub issue-event history. If the repository owner is the recorded closing actor, the task becomes `cancelled` and is excluded from automatic claiming. If another actor closed it, the existing bounded retry policy applies. If the closing actor or event history cannot be verified, the task becomes `blocked` for owner review; the dispatcher does not guess or retry. Cancelled tasks remain in the durable checkpoint for auditability.
