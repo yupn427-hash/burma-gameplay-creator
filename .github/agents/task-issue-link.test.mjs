@@ -55,7 +55,7 @@ test("parses projected newline-delimited issue metadata without full GitHub issu
   const lines = [
     JSON.stringify(trustedIssue(11, "task-11")),
     JSON.stringify(trustedIssue(12, "task-12")),
-  ].join("\\n");
+  ].join("\n");
   assert.deepEqual(parseProjectedTaskIssues(lines).map((issue) => issue.number), [11, 12]);
   assert.deepEqual(parseProjectedTaskIssues(""), []);
   assert.throws(() => parseProjectedTaskIssues("{bad json"), /JSON/);
