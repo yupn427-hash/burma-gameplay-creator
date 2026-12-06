@@ -1,4 +1,4 @@
-name: Autonomous Agent Queue Dispatcher
+name: Manual Agent Queue Dispatcher
 
 on:
   workflow_dispatch:
