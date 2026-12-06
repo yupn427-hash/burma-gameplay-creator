@@ -186,6 +186,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Verify dispatcher run provenance before downloading context
+        if: ${{ inputs.task_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$CONTEXT_ARTIFACT_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "A positive dispatcher run ID is required for queue task dispatch."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CONTEXT_ARTIFACT_RUN_ID" > /tmp/dispatcher-run.json
+          node .github/agents/agent-context-artifact.mjs verify-run \
+            --run-json /tmp/dispatcher-run.json \
+            --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
+            --repository "$GITHUB_REPOSITORY"
+
       - name: Download dispatcher queue context artifact
         if: ${{ inputs.task_id != '' }}
         uses: actions/download-artifact@v4
