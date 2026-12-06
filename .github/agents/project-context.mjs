@@ -24,10 +24,14 @@ function isSafeContextPath(file) {
 }
 
 function priority(file) {
-  if (ROOT_CONTEXT.has(file)) return 0;
-  if (file.startsWith(".github/workflows/")) return 1;
-  if (file.startsWith(".github/agents/")) return 2;
-  return 3;
+  if (file === ".github/agents/PROJECT.md") return 0;
+  if (file === ".github/agents/specialist-registry.json") return 1;
+  if (file === "package.json" || file === "tsconfig.json" || file === "wrangler.toml" || file === "wrangler.jsonc") return 2;
+  if (file.startsWith(".github/workflows/")) return 3;
+  if (file.startsWith(".github/agents/")) return 4;
+  if (file === "README.md") return 6;
+  if (ROOT_CONTEXT.has(file)) return 5;
+  return 7;
 }
 
 /** Select safe context files, placing task-referenced files before general context. */
