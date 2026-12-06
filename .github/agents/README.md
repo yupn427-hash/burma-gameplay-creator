@@ -68,7 +68,7 @@ The GitHub-connected client must have permission to create issues in this reposi
 
 ## Optional manual queue tools
 
-The durable task queue remains available as an optional tool for the project owner. It is not scheduled and does not start background work automatically. Start it only when you choose **Actions → Autonomous Agent Queue Dispatcher → Run workflow**.
+The durable task queue remains available as an optional tool for the project owner. It is not scheduled and does not start background work automatically. Start it only when you choose **Actions → Manual Agent Queue Dispatcher → Run workflow**.
 
 The queue definitions and checkpoint logic are tracked in:
 - `.github/agents/PROJECT.md` — project and Agent Team operating charter.
