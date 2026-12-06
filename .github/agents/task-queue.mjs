@@ -78,7 +78,7 @@ export function validateTaskQueue(queue) {
   if (!queue || typeof queue !== "object" || queue.schema_version !== 1 || !Array.isArray(queue.tasks)) throw new Error("Invalid task queue schema.");
   if (queue.updated_at !== undefined && !Number.isFinite(Date.parse(queue.updated_at))) throw new Error("Invalid queue updated_at timestamp.");
   const ids = new Set();
-  const statuses = ["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed"];
+  const statuses = ["queued", "in_progress", "retry_wait", "awaiting_validation", "blocked", "completed", "cancelled"];
   const requiredStrings = ["title", "description", "checkpoint"];
   for (const task of queue.tasks) {
     if (!task || typeof task !== "object" || typeof task.id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(task.id)) throw new Error("Invalid task id.");
