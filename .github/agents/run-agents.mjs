@@ -116,7 +116,7 @@ async function readProjectContext() {
     "4. Root README.md is historical bootstrap documentation; verify every claim against current source and ignore conflicting legacy feature or stack descriptions.",
     "5. Never invent paths, exports, APIs, schemas, environment variables or CLI options. If required evidence is absent or contradictory, stop and report what must be inspected.",
     "",
-  ].join("\\n");
+  ].join("\n");
   console.log("PROJECT_CONTEXT " + JSON.stringify({
     selected_files: selected.length,
     required_task_files: requiredContextFiles,
