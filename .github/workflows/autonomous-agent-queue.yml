@@ -206,7 +206,7 @@ jobs:
             '**Autonomous Agent Queue checkpoint (compressed)**',
             'Updated: ' + new Date().toISOString(),
             'Compressed with gzip and verified by SHA-256. This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually.',
-          ].join('\\n');
+          ].join('\n');
           if (Buffer.byteLength(body, 'utf8') > maxCommentBytes) {
             throw new Error('Compressed queue checkpoint comment exceeds the 110 KiB safe storage limit.');
           }
