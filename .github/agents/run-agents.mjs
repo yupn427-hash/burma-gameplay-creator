@@ -51,7 +51,15 @@ import { scanGitDiff } from "./agent-security-scan.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
-const QUEUE_TASK = resolveQueueTaskContext(process.env.AGENT_QUEUE_SNAPSHOT || "", TASK_ID);
+const MAX_QUEUE_CONTEXT_BYTES = 5 * 1024 * 1024;
+const MAX_MAINTENANCE_CONTEXT_BYTES = 1024 * 1024;
+const QUEUE_SNAPSHOT_TEXT = process.env.AGENT_QUEUE_SNAPSHOT_PATH
+  ? await fs.readFile(process.env.AGENT_QUEUE_SNAPSHOT_PATH, "utf8")
+  : process.env.AGENT_QUEUE_SNAPSHOT || "";
+if (Buffer.byteLength(QUEUE_SNAPSHOT_TEXT, "utf8") > MAX_QUEUE_CONTEXT_BYTES) {
+  throw new Error("Queue snapshot exceeds the 5 MiB artifact context limit.");
+}
+const QUEUE_TASK = resolveQueueTaskContext(QUEUE_SNAPSHOT_TEXT, TASK_ID);
 const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
@@ -102,14 +110,20 @@ async function readProjectContext() {
   return context;
 }
 async function readRoadmapProposals() {
-  const queueText = process.env.AGENT_QUEUE_SNAPSHOT?.trim()
+  const queueText = QUEUE_SNAPSHOT_TEXT.trim()
     || await fs.readFile(path.join(ROOT, ".github/agents/tasks.json"), "utf8");
-  if (Buffer.byteLength(queueText, "utf8") > 50000) throw new Error("Queue snapshot exceeds the 50 KB workflow input limit.");
+  if (Buffer.byteLength(queueText, "utf8") > MAX_QUEUE_CONTEXT_BYTES) {
+    throw new Error("Queue snapshot exceeds the 5 MiB artifact context limit.");
+  }
   const roadmapText = await fs.readFile(path.join(ROOT, ".github/agents/ROADMAP.md"), "utf8");
   const queue = JSON.parse(queueText);
   validateTaskQueue(queue);
-  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
-  if (Buffer.byteLength(evidenceText, "utf8") > 20000) throw new Error("Maintenance evidence snapshot exceeds the 20 KB workflow input limit.");
+  const evidenceText = process.env.AGENT_MAINTENANCE_EVIDENCE_PATH
+    ? await fs.readFile(process.env.AGENT_MAINTENANCE_EVIDENCE_PATH, "utf8")
+    : process.env.AGENT_MAINTENANCE_EVIDENCE?.trim() || "";
+  if (Buffer.byteLength(evidenceText, "utf8") > MAX_MAINTENANCE_CONTEXT_BYTES) {
+    throw new Error("Maintenance evidence exceeds the 1 MiB artifact context limit.");
+  }
   let maintenanceEvidence = null;
   if (evidenceText) {
     try {
