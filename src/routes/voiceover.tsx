@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles } from "lucide-react";
+import { AudioLines, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles, Play, Pause, Clock3 } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -13,7 +13,34 @@ export const Route = createFileRoute("/voiceover")({
 type Language = "my" | "en" | "mixed";
 type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fileName?: string; error?: string };
 
-function Page() {
+const GAMING_TEMPLATES = [
+  { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
+  { id: "match-intro", title: "Gameplay Intro", description: "ဗီဒီယိုအစ မိတ်ဆက်", script: "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ ဒီနေ့မှာတော့ စိတ်လှုပ်ရှားစရာ Gameplay တစ်ပွဲကို အတူကြည့်ရှုသွားကြမှာပါ။ အစကနေ အဆုံးအထိ အရေးကြီးတဲ့ Moment တွေ၊ စိတ်ဝင်စားစရာ Play တွေကို တစ်ဆင့်ချင်း ပြောပြပေးသွားပါမယ်။ Video ကို အဆုံးထိ ကြည့်ရှုပေးကြပါဦး။" },
+  { id: "victory", title: "Victory Celebration", description: "အနိုင်ရပြီးနောက် အောင်ပွဲခံ", script: "နောက်ဆုံးမှာတော့ အနိုင်ရသွားပါပြီ။ အစပိုင်းက ခက်ခဲခဲ့ပေမဲ့ အသင်းရဲ့ ပူးပေါင်းမှုနဲ့ အချိန်ကိုက် ဆုံးဖြတ်ချက်တွေကြောင့် ဒီပွဲကို အောင်မြင်စွာ အဆုံးသတ်နိုင်ခဲ့တာပါ။ ဒီ Victory က တကယ်ကို ကြိုးစားရကျိုးနပ်ပါတယ်။ GG ပါ Gaming ချစ်သူတို့ရေ။" },
+  { id: "hero-showcase", title: "Hero / Character Showcase", description: "Hero Skill နဲ့ ကစားပုံ မိတ်ဆက်", script: "ဒီတစ်ခါ မိတ်ဆက်ပေးမယ့် Hero ကတော့ Skill တစ်ခုချင်းစီကို မှန်ကန်တဲ့အချိန်မှာ အသုံးပြုနိုင်ရင် တိုက်ပွဲရဲ့ အခြေအနေကို ပြောင်းလဲပေးနိုင်တဲ့ Character တစ်ယောက်ပါ။ ဒီ Gameplay မှာတော့ Skill အသုံးပြုပုံ၊ Positioning နဲ့ Team Fight ထဲက အရေးကြီးတဲ့ ဆုံးဖြတ်ချက်တွေကို ကြည့်ရှုသွားကြရအောင်။" },
+] as const;
+
+export function estimateVoiceoverSeconds(script: string, language: Language): number {
+  const trimmed = script.trim();
+  if (!trimmed) return 0;
+  const burmeseCharacters = (trimmed.match(/[\u1000-\u109F\uAA60-\uAA7F]/g) ?? []).length;
+  const englishWords = trimmed.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0;
+  const otherWords = trimmed.split(/\s+/).filter(Boolean).length;
+  const seconds = language === "my"
+    ? burmeseCharacters / 7.5
+    : language === "en"
+      ? englishWords / 2.6
+      : burmeseCharacters / 7.5 + englishWords / 2.6;
+  return Math.max(1, Math.ceil(seconds || otherWords / 2.6));
+}
+
+function formatAudioTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const wholeSeconds = Math.floor(seconds);
+  return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, "0")}`;
+}
+
+export function Page() {
   const en = useUiLanguage() === "en";
   const [language, setLanguage] = useState<Language>(en ? "en" : "my");
   const [prompt, setPrompt] = useState("");
@@ -27,6 +54,11 @@ function Page() {
   const [history, setHistory] = useState<VoiceoverProject[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackError, setPlaybackError] = useState("");
+  const estimatedSeconds = estimateVoiceoverSeconds(script, language);
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
@@ -47,7 +79,35 @@ function Page() {
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
-  const clearAudio = () => setAudioUrl("");
+  const clearAudio = () => {
+    if (audioRef.current) audioRef.current.pause();
+    setAudioUrl("");
+    setCurrentTime(0);
+    setDuration(0);
+    setIsPlaying(false);
+    setPlaybackError("");
+  };
+
+  const togglePlayback = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setPlaybackError("");
+    try {
+      if (audio.paused) await audio.play();
+      else audio.pause();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Audio playback failed.";
+      setPlaybackError(message);
+      toast.error(en ? "Could not play the generated audio." : "အသံဖိုင်ကို ဖွင့်၍မရပါ။");
+    }
+  };
+
+  const seekAudio = (value: number) => {
+    const audio = audioRef.current;
+    if (!audio || !Number.isFinite(value)) return;
+    audio.currentTime = value;
+    setCurrentTime(value);
+  };
 
   const updateScript = (value: string) => {
     setScript(value);
@@ -113,7 +173,10 @@ function Page() {
     setBusy("script");
     try {
       const result = await callApi({ action: "script", prompt, language, length: scriptLength });
-      updateScript(result.script ?? "");
+      if (typeof result.script !== "string" || result.script.trim().length < 2) {
+        throw new Error(en ? "The AI returned an empty script. Please try again." : "AI မှ Script မရရှိပါ။ ပြန်စမ်းကြည့်ပါ။");
+      }
+      updateScript(result.script);
       toast.success(en ? "Script generated." : "Voice-over Script ရေးပြီးပါပြီ။");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Script ဖန်တီး၍ မရပါ။");
@@ -130,6 +193,7 @@ function Page() {
       if (!result.audioBase64) throw new Error(en ? "No audio returned." : "အသံဖိုင် မရရှိပါ။");
       const bytes = Uint8Array.from(atob(result.audioBase64), (char) => char.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], { type: result.mimeType || "audio/wav" }));
+      clearAudio();
       setAudioUrl(url);
       setFileName(result.fileName || "burma-gameplay-voiceover.wav");
       toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
@@ -141,6 +205,18 @@ function Page() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <PageHeader title="AI Voice-over Studio" desc={en ? "Turn a gaming brief into a bilingual script and natural AI narration." : "Gaming Prompt ကနေ မြန်မာ၊ English Script နဲ့ AI Voice-over အသံဖိုင် ဖန်တီးပါ။"} />
+      <section className="panel space-y-3 p-4 sm:p-6">
+        <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {GAMING_TEMPLATES.map((template) => (
+            <button key={template.id} type="button" onClick={() => updateScript(template.script)} disabled={busy !== null}
+              className="rounded-xl border border-border p-3 text-left transition hover:border-primary hover:bg-primary/5 disabled:opacity-50">
+              <span className="block text-sm font-semibold">{template.title}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
+            </button>
+          ))}
+        </div>
+      </section>
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Create your script" : "၀၁ · Script ဖန်တီးရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Describe the video or paste your own script." : "Video အကြောင်းအရာ Prompt ရေးပါ၊ သို့မဟုတ် ကိုယ်ပိုင် Script ကို တိုက်ရိုက်ထည့်ပါ။"}</p></div></div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={en ? "Example: Create an exciting 30-second Mobile Legends hero introduction..." : "ဥပမာ - Mobile Legends Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ ၃၀ စက္ကန့် Video Script ရေးပေးပါ..."}/></label>
@@ -160,7 +236,10 @@ function Page() {
 
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Voice-over" : "၀၂ · အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Edit the script, choose a voice and generate audio." : "Script ကို ပြင်ဆင်ပြီး အသံပုံစံ ရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="block text-right text-[11px] text-muted-foreground">{script.length}/20000</span></label>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
+          <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
+          <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
+        </span></label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={voice} onChange={(event) => { setVoice(event.target.value); clearAudio(); }}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={style} onChange={(event) => { setStyle(event.target.value); clearAudio(); }}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option></select></label>
@@ -190,7 +269,27 @@ function Page() {
         </div>}
       </section>
 
-      {audioUrl && <section className="panel space-y-3 p-4 sm:p-6"><div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div><audio ref={audioRef} controls src={audioUrl} className="w-full"/><div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
+      {audioUrl && <section className="panel space-y-3 p-4 sm:p-6">
+        <div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div>
+        <audio ref={audioRef} controls src={audioUrl} className="w-full"
+          onPlay={() => setIsPlaying(true)}
+          onPause={() => setIsPlaying(false)}
+          onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+          onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+          onEnded={() => { setIsPlaying(false); setCurrentTime(0); }}
+          onError={() => { setIsPlaying(false); setPlaybackError(en ? "The audio file could not be loaded." : "အသံဖိုင်ကို ဖတ်၍မရပါ။"); }} />
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={togglePlayback} className="btn btn-secondary inline-flex items-center gap-2" aria-label={isPlaying ? (en ? "Pause audio" : "ခဏရပ်ရန်") : (en ? "Play audio" : "ဖွင့်ရန်")}>
+            {isPlaying ? <Pause className="h-4 w-4"/> : <Play className="h-4 w-4"/>}
+            {isPlaying ? (en ? "Pause" : "ခဏရပ်") : (en ? "Play" : "ဖွင့်ရန်")}
+          </button>
+          <span className="text-xs tabular-nums text-muted-foreground">{formatAudioTime(currentTime)} / {formatAudioTime(duration)}</span>
+        </div>
+        <input aria-label={en ? "Seek audio" : "အသံအချိန်ရွှေ့ရန်"} type="range" min={0} max={duration || 0} step={0.1}
+          value={Math.min(currentTime, duration || 0)} onChange={(event) => seekAudio(Number(event.target.value))}
+          disabled={!duration} className="w-full accent-primary"/>
+        {playbackError && <p role="alert" className="text-sm text-destructive">{playbackError}</p>}
+        <div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
     </div>
   );
 }
