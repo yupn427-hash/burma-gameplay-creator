@@ -365,7 +365,7 @@ function githubCliErrorDetail(error) {
 
 export function isRetryableGitHubCliError(error) {
   const detail = githubCliErrorDetail(error);
-  return /API rate limit exceeded|secondary rate limit|abuse detection|HTTP 429|HTTP 5(?:02|03|04)|(?:^|\\D)5(?:02|03|04)(?:\\D|$)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|network timeout|TLS handshake timeout/i.test(detail);
+  return /API rate limit exceeded|secondary rate limit|abuse detection|HTTP 429|HTTP 5(?:02|03|04)|(?:^|\D)5(?:02|03|04)(?:\D|$)|ETIMEDOUT|ECONNRESET|ECONNREFUSED|socket hang up|network timeout|TLS handshake timeout/i.test(detail);
 }
 
 function sleepSync(milliseconds) {
