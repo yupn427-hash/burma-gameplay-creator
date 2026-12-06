@@ -45,6 +45,16 @@ const CHIEF_RESPONSE_SCHEMA = {
   },
 };
 
+const SPECIALIST_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  required: ["findings", "constraints", "recommendations"],
+  properties: {
+    findings: { type: "ARRAY", items: { type: "STRING" } },
+    constraints: { type: "ARRAY", items: { type: "STRING" } },
+    recommendations: { type: "ARRAY", items: { type: "STRING" } },
+  },
+};
+
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff } from "./agent-security-scan.mjs";
@@ -155,7 +165,13 @@ async function askAgent(role, prompt, context, contractRole = null) {
   const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
   const { response, payload } = await fetchAgentModel({
     provider, model, apiKey, accountId, systemPrompt: role, inputText,
-    responseSchema: contractRole === "chief" && provider === "gemini" ? CHIEF_RESPONSE_SCHEMA : undefined,
+    responseSchema: provider === "gemini"
+      ? contractRole === "chief"
+        ? CHIEF_RESPONSE_SCHEMA
+        : ["research", "product_design", "database", "devops", "performance"].includes(contractRole)
+          ? SPECIALIST_RESPONSE_SCHEMA
+          : undefined
+      : undefined,
     fetchImpl: fetch,
   });
   const usage = {
