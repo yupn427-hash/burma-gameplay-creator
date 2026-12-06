@@ -130,3 +130,23 @@ test("accepts only an active or completed main-branch queue dispatcher run from 
   assert.throws(() => validateDispatcherRun({ ...run, repository: { full_name: "other/repo" } }, "700", "acme/repo"), /trusted main-branch/);
   assert.throws(() => validateDispatcherRun(run, "701", "acme/repo"), /run ID does not match/);
 });
+
+test("supports queue and maintenance payloads larger than the former workflow input limits", async (t) => {
+  const paths = await fixture(t);
+  const queue = {
+    schema_version: 1,
+    tasks: [{ ...task("transfer-task"), retained_context: "q".repeat(55 * 1024) }],
+  };
+  const maintenance = {
+    schema_version: 1,
+    workflows: [],
+    retained_diagnostics: "m".repeat(25 * 1024),
+  };
+  await fs.writeFile(paths.queuePath, JSON.stringify(queue));
+  await fs.writeFile(paths.maintenancePath, JSON.stringify(maintenance));
+  const packed = await packContext({ ...paths, runId: "800", taskId: "transfer-task" });
+  assert.ok(packed.queue_bytes > 50 * 1024);
+  assert.ok(packed.maintenance_bytes > 20 * 1024);
+  const verified = await verifyContext({ inputDir: paths.outputDir, runId: "800", taskId: "transfer-task" });
+  assert.equal(verified.task_id, "transfer-task");
+});
