@@ -54,7 +54,7 @@ test("verifies every referenced file hash against the checked-out base and re-ru
   const evidence = fixture();
   evidence.no_change_evidence[0].files[0].sha256 = createHash("sha256").update(source, "utf8").digest("hex");
   await assert.doesNotReject(() => verifyNoOpEvidenceFiles(evidence, { root }));
-  await fs.writeFile(path.join(root, "src/example.ts"), "const unsafe = eval(input);\n");
+  await fs.writeFile(path.join(root, "src", "lib", "example.ts"), "const unsafe = eval(input);\n");
   await assert.rejects(() => verifyNoOpEvidenceFiles(evidence, { root }), /source hash does not match/);
 });
 
