@@ -208,8 +208,8 @@ export function Page() {
     const textarea = scriptInputRef.current;
     const start = textarea?.selectionStart ?? script.length;
     const end = textarea?.selectionEnd ?? script.length;
-    const prefix = start > 0 && !/\\s$/.test(script.slice(0, start)) ? " " : "";
-    const suffix = end < script.length && !/^\\s/.test(script.slice(end)) ? " " : "";
+    const prefix = start > 0 && !/\s$/.test(script.slice(0, start)) ? " " : "";
+    const suffix = end < script.length && !/^\s/.test(script.slice(end)) ? " " : "";
     const insertion = `${prefix}${tag}${suffix}`;
     updateScript(script.slice(0, start) + insertion + script.slice(end));
     const cursor = start + insertion.length;
@@ -248,7 +248,7 @@ export function Page() {
     setBusy("speak");
     try {
       const requestedScript = script.trim();
-      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: customStyle.trim() || style }, controller.signal);
+      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: customStyle.trim() ? `${style}; ${customStyle.trim()}` : style }, controller.signal);
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       const url = URL.createObjectURL(blob);
       clearAudio();
