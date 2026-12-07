@@ -441,7 +441,7 @@ export function Page() {
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       setTtsStatus(en ? "Combining WAV audio and encoding MP3 in this browser..." : "Browser ထဲမှာ WAV ပေါင်းပြီး MP3 ပြောင်းနေသည်...");
       const { buildVoiceoverMp3Bundle } = await import("@/lib/voiceover-mp3");
-      const bundle = await buildVoiceoverMp3Bundle(wavParts);
+      const bundle = await buildVoiceoverMp3Bundle(wavParts, controller.signal);
       const wavUrl = URL.createObjectURL(bundle.combinedWav);
       const combinedMp3Url = URL.createObjectURL(bundle.completeMp3);
       const partDownloads = bundle.partMp3.map((blob, index) => ({
@@ -513,7 +513,7 @@ export function Page() {
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
       const blob = await callAudio({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
       const { convertWavToMp3 } = await import("@/lib/voiceover-mp3");
-      const mp3 = await convertWavToMp3(blob);
+      const mp3 = await convertWavToMp3(blob, controller.signal);
       const url = URL.createObjectURL(blob);
       const encodedUrl = URL.createObjectURL(mp3);
       clearAudio();
