@@ -493,6 +493,28 @@ export function Page() {
     }
   };
 
+  const organizeScript = async () => {
+    if (script.trim().length < 80 || busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setBusy("script");
+    try {
+      const result = await callApi({ action: "structure-script", text: script.trim(), language }, controller.signal);
+      if (typeof result.script !== "string") throw new Error(en ? "The AI did not return a structured script." : "AI မှ ဖွဲ့စည်းထားတဲ့ Script မရရှိပါ။");
+      const sections = result.script.split(/\r?\n\s*\r?\n/).map((section) => section.trim()).filter(Boolean);
+      if (sections.length !== 4) throw new Error(en ? "The script was not returned in four sections." : "Script ကို အပိုင်း ၄ ပိုင်းအဖြစ် မရရှိပါ။");
+      updateScript(sections.join("\n\n"));
+      setParagraphIndex(0);
+      toast.success(en ? "Script organized into Hook, Main Story, Climax and Ending." : "Script ကို Hook၊ Main Story၊ Climax နဲ့ Ending အဖြစ် ခွဲစီပြီးပါပြီ။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Script organization cancelled." : "Script အပိုင်းခွဲခြင်းကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Script organization failed.");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
+  };
+
   const rewriteParagraph = async () => {
     const paragraph = scriptParagraphs[paragraphIndex];
     if (!paragraph || rewriteInstruction.trim().length < 3 || busy !== null) return;
@@ -599,9 +621,16 @@ export function Page() {
         {scriptParagraphs.length > 0 && <div className="space-y-3 rounded-lg border border-border p-3">
           <div className="flex items-center gap-2 font-semibold"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure & paragraph editor" : "Script အပိုင်းခွဲခြင်းနှင့် Paragraph ပြင်ဆင်ရန်"}</div>
           <p className="text-xs text-muted-foreground">{en ? "Work on one paragraph at a time. Rewriting uses one Gemini script request and does not use TTS quota." : "Paragraph တစ်ခုချင်းစီကို သီးခြားပြင်ဆင်နိုင်ပါတယ်။ ပြန်ရေးခြင်းက Gemini Script Request တစ်ကြိမ်သာ အသုံးပြုပြီး TTS Quota မသုံးပါ။"}</p>
+          <button type="button" onClick={organizeScript} disabled={busy !== null || script.trim().length < 80} className="btn btn-secondary inline-flex items-center gap-2">
+            <WandSparkles className="h-4 w-4" />{en ? "Organize into Hook / Main Story / Climax / Ending" : "Hook / Main Story / Climax / Ending အဖြစ် ခွဲစီရန်"}
+          </button>
           <label className="block space-y-1 text-xs font-medium">{en ? "Select paragraph" : "ပြင်ဆင်မည့် Paragraph ရွေးရန်"}
             <select className="field w-full" value={Math.min(paragraphIndex, scriptParagraphs.length - 1)} onChange={(event) => setParagraphIndex(Number(event.target.value))}>
-              {scriptParagraphs.map((paragraph, index) => <option key={index} value={index}>{en ? `Paragraph ${index + 1}` : `အပိုင်း ${index + 1}`} · {paragraph.slice(0, 54)}{paragraph.length > 54 ? "…" : ""}</option>)}
+              {scriptParagraphs.map((paragraph, index) => {
+                const sectionNames = en ? ["Hook", "Main Story", "Climax", "Ending"] : ["Hook", "အဓိကဇာတ်ကြောင်း", "အထွတ်အထိပ်", "နိဂုံး"];
+                const label = scriptParagraphs.length === 4 ? sectionNames[index] : (en ? `Paragraph ${index + 1}` : `အပိုင်း ${index + 1}`);
+                return <option key={index} value={index}>{label} · {paragraph.slice(0, 54)}{paragraph.length > 54 ? "…" : ""}</option>;
+              })}
             </select>
           </label>
           <p className="rounded-md bg-muted/50 p-2 text-xs leading-5">{scriptParagraphs[Math.min(paragraphIndex, scriptParagraphs.length - 1)]}</p>
