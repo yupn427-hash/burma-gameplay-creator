@@ -359,7 +359,7 @@ test("T13 retries a colliding output delimiter and safely preserves special mult
       stdio: "pipe",
     });
     const output = fs.readFileSync(outputPath, "utf8");
-    const match = output.match(/^task<<([A-Z0-9_]+)\n([\s\S]*?)\n\1\nerror_kind=/);
+    const match = output.match(/^task<<([A-Za-z0-9_]+)\n([\s\S]*?)\n\1\nerror_kind=/);
     assert.ok(match, "task output must use a matching unique delimiter");
     assert.equal(match[2], task);
     assert.match(output, /error_kind=\nerror_reason=\nerror_message=\n$/);
