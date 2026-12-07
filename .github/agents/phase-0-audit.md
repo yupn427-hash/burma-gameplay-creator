@@ -37,7 +37,7 @@
   - GitHub API မှ main branch အတွက် active repository ruleset `main` (ID `28840264`) ကို ဖတ်ရှုအတည်ပြုနိုင်ခဲ့သည်။
   - Ruleset တွင် Pull Request လိုအပ်ခြင်း၊ non-fast-forward update နှင့် branch deletion တားမြစ်ခြင်းတို့ ပါဝင်သည်။
   - Required status check တစ်ခုမှာ `Build, type-check, lint and test` ဖြစ်သည်။
-  - `required_approving_review_count` သည် `0) ဖြစ်ပြီး ruleset အရ mandatory approving review မလိုအပ်ပါ။
+  - `required_approving_review_count` သည် `0` ဖြစ်ပြီး ruleset အရ mandatory approving review မလိုအပ်ပါ။
   - Legacy branch-protection endpoint ကို integration permission က `403` ဖြင့်ပိတ်ထားသောကြောင့် ထို endpoint မှ settings များကို မစစ်ဆေးနိုင်ခဲ့ပါ။
 - **Runtime evidence:** ဤ PR ၏ CI, Browser E2E နှင့် Validate Agent Queue run များသည် `action_required` ဖြစ်ပြီး jobs မရှိပါ။ Required CI check အောင်မြင်ကြောင်း မပြနိုင်သေးပါ။
 - **Evaluation:** PARTIALLY SATISFIED — active ruleset နှင့် required check ကို အတည်ပြုနိုင်သော်လည်း PR checks မအောင်မြင်သေးဘဲ mandatory approval မလိုအပ်သည့် configuration ကို owner က သတိပြုသင့်သည်။
