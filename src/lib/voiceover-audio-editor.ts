@@ -41,6 +41,7 @@ function encodePcmWav(channels: Float32Array[], sampleRate: number): Blob {
   const bytesPerSample = 2;
   const blockAlign = channelCount * bytesPerSample;
   const dataSize = frameCount * blockAlign;
+  if (dataSize + 44 > MAX_EDITABLE_WAV_BYTES) throw new Error("The edited WAV would exceed the 24 MB local editing limit.");
   const output = new ArrayBuffer(44 + dataSize);
   const view = new DataView(output);
   const writeText = (offset: number, value: string) => {
@@ -82,6 +83,9 @@ export async function processVoiceoverWav(
   blob: Blob,
   options: VoiceoverAudioEditOptions,
 ): Promise<Blob> {
+  if (![options.trimStartSeconds, options.trimEndSeconds, options.fadeInSeconds, options.fadeOutSeconds, options.gainDb].every(Number.isFinite)) {
+    throw new Error("All audio editing values must be valid numbers.");
+  }
   const { context, buffer } = await decodeAudio(blob);
   try {
     const duration = buffer.duration;
@@ -140,6 +144,7 @@ export async function getVoiceoverWaveform(blob: Blob, barCount = 72): Promise<n
     const count = Math.max(8, Math.min(160, Math.floor(barCount)));
     const peaks: number[] = [];
     const samplesPerBar = Math.max(1, Math.floor(buffer.length / count));
+    const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
     for (let bar = 0; bar < count; bar += 1) {
       const start = bar * samplesPerBar;
       const end = bar === count - 1 ? buffer.length : Math.min(buffer.length, start + samplesPerBar);
@@ -147,7 +152,7 @@ export async function getVoiceoverWaveform(blob: Blob, barCount = 72): Promise<n
       for (let frame = start; frame < end; frame += 1) {
         let mono = 0;
         for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-          mono += Math.abs(buffer.getChannelData(channel)[frame] ?? 0);
+          mono += Math.abs(channels[channel][frame] ?? 0);
         }
         peak = Math.max(peak, mono / buffer.numberOfChannels);
       }
