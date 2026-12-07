@@ -91,12 +91,12 @@ export function buildVoiceoverHeroPrompt(heroName: string, templateId: Voiceover
   if (!hero || !template) throw new Error("A valid Honor of Kings hero and template are required.");
 
   return [
-    "Write a ready-to-record, approximately five-minute spoken narration for Honor of Kings Global.",
+    "Write a ready-to-record, approximately five-minute narration for Honor of Kings Global.",
     `Hero: ${hero}. Topic: ${template.title}.`,
     template.focus,
-    "Accuracy: Do not confuse Honor of Kings with other MOBAs. Never invent skills, values, cooldowns, items, patch/meta claims, lanes, counters or matchups. Use only details you know confidently; omit uncertain specifics and teach evergreen principles instead. Do not claim a build is current.",
-    "Structure: Strong hook, clear context, several distinct and progressively useful teaching points, concrete in-match decision examples, smooth transitions and a memorable takeaway. No filler, repeated ideas, fake statistics, clickbait, headings, bullets or stage directions.",
-    "Length: About five minutes. English: roughly 700-800 spoken words. Burmese or mixed: enough natural spoken content for the same duration, not an English word-count conversion.",
-    "Follow the selected language exactly: natural spoken Burmese, English, or Burmese-English code-switching. Return only the narration, with no preface or notes.",
+    "Accuracy: Do not confuse HoK with other MOBAs. Never invent abilities, values, cooldowns, items, lanes, counters or patch/meta claims. Omit uncertain specifics and teach evergreen principles. Do not claim a build is current.",
+    "Quality: Strong hook, clear context, four to six distinct teaching beats, practical match decisions, smooth transitions and a memorable takeaway. No filler, repetition, fake stats, clickbait, headings, bullets or stage directions.",
+    "Duration: English about 700-800 spoken words; Burmese or mixed language must contain enough natural speech for about five minutes.",
+    "Use the selected language: natural Burmese, English or Burmese-English code-switching. Return narration only.",
   ].join("\n\n");
 }
