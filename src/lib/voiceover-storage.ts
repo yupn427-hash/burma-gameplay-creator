@@ -51,8 +51,9 @@ export async function loadVoiceoverProjects(legacyRaw: string | null): Promise<V
   const database = await openDatabase();
   try {
     const readTransaction = database.transaction(PROJECT_STORE, "readonly");
+    const readDone = transactionDone(readTransaction);
     const stored = await requestResult(readTransaction.objectStore(PROJECT_STORE).getAll());
-    await transactionDone(readTransaction);
+    await readDone;
     const projects = parseVoiceoverHistory(JSON.stringify(stored));
     if (projects.length > 0) return projects;
 
@@ -96,8 +97,9 @@ export async function loadVoiceoverAudio(projectId: string): Promise<Blob | null
   const database = await openDatabase();
   try {
     const transaction = database.transaction(AUDIO_STORE, "readonly");
+    const readDone = transactionDone(transaction);
     const stored = await requestResult(transaction.objectStore(AUDIO_STORE).get(projectId)) as StoredAudio | undefined;
-    await transactionDone(transaction);
+    await readDone;
     return stored?.blob instanceof Blob ? stored.blob : null;
   } finally {
     database.close();
