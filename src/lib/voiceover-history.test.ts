@@ -30,6 +30,11 @@ describe("Voice Over local project history", () => {
     ]))).toEqual([makeProject("ok")]);
   });
 
+  it("persists the five-minute creator script length", () => {
+    const project = { ...makeProject("five-minute"), scriptLength: "five-minute" as const };
+    expect(parseVoiceoverHistory(JSON.stringify([project]))).toEqual([project]);
+  });
+
   it("preserves custom delivery directions and accepts legacy projects without them", () => {
     const legacy = makeProject("legacy");
     const custom = { ...makeProject("custom"), customStyle: "Speak clearly and confidently at a fast pace." };
