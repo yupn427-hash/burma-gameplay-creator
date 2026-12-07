@@ -5,7 +5,8 @@ import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, 
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
-import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
+import { wrapGeminiResponseAsWav, splitVoiceoverScriptIntoThreeParts, waitForVoiceoverDelay } from "@/lib/voiceover-audio-client";
+import { buildVoiceoverMp3Bundle, convertWavToMp3 } from "@/lib/voiceover-mp3";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
@@ -15,7 +16,14 @@ export const Route = createFileRoute("/voiceover")({
 });
 
 type Language = "my" | "en" | "mixed";
-type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string };
+type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; error?: string; requestId?: string };
+type VoiceoverAudioDownload = { name: string; url: string };
+class VoiceoverHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "VoiceoverHttpError";
+  }
+}
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -65,6 +73,10 @@ export function Page() {
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [mp3Url, setMp3Url] = useState("");
+  const [mp3Blob, setMp3Blob] = useState<Blob | null>(null);
+  const [mp3Downloads, setMp3Downloads] = useState<VoiceoverAudioDownload[]>([]);
+  const [ttsStatus, setTtsStatus] = useState("");
   const [audioIsPreview, setAudioIsPreview] = useState(false);
   const [waveform, setWaveform] = useState<number[]>([]);
   const [trimStart, setTrimStart] = useState(0);
@@ -116,6 +128,8 @@ export function Page() {
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
   useEffect(() => () => { splitDownloads.forEach((item) => URL.revokeObjectURL(item.url)); }, [splitDownloads]);
+  useEffect(() => () => { if (mp3Url) URL.revokeObjectURL(mp3Url); }, [mp3Url]);
+  useEffect(() => () => { mp3Downloads.forEach((item) => URL.revokeObjectURL(item.url)); }, [mp3Downloads]);
   useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
   const clearAudio = () => {
@@ -126,6 +140,10 @@ export function Page() {
     setIsPlaying(false);
     setPlaybackError("");
     setAudioBlob(null);
+    setMp3Url("");
+    setMp3Blob(null);
+    setMp3Downloads([]);
+    setTtsStatus("");
     setAudioIsPreview(false);
     setWaveform([]);
     setSplitDownloads([]);
@@ -224,9 +242,14 @@ export function Page() {
     void loadVoiceoverAudio(project.id).then(async (blob) => {
       if (audioRestoreRef.current !== project.id || !blob) return;
       const url = URL.createObjectURL(blob);
+      const encodedMp3 = await convertWavToMp3(blob);
+      const encodedUrl = URL.createObjectURL(encodedMp3);
       setAudioBlob(blob);
+      setMp3Blob(encodedMp3);
+      setMp3Url(encodedUrl);
+      setMp3Downloads([{ name: "complete.mp3", url: encodedUrl }]);
       setAudioUrl(url);
-      setFileName("burma-gameplay-voiceover.wav");
+      setFileName("complete.mp3");
       try {
         setWaveform(await getVoiceoverWaveform(blob));
       } catch {
@@ -288,11 +311,11 @@ export function Page() {
       }
       const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
       const requestId = result.requestId || response.headers.get("x-request-id");
-      throw new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
+      throw new VoiceoverHttpError(requestId ? `${message} (Request ID: ${requestId})` : message, response.status);
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("application/json")) {
-      throw new Error(en ? "The server returned an unsupported Gemini response format." : "Server မှ မထောက်ပံ့သော Gemini Response Format ပြန်လာပါသည်။");
+      throw new Error(en ? "The server returned an unsupported Gemini PCM response format." : "Server မှ Gemini PCM Response Format မမှန်ကန်ပါ။");
     }
     let payload: unknown;
     try {
@@ -300,20 +323,10 @@ export function Page() {
     } catch {
       const requestId = response.headers.get("x-request-id");
       throw new Error(requestId
-        ? `Gemini TTS response was incomplete or too large (Request ID: ${requestId}).`
-        : "Gemini TTS response was incomplete or too large.");
+        ? `Gemini TTS PCM response was incomplete (Request ID: ${requestId}).`
+        : "Gemini TTS PCM response was incomplete.");
     }
-    const audioBytes = extractGeminiAudioBytes(payload, (measurement) => {
-      console.info("Voice-over browser diagnostic stage", measurement);
-    });
-    if (!audioBytes) {
-      const requestId = response.headers.get("x-request-id");
-      throw new Error(requestId
-        ? `Gemini did not return a valid PCM WAV file (Request ID: ${requestId}).`
-        : "Gemini did not return a valid PCM WAV file.");
-    }
-    const audioBuffer = audioBytes.buffer.slice(audioBytes.byteOffset, audioBytes.byteOffset + audioBytes.byteLength) as ArrayBuffer;
-    return new Blob([audioBuffer], { type: "audio/wav" });
+    return wrapGeminiResponseAsWav(payload);
   };
 
   const cancelGeneration = () => {
@@ -358,20 +371,73 @@ export function Page() {
   };
 
   const generateVoice = async () => {
-    if (script.trim().length < 2) return;
+    if (script.trim().length < 2 || busy !== null) return;
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
+    setTtsStatus(en ? "Preparing three audio parts..." : "အသံအပိုင်း ၃ ပိုင်းအတွက် ပြင်ဆင်နေသည်...");
     try {
       const requestedScript = script.trim();
+      const parts = splitVoiceoverScriptIntoThreeParts(requestedScript);
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: deliveryStyle }, controller.signal);
+      const wavParts: Blob[] = [];
+
+      for (let partIndex = 0; partIndex < parts.length; partIndex += 1) {
+        let partWav: Blob | null = null;
+        for (let attempt = 1; attempt <= 3; attempt += 1) {
+          if (controller.signal.aborted) throw new DOMException("The operation was aborted.", "AbortError");
+          setTtsStatus(en
+            ? `Generating part ${partIndex + 1}/3 (attempt ${attempt}/3)...`
+            : `အသံအပိုင်း ${partIndex + 1}/၃ ထုတ်နေသည် (အကြိမ် ${attempt}/၃)...`);
+          try {
+            partWav = await callAudio({
+              action: "speak",
+              text: parts[partIndex],
+              language,
+              voice,
+              style: deliveryStyle,
+            }, controller.signal);
+            break;
+          } catch (error) {
+            if (error instanceof VoiceoverHttpError && error.status === 503 && attempt < 3) {
+              const retryMessage = "Gemini is busy, retrying in 25 seconds...";
+              setTtsStatus(retryMessage);
+              toast.info(retryMessage);
+              await waitForVoiceoverDelay(25_000, controller.signal);
+              continue;
+            }
+            throw error;
+          }
+        }
+        if (!partWav) throw new Error(`Gemini did not return audio part ${partIndex + 1}.`);
+        wavParts.push(partWav);
+        setTtsStatus(en
+          ? `Part ${partIndex + 1}/3 complete.`
+          : `အသံအပိုင်း ${partIndex + 1}/၃ ပြီးပါပြီ။`);
+        if (partIndex < 2) {
+          setTtsStatus(en
+            ? `Part ${partIndex + 1}/3 complete. Waiting 25 seconds before the next request...`
+            : `အသံအပိုင်း ${partIndex + 1}/၃ ပြီးပါပြီ။ နောက်တစ်ပိုင်းမခေါ်မီ ၂၅ စက္ကန့်စောင့်နေသည်...`);
+          await waitForVoiceoverDelay(25_000, controller.signal);
+        }
+      }
+
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
-      const url = URL.createObjectURL(blob);
+      setTtsStatus(en ? "Combining WAV audio and encoding MP3 in this browser..." : "Browser ထဲမှာ WAV ပေါင်းပြီး MP3 ပြောင်းနေသည်...");
+      const bundle = await buildVoiceoverMp3Bundle(wavParts);
+      const wavUrl = URL.createObjectURL(bundle.combinedWav);
+      const combinedMp3Url = URL.createObjectURL(bundle.completeMp3);
+      const partDownloads = bundle.partMp3.map((blob, index) => ({
+        name: `part-${index + 1}.mp3`,
+        url: URL.createObjectURL(blob),
+      }));
       clearAudio();
-      setAudioBlob(blob);
-      setAudioUrl(url);
-      setFileName("burma-gameplay-voiceover.wav");
+      setAudioBlob(bundle.combinedWav);
+      setAudioUrl(wavUrl);
+      setMp3Blob(bundle.completeMp3);
+      setMp3Url(combinedMp3Url);
+      setMp3Downloads([...partDownloads, { name: "complete.mp3", url: combinedMp3Url }]);
+      setFileName("complete.mp3");
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
         id: projectId,
@@ -389,16 +455,17 @@ export function Page() {
       setActiveProjectId(projectId);
       setHistory((items) => upsertVoiceoverProject(items, project));
       try {
-        await saveVoiceoverAudio(projectId, blob);
+        await saveVoiceoverAudio(projectId, bundle.combinedWav);
       } catch {
         toast.info(en ? "Audio is ready, but local recovery storage was unavailable." : "အသံဖိုင်ရပါပြီ။ သို့သော် ဖုန်းထဲတွင် Recovery အတွက် သိမ်း၍မရပါ။");
       }
       try {
-        setWaveform(await getVoiceoverWaveform(blob));
+        setWaveform(await getVoiceoverWaveform(bundle.combinedWav));
       } catch {
         setWaveform([]);
       }
-      toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
+      setTtsStatus(en ? "All three parts and complete.mp3 are ready." : "အပိုင်း ၃ ပိုင်းနဲ့ complete.mp3 အဆင်သင့်ဖြစ်ပါပြီ။");
+      toast.success(en ? "Three-part voice-over and complete.mp3 are ready." : "အသံအပိုင်း ၃ ပိုင်းနဲ့ complete.mp3 ရပါပြီ။");
     } catch (error) {
       if (controller.signal.aborted) toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
       else toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
@@ -423,12 +490,17 @@ export function Page() {
           : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
       const blob = await callAudio({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const mp3 = await convertWavToMp3(blob);
       const url = URL.createObjectURL(blob);
+      const encodedUrl = URL.createObjectURL(mp3);
       clearAudio();
       setAudioBlob(blob);
+      setMp3Blob(mp3);
+      setMp3Url(encodedUrl);
       setAudioIsPreview(true);
       setAudioUrl(url);
-      setFileName("voice-preview.wav");
+      setFileName("voice-preview.mp3");
+      setMp3Downloads([{ name: "voice-preview.mp3", url: encodedUrl }]);
       setWaveform(await getVoiceoverWaveform(blob).catch(() => []));
       toast.success(en ? "Voice preview is ready. This used one TTS request." : "Voice Preview ရပါပြီ။ TTS Request တစ်ကြိမ် အသုံးပြုထားပါတယ်။");
     } catch (error) {
@@ -451,10 +523,15 @@ export function Page() {
         fadeOutSeconds: fadeOut,
         gainDb,
       });
+      const encodedMp3 = await convertWavToMp3(edited);
       const url = URL.createObjectURL(edited);
+      const encodedUrl = URL.createObjectURL(encodedMp3);
       setAudioBlob(edited);
+      setMp3Blob(encodedMp3);
+      setMp3Url(encodedUrl);
+      setMp3Downloads([{ name: "complete-edited.mp3", url: encodedUrl }]);
       setAudioUrl(url);
-      setFileName("burma-gameplay-voiceover-edited.wav");
+      setFileName("complete-edited.mp3");
       setTrimStart(0);
       setTrimEnd(0);
       setFadeIn(0);
@@ -679,6 +756,7 @@ export function Page() {
         </div>}
       </section>
 
+      {ttsStatus && <p role="status" aria-live="polite" className="rounded-lg border border-border bg-muted/30 p-3 text-sm">{ttsStatus}</p>}
       {audioUrl && <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div>
         <audio ref={audioRef} controls src={audioUrl} className="w-full"
@@ -730,8 +808,9 @@ export function Page() {
             <button type="button" onClick={splitAudio} disabled={audioEditing || !audioBlob || duration < 1} className="btn btn-secondary">{en ? "Split into two files" : "Audio နှစ်ပိုင်း ခွဲရန်"}</button>
           </div>
           {splitDownloads.length > 0 && <div className="flex flex-wrap gap-2">{splitDownloads.map((item) => <a key={item.name} href={item.url} download={item.name} className="btn btn-secondary text-xs">{item.name}</a>)}</div>}
+          {mp3Downloads.length > 0 && <div className="flex flex-wrap gap-2">{mp3Downloads.map((item) => <a key={item.name} href={item.url} download={item.name} className="btn btn-secondary text-xs">{en ? `Download ${item.name}` : `${item.name} သိမ်းရန်`}</a>)}</div>}
         </div>
-        <div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
+        <div className="flex flex-wrap gap-2"><a href={mp3Url} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download MP3" : "MP3 သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
     </div>
   );
 }
