@@ -1,4 +1,5 @@
-const MAX_AUDIO_BASE64_LENGTH = 16_000_000;
+// 24 kHz mono PCM16 WAV is 48 KB/s; 24 MB of base64 allows about 6m15s (18 MB WAV).
+const MAX_AUDIO_BASE64_LENGTH = 24_000_000;
 const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
