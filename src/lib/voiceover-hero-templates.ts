@@ -91,13 +91,12 @@ export function buildVoiceoverHeroPrompt(heroName: string, templateId: Voiceover
   if (!hero || !template) throw new Error("A valid Honor of Kings hero and template are required.");
 
   return [
-    "Create a high-quality, approximately five-minute spoken gaming voice-over script for Honor of Kings Global.",
-    `Exact hero: ${hero}. Topic: ${template.title}.`,
+    "Write a ready-to-record, approximately five-minute spoken narration for Honor of Kings Global.",
+    `Hero: ${hero}. Topic: ${template.title}.`,
     template.focus,
-    "Accuracy rules: distinguish Honor of Kings Global from other MOBA games; never mix up heroes with similarly named characters from other games. Do not invent skills, skill names, damage values, cooldowns, items, patch changes, lane assignments, counters, or current meta claims. Use only game knowledge you can state confidently. If a detail is uncertain or patch-dependent, leave it out and explain the evergreen principle instead. Do not claim that a build is current.",
-    "Narrative quality: open with a strong creator-style hook; establish why the topic matters; develop several distinct, progressively useful teaching beats; include concrete in-match decision examples without pretending they happened in supplied footage; connect each section naturally; finish with a memorable takeaway. Avoid generic filler, repeated advice, fake statistics, clickbait promises, headings, bullet points, and stage directions.",
-    "Duration: target about five minutes at natural narration speed. For English, aim for roughly 700-800 spoken words. For Burmese or mixed language, write enough fluent spoken content to reach approximately five minutes rather than using an English word count. Do not pad by repeating ideas.",
-    "Language: follow the selected language setting exactly: natural spoken Burmese, natural spoken English, or natural Burmese-English code-switching. Keep established hero and game terminology where useful.",
-    "Return only the narration script, ready for recording. Do not include a preface, source list, markdown, or notes to the creator.",
+    "Accuracy: Do not confuse Honor of Kings with other MOBAs. Never invent skills, values, cooldowns, items, patch/meta claims, lanes, counters or matchups. Use only details you know confidently; omit uncertain specifics and teach evergreen principles instead. Do not claim a build is current.",
+    "Structure: Strong hook, clear context, several distinct and progressively useful teaching points, concrete in-match decision examples, smooth transitions and a memorable takeaway. No filler, repeated ideas, fake statistics, clickbait, headings, bullets or stage directions.",
+    "Length: About five minutes. English: roughly 700-800 spoken words. Burmese or mixed: enough natural spoken content for the same duration, not an English word-count conversion.",
+    "Follow the selected language exactly: natural spoken Burmese, English, or Burmese-English code-switching. Return only the narration, with no preface or notes.",
   ].join("\n\n");
 }
