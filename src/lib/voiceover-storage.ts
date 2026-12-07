@@ -7,6 +7,7 @@ const DATABASE_NAME = "bgc-voiceover-studio";
 const DATABASE_VERSION = 1;
 const PROJECT_STORE = "projects";
 const AUDIO_STORE = "audio";
+const MAX_RECOVERED_AUDIO_PROJECTS = 8;
 
 type StoredAudio = { id: string; blob: Blob; savedAt: number };
 
@@ -70,10 +71,11 @@ export async function saveVoiceoverProjects(projects: VoiceoverProject[]): Promi
   const database = await openDatabase();
   try {
     const transaction = database.transaction(PROJECT_STORE, "readwrite");
+    const done = transactionDone(transaction);
     const store = transaction.objectStore(PROJECT_STORE);
     store.clear();
     for (const project of projects) store.put(project);
-    await transactionDone(transaction);
+    await done;
   } finally {
     database.close();
   }
@@ -85,9 +87,25 @@ export async function saveVoiceoverAudio(projectId: string, blob: Blob): Promise
   }
   const database = await openDatabase();
   try {
+    const readTransaction = database.transaction(AUDIO_STORE, "readonly");
+    const readDone = transactionDone(readTransaction);
+    const stored = await requestResult(readTransaction.objectStore(AUDIO_STORE).getAll()) as StoredAudio[];
+    await readDone;
+    const retainedIds = new Set(
+      stored
+        .filter((item) => item.id !== projectId)
+        .sort((left, right) => right.savedAt - left.savedAt)
+        .slice(0, MAX_RECOVERED_AUDIO_PROJECTS - 1)
+        .map((item) => item.id),
+    );
     const transaction = database.transaction(AUDIO_STORE, "readwrite");
-    transaction.objectStore(AUDIO_STORE).put({ id: projectId, blob, savedAt: Date.now() } satisfies StoredAudio);
-    await transactionDone(transaction);
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(AUDIO_STORE);
+    store.put({ id: projectId, blob, savedAt: Date.now() } satisfies StoredAudio);
+    for (const item of stored) {
+      if (item.id !== projectId && !retainedIds.has(item.id)) store.delete(item.id);
+    }
+    await done;
   } finally {
     database.close();
   }
@@ -110,8 +128,9 @@ export async function deleteVoiceoverAudio(projectId: string): Promise<void> {
   const database = await openDatabase();
   try {
     const transaction = database.transaction(AUDIO_STORE, "readwrite");
+    const done = transactionDone(transaction);
     transaction.objectStore(AUDIO_STORE).delete(projectId);
-    await transactionDone(transaction);
+    await done;
   } finally {
     database.close();
   }
