@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles, Play, Pause, Clock3, XCircle } from "lucide-react";
+import { AudioLines, Check, Download, FileAudio, History, Mic2, Save, Sparkles, Trash2, Volume2, WandSparkles, Play, Pause, Clock3, XCircle } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -46,6 +46,7 @@ export function Page() {
   const [prompt, setPrompt] = useState("");
   const [scriptLength, setScriptLength] = useState<"short" | "standard" | "long">("standard");
   const [script, setScript] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
@@ -115,6 +116,13 @@ export function Page() {
 
   const updateScript = (value: string) => {
     setScript(value);
+    setSelectedTemplateId(null);
+    clearAudio();
+  };
+
+  const selectTemplate = (template: (typeof GAMING_TEMPLATES)[number]) => {
+    setSelectedTemplateId(template.id);
+    setScript(template.script);
     clearAudio();
   };
 
@@ -271,13 +279,27 @@ export function Page() {
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
         <div className="grid gap-2 sm:grid-cols-2">
-          {GAMING_TEMPLATES.map((template) => (
-            <button key={template.id} type="button" onClick={() => updateScript(template.script)} disabled={busy !== null}
-              className="rounded-xl border border-border p-3 text-left transition hover:border-primary hover:bg-primary/5 disabled:opacity-50">
-              <span className="block text-sm font-semibold">{template.title}</span>
-              <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
-            </button>
-          ))}
+          {GAMING_TEMPLATES.map((template) => {
+            const selected = selectedTemplateId === template.id;
+            return (
+              <button key={template.id} type="button" onClick={() => selectTemplate(template)} disabled={busy !== null}
+                aria-pressed={selected}
+                className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
+                  selected
+                    ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm"
+                    : "border-border hover:border-primary/70 hover:bg-primary/5"
+                }`}>
+                <span className="block text-sm font-semibold">{template.title}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
+                {selected && (
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">
+                    <Check className="h-3 w-3" aria-hidden="true" />
+                    {en ? "Selected" : "ရွေးထားသည်"}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </section>
       <section className="panel space-y-4 p-4 sm:p-6">
