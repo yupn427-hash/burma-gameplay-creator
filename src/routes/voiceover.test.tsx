@@ -130,8 +130,8 @@ describe("Voice Over Studio", () => {
   });
 
   it("organizes a script into four spoken sections without adding spoken headings", async () => {
-    const source = "This is a long enough script paragraph for a clear opening hook with context and a promise.\\n\\nThe main story explains the gameplay choices and the reasoning behind them in detail.\\n\\nThe climax describes the most important decision and its consequences in the match.\\n\\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
-    const structured = "Opening hook with a clear promise for the viewer.\\n\\nThe main story explains the gameplay choices and the reasoning behind each decision.\\n\\nThe climax focuses on the decisive team fight and the turning point.\\n\\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
+    const source = "This is a long enough script paragraph for a clear opening hook with context and a promise.\n\nThe main story explains the gameplay choices and the reasoning behind them in detail.\n\nThe climax describes the most important decision and its consequences in the match.\n\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
+    const structured = "Opening hook with a clear promise for the viewer.\n\nThe main story explains the gameplay choices and the reasoning behind each decision.\n\nThe climax focuses on the decisive team fight and the turning point.\n\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: structured }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -151,7 +151,7 @@ describe("Voice Over Studio", () => {
   });
 
   it("rewrites only the selected script paragraph", async () => {
-    const source = "First paragraph with a clear point and enough detail for spoken narration.\\n\\nSecond paragraph remains unchanged and explains the next gameplay idea.";
+    const source = "First paragraph with a clear point and enough detail for spoken narration.\n\nSecond paragraph remains unchanged and explains the next gameplay idea.";
     const rewritten = "The opening paragraph now sounds more natural, direct, and engaging for a spoken gaming narration.";
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: rewritten }), {
       status: 200,
