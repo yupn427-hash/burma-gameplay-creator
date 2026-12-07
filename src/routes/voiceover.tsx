@@ -498,7 +498,7 @@ export function Page() {
       if (typeof result.script !== "string" || result.script.trim().length < 5) {
         throw new Error(en ? "The AI returned an empty paragraph." : "AI မှ Paragraph အသစ် မရရှိပါ။");
       }
-      const blocks = script.split(/\\n\\s*\\n/).map((item) => item.trim()).filter(Boolean);
+      const blocks = script.split(/\n\s*\n/).map((item) => item.trim()).filter(Boolean);
       blocks[paragraphIndex] = result.script.trim();
       updateScript(blocks.join("\n\n"));
       setParagraphIndex(Math.min(paragraphIndex, Math.max(0, blocks.length - 1)));
