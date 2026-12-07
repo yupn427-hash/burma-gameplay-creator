@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
-import { buildGeminiTtsRequest, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
+import { buildGeminiTtsRequest, BoundedBodyError, extractGeminiPcmBytes, readBoundedText, wrapPcm16MonoWav } from "@/lib/voiceover-audio";
 
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
@@ -271,49 +271,62 @@ export const Route = createFileRoute("/api/voiceover")({
               voice,
               inputCharacters: text.length,
             });
+            const status = response.status === 503 ? 503 : response.status === 429 ? 429 : 502;
             return fail(
-              response.status === 429
-                ? "Gemini TTS Free Tier အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ Quota ပြန်လည်ရရှိချိန်အထိ စောင့်ပါ။"
-                : response.status === 401 || response.status === 403
-                  ? "Gemini TTS ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။"
-                  : "အသံထုတ်မရပါ။ Gemini TTS API ကို စစ်ဆေးပါ။",
-              response.status === 429 ? 429 : 502,
+              response.status === 503
+                ? "Gemini TTS is temporarily unavailable."
+                : response.status === 429
+                  ? "Gemini TTS Free Tier အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ Quota ပြန်လည်ရရှိချိန်အထိ စောင့်ပါ။"
+                  : response.status === 401 || response.status === 403
+                    ? "Gemini TTS ချိတ်ဆက်ခွင့် မရပါ။ Server Secret ကို စစ်ဆေးရန် လိုအပ်ပါသည်။"
+                    : "အသံထုတ်မရပါ။ Gemini TTS API ကို စစ်ဆေးပါ။",
+              status,
             );
           }
 
           if (!response.body) return fail("Gemini မှ Audio Response မရရှိပါ။", 502);
-          const declaredResponseBytes = Number(response.headers.get("content-length"));
-          if (Number.isFinite(declaredResponseBytes) && declaredResponseBytes > MAX_TTS_RESPONSE_BYTES) {
-            await response.body.cancel("Gemini TTS response exceeded the configured size limit.").catch(() => undefined);
-            return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
+          let geminiPayloadText: string;
+          try {
+            geminiPayloadText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
+          } catch (error) {
+            if (error instanceof BoundedBodyError) {
+              return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
+            }
+            throw error;
           }
 
-          let streamedResponseBytes = 0;
-          const boundedResponseBody = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-            transform(chunk, controller) {
-              streamedResponseBytes += chunk.byteLength;
-              if (streamedResponseBytes > MAX_TTS_RESPONSE_BYTES) {
-                controller.error(new BoundedBodyError());
-                return;
-              }
-              controller.enqueue(chunk);
-            },
-          }));
+          let geminiPayload: unknown;
+          try {
+            geminiPayload = JSON.parse(geminiPayloadText) as unknown;
+          } catch {
+            return fail("Gemini TTS မှ JSON Audio Response မမှန်ကန်ပါ။", 502);
+          }
+          const pcmBytes = extractGeminiPcmBytes(geminiPayload);
+          if (!pcmBytes) return fail("Gemini မှ မှန်ကန်သော LINEAR16 PCM Audio မရရှိပါ။", 502);
 
-          console.info("Gemini TTS response forwarded for browser-side decoding", {
+          let wavBytes: Uint8Array;
+          try {
+            wavBytes = wrapPcm16MonoWav(pcmBytes);
+          } catch {
+            return fail("Gemini PCM Audio ကို WAV အဖြစ် ပြောင်း၍မရပါ။", 502);
+          }
+
+          console.info("Gemini PCM audio wrapped as WAV by Worker", {
             requestId,
             durationMs: Date.now() - startedAt,
             voice,
             inputCharacters: text.length,
-            declaredResponseBytes: Number.isFinite(declaredResponseBytes) ? declaredResponseBytes : null,
+            pcmBytes: pcmBytes.byteLength,
+            wavBytes: wavBytes.byteLength,
           });
-          return new Response(boundedResponseBody, {
+          return new Response(wavBytes, {
             headers: {
               "Cache-Control": "no-store",
               "X-Request-ID": requestId,
-              "Content-Type": "application/json; charset=utf-8",
+              "Content-Type": "audio/wav",
+              "Content-Length": String(wavBytes.byteLength),
               "X-Content-Type-Options": "nosniff",
-              "X-Voiceover-Payload": "gemini-interactions",
+              "X-Voiceover-Payload": "pcm16-wav",
             },
           });
         } catch (error) {
@@ -326,6 +339,7 @@ export const Route = createFileRoute("/api/voiceover")({
           if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
             return fail("AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။", 504);
           }
+          if (error instanceof BoundedBodyError) return fail("Request သို့မဟုတ် Response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 413);
           if (error instanceof SyntaxError) return fail("Request JSON ပုံစံ မမှန်ကန်ပါ။", 400);
           const message = error instanceof Error ? error.message : "Unknown error";
           console.error("Voice-over route failed", {
