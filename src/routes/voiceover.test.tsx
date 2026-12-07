@@ -1,9 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
 const voiceoverMp3Mocks = vi.hoisted(() => ({ build: vi.fn(), convert: vi.fn() }));
-import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
 vi.mock("@/lib/voiceover-audio-client", () => ({
   wrapGeminiResponseAsWav: vi.fn(() => new Blob([new Uint8Array(46)], { type: "audio/wav" })),
@@ -48,6 +47,15 @@ function fastForwardTtsCooldowns() {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+let Page: typeof import("./voiceover").Page;
+let estimateVoiceoverSeconds: typeof import("./voiceover").estimateVoiceoverSeconds;
+
+beforeAll(async () => {
+  const voiceoverModule = await import("./voiceover");
+  Page = voiceoverModule.Page;
+  estimateVoiceoverSeconds = voiceoverModule.estimateVoiceoverSeconds;
 });
 
 describe("Voice Over Studio", () => {
