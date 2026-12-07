@@ -83,7 +83,9 @@ export function wrapGeminiPcmAsWav(pcm: Uint8Array): Blob {
   view.setUint16(34, PCM_BITS_PER_SAMPLE, true);
   writeFourCC(36, "data");
   view.setUint32(40, pcm.byteLength, true);
-  return new Blob([header, pcm], { type: "audio/wav" });
+  const pcmCopy = new Uint8Array(pcm.byteLength);
+  pcmCopy.set(pcm);
+  return new Blob([header, pcmCopy.buffer], { type: "audio/wav" });
 }
 
 export function wrapGeminiResponseAsWav(payload: unknown): Blob {
