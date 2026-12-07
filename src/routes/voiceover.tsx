@@ -162,6 +162,8 @@ export function Page() {
   };
 
   const selectTemplate = (template: (typeof GAMING_TEMPLATES)[number]) => {
+    setActiveProjectId(null);
+    audioRestoreRef.current = null;
     setSelectedTemplateId(template.id);
     setScript(template.script);
     clearAudio();
@@ -169,6 +171,8 @@ export function Page() {
 
   const selectHeroTemplate = (template: VoiceoverHeroTemplate) => {
     if (selectedHeroName.trim().length < 2) return;
+    setActiveProjectId(null);
+    audioRestoreRef.current = null;
     setSelectedTemplateId(`hero:${template.id}`);
     setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus));
     setScriptLength("five-minute");
@@ -413,6 +417,8 @@ export function Page() {
     activeRequestRef.current = controller;
     setBusy("speak");
     try {
+      setActiveProjectId(null);
+      audioRestoreRef.current = null;
       const sample = language === "en"
         ? "Welcome back, gamers. Stay focused, watch the map, and make every move count."
         : language === "mixed"
@@ -518,7 +524,7 @@ export function Page() {
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
-          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setHeroTemplates([]); setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setHeroTemplates([]); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
           <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
         </label>
         {selectedHeroName.trim().length >= 2 ? <>
@@ -641,7 +647,7 @@ export function Page() {
           <div className="flex items-center gap-2 font-bold"><History className="h-5 w-5 text-primary"/>{en?"Recent projects":"လတ်တလော Project များ"}</div>
           <span className="text-xs text-muted-foreground">{history.length}/100</span>
         </div>
-        <p className="text-xs text-muted-foreground">{en ? "Projects and WAV recovery files are stored in this browser using IndexedDB (not encrypted). Clearing browser site data removes them." : "Project နဲ့ WAV Audio Recovery ဖိုင်တွေကို ဒီဖုန်း Browser IndexedDB ထဲမှာ သိမ်းထားပါတယ် (Encryption မလုပ်ထားပါ)။ Browser Site Data ဖျက်ရင် ပျောက်သွားနိုင်ပါတယ်။"}</p>
+        <p className="text-xs text-muted-foreground">{en ? "Projects and up to eight recent WAV recovery files are stored in this browser using IndexedDB (not encrypted). Clearing browser site data removes them." : "Project နဲ့ နောက်ဆုံးထုတ်ထားတဲ့ WAV Audio ၈ ဖိုင်အထိကို ဒီဖုန်း Browser IndexedDB ထဲမှာ သိမ်းထားပါတယ် (Encryption မလုပ်ထားပါ)။ Browser Site Data ဖျက်ရင် ပျောက်သွားနိုင်ပါတယ်။"}</p>
         {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
           {history.map((project) => <div key={project.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
             <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-w-0 flex-1 text-left">
