@@ -27,11 +27,25 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     expect(screen.getAllByRole("button", { name: /1v4 Clutch Moment|Gameplay Intro|Victory Celebration|Hero \/ Character Showcase/ })).toHaveLength(4);
-    fireEvent.click(screen.getByRole("button", { name: /1v4 Clutch Moment/ }));
+    const clutchTemplate = screen.getByRole("button", { name: /1v4 Clutch Moment/ });
+    const introTemplate = screen.getByRole("button", { name: /Gameplay Intro/ });
+    fireEvent.click(clutchTemplate);
 
     const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
     expect(editor.value).toContain("ဒီအချိန်မှာ");
+    expect(clutchTemplate).toHaveAttribute("aria-pressed", "true");
+    expect(clutchTemplate).toHaveTextContent("Selected");
+    expect(introTemplate).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(introTemplate);
+    expect(introTemplate).toHaveAttribute("aria-pressed", "true");
+    expect(clutchTemplate).toHaveAttribute("aria-pressed", "false");
+    expect(editor.value).toContain("မင်္ဂလာပါ");
     expect(screen.getByText(/20,000 characters/i)).toBeInTheDocument();
+
+    fireEvent.change(editor, { target: { value: "My custom script" } });
+    expect(introTemplate).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Selected")).not.toBeInTheDocument();
   });
 
   it("uses the existing Gemini script API contract", async () => {
