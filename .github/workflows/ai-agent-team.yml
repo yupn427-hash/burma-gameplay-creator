@@ -159,6 +159,7 @@ jobs:
       base_sha: ${{ steps.base.outputs.sha }}
       outcome: ${{ steps.agents.outputs.outcome }}
       task_error_kind: ${{ steps.task.outputs.error_kind }}
+      task_error_reason: ${{ steps.task.outputs.error_reason }}
       task_error_message: ${{ steps.task.outputs.error_message }}
     steps:
       - name: Check out trusted main
@@ -421,16 +422,17 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ID: ${{ inputs.task_id }}
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
+          TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
         run: |
           set -euo pipefail
           if [ "$TASK_ERROR_KIND" = "task_input_error" ]; then
-            jq -n --arg kind "$TASK_ERROR_KIND" --arg message "$TASK_ERROR_MESSAGE" \
-              '{kind: $kind, retry_after: null, message: $message}' > /tmp/agent-error.json
-          elif [ -s /tmp/agent-error/agent-error.json ]; then
+            jq -n --arg kind "$TASK_ERROR_KIND" --arg reason "$TASK_ERROR_REASON" --arg message "$TASK_ERROR_MESSAGE" \
+              '{kind: $kind, reason_code: $reason, retry_after: null, message: $message}' > /tmp/agent-error.json
+          elif [ -s /tmp/agent-error/agent-error.json ] && jq -e 'type == "object" and (.kind | type == "string") and (.kind | length > 0)' /tmp/agent-error/agent-error.json >/dev/null 2>&1; then
             cp /tmp/agent-error/agent-error.json /tmp/agent-error.json
           else
-            printf '{"kind":"unknown_error","retry_after":null,"message":"Agent workflow failed before a structured provider error was recorded."}' > /tmp/agent-error.json
+            printf '{"kind":"unknown_error","reason_code":"unknown_error","retry_after":null,"message":"Agent workflow failed before a valid structured provider error was recorded."}' > /tmp/agent-error.json
           fi
           ENCODED="$(base64 -w0 /tmp/agent-error.json)"
           KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
