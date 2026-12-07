@@ -42,6 +42,38 @@ const scriptSchema = {
 };
 
 const VOICES = new Set(["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"]);
+const HERO_PROMPT_IDS = [
+  "hero-breakdown",
+  "skill-combo-mastery",
+  "ranked-match-plan",
+  "positioning-mistakes",
+  "matchups-team-synergy",
+] as const;
+const heroPromptsSchema = {
+  type: "object",
+  properties: {
+    templates: {
+      type: "array",
+      minItems: 5,
+      maxItems: 5,
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string", enum: [...HERO_PROMPT_IDS] },
+          title: { type: "string", minLength: 4, maxLength: 80 },
+          titleMy: { type: "string", minLength: 4, maxLength: 100 },
+          description: { type: "string", minLength: 8, maxLength: 160 },
+          descriptionMy: { type: "string", minLength: 8, maxLength: 180 },
+          focus: { type: "string", minLength: 80, maxLength: 1200 },
+        },
+        required: ["id", "title", "titleMy", "description", "descriptionMy", "focus"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["templates"],
+  additionalProperties: false,
+};
 export const Route = createFileRoute("/api/voiceover")({
   server: {
     handlers: {
@@ -68,9 +100,45 @@ export const Route = createFileRoute("/api/voiceover")({
           if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
             return fail("Request ပုံစံ မမှန်ကန်ပါ။", 400);
           }
-          const body = rawBody as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
+          const body = rawBody as { action?: string; prompt?: string; text?: string; heroName?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
+
+          if (action === "hero-prompts") {
+            const heroName = typeof body.heroName === "string" ? body.heroName.trim() : "";
+            if (heroName.length < 2 || heroName.length > 60) {
+              return fail("Hero အမည်ကို စာလုံး ၂ မှ ၆၀ အတွင်း ထည့်ပါ။", 400);
+            }
+            const result = await askJson<{
+              templates: Array<{
+                id: typeof HERO_PROMPT_IDS[number];
+                title: string;
+                titleMy: string;
+                description: string;
+                descriptionMy: string;
+                focus: string;
+              }>;
+            }>(
+              `Create exactly five genuinely different, ready-to-use Honor of Kings Global gaming narration briefs for the selected hero: ${JSON.stringify(heroName)}. Return exactly one template for each required angle: hero-breakdown, skill-combo-mastery, ranked-match-plan, positioning-mistakes, matchups-team-synergy. Each template must have a distinct title, Burmese title, description, Burmese description, and a detailed focus brief. Make the angle, story structure, teaching outcome, and practical examples distinct; do not reuse generic wording across all five. Vary the narrative approach on each request using this variation key: ${crypto.randomUUID()}. Accuracy is mandatory: do not invent skills, ability effects, stats, cooldowns, item builds, lanes, counters, patch changes, or meta claims. If a fact is not confidently known for this exact HoK Global hero, phrase the brief around verified evergreen gameplay principles and tell the script writer to omit uncertain specifics. Do not confuse Honor of Kings with other MOBAs. Write Burmese fields in natural Burmese. The focus field is a detailed instruction for generating a five-minute spoken script, not the script itself.`,
+              "voiceover-hero-prompts",
+              heroPromptsSchema,
+              {
+                language,
+                signal: request.signal,
+                cacheTtlSeconds: 0,
+                onlyProvider: "gemini",
+                skipAppRateLimits: true,
+              },
+            );
+            const ids = result.templates.map((template) => template.id);
+            if (result.templates.length !== 5 || new Set(ids).size !== 5 || HERO_PROMPT_IDS.some((id) => !ids.includes(id))) {
+              return fail("AI မှ Hero Prompt ၅ မျိုးကို မှန်ကန်စွာ မရရှိပါ။ ပြန်စမ်းကြည့်ပါ။", 502);
+            }
+            return Response.json(
+              { templates: result.templates },
+              { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
+            );
+          }
 
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
