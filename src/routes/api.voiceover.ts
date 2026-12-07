@@ -146,6 +146,33 @@ export const Route = createFileRoute("/api/voiceover")({
             );
           }
 
+          if (action === "structure-script") {
+            const sourceScript = typeof body.text === "string" ? body.text.trim() : "";
+            if (sourceScript.length < 80 || sourceScript.length > 20000) {
+              return fail("Script ကို စာလုံး ၈၀ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
+            }
+            const result = await askJson<{ script: string }>(
+              `Reorganize the supplied gaming narration into exactly four substantial spoken sections in this order: Hook, Main Story, Climax, Ending. Keep the selected language (${language}) and preserve all original factual claims, named heroes, gameplay details, and creator intent. Improve flow and transitions, but do not invent game mechanics, match events, stats, cooldowns, item builds, or patch information. Do not add section headings, bullets, numbering, or stage directions because the result will be spoken aloud. Separate the four sections with exactly three blank lines (two newline characters between sections). Return only the four-section narration. Original script: ${JSON.stringify(sourceScript)}`,
+              "voiceover-script-structure",
+              scriptSchema,
+              {
+                language,
+                signal: request.signal,
+                cacheTtlSeconds: 0,
+                onlyProvider: "gemini",
+                skipAppRateLimits: true,
+              },
+            );
+            const sections = result.script.split(/\\r?\\n\\s*\\r?\\n/).map((section) => section.trim()).filter(Boolean);
+            if (sections.length !== 4) {
+              return fail("AI မှ Script ကို အပိုင်း ၄ ပိုင်းအဖြစ် မှန်ကန်စွာ မခွဲနိုင်ပါ။ ပြန်စမ်းကြည့်ပါ။", 502);
+            }
+            return Response.json(
+              { script: sections.join("\\n\\n") },
+              { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
+            );
+          }
+
           if (action === "rewrite-paragraph") {
             const paragraph = typeof body.text === "string" ? body.text.trim() : "";
             const instruction = typeof body.instruction === "string" ? body.instruction.trim() : "";
