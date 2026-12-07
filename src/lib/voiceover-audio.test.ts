@@ -109,6 +109,25 @@ describe("Browser-side Gemini PCM processing", () => {
     expect(bundle.combinedWav.size).toBe(44 + pcm.byteLength * 3);
   });
 
+  it("waits for the full 25-second TTS cooldown before resolving", async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    let resolved = false;
+    const waiting = waitForVoiceoverDelay(25_000, controller.signal).then(() => {
+      resolved = true;
+    });
+
+    try {
+      await vi.advanceTimersByTimeAsync(24_999);
+      expect(resolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await waiting;
+      expect(resolved).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("aborts a pending browser delay immediately", async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
