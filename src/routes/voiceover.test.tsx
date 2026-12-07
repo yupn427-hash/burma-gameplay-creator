@@ -48,31 +48,52 @@ describe("Voice Over Studio", () => {
     expect(screen.queryByText("Selected")).not.toBeInTheDocument();
   });
 
-  it("selects a Hero-specific five-minute template and sends its tailored brief", async () => {
+  it("generates five fresh Hero-specific prompts and sends the selected brief", async () => {
     const generatedScript = "A complete Honor of Kings hero narration with practical teaching points.";
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: generatedScript }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }));
+    const generatedFocus = "Teach this exact hero through practical skill decision-making, matchup awareness, and a distinct coaching narrative. Avoid unsupported details and do not reuse generic filler.";
+    const heroTemplates = [
+      { id: "hero-breakdown", title: "Hero Overview", titleMy: "Hero အနှစ်ချုပ်", description: "Role and match flow", descriptionMy: "Role နဲ့ ပွဲစဉ်ကစားပုံ", focus: generatedFocus },
+      { id: "skill-combo-mastery", title: "Skill & Combo Mastery", titleMy: "Skill နဲ့ Combo", description: "Timing and execution", descriptionMy: "အချိန်ကိုက် အသုံးချနည်း", focus: generatedFocus },
+      { id: "ranked-match-plan", title: "Ranked Match Plan", titleMy: "Ranked ပွဲအစီအစဉ်", description: "Early to late game", descriptionMy: "ပွဲအစမှ အဆုံးထိ", focus: generatedFocus },
+      { id: "positioning-mistakes", title: "Positioning Mistakes", titleMy: "Positioning အမှားများ", description: "Threats and corrections", descriptionMy: "အန္တရာယ်နဲ့ ပြင်ဆင်နည်း", focus: generatedFocus },
+      { id: "matchups-team-synergy", title: "Matchups & Team Synergy", titleMy: "Matchup နဲ့ Team Synergy", description: "Draft and coordination", descriptionMy: "အသင်းဖွဲ့စည်းပုံနဲ့ ပူးပေါင်းမှု", focus: generatedFocus },
+    ];
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { action: string };
+      const response = body.action === "hero-prompts" ? { templates: heroTemplates } : { script: generatedScript };
+      return Promise.resolve(new Response(JSON.stringify(response), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    });
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);
 
     fireEvent.change(screen.getByLabelText(/Search or enter a Hero/i), {
       target: { value: "Xiao Qiao" },
     });
-    const template = screen.getByRole("button", { name: /Skill & Combo Mastery/i });
+    fireEvent.click(screen.getByRole("button", { name: /Generate five hero-specific prompts/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      action: "hero-prompts",
+      heroName: "Xiao Qiao",
+      language: "en",
+    });
+
+    const template = await screen.findByRole("button", { name: /Skill & Combo Mastery/i });
     fireEvent.click(template);
 
     expect(template).toHaveAttribute("aria-pressed", "true");
     const prompt = (screen.getByLabelText(/Video prompt/i) as HTMLTextAreaElement).value;
     expect(prompt).toContain("Hero: Xiao Qiao");
     expect(prompt).toContain("Skill & Combo Mastery");
+    expect(prompt).toContain(generatedFocus);
     expect(prompt.length).toBeLessThanOrEqual(1200);
     expect((screen.getByLabelText(/Script length/i) as HTMLSelectElement).value).toBe("five-minute");
 
     fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const request = fetchMock.mock.calls[1][1] as RequestInit;
     expect(JSON.parse(String(request.body))).toMatchObject({
       action: "script",
       language: "en",
