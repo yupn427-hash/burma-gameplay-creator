@@ -1,7 +1,25 @@
 const MAX_PCM_BASE64_LENGTH = 40_000_000;
+export const MAX_VOICEOVER_WAV_BYTES = 24_000_000;
 const PCM_SAMPLE_RATE = 24_000;
 const PCM_CHANNELS = 1;
 const PCM_BITS_PER_SAMPLE = 16;
+
+export function assertVoiceoverWavPartsWithinLimit(wavParts: readonly Blob[]): void {
+  let totalPcmBytes = 0;
+  for (const [index, part] of wavParts.entries()) {
+    if (part.type !== "audio/wav" || part.size < 46) {
+      throw new Error(`Voice-over audio part ${index + 1} is not a valid WAV file.`);
+    }
+    const pcmBytes = part.size - 44;
+    if (!Number.isSafeInteger(pcmBytes) || pcmBytes < 2 || pcmBytes % 2 !== 0) {
+      throw new Error(`Voice-over audio part ${index + 1} contains invalid PCM data.`);
+    }
+    totalPcmBytes += pcmBytes;
+    if (!Number.isSafeInteger(totalPcmBytes) || totalPcmBytes > MAX_VOICEOVER_WAV_BYTES) {
+      throw new Error("The combined WAV exceeds the 24 MB local processing limit. Generation stopped before requesting the next Gemini audio part.");
+    }
+  }
+}
 
 function isBase64(value: string): boolean {
   if (!value || value.length % 4 !== 0 || value.length > MAX_PCM_BASE64_LENGTH) return false;
