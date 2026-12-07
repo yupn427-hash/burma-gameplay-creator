@@ -150,6 +150,32 @@ describe("Voice Over Studio", () => {
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
+  it("shows the server request ID when voice generation fails", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: "Temporary Gemini TTS failure",
+      requestId: "voiceover-test-request-123",
+    }), {
+      status: 502,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Request-ID": "voiceover-test-request-123",
+      },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Hello gaming world" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+
+    await waitFor(() => {
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        expect.stringContaining("voiceover-test-request-123"),
+      );
+    });
+  });
+
   it("aborts an in-flight script generation request when cancelled", async () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
