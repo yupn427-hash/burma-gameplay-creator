@@ -19,9 +19,22 @@ async function decodeAudio(blob: Blob): Promise<{ context: AudioContext; buffer:
   if (blob.size < 44 || blob.size > MAX_EDITABLE_WAV_BYTES) {
     throw new Error("The WAV file is empty, incomplete, or larger than the 24 MB editing limit.");
   }
-  const context = new (getAudioContextConstructor())();
+  const input = await blob.arrayBuffer();
+  if (input.byteLength < 44) throw new Error("The WAV header is incomplete.");
+  const header = new DataView(input);
+  const readFourCC = (offset: number) => String.fromCharCode(
+    header.getUint8(offset),
+    header.getUint8(offset + 1),
+    header.getUint8(offset + 2),
+    header.getUint8(offset + 3),
+  );
+  const sourceSampleRate = header.getUint32(24, true);
+  if (readFourCC(0) !== "RIFF" || readFourCC(8) !== "WAVE" || readFourCC(12) !== "fmt " || sourceSampleRate < 16_000 || sourceSampleRate > 48_000) {
+    throw new Error("The WAV header or sample rate is not supported.");
+  }
+  const context = new (getAudioContextConstructor())({ sampleRate: sourceSampleRate });
   try {
-    const buffer = await context.decodeAudioData(await blob.arrayBuffer());
+    const buffer = await context.decodeAudioData(input);
     if (buffer.duration <= 0 || buffer.duration > MAX_EDITABLE_DURATION_SECONDS) {
       throw new Error("The audio duration is outside the supported 1–10 minute editing range.");
     }
