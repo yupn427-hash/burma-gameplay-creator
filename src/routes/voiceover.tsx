@@ -370,26 +370,22 @@ export function Page() {
       setAudioBlob(blob);
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover.wav");
-      let projectId = activeProjectId;
-      if (!projectId) {
-        const now = Date.now();
-        projectId = `vo-${now}-${Math.random().toString(36).slice(2, 8)}`;
-        const project: VoiceoverProject = {
-          id: projectId,
-          title: requestedScript.replace(/\\s+/g, " ").slice(0, 48),
-          prompt: prompt.trim(),
-          script: requestedScript,
-          language,
-          voice,
-          style,
-          customStyle: customStyle.trim(),
-          pronunciationGuide: pronunciationGuide.trim(),
-          scriptLength,
-          updatedAt: now,
-        };
-        setActiveProjectId(projectId);
-        setHistory((items) => upsertVoiceoverProject(items, project));
-      }
+      const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const project: VoiceoverProject = {
+        id: projectId,
+        title: requestedScript.replace(/\\s+/g, " ").slice(0, 48),
+        prompt: prompt.trim(),
+        script: requestedScript,
+        language,
+        voice,
+        style,
+        customStyle: customStyle.trim(),
+        pronunciationGuide: pronunciationGuide.trim(),
+        scriptLength,
+        updatedAt: Date.now(),
+      };
+      setActiveProjectId(projectId);
+      setHistory((items) => upsertVoiceoverProject(items, project));
       try {
         await saveVoiceoverAudio(projectId, blob);
       } catch {
