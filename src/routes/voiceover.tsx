@@ -12,7 +12,7 @@ export const Route = createFileRoute("/voiceover")({
 });
 
 type Language = "my" | "en" | "mixed";
-type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fileName?: string; error?: string };
+type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string };
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -209,7 +209,9 @@ export function Page() {
       } catch {
         result = {};
       }
-      throw new Error(result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`));
+      const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
+      const requestId = result.requestId || response.headers.get("x-request-id");
+      throw new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().startsWith("audio/wav")) {
