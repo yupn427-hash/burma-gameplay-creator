@@ -1,132 +1,80 @@
 import { describe, expect, it } from "vitest";
-import { CLOUDFLARE_FREE_MODELS, DEFAULT_OPENROUTER_MODEL, resolveAiModelRoute } from "./ai-router";
+import { resolveAiModelRoute } from "./ai-router";
 import { evaluateAiOutput, selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 
-describe("Multi-AI provider routing", () => {
-  it("routes analytical tasks to the configured reasoning provider", () => {
-    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
-      AI_PROVIDER_REASONING: "openai", OPENAI_API_KEY: "test-key",
-      OPENAI_MODEL_REASONING: "reasoning-model", GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-base",
+describe("Gemini-only provider routing", () => {
+  it("uses only the Gemini primary credential when configured", () => {
+    const route = resolveAiModelRoute("creator-script", "script", {
+      AI_PROVIDER_CREATIVE: "openai",
+      AI_FALLBACK_PROVIDERS: "openrouter,cloudflare,openai,anthropic",
+      GEMINI_API_KEY: "gemini-primary",
+      OPENAI_API_KEY: "openai-key",
+      OPENROUTER_API_KEY: "openrouter-key",
+      AI: {},
+      AI_MODEL: "gemini-test-model",
     });
-    expect(route.kind).toBe("reasoning");
-    expect(route.candidates[0]).toEqual({ provider: "openai", model: "reasoning-model" });
-    expect(route.candidates[1]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
+
+    expect(route.kind).toBe("creative");
+    expect(route.candidates).toEqual([
+      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "primary" },
+    ]);
   });
 
-  it("routes to Cloudflare Workers AI when its binding is available without an API key", () => {
+  it("uses the Gemini backup credential only after the Gemini primary candidate", () => {
+    const route = resolveAiModelRoute("creator-script", "script", {
+      GEMINI_API_KEY: "gemini-primary",
+      GEMINI_API_KEY_BACKUP: "gemini-backup",
+      AI_MODEL: "gemini-test-model",
+      AI_FALLBACK_PROVIDERS: "openrouter,cloudflare,openai",
+      OPENAI_API_KEY: "openai-key",
+      OPENROUTER_API_KEY: "openrouter-key",
+      AI: {},
+    });
+
+    expect(route.candidates).toEqual([
+      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "primary" },
+      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "backup" },
+    ]);
+  });
+
+  it("uses the Gemini backup credential when the primary is absent", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
+      GEMINI_API_KEY_BACKUP: "gemini-backup",
+      AI_MODEL: "gemini-test-model",
       AI_PROVIDER: "cloudflare",
       AI: {},
     });
-    expect(route.candidates.map((candidate) => candidate.model)).toEqual([...CLOUDFLARE_FREE_MODELS]);
-  });
 
-
-  it("includes OpenRouter when its secret and model are configured", () => {
-    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
-      AI_PROVIDER_REASONING: "openrouter",
-      OPENROUTER_API_KEY: "router-test-key",
-      OPENROUTER_MODEL_REASONING: "openai/gpt-4o-mini",
-    });
-    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: "openai/gpt-4o-mini" });
-  });
-
-
-  it("pins OpenRouter to a named free model when no model is configured", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      AI_PROVIDER: "openrouter", OPENROUTER_API_KEY: "router-key",
-    });
-    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
-  });
-
-  it("replaces the dynamic OpenRouter free router alias with the pinned model", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      AI_PROVIDER: "openrouter", OPENROUTER_API_KEY: "router-key", OPENROUTER_MODEL: "openrouter/free",
-    });
-    expect(route.candidates[0]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
-  });
-
-  it("random mode selects every configured provider as a candidate without a fixed primary", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      AI_PROVIDER: "random",
-      GEMINI_API_KEY: "gemini-key",
-      AI: {},
-      OPENROUTER_API_KEY: "router-key",
-      OPENROUTER_MODEL: "openai/gpt-4o-mini",
-    });
-    expect(route.candidates).toHaveLength(4);
-    expect(route.candidates.filter((candidate) => candidate.provider === "cloudflare")).toHaveLength(2);
-    expect(route.candidates.map((candidate) => candidate.provider).sort()).toEqual(["cloudflare", "cloudflare", "gemini", "openrouter"]);
-  });
-
-  it("rotates only across the configured Cloudflare free models", () => {
-    const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
-      AI_PROVIDER_REASONING: "cloudflare", AI: {},
-    });
-    expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
-    expect(route.candidates.every((candidate) => candidate.provider === "cloudflare")).toBe(true);
-    expect(route.candidates.map((candidate) => candidate.model)).toEqual([...CLOUDFLARE_FREE_MODELS]);
-  });
-
-  it("keeps Cloudflare-only configuration isolated from other configured providers", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      AI_PROVIDER: "cloudflare", AI_FALLBACK_PROVIDERS: "cloudflare", AI: {},
-      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key",
-    });
-    expect(route.candidates.every((candidate) => candidate.provider === "cloudflare")).toBe(true);
-    expect(route.candidates).toHaveLength(CLOUDFLARE_FREE_MODELS.length);
-  });
-
-  it("uses Gemini as the backwards-compatible default and orders OpenRouter before other fallbacks", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY: "gemini-key", OPENROUTER_API_KEY: "router-key", 
-      AI: {},
-      AI_MODEL: "gemini-base",
-    });
-    expect(route.candidates[0]).toEqual({ provider: "gemini", model: "gemini-base", apiKeySlot: "primary" });
-    expect(route.candidates[1]).toEqual({ provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
-    expect(route.candidates[2].provider).toBe("cloudflare");
-  });
-
-  it("tries the Gemini backup credential immediately after the primary credential", () => {
-    const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY: "primary-key",
-      GEMINI_API_KEY_BACKUP: "backup-key",
-      AI_MODEL: "gemini-base",
-      AI_FALLBACK_PROVIDERS: "gemini",
-    });
     expect(route.candidates).toEqual([
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "primary" },
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
+      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "backup" },
     ]);
   });
 
-  it("uses the backup Gemini credential when the primary is absent", () => {
+  it("returns a Gemini configuration candidate when no Gemini key is configured", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY_BACKUP: "backup-key",
-      AI_MODEL: "gemini-base",
-      AI_FALLBACK_PROVIDERS: "gemini",
+      AI_PROVIDER: "openai",
+      OPENAI_API_KEY: "openai-key",
+      AI: {},
     });
+
     expect(route.candidates).toEqual([
-      { provider: "gemini", model: "gemini-base", apiKeySlot: "backup" },
+      { provider: "gemini", model: "gemini-3.5-flash-lite", apiKeySlot: "primary" },
     ]);
   });
 
-  it("skips providers without credentials and falls back to an available provider", () => {
+  it("does not create duplicate candidates from non-Gemini provider settings", () => {
     const route = resolveAiModelRoute("hero-encyclopedia", "short input", {
-      AI_PROVIDER_REASONING: "openai", OPENAI_MODEL: "openai-model",
-      GEMINI_API_KEY: "gemini-key", AI_MODEL: "gemini-fallback",
+      AI_PROVIDER_REASONING: "random",
+      AI_FALLBACK_PROVIDERS: "gemini,openrouter,cloudflare,openai",
+      GEMINI_API_KEY: "gemini-primary",
+      GEMINI_API_KEY_BACKUP: "gemini-backup",
+      OPENAI_API_KEY: "openai-key",
+      OPENROUTER_API_KEY: "openrouter-key",
+      AI: {},
     });
-    expect(route.candidates).toEqual([{ provider: "gemini", model: "gemini-fallback", apiKeySlot: "primary" }]);
-  });
 
-  it("orders configured providers without duplicates", () => {
-    const route = resolveAiModelRoute("creator-script", "script", {
-      AI_PROVIDER_CREATIVE: "openai", AI_FALLBACK_PROVIDERS: "openai,gemini",
-      OPENAI_API_KEY: "o", OPENAI_MODEL: "gpt",
-      GEMINI_API_KEY: "g", GEMINI_MODEL: "gemini",
-    });
-    expect(route.candidates.map((candidate) => candidate.provider)).toEqual(["openai", "gemini"]);
+    expect(route.candidates.every((candidate) => candidate.provider === "gemini")).toBe(true);
+    expect(route.candidates).toHaveLength(2);
   });
 });
 

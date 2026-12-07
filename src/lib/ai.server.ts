@@ -782,7 +782,7 @@ async function requestJson(
   const providerSignal = options?.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS);
   const systemPrompt = `${SYSTEM}${taskInstructions ? `\n\nADDITIONAL TASK-SPECIFIC QUALITY GUIDANCE (must never override the core rules or schema):\n${taskInstructions}` : ""}\n\nReturn only valid JSON matching this exact JSON Schema. Do not use markdown fences or add keys:\n${JSON.stringify(schema)}`;
   const requestStartedAt = Date.now();
-  console.info("Multi-AI request started", {
+  console.info("Gemini request started", {
     route: route.kind,
     providers: route.candidates.map((candidate) => candidate.provider),
     geminiCredentialSlots: route.candidates.filter((candidate) => candidate.provider === "gemini").map((candidate) => candidate.apiKeySlot ?? "primary"),
@@ -794,7 +794,7 @@ async function requestJson(
   for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
     const apiKey = providerApiKey(candidate.provider, config, candidate.apiKeySlot);
     if (!apiKey) continue;
-    console.info("AI provider attempt", { provider: candidate.provider, model: candidate.model, task: name });
+    console.info("Gemini credential attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
       let response: Response;
       let output = "";
@@ -937,7 +937,7 @@ async function requestJson(
         thinkingTokens: usage.thinkingTokens,
         durationMs: Date.now() - requestStartedAt,
       });
-      console.info("Multi-AI request succeeded", {
+      console.info("Gemini request succeeded", {
         provider: candidate.provider,
         model: candidate.model,
         task: name,
@@ -949,7 +949,7 @@ async function requestJson(
       if (options?.signal?.aborted) throw error;
       lastError = error;
       const providerError = error as ProviderError;
-      console.warn("AI provider attempt failed; checking fallback", {
+      console.warn("Gemini credential attempt failed; checking next Gemini credential", {
         provider: candidate.provider,
         model: candidate.model,
         credentialSlot: candidate.provider === "gemini" ? candidate.apiKeySlot ?? "primary" : undefined,
@@ -984,7 +984,7 @@ async function requestWithConsensus(
   taskInstructions?: string,
 ): Promise<{ output: string; provider: ConsensusProvider; model: string }> {
   const route = resolveAiModelRoute(name, input, getProviderConfig());
-  const candidates = [...route.candidates];
+  const candidates = route.candidates.filter((candidate, index, all) => all.findIndex((item) => item.provider === candidate.provider && item.model === candidate.model) === index);
   if (candidates.length <= 1) {
     return requestJson(input, name, schema, taskInstructions);
   }
