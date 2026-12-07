@@ -1,4 +1,5 @@
 import * as lamejs from "@breezystack/lamejs";
+import { MAX_VOICEOVER_WAV_BYTES } from "./voiceover-audio-client";
 
 type PcmWav = {
   channels: 1 | 2;
@@ -13,7 +14,6 @@ export type VoiceoverMp3Bundle = {
   completeMp3: Blob;
 };
 
-const MAX_WAV_BYTES = 24_000_000;
 const MP3_BITRATE_KBPS = 96;
 const MP3_FRAME_SAMPLES = 1152;
 
@@ -41,7 +41,7 @@ async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
 }
 
 async function readPcmWav(blob: Blob): Promise<PcmWav> {
-  if (blob.type !== "audio/wav" || blob.size < 46 || blob.size > MAX_WAV_BYTES) {
+  if (blob.type !== "audio/wav" || blob.size < 46 || blob.size > MAX_VOICEOVER_WAV_BYTES) {
     throw new Error("The audio segment is not a valid WAV file or exceeds the 24 MB conversion limit.");
   }
   const buffer = await readBlobArrayBuffer(blob);
@@ -209,7 +209,7 @@ export async function buildVoiceoverMp3Bundle(
 
   const totalBytes = parsedParts.reduce((total, part) => total + part.pcmBlob.size, 0);
   const totalSamples = parsedParts.reduce((total, part) => total + part.samples.length, 0);
-  if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_WAV_BYTES) {
+  if (!Number.isSafeInteger(totalBytes) || totalBytes > MAX_VOICEOVER_WAV_BYTES) {
     throw new Error("The combined WAV exceeds the 24 MB local processing limit.");
   }
 
