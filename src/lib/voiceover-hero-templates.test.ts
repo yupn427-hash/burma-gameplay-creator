@@ -33,7 +33,7 @@ describe("Voice Over Hero templates", () => {
     const prompt = buildVoiceoverHeroPrompt("Xiao Qiao", "skill-combo-mastery");
 
     expect(prompt).toContain("Honor of Kings Global");
-    expect(prompt).toContain("Exact hero: Xiao Qiao");
+    expect(prompt).toContain("Hero: Xiao Qiao.");
     expect(prompt).toContain("Skill & Combo Mastery");
     expect(prompt).toContain("approximately five-minute");
     expect(prompt).toContain("Do not invent skills");
