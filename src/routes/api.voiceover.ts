@@ -66,11 +66,11 @@ const heroPromptsSchema = {
         type: "object",
         properties: {
           id: { type: "string", enum: [...HERO_PROMPT_IDS] },
-          title: { type: "string", minLength: 4, maxLength: 80 },
+          title: { type: "string", minLength: 4, maxLength: 60 },
           titleMy: { type: "string", minLength: 4, maxLength: 100 },
           description: { type: "string", minLength: 8, maxLength: 160 },
           descriptionMy: { type: "string", minLength: 8, maxLength: 180 },
-          focus: { type: "string", minLength: 80, maxLength: 360 },
+          focus: { type: "string", minLength: 80, maxLength: 340 },
         },
         required: ["id", "title", "titleMy", "description", "descriptionMy", "focus"],
         additionalProperties: false,
