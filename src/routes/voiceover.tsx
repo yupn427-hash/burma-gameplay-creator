@@ -91,6 +91,7 @@ export function Page() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const scriptInputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const lastTtsRequestCompletedAtRef = useRef(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -291,39 +292,56 @@ export function Page() {
     return result;
   };
 
-  const callAudio = async (body: Record<string, string>, signal: AbortSignal): Promise<Blob> => {
-    const response = await fetch("/api/voiceover", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!response.ok) {
-      const responseText = await response.text();
-      let result: ApiResult = {};
-      try {
-        result = responseText ? JSON.parse(responseText) as ApiResult : {};
-      } catch {
-        result = {};
+  const callAudio = async (
+    body: Record<string, string>,
+    signal: AbortSignal,
+    waitingMessage?: string,
+  ): Promise<Blob> => {
+    const lastCompletedAt = lastTtsRequestCompletedAtRef.current;
+    if (lastCompletedAt > 0) {
+      const remainingMs = Math.max(0, 25_000 - (Date.now() - lastCompletedAt));
+      if (remainingMs > 0) {
+        if (waitingMessage) setTtsStatus(waitingMessage);
+        await waitForVoiceoverDelay(remainingMs, signal);
       }
-      const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
-      const requestId = result.requestId || response.headers.get("x-request-id");
-      throw new VoiceoverHttpError(requestId ? `${message} (Request ID: ${requestId})` : message, response.status);
     }
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().includes("application/json")) {
-      throw new Error(en ? "The server returned an unsupported Gemini PCM response format." : "Server မှ Gemini PCM Response Format မမှန်ကန်ပါ။");
-    }
-    let payload: unknown;
+
     try {
-      payload = await response.json() as unknown;
-    } catch {
-      const requestId = response.headers.get("x-request-id");
-      throw new Error(requestId
-        ? `Gemini TTS PCM response was incomplete (Request ID: ${requestId}).`
-        : "Gemini TTS PCM response was incomplete.");
+      const response = await fetch("/api/voiceover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!response.ok) {
+        const responseText = await response.text();
+        let result: ApiResult = {};
+        try {
+          result = responseText ? JSON.parse(responseText) as ApiResult : {};
+        } catch {
+          result = {};
+        }
+        const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
+        const requestId = result.requestId || response.headers.get("x-request-id");
+        throw new VoiceoverHttpError(requestId ? `${message} (Request ID: ${requestId})` : message, response.status);
+      }
+      const contentType = response.headers.get("content-type") ?? "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        throw new Error(en ? "The server returned an unsupported Gemini PCM response format." : "Server မှ Gemini PCM Response Format မမှန်ကန်ပါ။");
+      }
+      let payload: unknown;
+      try {
+        payload = await response.json() as unknown;
+      } catch {
+        const requestId = response.headers.get("x-request-id");
+        throw new Error(requestId
+          ? `Gemini TTS PCM response was incomplete (Request ID: ${requestId}).`
+          : "Gemini TTS PCM response was incomplete.");
+      }
+      return wrapGeminiResponseAsWav(payload);
+    } finally {
+      lastTtsRequestCompletedAtRef.current = Date.now();
     }
-    return wrapGeminiResponseAsWav(payload);
   };
 
   const cancelGeneration = () => {
@@ -387,20 +405,26 @@ export function Page() {
             ? `Generating part ${partIndex + 1}/3 (attempt ${attempt}/3)...`
             : `အသံအပိုင်း ${partIndex + 1}/၃ ထုတ်နေသည် (အကြိမ် ${attempt}/၃)...`);
           try {
+            const waitMessage = attempt > 1
+              ? "Gemini is busy, retrying in 25 seconds..."
+              : partIndex > 0
+                ? (en
+                  ? `Part ${partIndex}/3 complete. Waiting 25 seconds before the next request...`
+                  : `အသံအပိုင်း ${partIndex}/၃ ပြီးပါပြီ။ နောက်တစ်ပိုင်းမခေါ်မီ ၂၅ စက္ကန့်စောင့်နေသည်...`)
+                : undefined;
             partWav = await callAudio({
               action: "speak",
               text: parts[partIndex],
               language,
               voice,
               style: deliveryStyle,
-            }, controller.signal);
+            }, controller.signal, waitMessage);
             break;
           } catch (error) {
             if (error instanceof VoiceoverHttpError && error.status === 503 && attempt < 3) {
               const retryMessage = "Gemini is busy, retrying in 25 seconds...";
               setTtsStatus(retryMessage);
               toast.info(retryMessage);
-              await waitForVoiceoverDelay(25_000, controller.signal);
               continue;
             }
             throw error;
@@ -411,12 +435,7 @@ export function Page() {
         setTtsStatus(en
           ? `Part ${partIndex + 1}/3 complete.`
           : `အသံအပိုင်း ${partIndex + 1}/၃ ပြီးပါပြီ။`);
-        if (partIndex < 2) {
-          setTtsStatus(en
-            ? `Part ${partIndex + 1}/3 complete. Waiting 25 seconds before the next request...`
-            : `အသံအပိုင်း ${partIndex + 1}/၃ ပြီးပါပြီ။ နောက်တစ်ပိုင်းမခေါ်မီ ၂၅ စက္ကန့်စောင့်နေသည်...`);
-          await waitForVoiceoverDelay(25_000, controller.signal);
-        }
+
       }
 
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
