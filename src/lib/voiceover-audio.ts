@@ -1,6 +1,5 @@
 // 24 kHz mono PCM16 WAV is 48 KB/s; 24 MB of base64 allows about 6m15s (18 MB WAV).
 const MAX_AUDIO_BASE64_LENGTH = 24_000_000;
-const BASE64_PATTERN = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /**
  * Find the final complete WAV audio block in a unary Gemini Interactions response.
@@ -106,12 +105,38 @@ export async function readBoundedText(
   }
 }
 
+/** Validate base64 syntax without applying a regular expression to large payloads. */
+function isValidBase64(value: string): boolean {
+  const length = value.length;
+  if (length % 4 !== 0) return false;
+
+  let paddingStart = length;
+  if (length > 0 && value.charCodeAt(length - 1) === 61) paddingStart -= 1;
+  if (paddingStart > 0 && value.charCodeAt(paddingStart - 1) === 61) paddingStart -= 1;
+
+  if (length - paddingStart > 2) return false;
+
+  for (let index = 0; index < paddingStart; index += 1) {
+    const code = value.charCodeAt(index);
+    const isUppercase = code >= 65 && code <= 90;
+    const isLowercase = code >= 97 && code <= 122;
+    const isDigit = code >= 48 && code <= 57;
+    if (!isUppercase && !isLowercase && code !== 43 && code !== 47 && !isDigit) return false;
+  }
+
+  for (let index = paddingStart; index < length; index += 1) {
+    if (value.charCodeAt(index) !== 61) return false;
+  }
+
+  return true;
+}
+
 /** Decode and validate a bounded base64-encoded PCM WAV. */
 function decodeGeminiWavBase64(value: string): Uint8Array | null {
-  if (value.length < 24
+  if (typeof value !== "string"
+    || value.length < 24
     || value.length > MAX_AUDIO_BASE64_LENGTH
-    || value.length % 4 !== 0
-    || !BASE64_PATTERN.test(value)) return null;
+    || !isValidBase64(value)) return null;
 
   try {
     const binary = atob(value);
