@@ -378,8 +378,8 @@ describe("Voice Over Studio", () => {
         for (let index = 0; index < 12; index += 1) await Promise.resolve();
       });
 
+      await waitFor(() => expect(voiceoverAudioClientMocks.assertLimit).toHaveBeenCalledTimes(2));
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(voiceoverAudioClientMocks.assertLimit).toHaveBeenCalledTimes(2);
       expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
       expect(toastMocks.error).toHaveBeenCalledWith(
         expect.stringContaining("combined WAV exceeds the 24 MB local processing limit"),
