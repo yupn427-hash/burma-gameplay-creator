@@ -113,7 +113,7 @@ export function createTaskOutputDelimiter(task, uuidFactory = randomUUID) {
   if (typeof uuidFactory !== "function") throw new TypeError("UUID factory must be a function.");
 
   let delimiter = "TASK_" + uuidFactory().replace(/-/g, "");
-  while (task.split(/\\r?\\n/).includes(delimiter)) {
+  while (task.split(/\r?\n/).includes(delimiter)) {
     delimiter = "TASK_" + uuidFactory().replace(/-/g, "");
   }
   return delimiter;
