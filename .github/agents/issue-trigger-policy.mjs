@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 export const TASK_MARKER = "<!-- ai-agent-task -->";
@@ -74,7 +75,75 @@ export function evaluateIssueTrigger({
   return { allowed: false, reason: "Unsupported issue action: " + action };
 }
 
+
+/**
+ * Validate task text without changing issue-trigger authorization.
+ * Issue tasks must contain the marker; workflow_dispatch tasks do not.
+ */
+export function validateTaskInput({ eventName, inputTask = "", issueBody = "" } = {}) {
+  let task;
+
+  if (eventName === "workflow_dispatch") {
+    task = typeof inputTask === "string" ? inputTask : "";
+  } else if (eventName === "issues") {
+    const body = typeof issueBody === "string" ? issueBody : "";
+    if (!body.includes(TASK_MARKER)) {
+      return { valid: false, task: "", errorKind: "task_input_error", reasonCode: "missing_task_marker" };
+    }
+    task = body
+      .split(/\r?\n/)
+      .filter((line) => !line.includes(TASK_MARKER))
+      .join("\n");
+  } else {
+    return { valid: false, task: "", errorKind: "task_input_error", reasonCode: "missing_task_marker" };
+  }
+
+  task = task.trim();
+  if (!task) {
+    return { valid: false, task: "", errorKind: "task_input_error", reasonCode: "empty_task" };
+  }
+  if (Array.from(task).length > 5000) {
+    return { valid: false, task: "", errorKind: "task_input_error", reasonCode: "task_too_long" };
+  }
+  return { valid: true, task, errorKind: "", reasonCode: "" };
+}
+
+function runTaskValidation() {
+  const result = validateTaskInput({
+    eventName: process.env.EVENT_NAME,
+    inputTask: process.env.INPUT_TASK,
+    issueBody: process.env.ISSUE_BODY,
+  });
+  const outputPath = process.env.GITHUB_OUTPUT;
+  if (!outputPath) throw new Error("GITHUB_OUTPUT is required for task validation.");
+
+  const lines = [];
+  if (result.valid) {
+    let delimiter = "TASK_" + randomUUID().replace(/-/g, "");
+    while (result.task.split(/\r?\n/).includes(delimiter)) {
+      delimiter = "TASK_" + randomUUID().replace(/-/g, "");
+    }
+    lines.push("task<<" + delimiter, result.task, delimiter);
+  }
+  const message = result.valid ? "" : "Task input validation failed: " + result.reasonCode + ".";
+  lines.push(
+    "error_kind=" + result.errorKind,
+    "error_reason=" + result.reasonCode,
+    "error_message=" + message,
+  );
+  fs.appendFileSync(outputPath, lines.join("\n") + "\n");
+
+  if (!result.valid) {
+    console.error(message);
+    process.exitCode = 1;
+  }
+}
+
 function main() {
+  if (process.env.MODE === "validate-task") {
+    runTaskValidation();
+    return;
+  }
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!eventPath) throw new Error("GITHUB_EVENT_PATH is required.");
   const event = JSON.parse(fs.readFileSync(eventPath, "utf8"));
