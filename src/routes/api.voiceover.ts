@@ -163,12 +163,12 @@ export const Route = createFileRoute("/api/voiceover")({
                 skipAppRateLimits: true,
               },
             );
-            const sections = result.script.split(/\\r?\\n\\s*\\r?\\n/).map((section) => section.trim()).filter(Boolean);
+            const sections = result.script.split(/\r?\n\s*\r?\n/).map((section) => section.trim()).filter(Boolean);
             if (sections.length !== 4) {
               return fail("AI မှ Script ကို အပိုင်း ၄ ပိုင်းအဖြစ် မှန်ကန်စွာ မခွဲနိုင်ပါ။ ပြန်စမ်းကြည့်ပါ။", 502);
             }
             return Response.json(
-              { script: sections.join("\\n\\n") },
+              { script: sections.join("\n\n") },
               { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
             );
           }
