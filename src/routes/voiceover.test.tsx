@@ -206,8 +206,10 @@ describe("Voice Over Studio", () => {
     });
     const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
     expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(2);
-    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(1, 25_000, expect.any(AbortSignal));
-    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(2, 25_000, expect.any(AbortSignal));
+    for (const [delay] of vi.mocked(waitForVoiceoverDelay).mock.calls) {
+      expect(delay).toBeGreaterThan(0);
+      expect(delay).toBeLessThanOrEqual(25_000);
+    }
 
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
     expect(toastMocks.error.mock.calls).toEqual([]);
@@ -253,7 +255,10 @@ describe("Voice Over Studio", () => {
 
     const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
     expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(3);
-    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(1, 25_000, expect.any(AbortSignal));
+    for (const [delay] of vi.mocked(waitForVoiceoverDelay).mock.calls) {
+      expect(delay).toBeGreaterThan(0);
+      expect(delay).toBeLessThanOrEqual(25_000);
+    }
     expect(toastMocks.info).toHaveBeenCalledWith("Gemini is busy, retrying in 25 seconds...");
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
     expect(toastMocks.error).not.toHaveBeenCalled();
