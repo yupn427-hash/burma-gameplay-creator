@@ -84,7 +84,7 @@ export function Page() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
-  const scriptParagraphs = script.split(/\\n\\s*\\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  const scriptParagraphs = script.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
@@ -183,7 +183,7 @@ export function Page() {
     }
     const now = Date.now();
     const project: VoiceoverProject = {
-      id: `vo-${now}-${Math.random().toString(36).slice(2, 8)}`,
+      id: activeProjectId ?? `vo-${now}-${Math.random().toString(36).slice(2, 8)}`,
       title: cleanScript.replace(/\s+/g, " ").slice(0, 48),
       prompt: prompt.trim(),
       script: cleanScript,
@@ -198,6 +198,7 @@ export function Page() {
     setActiveProjectId(project.id);
     audioRestoreRef.current = project.id;
     setHistory((items) => upsertVoiceoverProject(items, project));
+    if (audioBlob) void saveVoiceoverAudio(project.id, audioBlob).catch(() => toast.info(en ? "Project saved, but its audio could not be attached." : "Project သိမ်းပြီးပါပြီ။ Audio ကို တွဲသိမ်း၍မရပါ။"));
     toast.success(en ? "Project saved on this device." : "ဒီဖုန်း Browser ထဲမှာ Project သိမ်းပြီးပါပြီ။");
   };
 
@@ -373,7 +374,7 @@ export function Page() {
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
         id: projectId,
-        title: requestedScript.replace(/\\s+/g, " ").slice(0, 48),
+        title: requestedScript.replace(/\s+/g, " ").slice(0, 48),
         prompt: prompt.trim(),
         script: requestedScript,
         language,
@@ -499,7 +500,7 @@ export function Page() {
       }
       const blocks = script.split(/\\n\\s*\\n/).map((item) => item.trim()).filter(Boolean);
       blocks[paragraphIndex] = result.script.trim();
-      updateScript(blocks.join("\\n\\n"));
+      updateScript(blocks.join("\n\n"));
       setParagraphIndex(Math.min(paragraphIndex, Math.max(0, blocks.length - 1)));
       toast.success(en ? "Selected paragraph rewritten." : "ရွေးထားတဲ့ Paragraph ကို ပြန်လည်ပြင်ဆင်ပြီးပါပြီ။");
     } catch (error) {
