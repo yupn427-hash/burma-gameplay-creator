@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 import { recoverQueueStatePair, writeQueueStatePair } from "./queue-state-persistence.mjs";
+import { calculateExponentialBackoffMs } from "./quota-policy.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -214,14 +215,27 @@ function preserveCheckpoint(previous, next) {
   if (remaining <= 0) return prior;
   return prior + separator + update.slice(0, remaining);
 }
+function taskRetryDelayMs(attemptCount) {
+  return calculateExponentialBackoffMs(attemptCount, {
+    baseDelayMs: 2 * 3600_000,
+    maxDelayMs: 24 * 7 * 3600_000,
+  });
+}
+
 function ready(task, queue, now) {
   if (!["queued", "retry_wait"].includes(task.status)) return false;
+  if (task.attempt_count >= MAX_ATTEMPTS) return false;
   if (task.retry_after && Date.parse(task.retry_after) > now) return false;
   return task.dependencies.every((id) => queue.tasks.find((item) => item.id === id)?.status === "completed");
 }
 async function claim() {
   return withLock(async () => {
     const queue = await load();
+    const activeTask = queue.tasks.find((task) => task.status === "in_progress");
+    if (activeTask) {
+      console.log(JSON.stringify({ claimed: false, reason: "Another task is already in progress.", active_task: activeTask.id }));
+      return;
+    }
     const now = Date.now();
     const candidate = queue.tasks
       .filter((task) => ready(task, queue, now))
@@ -255,8 +269,8 @@ async function transition(id, status, details = {}) {
     task.updated_at = now.toISOString();
     task.checkpoint = preserveCheckpoint(task.checkpoint, details.checkpoint);
     if (status === "retry_wait") {
-      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
-      task.retry_after = new Date(now.getTime() + delayHours * 3600_000).toISOString();
+      const delayMs = taskRetryDelayMs(task.attempt_count ?? 1);
+      task.retry_after = new Date(now.getTime() + delayMs).toISOString();
       task.last_error = String(details.error || "Task did not complete.").slice(0, 1000);
       if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
@@ -324,12 +338,21 @@ async function recoverStale() {
     const cutoff = now - STALE_MINUTES * 60_000;
     let recovered = 0;
     for (const task of queue.tasks) {
+      const attempts = task.attempt_count ?? 0;
+      if (task.status === "retry_wait" && attempts >= MAX_ATTEMPTS) {
+        task.status = "blocked";
+        task.retry_after = null;
+        task.blocked_reason = "Maximum automatic attempts reached before the next retry could be claimed.";
+        task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: retry budget is exhausted; owner review is required.");
+        task.updated_at = new Date(now).toISOString();
+        recovered++;
+        continue;
+      }
       if (task.status === "in_progress" && Date.parse(task.updated_at || task.started_at || 0) < cutoff) {
-        const attempts = task.attempt_count ?? 0;
         task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
         if (task.status === "retry_wait") {
-          const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
-          task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+          const delayMs = taskRetryDelayMs(attempts);
+          task.retry_after = new Date(now + delayMs).toISOString();
           task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
         } else {
           task.retry_after = null;
@@ -342,7 +365,12 @@ async function recoverStale() {
       }
     }
     if (recovered > 0) {
-      await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Recovered " + recovered + " stale task(s)." });
+      const remainingActiveTask = queue.tasks.find((task) => task.status === "in_progress");
+      await savePair(queue, {
+        active_task: remainingActiveTask?.id ?? null,
+        status: remainingActiveTask ? "executing" : "queued",
+        checkpoint_summary: "Recovered " + recovered + " stale or exhausted task(s).",
+      });
     }
     console.log(JSON.stringify({ recovered }));
   });

@@ -10,6 +10,7 @@ import { collectMaintenanceEvidenceFromGitHub } from "./collect-maintenance-evid
 import { writeQueueStatePair } from "./queue-state-persistence.mjs";
 import { evaluateReleaseEvidence } from "./release-evidence.mjs";
 import { parseNoOpEvidenceComment } from "./no-op-evidence.mjs";
+import { calculateExponentialBackoffMs, parseAgentFailureCheckpoint } from "./quota-policy.mjs";
 
 const ROOT = process.cwd();
 const QUEUE_PATH = path.join(ROOT, ".github/agents/tasks.json");
@@ -123,7 +124,6 @@ export async function reconcileQueue(queue, { getIssueComments, getOwnerIssues, 
       changed += await reconcileTask(queue, task, { getIssueComments, getPullRequest, getPullRequestEvents, repositoryOwner, getWorkflowRuns, getPullRequestFiles, getDeploymentWorkflowSteps, getWorkflowRun, getWorkflowJobs, roadmapMarkdown, maintenanceEvidence, now });
     } catch (error) {
       task.reconciliation_warning = String(error?.message || error).slice(0, 500);
-      task.updated_at = new Date(now).toISOString();
       changed++;
     }
   }
@@ -143,7 +143,6 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     const parsed = parseAgentGoalPlanComment(comment);
     if (!parsed.success) {
       task.reconciliation_warning = "Ignored malformed goal-plan checkpoint on issue #" + issueMatch[1] + ": " + parsed.error.slice(0, 300);
-      task.updated_at = new Date(now).toISOString();
       changed++;
       continue;
     }
@@ -162,7 +161,7 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     console.log("Imported Chief-approved roadmap tasks: " + chiefResult.addedTaskIds.join(", "));
   }
   const failureIndex = comments.findLastIndex((comment) =>
-    isTrustedMarker(comment, /<!-- agent-task-failure:[A-Za-z0-9+/=]+ -->/)
+    isTrustedMarker(comment, /<!-- agent-task-failure:[\s\S]*? -->/)
   );
   const prIndex = comments.findLastIndex((comment) =>
     isTrustedMarker(comment, /validated pull request:/i)
@@ -215,7 +214,6 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     ]);
     if (run && run.status !== "completed") {
       task.reconciliation_warning = "No-op completion workflow is still running; reconciliation will retry after the exact run completes.";
-      task.updated_at = new Date(now).toISOString();
       return changed + 1;
     }
     const expectedRun = run && run.id === evidence.run_id &&
@@ -282,7 +280,6 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     const taskStartedAt = Date.parse(task.started_at || task.updated_at || task.created_at || "");
     if (!Number.isSafeInteger(failureCommentId) || failureCommentId < 1 || !Number.isFinite(failureCreatedAt)) {
       task.reconciliation_warning = "Ignored failure checkpoint without a valid GitHub comment ID and creation timestamp.";
-      task.updated_at = new Date(now).toISOString();
       return changed + 1;
     }
     if (task.last_failure_comment_id === failureCommentId) return changed;
@@ -297,32 +294,51 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       return changed + 1;
     }
     task.last_failure_comment_id = failureCommentId;
-    const encoded = failureComment.body.match(/<!-- agent-task-failure:([A-Za-z0-9+/=]+) -->/)?.[1];
-    let failure;
-    try { failure = JSON.parse(Buffer.from(encoded || "", "base64").toString("utf8")); }
-    catch { failure = { kind: "unknown_error", retry_after: null, message: "Invalid failure checkpoint payload." }; }
-    const kind = String(failure.kind || "unknown_error");
+    const encoded = failureComment.body.match(/<!-- agent-task-failure:([\s\S]*?) -->/)?.[1] || "";
+    const parsedFailure = parseAgentFailureCheckpoint(encoded);
+    if (!parsedFailure.valid) {
+      task.last_error = "Invalid failure checkpoint payload: " + parsedFailure.error;
+      task.failure_kind = "unknown_error";
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Invalid failure checkpoint; automatic recovery is disabled pending owner review.";
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: failure evidence failed strict validation; task was blocked fail-closed.");
+      task.updated_at = new Date(now).toISOString();
+      task.last_failure_comment_id = failureCommentId;
+      return changed + 1;
+    }
+    const failure = parsedFailure.failure;
+    const kind = failure.kind;
     const updatedAt = new Date(now).toISOString();
     task.last_error = String(failure.message || kind).slice(0, 1000);
     task.failure_kind = kind;
     task.checkpoint = preserveCheckpoint(task.checkpoint, "Agent failure classified as " + kind + "; no paid fallback was attempted.");
-    if (["daily_quota", "monthly_quota"].includes(kind) && failure.retry_after && Date.parse(failure.retry_after) > now) {
+    if (["daily_quota", "monthly_quota"].includes(kind)) {
+      const providerRetryAt = Date.parse(failure.retry_after);
       task.status = "retry_wait";
-      task.retry_after = new Date(failure.retry_after).toISOString();
+      task.retry_after = new Date(Math.max(providerRetryAt, now)).toISOString();
       task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
-      task.checkpoint = preserveCheckpoint(task.checkpoint, "Quota deferral does not consume the implementation retry budget.");
+      task.checkpoint = preserveCheckpoint(
+        task.checkpoint,
+        providerRetryAt > now
+          ? "Quota deferral does not consume the implementation retry budget."
+          : "Quota reset time elapsed; task is eligible to resume without consuming the implementation retry budget.",
+      );
     } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
       if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
         task.retry_after = null;
         task.blocked_reason = "Maximum automatic attempts reached after " + kind + ".";
       } else {
-        const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
+        const delayMs = calculateExponentialBackoffMs(task.attempt_count ?? 1, {
+          baseDelayMs: 2 * 3600_000,
+          maxDelayMs: 24 * 7 * 3600_000,
+        });
         task.status = "retry_wait";
         const providerRetryAt = Date.parse(failure.retry_after);
         task.retry_after = Number.isFinite(providerRetryAt)
           ? new Date(Math.max(providerRetryAt, now)).toISOString()
-          : new Date(now + hours * 3600_000).toISOString();
+          : new Date(now + delayMs).toISOString();
       }
     } else if (kind === "agent_output_error" ||
         (kind === "provider_error" && /developer output must contain 1-5 files and a notes array/i.test(task.last_error))) {

@@ -6,6 +6,7 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { validateTaskQueue } from "./task-queue.mjs";
+import { reconcileQueue } from "./reconcile-agent-queue.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./task-queue.mjs", import.meta.url));
 const baseTask = (id, extra = {}) => ({
@@ -440,4 +441,120 @@ test("accepts no-op completion only with validated evidence bound to the exact t
     ...task,
     no_op_evidence: { ...task.no_op_evidence, validation: null },
   }] }), /invalid evidence/);
+});
+
+
+test("does not claim a second task while another task remains in progress", async (t) => {
+  const root = await fixture([
+    baseTask("active-task", { status: "in_progress", attempt_count: 1, updated_at: new Date().toISOString() }),
+    baseTask("queued-task"),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "claim");
+  assert.equal(result.status, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout.trim());
+  assert.equal(parsed.claimed, false);
+  assert.equal(parsed.active_task, "active-task");
+  const queue = await readQueue(root);
+  assert.equal(queue.tasks.find((task) => task.id === "active-task").status, "in_progress");
+  assert.equal(queue.tasks.find((task) => task.id === "queued-task").status, "queued");
+});
+
+test("preserves a different active task when stale work is recovered", async (t) => {
+  const root = await fixture([
+    baseTask("stale-task", { status: "in_progress", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" }),
+    baseTask("live-task", { status: "in_progress", attempt_count: 1, updated_at: new Date().toISOString() }),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.writeFile(path.join(root, ".github/agents/state.json"), JSON.stringify({
+    schema_version: 1,
+    active_task: "live-task",
+    status: "executing",
+  }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const queue = await readQueue(root);
+  assert.equal(queue.tasks.find((task) => task.id === "stale-task").status, "retry_wait");
+  assert.equal(queue.tasks.find((task) => task.id === "live-task").status, "in_progress");
+  const state = await readState(root);
+  assert.equal(state.active_task, "live-task");
+  assert.equal(state.status, "executing");
+});
+
+test("blocks retry-wait tasks that have already exhausted the automatic attempt budget", async (t) => {
+  const root = await fixture([baseTask("exhausted-retry", {
+    status: "retry_wait",
+    attempt_count: 4,
+    retry_after: new Date(Date.now() + 60_000).toISOString(),
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
+});
+
+test("fails closed on malformed trusted failure checkpoints instead of retrying them", async () => {
+  const now = Date.parse("2026-12-08T00:00:00.000Z");
+  const queue = {
+    schema_version: 1,
+    tasks: [baseTask("malformed-failure", {
+      status: "in_progress",
+      attempt_count: 2,
+      issue_url: "https://github.com/acme/repo/issues/42",
+      started_at: "2026-12-07T23:00:00.000Z",
+      updated_at: "2026-12-07T23:00:00.000Z",
+    })],
+  };
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => [{
+      id: 901,
+      created_at: "2026-12-07T23:30:00.000Z",
+      user: { login: "github-actions[bot]", type: "Bot" },
+      body: "<!-- agent-task-failure:not-valid-base64? -->",
+    }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run for invalid failure evidence"); },
+    now,
+  });
+  const task = result.queue.tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.equal(task.failure_kind, "unknown_error");
+  assert.match(task.blocked_reason, /Invalid failure checkpoint/);
+  assert.equal(task.last_failure_comment_id, 901);
+});
+
+test("resumes a quota-failed task immediately when its provider reset time has elapsed", async () => {
+  const now = Date.parse("2026-12-08T00:00:00.000Z");
+  const payload = Buffer.from(JSON.stringify({
+    kind: "daily_quota",
+    retry_after: new Date(now - 60_000).toISOString(),
+    message: "Daily quota reset has elapsed",
+  })).toString("base64");
+  const queue = {
+    schema_version: 1,
+    tasks: [baseTask("elapsed-quota", {
+      status: "in_progress",
+      attempt_count: 2,
+      issue_url: "https://github.com/acme/repo/issues/43",
+      started_at: "2026-12-07T23:00:00.000Z",
+      updated_at: "2026-12-07T23:00:00.000Z",
+    })],
+  };
+  const result = await reconcileQueue(queue, {
+    getIssueComments: async () => [{
+      id: 902,
+      created_at: "2026-12-07T23:30:00.000Z",
+      user: { login: "github-actions[bot]", type: "Bot" },
+      body: "<!-- agent-task-failure:" + payload + " -->",
+    }],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after quota evidence"); },
+    now,
+  });
+  const task = result.queue.tasks[0];
+  assert.equal(task.status, "retry_wait");
+  assert.equal(task.retry_after, new Date(now).toISOString());
+  assert.equal(task.attempt_count, 1);
 });

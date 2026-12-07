@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyGeminiFailure, parseGeminiRetryDelay } from "./quota-policy.mjs";
+import { calculateExponentialBackoffMs, classifyGeminiFailure, parseAgentFailureCheckpoint, parseGeminiRetryDelay } from "./quota-policy.mjs";
 
 const now = Date.parse("2026-12-02T00:00:00.000Z");
 
@@ -85,4 +85,47 @@ test("returns zero for absent or malformed RetryInfo", () => {
   assert.equal(parseGeminiRetryDelay([]), 0);
   assert.equal(parseGeminiRetryDelay([{ "@type": "other", retryDelay: "2s" }]), 0);
   assert.equal(parseGeminiRetryDelay([{ "@type": "google.rpc.RetryInfo", retryDelay: "2m" }]), 0);
+});
+
+
+test("bounded exponential backoff normalizes invalid attempts and caps the delay", () => {
+  const options = { baseDelayMs: 30_000, maxDelayMs: 6 * 3600_000 };
+  assert.equal(calculateExponentialBackoffMs(1, options), 30_000);
+  assert.equal(calculateExponentialBackoffMs(2, options), 60_000);
+  assert.equal(calculateExponentialBackoffMs(999, options), 6 * 3600_000);
+  assert.equal(calculateExponentialBackoffMs(Number.NaN, options), 30_000);
+  assert.equal(calculateExponentialBackoffMs(0, options), 30_000);
+  assert.throws(() => calculateExponentialBackoffMs(1, { baseDelayMs: 0, maxDelayMs: 10 }), /baseDelayMs/);
+});
+
+test("failure checkpoint parser preserves valid structured provider failures", () => {
+  const failure = { kind: "provider_error", retry_after: null, message: "Provider rejected the request.", provider_status: 400 };
+  const encoded = Buffer.from(JSON.stringify(failure)).toString("base64");
+  const parsed = parseAgentFailureCheckpoint(encoded);
+  assert.equal(parsed.valid, true);
+  assert.deepEqual(parsed.failure, failure);
+});
+
+test("failure checkpoint parser rejects malformed base64, JSON, schema and timestamps", () => {
+  const invalid = [
+    "not-base64?",
+    Buffer.from("{broken").toString("base64"),
+    Buffer.from(JSON.stringify([])).toString("base64"),
+    Buffer.from(JSON.stringify({ kind: "", retry_after: null, message: "bad" })).toString("base64"),
+    Buffer.from(JSON.stringify({ kind: "provider_error", retry_after: null, message: "" })).toString("base64"),
+    Buffer.from(JSON.stringify({ kind: "provider_error", retry_after: "tomorrow", message: "bad" })).toString("base64"),
+    Buffer.from(JSON.stringify({ kind: "daily_quota", retry_after: null, message: "quota" })).toString("base64"),
+  ];
+  for (const encoded of invalid) assert.equal(parseAgentFailureCheckpoint(encoded).valid, false);
+});
+
+test("failure checkpoint parser requires a reset timestamp for quota failures", () => {
+  const encoded = Buffer.from(JSON.stringify({
+    kind: "monthly_quota",
+    retry_after: "2026-12-30T00:00:00.000Z",
+    message: "Monthly quota exhausted",
+  })).toString("base64");
+  const parsed = parseAgentFailureCheckpoint(encoded);
+  assert.equal(parsed.valid, true);
+  assert.equal(parsed.failure.kind, "monthly_quota");
 });
