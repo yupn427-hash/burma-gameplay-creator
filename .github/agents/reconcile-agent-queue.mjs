@@ -319,8 +319,9 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       } else {
         const hours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count ?? 1));
         task.status = "retry_wait";
-        task.retry_after = failure.retry_after && Date.parse(failure.retry_after) > now
-          ? new Date(failure.retry_after).toISOString()
+        const providerRetryAt = Date.parse(failure.retry_after);
+        task.retry_after = Number.isFinite(providerRetryAt)
+          ? new Date(Math.max(providerRetryAt, now)).toISOString()
           : new Date(now + hours * 3600_000).toISOString();
       }
     } else if (kind === "agent_output_error" ||

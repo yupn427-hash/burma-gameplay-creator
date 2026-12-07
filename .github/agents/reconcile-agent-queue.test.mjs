@@ -198,6 +198,34 @@ test("daily quota failure schedules a later resume without consuming an implemen
   assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
 });
 
+test("honors elapsed provider retry timestamps after the scheduler wait and preserves future timestamps", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  for (const kind of ["transient_error", "rate_limit"]) {
+    for (const offset of [-60_000, 60_000]) {
+      const retryAfter = new Date(now + offset).toISOString();
+      const payload = Buffer.from(JSON.stringify({
+        kind,
+        retry_after: retryAfter,
+        message: "Temporary provider failure"
+      })).toString("base64");
+      const commentId = 800 + (kind === "rate_limit" ? 10 : 0) + (offset > 0 ? 1 : 0);
+      const result = await reconcileQueue(queueWith(), {
+        getIssueComments: async () => [{
+          id: commentId,
+          created_at: "2026-12-02T00:00:00.001Z",
+          user: bot,
+          body: "<!-- agent-task-failure:" + payload + " -->"
+        }],
+        getPullRequest: async () => { throw new Error("PR lookup must not run after failure evidence"); },
+        now
+      });
+      assert.equal(result.queue.tasks[0].status, "retry_wait");
+      assert.equal(Date.parse(result.queue.tasks[0].retry_after), Math.max(now, now + offset));
+      assert.equal(result.queue.tasks[0].attempt_count, 2);
+    }
+  }
+});
+
 test("does not reprocess a failure comment created before the current retry attempt", async () => {
   const now = Date.parse("2026-12-02T00:00:00.000Z");
   const payload = Buffer.from(JSON.stringify({

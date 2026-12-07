@@ -408,10 +408,10 @@ jobs:
     needs: [generate]
     if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 15
     permissions:
       issues: write
-      actions: read
+      actions: write
     steps:
       - name: Download structured failure checkpoint when available
         continue-on-error: true
@@ -442,6 +442,33 @@ jobs:
           Retry after: $RETRY_AFTER
           Detail: $MESSAGE
           No paid fallback was attempted."
+
+          if [ "$KIND" = "transient_error" ] || [ "$KIND" = "rate_limit" ]; then
+            if [ -n "$RETRY_AFTER" ] && [ "$RETRY_AFTER" != "not scheduled" ]; then
+              if RETRY_EPOCH="$(date -u -d "$RETRY_AFTER" +%s 2>/dev/null)"; then
+                NOW_EPOCH="$(date -u +%s)"
+                WAIT_SECONDS=$((RETRY_EPOCH - NOW_EPOCH))
+                if [ "$WAIT_SECONDS" -lt 0 ]; then WAIT_SECONDS=0; fi
+
+                if [ "$WAIT_SECONDS" -le 600 ]; then
+                  if [ "$WAIT_SECONDS" -gt 0 ]; then
+                    echo "Waiting $WAIT_SECONDS seconds for the provider retry window."
+                    sleep "$WAIT_SECONDS"
+                  fi
+                  echo "Dispatching the queue once the transient provider retry window has elapsed."
+                  gh workflow run autonomous-agent-queue.yml --repo "$GITHUB_REPOSITORY" --ref main
+                else
+                  echo "Retry delay exceeds the 10-minute runner wait budget; leaving the task checkpointed for the normal scheduled dispatcher."
+                fi
+              else
+                echo "Retry-After timestamp is invalid; leaving the task checkpointed for the normal scheduled dispatcher."
+              fi
+            else
+              echo "No provider Retry-After timestamp is available; leaving the task checkpointed for the normal scheduled dispatcher."
+            fi
+          else
+            echo "Failure is not a short transient provider error; no immediate queue dispatch will be scheduled."
+          fi
 
   validate:
     name: Validate generated patch (no secrets or write token)
