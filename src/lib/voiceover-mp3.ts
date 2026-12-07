@@ -105,7 +105,7 @@ function encodePcmToMp3(samples: Int16Array, channels: 1 | 2, sampleRate: number
 
   for (let frameOffset = 0; frameOffset < frameCount; frameOffset += MP3_FRAME_SAMPLES) {
     const frameEnd = Math.min(frameCount, frameOffset + MP3_FRAME_SAMPLES);
-    let encoded: Int8Array;
+    let encoded: Uint8Array;
     if (channels === 1) {
       encoded = encoder.encodeBuffer(samples.subarray(frameOffset, frameEnd));
     } else {
