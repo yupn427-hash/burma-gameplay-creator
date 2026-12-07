@@ -40,6 +40,12 @@ const scriptSchema = {
   required: ["script"],
   additionalProperties: false,
 };
+const paragraphSchema = {
+  type: "object",
+  properties: { script: { type: "string", minLength: 5, maxLength: 5000 } },
+  required: ["script"],
+  additionalProperties: false,
+};
 
 const VOICES = new Set(["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"]);
 const HERO_PROMPT_IDS = [
@@ -100,7 +106,7 @@ export const Route = createFileRoute("/api/voiceover")({
           if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
             return fail("Request ပုံစံ မမှန်ကန်ပါ။", 400);
           }
-          const body = rawBody as { action?: string; prompt?: string; text?: string; heroName?: string; language?: string; voice?: string; style?: string; length?: string };
+          const body = rawBody as { action?: string; prompt?: string; text?: string; heroName?: string; instruction?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
 
@@ -136,6 +142,33 @@ export const Route = createFileRoute("/api/voiceover")({
             }
             return Response.json(
               { templates: result.templates },
+              { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
+            );
+          }
+
+          if (action === "rewrite-paragraph") {
+            const paragraph = typeof body.text === "string" ? body.text.trim() : "";
+            const instruction = typeof body.instruction === "string" ? body.instruction.trim() : "";
+            if (paragraph.length < 5 || paragraph.length > 4000) {
+              return fail("ပြန်လည်ပြင်ဆင်မည့် Paragraph ကို စာလုံး ၅ မှ ၄၀၀၀ အတွင်း ထည့်ပါ။", 400);
+            }
+            if (instruction.length < 3 || instruction.length > 240) {
+              return fail("ပြင်ဆင်လိုသည့် ညွှန်ကြားချက်ကို စာလုံး ၃ မှ ၂၄၀ အတွင်း ထည့်ပါ။", 400);
+            }
+            const result = await askJson<{ script: string }>(
+              `Rewrite only the supplied gaming narration paragraph. Preserve its original meaning, factual claims, named characters, and language (${language}). Apply this creator instruction: ${JSON.stringify(instruction)}. Improve clarity, spoken rhythm, natural phrasing, and originality. Do not add headings, bullets, stage directions, unsupported game facts, invented skills, stats, cooldowns, items, or match events. Return only the rewritten paragraph in the required JSON schema. Original paragraph: ${JSON.stringify(paragraph)}`,
+              "voiceover-paragraph-rewrite",
+              paragraphSchema,
+              {
+                language,
+                signal: request.signal,
+                cacheTtlSeconds: 0,
+                onlyProvider: "gemini",
+                skipAppRateLimits: true,
+              },
+            );
+            return Response.json(
+              { script: result.script },
               { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
             );
           }
