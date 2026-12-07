@@ -644,7 +644,7 @@ export function Page() {
           <div className="flex items-center gap-2 font-bold"><History className="h-5 w-5 text-primary"/>{en?"Recent projects":"လတ်တလော Project များ"}</div>
           <span className="text-xs text-muted-foreground">{history.length}/100</span>
         </div>
-        <p className="text-xs text-muted-foreground">{en?"Saved in this browser's local storage only (not encrypted). Audio files are not stored; reopen a project and generate audio again.":"ဒီဖုန်း Browser Local Storage ထဲမှာသာ သိမ်းထားပြီး Encryption မလုပ်ထားပါ။ Audio ဖိုင်ကို မသိမ်းပါ။ Project ပြန်ဖွင့်ပြီး အသံပြန်ထုတ်နိုင်ပါတယ်။"}</p>
+        <p className="text-xs text-muted-foreground">{en ? "Projects and WAV recovery files are stored in this browser using IndexedDB (not encrypted). Clearing browser site data removes them." : "Project နဲ့ WAV Audio Recovery ဖိုင်တွေကို ဒီဖုန်း Browser IndexedDB ထဲမှာ သိမ်းထားပါတယ် (Encryption မလုပ်ထားပါ)။ Browser Site Data ဖျက်ရင် ပျောက်သွားနိုင်ပါတယ်။"}</p>
         {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
           {history.map((project) => <div key={project.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
             <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-w-0 flex-1 text-left">
@@ -662,7 +662,7 @@ export function Page() {
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
           onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-          onLoadedMetadata={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+          onLoadedMetadata={(event) => { const seconds = Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0; setDuration(seconds); setTrimEnd(seconds); setSplitAt(seconds / 2); }}
           onEnded={() => { setIsPlaying(false); setCurrentTime(0); }}
           onError={() => { setIsPlaying(false); setPlaybackError(en ? "The audio file could not be loaded." : "အသံဖိုင်ကို ဖတ်၍မရပါ။"); }} />
         <div className="flex items-center gap-3">
@@ -675,7 +675,39 @@ export function Page() {
         <input aria-label={en ? "Seek audio" : "အသံအချိန်ရွှေ့ရန်"} type="range" min={0} max={duration || 0} step={0.1}
           value={Math.min(currentTime, duration || 0)} onChange={(event) => seekAudio(Number(event.target.value))}
           disabled={!duration} className="w-full accent-primary"/>
+        {waveform.length > 0 && <div role="img" aria-label={en ? "Audio waveform preview" : "Audio Waveform Preview"} className="flex h-20 items-center gap-[2px] overflow-hidden rounded-lg border border-border bg-muted/30 px-2">
+          {waveform.map((peak, index) => <span key={index} className="min-w-0 flex-1 rounded-full bg-primary/80" style={{ height: String(Math.max(4, peak * 100)) + "%" }} />)}
+        </div>}
         {playbackError && <p role="alert" className="text-sm text-destructive">{playbackError}</p>}
+        <div className="space-y-3 rounded-lg border border-border p-3">
+          <div className="flex items-center gap-2 font-semibold"><AudioLines className="h-4 w-4 text-primary" />{en ? "Audio editor" : "Audio တည်းဖြတ်ရန်"}</div>
+          <p className="text-xs text-muted-foreground">{en ? "Edits run locally in this browser. The original Gemini audio is not requested again." : "အသံတည်းဖြတ်မှုကို ဖုန်း Browser ထဲမှာပဲ လုပ်ဆောင်ပါတယ်။ Gemini TTS ကို ထပ်မခေါ်ပါ။"}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs font-medium">{en ? "Trim start (seconds)" : "အစပိုင်း ဖြတ်ရန် (စက္ကန့်)"}
+              <input className="field w-full" type="number" min={0} max={Math.max(0, duration - 0.1)} step={0.1} value={trimStart} onChange={(event) => setTrimStart(Number(event.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs font-medium">{en ? "Trim end (seconds)" : "အဆုံးပိုင်း ဖြတ်ရန် (စက္ကန့်)"}
+              <input className="field w-full" type="number" min={0.1} max={duration} step={0.1} value={trimEnd || duration} onChange={(event) => setTrimEnd(Number(event.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs font-medium">{en ? "Fade in (seconds)" : "အသံတဖြည်းဖြည်း ဝင်ရန် (စက္ကန့်)"}
+              <input className="field w-full" type="number" min={0} max={10} step={0.1} value={fadeIn} onChange={(event) => setFadeIn(Number(event.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs font-medium">{en ? "Fade out (seconds)" : "အသံတဖြည်းဖြည်း ပျောက်ရန် (စက္ကန့်)"}
+              <input className="field w-full" type="number" min={0} max={10} step={0.1} value={fadeOut} onChange={(event) => setFadeOut(Number(event.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs font-medium">{en ? "Volume gain (dB)" : "အသံအတိုးအကျယ် (dB)"}
+              <input className="field w-full" type="number" min={-24} max={12} step={1} value={gainDb} onChange={(event) => setGainDb(Number(event.target.value))} />
+            </label>
+            <label className="space-y-1 text-xs font-medium">{en ? "Split at (seconds)" : "အသံခွဲမည့်နေရာ (စက္ကန့်)"}
+              <input className="field w-full" type="number" min={0.1} max={Math.max(0.1, duration - 0.1)} step={0.1} value={splitAt} onChange={(event) => setSplitAt(Number(event.target.value))} />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={applyAudioEdits} disabled={audioEditing || !audioBlob} className="btn btn-secondary">{audioEditing ? (en ? "Processing..." : "လုပ်ဆောင်နေသည်...") : (en ? "Apply trim / fade / volume" : "Trim / Fade / Volume အသုံးချရန်")}</button>
+            <button type="button" onClick={splitAudio} disabled={audioEditing || !audioBlob || duration < 1} className="btn btn-secondary">{en ? "Split into two files" : "Audio နှစ်ပိုင်း ခွဲရန်"}</button>
+          </div>
+          {splitDownloads.length > 0 && <div className="flex flex-wrap gap-2">{splitDownloads.map((item) => <a key={item.name} href={item.url} download={item.name} className="btn btn-secondary text-xs">{item.name}</a>)}</div>}
+        </div>
         <div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div></section>}
     </div>
   );
