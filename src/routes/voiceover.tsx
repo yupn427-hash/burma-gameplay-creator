@@ -6,7 +6,6 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { wrapGeminiResponseAsWav, splitVoiceoverScriptIntoThreeParts, waitForVoiceoverDelay } from "@/lib/voiceover-audio-client";
-import { buildVoiceoverMp3Bundle, convertWavToMp3 } from "@/lib/voiceover-mp3";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
@@ -240,6 +239,7 @@ export function Page() {
     void loadVoiceoverAudio(project.id).then(async (blob) => {
       if (audioRestoreRef.current !== project.id || !blob) return;
       const url = URL.createObjectURL(blob);
+      const { convertWavToMp3 } = await import("@/lib/voiceover-mp3");
       const encodedMp3 = await convertWavToMp3(blob);
       const encodedUrl = URL.createObjectURL(encodedMp3);
       setAudioBlob(blob);
@@ -421,6 +421,7 @@ export function Page() {
 
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       setTtsStatus(en ? "Combining WAV audio and encoding MP3 in this browser..." : "Browser ထဲမှာ WAV ပေါင်းပြီး MP3 ပြောင်းနေသည်...");
+      const { buildVoiceoverMp3Bundle } = await import("@/lib/voiceover-mp3");
       const bundle = await buildVoiceoverMp3Bundle(wavParts);
       const wavUrl = URL.createObjectURL(bundle.combinedWav);
       const combinedMp3Url = URL.createObjectURL(bundle.completeMp3);
@@ -486,6 +487,7 @@ export function Page() {
           : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
       const blob = await callAudio({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const { convertWavToMp3 } = await import("@/lib/voiceover-mp3");
       const mp3 = await convertWavToMp3(blob);
       const url = URL.createObjectURL(blob);
       const encodedUrl = URL.createObjectURL(mp3);
@@ -518,6 +520,7 @@ export function Page() {
         fadeOutSeconds: fadeOut,
         gainDb,
       });
+      const { convertWavToMp3 } = await import("@/lib/voiceover-mp3");
       const encodedMp3 = await convertWavToMp3(edited);
       const url = URL.createObjectURL(edited);
       const encodedUrl = URL.createObjectURL(encodedMp3);
