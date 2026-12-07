@@ -100,29 +100,37 @@ BEGIN
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'TPM cap did not block the next reservation'; END IF;
 
-  -- RPD cap: seed reservations outside the rolling minute but inside the Pacific day.
+  -- RPD cap: wait until the two-minute seed window is inside the current Pacific day.
+  -- This removes the old midnight skip while keeping seed rows outside the rolling RPM window.
   TRUNCATE agent_private.agent_quota_reservations;
   v_now := clock_timestamp();
   v_day_start := date_trunc('day', v_now AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles';
-  v_seed_time := v_now - interval '2 minutes';
-  IF v_seed_time >= v_day_start THEN
-    INSERT INTO agent_private.agent_quota_reservations (
-      idempotency_key, run_id, call_id, reserved_at, lease_expires_at,
-      estimated_input_tokens, reserved_output_tokens
-    )
-    SELECT 'ci-rpd-seed-' || seed.n, 'ci-rpd-run', 'ci-rpd-call-' || seed.n,
-           v_seed_time, v_now + interval '30 minutes', 1, 1
-      FROM generate_series(1, 450) AS seed(n);
-    v_rejected := false;
-    BEGIN
-      PERFORM public.reserve_agent_quota('ci-rpd-key-451', 'ci-rpd-run', 'ci-rpd-call-451', 1, 1);
-    EXCEPTION WHEN SQLSTATE 'P0001' THEN
-      IF SQLERRM = 'quota_exhausted:rpd' THEN v_rejected := true; ELSE RAISE; END IF;
-    END;
-    IF NOT v_rejected THEN RAISE EXCEPTION '451st request was not blocked by RPD cap'; END IF;
-  ELSE
-    RAISE NOTICE 'RPD test skipped because CI started within two minutes of Pacific midnight';
+  IF v_now - interval '2 minutes' < v_day_start THEN
+    PERFORM pg_sleep(
+      EXTRACT(EPOCH FROM (v_day_start + interval '2 minutes 1 second' - v_now))::double precision
+    );
   END IF;
+  v_now := clock_timestamp();
+  v_day_start := date_trunc('day', v_now AT TIME ZONE 'America/Los_Angeles') AT TIME ZONE 'America/Los_Angeles';
+  v_seed_time := v_now - interval '2 minutes';
+  IF v_seed_time < v_day_start THEN
+    RAISE EXCEPTION 'RPD test setup could not create seed rows inside the current Pacific day';
+  END IF;
+
+  INSERT INTO agent_private.agent_quota_reservations (
+    idempotency_key, run_id, call_id, reserved_at, lease_expires_at,
+    estimated_input_tokens, reserved_output_tokens
+  )
+  SELECT 'ci-rpd-seed-' || seed.n, 'ci-rpd-run', 'ci-rpd-call-' || seed.n,
+         v_seed_time, v_now + interval '30 minutes', 1, 1
+    FROM generate_series(1, 450) AS seed(n);
+  v_rejected := false;
+  BEGIN
+    PERFORM public.reserve_agent_quota('ci-rpd-key-451', 'ci-rpd-run', 'ci-rpd-call-451', 1, 1);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    IF SQLERRM = 'quota_exhausted:rpd' THEN v_rejected := true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION '451st request was not blocked by RPD cap'; END IF;
 
   -- Function-level role guard also rejects forged/non-service JWT claims.
   PERFORM set_config('request.jwt.claim.role', 'anon', true);
