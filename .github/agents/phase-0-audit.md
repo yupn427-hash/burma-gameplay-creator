@@ -67,11 +67,11 @@
   - Auto-merge gate က current PR head SHA နှင့် tested SHA မတူလျှင် ချက်ချင်း reject လုပ်သည်။
   - **Coverage gap:** Auto-merge workflow ၏ UI file classification သည် `src/components/ui/*` နှင့် `src/styles.css` ကိုသာ `ui_files=true` ဟု သတ်မှတ်သည်။ သို့သော် `ui-validation.yml` ၏ path filter တွင် `src/components/app/**`, `src/routes/**`, `src/lib/**`, `package.json`, `bun.lock`, Vite/TypeScript config နှင့် workflow files များလည်း ပါဝင်သည်။ ထို့ကြောင့် UI validation workflow trigger path များအားလုံးကို auto-merge required list က တစ်ပြေးညီ require လုပ်ထားခြင်း မဟုတ်ပါ။
 - **Runtime evidence for PR #361 current head at audit time:**
-  - Tested head: `423e9ca616a28b7cd8b444f97e483c3a18ceb0fb`
-  - CI run **#47846561935** — completed/success; build, type-check, lint, project tests နှင့် agent maintenance tests အားလုံး အောင်မြင်ခဲ့သည်။
-  - Browser E2E run **#47846561961** — completed/success; Playwright smoke tests အောင်မြင်ခဲ့သည်။
-  - Validate Agent Queue run **#47846561903** — completed/success; agent syntax checks နှင့် complete agent test suite အောင်မြင်ခဲ့သည်။
-  - PR #361 သည် documentation-only file ပြောင်းလဲမှုဖြစ်သောကြောင့် `Validate UI changes` workflow မပြေးခဲ့ပါ။ ထို့ကြောင့် ဤ PR အတွက် UI validation အောင်မြင်သည်ဟု မဆိုထားပါ။ ဤ run သုံးခုသည် အထက်ပါ tested head အတွက်သာ ဖြစ်ပြီး Audit Report ကို ထပ်ပြင်ပြီးနောက် head SHA ပြောင်းသွားပါက checks အသစ်များ လိုအပ်မည်။
+  - Tested head: `81dee03d2e67d1e4b6934f1eb30329b3b5c17995`
+  - CI run **#47848588415** — completed/success; build, type-check, lint, project tests နှင့် agent maintenance tests အားလုံး အောင်မြင်ခဲ့သည်။
+  - Browser E2E run **#47848588338** — completed/success; Playwright smoke tests အောင်မြင်ခဲ့သည်။
+  - Validate Agent Queue run **#47848588317** — completed/success; agent syntax checks နှင့် complete agent test suite အောင်မြင်ခဲ့သည်။
+  - PR #361 သည် documentation-only file ပြောင်းလဲမှုဖြစ်သောကြောင့် `Validate UI changes` workflow မပြေးခဲ့ပါ။ ထို့ကြောင့် ဤ PR အတွက် UI validation အောင်မြင်သည်ဟု မဆိုထားပါ။ ဤ run သုံးခုသည် head `81dee03d2e67d1e4b6934f1eb30329b3b5c17995` အတွက်ဖြစ်သည်။ Audit Report ကို ဤ commit ဖြင့် ထပ်မံပြင်ဆင်ပြီး head SHA ပြောင်းသွားသည့်နောက်တွင် checks အသစ်များကို ထပ်မံ run လုပ်ပြီး အောင်မြင်ကြောင်း စစ်ဆေးရမည်။
 - **Evaluation: PARTIALLY SATISFIED** — Exact tested-head binding နှင့် UI validation requirement ကို workflow logic ဖြင့် အတည်ပြုနိုင်သော်လည်း UI path classification coverage မပြည့်စုံပါ။ ဤ documentation-only PR တွင် UI validation မလိုအပ်သော်လည်း UI validation run အောင်မြင်ခဲ့သည်ဟု မဖော်ပြနိုင်ပါ။
 - **မြန်မာသုံးသပ်ချက်:** Tested commit SHA နဲ့ PR head တူမှသာ gate ဖြတ်ခွင့်ပေးထားသည်။ သို့သော် UI ဖိုင်အမျိုးအစားအားလုံးအတွက် UI validation ကို required လုပ်ထားခြင်း မဟုတ်ပါ။ ဒီ PR က UI ဖိုင်မပြောင်းလို့ UI validation မပြေးပါ။
 
@@ -84,8 +84,8 @@
   - `required_approving_review_count` သည် `0` ဖြစ်ပြီး ruleset အရ mandatory approving review count မရှိပါ။
   - Legacy branch-protection endpoint ကို integration permission က HTTP 403 ဖြင့်ပိတ်ထားသောကြောင့် ထို endpoint ၏ သီးခြား settings များကို မစစ်ဆေးနိုင်ခဲ့ပါ။
 - **Runtime evidence:**
-  - PR #361 tested head `423e9ca616a28b7cd8b444f97e483c3a18ceb0fb` အတွက် CI run #47846561935 သည် success ဖြစ်ပြီး required CI check ကို ဖြည့်ဆည်းခဲ့သည်။
-  - Browser E2E #47846561961 နှင့် Validate Agent Queue #47846561903 တို့လည်း success ဖြစ်ခဲ့သည်။
+  - PR #361 tested head `81dee03d2e67d1e4b6934f1eb30329b3b5c17995` အတွက် CI run #47848588415 သည် success ဖြစ်ပြီး required CI check ကို ဖြည့်ဆည်းခဲ့သည်။
+  - Browser E2E #47848588338 နှင့် Validate Agent Queue #47848588317 တို့လည်း success ဖြစ်ခဲ့သည်။
 - **Evaluation: PARTIALLY SATISFIED** — Active ruleset နှင့် required CI check ကို အတည်ပြုနိုင်သည်။ သို့သော် legacy branch-protection endpoint ကို မဖတ်နိုင်ခဲ့သလို mandatory approving review count သည် 0 ဖြစ်သည်။
 - **မြန်မာသုံးသပ်ချက်:** Main ruleset နှင့် required CI check ရှိကြောင်း အတည်ပြုနိုင်သည်။ သို့သော် mandatory approving review မလိုအပ်သည့်အခြေအနေကို owner က သတိပြုရန်လိုသည်။
 
@@ -110,7 +110,8 @@
 
 - AI Agent Team run #47843734293 မှ ထုတ်ပေးခဲ့သော `agent-independent-review.json` artifact တွင် QA approved နှင့် Security PASS ဟု ဖော်ပြထားသည်။
 - ထို artifact သည် base SHA `ec12fb67587931103dfde428a6653a689a098a1e`၊ run ID `47843734293` နှင့် original patch SHA-256 `253e17127ff1b07d28dcb63db96b1b532e21d2f09e9595ad7c3d08f1a70a7cef` ကို ချိတ်ဆက်ထားသည်။
-- PR #361 ကို နောက်ပိုင်းတွင် ပြင်ဆင်ခဲ့ပြီး လက်ရှိ head သည် `423e9ca616a28b7cd8b444f97e483c3a18ceb0fb` ဖြစ်သည်။ ထို့ကြောင့် မူလ artifact approval ကို လက်ရှိ final revision အတွက် QA/Security approval အဖြစ် ပြန်လည်အသုံးမပြုနိုင်ပါ။
+- မူလ independent review သည် Agent Team run #47843734293 မှ ထုတ်ပေးသော original patch ကိုသာ စစ်ဆေးထားသည်။ PR ဖော်ပြချက်အရ ထိုမူလ validated commit သည် `39f654529e09ef3291442954f74780ad93cd657d` ဖြစ်ပြီး artifact ထဲရှိ patch SHA-256 သည် `253e17127ff1b07d28dcb63db96b1b532e21d2f09e9595ad7c3d08f1a70a7cef` ဖြစ်သည်။
+- ထိုနောက် PR ကို ထပ်မံပြင်ဆင်ခဲ့ပြီး လက်ရှိ head သည် `81dee03d2e67d1e4b6934f1eb30329b3b5c17995` ဖြစ်သည်။ မူလ review artifact ၏ patch identity သည် လက်ရှိ head revision နှင့် မတူသောကြောင့် ထို QA/Security approval ကို လက်ရှိ final revision အတွက် approval အဖြစ် မသုံးနိုင်ပါ။
 - လက်ရှိ final revision အတွက် patch-bound independent QA/Security review artifact အသစ်ကို မရရှိသေးပါ။ CI success သည် independent reviewer approval အစားထိုးမဟုတ်ပါ။
 
 ## Overall Verdict: NOT COMPLETE
