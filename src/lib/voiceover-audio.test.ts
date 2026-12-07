@@ -58,7 +58,13 @@ describe("Browser-side Gemini PCM processing", () => {
 
     const wav = wrapGeminiPcmAsWav(pcm);
     expect(wav.type).toBe("audio/wav");
-    const bytes = new Uint8Array(await wav.arrayBuffer());
+    const wavBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => reader.result instanceof ArrayBuffer ? resolve(reader.result) : reject(new Error("WAV FileReader returned no ArrayBuffer."));
+      reader.onerror = () => reject(reader.error ?? new Error("Could not read the generated WAV."));
+      reader.readAsArrayBuffer(wav);
+    });
+    const bytes = new Uint8Array(wavBuffer);
     const view = new DataView(bytes.buffer);
     expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("RIFF");
     expect(String.fromCharCode(...bytes.slice(8, 12))).toBe("WAVE");
