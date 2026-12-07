@@ -37,7 +37,7 @@ describe("Voice Over Hero templates", () => {
     expect(prompt).toContain("Skill & Combo Mastery");
     expect(prompt).toContain("approximately five-minute");
     expect(prompt).toContain("Never invent abilities");
-    expect(prompt).toContain("Return only the narration script");
+    expect(prompt).toContain("Return narration only");
   });
 
   it("rejects an empty hero or an unknown template id", () => {
