@@ -4,6 +4,7 @@ import { AudioLines, Check, Download, FileAudio, History, Mic2, Save, Sparkles, 
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
+import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -44,9 +45,11 @@ export function Page() {
   const en = useUiLanguage() === "en";
   const [language, setLanguage] = useState<Language>(en ? "en" : "my");
   const [prompt, setPrompt] = useState("");
-  const [scriptLength, setScriptLength] = useState<"short" | "standard" | "long">("standard");
+  const [scriptLength, setScriptLength] = useState<"short" | "standard" | "long" | "five-minute">("standard");
   const [script, setScript] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [selectedHeroName, setSelectedHeroName] = useState("");
+  const heroOptions = getVoiceoverHeroOptions();
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
@@ -123,6 +126,14 @@ export function Page() {
   const selectTemplate = (template: (typeof GAMING_TEMPLATES)[number]) => {
     setSelectedTemplateId(template.id);
     setScript(template.script);
+    clearAudio();
+  };
+
+  const selectHeroTemplate = (template: VoiceoverHeroTemplate) => {
+    if (selectedHeroName.trim().length < 2) return;
+    setSelectedTemplateId(`hero:${template.id}`);
+    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id));
+    setScriptLength("five-minute");
     clearAudio();
   };
 
@@ -277,6 +288,23 @@ export function Page() {
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <PageHeader title="AI Voice-over Studio" desc={en ? "Turn a gaming brief into a bilingual script and natural AI narration." : "Gaming Prompt ကနေ မြန်မာ၊ English Script နဲ့ AI Voice-over အသံဖိုင် ဖန်တီးပါ။"} />
       <section className="panel space-y-3 p-4 sm:p-6">
+        <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
+          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+          <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
+        </label>
+        {selectedHeroName.trim().length >= 2 ? <div className="grid gap-2 sm:grid-cols-2">
+          {getVoiceoverHeroTemplates(selectedHeroName).map((template) => {
+            const selected = selectedTemplateId === `hero:${template.id}`;
+            return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
+              <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
+              {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
+            </button>;
+          })}
+        </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a Hero to see five distinct, Hero-focused script templates." : "Hero အမည်ရွေးပြီးနောက် Hero နဲ့ သက်ဆိုင်တဲ့ မတူညီသော Script Template ၅ မျိုး ပေါ်လာပါမယ်။"}</p>}
+      </section>
+      <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
         <div className="grid gap-2 sm:grid-cols-2">
           {GAMING_TEMPLATES.map((template) => {
@@ -309,10 +337,11 @@ export function Page() {
           {([{value:"my",label:"မြန်မာ"},{value:"en",label:"English"},{value:"mixed",label:"မြန်မာ + English"}] as const).map((item) => <button key={item.value} type="button" disabled={busy !== null} onClick={() => { setLanguage(item.value); clearAudio(); }} aria-pressed={language===item.value} className={"rounded-lg border px-3 py-2 text-xs font-semibold " + (language===item.value ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground")}>{item.label}</button>)}
         </div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
-          <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long")}>
+          <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long" | "five-minute")}>
             <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
             <option value="standard">{en ? "Standard · 60–90 seconds" : "ပုံမှန် · ၁–၁.၅ မိနစ်"}</option>
             <option value="long">{en ? "Long · 2–3 minutes" : "အရှည် · ၂–၃ မိနစ်"}</option>
+            <option value="five-minute">{en ? "Creator · about 5 minutes" : "Creator အရှည် · ၅ မိနစ်ခန့်"}</option>
           </select>
         </label>
         <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
