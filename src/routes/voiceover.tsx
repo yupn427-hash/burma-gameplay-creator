@@ -176,7 +176,7 @@ export function Page() {
     setActiveProjectId(null);
     audioRestoreRef.current = null;
     setSelectedTemplateId(`hero:${template.id}`);
-    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus));
+    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus, template.title));
     setScriptLength("five-minute");
     clearAudio();
   };
