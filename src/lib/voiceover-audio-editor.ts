@@ -23,11 +23,26 @@ function readFourCC(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
+async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The browser could not read the WAV data."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The browser failed to read the WAV data."));
+    reader.onabort = () => reject(new Error("Reading the WAV data was aborted."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
+
 async function inspectPcmWav(blob: Blob): Promise<PcmWavInfo> {
   if (blob.size < 44 || blob.size > MAX_EDITABLE_WAV_BYTES) {
     throw new Error("The WAV file is empty, incomplete, or larger than the 24 MB local editing limit.");
   }
-  const initial = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const initial = new Uint8Array(await readBlobArrayBuffer(blob.slice(0, 12)));
   const initialView = new DataView(initial.buffer, initial.byteOffset, initial.byteLength);
   if (readFourCC(initial, 0) !== "RIFF" || readFourCC(initial, 8) !== "WAVE" || initialView.getUint32(4, true) !== blob.size - 8) {
     throw new Error("The WAV RIFF header is invalid or incomplete.");
@@ -39,7 +54,7 @@ async function inspectPcmWav(blob: Blob): Promise<PcmWavInfo> {
   let dataBytes = 0;
 
   while (offset + 8 <= blob.size) {
-    const chunkHeader = new Uint8Array(await blob.slice(offset, offset + 8).arrayBuffer());
+    const chunkHeader = new Uint8Array(await readBlobArrayBuffer(blob.slice(offset, offset + 8)));
     const chunkView = new DataView(chunkHeader.buffer, chunkHeader.byteOffset, chunkHeader.byteLength);
     const chunkId = readFourCC(chunkHeader, 0);
     const chunkSize = chunkView.getUint32(4, true);
@@ -50,7 +65,7 @@ async function inspectPcmWav(blob: Blob): Promise<PcmWavInfo> {
 
     if (chunkId === "fmt ") {
       if (format || chunkSize < 16) throw new Error("The WAV format chunk is invalid.");
-      const fmtBytes = new Uint8Array(await blob.slice(chunkStart, chunkStart + 16).arrayBuffer());
+      const fmtBytes = new Uint8Array(await readBlobArrayBuffer(blob.slice(chunkStart, chunkStart + 16)));
       const fmt = new DataView(fmtBytes.buffer, fmtBytes.byteOffset, fmtBytes.byteLength);
       if (fmt.getUint16(0, true) !== 1) throw new Error("Only uncompressed PCM16 WAV audio is supported for editing.");
       format = {
@@ -132,7 +147,7 @@ async function buildWavRange(
     const chunkEnd = Math.min(frameCount, chunkStart + chunkFrames);
     const sourceStart = info.dataOffset + (startFrame + chunkStart) * info.blockAlign;
     const sourceEnd = info.dataOffset + (startFrame + chunkEnd) * info.blockAlign;
-    const sourceBuffer = await blob.slice(sourceStart, sourceEnd).arrayBuffer();
+    const sourceBuffer = await readBlobArrayBuffer(blob.slice(sourceStart, sourceEnd));
     const outputBuffer = transform ? sourceBuffer.slice(0) : sourceBuffer;
     if (transform) {
       const samples = new DataView(outputBuffer);
@@ -203,10 +218,10 @@ export async function getVoiceoverWaveform(blob: Blob, barCount = 72): Promise<n
 
   for (let chunkStart = 0; chunkStart < info.totalFrames; chunkStart += chunkFrames) {
     const chunkEnd = Math.min(info.totalFrames, chunkStart + chunkFrames);
-    const bytes = new Uint8Array(await blob.slice(
+    const bytes = new Uint8Array(await readBlobArrayBuffer(blob.slice(
       info.dataOffset + chunkStart * info.blockAlign,
       info.dataOffset + chunkEnd * info.blockAlign,
-    ).arrayBuffer());
+    )));
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     for (let frame = 0; frame < chunkEnd - chunkStart; frame += 1) {
       const absoluteFrame = chunkStart + frame;
