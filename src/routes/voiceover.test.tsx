@@ -35,7 +35,8 @@ vi.mock("@/components/app/ui", () => ({
 
 describe("Voice Over Studio", () => {
   beforeEach(async () => {
-    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
     voiceoverDelayMocks.wait.mockReset().mockResolvedValue(undefined);
     voiceoverMp3Mocks.build.mockReset().mockImplementation(async () => ({
       combinedWav: new Blob([new Uint8Array(46)], { type: "audio/wav" }),
