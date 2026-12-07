@@ -78,6 +78,25 @@ describe("Gemini TTS WAV response validation", () => {
     expect(request.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
   });
 
+  it("reports base64 decode and WAV validation timings without exposing audio content", () => {
+    const measurements: Array<{ stage: string; durationMs: number; valid: boolean; base64Length: number; audioBytes?: number }> = [];
+    const bytes = extractGeminiAudioBytes(
+      { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] },
+      (measurement) => measurements.push(measurement),
+    );
+
+    expect(bytes).toBeInstanceOf(Uint8Array);
+    expect(measurements.map((measurement) => measurement.stage)).toEqual([
+      "base64-validation",
+      "base64-decode",
+      "wav-validation",
+    ]);
+    expect(measurements.every((measurement) => Number.isFinite(measurement.durationMs) && measurement.durationMs >= 0)).toBe(true);
+    expect(measurements.every((measurement) => measurement.valid)).toBe(true);
+    expect(measurements[0].base64Length).toBe(validWav.length);
+    expect(measurements[2].audioBytes).toBe(bytes?.byteLength);
+  });
+
   it("extracts validated WAV bytes without returning base64 to the client", () => {
     const bytes = extractGeminiAudioBytes({ steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] });
     expect(bytes).toBeInstanceOf(Uint8Array);

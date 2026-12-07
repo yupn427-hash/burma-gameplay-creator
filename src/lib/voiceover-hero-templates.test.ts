@@ -40,6 +40,14 @@ describe("Voice Over Hero templates", () => {
     expect(prompt).toContain("Return narration only");
   });
 
+  it("uses a newly generated hero-specific focus brief instead of the static default", () => {
+    const generatedFocus = "Create a fresh coaching story about this hero's decision-making under pressure. Use a different narrative arc and avoid generic repeated phrasing.";
+    const prompt = buildVoiceoverHeroPrompt("Xiao Qiao", "hero-prompt-2", generatedFocus, "Rotation & Objective Control");
+    expect(prompt).toContain(generatedFocus);
+    expect(prompt).toContain("Topic: Rotation & Objective Control.");
+    expect(prompt).not.toContain("Build a complete beginner-to-intermediate hero guide");
+  });
+
   it("rejects an empty hero or an unknown template id", () => {
     expect(() => buildVoiceoverHeroPrompt("", "hero-breakdown")).toThrow();
     expect(() => buildVoiceoverHeroPrompt("Xiao Qiao", "unknown" as never)).toThrow();

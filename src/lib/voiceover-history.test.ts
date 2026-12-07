@@ -41,6 +41,20 @@ describe("Voice Over local project history", () => {
     expect(parseVoiceoverHistory(JSON.stringify([legacy, custom]))).toEqual([legacy, custom]);
   });
 
+  it("persists pronunciation guidance and the expanded emotion presets", () => {
+    const project = {
+      ...makeProject("pronunciation"),
+      style: "dramatic suspense gaming narrator",
+      pronunciationGuide: "Xiao Qiao sounds like shyao chyao.",
+    };
+    expect(parseVoiceoverHistory(JSON.stringify([project]))).toEqual([project]);
+  });
+
+  it("rejects oversized pronunciation guidance", () => {
+    const invalid = { ...makeProject("invalid-pronunciation"), pronunciationGuide: "x".repeat(81) };
+    expect(parseVoiceoverHistory(JSON.stringify([invalid]))).toEqual([]);
+  });
+
   it("rejects oversized custom delivery directions", () => {
     const invalid = { ...makeProject("invalid"), customStyle: "x".repeat(181) };
     expect(parseVoiceoverHistory(JSON.stringify([invalid]))).toEqual([]);
