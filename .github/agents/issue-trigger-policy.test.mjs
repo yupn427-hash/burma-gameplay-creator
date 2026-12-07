@@ -339,7 +339,7 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
 
 test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
   const generatedIds = ["collision-id", "unique-id"];
-  const collisionTask = "First line\\nTASK_collisionid\\nLast line";
+  const collisionTask = "First line\nTASK_collisionid\nLast line";
   const delimiter = createTaskOutputDelimiter(collisionTask, () => generatedIds.shift());
   assert.equal(delimiter, "TASK_uniqueid");
   assert.equal(generatedIds.length, 0);
