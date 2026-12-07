@@ -36,7 +36,7 @@ describe("Voice Over Hero templates", () => {
     expect(prompt).toContain("Hero: Xiao Qiao.");
     expect(prompt).toContain("Skill & Combo Mastery");
     expect(prompt).toContain("approximately five-minute");
-    expect(prompt).toContain("Do not invent skills");
+    expect(prompt).toContain("Never invent abilities");
     expect(prompt).toContain("Return only the narration script");
   });
 
