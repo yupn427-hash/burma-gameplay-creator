@@ -5,7 +5,7 @@ import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, 
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
-import { wrapGeminiResponseAsWav, splitVoiceoverScriptIntoThreeParts, waitForVoiceoverDelay } from "@/lib/voiceover-audio-client";
+import { assertVoiceoverWavPartsWithinLimit, wrapGeminiResponseAsWav, splitVoiceoverScriptIntoThreeParts, waitForVoiceoverDelay } from "@/lib/voiceover-audio-client";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
@@ -432,6 +432,7 @@ export function Page() {
         }
         if (!partWav) throw new Error(`Gemini did not return audio part ${partIndex + 1}.`);
         wavParts.push(partWav);
+        assertVoiceoverWavPartsWithinLimit(wavParts);
         setTtsStatus(en
           ? `Part ${partIndex + 1}/3 complete.`
           : `အသံအပိုင်း ${partIndex + 1}/၃ ပြီးပါပြီ။`);
