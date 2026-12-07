@@ -74,7 +74,6 @@ export function Page() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [mp3Url, setMp3Url] = useState("");
-  const [mp3Blob, setMp3Blob] = useState<Blob | null>(null);
   const [mp3Downloads, setMp3Downloads] = useState<VoiceoverAudioDownload[]>([]);
   const [ttsStatus, setTtsStatus] = useState("");
   const [audioIsPreview, setAudioIsPreview] = useState(false);
@@ -141,7 +140,6 @@ export function Page() {
     setPlaybackError("");
     setAudioBlob(null);
     setMp3Url("");
-    setMp3Blob(null);
     setMp3Downloads([]);
     setTtsStatus("");
     setAudioIsPreview(false);
@@ -245,9 +243,8 @@ export function Page() {
       const encodedMp3 = await convertWavToMp3(blob);
       const encodedUrl = URL.createObjectURL(encodedMp3);
       setAudioBlob(blob);
-      setMp3Blob(encodedMp3);
       setMp3Url(encodedUrl);
-      setMp3Downloads([{ name: "complete.mp3", url: encodedUrl }]);
+      setMp3Downloads([]);
       setAudioUrl(url);
       setFileName("complete.mp3");
       try {
@@ -434,9 +431,8 @@ export function Page() {
       clearAudio();
       setAudioBlob(bundle.combinedWav);
       setAudioUrl(wavUrl);
-      setMp3Blob(bundle.completeMp3);
       setMp3Url(combinedMp3Url);
-      setMp3Downloads([...partDownloads, { name: "complete.mp3", url: combinedMp3Url }]);
+      setMp3Downloads(partDownloads);
       setFileName("complete.mp3");
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
@@ -495,12 +491,11 @@ export function Page() {
       const encodedUrl = URL.createObjectURL(mp3);
       clearAudio();
       setAudioBlob(blob);
-      setMp3Blob(mp3);
       setMp3Url(encodedUrl);
       setAudioIsPreview(true);
       setAudioUrl(url);
       setFileName("voice-preview.mp3");
-      setMp3Downloads([{ name: "voice-preview.mp3", url: encodedUrl }]);
+      setMp3Downloads([]);
       setWaveform(await getVoiceoverWaveform(blob).catch(() => []));
       toast.success(en ? "Voice preview is ready. This used one TTS request." : "Voice Preview ရပါပြီ။ TTS Request တစ်ကြိမ် အသုံးပြုထားပါတယ်။");
     } catch (error) {
@@ -527,9 +522,8 @@ export function Page() {
       const url = URL.createObjectURL(edited);
       const encodedUrl = URL.createObjectURL(encodedMp3);
       setAudioBlob(edited);
-      setMp3Blob(encodedMp3);
       setMp3Url(encodedUrl);
-      setMp3Downloads([{ name: "complete-edited.mp3", url: encodedUrl }]);
+      setMp3Downloads([]);
       setAudioUrl(url);
       setFileName("complete-edited.mp3");
       setTrimStart(0);
