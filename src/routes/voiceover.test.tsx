@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
@@ -32,6 +32,23 @@ vi.mock("@/components/app/ui", () => ({
   useUiLanguage: () => "en",
   NeonLoading: () => null,
 }));
+
+function fastForwardTtsCooldowns() {
+  const originalSetTimeout = window.setTimeout.bind(window);
+  return vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler, timeout?: number) => {
+    if (typeof timeout === "number" && timeout >= 10_000) {
+      queueMicrotask(() => {
+        if (typeof handler === "function") handler();
+      });
+      return 0;
+    }
+    return originalSetTimeout(handler, timeout);
+  }) as typeof window.setTimeout);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("Voice Over Studio", () => {
   beforeEach(async () => {
@@ -213,9 +230,11 @@ describe("Voice Over Studio", () => {
     });
     const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
+    const cooldownTimer = fastForwardTtsCooldowns();
     fireEvent.click(generateButton);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 5000 });
+    cooldownTimer.mockRestore();
     const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
     expect(requests).toHaveLength(3);
     expect(requests.map((request) => request.action)).toEqual(["speak", "speak", "speak"]);
@@ -264,9 +283,11 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
     });
+    const cooldownTimer = fastForwardTtsCooldowns();
     fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4), { timeout: 5000 });
+    cooldownTimer.mockRestore();
     const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
     expect(requests[0].text).toBe(requests[1].text);
     expect(requests[2].text).not.toBe(requests[1].text);
