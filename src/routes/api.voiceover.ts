@@ -81,7 +81,7 @@ export const Route = createFileRoute("/api/voiceover")({
               : length === "long"
                 ? "2-3 minutes (about 280-400 English words)"
                 : length === "five-minute"
-                  ? "about five minutes (roughly 700-800 spoken English words; Burmese or mixed-language scripts must contain enough natural spoken content for the same duration)"
+                  ? "4-5 minutes (roughly 560-800 spoken English words; Burmese or mixed-language scripts must contain enough natural spoken content for the same duration)"
                   : "60-90 seconds (about 140-200 English words)";
             const languageInstruction = language === "my"
               ? "natural spoken Burmese"
