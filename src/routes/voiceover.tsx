@@ -343,7 +343,7 @@ export function Page() {
             <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
             <option value="standard">{en ? "Standard · 60–90 seconds" : "ပုံမှန် · ၁–၁.၅ မိနစ်"}</option>
             <option value="long">{en ? "Long · 2–3 minutes" : "အရှည် · ၂–၃ မိနစ်"}</option>
-            <option value="five-minute">{en ? "Creator · about 5 minutes" : "Creator အရှည် · ၅ မိနစ်ခန့်"}</option>
+            <option value="five-minute">{en ? "Creator · 4–5 minutes" : "Creator အရှည် · ၄–၅ မိနစ်"}</option>
           </select>
         </label>
         <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
