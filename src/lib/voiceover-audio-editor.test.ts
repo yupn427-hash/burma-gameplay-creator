@@ -28,7 +28,15 @@ function makePcmWav(durationSeconds: number, sampleRate = 24_000): Blob {
 }
 
 async function readMonoSamples(blob: Blob): Promise<Int16Array> {
-  const bytes = await blob.slice(44).arrayBuffer();
+  const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("Could not read the test WAV output."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the test WAV output."));
+    reader.readAsArrayBuffer(blob.slice(44));
+  });
   return new Int16Array(bytes);
 }
 
