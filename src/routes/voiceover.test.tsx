@@ -48,6 +48,40 @@ describe("Voice Over Studio", () => {
     expect(screen.queryByText("Selected")).not.toBeInTheDocument();
   });
 
+  it("selects a Hero-specific five-minute template and sends its tailored brief", async () => {
+    const generatedScript = "A complete Honor of Kings hero narration with practical teaching points.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: generatedScript }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Search or enter a Hero/i), {
+      target: { value: "Xiao Qiao" },
+    });
+    const template = screen.getByRole("button", { name: /Skill & Combo Mastery/i });
+    fireEvent.click(template);
+
+    expect(template).toHaveAttribute("aria-pressed", "true");
+    const prompt = (screen.getByLabelText(/Video prompt/i) as HTMLTextAreaElement).value;
+    expect(prompt).toContain("Hero: Xiao Qiao");
+    expect(prompt).toContain("Skill & Combo Mastery");
+    expect(prompt.length).toBeLessThanOrEqual(1200);
+    expect((screen.getByLabelText(/Script length/i) as HTMLSelectElement).value).toBe("five-minute");
+
+    fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      action: "script",
+      language: "en",
+      length: "five-minute",
+      prompt,
+    });
+    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
+  });
+
   it("uses the existing Gemini script API contract", async () => {
     const generatedScript = "This is a generated gaming narration script with enough content for the editor.";
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: generatedScript }), {
