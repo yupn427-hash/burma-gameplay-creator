@@ -84,6 +84,7 @@ export function Page() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
+  const scriptParagraphs = script.split(/\\n\\s*\\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
@@ -365,12 +366,148 @@ export function Page() {
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       const url = URL.createObjectURL(blob);
       clearAudio();
+      setAudioBlob(blob);
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover.wav");
+      let projectId = activeProjectId;
+      if (!projectId) {
+        const now = Date.now();
+        projectId = `vo-${now}-${Math.random().toString(36).slice(2, 8)}`;
+        const project: VoiceoverProject = {
+          id: projectId,
+          title: requestedScript.replace(/\\s+/g, " ").slice(0, 48),
+          prompt: prompt.trim(),
+          script: requestedScript,
+          language,
+          voice,
+          style,
+          customStyle: customStyle.trim(),
+          pronunciationGuide: pronunciationGuide.trim(),
+          scriptLength,
+          updatedAt: now,
+        };
+        setActiveProjectId(projectId);
+        setHistory((items) => upsertVoiceoverProject(items, project));
+      }
+      try {
+        await saveVoiceoverAudio(projectId, blob);
+      } catch {
+        toast.info(en ? "Audio is ready, but local recovery storage was unavailable." : "အသံဖိုင်ရပါပြီ။ သို့သော် ဖုန်းထဲတွင် Recovery အတွက် သိမ်း၍မရပါ။");
+      }
+      try {
+        setWaveform(await getVoiceoverWaveform(blob));
+      } catch {
+        setWaveform([]);
+      }
       toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
     } catch (error) {
       if (controller.signal.aborted) toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
       else toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
+  };
+
+  const previewVoice = async () => {
+    if (busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setBusy("speak");
+    try {
+      const sample = language === "en"
+        ? "Welcome back, gamers. Stay focused, watch the map, and make every move count."
+        : language === "mixed"
+          ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
+          : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
+      const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
+      const blob = await callAudio({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const url = URL.createObjectURL(blob);
+      clearAudio();
+      setAudioBlob(blob);
+      setAudioUrl(url);
+      setFileName("voice-preview.wav");
+      setWaveform(await getVoiceoverWaveform(blob).catch(() => []));
+      toast.success(en ? "Voice preview is ready. This used one TTS request." : "Voice Preview ရပါပြီ။ TTS Request တစ်ကြိမ် အသုံးပြုထားပါတယ်။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Voice preview cancelled." : "Voice Preview ကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Voice preview failed.");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
+  };
+
+  const applyAudioEdits = async () => {
+    if (!audioBlob || audioEditing) return;
+    setAudioEditing(true);
+    try {
+      const edited = await processVoiceoverWav(audioBlob, {
+        trimStartSeconds: trimStart,
+        trimEndSeconds: trimEnd || duration,
+        fadeInSeconds: fadeIn,
+        fadeOutSeconds: fadeOut,
+        gainDb,
+      });
+      const url = URL.createObjectURL(edited);
+      setAudioBlob(edited);
+      setAudioUrl(url);
+      setFileName("burma-gameplay-voiceover-edited.wav");
+      setTrimStart(0);
+      setTrimEnd(0);
+      setFadeIn(0);
+      setFadeOut(0);
+      setGainDb(0);
+      setWaveform(await getVoiceoverWaveform(edited));
+      if (activeProjectId) {
+        await saveVoiceoverAudio(activeProjectId, edited).catch(() => {
+          toast.info(en ? "Edited audio is ready but could not be saved for recovery." : "ပြင်ဆင်ထားတဲ့ အသံရပါပြီ။ Recovery အတွက် သိမ်း၍မရပါ။");
+        });
+      }
+      toast.success(en ? "Audio edits applied." : "Audio ပြင်ဆင်မှု အောင်မြင်ပါပြီ။");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Audio editing failed.");
+    } finally {
+      setAudioEditing(false);
+    }
+  };
+
+  const splitAudio = async () => {
+    if (!audioBlob || audioEditing) return;
+    setAudioEditing(true);
+    try {
+      const [first, second] = await splitVoiceoverWav(audioBlob, splitAt);
+      setSplitDownloads([
+        { name: "voiceover-part-1.wav", url: URL.createObjectURL(first) },
+        { name: "voiceover-part-2.wav", url: URL.createObjectURL(second) },
+      ]);
+      toast.success(en ? "Two audio segments are ready to download." : "Audio အပိုင်း ၂ ပိုင်း ခွဲပြီးပါပြီ။");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Audio split failed.");
+    } finally {
+      setAudioEditing(false);
+    }
+  };
+
+  const rewriteParagraph = async () => {
+    const paragraph = scriptParagraphs[paragraphIndex];
+    if (!paragraph || rewriteInstruction.trim().length < 3 || busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setBusy("script");
+    try {
+      const result = await callApi({ action: "rewrite-paragraph", text: paragraph, instruction: rewriteInstruction.trim(), language }, controller.signal);
+      if (typeof result.script !== "string" || result.script.trim().length < 5) {
+        throw new Error(en ? "The AI returned an empty paragraph." : "AI မှ Paragraph အသစ် မရရှိပါ။");
+      }
+      const blocks = script.split(/\\n\\s*\\n/).map((item) => item.trim()).filter(Boolean);
+      blocks[paragraphIndex] = result.script.trim();
+      updateScript(blocks.join("\\n\\n"));
+      setParagraphIndex(Math.min(paragraphIndex, Math.max(0, blocks.length - 1)));
+      toast.success(en ? "Selected paragraph rewritten." : "ရွေးထားတဲ့ Paragraph ကို ပြန်လည်ပြင်ဆင်ပြီးပါပြီ။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Paragraph rewrite cancelled." : "Paragraph ပြင်ဆင်မှုကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Paragraph rewrite failed.");
     } finally {
       if (activeRequestRef.current === controller) activeRequestRef.current = null;
       setBusy(null);
