@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
-import { buildGeminiTtsRequest, extractGeminiAudioBytes, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
+import { buildGeminiTtsRequest, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
 
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
@@ -281,54 +281,39 @@ export const Route = createFileRoute("/api/voiceover")({
             );
           }
 
-          let responseText: string;
-          try {
-            responseText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
-          } catch (error) {
-            if (error instanceof BoundedBodyError) return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
-            throw error;
+          if (!response.body) return fail("Gemini မှ Audio Response မရရှိပါ။", 502);
+          const declaredResponseBytes = Number(response.headers.get("content-length"));
+          if (Number.isFinite(declaredResponseBytes) && declaredResponseBytes > MAX_TTS_RESPONSE_BYTES) {
+            await response.body.cancel("Gemini TTS response exceeded the configured size limit.").catch(() => undefined);
+            return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
           }
-          let payload: unknown;
-          const jsonParseStartedAt = performance.now();
-          try {
-            payload = responseText ? JSON.parse(responseText) as unknown : null;
-            console.info("Voice-over diagnostic stage", {
-              requestId,
-              stage: "gemini-json-parse",
-              durationMs: performance.now() - jsonParseStartedAt,
-              responseCharacters: responseText.length,
-            });
-          } catch {
-            console.error("Voice-over diagnostic stage", {
-              requestId,
-              stage: "gemini-json-parse",
-              durationMs: performance.now() - jsonParseStartedAt,
-              valid: false,
-              responseCharacters: responseText.length,
-            });
-            return fail("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
-          }
-          const audioBytes = extractGeminiAudioBytes(payload, (measurement) => {
-            console.info("Voice-over diagnostic stage", {
-              requestId,
-              ...measurement,
-            });
-          });
-          if (!audioBytes) return fail("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
-          console.info("Gemini TTS request completed", {
+
+          let streamedResponseBytes = 0;
+          const boundedResponseBody = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, controller) {
+              streamedResponseBytes += chunk.byteLength;
+              if (streamedResponseBytes > MAX_TTS_RESPONSE_BYTES) {
+                controller.error(new BoundedBodyError());
+                return;
+              }
+              controller.enqueue(chunk);
+            },
+          }));
+
+          console.info("Gemini TTS response forwarded for browser-side decoding", {
             requestId,
             durationMs: Date.now() - startedAt,
             voice,
             inputCharacters: text.length,
-            audioBytes: audioBytes.byteLength,
+            declaredResponseBytes: Number.isFinite(declaredResponseBytes) ? declaredResponseBytes : null,
           });
-          return new Response(audioBytes.buffer as ArrayBuffer, {
+          return new Response(boundedResponseBody, {
             headers: {
               "Cache-Control": "no-store",
               "X-Request-ID": requestId,
-              "Content-Disposition": 'attachment; filename="burma-gameplay-voiceover.wav"',
-              "Content-Type": "audio/wav",
+              "Content-Type": "application/json; charset=utf-8",
               "X-Content-Type-Options": "nosniff",
+              "X-Voiceover-Payload": "gemini-interactions",
             },
           });
         } catch (error) {

@@ -6,90 +6,150 @@ export type VoiceoverAudioEditOptions = {
   gainDb: number;
 };
 
+type PcmWavInfo = {
+  sampleRate: number;
+  channels: number;
+  blockAlign: number;
+  dataOffset: number;
+  dataBytes: number;
+  totalFrames: number;
+  duration: number;
+};
+
 const MAX_EDITABLE_WAV_BYTES = 24_000_000;
-const MAX_EDITABLE_DURATION_SECONDS = 600;
+const PROCESSING_CHUNK_SECONDS = 30;
 
-function getAudioContextConstructor(): typeof AudioContext {
-  const AudioContextConstructor = window.AudioContext;
-  if (!AudioContextConstructor) throw new Error("Web Audio is not supported by this browser.");
-  return AudioContextConstructor;
+function readFourCC(bytes: Uint8Array, offset: number): string {
+  return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
-async function decodeAudio(blob: Blob): Promise<{ context: AudioContext; buffer: AudioBuffer }> {
+async function inspectPcmWav(blob: Blob): Promise<PcmWavInfo> {
   if (blob.size < 44 || blob.size > MAX_EDITABLE_WAV_BYTES) {
-    throw new Error("The WAV file is empty, incomplete, or larger than the 24 MB editing limit.");
+    throw new Error("The WAV file is empty, incomplete, or larger than the 24 MB local editing limit.");
   }
-  const input = await blob.arrayBuffer();
-  if (input.byteLength < 44) throw new Error("The WAV header is incomplete.");
-  const header = new DataView(input);
-  const readFourCC = (offset: number) => String.fromCharCode(
-    header.getUint8(offset),
-    header.getUint8(offset + 1),
-    header.getUint8(offset + 2),
-    header.getUint8(offset + 3),
-  );
-  const sourceSampleRate = header.getUint32(24, true);
-  if (readFourCC(0) !== "RIFF" || readFourCC(8) !== "WAVE" || readFourCC(12) !== "fmt " || sourceSampleRate < 16_000 || sourceSampleRate > 48_000) {
-    throw new Error("The WAV header or sample rate is not supported.");
+  const initial = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  const initialView = new DataView(initial.buffer, initial.byteOffset, initial.byteLength);
+  if (readFourCC(initial, 0) !== "RIFF" || readFourCC(initial, 8) !== "WAVE" || initialView.getUint32(4, true) !== blob.size - 8) {
+    throw new Error("The WAV RIFF header is invalid or incomplete.");
   }
-  const context = new (getAudioContextConstructor())({ sampleRate: sourceSampleRate });
-  try {
-    const buffer = await context.decodeAudioData(input);
-    if (buffer.duration <= 0 || buffer.duration > MAX_EDITABLE_DURATION_SECONDS) {
-      throw new Error("The audio duration is outside the supported 1–10 minute editing range.");
+
+  let offset = 12;
+  let format: { channels: number; sampleRate: number; byteRate: number; blockAlign: number; bitsPerSample: number } | null = null;
+  let dataOffset = -1;
+  let dataBytes = 0;
+
+  while (offset + 8 <= blob.size) {
+    const chunkHeader = new Uint8Array(await blob.slice(offset, offset + 8).arrayBuffer());
+    const chunkView = new DataView(chunkHeader.buffer, chunkHeader.byteOffset, chunkHeader.byteLength);
+    const chunkId = readFourCC(chunkHeader, 0);
+    const chunkSize = chunkView.getUint32(4, true);
+    const chunkStart = offset + 8;
+    const chunkEnd = chunkStart + chunkSize;
+    const paddedEnd = chunkEnd + (chunkSize & 1);
+    if (chunkEnd > blob.size || paddedEnd > blob.size) throw new Error("The WAV contains a truncated chunk.");
+
+    if (chunkId === "fmt ") {
+      if (format || chunkSize < 16) throw new Error("The WAV format chunk is invalid.");
+      const fmtBytes = new Uint8Array(await blob.slice(chunkStart, chunkStart + 16).arrayBuffer());
+      const fmt = new DataView(fmtBytes.buffer, fmtBytes.byteOffset, fmtBytes.byteLength);
+      if (fmt.getUint16(0, true) !== 1) throw new Error("Only uncompressed PCM16 WAV audio is supported for editing.");
+      format = {
+        channels: fmt.getUint16(2, true),
+        sampleRate: fmt.getUint32(4, true),
+        byteRate: fmt.getUint32(8, true),
+        blockAlign: fmt.getUint16(12, true),
+        bitsPerSample: fmt.getUint16(14, true),
+      };
+    } else if (chunkId === "data") {
+      if (dataOffset >= 0 || chunkSize === 0) throw new Error("The WAV audio data chunk is invalid.");
+      dataOffset = chunkStart;
+      dataBytes = chunkSize;
     }
-    return { context, buffer };
-  } catch (error) {
-    await context.close().catch(() => undefined);
-    throw error;
+    offset = paddedEnd;
   }
+
+  if (offset !== blob.size || !format || dataOffset < 0) throw new Error("The WAV is missing a valid format or audio data chunk.");
+  const { channels, sampleRate, byteRate, blockAlign, bitsPerSample } = format;
+  if ((channels !== 1 && channels !== 2) || sampleRate < 16_000 || sampleRate > 48_000
+    || bitsPerSample !== 16 || blockAlign !== channels * 2 || byteRate !== sampleRate * blockAlign
+    || dataBytes % blockAlign !== 0) {
+    throw new Error("The WAV must use mono or stereo PCM16 audio at 16–48 kHz.");
+  }
+
+  const totalFrames = dataBytes / blockAlign;
+  const duration = totalFrames / sampleRate;
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 600) {
+    throw new Error("The audio duration is outside the supported 1–10 minute editing range.");
+  }
+  return { sampleRate, channels, blockAlign, dataOffset, dataBytes, totalFrames, duration };
 }
 
-function encodePcmWav(channels: Float32Array[], sampleRate: number): Blob {
-  const channelCount = channels.length;
-  const frameCount = channels[0]?.length ?? 0;
-  if ((channelCount !== 1 && channelCount !== 2) || frameCount < 1) {
-    throw new Error("The decoded audio has an unsupported channel layout.");
+function makeWavHeader(info: Pick<PcmWavInfo, "sampleRate" | "channels" | "blockAlign">, dataBytes: number): ArrayBuffer {
+  if (!Number.isSafeInteger(dataBytes) || dataBytes < 1 || dataBytes > 0xffff_ffff - 36) {
+    throw new Error("The exported WAV data size is invalid.");
   }
-  const bytesPerSample = 2;
-  const blockAlign = channelCount * bytesPerSample;
-  const dataSize = frameCount * blockAlign;
-  if (dataSize + 44 > MAX_EDITABLE_WAV_BYTES) throw new Error("The edited WAV would exceed the 24 MB local editing limit.");
-  const output = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(output);
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
   const writeText = (offset: number, value: string) => {
     for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index));
   };
   writeText(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
+  view.setUint32(4, 36 + dataBytes, true);
   writeText(8, "WAVE");
   writeText(12, "fmt ");
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
-  view.setUint16(22, channelCount, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * blockAlign, true);
-  view.setUint16(32, blockAlign, true);
+  view.setUint16(22, info.channels, true);
+  view.setUint32(24, info.sampleRate, true);
+  view.setUint32(28, info.sampleRate * info.blockAlign, true);
+  view.setUint16(32, info.blockAlign, true);
   view.setUint16(34, 16, true);
   writeText(36, "data");
-  view.setUint32(40, dataSize, true);
-
-  let offset = 44;
-  for (let frame = 0; frame < frameCount; frame += 1) {
-    for (let channel = 0; channel < channelCount; channel += 1) {
-      const sample = Math.max(-1, Math.min(1, channels[channel][frame]));
-      view.setInt16(offset, sample < 0 ? Math.round(sample * 32768) : Math.round(sample * 32767), true);
-      offset += bytesPerSample;
-    }
-  }
-  return new Blob([output], { type: "audio/wav" });
+  view.setUint32(40, dataBytes, true);
+  return header;
 }
 
-function encodeSlice(buffer: AudioBuffer, startFrame: number, endFrame: number): Blob {
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-    buffer.getChannelData(channel).slice(startFrame, endFrame),
-  );
-  return encodePcmWav(channels, buffer.sampleRate);
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function buildWavRange(
+  blob: Blob,
+  info: PcmWavInfo,
+  startFrame: number,
+  endFrame: number,
+  transform?: (sample: number, outputFrame: number, totalFrames: number) => number,
+): Promise<Blob> {
+  const frameCount = endFrame - startFrame;
+  const dataBytes = frameCount * info.blockAlign;
+  if (frameCount < 1 || dataBytes + 44 > MAX_EDITABLE_WAV_BYTES) {
+    throw new Error("The edited WAV would exceed the 24 MB local editing limit or contain no audio.");
+  }
+
+  const parts: BlobPart[] = [makeWavHeader(info, dataBytes)];
+  const chunkFrames = Math.max(1, info.sampleRate * PROCESSING_CHUNK_SECONDS);
+  for (let chunkStart = 0; chunkStart < frameCount; chunkStart += chunkFrames) {
+    const chunkEnd = Math.min(frameCount, chunkStart + chunkFrames);
+    const sourceStart = info.dataOffset + (startFrame + chunkStart) * info.blockAlign;
+    const sourceEnd = info.dataOffset + (startFrame + chunkEnd) * info.blockAlign;
+    const sourceBuffer = await blob.slice(sourceStart, sourceEnd).arrayBuffer();
+    const outputBuffer = transform ? sourceBuffer.slice(0) : sourceBuffer;
+    if (transform) {
+      const samples = new DataView(outputBuffer);
+      for (let frame = 0; frame < chunkEnd - chunkStart; frame += 1) {
+        const absoluteOutputFrame = chunkStart + frame;
+        for (let channel = 0; channel < info.channels; channel += 1) {
+          const sampleOffset = frame * info.blockAlign + channel * 2;
+          const sourceSample = samples.getInt16(sampleOffset, true);
+          const processed = Math.max(-32768, Math.min(32767, Math.round(transform(sourceSample, absoluteOutputFrame, frameCount))));
+          samples.setInt16(sampleOffset, processed, true);
+        }
+      }
+    }
+    parts.push(outputBuffer);
+    await yieldToBrowser();
+  }
+  return new Blob(parts, { type: "audio/wav" });
 }
 
 export async function processVoiceoverWav(
@@ -99,81 +159,68 @@ export async function processVoiceoverWav(
   if (![options.trimStartSeconds, options.trimEndSeconds, options.fadeInSeconds, options.fadeOutSeconds, options.gainDb].every(Number.isFinite)) {
     throw new Error("All audio editing values must be valid numbers.");
   }
-  const { context, buffer } = await decodeAudio(blob);
-  try {
-    const duration = buffer.duration;
-    const start = Math.max(0, Math.min(duration - 0.05, options.trimStartSeconds));
-    const end = Math.max(start + 0.05, Math.min(duration, options.trimEndSeconds));
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
-      throw new Error("Choose a valid trim range.");
+  const info = await inspectPcmWav(blob);
+  const startSeconds = Math.max(0, Math.min(info.duration - 0.05, options.trimStartSeconds));
+  const endSeconds = Math.max(startSeconds + 0.05, Math.min(info.duration, options.trimEndSeconds));
+  if (endSeconds <= startSeconds) throw new Error("Choose a valid trim range.");
+
+  const startFrame = Math.floor(startSeconds * info.sampleRate);
+  const endFrame = Math.min(info.totalFrames, Math.floor(endSeconds * info.sampleRate));
+  const frameCount = endFrame - startFrame;
+  if (frameCount / info.sampleRate < 0.05) throw new Error("The edited audio is too short to export.");
+
+  const fadeInFrames = Math.min(frameCount, Math.floor(Math.max(0, options.fadeInSeconds) * info.sampleRate));
+  const fadeOutFrames = Math.min(frameCount, Math.floor(Math.max(0, options.fadeOutSeconds) * info.sampleRate));
+  const gain = 10 ** (Math.max(-24, Math.min(12, options.gainDb)) / 20);
+  return buildWavRange(blob, info, startFrame, endFrame, (sample, frame, totalFrames) => {
+    let envelope = 1;
+    if (fadeInFrames > 0 && frame < fadeInFrames) envelope = Math.min(envelope, frame / fadeInFrames);
+    const fadeOutPosition = totalFrames - frame - 1;
+    if (fadeOutFrames > 0 && fadeOutPosition < fadeOutFrames) {
+      envelope = Math.min(envelope, fadeOutPosition / fadeOutFrames);
     }
-    const startFrame = Math.floor(start * buffer.sampleRate);
-    const endFrame = Math.min(buffer.length, Math.floor(end * buffer.sampleRate));
-    const frameCount = endFrame - startFrame;
-    const outputDuration = frameCount / buffer.sampleRate;
-    const fadeInFrames = Math.min(frameCount, Math.floor(Math.max(0, options.fadeInSeconds) * buffer.sampleRate));
-    const fadeOutFrames = Math.min(frameCount, Math.floor(Math.max(0, options.fadeOutSeconds) * buffer.sampleRate));
-    const gain = 10 ** (Math.max(-24, Math.min(12, options.gainDb)) / 20);
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => {
-      const source = buffer.getChannelData(channel);
-      const target = new Float32Array(frameCount);
-      for (let frame = 0; frame < frameCount; frame += 1) {
-        let envelope = 1;
-        if (fadeInFrames > 0 && frame < fadeInFrames) envelope = Math.min(envelope, frame / fadeInFrames);
-        const fadeOutPosition = frameCount - frame - 1;
-        if (fadeOutFrames > 0 && fadeOutPosition < fadeOutFrames) {
-          envelope = Math.min(envelope, fadeOutPosition / fadeOutFrames);
-        }
-        target[frame] = source[startFrame + frame] * gain * envelope;
-      }
-      return target;
-    });
-    if (outputDuration < 0.05) throw new Error("The edited audio is too short to export.");
-    return encodePcmWav(channels, buffer.sampleRate);
-  } finally {
-    await context.close().catch(() => undefined);
-  }
+    return sample * gain * envelope;
+  });
 }
 
 export async function splitVoiceoverWav(blob: Blob, splitAtSeconds: number): Promise<[Blob, Blob]> {
-  const { context, buffer } = await decodeAudio(blob);
-  try {
-    if (!Number.isFinite(splitAtSeconds) || splitAtSeconds < 0.05 || splitAtSeconds > buffer.duration - 0.05) {
-      throw new Error("Choose a split point away from the start and end of the audio.");
-    }
-    const splitFrame = Math.floor(splitAtSeconds * buffer.sampleRate);
-    return [
-      encodeSlice(buffer, 0, splitFrame),
-      encodeSlice(buffer, splitFrame, buffer.length),
-    ];
-  } finally {
-    await context.close().catch(() => undefined);
+  const info = await inspectPcmWav(blob);
+  if (!Number.isFinite(splitAtSeconds) || splitAtSeconds < 0.05 || splitAtSeconds > info.duration - 0.05) {
+    throw new Error("Choose a split point away from the start and end of the audio.");
   }
+  const splitFrame = Math.floor(splitAtSeconds * info.sampleRate);
+  const first = await buildWavRange(blob, info, 0, splitFrame);
+  const second = await buildWavRange(blob, info, splitFrame, info.totalFrames);
+  return [first, second];
 }
 
 export async function getVoiceoverWaveform(blob: Blob, barCount = 72): Promise<number[]> {
-  const { context, buffer } = await decodeAudio(blob);
-  try {
-    const count = Math.max(8, Math.min(160, Math.floor(barCount)));
-    const peaks: number[] = [];
-    const samplesPerBar = Math.max(1, Math.floor(buffer.length / count));
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
-    for (let bar = 0; bar < count; bar += 1) {
-      const start = bar * samplesPerBar;
-      const end = bar === count - 1 ? buffer.length : Math.min(buffer.length, start + samplesPerBar);
-      let peak = 0;
-      for (let frame = start; frame < end; frame += 1) {
-        let mono = 0;
-        for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-          mono += Math.abs(channels[channel][frame] ?? 0);
-        }
-        peak = Math.max(peak, mono / buffer.numberOfChannels);
+  const info = await inspectPcmWav(blob);
+  const requestedCount = Number.isFinite(barCount) ? Math.floor(barCount) : 72;
+  const count = Math.max(8, Math.min(160, requestedCount));
+  const peaks = new Float32Array(count);
+  const chunkFrames = Math.max(1, info.sampleRate * PROCESSING_CHUNK_SECONDS);
+
+  for (let chunkStart = 0; chunkStart < info.totalFrames; chunkStart += chunkFrames) {
+    const chunkEnd = Math.min(info.totalFrames, chunkStart + chunkFrames);
+    const bytes = new Uint8Array(await blob.slice(
+      info.dataOffset + chunkStart * info.blockAlign,
+      info.dataOffset + chunkEnd * info.blockAlign,
+    ).arrayBuffer());
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    for (let frame = 0; frame < chunkEnd - chunkStart; frame += 1) {
+      const absoluteFrame = chunkStart + frame;
+      const bar = Math.min(count - 1, Math.floor(absoluteFrame * count / info.totalFrames));
+      let mono = 0;
+      for (let channel = 0; channel < info.channels; channel += 1) {
+        mono += Math.abs(view.getInt16(frame * info.blockAlign + channel * 2, true)) / 32768;
       }
-      peaks.push(Math.max(0.04, peak));
+      peaks[bar] = Math.max(peaks[bar], mono / info.channels);
     }
-    const maxPeak = Math.max(...peaks, 0.04);
-    return peaks.map((peak) => peak / maxPeak);
-  } finally {
-    await context.close().catch(() => undefined);
+    await yieldToBrowser();
   }
+
+  let maxPeak = 0.04;
+  for (const peak of peaks) maxPeak = Math.max(maxPeak, peak);
+  return Array.from(peaks, (peak) => Math.max(0.04, peak) / maxPeak);
 }

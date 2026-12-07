@@ -181,12 +181,13 @@ describe("Voice Over Studio", () => {
   });
 
   it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
-    const audio = new Uint8Array(44);
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: audioWavBase64 }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(audio.buffer, {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
       status: 200,
-      headers: { "Content-Type": "audio/wav" },
+      headers: { "Content-Type": "application/json" },
     }));
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);

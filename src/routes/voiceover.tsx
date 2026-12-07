@@ -5,6 +5,7 @@ import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, 
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
+import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
@@ -314,12 +315,29 @@ export function Page() {
       throw new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
     }
     const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().startsWith("audio/wav")) {
-      throw new Error(en ? "The server returned an unsupported audio format." : "Server မှ မထောက်ပံ့သော Audio Format ပြန်လာပါသည်။");
+    if (!contentType.toLowerCase().includes("application/json")) {
+      throw new Error(en ? "The server returned an unsupported Gemini response format." : "Server မှ မထောက်ပံ့သော Gemini Response Format ပြန်လာပါသည်။");
     }
-    const blob = await response.blob();
-    if (blob.size < 44) throw new Error(en ? "The generated WAV file is incomplete." : "ထုတ်ပေးသော WAV ဖိုင် မပြည့်စုံပါ။");
-    return blob;
+    let payload: unknown;
+    try {
+      payload = await response.json() as unknown;
+    } catch {
+      const requestId = response.headers.get("x-request-id");
+      throw new Error(requestId
+        ? `Gemini TTS response was incomplete or too large (Request ID: ${requestId}).`
+        : "Gemini TTS response was incomplete or too large.");
+    }
+    const audioBytes = extractGeminiAudioBytes(payload, (measurement) => {
+      console.info("Voice-over browser diagnostic stage", measurement);
+    });
+    if (!audioBytes) {
+      const requestId = response.headers.get("x-request-id");
+      throw new Error(requestId
+        ? `Gemini did not return a valid PCM WAV file (Request ID: ${requestId}).`
+        : "Gemini did not return a valid PCM WAV file.");
+    }
+    const audioBuffer = audioBytes.buffer.slice(audioBytes.byteOffset, audioBytes.byteOffset + audioBytes.byteLength) as ArrayBuffer;
+    return new Blob([audioBuffer], { type: "audio/wav" });
   };
 
   const cancelGeneration = () => {
