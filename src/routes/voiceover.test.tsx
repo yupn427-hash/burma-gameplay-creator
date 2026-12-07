@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
 vi.mock("@/lib/voiceover-audio-client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/voiceover-audio-client")>();
-  return { ...actual, waitForVoiceoverDelay: vi.fn().mockResolvedValue(undefined) };
+  return { ...actual, waitForVoiceoverDelay: voiceoverDelayMocks.wait };
 });
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
@@ -22,8 +23,7 @@ vi.mock("@/components/app/ui", () => ({
 describe("Voice Over Studio", () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
-    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
-    vi.mocked(waitForVoiceoverDelay).mockClear();
+    voiceoverDelayMocks.wait.mockReset().mockResolvedValue(undefined);
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -204,9 +204,8 @@ describe("Voice Over Studio", () => {
       text: expect.stringContaining("Hello first section."),
       style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
     });
-    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
-    expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(2);
-    for (const [delay] of vi.mocked(waitForVoiceoverDelay).mock.calls) {
+    expect(voiceoverDelayMocks.wait).toHaveBeenCalledTimes(2);
+    for (const [delay] of voiceoverDelayMocks.wait.mock.calls) {
       expect(delay).toBeGreaterThan(0);
       expect(delay).toBeLessThanOrEqual(25_000);
     }
@@ -253,9 +252,8 @@ describe("Voice Over Studio", () => {
     expect(requests[2].text).not.toBe(requests[1].text);
     expect(requests[3].text).not.toBe(requests[2].text);
 
-    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
-    expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(3);
-    for (const [delay] of vi.mocked(waitForVoiceoverDelay).mock.calls) {
+    expect(voiceoverDelayMocks.wait).toHaveBeenCalledTimes(3);
+    for (const [delay] of voiceoverDelayMocks.wait.mock.calls) {
       expect(delay).toBeGreaterThan(0);
       expect(delay).toBeLessThanOrEqual(25_000);
     }
