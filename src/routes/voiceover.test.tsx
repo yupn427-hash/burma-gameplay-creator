@@ -172,7 +172,7 @@ describe("Voice Over Studio", () => {
   });
 
   it("sends three sequential PCM requests and exposes three MP3 parts plus the combined MP3", async () => {
-    const pcmBase64 = btoa("\\0".repeat(24_000 * 2));
+    const pcmBase64 = btoa(String.fromCharCode(0).repeat(24_000 * 2));
     const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: pcmBase64 }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
