@@ -464,8 +464,14 @@ export function Page() {
       setTtsStatus(en ? "All three parts and complete.mp3 are ready." : "အပိုင်း ၃ ပိုင်းနဲ့ complete.mp3 အဆင်သင့်ဖြစ်ပါပြီ။");
       toast.success(en ? "Three-part voice-over and complete.mp3 are ready." : "အသံအပိုင်း ၃ ပိုင်းနဲ့ complete.mp3 ရပါပြီ။");
     } catch (error) {
-      if (controller.signal.aborted) toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
-      else toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
+      if (controller.signal.aborted) {
+        setTtsStatus("");
+        toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
+      } else {
+        const message = error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။";
+        setTtsStatus(message);
+        toast.error(message);
+      }
     } finally {
       if (activeRequestRef.current === controller) activeRequestRef.current = null;
       setBusy(null);
