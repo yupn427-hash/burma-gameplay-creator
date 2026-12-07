@@ -4,7 +4,7 @@ import { AudioLines, Check, Download, FileAudio, History, Mic2, Save, Sparkles, 
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
-import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
+import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -12,7 +12,7 @@ export const Route = createFileRoute("/voiceover")({
 });
 
 type Language = "my" | "en" | "mixed";
-type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string };
+type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string };
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -49,11 +49,12 @@ export function Page() {
   const [script, setScript] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedHeroName, setSelectedHeroName] = useState("");
+  const [heroTemplates, setHeroTemplates] = useState<VoiceoverHeroTemplate[]>([]);
   const heroOptions = getVoiceoverHeroOptions();
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
-  const [busy, setBusy] = useState<"script" | "speak" | null>(null);
+  const [busy, setBusy] = useState<"templates" | "script" | "speak" | null>(null);
   const [audioUrl, setAudioUrl] = useState("");
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const [history, setHistory] = useState<VoiceoverProject[]>([]);
@@ -132,7 +133,7 @@ export function Page() {
   const selectHeroTemplate = (template: VoiceoverHeroTemplate) => {
     if (selectedHeroName.trim().length < 2) return;
     setSelectedTemplateId(`hero:${template.id}`);
-    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id));
+    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus));
     setScriptLength("five-minute");
     clearAudio();
   };
@@ -192,6 +193,29 @@ export function Page() {
     }
     if (!response.ok) throw new Error(result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`));
     return result;
+  };
+
+  const generateHeroTemplates = async () => {
+    const heroName = selectedHeroName.trim();
+    if (heroName.length < 2 || busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setBusy("templates");
+    try {
+      const result = await callApi({ action: "hero-prompts", heroName, language }, controller.signal);
+      if (!Array.isArray(result.templates) || result.templates.length !== 5) {
+        throw new Error(en ? "The AI did not return five valid hero prompts." : "AI မှ Hero Prompt ၅ မျိုး အပြည့်အစုံ မရရှိပါ။");
+      }
+      setHeroTemplates(result.templates);
+      setSelectedTemplateId(null);
+      toast.success(en ? "Five new hero-specific prompts are ready." : "Hero အလိုက် Prompt အသစ် ၅ မျိုး ရရှိပါပြီ။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Prompt generation cancelled." : "Prompt ဖန်တီးမှုကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Hero prompts could not be generated.");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
   };
 
   const callAudio = async (body: Record<string, string>, signal: AbortSignal): Promise<Blob> => {
@@ -292,19 +316,26 @@ export function Page() {
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
-          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setHeroTemplates([]); setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
           <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
         </label>
-        {selectedHeroName.trim().length >= 2 ? <div className="grid gap-2 sm:grid-cols-2">
-          {getVoiceoverHeroTemplates(selectedHeroName).map((template) => {
-            const selected = selectedTemplateId === `hero:${template.id}`;
-            return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
-              <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
-              <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
-              {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
-            </button>;
-          })}
-        </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a Hero to see five distinct, Hero-focused script templates." : "Hero အမည်ရွေးပြီးနောက် Hero နဲ့ သက်ဆိုင်တဲ့ မတူညီသော Script Template ၅ မျိုး ပေါ်လာပါမယ်။"}</p>}
+        {selectedHeroName.trim().length >= 2 ? <>
+          <button type="button" onClick={generateHeroTemplates} disabled={busy !== null} className="btn btn-secondary inline-flex items-center gap-2">
+            <Sparkles className="h-4 w-4" />
+            {busy === "templates" ? (en ? "Creating five prompts..." : "Prompt ၅ မျိုး ဖန်တီးနေသည်...") : (heroTemplates.length ? (en ? "Generate a different set of five" : "မတူညီတဲ့ Prompt ၅ မျိုး ထပ်ဖန်တီးရန်") : (en ? "Generate five hero-specific prompts" : "Hero အလိုက် Prompt ၅ မျိုး ဖန်တီးရန်"))}
+          </button>
+          <p className="text-xs text-muted-foreground">{en ? "Each request asks Gemini to create a fresh set. It uses the script-generation quota, not the TTS quota." : "နှိပ်တိုင်း Gemini က Prompt အသစ် ၅ မျိုး ဖန်တီးပေးပါမယ်။ Script AI Quota ကိုသာ အသုံးပြုပြီး TTS Quota မသုံးပါ။"}</p>
+          {heroTemplates.length > 0 && <div className="grid gap-2 sm:grid-cols-2">
+            {heroTemplates.map((template) => {
+              const selected = selectedTemplateId === `hero:${template.id}`;
+              return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
+                <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
+                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
+              </button>;
+            })}
+          </div>}
+        </> : <p className="text-xs text-muted-foreground">{en ? "Choose a Hero to generate five fresh, distinct, Hero-focused prompts." : "Hero အမည်ရွေးပြီးနောက် မတူညီတဲ့ Hero-specific Prompt ၅ မျိုးကို AI နဲ့ ဖန်တီးနိုင်ပါမယ်။"}</p>}
       </section>
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
