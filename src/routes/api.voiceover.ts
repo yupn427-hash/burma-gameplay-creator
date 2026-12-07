@@ -21,8 +21,13 @@ function getGeminiKey(request: Request) {
   return getRuntimeEnv(request).GEMINI_API_KEY ?? "";
 }
 
-function jsonError(error: string, status: number) {
-  return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+function jsonError(error: string, status: number, requestId?: string) {
+  const headers: Record<string, string> = { "Cache-Control": "no-store" };
+  if (requestId) headers["X-Request-ID"] = requestId;
+  return Response.json(
+    { error, ...(requestId ? { requestId } : {}) },
+    { status, headers },
+  );
 }
 
 const MAX_REQUEST_BYTES = 128_000;
@@ -41,24 +46,27 @@ export const Route = createFileRoute("/api/voiceover")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const requestId = crypto.randomUUID();
+        const startedAt = Date.now();
+        const fail = (message: string, status: number) => jsonError(message, status, requestId);
         try {
           const env = getRuntimeEnv(request);
           const declaredLength = request.headers.get("content-length");
           if (declaredLength !== null) {
-            if (!/^\d+$/.test(declaredLength)) return jsonError("Request Content-Length မမှန်ကန်ပါ။", 400);
-            if (Number(declaredLength) > MAX_REQUEST_BYTES) return jsonError("Request အရွယ်အစား အလွန်ကြီးနေပါသည်။", 413);
+            if (!/^\d+$/.test(declaredLength)) return fail("Request Content-Length မမှန်ကန်ပါ။", 400);
+            if (Number(declaredLength) > MAX_REQUEST_BYTES) return fail("Request အရွယ်အစား အလွန်ကြီးနေပါသည်။", 413);
           }
 
           let requestText: string;
           try {
             requestText = await readBoundedText(request.body, MAX_REQUEST_BYTES);
           } catch (error) {
-            if (error instanceof BoundedBodyError) return jsonError("Request အရွယ်အစား အလွန်ကြီးနေပါသည်။", 413);
+            if (error instanceof BoundedBodyError) return fail("Request အရွယ်အစား အလွန်ကြီးနေပါသည်။", 413);
             throw error;
           }
           const rawBody: unknown = requestText ? JSON.parse(requestText) as unknown : null;
           if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
-            return jsonError("Request ပုံစံ မမှန်ကန်ပါ။", 400);
+            return fail("Request ပုံစံ မမှန်ကန်ပါ။", 400);
           }
           const body = rawBody as { action?: string; prompt?: string; text?: string; language?: string; voice?: string; style?: string; length?: string };
           const action = body.action;
@@ -66,7 +74,7 @@ export const Route = createFileRoute("/api/voiceover")({
 
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
-            if (prompt.length < 5 || prompt.length > 1200) return jsonError("Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။", 400);
+            if (prompt.length < 5 || prompt.length > 1200) return fail("Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။", 400);
             const length = body.length === "short" ? "short" : body.length === "long" ? "long" : body.length === "five-minute" ? "five-minute" : "standard";
             const duration = length === "short"
               ? "30-45 seconds (about 70-110 English words)"
@@ -94,21 +102,30 @@ export const Route = createFileRoute("/api/voiceover")({
                 skipAppRateLimits: true,
               },
             );
-            return Response.json({ script: result.script }, { headers: { "Cache-Control": "no-store" } });
+            return Response.json(
+              { script: result.script },
+              { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
+            );
           }
 
-          if (action !== "speak") return jsonError("မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။", 400);
+          if (action !== "speak") return fail("မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။", 400);
           const text = typeof body.text === "string" ? body.text.trim() : "";
-          if (text.length < 2 || text.length > 20000) return jsonError("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
+          if (text.length < 2 || text.length > 20000) return fail("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           if (body.style !== undefined && (typeof body.style !== "string" || body.style.trim().length > 240)) {
-            return jsonError("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၂၄၀ အတွင်း ထည့်ပါ။", 400);
+            return fail("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၂၄၀ အတွင်း ထည့်ပါ။", 400);
           }
           const style = typeof body.style === "string" && body.style.trim()
             ? body.style.trim()
             : "energetic gaming narrator";
           const apiKey = getGeminiKey(request);
-          if (!apiKey) return jsonError("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
+          if (!apiKey) {
+            console.error("Gemini TTS key unavailable", {
+              requestId,
+              durationMs: Date.now() - startedAt,
+            });
+            return fail("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
+          }
 
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
             method: "POST",
@@ -119,8 +136,14 @@ export const Route = createFileRoute("/api/voiceover")({
 
           if (!response.ok) {
             await response.body?.cancel().catch(() => undefined);
-            console.error("Gemini TTS request failed", { status: response.status });
-            return jsonError(
+            console.error("Gemini TTS request failed", {
+              requestId,
+              status: response.status,
+              durationMs: Date.now() - startedAt,
+              voice,
+              inputCharacters: text.length,
+            });
+            return fail(
               response.status === 429
                 ? "Gemini TTS Free Tier အသုံးပြုမှုကန့်သတ်ချက် ပြည့်နေပါသည်။ Quota ပြန်လည်ရရှိချိန်အထိ စောင့်ပါ။"
                 : response.status === 401 || response.status === 403
@@ -134,37 +157,54 @@ export const Route = createFileRoute("/api/voiceover")({
           try {
             responseText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
           } catch (error) {
-            if (error instanceof BoundedBodyError) return jsonError("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
+            if (error instanceof BoundedBodyError) return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
             throw error;
           }
           let payload: unknown;
           try {
             payload = responseText ? JSON.parse(responseText) as unknown : null;
           } catch {
-            return jsonError("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
+            return fail("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
           }
           const audioBytes = extractGeminiAudioBytes(payload);
-          if (!audioBytes) return jsonError("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
+          if (!audioBytes) return fail("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
+          console.info("Gemini TTS request completed", {
+            requestId,
+            durationMs: Date.now() - startedAt,
+            voice,
+            inputCharacters: text.length,
+            audioBytes: audioBytes.byteLength,
+          });
           return new Response(audioBytes.buffer as ArrayBuffer, {
             headers: {
               "Cache-Control": "no-store",
+              "X-Request-ID": requestId,
               "Content-Disposition": 'attachment; filename="burma-gameplay-voiceover.wav"',
               "Content-Type": "audio/wav",
               "X-Content-Type-Options": "nosniff",
             },
           });
         } catch (error) {
-          if (request.signal.aborted) return new Response(null, { status: 499 });
-          if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
-            return jsonError("AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။", 504);
+          if (request.signal.aborted) {
+            return new Response(null, {
+              status: 499,
+              headers: { "X-Request-ID": requestId },
+            });
           }
-          if (error instanceof SyntaxError) return jsonError("Request JSON ပုံစံ မမှန်ကန်ပါ။", 400);
+          if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+            return fail("AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။", 504);
+          }
+          if (error instanceof SyntaxError) return fail("Request JSON ပုံစံ မမှန်ကန်ပါ။", 400);
           const message = error instanceof Error ? error.message : "Unknown error";
-          console.error("Voice-over route failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
+          console.error("Voice-over route failed", {
+            requestId,
+            durationMs: Date.now() - startedAt,
+            errorName: error instanceof Error ? error.name : "UnknownError",
+          });
           const rateLimited = /AI အသုံးပြုမှု|quota|ကန့်သတ်ချက် ပြည့်/.test(message);
           const unavailable = /Provider ချိတ်ဆက်ရန်|Secret နှင့် Model|လုံခြုံရေးစနစ်/.test(message);
           const timedOut = /အချိန်ကြာနေပါသည်|timed out/i.test(message);
-          return jsonError(
+          return fail(
             rateLimited ? message : timedOut ? "AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။" : "လုပ်ဆောင်၍ မရပါ။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။",
             rateLimited ? 429 : timedOut ? 504 : unavailable ? 503 : 500,
           );
