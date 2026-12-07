@@ -20,8 +20,10 @@ vi.mock("@/components/app/ui", () => ({
 }));
 
 describe("Voice Over Studio", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.restoreAllMocks();
+    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
+    vi.mocked(waitForVoiceoverDelay).mockClear();
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -214,6 +216,47 @@ describe("Voice Over Studio", () => {
     expect(screen.getByRole("link", { name: /Download part-2.mp3/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Download part-3.mp3/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Download MP3/i })).toHaveAttribute("download", "complete.mp3");
+  });
+
+  it("waits 25 seconds and retries the same part after Gemini returns HTTP 503", async () => {
+    const pcmBase64 = btoa(String.fromCharCode(0).repeat(24_000 * 2));
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: pcmBase64 }] }] };
+    const busyResponse = new Response(JSON.stringify({
+      error: "Gemini TTS is temporarily unavailable.",
+      requestId: "voiceover-busy-503",
+    }), {
+      status: 503,
+      headers: { "Content-Type": "application/json", "X-Request-ID": "voiceover-busy-503" },
+    });
+    const audioResponse = () => new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(busyResponse)
+      .mockImplementation(() => Promise.resolve(audioResponse()));
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-retry-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4), { timeout: 5000 });
+    const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
+    expect(requests[0].text).toBe(requests[1].text);
+    expect(requests[2].text).not.toBe(requests[1].text);
+    expect(requests[3].text).not.toBe(requests[2].text);
+
+    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
+    expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(3);
+    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(1, 25_000, expect.any(AbortSignal));
+    expect(toastMocks.info).toHaveBeenCalledWith("Gemini is busy, retrying in 25 seconds...");
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
+    expect(toastMocks.error).not.toHaveBeenCalled();
   });
 
   it("shows the server request ID when voice generation fails", async () => {
