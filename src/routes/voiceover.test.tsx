@@ -4,10 +4,26 @@ const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: v
 const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
-vi.mock("@/lib/voiceover-audio-client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/voiceover-audio-client")>();
-  return { ...actual, waitForVoiceoverDelay: voiceoverDelayMocks.wait };
-});
+vi.mock("@/lib/voiceover-audio-client", () => ({
+  wrapGeminiResponseAsWav: vi.fn(() => new Blob([new Uint8Array(46)], { type: "audio/wav" })),
+  splitVoiceoverScriptIntoThreeParts: vi.fn((script: string) => {
+    const sentences = script.split(/(?<=[.!?။])\\s+/u).map((part) => part.trim()).filter(Boolean);
+    if (sentences.length === 3) return sentences as [string, string, string];
+    const midpoint = Math.floor(script.length / 3);
+    const secondMidpoint = Math.floor(script.length * 2 / 3);
+    return [script.slice(0, midpoint).trim(), script.slice(midpoint, secondMidpoint).trim(), script.slice(secondMidpoint).trim()] as [string, string, string];
+  }),
+  waitForVoiceoverDelay: voiceoverDelayMocks.wait,
+}));
+
+vi.mock("@/lib/voiceover-mp3", () => ({
+  buildVoiceoverMp3Bundle: vi.fn(async () => ({
+    combinedWav: new Blob([new Uint8Array(46)], { type: "audio/wav" }),
+    partMp3: [1, 2, 3].map(() => new Blob(["mp3"], { type: "audio/mpeg" })),
+    completeMp3: new Blob(["mp3"], { type: "audio/mpeg" }),
+  })),
+  convertWavToMp3: vi.fn(async () => new Blob(["mp3"], { type: "audio/mpeg" })),
+}));
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
