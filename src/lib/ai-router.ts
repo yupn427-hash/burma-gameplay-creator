@@ -54,37 +54,25 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
   let kind: AiRouteKind = "fast";
   if (/hero-encyclopedia|analytics|analysis|strategy|troubleshoot|coach|compare|research/.test(normalizedTask) || input.length > 6000) kind = "reasoning";
   else if (/caption|script|idea|creative|content|story|hook|title|description/.test(normalizedTask)) kind = "creative";
-  const configuredPreference = kind === "fast" ? env.AI_PROVIDER_FAST || env.AI_PROVIDER :
-    kind === "reasoning" ? env.AI_PROVIDER_REASONING || env.AI_PROVIDER : env.AI_PROVIDER_CREATIVE || env.AI_PROVIDER;
-  const randomMode = configuredPreference?.trim().toLowerCase() === "random";
-  const preferred: AiProvider = isProvider(configuredPreference) ? configuredPreference : "gemini";
-  const fallbackOrder = (env.AI_FALLBACK_PROVIDERS || "gemini,openrouter,cloudflare,openai").split(",").map((value) => value.trim().toLowerCase()).filter(isProvider);
-  let order: AiProvider[];
-  if (randomMode) {
-    order = [...PROVIDERS];
-    for (let index = order.length - 1; index > 0; index -= 1) {
-      const swapIndex = Math.floor(Math.random() * (index + 1));
-      [order[index], order[swapIndex]] = [order[swapIndex], order[index]];
-    }
-  } else order = [preferred, ...fallbackOrder].filter((provider, index, all) => all.indexOf(provider) === index);
+
+  const configuredModel = kind === "fast"
+    ? env.GEMINI_MODEL_FAST || env.AI_MODEL_FAST
+    : kind === "reasoning"
+      ? env.GEMINI_MODEL_REASONING || env.AI_MODEL_REASONING
+      : env.GEMINI_MODEL_CREATIVE || env.AI_MODEL_CREATIVE;
+  const model = configuredModel?.trim() || env.GEMINI_MODEL?.trim() || env.AI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
   const candidates: AiProviderCandidate[] = [];
-  for (const provider of order) {
-    if (provider === "gemini") {
-      const keySlots: Array<"primary" | "backup"> = [];
-      if (env.GEMINI_API_KEY?.trim()) keySlots.push("primary");
-      if (env.GEMINI_API_KEY_BACKUP?.trim()) keySlots.push("backup");
-      for (const apiKeySlot of keySlots) {
-        for (const model of providerModels(provider, kind, env)) {
-          candidates.push({ provider, model, apiKeySlot });
-        }
-      }
-      continue;
-    }
-    if (!providerKey(provider, env)?.trim()) continue;
-    for (const model of providerModels(provider, kind, env)) {
-      candidates.push({ provider, model });
-    }
+
+  if (env.GEMINI_API_KEY?.trim()) {
+    candidates.push({ provider: "gemini", model, apiKeySlot: "primary" });
   }
-  if (!candidates.length) return { kind, candidates: [{ provider: preferred, model: providerModels(preferred, kind, env)[0] || "unconfigured-model" }] };
+  if (env.GEMINI_API_KEY_BACKUP?.trim()) {
+    candidates.push({ provider: "gemini", model, apiKeySlot: "backup" });
+  }
+
+  if (candidates.length === 0) {
+    candidates.push({ provider: "gemini", model, apiKeySlot: "primary" });
+  }
+
   return { kind, candidates };
 }
