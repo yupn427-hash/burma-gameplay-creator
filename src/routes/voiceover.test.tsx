@@ -1,6 +1,48 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+const voiceoverMp3Mocks = vi.hoisted(() => ({ build: vi.fn() }));
+
+vi.mock("@/lib/voiceover-mp3", () => ({
+  buildVoiceoverMp3Bundle: voiceoverMp3Mocks.build,
+  convertWavToMp3: vi.fn(),
+}));
+
+function createGeminiPcmResponse(): Response {
+  const payload = {
+    steps: [{ type: "model_output", content: [{ type: "audio", data: btoa("\\0\\0") }] }],
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function stubVoiceoverObjectUrls(): void {
+  const NativeURL = globalThis.URL;
+  let sequence = 0;
+  class URLWithObjectUrls extends NativeURL {}
+  Object.defineProperty(URLWithObjectUrls, "createObjectURL", {
+    configurable: true,
+    value: vi.fn(() => `blob:voiceover-test-${++sequence}`),
+  });
+  vi.stubGlobal("URL", URLWithObjectUrls);
+}
+
+async function flushVoiceoverMicrotasks(): Promise<void> {
+  await act(async () => {
+    for (let index = 0; index < 12; index += 1) await Promise.resolve();
+  });
+}
+
+function createVoiceoverMp3Bundle() {
+  const combinedWav = new Blob([new Uint8Array(46)], { type: "audio/wav" });
+  const partMp3 = Array.from({ length: 3 }, () =>
+    new Blob([new Uint8Array([1, 2, 3])], { type: "audio/mpeg" }),
+  );
+  const completeMp3 = new Blob([new Uint8Array([4, 5, 6])], { type: "audio/mpeg" });
+  return { combinedWav, partMp3, completeMp3 };
+}
 
 vi.mock("@/lib/voiceover-storage", () => ({
   deleteVoiceoverAudio: vi.fn().mockResolvedValue(undefined),
@@ -250,3 +292,192 @@ describe("Voice Over Studio", () => {
     expect(estimateVoiceoverSeconds("", "my")).toBe(0);
   });
 });
+
+  it("runs all three Gemini TTS parts sequentially, enforces the 25-second cooldown, and exposes every MP3 download", async () => {
+    vi.useFakeTimers();
+    stubVoiceoverObjectUrls();
+    const requestTimes: number[] = [];
+    const requestBodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requestTimes.push(Date.now());
+      requestBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return createGeminiPcmResponse();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const bundle = createVoiceoverMp3Bundle();
+    voiceoverMp3Mocks.build.mockResolvedValue(bundle);
+
+    try {
+      render(<Page />);
+      const editor = screen.getByLabelText(/Voice-over script/i);
+      fireEvent.change(editor, {
+        target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+      });
+      const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+      await waitFor(() => expect(generateButton).not.toBeDisabled());
+
+      await act(async () => {
+        fireEvent.click(generateButton);
+        await vi.runAllTimersAsync();
+        for (let index = 0; index < 12; index += 1) await Promise.resolve();
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(requestTimes).toEqual([0, 25_000, 50_000]);
+      expect(requestBodies).toHaveLength(3);
+      expect(requestBodies.every((body) => body.action === "speak")).toBe(true);
+      expect(requestBodies.map((body) => body.text).every((part) => typeof part === "string" && part.length > 0)).toBe(true);
+      expect(new Set(requestBodies.map((body) => body.text)).size).toBe(3);
+      expect(voiceoverMp3Mocks.build).toHaveBeenCalledTimes(1);
+      expect(voiceoverMp3Mocks.build).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.any(Blob), expect.any(Blob), expect.any(Blob)]),
+        expect.any(AbortSignal),
+      );
+      expect(screen.getByRole("link", { name: /Download part-1\.mp3/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Download part-2\.mp3/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Download part-3\.mp3/i })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: /Download MP3/i })).toHaveAttribute("download", "complete.mp3");
+      expect(toastMocks.success).toHaveBeenCalledWith("Three-part voice-over and complete.mp3 are ready.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retries a Gemini 503 on the same part after 25 seconds before requesting the next part", async () => {
+    vi.useFakeTimers();
+    stubVoiceoverObjectUrls();
+    const requestTimes: number[] = [];
+    const requestBodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requestTimes.push(Date.now());
+      requestBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      if (requestTimes.length === 1) {
+        return new Response(JSON.stringify({ error: "Gemini is busy" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return createGeminiPcmResponse();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    voiceoverMp3Mocks.build.mockResolvedValue(createVoiceoverMp3Bundle());
+
+    try {
+      render(<Page />);
+      fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+        target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+      });
+      const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+      await waitFor(() => expect(generateButton).not.toBeDisabled());
+
+      await act(async () => {
+        fireEvent.click(generateButton);
+        await vi.runAllTimersAsync();
+        for (let index = 0; index < 12; index += 1) await Promise.resolve();
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(requestTimes).toEqual([0, 25_000, 50_000, 75_000]);
+      expect(requestBodies[0].text).toBe(requestBodies[1].text);
+      expect(requestBodies[1].text).not.toBe(requestBodies[2].text);
+      expect(toastMocks.info).toHaveBeenCalledWith("Gemini is busy, retrying in 25 seconds...");
+      expect(toastMocks.success).toHaveBeenCalledWith("Three-part voice-over and complete.mp3 are ready.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops after exactly three failed 503 attempts and does not request later parts", async () => {
+    vi.useFakeTimers();
+    const requestTimes: number[] = [];
+    const fetchMock = vi.fn(async () => {
+      requestTimes.push(Date.now());
+      return new Response(JSON.stringify({ error: "Gemini is busy" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      render(<Page />);
+      fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+        target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+      });
+      const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+      await waitFor(() => expect(generateButton).not.toBeDisabled());
+
+      await act(async () => {
+        fireEvent.click(generateButton);
+        await vi.runAllTimersAsync();
+        for (let index = 0; index < 12; index += 1) await Promise.resolve();
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(requestTimes).toEqual([0, 25_000, 50_000]);
+      expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
+      expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining("Gemini is busy"));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels during the cooldown without issuing the next Gemini request", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(createGeminiPcmResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      render(<Page />);
+      fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+        target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+      });
+      const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+      await waitFor(() => expect(generateButton).not.toBeDisabled());
+
+      await act(async () => {
+        fireEvent.click(generateButton);
+        for (let index = 0; index < 12; index += 1) await Promise.resolve();
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Part 1\/3 complete\. Waiting 25 seconds/i)).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: /Cancel generation/i }));
+      await flushVoiceoverMicrotasks();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(toastMocks.info).toHaveBeenCalledWith("Voice generation cancelled.");
+      expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts an in-flight Gemini TTS request and does not continue to another part", async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new DOMException("The operation was aborted.", "AbortError"));
+        }, { once: true });
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const requestSignal = (fetchMock.mock.calls[0][1] as RequestInit).signal;
+    fireEvent.click(screen.getByRole("button", { name: /Cancel generation/i }));
+    await flushVoiceoverMicrotasks();
+
+    expect(requestSignal?.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
+    expect(toastMocks.info).toHaveBeenCalledWith("Voice generation cancelled.");
+  });
