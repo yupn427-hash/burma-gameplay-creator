@@ -161,12 +161,24 @@ export const Route = createFileRoute("/api/voiceover")({
             throw error;
           }
           let payload: unknown;
+          const jsonParseStartedAt = performance.now();
           try {
             payload = responseText ? JSON.parse(responseText) as unknown : null;
+            console.info("Voice-over diagnostic stage", {
+              requestId,
+              stage: "gemini-json-parse",
+              durationMs: performance.now() - jsonParseStartedAt,
+              responseCharacters: responseText.length,
+            });
           } catch {
             return fail("Gemini မှ ဖတ်ရှုနိုင်သော response မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
           }
-          const audioBytes = extractGeminiAudioBytes(payload);
+          const audioBytes = extractGeminiAudioBytes(payload, (measurement) => {
+            console.info("Voice-over diagnostic stage", {
+              requestId,
+              ...measurement,
+            });
+          });
           if (!audioBytes) return fail("Gemini မှ မှန်ကန်သော WAV အသံဖိုင် မရရှိပါ။ ထပ်စမ်းကြည့်ပါ။", 502);
           console.info("Gemini TTS request completed", {
             requestId,
