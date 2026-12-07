@@ -3,6 +3,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
+vi.mock("@/lib/voiceover-audio-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/voiceover-audio-client")>();
+  return { ...actual, waitForVoiceoverDelay: vi.fn().mockResolvedValue(undefined) };
+});
+
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
 vi.mock("@/components/app/ui", () => ({
@@ -166,9 +171,9 @@ describe("Voice Over Studio", () => {
     await waitFor(() => expect(editor.value).toBe("Hello <short pause> world"));
   });
 
-  it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
-    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: audioWavBase64 }] }] };
+  it("sends three sequential PCM requests and exposes three MP3 parts plus the combined MP3", async () => {
+    const pcmBase64 = btoa("\\0".repeat(24_000 * 2));
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: pcmBase64 }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
@@ -179,7 +184,7 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
-      target: { value: "Hello gaming world" },
+      target: { value: "Hello first section. Gaming second section. World third section." },
     });
     fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
       target: { value: "Speak clearly and confidently at a fast pace." },
@@ -188,17 +193,27 @@ describe("Voice Over Studio", () => {
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    const request = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(JSON.parse(String(request.body))).toMatchObject({
-      action: "speak",
-      text: "Hello gaming world",
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 5000 });
+    const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
+    expect(requests).toHaveLength(3);
+    expect(requests.map((request) => request.action)).toEqual(["speak", "speak", "speak"]);
+    expect(requests.map((request) => request.text).join(" ")).toContain("Hello first section. Gaming second section. World third section.");
+    expect(requests[0]).toMatchObject({
+      text: expect.stringContaining("Hello first section."),
       style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
     });
-    await waitFor(() => expect(toastMocks.success.mock.calls.length + toastMocks.error.mock.calls.length).toBeGreaterThan(0));
+    const { waitForVoiceoverDelay } = await import("@/lib/voiceover-audio-client");
+    expect(waitForVoiceoverDelay).toHaveBeenCalledTimes(2);
+    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(1, 25_000, expect.any(AbortSignal));
+    expect(waitForVoiceoverDelay).toHaveBeenNthCalledWith(2, 25_000, expect.any(AbortSignal));
+
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
     expect(toastMocks.error.mock.calls).toEqual([]);
-    expect(toastMocks.success).toHaveBeenCalled();
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download part-1.mp3/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download part-2.mp3/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download part-3.mp3/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Download MP3/i })).toHaveAttribute("download", "complete.mp3");
   });
 
   it("shows the server request ID when voice generation fails", async () => {
