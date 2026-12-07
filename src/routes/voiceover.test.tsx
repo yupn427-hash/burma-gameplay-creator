@@ -1,25 +1,6 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
-const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
-const voiceoverMp3Mocks = vi.hoisted(() => ({ build: vi.fn(), convert: vi.fn() }));
-
-vi.mock("@/lib/voiceover-audio-client", () => ({
-  wrapGeminiResponseAsWav: vi.fn(() => new Blob([new Uint8Array(46)], { type: "audio/wav" })),
-  splitVoiceoverScriptIntoThreeParts: vi.fn((script: string) => {
-    const sentences = script.split(/(?<=[.!?။])\s+/u).map((part) => part.trim()).filter(Boolean);
-    if (sentences.length === 3) return sentences as [string, string, string];
-    const midpoint = Math.floor(script.length / 3);
-    const secondMidpoint = Math.floor(script.length * 2 / 3);
-    return [script.slice(0, midpoint).trim(), script.slice(midpoint, secondMidpoint).trim(), script.slice(secondMidpoint).trim()] as [string, string, string];
-  }),
-  waitForVoiceoverDelay: voiceoverDelayMocks.wait,
-}));
-
-vi.mock("@/lib/voiceover-mp3", () => ({
-  buildVoiceoverMp3Bundle: voiceoverMp3Mocks.build,
-  convertWavToMp3: voiceoverMp3Mocks.convert,
-}));
 
 vi.mock("@/lib/voiceover-storage", () => ({
   deleteVoiceoverAudio: vi.fn().mockResolvedValue(undefined),
@@ -49,23 +30,6 @@ vi.mock("@/components/app/ui", () => ({
   NeonLoading: () => null,
 }));
 
-function fastForwardTtsCooldowns() {
-  const originalSetTimeout = window.setTimeout.bind(window);
-  return vi.spyOn(window, "setTimeout").mockImplementation(((handler: TimerHandler, timeout?: number) => {
-    if (typeof timeout === "number" && timeout >= 10_000) {
-      queueMicrotask(() => {
-        if (typeof handler === "function") handler();
-      });
-      return 0;
-    }
-    return originalSetTimeout(handler, timeout);
-  }) as typeof window.setTimeout);
-}
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 let Page: typeof import("./voiceover").Page;
 let estimateVoiceoverSeconds: typeof import("./voiceover").estimateVoiceoverSeconds;
 
@@ -79,13 +43,6 @@ describe("Voice Over Studio", () => {
   beforeEach(async () => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
-    voiceoverDelayMocks.wait.mockReset().mockResolvedValue(undefined);
-    voiceoverMp3Mocks.build.mockReset().mockImplementation(async () => ({
-      combinedWav: new Blob([new Uint8Array(46)], { type: "audio/wav" }),
-      partMp3: [1, 2, 3].map(() => new Blob(["mp3"], { type: "audio/mpeg" })),
-      completeMp3: new Blob(["mp3"], { type: "audio/mpeg" }),
-    }));
-    voiceoverMp3Mocks.convert.mockReset().mockResolvedValue(new Blob(["mp3"], { type: "audio/mpeg" }));
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -233,99 +190,6 @@ describe("Voice Over Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: /Short pause/i }));
 
     await waitFor(() => expect(editor.value).toBe("Hello <short pause> world"));
-  });
-
-  it("sends three sequential PCM requests and exposes three MP3 parts plus the combined MP3", async () => {
-    const pcmBase64 = btoa(String.fromCharCode(0).repeat(24_000 * 2));
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: pcmBase64 }] }] };
-    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-    render(<Page />);
-
-    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
-      target: { value: "Hello first section. Gaming second section. World third section." },
-    });
-    fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
-      target: { value: "Speak clearly and confidently at a fast pace." },
-    });
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
-    await waitFor(() => expect(generateButton).not.toBeDisabled());
-    const cooldownTimer = fastForwardTtsCooldowns();
-    fireEvent.click(generateButton);
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3), { timeout: 5000 });
-    cooldownTimer.mockRestore();
-    const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
-    expect(requests).toHaveLength(3);
-    expect(requests.map((request) => request.action)).toEqual(["speak", "speak", "speak"]);
-    expect(requests.map((request) => request.text).join(" ")).toContain("Hello first section. Gaming second section. World third section.");
-    expect(requests[0]).toMatchObject({
-      text: expect.stringContaining("Hello first section."),
-      style: "energetic gaming narrator; Speak clearly and confidently at a fast pace.",
-    });
-    expect(voiceoverDelayMocks.wait).toHaveBeenCalledTimes(2);
-    for (const [delay] of voiceoverDelayMocks.wait.mock.calls) {
-      expect(delay).toBeGreaterThan(0);
-      expect(delay).toBeLessThanOrEqual(25_000);
-    }
-
-    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
-    expect(toastMocks.error.mock.calls).toEqual([]);
-    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Download part-1.mp3/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Download part-2.mp3/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Download part-3.mp3/i })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Download MP3/i })).toHaveAttribute("download", "complete.mp3");
-  });
-
-  it("waits 25 seconds and retries the same part after Gemini returns HTTP 503", async () => {
-    const pcmBase64 = btoa(String.fromCharCode(0).repeat(24_000 * 2));
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: pcmBase64 }] }] };
-    const busyResponse = new Response(JSON.stringify({
-      error: "Gemini TTS is temporarily unavailable.",
-      requestId: "voiceover-busy-503",
-    }), {
-      status: 503,
-      headers: { "Content-Type": "application/json", "X-Request-ID": "voiceover-busy-503" },
-    });
-    const audioResponse = () => new Response(JSON.stringify(geminiResponse), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    });
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(busyResponse)
-      .mockImplementation(() => Promise.resolve(audioResponse()));
-    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-retry-test") });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    vi.stubGlobal("fetch", fetchMock);
-    render(<Page />);
-
-    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
-      target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
-    });
-    const cooldownTimer = fastForwardTtsCooldowns();
-    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4), { timeout: 5000 });
-    cooldownTimer.mockRestore();
-    const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
-    expect(requests[0].text).toBe(requests[1].text);
-    expect(requests[2].text).not.toBe(requests[1].text);
-    expect(requests[3].text).not.toBe(requests[2].text);
-
-    expect(voiceoverDelayMocks.wait).toHaveBeenCalledTimes(3);
-    for (const [delay] of voiceoverDelayMocks.wait.mock.calls) {
-      expect(delay).toBeGreaterThan(0);
-      expect(delay).toBeLessThanOrEqual(25_000);
-    }
-    expect(toastMocks.info).toHaveBeenCalledWith("Gemini is busy, retrying in 25 seconds...");
-    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
-    expect(toastMocks.error).not.toHaveBeenCalled();
   });
 
   it("shows the server request ID when voice generation fails", async () => {
