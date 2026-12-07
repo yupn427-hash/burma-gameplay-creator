@@ -362,7 +362,8 @@ export function Page() {
     setBusy("speak");
     try {
       const requestedScript = script.trim();
-      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: customStyle.trim() ? `${style}; ${customStyle.trim()}` : style }, controller.signal);
+      const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
+      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: deliveryStyle }, controller.signal);
       if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       const url = URL.createObjectURL(blob);
       clearAudio();
