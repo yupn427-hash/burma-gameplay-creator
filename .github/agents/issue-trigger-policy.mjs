@@ -108,6 +108,17 @@ export function validateTaskInput({ eventName, inputTask = "", issueBody = "" } 
   return { valid: true, task, errorKind: "", reasonCode: "" };
 }
 
+export function createTaskOutputDelimiter(task, uuidFactory = randomUUID) {
+  if (typeof task !== "string") throw new TypeError("Task must be a string.");
+  if (typeof uuidFactory !== "function") throw new TypeError("UUID factory must be a function.");
+
+  let delimiter = "TASK_" + uuidFactory().replace(/-/g, "");
+  while (task.split(/\r?\n/).includes(delimiter)) {
+    delimiter = "TASK_" + uuidFactory().replace(/-/g, "");
+  }
+  return delimiter;
+}
+
 function runTaskValidation() {
   const result = validateTaskInput({
     eventName: process.env.EVENT_NAME,
@@ -119,10 +130,7 @@ function runTaskValidation() {
 
   const lines = [];
   if (result.valid) {
-    let delimiter = "TASK_" + randomUUID().replace(/-/g, "");
-    while (result.task.split(/\r?\n/).includes(delimiter)) {
-      delimiter = "TASK_" + randomUUID().replace(/-/g, "");
-    }
+    const delimiter = createTaskOutputDelimiter(result.task);
     lines.push("task<<" + delimiter, result.task, delimiter);
   }
   const message = result.valid ? "" : "Task input validation failed: " + result.reasonCode + ".";
