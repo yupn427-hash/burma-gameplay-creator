@@ -129,6 +129,47 @@ describe("Voice Over Studio", () => {
     expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
   });
 
+  it("organizes a script into four spoken sections without adding spoken headings", async () => {
+    const source = "This is a long enough script paragraph for a clear opening hook with context and a promise.\\n\\nThe main story explains the gameplay choices and the reasoning behind them in detail.\\n\\nThe climax describes the most important decision and its consequences in the match.\\n\\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
+    const structured = "Opening hook with a clear promise for the viewer.\\n\\nThe main story explains the gameplay choices and the reasoning behind each decision.\\n\\nThe climax focuses on the decisive team fight and the turning point.\\n\\nThe ending summarizes the lesson and gives viewers a practical takeaway.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: structured }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source } });
+    fireEvent.click(screen.getByRole("button", { name: /Organize into Hook \/ Main Story \/ Climax \/ Ending/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      action: "structure-script",
+      language: "en",
+      text: source,
+    });
+    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(structured);
+    expect(screen.getByRole("combobox", { name: /Select paragraph/i })).toHaveTextContent("Hook");
+  });
+
+  it("rewrites only the selected script paragraph", async () => {
+    const source = "First paragraph with a clear point and enough detail for spoken narration.\\n\\nSecond paragraph remains unchanged and explains the next gameplay idea.";
+    const rewritten = "The opening paragraph now sounds more natural, direct, and engaging for a spoken gaming narration.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: rewritten }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source } });
+    fireEvent.click(screen.getByRole("button", { name: /Rewrite selected paragraph/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      action: "rewrite-paragraph",
+      text: "First paragraph with a clear point and enough detail for spoken narration.",
+    });
+    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toContain(rewritten);
+    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toContain("Second paragraph remains unchanged");
+  });
+
   it("inserts official speech cues at the selected script cursor", async () => {
     render(<Page />);
     const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
