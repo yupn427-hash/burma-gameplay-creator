@@ -643,12 +643,24 @@ jobs:
     if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    environment:
+      name: agent-pr-approval
     permissions:
       contents: write
       pull-requests: write
       issues: write
       actions: read
     steps:
+      - name: Fail closed unless the approval environment is explicitly enabled
+        env:
+          APPROVAL_GATE: ${{ vars.AGENT_PR_APPROVAL_GATE }}
+        run: |
+          set -euo pipefail
+          if [ "$APPROVAL_GATE" != "enabled" ]; then
+            echo "::error::The agent-pr-approval environment must have AGENT_PR_APPROVAL_GATE=enabled. Configure required reviewers before enabling this marker."
+            exit 1
+          fi
+          echo "Approval environment configuration marker found."
       - name: Check out exact trusted base
         uses: actions/checkout@v4
         with:
