@@ -8,7 +8,7 @@ import { Page, estimateVoiceoverSeconds } from "./voiceover";
 vi.mock("@/lib/voiceover-audio-client", () => ({
   wrapGeminiResponseAsWav: vi.fn(() => new Blob([new Uint8Array(46)], { type: "audio/wav" })),
   splitVoiceoverScriptIntoThreeParts: vi.fn((script: string) => {
-    const sentences = script.split(/(?<=[.!?။])\\s+/u).map((part) => part.trim()).filter(Boolean);
+    const sentences = script.split(/(?<=[.!?။])\s+/u).map((part) => part.trim()).filter(Boolean);
     if (sentences.length === 3) return sentences as [string, string, string];
     const midpoint = Math.floor(script.length / 3);
     const secondMidpoint = Math.floor(script.length * 2 / 3);
