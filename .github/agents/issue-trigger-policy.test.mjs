@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { APPROVAL_LABEL, evaluateIssueTrigger } from "./issue-trigger-policy.mjs";
+import { APPROVAL_LABEL, evaluateIssueTrigger, validateTaskInput } from "./issue-trigger-policy.mjs";
 
 const base = {
   eventName: "issues",
@@ -206,4 +206,96 @@ test("matches approved maintainer logins case-insensitively", () => {
     approvers: "OWNER, maintainer",
   });
   assert.equal(result.allowed, true);
+});
+
+
+test("classifies issue input without the task marker", () => {
+  const result = validateTaskInput({ eventName: "issues", issueBody: "A task without its marker" });
+  assert.equal(result.valid, false);
+  assert.equal(result.errorKind, "task_input_error");
+  assert.equal(result.reasonCode, "missing_task_marker");
+});
+
+test("classifies marker-only and whitespace-only issue input as empty_task", () => {
+  for (const issueBody of [
+    "<!-- ai-agent-task -->",
+    "  <!-- ai-agent-task -->  ",
+    "<!-- ai-agent-task -->\n   \n\t",
+  ]) {
+    const result = validateTaskInput({ eventName: "issues", issueBody });
+    assert.equal(result.valid, false);
+    assert.equal(result.errorKind, "task_input_error");
+    assert.equal(result.reasonCode, "empty_task");
+  }
+});
+
+test("accepts issue task text at exactly 5000 characters", () => {
+  const result = validateTaskInput({
+    eventName: "issues",
+    issueBody: "<!-- ai-agent-task -->\n" + "a".repeat(5000),
+  });
+  assert.equal(result.valid, true);
+  assert.equal(Array.from(result.task).length, 5000);
+});
+
+test("rejects issue task text at 5001 characters", () => {
+  const result = validateTaskInput({
+    eventName: "issues",
+    issueBody: "<!-- ai-agent-task -->\n" + "a".repeat(5001),
+  });
+  assert.equal(result.valid, false);
+  assert.equal(result.reasonCode, "task_too_long");
+});
+
+test("preserves valid multiline issue task text", () => {
+  const result = validateTaskInput({
+    eventName: "issues",
+    issueBody: "Issue title\n<!-- ai-agent-task -->\nFirst line\nSecond line",
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.task, "Issue title\nFirst line\nSecond line");
+});
+
+test("validates workflow_dispatch task input without requiring an issue marker", () => {
+  const result = validateTaskInput({
+    eventName: "workflow_dispatch",
+    inputTask: "  Manual task\nwith details  ",
+  });
+  assert.equal(result.valid, true);
+  assert.equal(result.task, "Manual task\nwith details");
+});
+
+test("classifies empty and oversized workflow_dispatch input", () => {
+  const empty = validateTaskInput({ eventName: "workflow_dispatch", inputTask: " \n " });
+  const oversized = validateTaskInput({
+    eventName: "workflow_dispatch",
+    inputTask: "a".repeat(5001),
+  });
+  assert.equal(empty.reasonCode, "empty_task");
+  assert.equal(oversized.reasonCode, "task_too_long");
+});
+
+test("CLI writes a structured task_input_error output before exiting unsuccessfully", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "task-validation-"));
+  const outputPath = path.join(dir, "output.txt");
+  try {
+    assert.throws(() => {
+      execFileSync(process.execPath, [".github/agents/issue-trigger-policy.mjs"], {
+        env: {
+          ...process.env,
+          MODE: "validate-task",
+          EVENT_NAME: "issues",
+          ISSUE_BODY: "<!-- ai-agent-task -->",
+          GITHUB_OUTPUT: outputPath,
+        },
+        stdio: "pipe",
+      });
+    });
+    const output = fs.readFileSync(outputPath, "utf8");
+    assert.match(output, /error_kind=task_input_error/);
+    assert.match(output, /error_reason=empty_task/);
+    assert.match(output, /error_message=Task input validation failed: empty_task\./);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

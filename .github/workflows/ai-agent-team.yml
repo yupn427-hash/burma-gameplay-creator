@@ -158,6 +158,8 @@ jobs:
     outputs:
       base_sha: ${{ steps.base.outputs.sha }}
       outcome: ${{ steps.agents.outputs.outcome }}
+      task_error_kind: ${{ steps.task.outputs.error_kind }}
+      task_error_message: ${{ steps.task.outputs.error_message }}
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -171,17 +173,11 @@ jobs:
       - name: Validate task input
         id: task
         env:
+          MODE: validate-task
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TASK: ${{ inputs.task }}
           ISSUE_BODY: ${{ github.event.issue.body }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then TASK="$INPUT_TASK"; else TASK="$(printf '%s' "$ISSUE_BODY" | sed '/<!-- ai-agent-task -->/d')"; fi
-          if [ -z "$(printf '%s' "$TASK" | tr -d '[:space:]')" ] || [ "${#TASK}" -gt 5000 ]; then
-            echo "Task must contain 1-5000 characters."
-            exit 1
-          fi
-          { echo 'task<<TASK_EOF'; printf '%s\n' "$TASK"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
+        run: node .github/agents/issue-trigger-policy.mjs
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -404,7 +400,7 @@ jobs:
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
-    name: Report quota or provider failure to task issue
+    name: Report classified task failure to originating issue
     needs: [generate]
     if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
     runs-on: ubuntu-latest
@@ -424,9 +420,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ID: ${{ inputs.task_id }}
+          TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
+          TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
         run: |
           set -euo pipefail
-          if [ -s /tmp/agent-error/agent-error.json ]; then
+          if [ "$TASK_ERROR_KIND" = "task_input_error" ]; then
+            jq -n --arg kind "$TASK_ERROR_KIND" --arg message "$TASK_ERROR_MESSAGE" \
+              '{kind: $kind, retry_after: null, message: $message}' > /tmp/agent-error.json
+          elif [ -s /tmp/agent-error/agent-error.json ]; then
             cp /tmp/agent-error/agent-error.json /tmp/agent-error.json
           else
             printf '{"kind":"unknown_error","retry_after":null,"message":"Agent workflow failed before a structured provider error was recorded."}' > /tmp/agent-error.json
