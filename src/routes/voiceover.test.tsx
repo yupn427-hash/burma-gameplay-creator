@@ -10,7 +10,7 @@ vi.mock("@/lib/voiceover-mp3", () => ({
 
 function createGeminiPcmResponse(): Response {
   const payload = {
-    steps: [{ type: "model_output", content: [{ type: "audio", data: btoa("\\0\\0") }] }],
+    steps: [{ type: "model_output", content: [{ type: "audio", data: btoa(String.fromCharCode(0, 0)) }] }],
   };
   return new Response(JSON.stringify(payload), {
     status: 200,
@@ -314,7 +314,7 @@ describe("Voice Over Studio", () => {
       const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
       await waitFor(() => expect(generateButton).not.toBeDisabled());
       vi.useFakeTimers();
-      vi.setSystemTime(0);
+      vi.setSystemTime(1_000_000);
 
       await act(async () => {
         fireEvent.click(generateButton);
@@ -323,7 +323,7 @@ describe("Voice Over Studio", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(requestTimes).toEqual([0, 25_000, 50_000]);
+      expect(requestTimes).toEqual([1_000_000, 1_025_000, 1_050_000]);
       expect(requestBodies).toHaveLength(3);
       expect(requestBodies.every((body) => body.action === "speak")).toBe(true);
       expect(requestBodies.map((body) => body.text).every((part) => typeof part === "string" && part.length > 0)).toBe(true);
@@ -370,7 +370,7 @@ describe("Voice Over Studio", () => {
       const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
       await waitFor(() => expect(generateButton).not.toBeDisabled());
       vi.useFakeTimers();
-      vi.setSystemTime(0);
+      vi.setSystemTime(1_000_000);
 
       await act(async () => {
         fireEvent.click(generateButton);
@@ -379,7 +379,7 @@ describe("Voice Over Studio", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(4);
-      expect(requestTimes).toEqual([0, 25_000, 50_000, 75_000]);
+      expect(requestTimes).toEqual([1_000_000, 1_025_000, 1_050_000, 1_075_000]);
       expect(requestBodies[0].text).toBe(requestBodies[1].text);
       expect(requestBodies[1].text).not.toBe(requestBodies[2].text);
       expect(toastMocks.info).toHaveBeenCalledWith("Gemini is busy, retrying in 25 seconds...");
@@ -408,7 +408,7 @@ describe("Voice Over Studio", () => {
       const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
       await waitFor(() => expect(generateButton).not.toBeDisabled());
       vi.useFakeTimers();
-      vi.setSystemTime(0);
+      vi.setSystemTime(1_000_000);
 
       await act(async () => {
         fireEvent.click(generateButton);
@@ -417,7 +417,7 @@ describe("Voice Over Studio", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(requestTimes).toEqual([0, 25_000, 50_000]);
+      expect(requestTimes).toEqual([1_000_000, 1_025_000, 1_050_000]);
       expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
       expect(toastMocks.error).toHaveBeenCalledWith(expect.stringContaining("Gemini is busy"));
     } finally {
@@ -437,7 +437,7 @@ describe("Voice Over Studio", () => {
       const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
       await waitFor(() => expect(generateButton).not.toBeDisabled());
       vi.useFakeTimers();
-      vi.setSystemTime(0);
+      vi.setSystemTime(1_000_000);
 
       await act(async () => {
         fireEvent.click(generateButton);
