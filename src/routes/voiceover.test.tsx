@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const voiceoverDelayMocks = vi.hoisted(() => ({ wait: vi.fn().mockResolvedValue(undefined) }));
+const voiceoverMp3Mocks = vi.hoisted(() => ({ build: vi.fn(), convert: vi.fn() }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
 vi.mock("@/lib/voiceover-audio-client", () => ({
@@ -17,12 +18,8 @@ vi.mock("@/lib/voiceover-audio-client", () => ({
 }));
 
 vi.mock("@/lib/voiceover-mp3", () => ({
-  buildVoiceoverMp3Bundle: vi.fn(async () => ({
-    combinedWav: new Blob([new Uint8Array(46)], { type: "audio/wav" }),
-    partMp3: [1, 2, 3].map(() => new Blob(["mp3"], { type: "audio/mpeg" })),
-    completeMp3: new Blob(["mp3"], { type: "audio/mpeg" }),
-  })),
-  convertWavToMp3: vi.fn(async () => new Blob(["mp3"], { type: "audio/mpeg" })),
+  buildVoiceoverMp3Bundle: voiceoverMp3Mocks.build,
+  convertWavToMp3: voiceoverMp3Mocks.convert,
 }));
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
@@ -40,6 +37,12 @@ describe("Voice Over Studio", () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
     voiceoverDelayMocks.wait.mockReset().mockResolvedValue(undefined);
+    voiceoverMp3Mocks.build.mockReset().mockImplementation(async () => ({
+      combinedWav: new Blob([new Uint8Array(46)], { type: "audio/wav" }),
+      partMp3: [1, 2, 3].map(() => new Blob(["mp3"], { type: "audio/mpeg" })),
+      completeMp3: new Blob(["mp3"], { type: "audio/mpeg" }),
+    }));
+    voiceoverMp3Mocks.convert.mockReset().mockResolvedValue(new Blob(["mp3"], { type: "audio/mpeg" }));
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
