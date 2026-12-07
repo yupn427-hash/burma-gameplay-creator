@@ -124,11 +124,15 @@ describe("Gemini TTS WAV response validation", () => {
   });
 
   it("accepts a five-minute 24 kHz mono PCM WAV above the former limit", () => {
-    expect(isValidGeminiWavBase64(makeFiveMinuteWav())).toBe(true);
+    const wav = makeFiveMinuteWav();
+    expect(isValidGeminiWavBase64(wav)).toBe(true);
+    expect(isValidGeminiWavBase64(`${wav.slice(0, 1_000_000)}!${wav.slice(1_000_001)}`)).toBe(false);
   });
 
   it("rejects invalid, truncated, empty, unsupported, or oversized audio", () => {
     expect(isValidGeminiWavBase64("not-base64!!")).toBe(false);
+    expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAA===")).toBe(false);
+    expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAA= A")).toBe(false);
     expect(isValidGeminiWavBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA")).toBe(false);
