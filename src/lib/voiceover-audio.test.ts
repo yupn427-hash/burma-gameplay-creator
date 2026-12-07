@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { buildVoiceoverMp3Bundle } from "./voiceover-mp3";
 import { BoundedBodyError, buildGeminiTtsRequest, readBoundedText } from "./voiceover-audio";
 import {
+  assertVoiceoverWavPartsWithinLimit,
+  MAX_VOICEOVER_WAV_BYTES,
   extractGeminiPcmBytes,
   splitVoiceoverScriptIntoThreeParts,
   waitForVoiceoverDelay,
@@ -74,6 +76,30 @@ describe("Browser-side Gemini PCM processing", () => {
     expect(view.getUint16(34, true)).toBe(16);
     expect(view.getUint32(40, true)).toBe(8);
     expect(Array.from(bytes.slice(44))).toEqual(Array.from(pcm));
+  });
+
+  it("enforces the cumulative 24 MB PCM limit at each generated WAV part", () => {
+    const wavWithPcmBytes = (pcmBytes: number): Blob => ({
+      type: "audio/wav",
+      size: 44 + pcmBytes,
+    }) as Blob;
+
+    expect(() => assertVoiceoverWavPartsWithinLimit([
+      wavWithPcmBytes(8_000_000),
+      wavWithPcmBytes(8_000_000),
+      wavWithPcmBytes(8_000_000),
+    ])).not.toThrow();
+
+    expect(() => assertVoiceoverWavPartsWithinLimit([
+      wavWithPcmBytes(MAX_VOICEOVER_WAV_BYTES - 2),
+      wavWithPcmBytes(2),
+    ])).not.toThrow();
+
+    expect(() => assertVoiceoverWavPartsWithinLimit([
+      wavWithPcmBytes(8_000_000),
+      wavWithPcmBytes(8_000_000),
+      wavWithPcmBytes(8_000_002),
+    ])).toThrow(/combined WAV exceeds the 24 MB local processing limit/i);
   });
 
   it("rejects malformed, odd-length, or non-audio PCM responses", () => {
