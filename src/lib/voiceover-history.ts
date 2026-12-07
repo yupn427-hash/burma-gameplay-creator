@@ -45,7 +45,7 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && (item.language === "my" || item.language === "en" || item.language === "mixed")
       && typeof item.voice === "string" && (VOICEOVER_VOICES as readonly string[]).includes(item.voice)
       && typeof item.style === "string" && (VOICEOVER_STYLES as readonly string[]).includes(item.style)
-      && (item.customStyle === undefined || (typeof item.customStyle === "string" && item.customStyle.length <= 100))
+      && (item.customStyle === undefined || (typeof item.customStyle === "string" && item.customStyle.length <= 180))
       && (item.pronunciationGuide === undefined || (typeof item.pronunciationGuide === "string" && item.pronunciationGuide.length <= 80))
       && (item.scriptLength === undefined || item.scriptLength === "short" || item.scriptLength === "standard" || item.scriptLength === "long" || item.scriptLength === "five-minute")
       && typeof item.updatedAt === "number"
