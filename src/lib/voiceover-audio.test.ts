@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { buildVoiceoverMp3Bundle } from "./voiceover-mp3";
 import { BoundedBodyError, buildGeminiTtsRequest, readBoundedText } from "./voiceover-audio";
 import {
   extractGeminiPcmBytes,
@@ -90,6 +91,22 @@ describe("Browser-side Gemini PCM processing", () => {
     expect(parts).toHaveLength(3);
     expect(parts.every((part) => part.length > 0)).toBe(true);
     expect(parts.join(" ").replace(/\s+/g, " ")).toBe(script);
+  });
+
+  it("encodes three WAV parts and the combined WAV as real MP3 Blobs in the browser", async () => {
+    const pcm = new Uint8Array(24_000 * 2);
+    const wav = wrapGeminiPcmAsWav(pcm);
+    const bundle = await buildVoiceoverMp3Bundle([wav, wav, wav]);
+
+    expect(bundle.partMp3).toHaveLength(3);
+    for (const part of bundle.partMp3) {
+      expect(part.type).toBe("audio/mpeg");
+      expect(part.size).toBeGreaterThan(0);
+    }
+    expect(bundle.completeMp3.type).toBe("audio/mpeg");
+    expect(bundle.completeMp3.size).toBeGreaterThan(0);
+    expect(bundle.combinedWav.type).toBe("audio/wav");
+    expect(bundle.combinedWav.size).toBe(44 + pcm.byteLength * 3);
   });
 
   it("aborts a pending browser delay immediately", async () => {
