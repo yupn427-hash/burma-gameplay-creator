@@ -190,9 +190,12 @@ export function Page() {
       voice,
       style,
       customStyle: customStyle.trim(),
+      pronunciationGuide: pronunciationGuide.trim(),
       scriptLength,
       updatedAt: now,
     };
+    setActiveProjectId(project.id);
+    audioRestoreRef.current = project.id;
     setHistory((items) => upsertVoiceoverProject(items, project));
     toast.success(en ? "Project saved on this device." : "ဒီဖုန်း Browser ထဲမှာ Project သိမ်းပြီးပါပြီ။");
   };
@@ -204,13 +207,41 @@ export function Page() {
     setVoice(project.voice);
     setStyle(project.style);
     setCustomStyle(project.customStyle ?? "");
+    setPronunciationGuide(project.pronunciationGuide ?? "");
     setScriptLength(project.scriptLength);
+    setActiveProjectId(project.id);
+    audioRestoreRef.current = project.id;
     clearAudio();
-    toast.success(en ? "Project loaded. Generate audio to preview it." : "Project ပြန်ဖွင့်ပြီးပါပြီ။ နားထောင်ရန် အသံပြန်ထုတ်ပါ။");
+    void loadVoiceoverAudio(project.id).then(async (blob) => {
+      if (audioRestoreRef.current !== project.id || !blob) return;
+      const url = URL.createObjectURL(blob);
+      setAudioBlob(blob);
+      setAudioUrl(url);
+      setFileName("burma-gameplay-voiceover.wav");
+      try {
+        setWaveform(await getVoiceoverWaveform(blob));
+      } catch {
+        setWaveform([]);
+      }
+      toast.success(en ? "Project and saved audio recovered." : "Project နဲ့ သိမ်းထားတဲ့ Audio ကို ပြန်ရယူပြီးပါပြီ။");
+    }).catch(() => {
+      if (audioRestoreRef.current === project.id) {
+        toast.info(en ? "Project restored. Its saved audio could not be recovered." : "Project ပြန်ရပါပြီ။ Audio ဖိုင်ကို ပြန်ရယူ၍ မရပါ။");
+      }
+    });
+    toast.success(en ? "Project loaded." : "Project ပြန်ဖွင့်ပြီးပါပြီ။");
   };
 
   const deleteProject = (id: string) => {
     setHistory((items) => removeVoiceoverProject(items, id));
+    void deleteVoiceoverAudio(id).catch(() => {
+      toast.error(en ? "Could not remove the saved audio file." : "သိမ်းထားသော Audio ဖိုင်ကို ဖျက်၍မရပါ။");
+    });
+    if (activeProjectId === id) {
+      audioRestoreRef.current = null;
+      setActiveProjectId(null);
+      clearAudio();
+    }
   };
 
   const callApi = async (body: Record<string, string>, signal?: AbortSignal) => {
