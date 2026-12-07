@@ -21,7 +21,7 @@ export function extractGeminiPcmBytes(payload: unknown): Uint8Array {
     throw new Error("Gemini returned an invalid PCM response.");
   }
   const steps = (payload as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) throw new Error("Gemini returned no audio steps.");
+  if (!Array.isArray(steps) || steps.length === 0) throw new Error("Gemini returned no audio steps.");
 
   let encoded: string | null = null;
   for (let stepIndex = steps.length - 1; stepIndex >= 0 && encoded === null; stepIndex -= 1) {
