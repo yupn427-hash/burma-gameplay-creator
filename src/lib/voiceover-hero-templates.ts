@@ -85,7 +85,7 @@ export function getVoiceoverHeroTemplates(heroName: string): VoiceoverHeroTempla
   return heroName.trim().length >= 2 ? HERO_TEMPLATES : [];
 }
 
-export function buildVoiceoverHeroPrompt(heroName: string, templateId: VoiceoverHeroTemplateId): string {
+export function buildVoiceoverHeroPrompt(heroName: string, templateId: VoiceoverHeroTemplateId, generatedFocus?: string): string {
   const hero = resolveVoiceoverHeroName(heroName);
   const template = HERO_TEMPLATES.find((item) => item.id === templateId);
   if (!hero || !template) throw new Error("A valid Honor of Kings hero and template are required.");
@@ -93,7 +93,7 @@ export function buildVoiceoverHeroPrompt(heroName: string, templateId: Voiceover
   return [
     "Write a ready-to-record, approximately five-minute narration for Honor of Kings Global.",
     `Hero: ${hero}. Topic: ${template.title}.`,
-    template.focus,
+    generatedFocus?.trim() || template.focus,
     "Accuracy: HoK Global only. Never invent abilities, stats, cooldowns, items, lanes, counters, matchups or patch/meta claims. Omit uncertain details; teach evergreen principles. No current-build claims.",
     "Quality: Hook, context, four to six distinct teaching beats, practical match decisions, smooth transitions and takeaway. No filler, repetition, fake stats, clickbait, headings, bullets or stage directions.",
     "Duration: English 700-800 words; Burmese or mixed language needs enough natural speech for about five minutes.",
