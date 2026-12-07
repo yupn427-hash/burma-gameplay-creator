@@ -67,12 +67,14 @@ export const Route = createFileRoute("/api/voiceover")({
           if (action === "script") {
             const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
             if (prompt.length < 5 || prompt.length > 1200) return jsonError("Prompt ကို စာလုံး ၅ မှ ၁၂၀၀ အတွင်း ထည့်ပါ။", 400);
-            const length = body.length === "short" ? "short" : body.length === "long" ? "long" : "standard";
+            const length = body.length === "short" ? "short" : body.length === "long" ? "long" : body.length === "five-minute" ? "five-minute" : "standard";
             const duration = length === "short"
               ? "30-45 seconds (about 70-110 English words)"
               : length === "long"
                 ? "2-3 minutes (about 280-400 English words)"
-                : "60-90 seconds (about 140-200 English words)";
+                : length === "five-minute"
+                  ? "about five minutes (roughly 700-800 spoken English words; Burmese or mixed-language scripts must contain enough natural spoken content for the same duration)"
+                  : "60-90 seconds (about 140-200 English words)";
             const languageInstruction = language === "my"
               ? "natural spoken Burmese"
               : language === "en"

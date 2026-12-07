@@ -27,11 +27,59 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     expect(screen.getAllByRole("button", { name: /1v4 Clutch Moment|Gameplay Intro|Victory Celebration|Hero \/ Character Showcase/ })).toHaveLength(4);
-    fireEvent.click(screen.getByRole("button", { name: /1v4 Clutch Moment/ }));
+    const clutchTemplate = screen.getByRole("button", { name: /1v4 Clutch Moment/ });
+    const introTemplate = screen.getByRole("button", { name: /Gameplay Intro/ });
+    fireEvent.click(clutchTemplate);
 
     const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
     expect(editor.value).toContain("ဒီအချိန်မှာ");
+    expect(clutchTemplate).toHaveAttribute("aria-pressed", "true");
+    expect(clutchTemplate).toHaveTextContent("Selected");
+    expect(introTemplate).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(introTemplate);
+    expect(introTemplate).toHaveAttribute("aria-pressed", "true");
+    expect(clutchTemplate).toHaveAttribute("aria-pressed", "false");
+    expect(editor.value).toContain("မင်္ဂလာပါ");
     expect(screen.getByText(/20,000 characters/i)).toBeInTheDocument();
+
+    fireEvent.change(editor, { target: { value: "My custom script" } });
+    expect(introTemplate).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Selected")).not.toBeInTheDocument();
+  });
+
+  it("selects a Hero-specific five-minute template and sends its tailored brief", async () => {
+    const generatedScript = "A complete Honor of Kings hero narration with practical teaching points.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: generatedScript }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Search or enter a Hero/i), {
+      target: { value: "Xiao Qiao" },
+    });
+    const template = screen.getByRole("button", { name: /Skill & Combo Mastery/i });
+    fireEvent.click(template);
+
+    expect(template).toHaveAttribute("aria-pressed", "true");
+    const prompt = (screen.getByLabelText(/Video prompt/i) as HTMLTextAreaElement).value;
+    expect(prompt).toContain("Hero: Xiao Qiao");
+    expect(prompt).toContain("Skill & Combo Mastery");
+    expect(prompt.length).toBeLessThanOrEqual(1200);
+    expect((screen.getByLabelText(/Script length/i) as HTMLSelectElement).value).toBe("five-minute");
+
+    fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(JSON.parse(String(request.body))).toMatchObject({
+      action: "script",
+      language: "en",
+      length: "five-minute",
+      prompt,
+    });
+    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
   });
 
   it("uses the existing Gemini script API contract", async () => {
