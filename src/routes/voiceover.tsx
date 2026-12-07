@@ -592,6 +592,22 @@ export function Page() {
           <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
           <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
         </span></label>
+        {scriptParagraphs.length > 0 && <div className="space-y-3 rounded-lg border border-border p-3">
+          <div className="flex items-center gap-2 font-semibold"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure & paragraph editor" : "Script အပိုင်းခွဲခြင်းနှင့် Paragraph ပြင်ဆင်ရန်"}</div>
+          <p className="text-xs text-muted-foreground">{en ? "Work on one paragraph at a time. Rewriting uses one Gemini script request and does not use TTS quota." : "Paragraph တစ်ခုချင်းစီကို သီးခြားပြင်ဆင်နိုင်ပါတယ်။ ပြန်ရေးခြင်းက Gemini Script Request တစ်ကြိမ်သာ အသုံးပြုပြီး TTS Quota မသုံးပါ။"}</p>
+          <label className="block space-y-1 text-xs font-medium">{en ? "Select paragraph" : "ပြင်ဆင်မည့် Paragraph ရွေးရန်"}
+            <select className="field w-full" value={Math.min(paragraphIndex, scriptParagraphs.length - 1)} onChange={(event) => setParagraphIndex(Number(event.target.value))}>
+              {scriptParagraphs.map((paragraph, index) => <option key={index} value={index}>{en ? `Paragraph ${index + 1}` : `အပိုင်း ${index + 1}`} · {paragraph.slice(0, 54)}{paragraph.length > 54 ? "…" : ""}</option>)}
+            </select>
+          </label>
+          <p className="rounded-md bg-muted/50 p-2 text-xs leading-5">{scriptParagraphs[Math.min(paragraphIndex, scriptParagraphs.length - 1)]}</p>
+          <label className="block space-y-1 text-xs font-medium">{en ? "Rewrite direction" : "ပြန်လည်ပြင်ဆင်ရန် ညွှန်ကြားချက်"}
+            <textarea className="field min-h-16 w-full" maxLength={240} value={rewriteInstruction} onChange={(event) => setRewriteInstruction(event.target.value)} />
+          </label>
+          <button type="button" onClick={rewriteParagraph} disabled={busy !== null || !scriptParagraphs.length || rewriteInstruction.trim().length < 3} className="btn btn-secondary inline-flex items-center gap-2">
+            <WandSparkles className="h-4 w-4" />{en ? "Rewrite selected paragraph" : "ရွေးထားတဲ့ Paragraph ကို ပြန်ရေးရန်"}
+          </button>
+        </div>}
         <div className="space-y-2 rounded-lg border border-border p-3">
           <p className="text-xs font-semibold">{en ? "Insert speech cues at cursor" : "Cursor နေရာတွင် အသံညွှန်ကြားချက် ထည့်ရန်"}</p>
           <div className="flex flex-wrap gap-2">
