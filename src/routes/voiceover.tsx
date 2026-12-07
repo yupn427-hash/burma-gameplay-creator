@@ -282,6 +282,7 @@ export function Page() {
         throw new Error(en ? "The AI did not return five valid hero prompts." : "AI မှ Hero Prompt ၅ မျိုး အပြည့်အစုံ မရရှိပါ။");
       }
       setHeroTemplates(result.templates);
+      if (selectedTemplateId?.startsWith("hero:")) setPrompt("");
       setSelectedTemplateId(null);
       toast.success(en ? "Five new hero-specific prompts are ready." : "Hero အလိုက် Prompt အသစ် ၅ မျိုး ရရှိပါပြီ။");
     } catch (error) {
@@ -550,7 +551,7 @@ export function Page() {
       <section className="panel space-y-3 p-4 sm:p-6">
         <div className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
-          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setHeroTemplates([]); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+          <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { if (selectedTemplateId?.startsWith("hero:")) setPrompt(""); setSelectedHeroName(event.target.value); setHeroTemplates([]); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
           <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
         </label>
         {selectedHeroName.trim().length >= 2 ? <>
