@@ -197,7 +197,9 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
       target: { value: "Speak clearly and confidently at a fast pace." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const request = fetchMock.mock.calls[0][1] as RequestInit;
@@ -229,7 +231,9 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: "Hello gaming world" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
 
     await waitFor(() => {
       expect(toastMocks.error).toHaveBeenCalledWith(
