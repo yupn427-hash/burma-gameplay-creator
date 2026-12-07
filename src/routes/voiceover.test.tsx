@@ -21,6 +21,23 @@ vi.mock("@/lib/voiceover-mp3", () => ({
   convertWavToMp3: voiceoverMp3Mocks.convert,
 }));
 
+vi.mock("@/lib/voiceover-storage", () => ({
+  deleteVoiceoverAudio: vi.fn().mockResolvedValue(undefined),
+  loadVoiceoverAudio: vi.fn().mockResolvedValue(null),
+  loadVoiceoverProjects: vi.fn().mockResolvedValue([]),
+  saveVoiceoverAudio: vi.fn().mockResolvedValue(undefined),
+  saveVoiceoverProjects: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@/lib/voiceover-audio-editor", () => ({
+  getVoiceoverWaveform: vi.fn().mockResolvedValue([]),
+  processVoiceoverWav: vi.fn().mockResolvedValue(new Blob([new Uint8Array(46)], { type: "audio/wav" })),
+  splitVoiceoverWav: vi.fn().mockResolvedValue([
+    new Blob([new Uint8Array(46)], { type: "audio/wav" }),
+    new Blob([new Uint8Array(46)], { type: "audio/wav" }),
+  ]),
+}));
+
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
 vi.mock("@/components/app/ui", () => ({
