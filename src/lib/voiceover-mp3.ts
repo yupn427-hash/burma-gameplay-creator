@@ -26,11 +26,25 @@ function readFourCC(view: DataView, offset: number): string {
   );
 }
 
+async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The browser could not read the WAV audio data."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The browser failed to read the WAV audio data."));
+    reader.onabort = () => reject(new Error("Reading the WAV audio data was aborted."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 async function readPcmWav(blob: Blob): Promise<PcmWav> {
   if (blob.type !== "audio/wav" || blob.size < 46 || blob.size > MAX_WAV_BYTES) {
     throw new Error("The audio segment is not a valid WAV file or exceeds the 24 MB conversion limit.");
   }
-  const buffer = await blob.arrayBuffer();
+  const buffer = await readBlobArrayBuffer(blob);
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   if (readFourCC(view, 0) !== "RIFF" || readFourCC(view, 8) !== "WAVE"
