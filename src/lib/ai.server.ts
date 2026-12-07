@@ -984,7 +984,7 @@ async function requestWithConsensus(
   taskInstructions?: string,
 ): Promise<{ output: string; provider: ConsensusProvider; model: string }> {
   const route = resolveAiModelRoute(name, input, getProviderConfig());
-  const candidates = [...route.candidates];
+  const candidates = route.candidates.filter((candidate, index, all) => all.findIndex((item) => item.provider === candidate.provider && item.model === candidate.model) === index);
   if (candidates.length <= 1) {
     return requestJson(input, name, schema, taskInstructions);
   }
