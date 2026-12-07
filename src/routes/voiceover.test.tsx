@@ -344,7 +344,6 @@ describe("Voice Over Studio", () => {
   });
 
   it("retries a Gemini 503 on the same part after 25 seconds before requesting the next part", async () => {
-    vi.useFakeTimers();
     stubVoiceoverObjectUrls();
     const requestTimes: number[] = [];
     const requestBodies: Array<Record<string, unknown>> = [];
