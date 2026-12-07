@@ -5,7 +5,12 @@ export type VoiceoverHeroTemplateId =
   | "skill-combo-mastery"
   | "ranked-match-plan"
   | "positioning-mistakes"
-  | "matchups-team-synergy";
+  | "matchups-team-synergy"
+  | "hero-prompt-1"
+  | "hero-prompt-2"
+  | "hero-prompt-3"
+  | "hero-prompt-4"
+  | "hero-prompt-5";
 
 export type VoiceoverHeroTemplate = {
   id: VoiceoverHeroTemplateId;
@@ -85,15 +90,17 @@ export function getVoiceoverHeroTemplates(heroName: string): VoiceoverHeroTempla
   return heroName.trim().length >= 2 ? HERO_TEMPLATES : [];
 }
 
-export function buildVoiceoverHeroPrompt(heroName: string, templateId: VoiceoverHeroTemplateId, generatedFocus?: string): string {
+export function buildVoiceoverHeroPrompt(heroName: string, templateId: VoiceoverHeroTemplateId, generatedFocus?: string, generatedTitle?: string): string {
   const hero = resolveVoiceoverHeroName(heroName);
   const template = HERO_TEMPLATES.find((item) => item.id === templateId);
-  if (!hero || !template) throw new Error("A valid Honor of Kings hero and template are required.");
+  const title = generatedTitle?.trim() || template?.title;
+  const focus = generatedFocus?.trim() || template?.focus;
+  if (!hero || !title || !focus) throw new Error("A valid Honor of Kings hero and template are required.");
 
   return [
     "Write a ready-to-record, approximately five-minute narration for Honor of Kings Global.",
-    `Hero: ${hero}. Topic: ${template.title}.`,
-    generatedFocus?.trim().slice(0, 420) || template.focus,
+    `Hero: ${hero}. Topic: ${title}.`,
+    focus.slice(0, 420),
     "Accuracy: HoK Global only. Never invent abilities, stats, cooldowns, items, lanes, counters, matchups or patch/meta claims. Omit uncertain details; teach evergreen principles. No current-build claims.",
     "Quality: Hook, context, four to six distinct teaching beats, practical match decisions, smooth transitions and takeaway. No filler, repetition, fake stats, clickbait, headings, bullets or stage directions.",
     "Duration: English 700-800 words; Burmese or mixed language needs enough natural speech for about five minutes.",
