@@ -38,6 +38,36 @@ const fmtChunk = (() => {
 })();
 const sampleChunk = new Uint8Array([0, 0]);
 
+function makeFiveMinuteWav(): string {
+  const dataBytes = 24_000 * 2 * 60 * 5;
+  const bytes = new Uint8Array(44 + dataBytes);
+  const view = new DataView(bytes.buffer);
+  const writeText = (offset: number, value: string) => {
+    for (let index = 0; index < value.length; index += 1) bytes[offset + index] = value.charCodeAt(index);
+  };
+
+  writeText(0, "RIFF");
+  view.setUint32(4, bytes.length - 8, true);
+  writeText(8, "WAVE");
+  writeText(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 24_000, true);
+  view.setUint32(28, 48_000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeText(36, "data");
+  view.setUint32(40, dataBytes, true);
+
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)));
+  }
+  return btoa(binary);
+}
+
 describe("Gemini TTS WAV response validation", () => {
   it("builds the documented single-speaker Gemini 3.8 TTS request", () => {
     const request = buildGeminiTtsRequest("မင်္ဂလာပါ", "Kore", "clear and energetic");
@@ -93,13 +123,17 @@ describe("Gemini TTS WAV response validation", () => {
     expect(isValidGeminiWavBase64(wav)).toBe(true);
   });
 
+  it("accepts a five-minute 24 kHz mono PCM WAV above the former limit", () => {
+    expect(isValidGeminiWavBase64(makeFiveMinuteWav())).toBe(true);
+  });
+
   it("rejects invalid, truncated, empty, unsupported, or oversized audio", () => {
     expect(isValidGeminiWavBase64("not-base64!!")).toBe(false);
     expect(isValidGeminiWavBase64("QUJDREVGR0hJSktMTU5PUA==")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA=")).toBe(false);
     expect(isValidGeminiWavBase64("UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQAAAAA")).toBe(false);
     expect(isValidGeminiWavBase64(makeWav([{ id: "fmt ", data: fmtChunk }, { id: "data", data: new Uint8Array() }]))).toBe(false);
-    expect(isValidGeminiWavBase64("A".repeat(16_000_004))).toBe(false);
+    expect(isValidGeminiWavBase64("A".repeat(24_000_004))).toBe(false);
   });
 
   it("reads streams within the byte limit and cancels oversized streams", async () => {
