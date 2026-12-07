@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { askJson } from "@/lib/ai.server";
-import { buildGeminiTtsRequest, BoundedBodyError, extractGeminiPcmBytes, readBoundedText, wrapPcm16MonoWav } from "@/lib/voiceover-audio";
+import { buildGeminiTtsRequest, BoundedBodyError, readBoundedText } from "@/lib/voiceover-audio";
 
 type RuntimeEnv = {
   GEMINI_API_KEY?: string;
@@ -31,7 +31,6 @@ function jsonError(error: string, status: number, requestId?: string) {
 }
 
 const MAX_REQUEST_BYTES = 128_000;
-const MAX_TTS_RESPONSE_BYTES = 32_000_000;
 const TTS_TIMEOUT_MS = 120_000;
 
 const scriptSchema = {
@@ -252,7 +251,7 @@ export const Route = createFileRoute("/api/voiceover")({
               requestId,
               durationMs: Date.now() - startedAt,
             });
-            return fail("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
+            return fail("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 500);
           }
 
           const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
@@ -285,48 +284,24 @@ export const Route = createFileRoute("/api/voiceover")({
           }
 
           if (!response.body) return fail("Gemini မှ Audio Response မရရှိပါ။", 502);
-          let geminiPayloadText: string;
-          try {
-            geminiPayloadText = await readBoundedText(response.body, MAX_TTS_RESPONSE_BYTES);
-          } catch (error) {
-            if (error instanceof BoundedBodyError) {
-              return fail("Gemini TTS response အရွယ်အစား သတ်မှတ်ချက်ထက် ကျော်လွန်နေပါသည်။", 502);
-            }
-            throw error;
-          }
 
-          let geminiPayload: unknown;
-          try {
-            geminiPayload = JSON.parse(geminiPayloadText) as unknown;
-          } catch {
-            return fail("Gemini TTS မှ JSON Audio Response မမှန်ကန်ပါ။", 502);
-          }
-          const pcmBytes = extractGeminiPcmBytes(geminiPayload);
-          if (!pcmBytes) return fail("Gemini မှ မှန်ကန်သော LINEAR16 PCM Audio မရရှိပါ။", 502);
-
-          let wavBytes: Uint8Array;
-          try {
-            wavBytes = wrapPcm16MonoWav(pcmBytes);
-          } catch {
-            return fail("Gemini PCM Audio ကို WAV အဖြစ် ပြောင်း၍မရပါ။", 502);
-          }
-
-          console.info("Gemini PCM audio wrapped as WAV by Worker", {
+          // Keep the Worker CPU-light: forward Gemini's original PCM Base64 JSON stream untouched.
+          // WAV wrapping, PCM decoding, MP3 encoding and audio concatenation all run in the browser.
+          console.info("Gemini PCM Base64 response forwarded without audio processing", {
             requestId,
             durationMs: Date.now() - startedAt,
             voice,
             inputCharacters: text.length,
-            pcmBytes: pcmBytes.byteLength,
-            wavBytes: wavBytes.byteLength,
+            contentLength: response.headers.get("content-length"),
           });
-          return new Response(wavBytes, {
+          return new Response(response.body, {
+            status: 200,
             headers: {
               "Cache-Control": "no-store",
               "X-Request-ID": requestId,
-              "Content-Type": "audio/wav",
-              "Content-Length": String(wavBytes.byteLength),
+              "Content-Type": response.headers.get("content-type") ?? "application/json; charset=utf-8",
               "X-Content-Type-Options": "nosniff",
-              "X-Voiceover-Payload": "pcm16-wav",
+              "X-Voiceover-Payload": "gemini-pcm-base64",
             },
           });
         } catch (error) {
