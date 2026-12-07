@@ -5,6 +5,8 @@ import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, 
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
+import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
+import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -54,11 +56,26 @@ export function Page() {
   const [voice, setVoice] = useState("Kore");
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
+  const [pronunciationGuide, setPronunciationGuide] = useState("");
   const [busy, setBusy] = useState<"templates" | "script" | "speak" | null>(null);
   const [audioUrl, setAudioUrl] = useState("");
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const [history, setHistory] = useState<VoiceoverProject[]>([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [waveform, setWaveform] = useState<number[]>([]);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
+  const [fadeIn, setFadeIn] = useState(0);
+  const [fadeOut, setFadeOut] = useState(0);
+  const [gainDb, setGainDb] = useState(0);
+  const [splitAt, setSplitAt] = useState(0);
+  const [audioEditing, setAudioEditing] = useState(false);
+  const [splitDownloads, setSplitDownloads] = useState<Array<{ name: string; url: string }>>([]);
+  const [paragraphIndex, setParagraphIndex] = useState(0);
+  const [rewriteInstruction, setRewriteInstruction] = useState("Make this paragraph more natural, engaging, and easy to speak aloud.");
+  const audioRestoreRef = useRef<string | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const scriptInputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -70,22 +87,32 @@ export function Page() {
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
-    try {
-      setHistory(parseVoiceoverHistory(window.localStorage.getItem(VOICEOVER_HISTORY_KEY)));
-    } catch {
-      setHistory([]);
-    }
-    setHistoryLoaded(true);
+    let active = true;
+    void loadVoiceoverProjects(window.localStorage.getItem(VOICEOVER_HISTORY_KEY))
+      .then((projects) => { if (active) setHistory(projects); })
+      .catch(() => {
+        if (!active) return;
+        try {
+          setHistory(parseVoiceoverHistory(window.localStorage.getItem(VOICEOVER_HISTORY_KEY)));
+        } catch {
+          setHistory([]);
+        }
+      })
+      .finally(() => { if (active) setHistoryLoaded(true); });
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     if (!historyLoaded) return;
-    try {
-      window.localStorage.setItem(VOICEOVER_HISTORY_KEY, JSON.stringify(history));
-    } catch {
-      toast.error(en ? "Could not save local project history. Check browser storage." : "ဖုန်း Browser Storage မလုံလောက်သဖြင့် History မသိမ်းနိုင်ပါ။");
-    }
+    void saveVoiceoverProjects(history).catch(() => {
+      try {
+        window.localStorage.setItem(VOICEOVER_HISTORY_KEY, JSON.stringify(history));
+      } catch {
+        toast.error(en ? "Could not save local project history. Check browser storage." : "ဖုန်း Browser Storage မလုံလောက်သဖြင့် History မသိမ်းနိုင်ပါ။");
+      }
+    });
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { splitDownloads.forEach((item) => URL.revokeObjectURL(item.url)); }, [splitDownloads]);
   useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
   const clearAudio = () => {
@@ -95,6 +122,15 @@ export function Page() {
     setDuration(0);
     setIsPlaying(false);
     setPlaybackError("");
+    setAudioBlob(null);
+    setWaveform([]);
+    setSplitDownloads([]);
+    setTrimStart(0);
+    setTrimEnd(0);
+    setFadeIn(0);
+    setFadeOut(0);
+    setGainDb(0);
+    setSplitAt(0);
   };
 
   const togglePlayback = async () => {
