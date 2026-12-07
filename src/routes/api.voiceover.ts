@@ -70,7 +70,7 @@ const heroPromptsSchema = {
           titleMy: { type: "string", minLength: 4, maxLength: 100 },
           description: { type: "string", minLength: 8, maxLength: 160 },
           descriptionMy: { type: "string", minLength: 8, maxLength: 180 },
-          focus: { type: "string", minLength: 80, maxLength: 420 },
+          focus: { type: "string", minLength: 80, maxLength: 360 },
         },
         required: ["id", "title", "titleMy", "description", "descriptionMy", "focus"],
         additionalProperties: false,
