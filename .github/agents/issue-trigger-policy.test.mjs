@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { APPROVAL_LABEL, evaluateIssueTrigger, validateTaskInput } from "./issue-trigger-policy.mjs";
+import { APPROVAL_LABEL, createTaskOutputDelimiter, evaluateIssueTrigger, validateTaskInput } from "./issue-trigger-policy.mjs";
 
 const base = {
   eventName: "issues",
@@ -337,7 +337,13 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
   assert.ok(providerBranch > taskBranch);
 });
 
-test("T13 safely preserves special characters and multiline task data in delimited outputs", () => {
+test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
+  const generatedIds = ["collision-id", "unique-id"];
+  const collisionTask = "First line\\nTASK_collisionid\\nLast line";
+  const delimiter = createTaskOutputDelimiter(collisionTask, () => generatedIds.shift());
+  assert.equal(delimiter, "TASK_uniqueid");
+  assert.equal(generatedIds.length, 0);
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "task-output-special-"));
   const outputPath = path.join(dir, "output.txt");
   const task = 'First line\nTASK_COLLISION\nquotes: "double" and \'single\'\nshell text: $(not-executed); & <tag>';
