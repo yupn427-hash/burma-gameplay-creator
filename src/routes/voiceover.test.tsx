@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const voiceoverMp3Mocks = vi.hoisted(() => ({ build: vi.fn() }));
+const voiceoverAudioClientMocks = vi.hoisted(() => ({ assertLimit: vi.fn() }));
 
 vi.mock("@/lib/voiceover-mp3", () => ({
   buildVoiceoverMp3Bundle: voiceoverMp3Mocks.build,
@@ -44,6 +45,14 @@ function createVoiceoverMp3Bundle() {
   return { combinedWav, partMp3, completeMp3 };
 }
 
+vi.mock("@/lib/voiceover-audio-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/voiceover-audio-client")>();
+  return {
+    ...actual,
+    assertVoiceoverWavPartsWithinLimit: voiceoverAudioClientMocks.assertLimit,
+  };
+});
+
 vi.mock("@/lib/voiceover-storage", () => ({
   deleteVoiceoverAudio: vi.fn().mockResolvedValue(undefined),
   loadVoiceoverAudio: vi.fn().mockResolvedValue(null),
@@ -85,6 +94,7 @@ describe("Voice Over Studio", () => {
   beforeEach(async () => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    voiceoverAudioClientMocks.assertLimit.mockImplementation(() => undefined);
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -338,6 +348,42 @@ describe("Voice Over Studio", () => {
       expect(screen.getByRole("link", { name: /Download part-3\.mp3/i })).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Download MP3/i })).toHaveAttribute("download", "complete.mp3");
       expect(toastMocks.success).toHaveBeenCalledWith("Three-part voice-over and complete.mp3 are ready.");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops before the next Gemini request when cumulative WAV size exceeds 24 MB", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(createGeminiPcmResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    voiceoverAudioClientMocks.assertLimit.mockImplementation((wavParts: Blob[]) => {
+      if (wavParts.length === 2) {
+        throw new Error("The combined WAV exceeds the 24 MB local processing limit.");
+      }
+    });
+
+    try {
+      render(<Page />);
+      fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+        target: { value: "Opening hook is ready။ Main gameplay explains the key choices။ The final team fight changes everything။" },
+      });
+      const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+      await waitFor(() => expect(generateButton).not.toBeDisabled());
+      vi.useFakeTimers();
+      vi.setSystemTime(1_000_000);
+
+      await act(async () => {
+        fireEvent.click(generateButton);
+        await vi.runAllTimersAsync();
+        for (let index = 0; index < 12; index += 1) await Promise.resolve();
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(voiceoverAudioClientMocks.assertLimit).toHaveBeenCalledTimes(2);
+      expect(voiceoverMp3Mocks.build).not.toHaveBeenCalled();
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        expect.stringContaining("combined WAV exceeds the 24 MB local processing limit"),
+      );
     } finally {
       vi.useRealTimers();
     }
