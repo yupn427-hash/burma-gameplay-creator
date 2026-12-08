@@ -36,7 +36,8 @@ describe("AI Agent Safe Auto-Merge workflow guardrails", () => {
   it("enforces a maximum of five changed files and a narrow path allowlist", () => {
     assert.match(workflow, /COUNT.*-gt 5/);
     assert.match(workflow, /docs\/\*\.md/);
-    assert.match(workflow, /src\/components\/ui\/\*\|src\/styles\.css/);
+    assert.match(workflow, /src\/components\/app\/\*\|src\/components\/ui\/\*\|src\/routes\/\*\|src\/lib\/\*\|src\/styles\.css/);
+    assert.doesNotMatch(workflow, /package\.json|bun\.lock|vite\.config|tsconfig|\.github\/workflows/);
     assert.match(workflow, /\.github\/agents\/\[a-z0-9-\]\+/);
     assert.match(workflow, /High-risk or out-of-scope path/);
   });
@@ -61,6 +62,23 @@ describe("AI Agent Safe Auto-Merge workflow guardrails", () => {
     assert.match(workflow, /for attempt in \{1\.\.24\}/);
     assert.match(workflow, /Timed out waiting for required PR validations/);
     assert.match(workflow, /Refusing auto-merge/);
+  });
+
+  it("revalidates the live PR head after required checks and before owner approval", () => {
+    const checksIndex = workflow.indexOf("      - name: Wait for all PR validation checks on the exact tested commit");
+    const finalHeadIndex = workflow.indexOf("      - name: Revalidate final PR head against tested SHA");
+    const approvalIndex = workflow.indexOf("      - name: Require owner manual approval (never auto-merge)");
+    assert.ok(checksIndex >= 0 && finalHeadIndex > checksIndex && approvalIndex > finalHeadIndex);
+    assert.match(workflow, /gh api "repos\/\$REPO\/pulls\/\$PR_NUMBER" --jq '\.head\.sha \/\/ empty'/);
+    assert.match(workflow, /FINAL_HEAD_SHA.*\[0-9a-f\]\{40\}/);
+    assert.match(workflow, /FINAL_HEAD_SHA.*TESTED_SHA/);
+    assert.match(workflow, /Unable to retrieve a valid current PR head SHA\. Failing closed/);
+    assert.match(workflow, /PR head changed after validation\. Tested:/);
+  });
+
+  it("classifies all UI runtime source paths but excludes supporting config and workflow paths", () => {
+    assert.match(workflow, /src\/components\/app\/\*\|src\/components\/ui\/\*\|src\/routes\/\*\|src\/lib\/\*\|src\/styles\.css/);
+    assert.doesNotMatch(workflow, /package\.json|bun\.lock|vite\.config|tsconfig|\.github\/workflows/);
   });
 
   it("only requests owner review and never invokes a merge command", () => {
