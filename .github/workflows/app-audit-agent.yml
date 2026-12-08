@@ -33,7 +33,6 @@ jobs:
       - name: Run bounded, secret-filtered App Audit
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           APP_AUDIT_REPORT_PATH: ${{ runner.temp }}/app-audit-report.json
           GITHUB_SHA: ${{ github.sha }}
         run: node .github/agents/app-audit-agent.mjs
