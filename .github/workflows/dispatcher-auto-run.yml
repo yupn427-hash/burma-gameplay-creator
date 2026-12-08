@@ -97,6 +97,7 @@ jobs:
           gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/ai-agent-team.yml/dispatches" \
             -f ref=main \
             -f "inputs[task]=$TASK" \
+            -f "inputs[task_mode]=direct_issue" \
             -f "inputs[task_id]=$TASK_ID" \
             -f "inputs[issue_number]=$ISSUE_NUMBER" \
             -f "inputs[attempt_count]=$ATTEMPT_COUNT" \

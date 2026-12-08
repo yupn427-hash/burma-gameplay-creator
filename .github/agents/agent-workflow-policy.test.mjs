@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const queuePath = new URL("../workflows/autonomous-agent-queue.yml", import.meta.url);
 const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
+const dispatcherAutoPath = new URL("../workflows/dispatcher-auto-run.yml", import.meta.url);
 const auditPath = new URL("../workflows/app-audit-agent.yml", import.meta.url);
 
 test("Queue Dispatcher is manual-only and never dispatches or reruns workflows", async () => {
@@ -23,6 +24,10 @@ test("Agent Team accepts Owner-authorized manual or verified Dispatcher workflow
   assert.doesNotMatch(workflow, /^  issues:/m);
   assert.match(workflow, /Only the repository Owner may start the Agent Team workflow/);
   assert.match(workflow, /task_id:\n\s+description:[^\n]*\n\s+required: true/);
+  assert.match(workflow, /task_mode:\n\s+description:[^\n]*\n\s+required: true\n\s+type: choice/);
+  assert.ok(workflow.includes("AGENT_TASK_MODE: ${{ inputs.task_mode }}"));
+  assert.ok(workflow.includes("Queue mode requires a validated context_artifact_run_id."));
+  assert.ok(workflow.includes("Direct Issue mode must not include a queue context artifact."));
   assert.match(workflow, /issue_number:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /attempt_count:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: false/);
@@ -40,6 +45,11 @@ test("Agent Team accepts Owner-authorized manual or verified Dispatcher workflow
   assert.match(workflow, /owner-review-gate:[\s\S]*environment:\n\s+name: agent-pr-approval/);
   assert.match(workflow, /The repository Owner must manually inspect the PR/);
   assert.doesNotMatch(workflow, /gh pr ready/);
+});
+
+test("Dispatcher sends verified Issue handoffs using explicit direct_issue mode", async () => {
+  const workflow = await readFile(dispatcherAutoPath, "utf8");
+  assert.ok(workflow.includes('inputs[task_mode]=direct_issue'));
 });
 
 test("App Audit remains a separate Manual-only workflow", async () => {

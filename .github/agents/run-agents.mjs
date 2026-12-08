@@ -53,6 +53,7 @@ import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
+const TASK_MODE = process.env.AGENT_TASK_MODE || "queue";
 const MAX_QUEUE_CONTEXT_BYTES = 5 * 1024 * 1024;
 const MAX_MAINTENANCE_CONTEXT_BYTES = 1024 * 1024;
 const QUEUE_SNAPSHOT_TEXT = process.env.AGENT_QUEUE_SNAPSHOT_PATH
@@ -61,7 +62,7 @@ const QUEUE_SNAPSHOT_TEXT = process.env.AGENT_QUEUE_SNAPSHOT_PATH
 if (Buffer.byteLength(QUEUE_SNAPSHOT_TEXT, "utf8") > MAX_QUEUE_CONTEXT_BYTES) {
   throw new Error("Queue snapshot exceeds the 5 MiB artifact context limit.");
 }
-const QUEUE_TASK = resolveQueueTaskContext(QUEUE_SNAPSHOT_TEXT, TASK_ID);
+const QUEUE_TASK = resolveQueueTaskContext(QUEUE_SNAPSHOT_TEXT, TASK_ID, TASK_MODE);
 const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";

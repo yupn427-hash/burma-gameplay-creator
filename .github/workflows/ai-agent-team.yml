@@ -82,6 +82,14 @@ on:
         description: "Stable task ID; required for durable attempt idempotency"
         required: true
         type: string
+      task_mode:
+        description: "Select queue continuation or an Owner-authorized direct Issue task"
+        required: true
+        type: choice
+        options:
+          - queue
+          - direct_issue
+        default: queue
       issue_number:
         description: "Owner-approved task issue used as the durable idempotency ledger"
         required: true
@@ -135,6 +143,35 @@ jobs:
             echo "::error::Only the repository Owner may start the Agent Team workflow."
             exit 1
           fi
+      - name: Enforce task mode and context pairing
+        env:
+          TASK_MODE: ${{ inputs.task_mode }}
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+        run: |
+          set -euo pipefail
+          case "$TASK_MODE" in
+            queue)
+              if [ -z "$CONTEXT_ARTIFACT_RUN_ID" ]; then
+                echo "::error::Queue mode requires a validated context_artifact_run_id."
+                exit 1
+              fi
+              if [ -n "$DISPATCHER_RUN_ID" ]; then
+                echo "::error::Queue mode cannot use a direct Dispatcher handoff run."
+                exit 1
+              fi
+              ;;
+            direct_issue)
+              if [ -n "$CONTEXT_ARTIFACT_RUN_ID" ]; then
+                echo "::error::Direct Issue mode must not include a queue context artifact."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Unsupported task_mode: $TASK_MODE"
+              exit 1
+              ;;
+          esac
       - name: Wait for Dispatcher Auto Run to finish
         if: ${{ inputs.dispatcher_run_id != '' }}
         env:
@@ -332,6 +369,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_TASK_MODE: ${{ inputs.task_mode }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
@@ -861,6 +899,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ needs.generate.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_TASK_MODE: ${{ inputs.task_mode }}
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           AGENT_FAILURE_LOG_PATH: /tmp/agent-validation-failure/validation-failure.json
