@@ -565,6 +565,8 @@ jobs:
             bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
             bunx eslint . --rule 'prettier/prettier: off'
             bun run test
+            for file in .github/agents/*.mjs; do node --check "$file"; done
+            node --test .github/agents/*.test.mjs
           } 2>&1 | tee /tmp/agent-validation.log
           STATUS=${PIPESTATUS[0]}
           set -e
@@ -588,11 +590,6 @@ jobs:
           path: /tmp/validation-failure/validation-failure.json
           if-no-files-found: error
           retention-days: 2
-      - name: Validate agent maintenance modules and tests
-        run: |
-          set -euo pipefail
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-          node --test .github/agents/*.test.mjs
       - name: Verify build did not add generated files to the patch
         run: |
           set -euo pipefail
@@ -651,6 +648,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Create isolated trusted Agent runtime
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/trusted-agent-base "$BASE_SHA"
       - name: Verify original patch, failure identity and repair scope
         env:
           BASE_SHA: ${{ needs.generate.outputs.base_sha }}
@@ -666,7 +669,7 @@ jobs:
           git add -N -- src .github/agents docs
           git diff --name-only -- src .github/agents docs | LC_ALL=C sort > /tmp/agent-patch-paths.txt
           jq -Rsc 'split("\n") | map(select(length > 0))' /tmp/agent-patch-paths.txt > /tmp/agent-patch-paths.json
-          node .github/agents/validation-failure.mjs verify \
+          node /tmp/trusted-agent-base/.github/agents/validation-failure.mjs verify \
             --input /tmp/agent-validation-failure/validation-failure.json \
             --base-sha "$BASE_SHA" \
             --patch-sha "$(cat /tmp/agent-patch/agent.patch.sha256)" \
@@ -691,7 +694,7 @@ jobs:
         run: |
           set -euo pipefail
           export AGENT_FAILURE_LOG="$(cat "$AGENT_FAILURE_LOG_PATH")"
-          node .github/agents/run-agents.mjs debug
+          node /tmp/trusted-agent-base/.github/agents/run-agents.mjs debug
       - name: Export repaired complete patch and checksum
         run: |
           set -euo pipefail
@@ -748,7 +751,7 @@ jobs:
           cd /tmp/repaired-agent-patch
           echo "$(cat repaired-agent.patch.sha256)  repaired-agent.patch" | sha256sum -c -
           cd "$GITHUB_WORKSPACE"
-          ORIGINAL_PATHS="$(git apply --numstat /tmp/original-agent-patch/agent.patch | awk '{print $3}' | LC_ALL=C sort)"
+          ORIGINAL_PATHS="$(git apply --numstat /tmp/original-agent-patch/agent.patch | cut -f3- | LC_ALL=C sort)"
           git apply --check /tmp/repaired-agent-patch/repaired-agent.patch
           git apply /tmp/repaired-agent-patch/repaired-agent.patch
           git add -N -- src .github/agents docs
@@ -787,9 +790,6 @@ jobs:
           bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
           bunx eslint . --rule 'prettier/prettier: off'
           bun run test
-      - name: Validate every Agent module and regression test on the repaired patch
-        run: |
-          set -euo pipefail
           for file in .github/agents/*.mjs; do node --check "$file"; done
           node --test .github/agents/*.test.mjs
       - name: Verify validation did not expand the repaired patch
