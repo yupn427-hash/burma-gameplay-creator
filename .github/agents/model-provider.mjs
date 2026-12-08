@@ -29,7 +29,7 @@ export function resolveAgentProvider(env = process.env) {
 /** Return a Gemini-shaped response payload so the existing validators stay shared. */
 export async function fetchAgentModel({
   provider, model, apiKey, accountId, systemPrompt, inputText,
-  responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl,
+  responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl, signal,
 }) {
   if (provider === "gemini") {
     const response = await fetchGeminiWithRetry(
@@ -37,6 +37,7 @@ export async function fetchAgentModel({
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: inputText }] }],
@@ -65,6 +66,7 @@ export async function fetchAgentModel({
           "Content-Type": "application/json",
           Authorization: "Bearer " + apiKey,
         },
+        signal,
         body: JSON.stringify({
           model: CLOUDFLARE_FREE_MODEL,
           messages: [
@@ -123,6 +125,7 @@ export async function fetchAgentModel({
       "Content-Type": "application/json",
       Authorization: "Bearer " + apiKey,
     },
+    signal,
     body: JSON.stringify({
       model: GROQ_FREE_MODEL,
       messages: [
