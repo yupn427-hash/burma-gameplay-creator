@@ -1,6 +1,10 @@
 name: AI Agent Team
 
 on:
+  push:
+    branches:
+      - stage-0-item-3-hybrid-debug-repair
+
   workflow_dispatch:
     inputs:
       task:
@@ -881,7 +885,12 @@ jobs:
   publish:
     name: Publish validated patch as a pull request
     needs: [generate, validate, debug-repair, validate-repaired]
-    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && (needs.validate.result == 'success' || needs.validate-repaired.result == 'success') }}
+    if: >-
+      ${{ always() &&
+        (github.event_name == 'issues' || github.event_name == 'workflow_dispatch') &&
+        needs.generate.outputs.outcome == 'changes' &&
+        (needs.validate.result == 'success' || needs.validate-repaired.result == 'success')
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment:
@@ -959,6 +968,10 @@ jobs:
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
+        if: >-
+          ${{ github.event_name == 'issues' ||
+            github.event_name == 'workflow_dispatch'
+          }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
