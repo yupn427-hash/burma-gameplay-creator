@@ -10,7 +10,7 @@ test("Queue Dispatcher is manual-only and never dispatches or reruns workflows",
   const workflow = await readFile(queuePath, "utf8");
   assert.match(workflow, /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(workflow, /^  schedule:/m);
-  assert.doesNotMatch(workflow, /gh workflow run/);
+  assert.doesNotMatch(workflow, /gh workflow run|gh run rerun|gh workflow rerun/);
   assert.match(workflow, /Only the repository Owner may prepare and claim Agent Queue tasks/);
   assert.match(workflow, /Agent Team has NOT been started/);
   assert.match(workflow, /Owner must open \*\*Actions → AI Agent Team → Run workflow\*\*/);
@@ -30,7 +30,7 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.match(workflow, /already been reserved/);
   assert.match(workflow, /queue-task-id: \$TASK_ID/);
   assert.match(workflow, /group: ai-agent-team-\$\{\{ inputs\.task_id \}\}-\$\{\{ inputs\.attempt_count/);
-  assert.doesNotMatch(workflow, /gh workflow run/);
+  assert.doesNotMatch(workflow, /gh workflow run|gh run rerun|gh workflow rerun/);
   assert.match(workflow, /gh pr create --draft/);
   assert.doesNotMatch(workflow, /gh pr merge/);
   assert.match(workflow, /owner-review-gate:[\s\S]*environment:\n\s+name: agent-pr-approval/);
