@@ -135,7 +135,7 @@ jobs:
               docs/*.md)
                 echo "Documentation-only low-risk file: $file"
                 ;;
-              src/components/ui/*|src/styles.css)
+              src/components/app/*|src/components/ui/*|src/routes/*|src/lib/*|src/styles.css)
                 echo "ui_files=true" >> "$GITHUB_OUTPUT"
                 ;;
               *)
@@ -206,6 +206,26 @@ jobs:
           done
           echo "Timed out waiting for required PR validations. Refusing auto-merge."
           exit 1
+
+      - name: Revalidate final PR head against tested SHA
+        if: steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          TESTED_SHA: ${{ steps.pr.outputs.tested_sha }}
+        run: |
+          set -euo pipefail
+          FINAL_HEAD_SHA="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.head.sha // empty')"
+          if [[ ! "$FINAL_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Unable to retrieve a valid current PR head SHA. Failing closed."
+            exit 1
+          fi
+          if [ "$FINAL_HEAD_SHA" != "$TESTED_SHA" ]; then
+            echo "PR head changed after validation. Tested: $TESTED_SHA; current: $FINAL_HEAD_SHA. Failing closed."
+            exit 1
+          fi
+          echo "Final PR head still matches the exact tested SHA."
 
       - name: Require owner manual approval (never auto-merge)
         if: steps.pr.outputs.number != ''
