@@ -161,6 +161,7 @@ jobs:
       task_error_kind: ${{ steps.task.outputs.error_kind }}
       task_error_reason: ${{ steps.task.outputs.error_reason }}
       task_error_message: ${{ steps.task.outputs.error_message }}
+      task: ${{ steps.task.outputs.task }}
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -537,6 +538,7 @@ jobs:
           COUNT="$(wc -l < /tmp/agent-patch-paths.before | tr -d ' ')"
           test "$COUNT" -ge 1
           test "$COUNT" -le 5
+          jq -Rsc 'split("\n") | map(select(length > 0))' /tmp/agent-patch-paths.before > /tmp/agent-patch-paths.json
           while IFS= read -r file; do
             case "$file" in
               src/routeTree.gen.ts) echo "Disallowed generated route tree: $file"; exit 1 ;;
@@ -553,12 +555,39 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build, type-check, lint and test
+        id: validation
         run: |
-          set -euo pipefail
-          bun run build
-          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
-          bunx eslint . --rule 'prettier/prettier: off'
-          bun run test
+          set +e
+          set -o pipefail
+          {
+            set -euo pipefail
+            bun run build
+            bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+            bunx eslint . --rule 'prettier/prettier: off'
+            bun run test
+          } 2>&1 | tee /tmp/agent-validation.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            node .github/agents/validation-failure.mjs create \
+              --log /tmp/agent-validation.log \
+              --output /tmp/validation-failure/validation-failure.json \
+              --exit-code "$STATUS" \
+              --base-sha "${{ needs.generate.outputs.base_sha }}" \
+              --patch-sha "$(cat /tmp/agent-patch/agent.patch.sha256)" \
+              --run-id "$GITHUB_RUN_ID" \
+              --run-attempt "$GITHUB_RUN_ATTEMPT" \
+              --allowed-files /tmp/agent-patch-paths.json
+            exit "$STATUS"
+          fi
+      - name: Upload structured validation failure artifact
+        if: ${{ always() && steps.validation.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-validation-failure-${{ github.run_id }}
+          path: /tmp/validation-failure/validation-failure.json
+          if-no-files-found: error
+          retention-days: 2
       - name: Validate agent maintenance modules and tests
         run: |
           set -euo pipefail
@@ -590,6 +619,202 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+
+
+  debug-repair:
+    name: Repair failed validation with bounded Debugger
+    needs: [generate, validate]
+    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && needs.validate.result == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download original patch and validation failure artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - name: Download structured validation failure artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-validation-failure-${{ github.run_id }}
+          path: /tmp/agent-validation-failure
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify original patch, failure identity and repair scope
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git apply --check /tmp/agent-patch/agent.patch
+          git apply /tmp/agent-patch/agent.patch
+          git add -N -- src .github/agents docs
+          git diff --name-only -- src .github/agents docs | LC_ALL=C sort > /tmp/agent-patch-paths.txt
+          jq -Rsc 'split("\n") | map(select(length > 0))' /tmp/agent-patch-paths.txt > /tmp/agent-patch-paths.json
+          node .github/agents/validation-failure.mjs verify \
+            --input /tmp/agent-validation-failure/validation-failure.json \
+            --base-sha "$BASE_SHA" \
+            --patch-sha "$(cat /tmp/agent-patch/agent.patch.sha256)" \
+            --run-id "$RUN_ID" \
+            --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --allowed-files /tmp/agent-patch-paths.json
+      - name: Run Debugger in original-patch scope
+        env:
+          AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
+          AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          AGENT_TASK: ${{ needs.generate.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          AGENT_FAILURE_LOG_PATH: /tmp/agent-validation-failure/validation-failure.json
+          AGENT_ALLOWED_REPAIR_FILES_PATH: /tmp/agent-patch-paths.json
+          AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
+        run: |
+          set -euo pipefail
+          export AGENT_FAILURE_LOG="$(cat "$AGENT_FAILURE_LOG_PATH")"
+          node .github/agents/run-agents.mjs debug
+      - name: Export repaired complete patch and checksum
+        run: |
+          set -euo pipefail
+          git add -N -- src .github/agents docs
+          git diff --check
+          git diff --binary -- src .github/agents docs > /tmp/repaired-agent.patch
+          test -s /tmp/repaired-agent.patch
+          sha256sum /tmp/repaired-agent.patch | awk '{print $1}' > /tmp/repaired-agent.patch.sha256
+      - name: Upload repaired patch and patch-bound review evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: debugger-repaired-patch-${{ github.run_id }}
+          path: |
+            /tmp/repaired-agent.patch
+            /tmp/repaired-agent.patch.sha256
+            /tmp/agent-independent-review.json
+          if-no-files-found: error
+          retention-days: 2
+
+  validate-repaired:
+    name: Revalidate complete repaired patch (no secrets or write token)
+    needs: [generate, debug-repair]
+    if: ${{ needs.debug-repair.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download original and repaired patch artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: /tmp/original-agent-patch
+      - uses: actions/download-artifact@v4
+        with:
+          name: debugger-repaired-patch-${{ github.run_id }}
+          path: /tmp/repaired-agent-patch
+      - name: Verify repaired patch and original file-set integrity
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          cd /tmp/original-agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          cd /tmp/repaired-agent-patch
+          echo "$(cat repaired-agent.patch.sha256)  repaired-agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          ORIGINAL_PATHS="$(git apply --numstat /tmp/original-agent-patch/agent.patch | awk '{print $3}' | LC_ALL=C sort)"
+          git apply --check /tmp/repaired-agent-patch/repaired-agent.patch
+          git apply /tmp/repaired-agent-patch/repaired-agent.patch
+          git add -N -- src .github/agents docs
+          git diff --check
+          git diff --name-only -- src .github/agents docs | LC_ALL=C sort > /tmp/repaired-patch-paths.txt
+          REPAIRED_PATHS="$(cat /tmp/repaired-patch-paths.txt)"
+          if [ "$ORIGINAL_PATHS" != "$REPAIRED_PATHS" ]; then
+            echo "Debugger changed the original patch file set; refusing validation." >&2
+            exit 1
+          fi
+          jq -e --arg base "$BASE_SHA" --arg patch "$(cat /tmp/repaired-agent-patch/repaired-agent.patch.sha256)" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
+            .schema_version == 1 and
+            .review_gate.passed == true and
+            .security_scan.gate == "PASS" and
+            ([.security_scan.findings[]? | select(.severity == "critical" or .severity == "high")] | length == 0) and
+            .patch_sha256 == $patch and
+            .base_sha == $base and
+            .run_id == $run_id and
+            .run_attempt == $attempt and
+            .reviewers.qa.approved == true and
+            .reviewers.security.approved == true
+          ' /tmp/repaired-agent-patch/agent-independent-review.json >/dev/null
+          echo "Debugger review evidence is bound to the exact repaired patch, base and workflow attempt."
+      - name: Re-run deterministic security scan on the repaired patch
+        run: node .github/agents/agent-security-scan.mjs
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build, type-check, lint and test the complete repaired patch
+        run: |
+          set -euo pipefail
+          bun run build
+          bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+          bunx eslint . --rule 'prettier/prettier: off'
+          bun run test
+      - name: Validate every Agent module and regression test on the repaired patch
+        run: |
+          set -euo pipefail
+          for file in .github/agents/*.mjs; do node --check "$file"; done
+          node --test .github/agents/*.test.mjs
+      - name: Verify validation did not expand the repaired patch
+        run: |
+          set -euo pipefail
+          git checkout -- src/routeTree.gen.ts
+          git add -N -- src .github/agents docs
+          git diff --name-only -- src .github/agents docs | LC_ALL=C sort > /tmp/repaired-patch-paths.after
+          if ! diff -u /tmp/repaired-patch-paths.txt /tmp/repaired-patch-paths.after; then
+            echo "Validation changed the repaired patch file set." >&2
+            exit 1
+          fi
+      - name: Re-export the exact validated repaired patch
+        run: |
+          set -euo pipefail
+          git diff --binary -- src .github/agents docs > /tmp/validated-agent.patch
+          sha256sum /tmp/validated-agent.patch | awk '{print $1}' > /tmp/validated-agent.patch.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-agent-patch-${{ github.run_id }}
+          path: |
+            /tmp/validated-agent.patch
+            /tmp/validated-agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 2
 
   validate-noop:
     name: Validate no-op completion (secret-isolated)
@@ -642,8 +867,8 @@ jobs:
 
   publish:
     name: Publish validated patch as a pull request
-    needs: [generate, validate]
-    if: needs.generate.outputs.outcome == 'changes'
+    needs: [generate, validate, debug-repair, validate-repaired]
+    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && (needs.validate.result == 'success' || needs.validate-repaired.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     environment:
