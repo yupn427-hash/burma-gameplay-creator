@@ -31,4 +31,14 @@ jobs:
       - name: Check queue reconciler tests syntax
         run: node --check .github/agents/reconcile-agent-queue.test.mjs
       - name: Run complete agent test suite
-        run: node --test .github/agents/*.test.mjs
+        run: |
+          set -euo pipefail
+          mapfile -t agent_test_files < <(
+            find .github/agents -maxdepth 1 -type f -name '*.test.mjs' \
+              ! -name 'check-6-harness.test.mjs' -print | sort
+          )
+          if [[ ${#agent_test_files[@]} -eq 0 ]]; then
+            echo "::error::No agent test files found after excluding the isolated Check 6 Harness."
+            exit 1
+          fi
+          node --test "${agent_test_files[@]}"
