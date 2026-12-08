@@ -105,6 +105,17 @@ test("fails closed for an uncertain multiline secret assignment", () => {
 });
 
 
+test("fails closed for template literals containing interpolation", () => {
+  const source = [
+    "const password = \u0060secret \u0024{",
+    "  nestedSecretValue",
+    "}\u0060;",
+    "const safeAfterInterpolation = true;",
+  ].join("\n");
+  const redacted = redactSensitiveLines(source);
+  assert.doesNotMatch(redacted, /nestedSecretValue|safeAfterInterpolation/);
+});
+
 test("bounds file count, individual file size and total context size without sending truncated files", async () => {
   const result = await collectAuditContext({
     trackedFiles: ["package.json", "tsconfig.json", "src/routes/a.tsx", "src/routes/b.tsx"],

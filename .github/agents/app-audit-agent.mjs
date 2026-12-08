@@ -116,7 +116,10 @@ function sensitiveAssignmentContinuation(line) {
   const value = assignment[1];
   if (!value.trim()) return { type: "pending" };
   const quote = findOpenQuote(value);
-  if (quote !== null) return { type: "quote", quote };
+  if (quote !== null) {
+    if (quote === "\\u0060" && value.includes("$")) return { type: "fail-closed" };
+    return { type: "quote", quote };
+  }
   const depth = countOpenDelimiters(value);
   if (depth > 0) return { type: "structured", depth };
   if (/[=+*/?:,\\-]\s*$/.test(value)) return { type: "pending" };
@@ -125,6 +128,7 @@ function sensitiveAssignmentContinuation(line) {
 
 function continueSensitiveAssignment(line, continuation) {
   if (continuation.type === "quote") {
+    if (continuation.quote === "\\u0060" && line.includes("$")) return { type: "fail-closed" };
     const quote = findOpenQuote(line, continuation.quote);
     if (quote !== null) return { type: "quote", quote };
     if (/[=+*/?:,\\-]\s*$/.test(line)) return { type: "pending" };
