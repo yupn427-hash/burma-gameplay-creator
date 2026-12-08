@@ -567,11 +567,17 @@ jobs:
           set -o pipefail
           {
             set -euo pipefail
+            printf '%s\n' "bun run build" > /tmp/agent-validation-command
             bun run build
+            printf '%s\n' "bunx tsc --noEmit" > /tmp/agent-validation-command
             bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+            printf '%s\n' "bunx eslint ." > /tmp/agent-validation-command
             bunx eslint . --rule 'prettier/prettier: off'
+            printf '%s\n' "bun run test" > /tmp/agent-validation-command
             bun run test
+            printf '%s\n' "node --check .github/agents/*.mjs" > /tmp/agent-validation-command
             for file in .github/agents/*.mjs; do node --check "$file"; done
+            printf '%s\n' "node --test .github/agents/*.test.mjs" > /tmp/agent-validation-command
             node --test .github/agents/*.test.mjs
           } 2>&1 | tee /tmp/agent-validation.log
           STATUS=${PIPESTATUS[0]}
@@ -581,6 +587,7 @@ jobs:
               --log /tmp/agent-validation.log \
               --output /tmp/validation-failure/validation-failure.json \
               --exit-code "$STATUS" \
+              --command "$(cat /tmp/agent-validation-command)" \
               --base-sha "${{ needs.generate.outputs.base_sha }}" \
               --patch-sha "$(cat /tmp/agent-patch/agent.patch.sha256)" \
               --run-id "$GITHUB_RUN_ID" \
