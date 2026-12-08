@@ -488,6 +488,12 @@ jobs:
         with:
           ref: ${{ needs.generate.outputs.base_sha }}
           persist-credentials: false
+      - name: Create isolated trusted helper runtime
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          git worktree add --detach /tmp/trusted-agent-base "$BASE_SHA"
       - uses: actions/download-artifact@v4
         with:
           name: agent-patch-${{ github.run_id }}
@@ -571,7 +577,7 @@ jobs:
           STATUS=${PIPESTATUS[0]}
           set -e
           if [ "$STATUS" -ne 0 ]; then
-            node .github/agents/validation-failure.mjs create \
+            node /tmp/trusted-agent-base/.github/agents/validation-failure.mjs create \
               --log /tmp/agent-validation.log \
               --output /tmp/validation-failure/validation-failure.json \
               --exit-code "$STATUS" \
