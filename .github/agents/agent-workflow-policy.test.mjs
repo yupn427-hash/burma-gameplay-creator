@@ -22,6 +22,11 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  issues:/m);
   assert.match(workflow, /Only the repository Owner may start the Agent Team workflow/);
+  assert.match(workflow, /required: true[\s\S]*task_id/);
+  assert.match(workflow, /required: true[\s\S]*issue_number/);
+  assert.match(workflow, /agent-task-attempt-v1/);
+  assert.match(workflow, /already been reserved/);
+  assert.match(workflow, /group: ai-agent-team-\$\{\{ inputs\.task_id \}\}-\$\{\{ inputs\.attempt_count/);
   assert.doesNotMatch(workflow, /gh workflow run/);
   assert.match(workflow, /gh pr create --draft/);
   assert.doesNotMatch(workflow, /gh pr merge/);
