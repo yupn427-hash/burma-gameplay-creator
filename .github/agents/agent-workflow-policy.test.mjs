@@ -31,7 +31,9 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.doesNotMatch(workflow, /gh workflow run/);
   assert.match(workflow, /gh pr create --draft/);
   assert.doesNotMatch(workflow, /gh pr merge/);
-  assert.doesNotMatch(workflow, /environment:\n\s+name: agent-pr-approval/);
+  assert.match(workflow, /owner-review-gate:[\s\S]*environment:\n\s+name: agent-pr-approval/);
+  assert.match(workflow, /The repository Owner must manually inspect the PR/);
+  assert.doesNotMatch(workflow, /gh pr ready/);
 });
 
 test("App Audit remains a separate Manual-only workflow", async () => {

@@ -7,7 +7,7 @@ This repository uses an Owner-controlled Agent Team. The Queue Dispatcher is man
 3. **Independent Reviewer** runs separate QA and Security review tracks in parallel. QA checks every acceptance criterion and evidence; Security checks trust boundaries, secrets, permissions and data handling. Both must approve.
 4. **CI** runs the applicable build, type-check, lint, project tests, Agent maintenance tests and browser smoke checks. These automated checks are distinct from the review tracks.
 5. **Debugger** is invoked only for bounded, evidenced validation repairs. It uses the same strict Developer output contract and cannot expand the approved file set.
-6. After independent QA, Security and CI validation pass, the workflow publishes an isolated **Draft PR**. Only the Owner may mark it Ready for Review and merge it; production deployment remains a separate, explicitly authorized action.
+6. After independent QA, Security and CI validation pass, the workflow publishes an isolated **Draft PR**. the existing `agent-pr-approval` environment remains as an Owner gate after Draft PR creation. Only the Owner may then manually mark it Ready for Review and merge it; production deployment remains a separate, explicitly authorized action.
 
 The workflow creates a Draft PR on an isolated branch. It does not push application changes directly to `main`, mark a PR Ready for Review, merge, deploy, or roll back.
 
