@@ -12,7 +12,7 @@ const ROOT_FILES = new Set([
 ]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|jsx|tsx?|jsonc?|css|toml)$/i;
 const SENSITIVE_PATH_PART = /(?:^|[._-])(?:env|secrets?|tokens?|passwords?|credentials?|api[_-]?keys?|private[_-]?keys?|auth(?:enticated|entication)?|sessions?|supabase)(?:$|[._-])/i;
-const SENSITIVE_LINE = /(?:secret|token|api[\s_-]?keys?|password|credential|private[\s_-]?key|service[\s_-]?role)/i;
+const SENSITIVE_LINE = /(?:secret|token|api[\s_-]?keys?|password|credential|private[\s_-]?key|service[\s_-]?role|authorization|auth[\s_-]?token)/i;
 const SECRET_LITERALS = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/,
@@ -54,6 +54,20 @@ function auditPriority(filePath) {
   if (filePath.startsWith("src/components/")) return 5;
   if (filePath.startsWith("src/test/") || /\.test\./i.test(filePath)) return 6;
   return 7;
+}
+
+export async function readSafeAuditFile(cwd, filePath) {
+  if (!isAllowedAuditPath(filePath)) throw new Error("Audit source path is not allowlisted.");
+  const root = await fs.realpath(cwd);
+  const absolutePath = path.resolve(root, filePath);
+  if (!absolutePath.startsWith(root + path.sep)) throw new Error("Audit source path escapes the repository root.");
+  const stat = await fs.lstat(absolutePath);
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("Audit source must be a regular, non-symlink file.");
+  const realPath = await fs.realpath(absolutePath);
+  if (realPath !== absolutePath || !realPath.startsWith(root + path.sep)) {
+    throw new Error("Audit source resolves outside its allowlisted repository path.");
+  }
+  return fs.readFile(realPath, "utf8");
 }
 
 function countOpenDelimiters(line) {
@@ -275,7 +289,7 @@ function safeErrorMessage(error, env) {
 export async function runAppAudit({
   env = process.env, cwd = process.cwd(),
   trackedFiles,
-  readFile = (filePath) => fs.readFile(path.resolve(cwd, filePath), "utf8"),
+  readFile = (filePath) => readSafeAuditFile(cwd, filePath),
   fetchModel = fetchAgentModel,
   writeFile = fs.writeFile,
   now = () => new Date(),

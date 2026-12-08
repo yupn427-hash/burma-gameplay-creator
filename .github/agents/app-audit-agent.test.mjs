@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {
   collectAuditContext,
   redactSensitiveLines,
+  readSafeAuditFile,
   runAppAudit,
   validateAuditReport,
 } from "./app-audit-agent.mjs";
@@ -20,6 +24,18 @@ test("excludes environment, secret, token, password, API-key and protected integ
   });
   assert.deepEqual(reads, ["package.json", "src/routes/home.tsx"]);
   assert.deepEqual(result.files.map((file) => file.path), ["package.json", "src/routes/home.tsx"]);
+});
+
+test("refuses symlinked audit files that could redirect an allowlisted path to secrets", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "app-audit-safe-read-"));
+  try {
+    await fs.mkdir(path.join(root, "src", "routes"), { recursive: true });
+    await fs.writeFile(path.join(root, ".env"), "PRIVATE_VALUE=must-not-be-read");
+    await fs.symlink(path.join(root, ".env"), path.join(root, "src", "routes", "home.tsx"));
+    await assert.rejects(readSafeAuditFile(root, "src/routes/home.tsx"), /regular, non-symlink/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
 
 test("redacts sensitive keyword lines and known credential literals before model submission", () => {
