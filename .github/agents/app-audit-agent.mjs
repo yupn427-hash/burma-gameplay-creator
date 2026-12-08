@@ -117,7 +117,7 @@ function sensitiveAssignmentContinuation(line) {
   if (!value.trim()) return { type: "pending" };
   const quote = findOpenQuote(value);
   if (quote !== null) {
-    if (quote === "\\u0060" && value.includes("$")) return { type: "fail-closed" };
+    if (quote === "\u0060" && value.includes("$")) return { type: "fail-closed" };
     return { type: "quote", quote };
   }
   const depth = countOpenDelimiters(value);
@@ -128,7 +128,7 @@ function sensitiveAssignmentContinuation(line) {
 
 function continueSensitiveAssignment(line, continuation) {
   if (continuation.type === "quote") {
-    if (continuation.quote === "\\u0060" && line.includes("$")) return { type: "fail-closed" };
+    if (continuation.quote === "\u0060" && line.includes("$")) return { type: "fail-closed" };
     const quote = findOpenQuote(line, continuation.quote);
     if (quote !== null) return { type: "quote", quote };
     if (/[=+*/?:,\\-]\s*$/.test(line)) return { type: "pending" };
