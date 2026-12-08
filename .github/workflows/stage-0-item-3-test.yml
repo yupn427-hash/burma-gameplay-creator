@@ -1,0 +1,108 @@
+name: Stage 0 Item 3 Read-only Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-stage-0-item-3:
+    name: Test Feature Branch - Read Only
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out target Feature Branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify target branch
+        run: |
+          set -euo pipefail
+
+          EXPECTED_REF="refs/heads/stage-0-item-3-hybrid-debug-repair"
+
+          if [ "$GITHUB_REF" != "$EXPECTED_REF" ]; then
+            echo "::error::Unexpected target branch: $GITHUB_REF"
+            exit 1
+          fi
+
+          echo "Target branch: $GITHUB_REF"
+          echo "Target commit: $(git rev-parse HEAD)"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check 1 - JavaScript syntax
+        id: js_syntax
+        run: |
+          set -euo pipefail
+
+          for file in .github/agents/*.mjs; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+
+          echo "JavaScript syntax PASS"
+
+      - name: Check 2 - Full YAML syntax
+        id: yaml_syntax
+        run: |
+          set -euo pipefail
+
+          ruby -e '
+            require "yaml"
+
+            ARGV.each do |file|
+              YAML.parse_file(file)
+              puts "YAML syntax PASS: #{file}"
+            end
+          ' \
+            .github/workflows/ai-agent-team.yml \
+            .github/workflows/stage-0-item-3-test.yml
+
+      - name: Check 3-5 - Validation failure artifact tests
+        id: artifact_tests
+        run: |
+          set -euo pipefail
+
+          node --test .github/agents/validation-failure.test.mjs
+
+      - name: Check 6 - Full Debugger E2E limitation
+        id: debugger_e2e
+        run: |
+          {
+            echo "## Check 6 - NOT RUN"
+            echo ""
+            echo "The full Debugger repair integration test was not executed."
+            echo "This workflow intentionally has no AI provider secrets."
+            echo "No live Debugger, QA, or Security provider calls were made."
+            echo "Stage 0 Item 3 remains INCOMPLETE."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::warning::Check 6 requires a separate no-secret integration test harness."
+
+      - name: Test summary
+        if: always()
+        run: |
+          {
+            echo "## Stage 0 Item 3 Test Summary"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| Check 1 - JavaScript syntax | ${{ steps.js_syntax.outcome || 'NOT RUN' }} |"
+            echo "| Check 2 - YAML syntax | ${{ steps.yaml_syntax.outcome || 'NOT RUN' }} |"
+            echo "| Checks 3-5 - Artifact tests | ${{ steps.artifact_tests.outcome || 'NOT RUN' }} |"
+            echo "| Check 6 - Full Debugger E2E | NOT RUN |"
+            echo ""
+            echo "**Stage 0 Item 3 status: INCOMPLETE**"
+          } >> "$GITHUB_STEP_SUMMARY"
