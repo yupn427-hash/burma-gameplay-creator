@@ -181,6 +181,10 @@ jobs:
           DISPATCHER_ISSUE_JSON: /tmp/dispatcher-issue.json
         run: |
           set -euo pipefail
+          if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::A positive Issue number is required for Dispatcher handoff verification."
+            exit 1
+          fi
           gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > "$DISPATCHER_ISSUE_JSON"
           node .github/agents/dispatcher-auto-run.mjs verify-handoff
       - name: Evaluate trigger
