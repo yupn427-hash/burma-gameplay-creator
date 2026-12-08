@@ -49,6 +49,7 @@ import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, createQaReviewEvidence, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
+import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
@@ -176,7 +177,7 @@ async function readRoadmapProposals() {
   console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify(reviewInput.maintenance_summary));
   return reviewInput;
 }
-async function askAgent(role, prompt, context, contractRole = null) {
+async function askAgentModel(role, prompt, context, contractRole = null, { signal, handoff } = {}) {
   const agentKey = agentKeyForRole(role);
   const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
   const routeRole = agentKey === "independent_reviewer"
@@ -184,9 +185,9 @@ async function askAgent(role, prompt, context, contractRole = null) {
     : roleLabel.includes("debugger") ? "debugger" : agentKey;
   const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
-  const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
+  const inputText = prompt + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff) + "\n\nPROJECT CONTEXT:\n" + context;
   const { response, payload } = await fetchAgentModel({
-    provider, model, apiKey, accountId, systemPrompt: role, inputText,
+    provider, model, apiKey, accountId, systemPrompt: role, inputText, signal,
     responseSchema: provider === "gemini"
       ? contractRole === "chief"
         ? CHIEF_RESPONSE_SCHEMA
@@ -236,6 +237,56 @@ async function askAgent(role, prompt, context, contractRole = null) {
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
   return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+}
+async function askAgent(role, prompt, context, contractRole = null, sourceAgentOverride = null) {
+  const targetAgent = contractRole || agentKeyForRole(role);
+  const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
+  let sourceAgent = sourceAgentOverride || (
+    targetAgent === "chief" ? "task_request" :
+    targetAgent === "developer" ? (roleLabel.includes("debugger") ? "validation" : "chief") :
+    targetAgent === "qa" || targetAgent === "security" ? "developer" :
+    targetAgent === "research" ? "task_request" : "chief"
+  );
+  const taskId = TASK_ID || "manual-" + createHash("sha256").update(TASK, "utf8").digest("hex").slice(0, 24);
+  const runId = process.env.GITHUB_RUN_ID || String(process.pid);
+  const attempt = Number(process.env.AGENT_ATTEMPT_COUNT || 1);
+  const auditHashMatch = TASK.match(/^\s*APP_AUDIT_REPORT_SHA256=([a-f0-9]{64})\s*$/im);
+  const hasAuditApprovalMarker = /^\s*APP_AUDIT_OWNER_APPROVAL=YES\s*$/im.test(TASK);
+  const mentionsAuditApproval = /APP_AUDIT_(?:REPORT_SHA256|OWNER_APPROVAL)/i.test(TASK);
+  const auditHandoff = {};
+  if (targetAgent === "chief" && mentionsAuditApproval) {
+    const actor = process.env.GITHUB_ACTOR || "";
+    const repositoryOwner = process.env.GITHUB_REPOSITORY_OWNER || "";
+    if (!auditHashMatch || !hasAuditApprovalMarker ||
+        !repositoryOwner || actor.toLowerCase() !== repositoryOwner.toLowerCase()) {
+      throw new Error("App Audit report input is blocked: provide the report SHA-256 and explicit approval marker, and start the task as the repository Owner.");
+    }
+    sourceAgent = "owner";
+    auditHandoff.audit_report_sha256 = auditHashMatch[1];
+    auditHandoff.owner_approval = {
+      approved: true,
+      task_id: taskId,
+      report_sha256: auditHashMatch[1],
+      approved_by: actor,
+      approved_at: new Date().toISOString(),
+      repository_owner: repositoryOwner,
+    };
+    auditHandoff.repository_owner = repositoryOwner;
+    auditHandoff.actor = actor;
+  }
+  const handoff = createAgentHandoff({
+    task_id: taskId,
+    run_id: runId,
+    attempt,
+    source_agent: sourceAgent,
+    target_agent: targetAgent,
+    ...auditHandoff,
+  });
+  console.log("AGENT_HANDOFF " + JSON.stringify(handoff));
+  return executeAgentHandoff(
+    handoff,
+    ({ signal }) => askAgentModel(role, prompt, context, contractRole, { signal, handoff }),
+  );
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
@@ -511,6 +562,7 @@ if (MODE === "qa") {
       "Task:\n" + TASK + "\n\nChief plan:\n" + JSON.stringify(plan) + sourceEvidence,
       context,
       specialist,
+      "chief",
     );
   }));
   console.log("ON-DEMAND SPECIALIST RESULTS\n" + JSON.stringify(specialistResults, null, 2));

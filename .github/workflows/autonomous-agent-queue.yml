@@ -1,12 +1,10 @@
 name: Autonomous Agent Queue Dispatcher
 
 on:
-  schedule:
-    - cron: "23 */6 * * *"
   workflow_dispatch:
 
 permissions:
-  actions: write
+  actions: read
   contents: read
   issues: write
   pull-requests: read
@@ -31,6 +29,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Enforce repository Owner-only queue preparation
+        env:
+          ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ "${ACTOR,,}" != "${REPOSITORY_OWNER,,}" ]; then
+            echo "::error::Only the repository Owner may prepare and claim Agent Queue tasks."
+            exit 1
+          fi
 
       - name: Restore durable queue checkpoint from the project issue
         id: restore
@@ -140,33 +149,35 @@ jobs:
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
 
-      - name: Dispatch the Agent Team explicitly
+      - name: Prepare Owner-controlled Agent Team handoff
         if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
           TASK_ID: ${{ steps.claim.outputs.task_id }}
-          ISSUE_URL: ${{ steps.issue.outputs.url }}
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
+          ISSUE_URL: ${{ steps.issue.outputs.url }}
         run: |
           set -euo pipefail
           ISSUE_NUMBER="${ISSUE_URL##*/}"
-          DISPATCH_MARKER="<!-- agent-dispatch-v1:$GITHUB_RUN_ID:$TASK_ID:$ATTEMPT_COUNT -->"
-          EXISTING_MARKERS="$(gh api --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select(.body? | strings | contains("agent-dispatch-v1:")) | .body' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
-          if printf '%s' "$EXISTING_MARKERS" | grep -Fq -- "$DISPATCH_MARKER"; then
-            echo "Dispatch already reserved for this run, task and attempt; refusing duplicate dispatch."
-            exit 0
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
-            -f body="$DISPATCH_MARKER
-          Dispatch reserved by queue run $GITHUB_RUN_ID for task $TASK_ID attempt $ATTEMPT_COUNT."
-          gh workflow run ai-agent-team.yml --repo "$GITHUB_REPOSITORY" --ref main \
-            -f task="$TASK_DESCRIPTION" \
-            -f task_id="$TASK_ID" \
-            -f issue_number="$ISSUE_NUMBER" \
-            -f attempt_count="${ATTEMPT_COUNT}" \
-            -f context_artifact_run_id="$GITHUB_RUN_ID"
-          echo "Explicitly dispatched Agent Team for task $TASK_ID (issue #$ISSUE_NUMBER) using its run-scoped artifact."
+          {
+            echo "## Owner action required — Agent Team has NOT been started"
+            echo
+            echo "The Queue Dispatcher only prepared this task. No workflow dispatch or rerun was requested."
+            echo
+            echo "- Task ID: `$TASK_ID`"
+            echo "- Attempt: `$ATTEMPT_COUNT`"
+            echo "- Queue context artifact run ID: `$GITHUB_RUN_ID`"
+            echo "- Task issue: #$ISSUE_NUMBER"
+            echo
+            echo "To continue, the repository Owner must open **Actions → AI Agent Team → Run workflow** and manually supply:"
+            echo
+            echo "- `task`: the task description from the linked issue"
+            echo "- `task_id`: `$TASK_ID`"
+            echo "- `issue_number`: `$ISSUE_NUMBER`"
+            echo "- `attempt_count`: `$ATTEMPT_COUNT`"
+            echo "- `context_artifact_run_id`: `$GITHUB_RUN_ID`"
+            echo
+            echo "Until the Owner manually dispatches AI Agent Team, no Agent runs."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attach issue reference to the claimed task
         if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}

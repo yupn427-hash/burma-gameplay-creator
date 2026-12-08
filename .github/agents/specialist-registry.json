@@ -46,6 +46,17 @@
       "authority": "Read-only advisory findings only; no code changes, QA pass/fail, PR blocking, merge, or release authority."
     }
   ],
+  "handoff_policy": {
+    "schema_version": 1,
+    "required_fields": ["task_id", "run_id", "attempt", "source_agent", "target_agent", "idempotency_key"],
+    "idempotency_key": "sha256(task_id, attempt, source_agent, target_agent)",
+    "max_handoff_attempts_per_run": 1,
+    "handoff_timeout_ms": 120000,
+    "max_task_attempts": 4,
+    "invalid_output": "fail_closed",
+    "app_audit": "report_only; may hand off only to Owner; report use requires a new Owner-approved task routed through Chief",
+    "merge_and_deploy": "owner_only"
+  },
   "release_policy": {
     "release_agent": false,
     "release_gate": "deterministic",

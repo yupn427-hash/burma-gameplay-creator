@@ -1,10 +1,6 @@
 name: AI Agent Team
 
 on:
-  push:
-    branches:
-      - stage-0-item-3-hybrid-debug-repair
-
   workflow_dispatch:
     inputs:
       task:
@@ -83,29 +79,26 @@ on:
           - gemini
         default: inherit
       task_id:
-        description: "Stable queue task ID (set by the dispatcher)"
-        required: false
+        description: "Stable task ID; required for durable attempt idempotency"
+        required: true
         type: string
       issue_number:
-        description: "Originating queue issue number (set by the dispatcher)"
-        required: false
+        description: "Owner-approved task issue used as the durable idempotency ledger"
+        required: true
         type: string
       attempt_count:
         description: "Current bounded queue attempt count"
-        required: false
+        required: true
         type: string
       context_artifact_run_id:
         description: "Dispatcher run ID containing the validated queue context artifact"
-        required: false
+        required: true
         type: string
-  issues:
-    types: [opened, reopened, labeled]
-
 permissions:
   contents: read
 
 concurrency:
-  group: ai-agent-team-${{ inputs.provider || 'gemini' }}-${{ github.event.issue.number || github.ref }}
+  group: ai-agent-team-${{ inputs.task_id }}-${{ inputs.attempt_count || '1' }}
   cancel-in-progress: false
 
 jobs:
@@ -115,6 +108,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      issues: write
     outputs:
       allowed: ${{ steps.policy.outputs.allowed }}
       reason: ${{ steps.policy.outputs.reason }}
@@ -125,12 +119,60 @@ jobs:
           ref: main
           fetch-depth: 1
           persist-credentials: false
+      - name: Enforce repository Owner-only Agent Team start
+        env:
+          ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ "${ACTOR,,}" != "${REPOSITORY_OWNER,,}" ]; then
+            echo "::error::Only the repository Owner may start the Agent Team workflow."
+            exit 1
+          fi
       - name: Evaluate trigger
         id: policy
         env:
           EVENT_NAME: ${{ github.event_name }}
           APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
         run: node .github/agents/issue-trigger-policy.mjs
+      - name: Reserve task attempt idempotency key
+        if: ${{ steps.policy.outputs.allowed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TASK_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$ ]]; then
+            echo "::error::A valid stable task_id is required."
+            exit 1
+          fi
+          if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::A valid task issue_number is required for durable idempotency."
+            exit 1
+          fi
+          ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
+          if ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
+            echo "::error::The selected issue is not bound to this exact queue task_id."
+            exit 1
+          fi
+          if ! [[ "$TASK_ATTEMPT" =~ ^[1-4]$ ]]; then
+            echo "::error::Task attempt must be between 1 and 4."
+            exit 1
+          fi
+          IDEMPOTENCY_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
+          MARKER="<!-- agent-task-attempt-v1:$IDEMPOTENCY_KEY -->"
+          COMMENTS="$(gh api --paginate --jq '.[].body // ""' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s\n' "$COMMENTS" | grep -Fq -- "$MARKER"; then
+            echo "::error::This task attempt has already been reserved or dispatched. Use the next Owner-approved queue attempt."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
+            -f body="$MARKER
+          Reserved by Owner-authorized Agent Team workflow run $GITHUB_RUN_ID for task $TASK_ID attempt $TASK_ATTEMPT."
+          echo "Reserved idempotency key $IDEMPOTENCY_KEY for task $TASK_ID attempt $TASK_ATTEMPT."
 
   generate:
     permissions:
@@ -462,7 +504,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       issues: write
-      actions: write
+      actions: read
     steps:
       - name: Download structured failure checkpoint when available
         continue-on-error: true
@@ -500,32 +542,7 @@ jobs:
           Detail: $MESSAGE
           No paid fallback was attempted."
 
-          if [ "$KIND" = "transient_error" ] || [ "$KIND" = "rate_limit" ]; then
-            if [ -n "$RETRY_AFTER" ] && [ "$RETRY_AFTER" != "not scheduled" ]; then
-              if RETRY_EPOCH="$(date -u -d "$RETRY_AFTER" +%s 2>/dev/null)"; then
-                NOW_EPOCH="$(date -u +%s)"
-                WAIT_SECONDS=$((RETRY_EPOCH - NOW_EPOCH))
-                if [ "$WAIT_SECONDS" -lt 0 ]; then WAIT_SECONDS=0; fi
-
-                if [ "$WAIT_SECONDS" -le 600 ]; then
-                  if [ "$WAIT_SECONDS" -gt 0 ]; then
-                    echo "Waiting $WAIT_SECONDS seconds for the provider retry window."
-                    sleep "$WAIT_SECONDS"
-                  fi
-                  echo "Dispatching the queue once the transient provider retry window has elapsed."
-                  gh workflow run autonomous-agent-queue.yml --repo "$GITHUB_REPOSITORY" --ref main
-                else
-                  echo "Retry delay exceeds the 10-minute runner wait budget; leaving the task checkpointed for the normal scheduled dispatcher."
-                fi
-              else
-                echo "Retry-After timestamp is invalid; leaving the task checkpointed for the normal scheduled dispatcher."
-              fi
-            else
-              echo "No provider Retry-After timestamp is available; leaving the task checkpointed for the normal scheduled dispatcher."
-            fi
-          else
-            echo "Failure is not a short transient provider error; no immediate queue dispatch will be scheduled."
-          fi
+          echo "Automatic queue dispatch and retry are disabled. The task remains checkpointed for Owner review."
 
   validate:
     name: Validate generated patch (no secrets or write token)
@@ -1058,30 +1075,20 @@ jobs:
     needs: [generate, validate, debug-repair, validate-repaired]
     if: >-
       ${{ always() &&
-        (github.event_name == 'issues' || github.event_name == 'workflow_dispatch') &&
+        github.event_name == 'workflow_dispatch' &&
         needs.generate.outputs.outcome == 'changes' &&
         (needs.validate.result == 'success' || needs.validate-repaired.result == 'success')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    environment:
-      name: agent-pr-approval
+    outputs:
+      draft_pr_url: ${{ steps.pr.outputs.url }}
     permissions:
       contents: write
       pull-requests: write
       issues: write
       actions: read
     steps:
-      - name: Fail closed unless the approval environment is explicitly enabled
-        env:
-          APPROVAL_GATE: ${{ vars.AGENT_PR_APPROVAL_GATE }}
-        run: |
-          set -euo pipefail
-          if [ "$APPROVAL_GATE" != "enabled" ]; then
-            echo "::error::The agent-pr-approval environment must have AGENT_PR_APPROVAL_GATE=enabled. Configure required reviewers before enabling this marker."
-            exit 1
-          fi
-          echo "Approval environment configuration marker found."
       - name: Check out exact trusted base
         uses: actions/checkout@v4
         with:
@@ -1139,10 +1146,7 @@ jobs:
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
-        if: >-
-          ${{ github.event_name == 'issues' ||
-            github.event_name == 'workflow_dispatch'
-          }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
@@ -1170,7 +1174,7 @@ jobs:
             **Validated patch SHA-256:** $PATCH_SHA
 
             Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
-            URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
+            URL="$(gh pr create --draft --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           PR_NUMBER="${URL##*/}"
@@ -1200,6 +1204,41 @@ jobs:
             gh issue comment "$ISSUE_NUMBER" --body "$MARKER
           The isolated Agent Team opened or reused a validated pull request: $PR_URL"
           fi
+
+  owner-review-gate:
+    name: Owner approval gate before manual Ready for Review
+    needs: publish
+    if: ${{ needs.publish.result == 'success' && needs.publish.outputs.draft_pr_url != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: agent-pr-approval
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Require the configured Owner approval gate
+        env:
+          APPROVAL_GATE: ${{ vars.AGENT_PR_APPROVAL_GATE }}
+          DRAFT_PR_URL: ${{ needs.publish.outputs.draft_pr_url }}
+        run: |
+          set -euo pipefail
+          if [ "$APPROVAL_GATE" != "enabled" ]; then
+            echo "::error::The agent-pr-approval environment must have AGENT_PR_APPROVAL_GATE=enabled."
+            exit 1
+          fi
+          case "$DRAFT_PR_URL" in
+            "https://github.com/$GITHUB_REPOSITORY/pull/"*) ;;
+            *) echo "::error::Draft PR URL is outside the current repository."; exit 1 ;;
+          esac
+          {
+            echo "## Owner approval recorded"
+            echo
+            echo "Draft PR: $DRAFT_PR_URL"
+            echo
+            echo "The Agent Team did not and cannot mark this PR Ready for Review, merge it, or deploy it."
+            echo "The repository Owner must manually inspect the PR and use GitHub's Ready for Review action if approved."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish-noop:
     name: Publish verified no-op completion

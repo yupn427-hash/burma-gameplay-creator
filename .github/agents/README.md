@@ -1,15 +1,33 @@
 # AI Agent Team
 
-This repository includes an AI coding workflow that can be started from the signed-in homepage Agent Task Center (which creates a marked GitHub Issue), by creating a specially marked GitHub Issue directly, or manually from GitHub Actions. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
+This repository uses an Owner-controlled Agent Team. The Queue Dispatcher is manual-only and prepares one task plus its context artifact; it never starts or reruns the Agent Team. Only the repository Owner can manually start **AI Agent Team** through `workflow_dispatch`. App Audit is a separate Manual-only, read-only workflow. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
 
 1. **Chief / Coordinator** inspects the task and repository context, defines acceptance criteria, and routes only materially relevant specialists.
 2. **Developer** proposes complete file updates on an isolated branch using the repository's current source, tests, package manifest and configuration as the implementation source of truth.
 3. **Independent Reviewer** runs separate QA and Security review tracks in parallel. QA checks every acceptance criterion and evidence; Security checks trust boundaries, secrets, permissions and data handling. Both must approve.
 4. **CI** runs the applicable build, type-check, lint, project tests, Agent maintenance tests and browser smoke checks. These automated checks are distinct from the review tracks.
 5. **Debugger** is invoked only for bounded, evidenced validation repairs. It uses the same strict Developer output contract and cannot expand the approved file set.
-6. The workflow publishes an isolated pull request. The project owner reviews and merges it; production deployment remains a separate, explicitly authorized action.
+6. After independent QA, Security and CI validation pass, the workflow publishes an isolated **Draft PR**. The existing `agent-pr-approval` environment remains as an Owner gate after Draft PR creation. Only the Owner may then manually mark it Ready for Review and merge it; production deployment remains a separate, explicitly authorized action.
 
-The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
+The workflow creates a Draft PR on an isolated branch. It does not push application changes directly to `main`, mark a PR Ready for Review, merge, deploy, or roll back.
+
+## Validated Agent handoffs
+
+Every model-backed Agent transition uses the strict envelope in `agent-handoff.mjs`:
+`task_id`, `run_id`, `attempt`, `source_agent`, `target_agent`, and a deterministic SHA-256 idempotency key. Handoff outputs are parsed and validated against the target Agent's existing response contract before they can be consumed by the next stage. Invalid or missing output fails closed.
+
+A single handoff is dispatched at most once per process and has a 120-second timeout. The Agent Team also reserves a deterministic task/attempt idempotency marker on the task issue before generation; the workflow concurrency group serializes identical task attempts, and a reused attempt fails closed. The durable task queue remains the retry authority and caps a task at four attempts; a handoff itself is not automatically retried. Gemini transport retries remain separately bounded by the existing Gemini request helper. Timeout abort signals are passed to the provider request.
+
+**App Audit is report-only.** Its report is never routed directly to Developer or another Agent. To use an audit report, the Owner must create a new task and include both exact lines in the task text:
+
+```text
+APP_AUDIT_REPORT_SHA256=<64-character report SHA-256>
+APP_AUDIT_OWNER_APPROVAL=YES
+```
+
+The first handoff is accepted only when the workflow actor matches `GITHUB_REPOSITORY_OWNER`, and the approval is bound to that task ID and exact report hash. The task enters through Chief; App Audit itself never triggers Developer. The App Audit workflow remains manual-only and read-only.
+
+Agents cannot merge or deploy. QA and Security approval remain independent required gates; missing, malformed, or negative approval evidence blocks the gate. Merge and production deployment remain Owner-controlled.
 
 ## Pull-request validation and manual merge
 
@@ -35,24 +53,16 @@ When the owner merges an approved PR to `main`, the existing **Build and deploy 
 
 The workflow uses the existing project default model `gemini-3.5-flash-lite`. The model can be changed by editing the workflow environment or by adding a `GEMINI_MODEL` environment value in the workflow. Free API quotas and model availability are controlled by Google and can change; the workflow is not unlimited.
 
-## Start from ChatGPT or another GitHub-connected client
+## Owner-controlled task execution
 
-Create a new issue in this repository with the requested task as its body and include this exact marker on its own line at the end:
+1. Open **Actions → Autonomous Agent Queue Dispatcher → Run workflow** and start the queue preparation manually.
+2. The dispatcher claims at most one task, prepares its context artifact, creates or reuses its task issue, and prints the required workflow inputs in the run summary. It does not start AI Agent Team.
+3. Open **Actions → AI Agent Team → Run workflow** as the repository Owner.
+4. Supply the task description from the issue plus the required `task_id`, `issue_number`, `attempt_count`, and `context_artifact_run_id` from the Queue Dispatcher run.
+5. The workflow reserves the task/attempt idempotency marker. Reusing the same task attempt is rejected; ask the Owner-controlled Queue Dispatcher for the next bounded attempt after reviewing a failure.
+6. After successful validation, review the Draft PR. Only the Owner may mark it Ready for Review, merge it, or authorize a production deployment.
 
-```html
-<!-- ai-agent-task -->
-```
-
-When an issue is opened or reopened, only an issue created by the repository owner (`OWNER`) can start the agents directly. Non-owner issues require a separate `labeled` event where an explicitly approved maintainer applies `ai-agent-approved`; a label already present when an issue is opened or reopened is not sufficient. The workflow removes the marker before sending the task to Gemini. When it finishes successfully, it posts the pull request link as a comment on the issue. The maintainer's GitHub login must be listed in the repository variable `AI_AGENT_APPROVERS` (comma-separated, case-insensitive). If the variable is empty or unset, non-owner issue-triggered runs are denied.
-
-The GitHub-connected client must have permission to create issues in this repository. If creating an issue from ChatGPT is not available in the connected account, use GitHub's issue creation page as a fallback.
-
-## Run the Agent Team from GitHub Actions
-
-1. Open **Actions → AI Agent Team**.
-2. Tap **Run workflow**, enter a specific task, then start it.
-3. Open the run to view the Chief plan and validation logs.
-4. Review the generated PR and its exact-commit checks. The repository owner must merge it manually.
+The Agent Team rejects non-Owner workflow dispatches. Direct issue events do not start Agents. App Audit must be started separately by the user from **Actions → Manual App Audit → Run workflow**; its report is advisory only and must be attached to a new Owner-approved task before another Agent can use it.
 
 ## Guardrails
 
@@ -75,20 +85,20 @@ The long-term organization charter, staged capability roadmap and durable execut
 - `.github/agents/tasks.json` — prioritized task queue.
 - `.github/agents/task-queue.mjs` — queue state machine for claiming, retrying, completing and recovering tasks.
 
-The task queue is integrated with the scheduled/manual dispatcher in `.github/workflows/autonomous-agent-queue.yml`. The dispatcher runs every six hours (`23 */6 * * *`) and can also be started manually with **Actions → Autonomous Agent Queue Dispatcher → Run workflow**. This is periodic GitHub Actions execution, not an always-on worker.
+The task queue is integrated with the manual-only dispatcher in `.github/workflows/autonomous-agent-queue.yml`. The dispatcher has no schedule and must be started manually by the repository Owner. It prepares task context only; it never dispatches or reruns AI Agent Team.
 
-Each dispatcher run restores the latest trusted queue checkpoint from project issue #78, publishes read-only discovery, reconciles task issues against PR merge evidence, recovers stale work, claims at most one ready task, dispatches the Agent Team, and persists the updated queue/state checkpoint back to issue #78. A task PR that is still open remains `awaiting_validation`; merge evidence is reconciled on a later dispatcher run.
+Each manual dispatcher run restores the latest trusted queue checkpoint from project issue #78, publishes read-only discovery, reconciles task issues against PR merge evidence, recovers stale work, claims at most one ready task, prepares a task issue and immutable context artifact, and persists the updated queue/state checkpoint back to issue #78. The Owner must separately start AI Agent Team with the exact task and artifact identifiers. The required task issue must retain the queue-generated `<!-- queue-task-id: TASK_ID -->` marker so the workflow can bind its durable idempotency ledger to the correct task. A task PR that is still open remains `awaiting_validation`; merge evidence is reconciled on a later manual dispatcher run.
 
 The queue and checkpoint helpers are covered by Node's built-in test runner in `.github/agents/task-queue.test.mjs` and `.github/agents/restore-queue-checkpoint.test.mjs`. The `Validate Agent Queue` workflow runs the agent maintenance tests for pull requests touching Agent Ops files.
 
-### Scheduled/Manual Queue Dispatcher (Issue #78)
+### Manual-only Queue Dispatcher (Issue #78)
 
-- **Schedule:** Every six hours, with manual dispatch also available from GitHub Actions.
+- **Trigger:** `workflow_dispatch` only; there is no schedule or automatic Agent Team dispatch.
 - **One task per run:** The dispatcher claims no more than one ready task per run. Dependencies and retry-after timestamps are respected.
 - **Durable checkpoint:** Project issue #78 stores the trusted machine-readable queue and organization state snapshot.
-- **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four automatic attempts it is blocked for owner review.
+- **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four bounded attempts it is blocked for owner review.
 - **Task completion:** A task is not marked complete merely because an Agent Team run succeeded. The dispatcher reconciles the linked PR and records completion only after it verifies that the PR was merged into `main`.
-- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix scheduled run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
+- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix manually triggered Queue Dispatcher run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
 
 
 ### Cancelled queue tasks
