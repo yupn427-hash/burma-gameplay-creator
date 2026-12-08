@@ -72,13 +72,14 @@ export function createAgentHandoff({
         typeof audit_report_sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(audit_report_sha256)) {
       throw new Error("An App Audit report must be converted into a new Owner-to-Chief task with an exact report SHA-256.");
     }
-    if (!exactKeys(owner_approval, ["approved", "task_id", "report_sha256", "approved_by", "approved_at"]) ||
+    if (!exactKeys(owner_approval, ["approved", "task_id", "report_sha256", "approved_by", "approved_at", "repository_owner"]) ||
         owner_approval.approved !== true || owner_approval.task_id !== task_id ||
         owner_approval.report_sha256 !== audit_report_sha256 ||
         typeof repository_owner !== "string" || !repository_owner.trim() ||
         typeof actor !== "string" || actor.toLowerCase() !== repository_owner.toLowerCase() ||
         typeof owner_approval.approved_by !== "string" ||
         owner_approval.approved_by.toLowerCase() !== repository_owner.toLowerCase() ||
+        owner_approval.repository_owner !== repository_owner ||
         typeof owner_approval.approved_at !== "string" || !Number.isFinite(Date.parse(owner_approval.approved_at))) {
       throw new Error("App Audit report handoff requires a verifiable approval by the repository Owner for this exact task and report.");
     }
@@ -115,10 +116,12 @@ export function validateAgentHandoff(value) {
     throw new Error("Owner-approved tasks must enter through Chief.");
   }
   if (hasAudit && (!/^[a-f0-9]{64}$/i.test(value.audit_report_sha256) ||
-      !exactKeys(value.owner_approval, ["approved", "task_id", "report_sha256", "approved_by", "approved_at"]) ||
+      !exactKeys(value.owner_approval, ["approved", "task_id", "report_sha256", "approved_by", "approved_at", "repository_owner"]) ||
       value.owner_approval.approved !== true || value.owner_approval.task_id !== value.task_id ||
       value.owner_approval.report_sha256 !== value.audit_report_sha256 ||
       typeof value.owner_approval.approved_by !== "string" || !value.owner_approval.approved_by.trim() ||
+      typeof value.owner_approval.repository_owner !== "string" || !value.owner_approval.repository_owner.trim() ||
+      value.owner_approval.approved_by.toLowerCase() !== value.owner_approval.repository_owner.toLowerCase() ||
       typeof value.owner_approval.approved_at !== "string" || !Number.isFinite(Date.parse(value.owner_approval.approved_at)))) {
     throw new Error("Handoff App Audit approval evidence is invalid.");
   }

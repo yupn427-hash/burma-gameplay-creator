@@ -7,7 +7,7 @@ This repository uses an Owner-controlled Agent Team. The Queue Dispatcher is man
 3. **Independent Reviewer** runs separate QA and Security review tracks in parallel. QA checks every acceptance criterion and evidence; Security checks trust boundaries, secrets, permissions and data handling. Both must approve.
 4. **CI** runs the applicable build, type-check, lint, project tests, Agent maintenance tests and browser smoke checks. These automated checks are distinct from the review tracks.
 5. **Debugger** is invoked only for bounded, evidenced validation repairs. It uses the same strict Developer output contract and cannot expand the approved file set.
-6. After independent QA, Security and CI validation pass, the workflow publishes an isolated **Draft PR**. the existing `agent-pr-approval` environment remains as an Owner gate after Draft PR creation. Only the Owner may then manually mark it Ready for Review and merge it; production deployment remains a separate, explicitly authorized action.
+6. After independent QA, Security and CI validation pass, the workflow publishes an isolated **Draft PR**. The existing `agent-pr-approval` environment remains as an Owner gate after Draft PR creation. Only the Owner may then manually mark it Ready for Review and merge it; production deployment remains a separate, explicitly authorized action.
 
 The workflow creates a Draft PR on an isolated branch. It does not push application changes directly to `main`, mark a PR Ready for Review, merge, deploy, or roll back.
 
@@ -98,7 +98,7 @@ The queue and checkpoint helpers are covered by Node's built-in test runner in `
 - **Durable checkpoint:** Project issue #78 stores the trusted machine-readable queue and organization state snapshot.
 - **Interruption recovery:** An `in_progress` task older than 90 minutes is treated as stale. It is moved to bounded exponential retry backoff; after four bounded attempts it is blocked for owner review.
 - **Task completion:** A task is not marked complete merely because an Agent Team run succeeded. The dispatcher reconciles the linked PR and records completion only after it verifies that the PR was merged into `main`.
-- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix scheduled run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
+- **Verification boundary:** Unit tests and a successful dispatcher run prove individual workflow stages, but Phase 3 is not complete until a post-fix manually triggered Queue Dispatcher run demonstrates checkpoint restoration, PR reconciliation, and recovery/resumption from the persisted queue state. Do not describe the organization as fully autonomous before that live evidence exists.
 
 
 ### Cancelled queue tasks

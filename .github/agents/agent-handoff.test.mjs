@@ -53,6 +53,7 @@ test("requires exact repository Owner approval before an App Audit report enters
     task_id: "task-phase-6",
     report_sha256: reportSha,
     approved_by: "repo-owner",
+    repository_owner: "repo-owner",
     approved_at: "2026-12-08T12:00:00.000Z",
   };
   assert.throws(() => createAgentHandoff({
@@ -73,6 +74,11 @@ test("requires exact repository Owner approval before an App Audit report enters
   });
   assert.equal(handoff.audit_report_sha256, reportSha);
   assert.equal(handoff.owner_approval.approved, true);
+  const forgedApproval = {
+    ...handoff,
+    owner_approval: { ...handoff.owner_approval, approved_by: "maintainer" },
+  };
+  assert.throws(() => validateAgentHandoff(forgedApproval), /approval evidence is invalid/);
 });
 
 test("uses a deterministic idempotency key and blocks duplicate handoffs", async () => {
