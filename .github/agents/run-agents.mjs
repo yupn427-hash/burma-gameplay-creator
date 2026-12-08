@@ -250,8 +250,8 @@ async function askAgent(role, prompt, context, contractRole = null, sourceAgentO
   const taskId = TASK_ID || "manual-" + createHash("sha256").update(TASK, "utf8").digest("hex").slice(0, 24);
   const runId = process.env.GITHUB_RUN_ID || String(process.pid);
   const attempt = Number(process.env.AGENT_ATTEMPT_COUNT || 1);
-  const auditHashMatch = TASK.match(/^\\s*APP_AUDIT_REPORT_SHA256=([a-f0-9]{64})\\s*$/im);
-  const hasAuditApprovalMarker = /^\\s*APP_AUDIT_OWNER_APPROVAL=YES\\s*$/im.test(TASK);
+  const auditHashMatch = TASK.match(/^\s*APP_AUDIT_REPORT_SHA256=([a-f0-9]{64})\s*$/im);
+  const hasAuditApprovalMarker = /^\s*APP_AUDIT_OWNER_APPROVAL=YES\s*$/im.test(TASK);
   const mentionsAuditApproval = /APP_AUDIT_(?:REPORT_SHA256|OWNER_APPROVAL)/i.test(TASK);
   const auditHandoff = {};
   if (targetAgent === "chief" && mentionsAuditApproval) {

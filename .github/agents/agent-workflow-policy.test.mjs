@@ -39,3 +39,10 @@ test("App Audit remains a separate Manual-only workflow", async () => {
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  schedule:/m);
 });
+
+test("App Audit approval markers use whitespace-aware exact-line parsing", async () => {
+  const source = await readFile(new URL("./run-agents.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("TASK.match(/^\\s*APP_AUDIT_REPORT_SHA256="));
+  assert.ok(source.includes("/^\\s*APP_AUDIT_OWNER_APPROVAL=YES\\s*$/im.test(TASK)"));
+  assert.ok(!source.includes("TASK.match(/^\\\\s*APP_AUDIT_REPORT_SHA256="));
+});
