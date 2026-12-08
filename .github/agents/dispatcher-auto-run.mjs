@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 export const DISPATCH_LABEL = "dispatcher:auto";
@@ -196,8 +196,10 @@ function writeOutput(outputPath, values) {
   for (const [key, value] of Object.entries(values)) {
     const text = String(value ?? "");
     if (text.includes("\n") || text.includes("\r")) {
-      const delimiter = "DISPATCH_" + createHash("sha256").update(key + text).digest("hex").slice(0, 24);
-      if (text.split(/\r?\n/).includes(delimiter)) throw new Error("Unable to create a safe workflow output delimiter.");
+      let delimiter;
+      do {
+        delimiter = "DISPATCH_" + randomUUID().replace(/-/g, "");
+      } while (text.split(/\r?\n/).includes(delimiter));
       lines.push(key + "<<" + delimiter, text, delimiter);
     } else {
       lines.push(key + "=" + text);
