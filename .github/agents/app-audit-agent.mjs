@@ -58,7 +58,21 @@ function auditPriority(filePath) {
 
 function countOpenDelimiters(line) {
   let depth = 0;
-  for (const char of line) {
+  let quote = null;
+  let escaped = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quote !== null) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "`") {
+      quote = char;
+      continue;
+    }
+    if (char === "/" && line[index + 1] === "/") break;
     if (char === "{" || char === "[" || char === "(") depth += 1;
     if (char === "}" || char === "]" || char === ")") depth -= 1;
   }

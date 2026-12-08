@@ -1,8 +1,15 @@
 import { resolveAgentProvider } from "./model-provider.mjs";
 
 export const AGENT_PROVIDER_ROLES = Object.freeze([
-  "chief", "developer", "independent_reviewer", "research",
-  "product_design", "database", "devops", "performance", "app_audit",
+  "chief",
+  "developer",
+  "independent_reviewer",
+  "research",
+  "product_design",
+  "database",
+  "devops",
+  "performance",
+  "app_audit",
 ]);
 
 const ROLE_ALIASES = Object.freeze({
@@ -40,8 +47,15 @@ export function createProviderUsageTracker() {
     let p = providers.get(provider);
     if (!p) {
       p = {
-        provider, requests: 0, succeeded: 0, failed: 0,
-        prompt_tokens: 0, output_tokens: 0, total_tokens: 0, estimated_records: 0, agents: {},
+        provider,
+        requests: 0,
+        succeeded: 0,
+        failed: 0,
+        prompt_tokens: 0,
+        output_tokens: 0,
+        total_tokens: 0,
+        estimated_records: 0,
+        agents: {},
       };
       providers.set(provider, p);
     }
@@ -53,8 +67,13 @@ export function createProviderUsageTracker() {
     p.total_tokens += Number(usage.total_tokens) || 0;
     if (usage.estimated === true) p.estimated_records++;
     const a = p.agents[agent] || {
-      requests: 0, succeeded: 0, failed: 0,
-      prompt_tokens: 0, output_tokens: 0, total_tokens: 0, estimated_records: 0,
+      requests: 0,
+      succeeded: 0,
+      failed: 0,
+      prompt_tokens: 0,
+      output_tokens: 0,
+      total_tokens: 0,
+      estimated_records: 0,
     };
     a.requests++;
     if (response?.ok) a.succeeded++;
