@@ -41,11 +41,11 @@ test("refuses symlinked audit files that could redirect an allowlisted path to s
 test("redacts sensitive keyword lines and known credential literals before model submission", () => {
   const source = [
     "const visible = true;",
-    "const GEMINI_API_KEY = \\"example-not-a-real-key\\";",
-    "const sessionToken = \\"example-token-value\\";",
-    "password: \\"example-password\\"",
+    'const GEMINI_API_KEY = "example-not-a-real-key";',
+    'const sessionToken = "example-token-value";',
+    'password: "example-password"'
     "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
-    "const googleKey = \\"AIza12345678901234567890123456789012345\\";",
+    'const googleKey = "AIza12345678901234567890123456789012345";',
     "const stillVisible = 7;",
   ].join("\n");
   const redacted = redactSensitiveLines(source);
@@ -172,8 +172,8 @@ test("runs only the Gemini route and writes an advisory report outside the repos
     env: { GEMINI_API_KEY: "test-gemini-key", GITHUB_SHA: "a".repeat(40) },
     trackedFiles: ["package.json", "src/routes/home.tsx"],
     readFile: async (file) => file === "package.json"
-      ? "{\\"name\\":\\"test-app\\"}"
-      : "const apiKey = \\"must-not-leave-this-file\\";\\nexport const page = true;",
+      ? '{"name":"test-app"}'
+      : 'const apiKey = "must-not-leave-this-file";\nexport const page = true;',
     fetchModel: async (request) => {
       capturedRequest = request;
       return {
