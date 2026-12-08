@@ -79,12 +79,12 @@ on:
           - gemini
         default: inherit
       task_id:
-        description: "Stable queue task ID (set by the dispatcher)"
-        required: false
+        description: "Stable task ID; required for durable attempt idempotency"
+        required: true
         type: string
       issue_number:
-        description: "Originating queue issue number (set by the dispatcher)"
-        required: false
+        description: "Owner-approved task issue used as the durable idempotency ledger"
+        required: true
         type: string
       attempt_count:
         description: "Current bounded queue attempt count"
@@ -98,7 +98,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-agent-team-${{ inputs.provider || 'gemini' }}-${{ github.event.issue.number || github.ref }}
+  group: ai-agent-team-${{ inputs.task_id }}-${{ inputs.attempt_count || '1' }}
   cancel-in-progress: false
 
 jobs:
@@ -108,6 +108,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      issues: write
     outputs:
       allowed: ${{ steps.policy.outputs.allowed }}
       reason: ${{ steps.policy.outputs.reason }}
@@ -134,6 +135,39 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
         run: node .github/agents/issue-trigger-policy.mjs
+      - name: Reserve task attempt idempotency key
+        if: ${{ steps.policy.outputs.allowed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TASK_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._:-]{2,127}$ ]]; then
+            echo "::error::A valid stable task_id is required."
+            exit 1
+          fi
+          if ! [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::A valid task issue_number is required for durable idempotency."
+            exit 1
+          fi
+          if ! [[ "$TASK_ATTEMPT" =~ ^[1-4]$ ]]; then
+            echo "::error::Task attempt must be between 1 and 4."
+            exit 1
+          fi
+          IDEMPOTENCY_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
+          MARKER="<!-- agent-task-attempt-v1:$IDEMPOTENCY_KEY -->"
+          COMMENTS="$(gh api --paginate --jq '.[].body // ""' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s\n' "$COMMENTS" | grep -Fq -- "$MARKER"; then
+            echo "::error::This task attempt has already been reserved or dispatched. Use the next Owner-approved queue attempt."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
+            -f body="$MARKER
+          Reserved by Owner-authorized Agent Team workflow run $GITHUB_RUN_ID for task $TASK_ID attempt $TASK_ATTEMPT."
+          echo "Reserved idempotency key $IDEMPOTENCY_KEY for task $TASK_ID attempt $TASK_ATTEMPT."
 
   generate:
     permissions:
