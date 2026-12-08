@@ -1,10 +1,6 @@
 name: AI Agent Team
 
 on:
-  push:
-    branches:
-      - stage-0-item-3-hybrid-debug-repair
-
   workflow_dispatch:
     inputs:
       task:
@@ -98,9 +94,6 @@ on:
         description: "Dispatcher run ID containing the validated queue context artifact"
         required: false
         type: string
-  issues:
-    types: [opened, reopened, labeled]
-
 permissions:
   contents: read
 
@@ -125,6 +118,16 @@ jobs:
           ref: main
           fetch-depth: 1
           persist-credentials: false
+      - name: Enforce repository Owner-only Agent Team start
+        env:
+          ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ "${ACTOR,,}" != "${REPOSITORY_OWNER,,}" ]; then
+            echo "::error::Only the repository Owner may start the Agent Team workflow."
+            exit 1
+          fi
       - name: Evaluate trigger
         id: policy
         env:
@@ -462,7 +465,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       issues: write
-      actions: write
+      actions: read
     steps:
       - name: Download structured failure checkpoint when available
         continue-on-error: true
@@ -500,32 +503,7 @@ jobs:
           Detail: $MESSAGE
           No paid fallback was attempted."
 
-          if [ "$KIND" = "transient_error" ] || [ "$KIND" = "rate_limit" ]; then
-            if [ -n "$RETRY_AFTER" ] && [ "$RETRY_AFTER" != "not scheduled" ]; then
-              if RETRY_EPOCH="$(date -u -d "$RETRY_AFTER" +%s 2>/dev/null)"; then
-                NOW_EPOCH="$(date -u +%s)"
-                WAIT_SECONDS=$((RETRY_EPOCH - NOW_EPOCH))
-                if [ "$WAIT_SECONDS" -lt 0 ]; then WAIT_SECONDS=0; fi
-
-                if [ "$WAIT_SECONDS" -le 600 ]; then
-                  if [ "$WAIT_SECONDS" -gt 0 ]; then
-                    echo "Waiting $WAIT_SECONDS seconds for the provider retry window."
-                    sleep "$WAIT_SECONDS"
-                  fi
-                  echo "Dispatching the queue once the transient provider retry window has elapsed."
-                  gh workflow run autonomous-agent-queue.yml --repo "$GITHUB_REPOSITORY" --ref main
-                else
-                  echo "Retry delay exceeds the 10-minute runner wait budget; leaving the task checkpointed for the normal scheduled dispatcher."
-                fi
-              else
-                echo "Retry-After timestamp is invalid; leaving the task checkpointed for the normal scheduled dispatcher."
-              fi
-            else
-              echo "No provider Retry-After timestamp is available; leaving the task checkpointed for the normal scheduled dispatcher."
-            fi
-          else
-            echo "Failure is not a short transient provider error; no immediate queue dispatch will be scheduled."
-          fi
+          echo "Automatic queue dispatch and retry are disabled. The task remains checkpointed for Owner review."
 
   validate:
     name: Validate generated patch (no secrets or write token)
@@ -1058,30 +1036,18 @@ jobs:
     needs: [generate, validate, debug-repair, validate-repaired]
     if: >-
       ${{ always() &&
-        (github.event_name == 'issues' || github.event_name == 'workflow_dispatch') &&
+        github.event_name == 'workflow_dispatch' &&
         needs.generate.outputs.outcome == 'changes' &&
         (needs.validate.result == 'success' || needs.validate-repaired.result == 'success')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    environment:
-      name: agent-pr-approval
     permissions:
       contents: write
       pull-requests: write
       issues: write
       actions: read
     steps:
-      - name: Fail closed unless the approval environment is explicitly enabled
-        env:
-          APPROVAL_GATE: ${{ vars.AGENT_PR_APPROVAL_GATE }}
-        run: |
-          set -euo pipefail
-          if [ "$APPROVAL_GATE" != "enabled" ]; then
-            echo "::error::The agent-pr-approval environment must have AGENT_PR_APPROVAL_GATE=enabled. Configure required reviewers before enabling this marker."
-            exit 1
-          fi
-          echo "Approval environment configuration marker found."
       - name: Check out exact trusted base
         uses: actions/checkout@v4
         with:
@@ -1139,10 +1105,7 @@ jobs:
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
-        if: >-
-          ${{ github.event_name == 'issues' ||
-            github.event_name == 'workflow_dispatch'
-          }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
@@ -1170,7 +1133,7 @@ jobs:
             **Validated patch SHA-256:** $PATCH_SHA
 
             Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
-            URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
+            URL="$(gh pr create --draft --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           PR_NUMBER="${URL##*/}"

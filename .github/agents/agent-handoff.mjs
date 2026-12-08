@@ -41,7 +41,7 @@ export function createAgentHandoff({
   if (typeof task_id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$/.test(task_id)) {
     throw new Error("Handoff task_id is missing or invalid.");
   }
-  if (!/^\\d+$/.test(String(run_id ?? "")) || Number(run_id) < 1) {
+  if (!/^\d+$/.test(String(run_id ?? "")) || Number(run_id) < 1) {
     throw new Error("Handoff run_id must be a positive numeric workflow run ID.");
   }
   if (!Number.isSafeInteger(attempt) || attempt < 1 || attempt > AGENT_TASK_MAX_ATTEMPTS) {
@@ -102,7 +102,7 @@ export function validateAgentHandoff(value) {
     : baseKeys;
   if (!exactKeys(value, expected) || value.schema_version !== 1 ||
       typeof value.task_id !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$/.test(value.task_id) ||
-      !/^\\d+$/.test(String(value.run_id)) || Number(value.run_id) < 1 ||
+      !/^\d+$/.test(String(value.run_id)) || Number(value.run_id) < 1 ||
       !Number.isSafeInteger(value.attempt) || value.attempt < 1 || value.attempt > AGENT_TASK_MAX_ATTEMPTS ||
       !AGENTS.has(value.source_agent) || !AGENTS.has(value.target_agent) ||
       typeof value.idempotency_key !== "string" || !/^[a-f0-9]{64}$/.test(value.idempotency_key)) {

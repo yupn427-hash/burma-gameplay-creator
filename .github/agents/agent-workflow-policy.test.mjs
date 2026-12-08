@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const queuePath = new URL("../workflows/autonomous-agent-queue.yml", import.meta.url);
+const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
+const auditPath = new URL("../workflows/app-audit-agent.yml", import.meta.url);
+
+test("Queue Dispatcher is manual-only and never dispatches or reruns workflows", async () => {
+  const workflow = await readFile(queuePath, "utf8");
+  assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
+  assert.doesNotMatch(workflow, /gh workflow run/);
+  assert.match(workflow, /Only the repository Owner may prepare and claim Agent Queue tasks/);
+  assert.match(workflow, /Agent Team has NOT been started/);
+  assert.match(workflow, /Owner must open \*\*Actions → AI Agent Team → Run workflow\*\*/);
+});
+
+test("Agent Team starts only through an Owner-authorized manual dispatch and publishes Draft PRs", async () => {
+  const workflow = await readFile(teamPath, "utf8");
+  assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /^  issues:/m);
+  assert.match(workflow, /Only the repository Owner may start the Agent Team workflow/);
+  assert.doesNotMatch(workflow, /gh workflow run/);
+  assert.match(workflow, /gh pr create --draft/);
+  assert.doesNotMatch(workflow, /gh pr merge/);
+  assert.doesNotMatch(workflow, /environment:\n\s+name: agent-pr-approval/);
+});
+
+test("App Audit remains a separate Manual-only workflow", async () => {
+  const workflow = await readFile(auditPath, "utf8");
+  assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
+});
