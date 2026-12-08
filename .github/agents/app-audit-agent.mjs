@@ -12,7 +12,7 @@ const ROOT_FILES = new Set([
 ]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|jsx|tsx?|jsonc?|css|toml)$/i;
 const SENSITIVE_PATH_PART = /(?:^|[._-])(?:env|secret|secrets|token|password|credential|credentials|api[_-]?key|private[_-]?key|auth|authentication|session|supabase)(?:$|[._-])/i;
-const SENSITIVE_LINE = /\b(?:secret|secrets|token|tokens|api[\s_-]?keys?|passwords?|credentials?|private[\s_-]?keys?|service[\s_-]?role)\b/i;
+const SENSITIVE_LINE = /(?:secret|token|api[\s_-]?keys?|password|credential|private[\s_-]?key|service[\s_-]?role)/i;
 const SECRET_LITERALS = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/,
