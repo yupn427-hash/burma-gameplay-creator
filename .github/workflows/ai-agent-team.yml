@@ -153,6 +153,11 @@ jobs:
             echo "::error::A valid task issue_number is required for durable idempotency."
             exit 1
           fi
+          ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
+          if ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
+            echo "::error::The selected issue is not bound to this exact queue task_id."
+            exit 1
+          fi
           if ! [[ "$TASK_ATTEMPT" =~ ^[1-4]$ ]]; then
             echo "::error::Task attempt must be between 1 and 4."
             exit 1
