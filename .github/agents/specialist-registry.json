@@ -39,6 +39,11 @@
       "id": "performance",
       "trigger": "Latency, throughput, memory, bundle size, FPS or resource optimization is involved.",
       "authority": "Evidence-backed performance recommendations only."
+    },
+    {
+      "id": "app_audit",
+      "trigger": "The owner requests a repository-wide application implementation and reliability audit.",
+      "authority": "Read-only advisory findings only; no code changes, QA pass/fail, PR blocking, merge, or release authority."
     }
   ],
   "release_policy": {

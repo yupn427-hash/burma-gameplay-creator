@@ -5,16 +5,14 @@ import { AGENT_PROVIDER_ROLES, createProviderUsageTracker, resolveAgentProviderF
 test("exposes only core Agent and on-demand specialist provider routes", () => {
   assert.deepEqual(AGENT_PROVIDER_ROLES, [
     "chief", "developer", "independent_reviewer",
-    "research", "product_design", "database", "devops", "performance",
+    "research", "product_design", "database", "devops", "performance", "app_audit",
   ]);
 });
 
 test("core Agent routes enforce Gemini and reject non-Gemini defaults or overrides", () => {
   const env = {
-    AGENT_PROVIDER: "gemini",
-    AGENT_PROVIDER_CHIEF: "gemini",
-    AGENT_PROVIDER_INDEPENDENT_REVIEWER: "inherit",
-    GEMINI_API_KEY: "gemini-test",
+    AGENT_PROVIDER: "gemini", AGENT_PROVIDER_CHIEF: "gemini",
+    AGENT_PROVIDER_INDEPENDENT_REVIEWER: "inherit", GEMINI_API_KEY: "gemini-test",
   };
   assert.equal(resolveAgentProviderForRole("chief", env).provider, "gemini");
   assert.equal(resolveAgentProviderForRole("independent_reviewer", env).provider, "gemini");
@@ -27,9 +25,7 @@ test("core Agent routes enforce Gemini and reject non-Gemini defaults or overrid
 
 test("debugger alias cannot override the Gemini-only policy", () => {
   const env = {
-    AGENT_PROVIDER: "gemini",
-    AGENT_PROVIDER_DEBUGGER: "groq",
-    GEMINI_API_KEY: "gemini-test",
+    AGENT_PROVIDER: "gemini", AGENT_PROVIDER_DEBUGGER: "groq", GEMINI_API_KEY: "gemini-test",
   };
   assert.throws(() => resolveAgentProviderForRole("debugger", env), /Gemini-only/);
   assert.equal(resolveAgentProviderForRole("developer", {
@@ -48,11 +44,23 @@ test("legacy internal role names resolve to their owning core Agent", () => {
 
 test("on-demand specialists cannot select a non-Gemini provider", () => {
   const env = {
-    AGENT_PROVIDER: "gemini",
-    AGENT_PROVIDER_DATABASE: "groq",
-    GEMINI_API_KEY: "gemini-test",
+    AGENT_PROVIDER: "gemini", AGENT_PROVIDER_DATABASE: "groq", GEMINI_API_KEY: "gemini-test",
   };
   assert.throws(() => resolveAgentProviderForRole("database", env), /Gemini-only/);
+});
+
+test("App Audit route is Gemini-only and fails closed for every non-Gemini override", () => {
+  const env = { GEMINI_API_KEY: "gemini-test" };
+  assert.equal(resolveAgentProviderForRole("app_audit", env).provider, "gemini");
+  assert.throws(() => resolveAgentProviderForRole("app_audit", {
+    ...env, AGENT_PROVIDER_APP_AUDIT: "groq",
+  }), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("app_audit", {
+    ...env, AGENT_PROVIDER_APP_AUDIT: "cloudflare",
+  }), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("app_audit", {
+    AGENT_PROVIDER: "groq",
+  }), /Gemini-only/);
 });
 
 test("usage is aggregated by core Agent and provider", () => {
@@ -75,13 +83,10 @@ test("unknown Agent route fails closed", () => {
   assert.throws(() => resolveAgentProviderForRole("release", {}), /Unknown Agent provider route/);
 });
 
-
 test("legacy QA and Security aliases fail closed on non-Gemini configuration", () => {
   const env = {
-    AGENT_PROVIDER: "gemini",
-    AGENT_PROVIDER_QA: "groq",
-    AGENT_PROVIDER_SECURITY_REVIEW: "cloudflare",
-    GEMINI_API_KEY: "gemini-test",
+    AGENT_PROVIDER: "gemini", AGENT_PROVIDER_QA: "groq",
+    AGENT_PROVIDER_SECURITY_REVIEW: "cloudflare", GEMINI_API_KEY: "gemini-test",
   };
   assert.throws(() => resolveAgentProviderForRole("qa", env), /Gemini-only/);
   assert.throws(() => resolveAgentProviderForRole("security_review", env), /Gemini-only/);
