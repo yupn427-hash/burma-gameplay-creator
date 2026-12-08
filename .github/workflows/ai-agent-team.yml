@@ -82,6 +82,14 @@ on:
         description: "Stable task ID; required for durable attempt idempotency"
         required: true
         type: string
+      task_mode:
+        description: "Select queue continuation or a verified direct Issue handoff"
+        required: true
+        type: choice
+        options:
+          - queue
+          - direct_issue
+        default: queue
       issue_number:
         description: "Owner-approved task issue used as the durable idempotency ledger"
         required: true
@@ -91,8 +99,16 @@ on:
         required: true
         type: string
       context_artifact_run_id:
-        description: "Dispatcher run ID containing the validated queue context artifact"
-        required: true
+        description: "Dispatcher run ID containing the validated queue context artifact; empty for direct Issue mode"
+        required: false
+        type: string
+      dispatcher_run_id:
+        description: "Successful Owner-authorized issues.opened Dispatcher run for direct Issue mode"
+        required: false
+        type: string
+      runtime_sha:
+        description: "Exact open Draft PR #382 head SHA to use for Agent runtime code"
+        required: false
         type: string
 permissions:
   contents: read
@@ -107,8 +123,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: write
+      pull-requests: read
     outputs:
       allowed: ${{ steps.policy.outputs.allowed }}
       reason: ${{ steps.policy.outputs.reason }}
@@ -129,6 +147,121 @@ jobs:
             echo "::error::Only the repository Owner may start the Agent Team workflow."
             exit 1
           fi
+      - name: Validate task mode and exact PR #382 runtime SHA
+        env:
+          TASK_MODE: ${{ inputs.task_mode }}
+          TASK_ID: ${{ inputs.task_id }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          ATTEMPT_COUNT: ${{ inputs.attempt_count }}
+          CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          RUNTIME_SHA: ${{ inputs.runtime_sha }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          case "$TASK_MODE" in
+            queue)
+              [[ "$CONTEXT_ARTIFACT_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Queue mode requires context_artifact_run_id."; exit 1; }
+              [ -z "$DISPATCHER_RUN_ID" ] || { echo "::error::Queue mode cannot include dispatcher_run_id."; exit 1; }
+              ;;
+            direct_issue)
+              [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] || { echo "::error::Direct Issue mode must not include queue context."; exit 1; }
+              [[ "$DISPATCHER_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Direct Issue mode requires dispatcher_run_id."; exit 1; }
+              [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] && [ "$ATTEMPT_COUNT" = "1" ] || { echo "::error::Direct Issue task ID/attempt mismatch."; exit 1; }
+              [ -n "$RUNTIME_SHA" ] || { echo "::error::Direct Issue test requires exact runtime_sha."; exit 1; }
+              ;;
+            *) echo "::error::Unsupported task_mode."; exit 1 ;;
+          esac
+          if [ -n "$RUNTIME_SHA" ]; then
+            [[ "$RUNTIME_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::runtime_sha must be a full 40-character SHA."; exit 1; }
+            gh api "repos/$GITHUB_REPOSITORY/pulls/382" > /tmp/runtime-pr-382.json
+            jq -e --arg sha "$RUNTIME_SHA" '.state=="open" and .draft==true and .merged==false and .head.ref=="phase-8-dispatcher-e2e" and .head.sha==$sha' /tmp/runtime-pr-382.json >/dev/null || {
+              echo "::error::runtime_sha must match the current head of open Draft PR #382."; exit 1;
+            }
+          fi
+
+      - name: Wait for direct Dispatcher run
+        if: ${{ inputs.task_mode == 'direct_issue' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DISPATCHER_RUN_ID" > /tmp/dispatcher-run.json
+            jq -e '.status=="completed"' /tmp/dispatcher-run.json >/dev/null && break
+            sleep 2
+          done
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg owner "$REPOSITORY_OWNER" '
+            .event=="issues" and .status=="completed" and .conclusion=="success" and
+            ((.path|split("@")[0])==".github/workflows/dispatcher-auto-run.yml") and
+            .head_branch=="main" and ((.actor.login|ascii_downcase)==($owner|ascii_downcase)) and
+            ((.repository.full_name|ascii_downcase)==($repo|ascii_downcase))
+          ' /tmp/dispatcher-run.json >/dev/null || { echo "::error::Dispatcher run provenance invalid."; exit 1; }
+
+      - name: Download Dispatcher proof and source Issue
+        if: ${{ inputs.task_mode == 'direct_issue' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+        run: |
+          set -euo pipefail
+          gh run download "$DISPATCHER_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "dispatcher-proof-$DISPATCHER_RUN_ID" --dir /tmp/dispatcher-proof
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/dispatcher-issue.json
+
+      - name: Verify Dispatcher proof, Owner Issue and exact task
+        if: ${{ inputs.task_mode == 'direct_issue' }}
+        env:
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK: ${{ inputs.task }}
+          REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { createHash } from "node:crypto";
+          const read = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
+          const run = read("/tmp/dispatcher-run.json");
+          const proof = read("/tmp/dispatcher-proof/dispatcher-proof.json");
+          const issue = read("/tmp/dispatcher-issue.json");
+          const owner = process.env.REPOSITORY_OWNER.toLowerCase();
+          const repository = process.env.REPOSITORY;
+          const number = Number(process.env.ISSUE_NUMBER);
+          const task = process.env.TASK.trim();
+          const fail = (s) => { console.error(s); process.exit(1); };
+          if (!Number.isSafeInteger(number) || number < 1 || !task) fail("Invalid direct Issue input.");
+          if (Number(run.id)!==Number(process.env.DISPATCHER_RUN_ID) || run.event!=="issues" ||
+              run.status!=="completed" || run.conclusion!=="success" ||
+              String(run.path||"").split("@")[0]!==".github/workflows/dispatcher-auto-run.yml" ||
+              run.head_branch!=="main" || String(run.actor?.login||"").toLowerCase()!==owner ||
+              String(run.repository?.full_name||"").toLowerCase()!==repository.toLowerCase()) fail("Dispatcher run provenance mismatch.");
+          if (proof.schema_version!==1 || proof.repository!==repository ||
+              Number(proof.run_id)!==Number(process.env.DISPATCHER_RUN_ID) ||
+              Number(proof.issue_number)!==number || proof.owner_login!==owner ||
+              proof.task_id!==process.env.TASK_ID || process.env.TASK_ID!=="dispatcher-issue-"+number) fail("Dispatcher proof identity mismatch.");
+          if (!issue || issue.pull_request || Number(issue.number)!==number || issue.state!=="open" ||
+              issue.author_association!=="OWNER" || String(issue.user?.login||"").toLowerCase()!==owner) fail("Issue is not an open Owner-created Issue.");
+          const labels=Array.isArray(issue.labels)?issue.labels.map(x=>typeof x==="string"?x:x?.name):[];
+          if (!labels.some(x=>typeof x==="string"&&x.toLowerCase()==="dispatcher:auto")) fail("Issue is missing dispatcher:auto.");
+          const body=typeof issue.body==="string"?issue.body:"";
+          const marker="<!-- ai-agent-task -->";
+          const rows=body.split(/\r?\n/);
+          const marked=rows.filter(x=>x.trim()===marker);
+          const issueTask=rows.filter(x=>x.trim()!==marker).join("\n").trim();
+          if(marked.length!==1||issueTask!==task) fail("Issue marker/task does not match workflow input.");
+          const hash=createHash("sha256").update(task,"utf8").digest("hex");
+          if(proof.task_sha256!==hash) fail("Dispatcher proof task hash mismatch.");
+          console.log("Trusted main verified Dispatcher run, proof, Owner Issue, label and exact task.");
+          NODE
+
       - name: Evaluate trigger
         id: policy
         env:
@@ -142,6 +275,7 @@ jobs:
           TASK_ID: ${{ inputs.task_id }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -154,7 +288,9 @@ jobs:
             exit 1
           fi
           ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
-          if ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
+          if [ -n "$DISPATCHER_RUN_ID" ]; then
+            [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] || { echo "::error::Direct Issue task_id mismatch."; exit 1; }
+          elif ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
             echo "::error::The selected issue is not bound to this exact queue task_id."
             exit 1
           fi
@@ -197,6 +333,23 @@ jobs:
           ref: main
           fetch-depth: 1
           persist-credentials: false
+      - name: Check out exact PR #382 runtime source
+        if: ${{ inputs.runtime_sha != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.runtime_sha }}
+          path: runtime-source
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify runtime checkout SHA
+        if: ${{ inputs.runtime_sha != '' }}
+        env:
+          EXPECTED_RUNTIME_SHA: ${{ inputs.runtime_sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_RUNTIME_SHA="$(git -C runtime-source rev-parse HEAD)"
+          [ "$ACTUAL_RUNTIME_SHA" = "$EXPECTED_RUNTIME_SHA" ] || { echo "::error::Runtime checkout SHA mismatch."; exit 1; }
+          echo "Agent runtime pinned to $ACTUAL_RUNTIME_SHA."
       - id: base
         name: Record exact base commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -213,7 +366,7 @@ jobs:
         with:
           node-version: 22
       - name: Verify dispatcher run provenance before downloading context
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -231,7 +384,7 @@ jobs:
             --repository "$GITHUB_REPOSITORY"
 
       - name: Download dispatcher queue context artifact
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
           name: agent-queue-context-${{ inputs.context_artifact_run_id }}
@@ -239,7 +392,7 @@ jobs:
           run-id: ${{ inputs.context_artifact_run_id }}
           github-token: ${{ github.token }}
       - name: Verify dispatcher artifact identity, size and integrity
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
           CONTEXT_TASK_ID: ${{ inputs.task_id }}
@@ -269,6 +422,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
+          AGENT_TASK_MODE: ${{ inputs.task_mode }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
@@ -277,9 +431,16 @@ jobs:
           AGENT_NOOP_PATH: /tmp/agent-noop-evidence.json
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
-          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/queue.json' || '' }}
-          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
-        run: node .github/agents/run-agents.mjs build
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
+          RUNTIME_SHA: ${{ inputs.runtime_sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "$RUNTIME_SHA" ]; then
+            node "$GITHUB_WORKSPACE/runtime-source/.github/agents/run-agents.mjs" build
+          else
+            node .github/agents/run-agents.mjs build
+          fi
       - name: Upload validated goal-plan checkpoint
         if: always()
         uses: actions/upload-artifact@v4
@@ -430,7 +591,7 @@ jobs:
           node-version: 22
       - name: Verify dispatcher run provenance for checkpoint persistence
         id: checkpoint_dispatcher_run
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -448,7 +609,7 @@ jobs:
             --repository "$GITHUB_REPOSITORY"
       - name: Download dispatcher context for checkpoint validation
         id: checkpoint_context_download
-        if: ${{ inputs.task_id != '' && steps.checkpoint_dispatcher_run.outcome == 'success' }}
+        if: ${{ inputs.context_artifact_run_id != '' && steps.checkpoint_dispatcher_run.outcome == 'success' }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -458,7 +619,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify dispatcher context before checkpoint persistence
         id: checkpoint_context_verify
-        if: ${{ inputs.task_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
+        if: ${{ inputs.context_artifact_run_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
           CONTEXT_TASK_ID: ${{ inputs.task_id }}
@@ -488,12 +649,12 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: node .github/agents/goal-plan-checkpoint.mjs /tmp/agent-goal-plan/agent-goal-plan.json
       - name: Validate and persist Chief proposal review checkpoint
-        if: ${{ always() && (inputs.task_id == '' || steps.checkpoint_context_verify.outcome == 'success') }}
+        if: ${{ always() && (inputs.context_artifact_run_id == '' || steps.checkpoint_context_verify.outcome == 'success') }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
-          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/queue.json' || '' }}
-          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/maintenance-evidence.json' || '' }}
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/checkpoint-agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/checkpoint-agent-context/maintenance-evidence.json' || '' }}
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
