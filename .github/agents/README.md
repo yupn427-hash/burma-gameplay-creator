@@ -11,6 +11,24 @@ This repository includes an AI coding workflow that can be started from the sign
 
 The workflow creates a pull request on an isolated branch. It does not push application changes directly to `main`.
 
+## Validated Agent handoffs
+
+Every model-backed Agent transition uses the strict envelope in `agent-handoff.mjs`:
+`task_id`, `run_id`, `attempt`, `source_agent`, `target_agent`, and a deterministic SHA-256 idempotency key. Handoff outputs are parsed and validated against the target Agent's existing response contract before they can be consumed by the next stage. Invalid or missing output fails closed.
+
+A single handoff is dispatched at most once per process and has a 120-second timeout. The durable task queue remains the retry authority and caps a task at four attempts; a handoff itself is not automatically retried. Gemini transport retries remain separately bounded by the existing Gemini request helper. Timeout abort signals are passed to the provider request.
+
+**App Audit is report-only.** Its report is never routed directly to Developer or another Agent. To use an audit report, the Owner must create a new task and include both exact lines in the task text:
+
+```text
+APP_AUDIT_REPORT_SHA256=<64-character report SHA-256>
+APP_AUDIT_OWNER_APPROVAL=YES
+```
+
+The first handoff is accepted only when the workflow actor matches `GITHUB_REPOSITORY_OWNER`, and the approval is bound to that task ID and exact report hash. The task enters through Chief; App Audit itself never triggers Developer. The App Audit workflow remains manual-only and read-only.
+
+Agents cannot merge or deploy. QA and Security approval remain independent required gates; missing, malformed, or negative approval evidence blocks the gate. Merge and production deployment remain Owner-controlled.
+
 ## Pull-request validation and manual merge
 
 After a successful **AI Agent Team** run, the separate **AI Agent Safe Auto-Merge** workflow validates the pull request associated with that exact run. Despite its historical name, this workflow **never merges pull requests**. It verifies the originating-run metadata, exact tested commit, same-repository/main-branch policy, changed-file scope, and required CI checks, then asks the repository owner to review and merge manually.
