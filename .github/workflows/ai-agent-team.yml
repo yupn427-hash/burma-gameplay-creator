@@ -186,7 +186,7 @@ jobs:
           fi
 
       - name: Wait for direct Dispatcher run
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -207,7 +207,7 @@ jobs:
           ' /tmp/dispatcher-run.json >/dev/null || { echo "::error::Dispatcher run provenance invalid."; exit 1; }
 
       - name: Download Dispatcher proof and source Issue
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -219,7 +219,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/dispatcher-issue.json
 
       - name: Verify Dispatcher proof, Owner Issue and exact task
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
@@ -266,6 +266,23 @@ jobs:
           console.log("Trusted main verified Dispatcher run, proof, Owner Issue, label and exact task.");
           NODE
 
+      - name: Verify Owner-authorized manual Direct Issue
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK: ${{ inputs.task }}
+          ATTEMPT_COUNT: ${{ inputs.attempt_count }}
+          RUNTIME_SHA: ${{ inputs.runtime_sha }}
+        run: |
+          set -euo pipefail
+          [ "$ATTEMPT_COUNT" = "1" ] || { echo "::error::Manual Direct Issue mode only permits attempt 1."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/manual-direct-issue.json
+          ISSUE_JSON_PATH=/tmp/manual-direct-issue.json node .github/agents/manual-direct-issue.mjs verify
+
       - name: Evaluate trigger
         id: policy
         env:
@@ -280,6 +297,7 @@ jobs:
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          TASK_MODE: ${{ inputs.task_mode }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -292,7 +310,7 @@ jobs:
             exit 1
           fi
           ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
-          if [ -n "$DISPATCHER_RUN_ID" ]; then
+          if [ "$TASK_MODE" = "direct_issue" ]; then
             [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] || { echo "::error::Direct Issue task_id mismatch."; exit 1; }
           elif ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
             echo "::error::The selected issue is not bound to this exact queue task_id."
