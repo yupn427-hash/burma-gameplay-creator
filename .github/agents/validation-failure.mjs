@@ -62,12 +62,12 @@ export function createValidationFailureReport({
   assert(typeof command === "string" && command.trim().length > 0 && command.length <= 300,
     "command must be a non-empty label of at most 300 characters.");
   const safeLog = redactLog(log, env);
-  const lines = safeLog.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = safeLog.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const failedTestLine = [...lines].reverse().find((line) =>
-    /^(?:not ok \\d+ - |✗\\s*|FAIL(?:ED)?\\s+)/i.test(line),
+    /^(?:not ok \d+ - |✗\s*|FAIL(?:ED)?\s+)/i.test(line),
   );
   const failedTest = failedTestLine
-    ? failedTestLine.replace(/^(?:not ok \\d+ - |✗\\s*|FAIL(?:ED)?\\s+)/i, "").slice(0, 300)
+    ? failedTestLine.replace(/^(?:not ok \d+ - |✗\s*|FAIL(?:ED)?\s+)/i, "").slice(0, 300)
     : null;
   const errorMessage = (failedTestLine || lines.at(-1) || "Validation command failed.").slice(-1000);
   return {
