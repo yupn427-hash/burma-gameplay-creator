@@ -1,142 +1,195 @@
-# Phase 0 Audit Report: Foundation & Safe Release (Stage 0)
+# Stage 0 Audit Report — Items 1–8
 
-ဤအစီရင်ခံစာသည် `.github/agents/ROADMAP.md` ထဲရှိ Stage 0 စံနှုန်း ၆ ချက်ကို မူရင်းအတိုင်း အစဉ်လိုက် စစ်ဆေးထားသည်။ Static configuration ရှိခြင်းနှင့် runtime အမှန်တကယ် အောင်မြင်ခြင်းကို သီးခြားဖော်ပြထားသည်။ Roadmap တွင် checkbox အမှန်ခြစ်ထားခြင်းတစ်ခုတည်းကို အကောင်အထည်ဖော်ပြီးကြောင်း သက်သေအဖြစ် မယူဆထားပါ။
+**Audit snapshot:** 2026-12-08  
+**Audited base:** `main` at `bffdb4f36510f865e1bfc1a6e46e567c31239734`  
+**Report update branch:** `stage-0-item-8-audit-report-update`  
+**Scope:** This report file only. No application source, workflow logic, repository settings, secrets, database, Test Environment, or Production resources were changed.
 
-## Audit Scope and Modification Confirmation
+This report supersedes the previous six-criteria report. It records the Owner-confirmed Stage 0 Items 1–8 and distinguishes current-main evidence, historical runtime evidence, and Owner-confirmed operational constraints. A historical run is not represented as a run against the current main commit unless its SHA matches.
 
-- Source of truth: `.github/agents/ROADMAP.md`, `.github/agents/PROJECT.md`, `.github/agents/specialist-registry.json`, သက်ဆိုင်ရာ workflow definitions နှင့် GitHub Actions run evidence။
-- ဤ PR ၏ scope သည် ဤ Audit Report ဖိုင်တစ်ခုတည်းဖြစ်သည်။
-- Audit ပြုလုပ်စဉ် application source code၊ workflow definitions၊ secrets၊ repository settings နှင့် production resources များကို မပြောင်းလဲခဲ့ပါ။
-- GitHub integration permission မရရှိသည့် settings/API များကို verified ဟု မဖော်ပြထားပါ။
+## 1. Evidence legend and audit method
 
-## Evidence Legend
+- **PASS:** The stated acceptance condition is supported by available repository, GitHub run, or explicit Owner-confirmation evidence.
+- **GAP:** Evidence or implementation does not fully satisfy the criterion. This is not treated as a pass.
+- **BLOCKED:** The criterion cannot safely be completed because a required environment or evidence prerequisite is absent. No Production workaround is permitted.
+- **Latest-main evidence:** Evidence tied to the audited main SHA or changes already merged into it.
+- **Historical runtime evidence:** A completed earlier run retained for context. Its original SHA and date are stated; it is not presented as current-main execution.
+- **Owner-confirmed:** An operational fact or decision explicitly confirmed by the repository Owner. It is not misrepresented as a GitHub API observation.
 
-- **Static evidence:** Repository source သို့မဟုတ် GitHub configuration ကို ဖတ်ရှုစစ်ဆေးထားခြင်း။
-- **Runtime evidence:** အမှန်တကယ်ပြီးဆုံးခဲ့သော workflow run၊ job သို့မဟုတ် test မှရရှိသောရလဒ်။
-- **Not verified:** လိုအပ်သော runtime execution၊ artifact သို့မဟုတ် permission ဖြင့်ဖတ်ရှုနိုင်သော evidence မရှိခြင်း။
-- **Evaluation:** Roadmap criterion ကို အထောက်အထားအပေါ်မူတည်၍ SATISFIED, PARTIALLY SATISFIED သို့မဟုတ် NOT SATISFIED ဟု သတ်မှတ်ထားခြင်း။
+## 2. Stage 0 Items 1–8 status summary
 
----
+| Item | Criterion | Latest status | Evidence summary |
+|---|---|---|---|
+| 1 | Issue/workflow task entry point | **PASS** | Workflow dispatch and issue-trigger paths are configured. Successful manual execution exists; a later issue-trigger run passed policy evaluation and generation/validation stages before publication remained waiting. |
+| 2 | Chief → Developer → Tester → Debugger one-task workflow | **GAP** | Chief/Developer and QA/Security review tracks exist. No evidence establishes a distinct Tester role or a completed Debugger failure-repair path; the latest inspected manual Agent Team run failed in patch validation. |
+| 3 | Narrow UI-only auto-merge experiment with exact-run artifact binding | **GAP** | Exact-run/tested-head safeguards exist, but the workflow deliberately requires Owner manual approval and does not perform an actual auto-merge. The UI-only wording also does not describe the full allowlist. |
+| 4 | Exact tested PR-head UI validation and final-head revalidation | **PASS** | PR #375 merged the final-head revalidation step and aligned the UI runtime source classification to five paths. Main CI for the audited SHA succeeded. |
+| 5 | Branch protection / ruleset and required-check policy | **PASS** | Owner accepted Path A: required approvals 0, one required CI check, Auto-merge disabled, and Owner manual approval. Ruleset was not changed. |
+| 6 | Rollback test in a non-production Test Environment | **BLOCKED** | Owner confirmed there is no Test Worker, Test KV/R2, Test Supabase Project, or Test Credentials. A real rollback test cannot be run safely. |
+| 7 | QA/Security review artifact bound to the final PR head and final revision | **BLOCKED** | Option B accepted. Final PR Head Artifact Evidence and Final Revision Approval Evidence are GAPs; the review schema lacks `head_sha`, and the cross-run artifact source requires permission beyond `contents: read`. |
+| 8 | Update this Audit Report using the latest Items 1–7 evidence | **PASS** | This report records Items 1–7, both accepted blockers, the five Item 8 acceptance checks, Owner decisions, and the latest evidence available at the audited base. |
 
-## Stage 0 Criteria Evaluations
+### Status totals
 
-### 1. Existing issue/workflow task entry point
+| Status | Count | Items |
+|---|---:|---|
+| PASS | 4 | 1, 4, 5, 8 |
+| GAP | 2 | 2, 3 |
+| BLOCKED | 2 | 6, 7 |
+| **Total** | **8** | **Items 1–8** |
 
-- **Static evidence:**
-  - `.github/workflows/ai-agent-team.yml` တွင် `workflow_dispatch` နှင့် `issues` events (`opened`, `reopened`, `labeled`) ကို task entry point အဖြစ် သတ်မှတ်ထားသည်။
-  - Preflight job သည် `.github/agents/issue-trigger-policy.mjs` ဖြင့် trigger policy ကို စစ်ဆေးသည်။
-- **Runtime evidence:**
-  - AI Agent Team run **#47843734293** သည် `workflow_dispatch` event ဖြင့် completed/success ဖြစ်ခဲ့သည်။
-  - Run အတွင်း issue-trigger policy evaluation၊ patch generation၊ isolated validation နှင့် PR publication jobs များ အောင်မြင်ခဲ့သည်။
-  - ထို run သည် PR #361 ကို ထုတ်ပေးခဲ့သည်။ ဤ run သည် issue event မဟုတ်ဘဲ manual workflow dispatch ဖြစ်ကြောင်း ခွဲခြားမှတ်သားထားသည်။
-- **Evaluation: SATISFIED** — Manual workflow entry point ကို runtime ဖြင့် အတည်ပြုနိုင်ပြီး issue-trigger entry point ကို workflow configuration ဖြင့် အတည်ပြုနိုင်သည်။
-- **မြန်မာသုံးသပ်ချက်:** Task စတင်ရန် manual workflow နှင့် issue event နှစ်မျိုးလုံး ရှိသည်။ Manual dispatch ဖြင့် run တစ်ခု အောင်မြင်ခဲ့သည်။
+The Stage 0 overall result remains **NOT COMPLETE** because Items 2 and 3 have unresolved gaps and Items 6 and 7 remain blocked. Item 8 being PASS means the report-update acceptance criteria are met; it does not mean all Stage 0 work is complete.
 
-### 2. Existing Chief → Developer → Tester → Debugger one-task workflow
+## 3. Items 1–5 — latest evidence and Owner decisions
 
-- **Static evidence:**
-  - `.github/agents/run-agents.mjs` တွင် Chief က plan နှင့် acceptance criteria ထုတ်ပေးပြီး Developer က implementation ကို ဆောင်ရွက်သည်။
-  - Independent Reviewer ကို QA နှင့် Security review tracks နှစ်ခုအဖြစ် ခွဲထားသည်။ QA track သည် acceptance criteria၊ test evidence၊ edge cases နှင့် regression များကို စစ်ဆေးသည်။
-  - Debugger role သည် validation/preflight failure ဖြစ်သည့်အခါသာ bounded repair mode အဖြစ် ခေါ်ယူနိုင်သည်။ ပုံမှန်အောင်မြင်သော run တိုင်းတွင် Debugger ကို မဖြစ်မနေ run ရန် မသတ်မှတ်ထားပါ။
-- **Runtime evidence:**
-  - AI Agent Team run **#47843734293** တွင် trigger policy၊ generation၊ secret-isolated patch validation နှင့် PR publication အဆင့်များ completed/success ဖြစ်ခဲ့သည်။
-  - Validation job တွင် patch integrity၊ deterministic security scan၊ build/type-check/lint/test နှင့် agent maintenance tests အဆင့်များ အောင်မြင်ခဲ့သည်။
-  - ထို run တွင် validation အောင်မြင်ခဲ့သဖြင့် Debugger repair branch ကို မခေါ်ခဲ့ပါ။ ထို့ကြောင့် Debugger ၏ failure-repair path ကို ဤ run က runtime ဖြင့် မသက်သေပြနိုင်ပါ။
-- **Evaluation: PARTIALLY SATISFIED** — Chief၊ Developer နှင့် QA/Security review architecture ကို source နှင့် run evidence ဖြင့် အတည်ပြုနိုင်သည်။ Debugger သည် conditional repair path ဖြစ်ပြီး ဤ run တွင် မစမ်းသပ်ခဲ့သလို “Tester” သီးခြား agent အမည်ဖြင့် run လုပ်ကြောင်းလည်း evidence မရှိပါ။
-- **မြန်မာသုံးသပ်ချက်:** Chief/Developer/QA review flow ရှိပြီး run အောင်မြင်ခဲ့သည်။ Debugger ကို error ဖြစ်မှသာ အသုံးပြုသည့်အတွက် ဒီ run မှာ မစမ်းသပ်ခဲ့ပါ။
+### Item 1 — Issue/workflow task entry point
 
-### 3. Narrow UI-only auto-merge experiment with exact-run artifact binding
+**Status: PASS**
 
-- **Static evidence:**
-  - `.github/workflows/ai-agent-safe-auto-merge.yml` သည် originating Agent Team run မှ `agent-pr-{run_id}` artifact ကို download လုပ်ပြီး artifact ထဲက `run_id`, branch နှင့် tested head SHA ကို စစ်ဆေးသည်။
-  - Open PR တစ်ခုတည်းရှိခြင်း၊ base branch `main` ဖြစ်ခြင်း၊ draft မဟုတ်ခြင်းနှင့် current PR head SHA သည် artifact ၏ tested SHA နှင့် တူညီခြင်းတို့ကို စစ်ဆေးသည်။ မတူပါက workflow က ရပ်တန့်ပြီး merge မလုပ်ပါ။
-  - Changed-file policy သည် UI files သာမက `docs/*.md` နှင့် သတ်မှတ်ထားသော Agent Ops files များကိုပါ ခွင့်ပြုထားသည်။ ထို့ကြောင့် “UI-only” policy ဟု တိတိကျကျ မခေါ်နိုင်ပါ။
-  - အရေးကြီးသည်မှာ workflow header နှင့် permissions မှာ `contents:write` / `pull-requests:write` မရှိကြောင်း ရှင်းလင်းထားပြီး နောက်ဆုံးတွင် owner ကိုယ်တိုင် review/merge လုပ်ရန် comment ပေးသည်။ Workflow သည် PR ကို အလိုအလျောက် merge မလုပ်ပါ။
-- **Runtime evidence:**
-  - AI Agent Team run #47843734293 သည် exact originating run metadata ပါသော PR publication ကို အောင်မြင်စွာ ပြီးစီးခဲ့သည်။
-  - ဤ PR #361 သည် `.github/agents/phase-0-audit.md` ပြောင်းလဲမှုဖြစ်ပြီး safe auto-merge policy အောက်ရှိ UI-only eligible path မဟုတ်ပါ။
-  - ဤ audit အတွက် actual auto-merge execution evidence မရှိပါ။
-- **Evaluation: PARTIALLY SATISFIED** — Exact-run artifact identity နှင့် tested-SHA binding ကို static implementation evidence ဖြင့် အတည်ပြုနိုင်သည်။ သို့သော် လက်ရှိ workflow သည် auto-merge မလုပ်ဘဲ owner manual merge gate သာဖြစ်ပြီး file policy သည် UI-only မဟုတ်ပါ။ Roadmap ၏ “UI-only auto-merge experiment” ဟူသောအမည်နှင့် implementation အကြား ကွာဟချက်ရှိသည်။
-- **မြန်မာသုံးသပ်ချက်:** Run ID/commit SHA ချိတ်ဆက်စစ်ဆေးမှု ရှိသည်။ ဒါပေမဲ့ လက်ရှိ workflow က auto-merge မလုပ်ဘဲ owner ကိုယ်တိုင် merge လုပ်ရန်သာ ခွင့်ပြုထားပြီး UI-only လည်း မဟုတ်ပါ။
+- Static source: `.github/workflows/ai-agent-team.yml` declares `workflow_dispatch` and issue events (`opened`, `reopened`, `labeled`); the preflight path evaluates issue-trigger policy.
+- Historical successful runtime: AI Agent Team run [#47843734293](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/47843734293), on base SHA `ec12fb67587931103dfde428a6653a689a098a1e`, completed successfully and published PR #361. This is historical evidence, not a run on the audited main SHA.
+- More recent issue-trigger evidence: run [#47993524953](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/47993524953) passed issue-trigger policy evaluation, generation, patch-bound review evidence creation, and secret-isolated patch validation. Its PR publication job was still waiting when inspected; publication completion is not claimed.
+- A subsequent issue-trigger attempt, [#47992952530](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/47992952530), passed trigger-policy evaluation but failed task-input validation. This failure does not negate the demonstrated entry point, but it is retained as a failed later attempt rather than hidden.
 
-### 4. Require successful UI validation on the exact tested PR head before merge
+**Evaluation:** Both configured entry-point types are present. Manual dispatch has a completed successful run, and the issue event path has reached successful trigger evaluation and validation in a later run.
 
-- **Static evidence:**
-  - `.github/workflows/ui-validation.yml` သည် သတ်မှတ်ထားသော UI-related paths ပြောင်းလဲသည့် PR များအတွက် build၊ type-check၊ lint နှင့် test ကို လုပ်ဆောင်သည်။
-  - Safe auto-merge workflow သည် UI file classification ကိုက်ညီပါက `Validate UI changes` ကို required workflow list ထဲ ထည့်သည်။ ထို့အပြင် required workflows များကို `head_sha=$TESTED_SHA` ဖြင့် ရှာဖွေပြီး PR နံပါတ်နှင့် event ကိုပါ စစ်ဆေးသည်။
-  - Auto-merge gate က current PR head SHA နှင့် tested SHA မတူလျှင် ချက်ချင်း reject လုပ်သည်။
-  - **Coverage gap:** Auto-merge workflow ၏ UI file classification သည် `src/components/ui/*` နှင့် `src/styles.css` ကိုသာ `ui_files=true` ဟု သတ်မှတ်သည်။ သို့သော် `ui-validation.yml` ၏ path filter တွင် `src/components/app/**`, `src/routes/**`, `src/lib/**`, `package.json`, `bun.lock`, Vite/TypeScript config နှင့် workflow files များလည်း ပါဝင်သည်။ ထို့ကြောင့် UI validation workflow trigger path များအားလုံးကို auto-merge required list က တစ်ပြေးညီ require လုပ်ထားခြင်း မဟုတ်ပါ။
-- **Runtime evidence for PR #361 current head at audit time:**
-  - Tested head: `6185350efd91e9464dca21dc0bad2ce2d18c8510`
-  - CI run **#47849810723** — completed/success; build, type-check, lint, project tests နှင့် agent maintenance tests အားလုံး အောင်မြင်ခဲ့သည်။
-  - Browser E2E run **#47849810650** — completed/success; Playwright smoke tests အောင်မြင်ခဲ့သည်။
-  - Validate Agent Queue run **#47849810700** — completed/success; agent syntax checks နှင့် complete agent test suite အောင်မြင်ခဲ့သည်။
-  - PR #361 သည် documentation-only file ပြောင်းလဲမှုဖြစ်သောကြောင့် `Validate UI changes` workflow မပြေးခဲ့ပါ။ ထို့ကြောင့် ဤ PR အတွက် UI validation အောင်မြင်သည်ဟု မဆိုထားပါ။ ဤ run သုံးခုစလုံးသည် head `6185350efd91e9464dca21dc0bad2ce2d18c8510` အတွက်ဖြစ်သည်။
-- **Evaluation: PARTIALLY SATISFIED** — Exact tested-head binding နှင့် UI validation requirement ကို workflow logic ဖြင့် အတည်ပြုနိုင်သော်လည်း UI path classification coverage မပြည့်စုံပါ။ ဤ documentation-only PR တွင် UI validation မလိုအပ်သော်လည်း UI validation run အောင်မြင်ခဲ့သည်ဟု မဖော်ပြနိုင်ပါ။
-- **မြန်မာသုံးသပ်ချက်:** Tested commit SHA နဲ့ PR head တူမှသာ gate ဖြတ်ခွင့်ပေးထားသည်။ သို့သော် UI ဖိုင်အမျိုးအစားအားလုံးအတွက် UI validation ကို required လုပ်ထားခြင်း မဟုတ်ပါ။ ဒီ PR က UI ဖိုင်မပြောင်းလို့ UI validation မပြေးပါ။
+### Item 2 — Chief → Developer → Tester → Debugger workflow
 
-### 5. Verify repository branch protection / rulesets and required check policy
+**Status: GAP**
 
-- **Static evidence:**
-  - Main branch အတွက် active repository ruleset `main` (ID `28840264`) ကို GitHub API မှ အတည်ပြုနိုင်ခဲ့သည်။
-  - Ruleset တွင် Pull Request လိုအပ်ခြင်း၊ non-fast-forward update နှင့် branch deletion တားမြစ်ခြင်းတို့ ပါဝင်သည်။
-  - Required status check သည် `Build, type-check, lint and test` ဖြစ်သည်။
-  - `required_approving_review_count` သည် `0` ဖြစ်ပြီး ruleset အရ mandatory approving review count မရှိပါ။
-  - Legacy branch-protection endpoint ကို integration permission က HTTP 403 ဖြင့်ပိတ်ထားသောကြောင့် ထို endpoint ၏ သီးခြား settings များကို မစစ်ဆေးနိုင်ခဲ့ပါ။
-- **Runtime evidence:**
-  - PR #361 tested head `6185350efd91e9464dca21dc0bad2ce2d18c8510` အတွက် CI run #47849810723 သည် success ဖြစ်ပြီး required CI check ကို ဖြည့်ဆည်းခဲ့သည်။
-  - Browser E2E #47849810650 နှင့် Validate Agent Queue #47849810700 တို့လည်း success ဖြစ်ခဲ့သည်။
-- **Evaluation: PARTIALLY SATISFIED** — Active ruleset နှင့် required CI check ကို အတည်ပြုနိုင်သည်။ သို့သော် legacy branch-protection endpoint ကို မဖတ်နိုင်ခဲ့သလို mandatory approving review count သည် 0 ဖြစ်သည်။
-- **မြန်မာသုံးသပ်ချက်:** Main ruleset နှင့် required CI check ရှိကြောင်း အတည်ပြုနိုင်သည်။ သို့သော် mandatory approving review မလိုအပ်သည့်အခြေအနေကို owner က သတိပြုရန်လိုသည်။
+- Static source: `.github/agents/run-agents.mjs` implements Chief planning/acceptance criteria, Developer execution, and independent QA/Security review tracks.
+- Debugger is a bounded conditional repair path after validation/preflight failure; it is not run on every successful task.
+- Historical successful runtime: run [#47843734293](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/47843734293) completed the generation, secret-isolated validation, and PR publication path. The validation succeeded, so the Debugger repair path was not exercised in that run.
+- Latest inspected manual Agent Team attempt: [#48013199079](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/48013199079), on main SHA `f76746a07566ebdc3b03179ad7a2b872544ba826`, passed trigger evaluation and generation but failed the secret-isolated patch-validation job during “Build, type-check, lint and test.” The maintenance-test step was consequently skipped.
+- The current evidence does not establish a distinct Tester agent role or a successful end-to-end Debugger failure-repair run.
 
-### 6. Verify privileged workflow permissions and production deploy behavior in a real controlled run
+**Evaluation:** The core Chief/Developer and QA/Security architecture exists, but the full named workflow and Debugger repair behavior are not fully demonstrated. Do not mark this criterion PASS.
 
-- **Static evidence:**
-  - CI၊ Browser E2E၊ Validate Agent Queue နှင့် UI validation workflows တို့တွင် `contents: read` ကို သတ်မှတ်ထားသည်။
-  - AI Agent Team workflow သည် default `contents: read` ကို အသုံးပြုပြီး job အလိုက် လိုအပ်သည့် `actions: read`, `issues: write`, `actions: write`, `contents: write` စသည့် permission များကို သီးခြားသတ်မှတ်ထားသည်။ Patch validation job သည် secret မပါသော isolated validation အဖြစ် run လုပ်သည်။
-  - `.github/workflows/deploy-cloudflare.yml` သည် main push သို့မဟုတ် manual dispatch တွင်သာ deploy လုပ်သည်။ Manual dispatch ကို non-main ref မှ run လျှင် reject လုပ်သည်။ Deploy မတိုင်မီ build၊ type-check၊ lint နှင့် test လုပ်ပြီးနောက် Worker health/version နှင့် homepage smoke checks လုပ်သည်။
-  - Deploy workflow သည် Cloudflare credentials ကို GitHub secrets မှ ရယူပြီး `cloudflare-production` concurrency group ကို အသုံးပြုသည်။
-  - `.github/workflows/rollback-cloudflare.yml` သည် main branch၊ exact Worker Version ID၊ rollback confirmation နှင့် storage compatibility confirmation ကို လိုအပ်သည်။ Deploy နှင့် rollback တို့သည် concurrency group တူညီသည်။
-- **Runtime evidence:**
-  - Production deploy run **#47842284618** သည် main commit `ec12fb67587931103dfde428a6653a689a098a1e` အတွက် completed/success ဖြစ်ခဲ့သည်။
-  - ထို run တွင် Worker health/version verification နှင့် homepage smoke test များ အောင်မြင်ခဲ့သည်။
-  - Production rollback ကို လက်တွေ့ run လုပ်ထားသည့် evidence မရှိပါ။
-- **Evaluation: PARTIALLY SATISFIED** — Privileged workflow permissions ကို static review ဖြင့် စစ်ဆေးနိုင်ပြီး controlled production deployment တစ်ခု အောင်မြင်ခဲ့သည်။ Rollback runtime behavior ကို မစမ်းသပ်ရသေးပါ။
-- **မြန်မာသုံးသပ်ချက်:** Deploy workflow သည် main branch ကိုသာ ခွင့်ပြုပြီး production deploy တစ်ကြိမ် အောင်မြင်ခဲ့သည်။ Rollback ကိုတော့ လက်တွေ့စမ်းသပ်ထားခြင်း မရှိသေးပါ။
+### Item 3 — Narrow UI-only auto-merge experiment
 
----
+**Status: GAP**
 
-## Independent Review Evidence for PR #361
+- The safe auto-merge workflow binds originating-run metadata and tested head information, checks the current PR head, and fails closed when the tested head does not match.
+- The workflow explicitly requires Owner manual approval and does not execute a merge command. Therefore an actual auto-merge experiment has not been demonstrated.
+- Its allowed paths include documentation and Agent Ops files in addition to UI runtime paths, so describing the entire policy as strictly “UI-only” would be inaccurate.
+- The Owner's current guardrail for this Item 8 update is explicit: do not add or enable Actual Auto-merge, and do not change Owner Manual Approval.
 
-- AI Agent Team run #47843734293 မှ ထုတ်ပေးခဲ့သော `agent-independent-review.json` artifact တွင် QA approved နှင့် Security PASS ဟု ဖော်ပြထားသည်။
-- ထို artifact သည် base SHA `ec12fb67587931103dfde428a6653a689a098a1e`၊ run ID `47843734293` နှင့် original patch SHA-256 `253e17127ff1b07d28dcb63db96b1b532e21d2f09e9595ad7c3d08f1a70a7cef` ကို ချိတ်ဆက်ထားသည်။
-- မူလ independent review သည် Agent Team run #47843734293 မှ ထုတ်ပေးသော original patch ကိုသာ စစ်ဆေးထားသည်။ PR ဖော်ပြချက်အရ ထိုမူလ validated commit သည် `39f654529e09ef3291442954f74780ad93cd657d` ဖြစ်ပြီး artifact ထဲရှိ patch SHA-256 သည် `253e17127ff1b07d28dcb63db96b1b532e21d2f09e9595ad7c3d08f1a70a7cef` ဖြစ်သည်။
-- ထိုနောက် PR ကို ထပ်မံပြင်ဆင်ခဲ့ပြီး Audit Report အတွက် evidence correction ကိုလည်း ထပ်မံပြုလုပ်ထားသည်။ မူလ review artifact ၏ patch identity သည် နောက်ပိုင်းပြင်ဆင်ထားသော PR revision များနှင့် မတူသောကြောင့် ထို QA/Security approval ကို လက်ရှိ final revision အတွက် approval အဖြစ် မသုံးနိုင်ပါ။
-- လက်ရှိ final revision အတွက် patch-bound independent QA/Security review artifact အသစ်ကို မရရှိသေးပါ။ CI success သည် independent reviewer approval အစားထိုးမဟုတ်ပါ။
+**Evaluation:** Exact-run/final-head safeguards are present, but the Roadmap wording “UI-only auto-merge experiment” is not satisfied by a workflow that intentionally stops at Owner manual approval. This report does not change that behavior.
 
-## Overall Verdict: NOT COMPLETE
+### Item 4 — Exact tested PR head and UI validation
 
-အကြောင်းရင်းများ:
-1. Stage 0 criterion 2 ၏ Debugger failure-repair path ကို runtime ဖြင့် မစမ်းသပ်ရသေးပါ။
-2. Criterion 3 တွင် exact-run artifact binding ရှိသော်လည်း လက်ရှိ workflow သည် auto-merge မလုပ်ဘဲ manual owner gate ဖြစ်ပြီး UI-only policy လည်း မဟုတ်ပါ။
-3. Criterion 4 တွင် UI validation path coverage နှင့် auto-merge required-check classification မညီညွတ်သည့် gap ရှိသည်။
-4. Criterion 5 တွင် legacy branch-protection endpoint ကို permission ကြောင့် မစစ်ဆေးနိုင်ခဲ့ဘဲ mandatory approving review count သည် 0 ဖြစ်သည်။
-5. Criterion 6 တွင် production deploy evidence ရှိသော်လည်း rollback runtime evidence မရှိပါ။
-6. PR #361 ၏ လက်ရှိ final revision အတွက် independent QA/Security approval artifact အသစ် မရှိသေးပါ။
+**Status: PASS**
 
-## Blockers
+- PR [#375](https://github.com/yupn427-hash/burma-gameplay-creator/pull/375) merged as audited main commit `bffdb4f36510f865e1bfc1a6e46e567c31239734`.
+- The merged workflow adds “Revalidate final PR head against tested SHA” after required validation checks and before the Owner manual-approval step. It rejects an invalid current head SHA or a mismatch with the tested SHA.
+- The merged UI runtime source classification covers exactly:
+  - `src/components/app/*`
+  - `src/components/ui/*`
+  - `src/routes/*`
+  - `src/lib/*`
+  - `src/styles.css`
+- The merged policy test asserts those five categories and excludes supporting configuration/workflow paths from this UI classification.
+- Latest-main CI: [run #48057580800](https://github.com/yupn427-hash/burma-gameplay-creator/actions/runs/48057580800), for audited SHA `bffdb4f36510f865e1bfc1a6e46e567c31239734`, completed successfully. The Build/type-check/lint/test job, production build, TypeScript check, ESLint, project tests, agent syntax checks, and agent maintenance tests all succeeded.
 
-1. လက်ရှိ safe auto-merge workflow သည် အလိုအလျောက် merge မလုပ်ပါ။ Roadmap criterion 3 ကို ပြည့်မီသည်ဟု မသတ်မှတ်နိုင်သေးပါ။
-2. UI validation trigger path များနှင့် auto-merge required UI-check classification များ မညီညွတ်ပါ။
-3. Legacy branch-protection settings ကို integration permission ဖြင့် မဖတ်နိုင်ခဲ့ပါ။
-4. လက်ရှိ final PR revision အတွက် independent QA/Security review artifact အသစ် မရရှိသေးပါ။
-5. Production rollback recovery ကို runtime ဖြင့် မစမ်းသပ်ရသေးပါ။
+**Evaluation:** The final-head revalidation and five-category UI source classification are present in the merged main commit, and its CI run succeeded.
 
-## Safe Next Steps
+### Item 5 — Repository ruleset and required-check policy
 
-1. Repository owner သည် criterion 3 ကို auto-merge capability မလိုအပ်ဘဲ manual owner gate အဖြစ်သာ ထားလိုပါက ROADMAP wording/status ကို သီးခြားဆုံးဖြတ်ရန်လိုသည်။ ဤ audit PR တွင် workflow ကို မပြင်ပါ။
-2. UI validation workflow path filter နှင့် exact-head required-check policy ကို သီးခြား task အဖြစ် review လုပ်ရန်လိုသည်။ ဤ audit PR တွင် workflow ကို မပြင်ပါ။
-3. Repository owner သည် GitHub UI မှ legacy branch-protection နှင့် review requirement settings များကို အတည်ပြုရန်လိုသည်။
-4. လက်ရှိ final PR revision အတွက် QA နှင့် Security reviewer များက exact diff ကို ပြန်လည်စစ်ဆေးထားသည့် patch-bound artifact ရရှိရန်လိုသည်။
-5. Rollback ကို production တွင် မစမ်းသပ်မီ non-production သို့မဟုတ် isolated validation ဖြင့် procedure နှင့် storage compatibility ကို စစ်ဆေးရန်လိုသည်။
-6. PR #361 အတွက် updated head SHA ပေါ်ရှိ CI, Browser E2E နှင့် Validate Agent Queue checks များ အောင်မြင်ကြောင်း ပြန်လည်အတည်ပြုပြီးမှ owner က merge ဆုံးဖြတ်ရန်လိုသည်။ ဤ PR ကို ဤပြင်ဆင်မှုအတွင်း merge သို့မဟုတ် deploy မလုပ်ရပါ။
+**Status: PASS — Owner accepted Path A**
+
+The Owner explicitly accepted the following policy without changing the ruleset:
+
+- Required approving reviews: **0** — accepted for the Solo Owner workflow.
+- Required status checks: **1** — `Build, type-check, lint and test`.
+- Auto-merge: **Disabled**.
+- Final merge decision: **Owner manual approval**.
+- Ruleset: **unchanged**.
+
+The previously inspected active `main` ruleset was ID `28840264`. The earlier legacy branch-protection endpoint permission limitation remains a limitation on that separate endpoint; it is not grounds to change the accepted Path A policy.
+
+**Owner decision:** Item 5 is accepted as DONE under Path A. Do not modify ruleset settings, required approvals, required checks, Auto-merge, or Owner manual approval as part of Item 8.
+
+## 4. Remaining blockers
+
+### Item 6 — BLOCKED: no non-production Test Environment
+
+**Status: BLOCKED — Owner-confirmed**
+
+The Owner checked the Cloudflare and Supabase dashboards and confirmed:
+
+- No Test Worker exists.
+- No Test KV or Test R2 exists; only the Production KV is present.
+- No Test Supabase Project exists.
+- No Test Credentials exist.
+
+Consequences:
+
+- Rollback implementation and Mock tests may exist, but they do not prove a real rollback in an isolated Test Environment.
+- A real rollback test cannot be performed without the Test Environment and credentials.
+- **Production must not be used as a substitute test environment.**
+- Creating a Test Environment is a separate future decision and is outside this report-only task.
+
+No Test Environment was created and no Production resource was touched.
+
+### Item 7 — BLOCKED: Option B accepted
+
+**Status: BLOCKED — Owner accepted Option B**
+
+The following evidence gaps remain:
+
+1. **Final PR Head Artifact Evidence — GAP**
+   - No verified patch-bound QA/Security artifact proves that the review evidence is for the final PR head SHA.
+
+2. **Final Revision Approval Evidence — GAP**
+   - No newly generated patch-bound QA/Security approval artifact proves approval of the final revision.
+
+3. **Schema GAP — `head_sha` is absent**
+   - The `reviewEvidence` object produced by `.github/agents/run-agents.mjs` contains base/run/attempt/patch identity and reviewer results, but does not contain `head_sha`.
+   - A verifier/helper change alone cannot establish final PR-head identity when the producer schema does not emit that field.
+
+4. **Artifact Source GAP — cross-run artifact access**
+   - The relevant workflow's default permission is `contents: read`.
+   - Cross-run Actions artifact download requires the Actions read permission (`actions: read`) in the relevant execution context.
+   - The existing permission is insufficient for that cross-run source operation.
+
+5. **Why Option B was selected**
+   - Adding `actions: read` alone would address only the artifact-source permission gap.
+   - It would not add the missing `head_sha` to the artifact schema and therefore would not solve the final-PR-head identity problem.
+   - The Owner accepted keeping Item 7 BLOCKED rather than making a partial permission-only change.
+
+**Owner guardrails:** Do not change Item 7 code, workflow permissions, schema, artifact logic, or related settings in this Item 8 report update. Item 7 remains BLOCKED.
+
+## 5. Item 8 — five acceptance criteria verification
+
+| # | Acceptance criterion | Result | Evidence recorded in this report |
+|---|---|---|---|
+| 1 | Include the latest evidence for Items 1–7 | **PASS** | Sections 2–4 record current-main CI/PR #375 evidence, the later Agent Team run outcomes, historical run provenance, and Owner-confirmed blockers. Historical evidence is explicitly labelled and is not presented as current-main evidence. |
+| 2 | Record Item 6 BLOCKED because no Test Environment exists | **PASS** | Section 4 lists the absent Test Worker, KV/R2, Supabase Project, and credentials; it states that no Production rollback test is permitted. |
+| 3 | Record Item 7 BLOCKED (Option B), including Final PR Head Artifact Evidence GAP, Schema GAP, and Artifact Source GAP | **PASS** | Section 4 lists both final-artifact/approval gaps, missing `head_sha`, the `contents: read` cross-run limitation, and why `actions: read` alone does not solve the schema gap. |
+| 4 | Include the latest statuses for Items 1–5 and Owner decisions | **PASS** | Section 3 records Items 1–5, PR #375, current-main CI, the latest inspected Agent Team attempts, and the Owner's explicit Item 5 Path A decision. |
+| 5 | Replace stale report claims with latest evidence; do not leave old evidence presented as current | **PASS** | This report supersedes the former six-criteria layout and removes PR #361's old review artifact as current approval evidence. Historical run #47843734293 is retained only with its original SHA/date and historical label. |
+
+**Item 8 result: PASS.** All five report acceptance criteria are represented with evidence and explicit limitations.
+
+## 6. Overall verdict and unresolved blockers
+
+**Overall Stage 0 verdict: NOT COMPLETE**
+
+| Outstanding item | Status | Required future decision/evidence |
+|---|---|---|
+| Item 2 — full Tester/Debugger workflow evidence | GAP | Demonstrate the missing role/path with verifiable runtime evidence or formally revise the criterion through a separate Owner decision. |
+| Item 3 — UI-only auto-merge criterion | GAP | Separate Owner decision on whether the Roadmap criterion should remain an auto-merge requirement or be revised to describe the manual Owner gate. No auto-merge is enabled by this report. |
+| Item 6 — rollback in Test Environment | BLOCKED | A separate decision to provision an isolated Test Environment and credentials; never use Production for rollback testing. |
+| Item 7 — final-head QA/Security artifact | BLOCKED | A separately authorized design/change addressing both the missing `head_sha` schema field and cross-run artifact access, followed by final-revision review evidence. |
+
+### Scope and safety confirmation
+
+- Only `.github/agents/phase-0-audit.md` is in scope for this update.
+- No workflow file or workflow logic is changed.
+- No `src/` file is changed.
+- No Production resource is accessed or modified for testing.
+- Issue #371 is not touched.
+- Item 7 remains BLOCKED; no Item 7 implementation is changed.
+- Database, Secrets, repository Settings, Ruleset, Auto-merge, and Owner Manual Approval are not changed.
+- No workflow is run or rerun as part of this report update.
+- No separate Git push command, pull request, merge, or deployment was performed. The GitHub file-update operation created the report commit directly on the authorized feature branch.
