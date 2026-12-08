@@ -88,11 +88,11 @@ on:
         type: string
       attempt_count:
         description: "Current bounded queue attempt count"
-        required: false
+        required: true
         type: string
       context_artifact_run_id:
         description: "Dispatcher run ID containing the validated queue context artifact"
-        required: false
+        required: true
         type: string
 permissions:
   contents: read

@@ -58,7 +58,7 @@ The workflow uses the existing project default model `gemini-3.5-flash-lite`. Th
 1. Open **Actions → Autonomous Agent Queue Dispatcher → Run workflow** and start the queue preparation manually.
 2. The dispatcher claims at most one task, prepares its context artifact, creates or reuses its task issue, and prints the required workflow inputs in the run summary. It does not start AI Agent Team.
 3. Open **Actions → AI Agent Team → Run workflow** as the repository Owner.
-4. Supply the task description from the issue plus the required `task_id`, `issue_number`, and `attempt_count`. For a queue task, also supply `context_artifact_run_id` from the Queue Dispatcher run.
+4. Supply the task description from the issue plus the required `task_id`, `issue_number`, `attempt_count`, and `context_artifact_run_id` from the Queue Dispatcher run.
 5. The workflow reserves the task/attempt idempotency marker. Reusing the same task attempt is rejected; ask the Owner-controlled Queue Dispatcher for the next bounded attempt after reviewing a failure.
 6. After successful validation, review the Draft PR. Only the Owner may mark it Ready for Review, merge it, or authorize a production deployment.
 
