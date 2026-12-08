@@ -43,7 +43,7 @@ test("redacts sensitive keyword lines and known credential literals before model
     "const visible = true;",
     'const GEMINI_API_KEY = "example-not-a-real-key";',
     'const sessionToken = "example-token-value";',
-    'password: "example-password"'
+    'password: "example-password"',
     "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345",
     'const googleKey = "AIza12345678901234567890123456789012345";',
     "const stillVisible = 7;",
