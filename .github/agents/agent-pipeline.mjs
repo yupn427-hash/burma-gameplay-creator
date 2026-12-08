@@ -321,6 +321,36 @@ export function requiresOwnerApproval({ task = "", changedFiles = [], specialist
 }
 
 
+export function createQaReviewEvidence({ qa, patchSha256, baseSha, runId, runAttempt } = {}) {
+  validateAgentOutput("qa", qa);
+  if (typeof patchSha256 !== "string" || !/^[a-f0-9]{64}$/i.test(patchSha256)) {
+    throw new Error("QA evidence requires an exact SHA-256 patch identity.");
+  }
+  if (typeof baseSha !== "string" || !/^[a-f0-9]{40}$/i.test(baseSha)) {
+    throw new Error("QA evidence requires an exact 40-character base commit SHA.");
+  }
+  if (!/^\d+$/.test(String(runId || ""))) {
+    throw new Error("QA evidence requires the exact numeric workflow run ID.");
+  }
+  if (!Number.isSafeInteger(runAttempt) || runAttempt < 1) {
+    throw new Error("QA evidence requires a positive workflow run attempt.");
+  }
+  const blockers = [];
+  if (qa.approved !== true) blockers.push("Independent QA review did not approve the patch.");
+  if (qa.untested_criteria.length > 0) {
+    blockers.push("Acceptance criteria remain untested: " + qa.untested_criteria.join("; "));
+  }
+  return {
+    schema_version: 1,
+    base_sha: baseSha,
+    run_id: String(runId),
+    run_attempt: runAttempt,
+    patch_sha256: patchSha256,
+    reviewers: { qa },
+    review_gate: { passed: blockers.length === 0, blockers },
+  };
+}
+
 export async function runIndependentReviewTracks({ runQa, runSecurity } = {}) {
   if (typeof runQa !== "function" || typeof runSecurity !== "function") {
     throw new Error("Independent review tracks require QA and Security callbacks.");

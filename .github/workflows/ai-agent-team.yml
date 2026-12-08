@@ -12,13 +12,11 @@ on:
         required: true
         type: string
       provider:
-        description: "AI provider (Cloudflare uses Workers AI Free allocation)"
+        description: "Agent Team provider (hard-enforced Gemini-only)"
         required: true
         type: choice
         options:
           - gemini
-          - groq
-          - cloudflare
         default: gemini
       research_provider:
         description: "research agent provider (inherit uses the default provider)"
@@ -27,8 +25,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       goal_planner_provider:
         description: "goal planner agent provider (inherit uses the default provider)"
@@ -37,8 +33,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       chief_provider:
         description: "chief agent provider (inherit uses the default provider)"
@@ -47,8 +41,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       product_ux_provider:
         description: "product ux agent provider (inherit uses the default provider)"
@@ -57,8 +49,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       qa_provider:
         description: "qa agent provider (inherit uses the default provider)"
@@ -67,8 +57,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       developer_provider:
         description: "developer agent provider (inherit uses the default provider)"
@@ -77,8 +65,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       debugger_provider:
         description: "debugger agent provider (inherit uses the default provider)"
@@ -87,8 +73,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       security_review_provider:
         description: "security review agent provider (inherit uses the default provider)"
@@ -97,8 +81,6 @@ on:
         options:
           - inherit
           - gemini
-          - groq
-          - cloudflare
         default: inherit
       task_id:
         description: "Stable queue task ID (set by the dispatcher)"
@@ -243,15 +225,13 @@ jobs:
           AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
           AGENT_PROVIDER_SECURITY_REVIEW: ${{ inputs.security_review_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
           AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
+          AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-acceptance-criteria.json
           AGENT_NOOP_PATH: /tmp/agent-noop-evidence.json
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
@@ -314,6 +294,75 @@ jobs:
           path: |
             /tmp/agent.patch
             /tmp/agent.patch.sha256
+          if-no-files-found: error
+          retention-days: 2
+      - name: Upload exact acceptance criteria for independent QA
+        if: steps.agents.outputs.outcome == 'changes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-acceptance-criteria-${{ github.run_id }}
+          path: /tmp/agent-acceptance-criteria.json
+          if-no-files-found: error
+          retention-days: 2
+
+  qa-review:
+    name: Independent QA review (Gemini-only, read-only)
+    needs: [generate]
+    if: needs.generate.outputs.outcome == 'changes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download exact patch and acceptance criteria
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-patch-${{ github.run_id }}
+          path: /tmp/agent-patch
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-acceptance-criteria-${{ github.run_id }}
+          path: /tmp/agent-criteria
+      - name: Verify patch and create isolated review worktree
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          cd /tmp/agent-patch
+          echo "$(cat agent.patch.sha256)  agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git worktree add --detach /tmp/qa-patch "$BASE_SHA"
+          git -C /tmp/qa-patch apply --check /tmp/agent-patch/agent.patch
+          git -C /tmp/qa-patch apply /tmp/agent-patch/agent.patch
+          git -C /tmp/qa-patch add -N -- src .github/agents docs
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Gemini-only QA against exact patch (read-only)
+        env:
+          AGENT_PROVIDER: gemini
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ needs.generate.outputs.task }}
+          AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-criteria/agent-acceptance-criteria.json
+          AGENT_QA_REVIEW_PATH: /tmp/agent-qa-review.json
+          AGENT_REVIEW_SOURCE_ROOT: /tmp/qa-patch
+        run: |
+          set -euo pipefail
+          node .github/agents/run-agents.mjs qa
+          test "$(jq -r '.patch_sha256' /tmp/agent-qa-review.json)" = "$(cat /tmp/agent-patch/agent.patch.sha256)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-qa-review-${{ github.run_id }}
+          path: /tmp/agent-qa-review.json
           if-no-files-found: error
           retention-days: 2
 
@@ -480,7 +529,7 @@ jobs:
 
   validate:
     name: Validate generated patch (no secrets or write token)
-    needs: generate
+    needs: [generate, qa-review]
     if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -507,6 +556,38 @@ jobs:
         with:
           name: agent-independent-review-${{ github.run_id }}
           path: /tmp/agent-review
+      - name: Download independent QA evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-qa-review-${{ github.run_id }}
+          path: /tmp/agent-qa
+      - name: Bind QA evidence to the exact security-reviewed patch
+        env:
+          PATCH_SHA_FILE: /tmp/agent-patch/agent.patch.sha256
+          REVIEW_EVIDENCE: /tmp/agent-review/agent-independent-review.json
+          QA_EVIDENCE: /tmp/agent-qa/agent-qa-review.json
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
+          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
+            .schema_version == 1 and
+            .patch_sha256 == $patch and
+            .base_sha == $base and
+            .run_id == $run_id and
+            .run_attempt == $attempt and
+            .review_gate.passed == true and
+            .reviewers.qa.approved == true and
+            (.reviewers.qa.untested_criteria | length == 0)
+          ' "$QA_EVIDENCE" >/dev/null
+          jq --slurpfile qa "$QA_EVIDENCE" '
+            .reviewers.qa = $qa[0].reviewers.qa |
+            .review_gate.passed = (.review_gate.passed == true and $qa[0].review_gate.passed == true) |
+            .review_gate.blockers = ((.review_gate.blockers // []) + ($qa[0].review_gate.blockers // []))
+          ' "$REVIEW_EVIDENCE" > "$REVIEW_EVIDENCE.tmp"
+          mv "$REVIEW_EVIDENCE.tmp" "$REVIEW_EVIDENCE"
       - name: Verify review evidence matches the exact patch
         env:
           PATCH_SHA_FILE: /tmp/agent-patch/agent.patch.sha256
@@ -698,9 +779,6 @@ jobs:
           AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
           AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           AGENT_TASK: ${{ needs.generate.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id }}
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
@@ -731,9 +809,70 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+  qa-review-repaired:
+    name: Independent QA review of repaired patch (Gemini-only, read-only)
+    needs: [generate, debug-repair]
+    if: needs.debug-repair.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out exact trusted base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.generate.outputs.base_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download repaired patch and original acceptance criteria
+        uses: actions/download-artifact@v4
+        with:
+          name: debugger-repaired-patch-${{ github.run_id }}
+          path: /tmp/repaired-agent-patch
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-acceptance-criteria-${{ github.run_id }}
+          path: /tmp/agent-criteria
+      - name: Verify repaired patch and create isolated review worktree
+        env:
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          cd /tmp/repaired-agent-patch
+          echo "$(cat repaired-agent.patch.sha256)  repaired-agent.patch" | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git worktree add --detach /tmp/qa-repaired-patch "$BASE_SHA"
+          git -C /tmp/qa-repaired-patch apply --check /tmp/repaired-agent-patch/repaired-agent.patch
+          git -C /tmp/qa-repaired-patch apply /tmp/repaired-agent-patch/repaired-agent.patch
+          git -C /tmp/qa-repaired-patch add -N -- src .github/agents docs
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Gemini-only QA against exact repaired patch (read-only)
+        env:
+          AGENT_PROVIDER: gemini
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          AGENT_TASK: ${{ needs.generate.outputs.task }}
+          AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-criteria/agent-acceptance-criteria.json
+          AGENT_QA_REVIEW_PATH: /tmp/agent-qa-review-repaired.json
+          AGENT_REVIEW_SOURCE_ROOT: /tmp/qa-repaired-patch
+        run: |
+          set -euo pipefail
+          node .github/agents/run-agents.mjs qa
+          test "$(jq -r '.patch_sha256' /tmp/agent-qa-review-repaired.json)" = "$(cat /tmp/repaired-agent-patch/repaired-agent.patch.sha256)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-qa-review-repaired-${{ github.run_id }}
+          path: /tmp/agent-qa-review-repaired.json
+          if-no-files-found: error
+          retention-days: 2
+
   validate-repaired:
     name: Revalidate complete repaired patch (no secrets or write token)
-    needs: [generate, debug-repair]
+    needs: [generate, debug-repair, qa-review-repaired]
     if: ${{ needs.debug-repair.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -755,6 +894,38 @@ jobs:
         with:
           name: debugger-repaired-patch-${{ github.run_id }}
           path: /tmp/repaired-agent-patch
+      - name: Download independent QA evidence for repaired patch
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-qa-review-repaired-${{ github.run_id }}
+          path: /tmp/agent-qa-repaired
+      - name: Bind repaired QA evidence to the exact repaired patch
+        env:
+          PATCH_SHA_FILE: /tmp/repaired-agent-patch/repaired-agent.patch.sha256
+          REVIEW_EVIDENCE: /tmp/repaired-agent-patch/agent-independent-review.json
+          QA_EVIDENCE: /tmp/agent-qa-repaired/agent-qa-review-repaired.json
+          BASE_SHA: ${{ needs.generate.outputs.base_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
+          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
+            .schema_version == 1 and
+            .patch_sha256 == $patch and
+            .base_sha == $base and
+            .run_id == $run_id and
+            .run_attempt == $attempt and
+            .review_gate.passed == true and
+            .reviewers.qa.approved == true and
+            (.reviewers.qa.untested_criteria | length == 0)
+          ' "$QA_EVIDENCE" >/dev/null
+          jq --slurpfile qa "$QA_EVIDENCE" '
+            .reviewers.qa = $qa[0].reviewers.qa |
+            .review_gate.passed = (.review_gate.passed == true and $qa[0].review_gate.passed == true) |
+            .review_gate.blockers = ((.review_gate.blockers // []) + ($qa[0].review_gate.blockers // []))
+          ' "$REVIEW_EVIDENCE" > "$REVIEW_EVIDENCE.tmp"
+          mv "$REVIEW_EVIDENCE.tmp" "$REVIEW_EVIDENCE"
       - name: Verify repaired patch and original file-set integrity
         env:
           BASE_SHA: ${{ needs.generate.outputs.base_sha }}
