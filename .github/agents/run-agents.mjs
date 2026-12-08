@@ -241,7 +241,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
 async function askAgent(role, prompt, context, contractRole = null, sourceAgentOverride = null) {
   const targetAgent = contractRole || agentKeyForRole(role);
   const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
-  const sourceAgent = sourceAgentOverride || (
+  let sourceAgent = sourceAgentOverride || (
     targetAgent === "chief" ? "task_request" :
     targetAgent === "developer" ? (roleLabel.includes("debugger") ? "validation" : "chief") :
     targetAgent === "qa" || targetAgent === "security" ? "developer" :
@@ -250,12 +250,36 @@ async function askAgent(role, prompt, context, contractRole = null, sourceAgentO
   const taskId = TASK_ID || "manual-" + createHash("sha256").update(TASK, "utf8").digest("hex").slice(0, 24);
   const runId = process.env.GITHUB_RUN_ID || String(process.pid);
   const attempt = Number(process.env.AGENT_ATTEMPT_COUNT || 1);
+  const auditHashMatch = TASK.match(/^\\s*APP_AUDIT_REPORT_SHA256=([a-f0-9]{64})\\s*$/im);
+  const hasAuditApprovalMarker = /^\\s*APP_AUDIT_OWNER_APPROVAL=YES\\s*$/im.test(TASK);
+  const mentionsAuditApproval = /APP_AUDIT_(?:REPORT_SHA256|OWNER_APPROVAL)/i.test(TASK);
+  const auditHandoff = {};
+  if (targetAgent === "chief" && mentionsAuditApproval) {
+    const actor = process.env.GITHUB_ACTOR || "";
+    const repositoryOwner = process.env.GITHUB_REPOSITORY_OWNER || "";
+    if (!auditHashMatch || !hasAuditApprovalMarker ||
+        !repositoryOwner || actor.toLowerCase() !== repositoryOwner.toLowerCase()) {
+      throw new Error("App Audit report input is blocked: provide the report SHA-256 and explicit approval marker, and start the task as the repository Owner.");
+    }
+    sourceAgent = "owner";
+    auditHandoff.audit_report_sha256 = auditHashMatch[1];
+    auditHandoff.owner_approval = {
+      approved: true,
+      task_id: taskId,
+      report_sha256: auditHashMatch[1],
+      approved_by: actor,
+      approved_at: new Date().toISOString(),
+    };
+    auditHandoff.repository_owner = repositoryOwner;
+    auditHandoff.actor = actor;
+  }
   const handoff = createAgentHandoff({
     task_id: taskId,
     run_id: runId,
     attempt,
     source_agent: sourceAgent,
     target_agent: targetAgent,
+    ...auditHandoff,
   });
   console.log("AGENT_HANDOFF " + JSON.stringify(handoff));
   return executeAgentHandoff(
@@ -537,6 +561,7 @@ if (MODE === "qa") {
       "Task:\n" + TASK + "\n\nChief plan:\n" + JSON.stringify(plan) + sourceEvidence,
       context,
       specialist,
+      "chief",
     );
   }));
   console.log("ON-DEMAND SPECIALIST RESULTS\n" + JSON.stringify(specialistResults, null, 2));
