@@ -16,7 +16,7 @@ test("Queue Dispatcher is manual-only and never dispatches or reruns workflows",
   assert.match(workflow, /Owner must open \*\*Actions → AI Agent Team → Run workflow\*\*/);
 });
 
-test("Agent Team starts only through an Owner-authorized manual dispatch and publishes Draft PRs", async () => {
+test("Agent Team accepts Owner-authorized manual or verified Dispatcher workflow_dispatch handoffs", async () => {
   const workflow = await readFile(teamPath, "utf8");
   assert.match(workflow, /^on:\n  workflow_dispatch:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
