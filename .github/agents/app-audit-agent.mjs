@@ -11,7 +11,7 @@ const ROOT_FILES = new Set([
   "wrangler.toml", "wrangler.jsonc", "bunfig.toml",
 ]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|jsx|tsx?|jsonc?|css|toml)$/i;
-const SENSITIVE_PATH_PART = /(?:^|[._-])(?:env|secret|secrets|token|password|credential|credentials|api[_-]?key|private[_-]?key|auth|authentication|session|supabase)(?:$|[._-])/i;
+const SENSITIVE_PATH_PART = /(?:^|[._-])(?:env|secrets?|tokens?|passwords?|credentials?|api[_-]?keys?|private[_-]?keys?|auth(?:enticated|entication)?|sessions?|supabase)(?:$|[._-])/i;
 const SENSITIVE_LINE = /(?:secret|token|api[\s_-]?keys?|password|credential|private[\s_-]?key|service[\s_-]?role)/i;
 const SECRET_LITERALS = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,

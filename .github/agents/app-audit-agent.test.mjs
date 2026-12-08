@@ -11,7 +11,7 @@ test("excludes environment, secret, token, password, API-key and protected integ
   const trackedFiles = [
     "package.json", ".env", ".env.production", "src/lib/secrets.ts",
     "src/lib/access-token.ts", "src/lib/api-key.ts", "src/lib/password-store.ts",
-    "src/lib/supabase/client.ts", "src/routes/home.tsx",
+    "src/lib/supabase/client.ts", "src/lib/tokens.ts", "src/routes/_authenticated/account.tsx", "src/routes/home.tsx",
   ];
   const reads = [];
   const result = await collectAuditContext({
