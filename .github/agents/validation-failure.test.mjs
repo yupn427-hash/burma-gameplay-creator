@@ -31,6 +31,16 @@ test("creates and verifies a structured validation failure artifact", () => {
   assert.equal(validateValidationFailureReport(report, expected), true);
 });
 
+test("records the exact failed command and failing test label", () => {
+  const report = makeReport({
+    command: "node --test .github/agents/*.test.mjs",
+    log: "test output\\nnot ok 1 - rejects stale validation artifacts\\nAssertionError: expected SHA mismatch",
+  });
+  assert.equal(report.command, "node --test .github/agents/*.test.mjs");
+  assert.equal(report.failed_test, "rejects stale validation artifacts");
+  assert.match(report.error_message, /rejects stale validation artifacts/);
+});
+
 test("rejects malformed and unsupported artifact structures", () => {
   assert.throws(() => validateValidationFailureReport(null, expected), /must be an object/);
   assert.throws(() => validateValidationFailureReport({ ...makeReport(), schema_version: 2 }, expected), /Unsupported/);
@@ -72,12 +82,13 @@ test("rejects changed, duplicate, unsafe and workflow paths in the repair allowl
 test("redacts secret environment values and bounds the retained log excerpt", () => {
   const secret = "sensitive-token-value-123";
   const report = createValidationFailureReport({
-    log: "prefix ".repeat(4000) + "token=" + secret,
+    log: "prefix ".repeat(4000) + "token=" + secret + " api_key=credential-shape-value",
     exitCode: 1,
     ...expected,
     env: { TEST_API_TOKEN: secret },
   });
   assert.equal(report.log_excerpt.includes(secret), false);
+  assert.equal(report.log_excerpt.includes("credential-shape-value"), false);
   assert.ok(report.log_excerpt.length <= 12000);
   assert.ok(report.log_excerpt.includes("[REDACTED]"));
 });
