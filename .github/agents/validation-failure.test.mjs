@@ -34,7 +34,7 @@ test("creates and verifies a structured validation failure artifact", () => {
 test("records the exact failed command and failing test label", () => {
   const report = makeReport({
     command: "node --test .github/agents/*.test.mjs",
-    log: "test output\\nnot ok 1 - rejects stale validation artifacts\\nAssertionError: expected SHA mismatch",
+    log: "test output\nnot ok 1 - rejects stale validation artifacts\nAssertionError: expected SHA mismatch",
   });
   assert.equal(report.command, "node --test .github/agents/*.test.mjs");
   assert.equal(report.failed_test, "rejects stale validation artifacts");
