@@ -46,7 +46,7 @@ const CHIEF_RESPONSE_SCHEMA = {
 };
 
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
-import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
+import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, createQaReviewEvidence, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 
@@ -310,7 +310,74 @@ let outcome = "changes";
 let developerNoChangeEvidence = [];
 let selectedSpecialistsForApproval = [];
 let acceptanceCriteriaForReview = [TASK];
-if (MODE === "debug") {
+if (MODE === "qa") {
+  const criteriaPath = process.env.AGENT_ACCEPTANCE_CRITERIA_PATH;
+  const qaEvidencePath = process.env.AGENT_QA_REVIEW_PATH;
+  const sourceRootInput = process.env.AGENT_REVIEW_SOURCE_ROOT || ROOT;
+  if (!criteriaPath || !qaEvidencePath) {
+    throw new Error("QA mode requires AGENT_ACCEPTANCE_CRITERIA_PATH and AGENT_QA_REVIEW_PATH.");
+  }
+  let criteria;
+  try {
+    criteria = JSON.parse(await fs.readFile(criteriaPath, "utf8"));
+  } catch (error) {
+    throw new Error("QA acceptance criteria artifact is unreadable or invalid JSON: " + String(error.message || error));
+  }
+  if (!Array.isArray(criteria) || criteria.length < 1 || criteria.length > 12 ||
+      criteria.some((item) => typeof item !== "string" || !item.trim())) {
+    throw new Error("QA acceptance criteria must contain 1-12 non-empty strings.");
+  }
+  const sourceRoot = await fs.realpath(sourceRootInput);
+  const changedPaths = execFileSync("git", ["diff", "--name-only", "--", "src", ".github/agents", "docs"], {
+    cwd: sourceRoot, encoding: "utf8",
+  }).split("\n").filter(Boolean).sort();
+  if (changedPaths.length < 1 || changedPaths.length > 5 ||
+      changedPaths.some((filePath) => !isAllowedGeneratedFile(filePath) || filePath.startsWith(".github/workflows/"))) {
+    throw new Error("QA mode requires 1-5 changed files inside the approved source, Agent or documentation scope.");
+  }
+  const reviewedFiles = [];
+  for (const filePath of changedPaths) {
+    const absolutePath = path.resolve(sourceRoot, filePath);
+    if (!absolutePath.startsWith(sourceRoot + path.sep)) {
+      throw new Error("QA review path escapes the isolated patch worktree: " + filePath);
+    }
+    const realPath = await fs.realpath(absolutePath);
+    if (!realPath.startsWith(sourceRoot + path.sep)) {
+      throw new Error("QA review symlink escapes the isolated patch worktree: " + filePath);
+    }
+    const stat = await fs.stat(realPath);
+    if (!stat.isFile() || stat.size > 70000) {
+      throw new Error("QA review target is not a regular file or exceeds 70 KB: " + filePath);
+    }
+    reviewedFiles.push({ path: filePath, content: await fs.readFile(realPath, "utf8") });
+  }
+  const patchBytes = execFileSync("git", ["diff", "--binary", "--", "src", ".github/agents", "docs"], {
+    cwd: sourceRoot,
+  });
+  const patchSha256 = createHash("sha256").update(patchBytes).digest("hex");
+  const qa = await askAgent(
+    qaRole,
+    "Task:\n" + TASK +
+      "\n\nAcceptance criteria:\n" + JSON.stringify(criteria) +
+      "\n\nFinal changed files from the exact isolated patch worktree:\n" + JSON.stringify(reviewedFiles) +
+      "\n\nReview test coverage, implementation evidence, edge cases and regressions. Do not claim tests were executed.",
+    context,
+    "qa",
+  );
+  const evidence = createQaReviewEvidence({
+    qa,
+    patchSha256,
+    baseSha: process.env.AGENT_BASE_SHA,
+    runId: process.env.GITHUB_RUN_ID,
+    runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
+  });
+  const evidenceText = JSON.stringify(evidence);
+  if (Buffer.byteLength(evidenceText, "utf8") > 40000) {
+    throw new Error("Independent QA evidence exceeds the 40 KB artifact limit.");
+  }
+  await fs.writeFile(qaEvidencePath, evidenceText + "\n", { encoding: "utf8", mode: 0o600 });
+  console.log("Wrote isolated QA evidence bound to patch SHA-256 " + patchSha256);
+} else if (MODE === "debug") {
   if (!FAILURE_LOG.trim()) throw new Error("No structured validation failure artifact was supplied to Debugger Agent.");
   let failureArtifact;
   try { failureArtifact = JSON.parse(FAILURE_LOG); }
@@ -464,6 +531,15 @@ if (MODE === "debug") {
   if (outcome === "changes") files = result.files;
   else developerNoChangeEvidence = result.no_change_evidence;
   selectedSpecialistsForApproval = selectedSpecialists;
+  if (outcome === "changes" && process.env.AGENT_ACCEPTANCE_CRITERIA_PATH) {
+    const criteriaText = JSON.stringify(acceptanceCriteriaForReview);
+    if (Buffer.byteLength(criteriaText, "utf8") > 40000) {
+      throw new Error("QA acceptance criteria exceed the 40 KB artifact limit.");
+    }
+    await fs.writeFile(process.env.AGENT_ACCEPTANCE_CRITERIA_PATH, criteriaText + "\n", {
+      encoding: "utf8", mode: 0o600,
+    });
+  }
 }
 
 if (outcome === "no_changes") {
@@ -587,28 +663,23 @@ console.log("DETERMINISTIC SECURITY SCAN\n" + JSON.stringify(securityScan, null,
 if (securityScan.gate !== "PASS") {
   throw new Error("Deterministic security scan blocked the generated patch.");
 }
-const review = await runIndependentReviewTracks({
-  runQa: () => askAgent(
-    qaRole,
-    "Task:\n" + TASK +
-      "\n\nAcceptance criteria:\n" + JSON.stringify(acceptanceCriteriaForReview) +
-      "\n\nFinal changed files:\n" + JSON.stringify(finalFiles) +
-      "\n\nReview test coverage, implementation evidence, edge cases and regressions. Do not claim tests were executed.",
-    context,
-    "qa",
-  ),
-  runSecurity: () => askAgent(
-    securityRole,
-    "Task:\n" + TASK +
-      "\n\nFinal changed files:\n" + JSON.stringify(finalFiles) +
-      "\n\nDeterministic security scan report:\n" + JSON.stringify(securityScan),
-    context,
-    "security",
-  ),
-});
-console.log("INDEPENDENT QA REVIEW\n" + JSON.stringify(review.qa, null, 2));
+const securityReview = await askAgent(
+  securityRole,
+  "Task:\n" + TASK +
+    "\n\nFinal changed files:\n" + JSON.stringify(finalFiles) +
+    "\n\nDeterministic security scan report:\n" + JSON.stringify(securityScan),
+  context,
+  "security",
+);
+const review = {
+  security: securityReview,
+  passed: securityReview.approved === true && securityReview.gate === "PASS",
+  blockers: securityReview.approved === true && securityReview.gate === "PASS"
+    ? []
+    : ["Independent Security review did not pass."],
+};
 console.log("INDEPENDENT SECURITY REVIEW\n" + JSON.stringify(review.security, null, 2));
-if (!review.passed) throw new Error("Independent review gate blocked the patch: " + review.blockers.join("; "));
+if (!review.passed) throw new Error("Independent Security review blocked the patch: " + review.blockers.join("; "));
 const ownerApprovalRequired = requiresOwnerApproval({
   task: TASK,
   changedFiles: finalFiles.map((file) => file.path),
@@ -631,7 +702,7 @@ const reviewEvidence = {
   acceptance_criteria: acceptanceCriteriaForReview,
   specialists: selectedSpecialistsForApproval,
   security_scan: securityScan,
-  reviewers: { qa: review.qa, security: review.security },
+  reviewers: { security: review.security },
   review_gate: { passed: review.passed, blockers: review.blockers },
   owner_approval_required: ownerApprovalRequired,
 };

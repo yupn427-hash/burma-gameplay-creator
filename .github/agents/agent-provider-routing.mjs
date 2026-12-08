@@ -24,10 +24,20 @@ export function resolveAgentProviderForRole(role, env = process.env) {
   if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
     throw new Error("Unknown Agent provider route: " + String(role));
   }
-  const aliasConfigured = canonicalRole !== role ? env["AGENT_PROVIDER_" + role.toUpperCase()] : undefined;
-  const configured = aliasConfigured ?? env["AGENT_PROVIDER_" + canonicalRole.toUpperCase()];
-  const provider = configured && configured !== "inherit" ? configured : (env.AGENT_PROVIDER || "gemini");
-  return resolveAgentProvider({ ...env, AGENT_PROVIDER: provider });
+  const configuredProviders = Object.entries(env).filter(([key]) =>
+    key === "AGENT_PROVIDER" || key.startsWith("AGENT_PROVIDER_")
+  );
+  const unsupported = configuredProviders.filter(([, value]) => {
+    const normalized = String(value ?? "").trim().toLowerCase();
+    return normalized !== "" && normalized !== "inherit" && normalized !== "gemini";
+  });
+  if (unsupported.length > 0) {
+    throw new Error(
+      "Gemini-only Agent Team policy rejected non-Gemini provider configuration: " +
+      unsupported.map(([key]) => key).sort().join(", "),
+    );
+  }
+  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "gemini" });
 }
 
 export function createProviderUsageTracker() {

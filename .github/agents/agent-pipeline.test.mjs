@@ -267,3 +267,28 @@ test("validates no-change evidence as a distinct Developer outcome", () => {
     outcome: "changes", files: [], notes: [], no_change_evidence: [],
   }), /1-5 files/);
 });
+
+
+test("binds independent QA approval to exact patch, base SHA and workflow attempt", async () => {
+  const { createQaReviewEvidence } = await import("./agent-pipeline.mjs");
+  const qa = { approved: true, findings: [], untested_criteria: [] };
+  const evidence = createQaReviewEvidence({
+    qa, patchSha256: "a".repeat(64), baseSha: "b".repeat(40), runId: "123456", runAttempt: 2,
+  });
+  assert.equal(evidence.schema_version, 1);
+  assert.equal(evidence.patch_sha256, "a".repeat(64));
+  assert.equal(evidence.base_sha, "b".repeat(40));
+  assert.equal(evidence.run_id, "123456");
+  assert.equal(evidence.run_attempt, 2);
+  assert.equal(evidence.reviewers.qa.approved, true);
+  assert.deepEqual(evidence.review_gate, { passed: true, blockers: [] });
+  assert.throws(() => createQaReviewEvidence({
+    qa, patchSha256: "bad", baseSha: "b".repeat(40), runId: "123456", runAttempt: 1,
+  }), /exact SHA-256/);
+  assert.throws(() => createQaReviewEvidence({
+    qa, patchSha256: "a".repeat(64), baseSha: "bad", runId: "123456", runAttempt: 1,
+  }), /base commit SHA/);
+  assert.throws(() => createQaReviewEvidence({
+    qa, patchSha256: "a".repeat(64), baseSha: "b".repeat(40), runId: "123456", runAttempt: 0,
+  }), /positive workflow run attempt/);
+});

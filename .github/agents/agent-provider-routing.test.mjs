@@ -9,30 +9,32 @@ test("exposes only core Agent and on-demand specialist provider routes", () => {
   ]);
 });
 
-test("core Agent routes support per-role overrides and inherited defaults", () => {
+test("core Agent routes enforce Gemini and reject non-Gemini defaults or overrides", () => {
   const env = {
     AGENT_PROVIDER: "gemini",
-    AGENT_PROVIDER_CHIEF: "groq",
-    AGENT_PROVIDER_INDEPENDENT_REVIEWER: "cloudflare",
-    GROQ_API_KEY: "groq-test",
-    CLOUDFLARE_API_TOKEN: "test-token",
-    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    AGENT_PROVIDER_CHIEF: "gemini",
+    AGENT_PROVIDER_INDEPENDENT_REVIEWER: "inherit",
     GEMINI_API_KEY: "gemini-test",
   };
-  assert.equal(resolveAgentProviderForRole("chief", env).provider, "groq");
-  assert.equal(resolveAgentProviderForRole("independent_reviewer", env).provider, "cloudflare");
+  assert.equal(resolveAgentProviderForRole("chief", env).provider, "gemini");
+  assert.equal(resolveAgentProviderForRole("independent_reviewer", env).provider, "gemini");
   assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
+  assert.throws(() => resolveAgentProviderForRole("chief", { ...env, AGENT_PROVIDER: "groq" }), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("independent_reviewer", {
+    ...env, AGENT_PROVIDER_INDEPENDENT_REVIEWER: "cloudflare",
+  }), /Gemini-only/);
 });
 
-test("debugger provider override remains effective after role consolidation", () => {
+test("debugger alias cannot override the Gemini-only policy", () => {
   const env = {
     AGENT_PROVIDER: "gemini",
     AGENT_PROVIDER_DEBUGGER: "groq",
     GEMINI_API_KEY: "gemini-test",
-    GROQ_API_KEY: "groq-test",
   };
-  assert.equal(resolveAgentProviderForRole("debugger", env).provider, "groq");
-  assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
+  assert.throws(() => resolveAgentProviderForRole("debugger", env), /Gemini-only/);
+  assert.equal(resolveAgentProviderForRole("developer", {
+    AGENT_PROVIDER: "gemini", GEMINI_API_KEY: "gemini-test",
+  }).provider, "gemini");
 });
 
 test("legacy internal role names resolve to their owning core Agent", () => {
@@ -44,29 +46,29 @@ test("legacy internal role names resolve to their owning core Agent", () => {
   assert.equal(resolveAgentProviderForRole("product_ux", env).provider, "gemini");
 });
 
-test("on-demand specialists can use dedicated providers", () => {
+test("on-demand specialists cannot select a non-Gemini provider", () => {
   const env = {
     AGENT_PROVIDER: "gemini",
     AGENT_PROVIDER_DATABASE: "groq",
-    GROQ_API_KEY: "groq-test",
+    GEMINI_API_KEY: "gemini-test",
   };
-  assert.equal(resolveAgentProviderForRole("database", env).provider, "groq");
+  assert.throws(() => resolveAgentProviderForRole("database", env), /Gemini-only/);
 });
 
 test("usage is aggregated by core Agent and provider", () => {
   const tracker = createProviderUsageTracker();
-  tracker.record("independent_reviewer", "groq", { ok: true }, { prompt_tokens: 10, output_tokens: 5, total_tokens: 15 });
-  tracker.record("independent_reviewer", "groq", { ok: false }, { prompt_tokens: 20, total_tokens: 20, estimated: true });
+  tracker.record("independent_reviewer", "gemini", { ok: true }, { prompt_tokens: 10, output_tokens: 5, total_tokens: 15 });
+  tracker.record("independent_reviewer", "gemini", { ok: false }, { prompt_tokens: 20, total_tokens: 20, estimated: true });
   tracker.record("developer", "gemini", { ok: true }, { prompt_tokens: 7, output_tokens: 3, total_tokens: 10 });
   const summary = tracker.summary();
-  const groq = summary.find((item) => item.provider === "groq");
-  assert.equal(summary.length, 2);
-  assert.equal(groq.requests, 2);
-  assert.equal(groq.succeeded, 1);
-  assert.equal(groq.failed, 1);
-  assert.equal(groq.total_tokens, 35);
-  assert.equal(groq.estimated_records, 1);
-  assert.equal(groq.agents.independent_reviewer.total_tokens, 35);
+  const gemini = summary.find((item) => item.provider === "gemini");
+  assert.equal(summary.length, 1);
+  assert.equal(gemini.requests, 3);
+  assert.equal(gemini.succeeded, 2);
+  assert.equal(gemini.failed, 1);
+  assert.equal(gemini.total_tokens, 45);
+  assert.equal(gemini.estimated_records, 1);
+  assert.equal(gemini.agents.independent_reviewer.total_tokens, 35);
 });
 
 test("unknown Agent route fails closed", () => {
@@ -74,15 +76,13 @@ test("unknown Agent route fails closed", () => {
 });
 
 
-test("legacy QA and Security provider overrides remain independent after role consolidation", () => {
+test("legacy QA and Security aliases fail closed on non-Gemini configuration", () => {
   const env = {
     AGENT_PROVIDER: "gemini",
     AGENT_PROVIDER_QA: "groq",
     AGENT_PROVIDER_SECURITY_REVIEW: "cloudflare",
-    GROQ_API_KEY: "groq-test",
-    CLOUDFLARE_API_TOKEN: "test-token",
-    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    GEMINI_API_KEY: "gemini-test",
   };
-  assert.equal(resolveAgentProviderForRole("qa", env).provider, "groq");
-  assert.equal(resolveAgentProviderForRole("security_review", env).provider, "cloudflare");
+  assert.throws(() => resolveAgentProviderForRole("qa", env), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("security_review", env), /Gemini-only/);
 });
