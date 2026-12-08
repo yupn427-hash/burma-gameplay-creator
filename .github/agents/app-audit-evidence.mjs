@@ -131,7 +131,7 @@ export async function runPhase7AppAudit({
   cwd = process.cwd(),
   outputPath = env.APP_AUDIT_REPORT_PATH,
   auditRunner = runAppAudit,
-  readFile = (filePath) => readSafeAuditFile(cwd, filePath),
+  readFile = readSafeAuditFile,
   fetchModel = fetchAgentModel,
   writeReport = fs.writeFile,
 } = {}) {
@@ -143,7 +143,7 @@ export async function runPhase7AppAudit({
     env,
     cwd,
     outputPath,
-    readFile,
+    readFile: (filePath) => readFile(cwd, filePath),
     fetchModel: (request) => fetchModel({
       ...request,
       systemPrompt: request.systemPrompt + EVIDENCE_PROMPT,
