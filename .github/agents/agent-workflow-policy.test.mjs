@@ -25,7 +25,10 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.match(workflow, /task_id:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /issue_number:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /attempt_count:\n\s+description:[^\n]*\n\s+required: true/);
-  assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: true/);
+  assert.match(workflow, /task_mode:\n\s+description:[^\n]*\n\s+required: true\n\s+type: choice\n\s+options:\n\s+- queue\n\s+- direct_issue/);
+  assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: false\n\s+type: string/);
+  assert.match(workflow, /case "\$TASK_MODE" in[\s\S]*?queue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*requires context_artifact_run_id[\s\S]*?direct_issue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*must not include queue context[\s\S]*?DISPATCHER_RUN_ID.*requires dispatcher_run_id/);
+  assert.match(workflow, /RUNTIME_SHA.*requires exact runtime_sha/);
   assert.match(workflow, /agent-task-attempt-v1/);
   assert.match(workflow, /already been reserved/);
   assert.match(workflow, /queue-task-id: \$TASK_ID/);
