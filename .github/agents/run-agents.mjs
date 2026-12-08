@@ -269,6 +269,7 @@ async function askAgent(role, prompt, context, contractRole = null, sourceAgentO
       report_sha256: auditHashMatch[1],
       approved_by: actor,
       approved_at: new Date().toISOString(),
+      repository_owner: repositoryOwner,
     };
     auditHandoff.repository_owner = repositoryOwner;
     auditHandoff.actor = actor;
