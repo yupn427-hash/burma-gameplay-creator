@@ -5,7 +5,7 @@ import { AGENT_PROVIDER_ROLES, createProviderUsageTracker, resolveAgentProviderF
 test("exposes only core Agent and on-demand specialist provider routes", () => {
   assert.deepEqual(AGENT_PROVIDER_ROLES, [
     "chief", "developer", "independent_reviewer",
-    "research", "product_design", "database", "devops", "performance",
+    "research", "product_design", "database", "devops", "performance", "app_audit",
   ]);
 });
 
@@ -69,6 +69,17 @@ test("usage is aggregated by core Agent and provider", () => {
   assert.equal(gemini.total_tokens, 45);
   assert.equal(gemini.estimated_records, 1);
   assert.equal(gemini.agents.independent_reviewer.total_tokens, 35);
+});
+
+test("App Audit route is Gemini-only and fails closed for every non-Gemini override", () => {
+  const env = { AGENT_PROVIDER: "gemini", GEMINI_API_KEY: "gemini-test" };
+  assert.equal(resolveAgentProviderForRole("app_audit", env).provider, "gemini");
+  assert.throws(() => resolveAgentProviderForRole("app_audit", {
+    ...env, AGENT_PROVIDER_APP_AUDIT: "groq",
+  }), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("app_audit", {
+    ...env, AGENT_PROVIDER_APP_AUDIT: "cloudflare",
+  }), /Gemini-only/);
 });
 
 test("unknown Agent route fails closed", () => {

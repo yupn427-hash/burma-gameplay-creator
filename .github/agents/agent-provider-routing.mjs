@@ -9,6 +9,7 @@ export const AGENT_PROVIDER_ROLES = Object.freeze([
   "database",
   "devops",
   "performance",
+  "app_audit",
 ]);
 
 const ROLE_ALIASES = Object.freeze({
