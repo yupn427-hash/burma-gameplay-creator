@@ -1,10 +1,22 @@
 import { validateTaskQueue } from "./task-queue.mjs";
 
 /** Resolve a dispatcher-claimed task from the exact validated queue snapshot. */
-export function resolveQueueTaskContext(queueSnapshot, taskId) {
+export function resolveQueueTaskContext(queueSnapshot, taskId, taskMode = "queue") {
+  if (taskMode !== "queue" && taskMode !== "direct_issue") {
+    throw new Error("Task mode must be either queue or direct_issue.");
+  }
   if (typeof taskId !== "string" || !taskId.trim()) return null;
+  if (taskMode === "direct_issue") {
+    if (queueSnapshot != null && typeof queueSnapshot !== "string") {
+      throw new Error("Direct Issue tasks cannot use a non-text queue snapshot.");
+    }
+    if (typeof queueSnapshot === "string" && queueSnapshot.trim()) {
+      throw new Error("Direct Issue tasks must not include a queue snapshot.");
+    }
+    return null;
+  }
   if (typeof queueSnapshot !== "string" || !queueSnapshot.trim()) {
-    throw new Error("A queue snapshot is required when AGENT_TASK_ID is supplied.");
+    throw new Error("A queue snapshot is required when AGENT_TASK_ID is supplied in queue mode.");
   }
   let queue;
   try {

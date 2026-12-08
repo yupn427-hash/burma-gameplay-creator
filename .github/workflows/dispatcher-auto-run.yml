@@ -1,0 +1,125 @@
+name: Dispatcher Auto Run
+
+run-name: Dispatcher Auto Run - Issue #${{ github.event.issue.number }}
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+
+concurrency:
+  group: dispatcher-auto-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch-agent-team:
+    name: Validate Owner issue and dispatch Agent Team
+    if: ${{ github.event_name == 'issues' && github.event.action == 'opened' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+    steps:
+      - name: Check out trusted default branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate Owner issue, label and task marker
+        id: validate
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: node .github/agents/dispatcher-auto-run.mjs validate-issue
+
+      - name: Reserve issue dispatch idempotency marker
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.validate.outputs.issue_number }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- dispatcher-auto-run:v1:$GITHUB_RUN_ID -->"
+          COMMENTS="$(gh api --paginate --jq '.[].body // ""' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          OTHER_MARKER="$(printf '%s\n' "$COMMENTS" | grep -Eo '<!-- dispatcher-auto-run:v1:[0-9]+ -->' | grep -Fvx -- "$MARKER" || true)"
+          if [ -n "$OTHER_MARKER" ]; then
+            echo "::error::This issue already has a Dispatcher reservation from another workflow run."
+            exit 1
+          fi
+          if ! printf '%s\n' "$COMMENTS" | grep -Fq -- "$MARKER"; then
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$MARKER
+          Reserved for the Owner-authorized Dispatcher Auto Run."
+          fi
+
+      - name: Create immutable handoff proof
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          ISSUE_NUMBER: ${{ steps.validate.outputs.issue_number }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          TASK: ${{ steps.validate.outputs.task }}
+          PROOF_OUTPUT_PATH: /tmp/dispatcher-proof/dispatcher-proof.json
+        run: node .github/agents/dispatcher-auto-run.mjs create-proof
+
+      - name: Upload handoff proof for Agent Team provenance verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: dispatcher-proof-${{ github.run_id }}
+          path: /tmp/dispatcher-proof/dispatcher-proof.json
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Dispatch AI Agent Team with the validated Issue task
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TASK: ${{ steps.validate.outputs.task }}
+          TASK_ID: ${{ steps.validate.outputs.task_id }}
+          ISSUE_NUMBER: ${{ steps.validate.outputs.issue_number }}
+          ATTEMPT_COUNT: ${{ steps.validate.outputs.attempt_count }}
+          DISPATCHER_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/ai-agent-team.yml/dispatches" \
+            -f ref=main \
+            -f "inputs[task]=$TASK" \
+            -f "inputs[task_mode]=direct_issue" \
+            -f "inputs[task_id]=$TASK_ID" \
+            -f "inputs[issue_number]=$ISSUE_NUMBER" \
+            -f "inputs[attempt_count]=$ATTEMPT_COUNT" \
+            -f "inputs[dispatcher_run_id]=$DISPATCHER_RUN_ID"
+          echo "AI Agent Team workflow_dispatch request accepted for Issue #$ISSUE_NUMBER."
+
+      - name: Publish dispatch evidence in the run summary
+        env:
+          ISSUE_NUMBER: ${{ steps.validate.outputs.issue_number }}
+          TASK_ID: ${{ steps.validate.outputs.task_id }}
+          DISPATCHER_RUN_ID: ${{ github.run_id }}
+        run: |
+          {
+            echo "## Dispatcher Auto Run"
+            echo
+            echo "- Trigger: issues.opened"
+            echo "- Owner authorization: PASS"
+            echo "- Required label: dispatcher:auto"
+            echo "- Task ID: $TASK_ID"
+            echo "- Issue: #$ISSUE_NUMBER"
+            echo "- Dispatcher run: $DISPATCHER_RUN_ID"
+            echo "- Agent Team: workflow_dispatch request accepted"
+            echo
+            echo "This summary confirms dispatch acceptance only. It does not claim Agent Team, CI, Browser E2E, merge, or deployment success."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -28,11 +28,19 @@ test("resolves only the exact claimed task from a validated durable queue snapsh
 test("does not replan or silently fall back when a queue task snapshot is missing or stale", () => {
   assert.equal(resolveQueueTaskContext(snapshot, ""), null);
   assert.throws(() => resolveQueueTaskContext("", task.id), /queue snapshot is required/);
+  assert.throws(() => resolveQueueTaskContext("", task.id, "unknown"), /Task mode must be either queue or direct_issue/);
+  assert.throws(() => resolveQueueTaskContext(snapshot, task.id, "direct_issue"), /must not include a queue snapshot/);
   assert.throws(() => resolveQueueTaskContext("{bad", task.id), /not valid JSON/);
   assert.throws(() => resolveQueueTaskContext(snapshot, "missing-task"), /absent from the validated queue/);
   const queued = JSON.parse(snapshot);
   queued.tasks[0].status = "queued";
   assert.throws(() => resolveQueueTaskContext(JSON.stringify(queued), task.id), /must be claimed/);
+});
+
+test("allows a Direct Issue task without a queue snapshot only when direct_issue mode is explicit", () => {
+  assert.equal(resolveQueueTaskContext("", task.id, "direct_issue"), null);
+  assert.equal(resolveQueueTaskContext(null, task.id, "direct_issue"), null);
+  assert.throws(() => resolveQueueTaskContext("", task.id, "queue"), /queue snapshot is required/);
 });
 
 test("formats the persisted acceptance criteria, DoD, dependencies and checkpoint", () => {
