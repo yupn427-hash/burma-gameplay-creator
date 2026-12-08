@@ -42,8 +42,8 @@ test("redacts sensitive keyword lines and known credential literals before model
 test("redacts complete PEM private-key blocks and structured multi-line credential values", () => {
   const source = [
     "const privateKey = {",
-    "  first: \\"sensitive-one}\\",",
-    "  second: \\"sensitive-two\\"",
+    "  first: \"sensitive-one}\",",
+    "  second: \"sensitive-two\"",
     "};",
     "-----BEGIN PRIVATE KEY-----",
     "BASE64_PRIVATE_KEY_MATERIAL",
