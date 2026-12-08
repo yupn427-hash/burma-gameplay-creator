@@ -40,6 +40,7 @@ function redactLog(log, env = process.env) {
 
 export function createValidationFailureReport({
   log,
+  command = "build, type-check, lint and test",
   exitCode,
   baseSha,
   patchSha256,
@@ -58,13 +59,26 @@ export function createValidationFailureReport({
   const files = normalizeAllowedFiles(allowedFiles);
   const timestamp = new Date(createdAt);
   assert(Number.isFinite(timestamp.getTime()), "created_at must be a valid timestamp.");
+  assert(typeof command === "string" && command.trim().length > 0 && command.length <= 300,
+    "command must be a non-empty label of at most 300 characters.");
+  const safeLog = redactLog(log, env);
+  const lines = safeLog.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const failedTestLine = [...lines].reverse().find((line) =>
+    /^(?:not ok \\d+ - |✗\\s*|FAIL(?:ED)?\\s+)/i.test(line),
+  );
+  const failedTest = failedTestLine
+    ? failedTestLine.replace(/^(?:not ok \\d+ - |✗\\s*|FAIL(?:ED)?\\s+)/i, "").slice(0, 300)
+    : null;
+  const errorMessage = (failedTestLine || lines.at(-1) || "Validation command failed.").slice(-1000);
   return {
     schema_version: 1,
     failure_stage: "build_typecheck_lint_test",
     failure_type: "validation_command_failed",
-    command: "build, type-check, lint and test",
+    command: command.trim(),
+    failed_test: failedTest,
+    error_message: errorMessage,
     exit_code: exitCode,
-    log_excerpt: redactLog(log, env),
+    log_excerpt: safeLog,
     base_sha: String(baseSha).toLowerCase(),
     patch_sha256: String(patchSha256).toLowerCase(),
     run_id: String(runId),
@@ -80,7 +94,11 @@ export function validateValidationFailureReport(report, expected) {
   assert(report.schema_version === 1, "Unsupported validation failure schema.");
   assert(report.failure_stage === "build_typecheck_lint_test", "Unexpected failure stage.");
   assert(report.failure_type === "validation_command_failed", "Unexpected failure type.");
-  assert(typeof report.command === "string" && report.command.length > 0, "Failure command is missing.");
+  assert(typeof report.command === "string" && report.command.length > 0 && report.command.length <= 300, "Failure command is missing.");
+  assert(report.failed_test === null || (typeof report.failed_test === "string" && report.failed_test.length <= 300),
+    "Failure test label is invalid.");
+  assert(typeof report.error_message === "string" && report.error_message.length > 0 && report.error_message.length <= 1000,
+    "Failure error message is invalid.");
   assert(Number.isInteger(report.exit_code) && report.exit_code !== 0, "Failure exit code is invalid.");
   assert(typeof report.log_excerpt === "string" && report.log_excerpt.length > 0
     && report.log_excerpt.length <= MAX_LOG_CHARS, "Failure log excerpt is invalid.");
@@ -127,6 +145,7 @@ async function runCli(argv) {
     const allowedFiles = JSON.parse(await fs.readFile(args["allowed-files"], "utf8"));
     const report = createValidationFailureReport({
       log,
+      command: args.command || "build, type-check, lint and test",
       exitCode: Number(args["exit-code"]),
       baseSha: args["base-sha"],
       patchSha256: args["patch-sha"],
