@@ -83,7 +83,17 @@ jobs:
           for file in .github/agents/*.mjs; do node --check "$file"; done
 
       - name: Agent maintenance tests
-        run: node --test .github/agents/*.test.mjs
+        run: |
+          set -euo pipefail
+          mapfile -t agent_test_files < <(
+            find .github/agents -maxdepth 1 -type f -name '*.test.mjs' \
+              ! -name 'check-6-harness.test.mjs' -print | sort
+          )
+          if [[ ${#agent_test_files[@]} -eq 0 ]]; then
+            echo "::error::No agent test files found after excluding the isolated Check 6 Harness."
+            exit 1
+          fi
+          node --test "${agent_test_files[@]}"
 
   quota-ledger-integration:
     name: Shared quota ledger PostgreSQL integration
