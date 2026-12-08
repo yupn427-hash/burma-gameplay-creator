@@ -71,6 +71,40 @@ test("redacts complete PEM private-key blocks and structured multi-line credenti
   assert.match(redacted, /const safe = true;/);
 });
 
+test("redacts every line of a multiline secret assignment through its terminator", () => {
+  const source = ["const API_KEY =", '  "multiline-secret-value";', "const safeAfterAssignment = true;"].join("\n");
+  const redacted = redactSensitiveLines(source);
+  assert.doesNotMatch(redacted, /multiline-secret-value/);
+  assert.match(redacted, /const safeAfterAssignment = true;/);
+  assert.equal((redacted.match(/\[REDACTED: sensitive multi-line value\]/g) || []).length, 1);
+});
+
+test("redacts backtick template literal continuation through the closing backtick", () => {
+  const source = ["const password = \u0060first-secret-line", "second-secret-line", "third-secret-line\u0060;", "const safeAfterTemplate = true;"].join("\n");
+  const redacted = redactSensitiveLines(source);
+  assert.doesNotMatch(redacted, /first-secret-line|second-secret-line|third-secret-line/);
+  assert.match(redacted, /const safeAfterTemplate = true;/);
+  assert.equal((redacted.match(/\[REDACTED: sensitive multi-line value\]/g) || []).length, 2);
+});
+
+test("detects password aliases including passwd, pwd and passphrase", () => {
+  const aliases = ["password", "passwd", "pwd", "passphrase", "secret", "token", "api_key", "auth", "credential"];
+  for (const alias of aliases) {
+    const source = "const " + alias + ' = "alias-secret-value";\nconst safe = true;';
+    const redacted = redactSensitiveLines(source);
+    assert.doesNotMatch(redacted, /alias-secret-value/);
+    assert.match(redacted, /const safe = true;/);
+  }
+});
+
+test("fails closed for an uncertain multiline secret assignment", () => {
+  const source = ["const credential =", "  getSecretValue()", "const safeButUncertain = true;"].join("\n");
+  const redacted = redactSensitiveLines(source);
+  assert.doesNotMatch(redacted, /getSecretValue|safeButUncertain/);
+  assert.equal((redacted.match(/\[REDACTED: sensitive multi-line value\]/g) || []).length, 2);
+});
+
+
 test("bounds file count, individual file size and total context size without sending truncated files", async () => {
   const result = await collectAuditContext({
     trackedFiles: ["package.json", "tsconfig.json", "src/routes/a.tsx", "src/routes/b.tsx"],

@@ -12,7 +12,7 @@ const ROOT_FILES = new Set([
 ]);
 const SOURCE_EXTENSIONS = /\.(?:[cm]?js|jsx|tsx?|jsonc?|css|toml)$/i;
 const SENSITIVE_PATH_PART = /(?:^|[._-])(?:env|secrets?|tokens?|passwords?|credentials?|api[_-]?keys?|private[_-]?keys?|auth(?:enticated|entication)?|sessions?|supabase)(?:$|[._-])/i;
-const SENSITIVE_LINE = /(?:secret|token|api[\s_-]?keys?|password|credential|private[\s_-]?key|service[\s_-]?role|authorization|auth[\s_-]?token)/i;
+const SENSITIVE_LINE = /(?:password|passwd|pwd|passphrase|secret|token|api[\s_-]?key|auth|credential)/i;
 const SECRET_LITERALS = [
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/,
@@ -93,6 +93,56 @@ function countOpenDelimiters(line) {
   return depth;
 }
 
+function findOpenQuote(text, initialQuote = null) {
+  let quote = initialQuote;
+  let escaped = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote !== null) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"' || char === "\u0060") quote = char;
+    else if (char === "/" && text[index + 1] === "/") break;
+  }
+  return quote;
+}
+
+function sensitiveAssignmentContinuation(line) {
+  const assignment = line.match(/(?:=|:)\s*(.*)$/);
+  if (!assignment) return null;
+  const value = assignment[1];
+  if (!value.trim()) return { type: "pending" };
+  const quote = findOpenQuote(value);
+  if (quote !== null) return { type: "quote", quote };
+  const depth = countOpenDelimiters(value);
+  if (depth > 0) return { type: "structured", depth };
+  if (/[=+*/?:,\\-]\s*$/.test(value)) return { type: "pending" };
+  return null;
+}
+
+function continueSensitiveAssignment(line, continuation) {
+  if (continuation.type === "quote") {
+    const quote = findOpenQuote(line, continuation.quote);
+    if (quote !== null) return { type: "quote", quote };
+    if (/[=+*/?:,\\-]\s*$/.test(line)) return { type: "pending" };
+    return null;
+  }
+  if (continuation.type === "structured") {
+    const depth = continuation.depth + countOpenDelimiters(line);
+    return depth > 0 ? { type: "structured", depth } : null;
+  }
+  const quote = findOpenQuote(line);
+  if (quote !== null) return { type: "quote", quote };
+  const depth = countOpenDelimiters(line);
+  if (depth > 0) return { type: "structured", depth };
+  if (!line.trim() || /[=+*/?:,\\-]\s*$/.test(line)) return { type: "pending" };
+  if (/;\s*(?:\/\/.*)?$/.test(line) || /^\s*['"\u0060].*['"\u0060]\s*;?\s*(?:\/\/.*)?$/.test(line)) return null;
+  return { type: "fail-closed" };
+}
+
 /** Redact sensitive lines before source text can enter a model request. */
 export function redactSensitiveLines(content) {
   if (typeof content !== "string") throw new Error("Audit source content must be a string.");
@@ -102,11 +152,10 @@ export function redactSensitiveLines(content) {
   let structuredBlockDepth = 0;
   let yamlBlockIndent = null;
   let quoteContinuation = null;
-
+  let assignmentContinuation = null;
   for (const line of lines) {
     const trimmed = line.trim();
     const indent = line.length - line.trimStart().length;
-
     if (inPemBlock) {
       output.push("[REDACTED: sensitive key material]");
       if (/-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(line)) inPemBlock = false;
@@ -115,6 +164,11 @@ export function redactSensitiveLines(content) {
     if (/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(line)) {
       output.push("[REDACTED: sensitive key material]");
       inPemBlock = !/-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/.test(line);
+      continue;
+    }
+    if (assignmentContinuation !== null) {
+      output.push("[REDACTED: sensitive multi-line value]");
+      if (assignmentContinuation.type !== "fail-closed") assignmentContinuation = continueSensitiveAssignment(line, assignmentContinuation);
       continue;
     }
     if (structuredBlockDepth > 0) {
@@ -132,17 +186,20 @@ export function redactSensitiveLines(content) {
     }
     if (quoteContinuation !== null) {
       output.push("[REDACTED: sensitive multi-line value]");
-      if (line.includes(quoteContinuation)) quoteContinuation = null;
+      quoteContinuation = findOpenQuote(line, quoteContinuation);
       continue;
     }
-
     const hasSecretMarker = SENSITIVE_LINE.test(line) || SECRET_LITERALS.some((pattern) => pattern.test(line));
     if (!hasSecretMarker) {
       output.push(line);
       continue;
     }
-
     output.push("[REDACTED: sensitive line]");
+    const continuation = sensitiveAssignmentContinuation(line);
+    if (continuation !== null) {
+      assignmentContinuation = continuation;
+      continue;
+    }
     const assignment = line.match(/[:=]\s*([\[{(])\s*$/);
     if (assignment) {
       structuredBlockDepth = countOpenDelimiters(assignment[1]);
@@ -152,13 +209,11 @@ export function redactSensitiveLines(content) {
       yamlBlockIndent = indent;
       continue;
     }
-    const quote = line.match(/[:=]\s*(['"])[^'"]*$/);
+    const quote = line.match(/[:=]\s*(['"\u0060])[^'"\u0060]*$/);
     if (quote && !line.endsWith(quote[1])) quoteContinuation = quote[1];
   }
-
   return output.join("\n");
 }
-
 function selectCandidatePaths(trackedFiles, maxFiles) {
   if (!Array.isArray(trackedFiles)) throw new Error("Tracked audit files must be an array.");
   if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 80) {
