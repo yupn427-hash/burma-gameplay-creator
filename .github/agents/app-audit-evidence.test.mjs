@@ -149,7 +149,7 @@ test("fails closed when coverage metrics are inconsistent", async () => {
     buildEvidenceBackedReport(createReport({
       context: { candidate_files: 1, included_files: 2 },
     }), {
-      readFile: async () => "line one\\nline two",
+      readFile: async () => "line one\nline two",
     }),
     /inconsistent audit coverage metrics/,
   );
