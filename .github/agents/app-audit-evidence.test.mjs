@@ -89,11 +89,15 @@ test("rejects empty or redacted source lines as evidence", async () => {
 });
 
 test("uses sanitized source text and never includes a secret-bearing source line", async () => {
-  const report = await buildEvidenceBackedReport(createReport(), {
+  const base = createReport();
+  const report = await buildEvidenceBackedReport({
+    ...base,
+    findings: [{ ...base.findings[0], line: 1 }],
+  }, {
     readFile: async () => 'const safe = true;\nconst password = "private-value";',
   });
   assert.doesNotMatch(JSON.stringify(report.findings[0].evidence), /private-value/);
-  assert.match(report.findings[0].evidence.excerpt, /REDACTED/);
+  assert.equal(report.findings[0].evidence.excerpt, "const safe = true;");
 });
 
 test("computes deterministic severity and partial-coverage summaries", async () => {
