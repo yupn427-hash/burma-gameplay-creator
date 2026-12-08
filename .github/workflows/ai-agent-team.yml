@@ -314,7 +314,7 @@ jobs:
 
           const body = typeof issue.body === "string" ? issue.body : "";
           const marker = "<!-- ai-agent-task -->";
-          const rows = body.split(/\\r?\\n/);
+          const rows = body.split(/\r?\n/);
           const markerRows = rows.filter((line) => line.trim() === marker);
           if (markerRows.length !== 1) fail("Issue must contain exactly one ai-agent-task marker line.");
 
@@ -326,7 +326,7 @@ jobs:
 
           const normalizedRows = [...issueTaskRows];
           normalizedRows[runtimeLines[0].index] = "- Runtime SHA: " + runtimeSha;
-          const normalizedIssueTask = normalizedRows.join("\\n").trim();
+          const normalizedIssueTask = normalizedRows.join("\n").trim();
           if (normalizedIssueTask !== task) {
             fail("Task input must exactly match Issue content after replacing its Runtime SHA with the validated runtime_sha.");
           }
