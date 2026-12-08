@@ -50,7 +50,13 @@ async function assertNetworkNamespaceIsolated() {
     .filter(Boolean)
     .some((line) => {
       const fields = line.trim().split(/\s+/);
-      return fields.length >= 10 && fields[0] === "0".repeat(32) && fields[1] === "00";
+      // /proc/net/ipv6_route field 10 (index 9) is the outgoing device name.
+      return (
+        fields.length >= 10 &&
+        fields[0] === "0".repeat(32) &&
+        fields[1] === "00" &&
+        fields[9] !== "lo"
+      );
     });
   assert.equal(ipv6DefaultRoute, false, "Network isolation failed: an IPv6 default route is present.");
 }
