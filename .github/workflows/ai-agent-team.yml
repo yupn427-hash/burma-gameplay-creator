@@ -91,8 +91,12 @@ on:
         required: true
         type: string
       context_artifact_run_id:
-        description: "Dispatcher run ID containing the validated queue context artifact"
-        required: true
+        description: "Dispatcher run ID containing the validated queue context artifact; empty for a verified direct Issue handoff"
+        required: false
+        type: string
+      dispatcher_run_id:
+        description: "Successful Owner-authorized Dispatcher Auto Run that created the direct Issue handoff"
+        required: false
         type: string
 permissions:
   contents: read
@@ -107,6 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: write
     outputs:
@@ -123,12 +128,61 @@ jobs:
         env:
           ACTOR: ${{ github.actor }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
         run: |
           set -euo pipefail
-          if [ "${ACTOR,,}" != "${REPOSITORY_OWNER,,}" ]; then
+          if [ -z "$DISPATCHER_RUN_ID" ] && [ "${ACTOR,,}" != "${REPOSITORY_OWNER,,}" ]; then
             echo "::error::Only the repository Owner may start the Agent Team workflow."
             exit 1
           fi
+      - name: Wait for Dispatcher Auto Run to finish
+        if: ${{ inputs.dispatcher_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$DISPATCHER_RUN_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::A positive Dispatcher run ID is required."
+            exit 1
+          fi
+          for attempt in $(seq 1 30); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$DISPATCHER_RUN_ID" > /tmp/dispatcher-run.json
+            if jq -e '.status == "completed"' /tmp/dispatcher-run.json >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          if ! jq -e '.status == "completed" and .conclusion == "success"' /tmp/dispatcher-run.json >/dev/null; then
+            echo "::error::The Dispatcher workflow did not complete successfully within the verification window."
+            exit 1
+          fi
+      - name: Download Dispatcher handoff proof
+        if: ${{ inputs.dispatcher_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: dispatcher-proof-${{ inputs.dispatcher_run_id }}
+          path: /tmp/dispatcher-proof
+          run-id: ${{ inputs.dispatcher_run_id }}
+          github-token: ${{ github.token }}
+      - name: Fetch and verify Dispatcher handoff identity
+        if: ${{ inputs.dispatcher_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK: ${{ inputs.task }}
+          DISPATCHER_RUN_JSON: /tmp/dispatcher-run.json
+          DISPATCHER_PROOF_JSON: /tmp/dispatcher-proof/dispatcher-proof.json
+          DISPATCHER_ISSUE_JSON: /tmp/dispatcher-issue.json
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > "$DISPATCHER_ISSUE_JSON"
+          node .github/agents/dispatcher-auto-run.mjs verify-handoff
       - name: Evaluate trigger
         id: policy
         env:
@@ -142,6 +196,7 @@ jobs:
           TASK_ID: ${{ inputs.task_id }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
+          DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -154,8 +209,12 @@ jobs:
             exit 1
           fi
           ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
-          if ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
+          if [ -z "$DISPATCHER_RUN_ID" ] && ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
             echo "::error::The selected issue is not bound to this exact queue task_id."
+            exit 1
+          fi
+          if [ -n "$DISPATCHER_RUN_ID" ] && [ "$TASK_ID" != "dispatcher-issue-$ISSUE_NUMBER" ]; then
+            echo "::error::The direct Dispatcher task ID is not bound to the selected Issue."
             exit 1
           fi
           if ! [[ "$TASK_ATTEMPT" =~ ^[1-4]$ ]]; then
@@ -213,7 +272,7 @@ jobs:
         with:
           node-version: 22
       - name: Verify dispatcher run provenance before downloading context
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -231,7 +290,7 @@ jobs:
             --repository "$GITHUB_REPOSITORY"
 
       - name: Download dispatcher queue context artifact
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         uses: actions/download-artifact@v4
         with:
           name: agent-queue-context-${{ inputs.context_artifact_run_id }}
@@ -239,7 +298,7 @@ jobs:
           run-id: ${{ inputs.context_artifact_run_id }}
           github-token: ${{ github.token }}
       - name: Verify dispatcher artifact identity, size and integrity
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
           CONTEXT_TASK_ID: ${{ inputs.task_id }}
@@ -277,8 +336,8 @@ jobs:
           AGENT_NOOP_PATH: /tmp/agent-noop-evidence.json
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
-          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/queue.json' || '' }}
-          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/agent-context/maintenance-evidence.json' || '' }}
         run: node .github/agents/run-agents.mjs build
       - name: Upload validated goal-plan checkpoint
         if: always()
@@ -430,7 +489,7 @@ jobs:
           node-version: 22
       - name: Verify dispatcher run provenance for checkpoint persistence
         id: checkpoint_dispatcher_run
-        if: ${{ inputs.task_id != '' }}
+        if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -448,7 +507,7 @@ jobs:
             --repository "$GITHUB_REPOSITORY"
       - name: Download dispatcher context for checkpoint validation
         id: checkpoint_context_download
-        if: ${{ inputs.task_id != '' && steps.checkpoint_dispatcher_run.outcome == 'success' }}
+        if: ${{ inputs.context_artifact_run_id != '' && steps.checkpoint_dispatcher_run.outcome == 'success' }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -458,7 +517,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Verify dispatcher context before checkpoint persistence
         id: checkpoint_context_verify
-        if: ${{ inputs.task_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
+        if: ${{ inputs.context_artifact_run_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
           CONTEXT_TASK_ID: ${{ inputs.task_id }}
@@ -469,7 +528,7 @@ jobs:
             --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
             --task-id "$CONTEXT_TASK_ID"
       - name: Download validated goal-plan checkpoint when available
-        if: ${{ !inputs.task_id }}
+        if: ${{ inputs.context_artifact_run_id == '' }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -482,18 +541,18 @@ jobs:
           name: agent-chief-review-${{ github.run_id }}
           path: /tmp/agent-chief-review
       - name: Validate and persist goal-plan checkpoint
-        if: ${{ inputs.task_id == '' }}
+        if: ${{ inputs.context_artifact_run_id == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: node .github/agents/goal-plan-checkpoint.mjs /tmp/agent-goal-plan/agent-goal-plan.json
       - name: Validate and persist Chief proposal review checkpoint
-        if: ${{ always() && (inputs.task_id == '' || steps.checkpoint_context_verify.outcome == 'success') }}
+        if: ${{ always() && (inputs.context_artifact_run_id == '' || steps.checkpoint_context_verify.outcome == 'success') }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
-          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/queue.json' || '' }}
-          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.task_id != '' && '/tmp/checkpoint-agent-context/maintenance-evidence.json' || '' }}
+          AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/checkpoint-agent-context/queue.json' || '' }}
+          AGENT_MAINTENANCE_EVIDENCE_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/checkpoint-agent-context/maintenance-evidence.json' || '' }}
         run: node .github/agents/chief-proposal-review-checkpoint.mjs /tmp/agent-chief-review/agent-chief-review.json
 
   report-failure:
