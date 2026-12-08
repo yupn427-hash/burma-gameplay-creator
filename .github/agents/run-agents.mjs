@@ -536,7 +536,7 @@ if (MODE === "debug") {
   })));
 }
 let preflightErrors = await collectGeneratedPreflightErrors(files);
-for (let repairAttempt = 1; preflightErrors && repairAttempt <= (resolveAgentProviderForRole("debugger").provider === "groq" ? 0 : 2); repairAttempt += 1) {
+for (let repairAttempt = 1; preflightErrors && repairAttempt <= 2; repairAttempt += 1) {
   console.warn("GENERATED PATCH PREFLIGHT FAILED; starting bounded self-repair attempt " + repairAttempt + "/2.\n" + preflightErrors);
   const currentFiles = await Promise.all(files.map(async (entry) => ({
     path: entry.path,
