@@ -49,6 +49,7 @@ import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
 import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, createQaReviewEvidence, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
+import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
@@ -176,7 +177,7 @@ async function readRoadmapProposals() {
   console.log("ADVISORY MAINTENANCE SIGNALS " + JSON.stringify(reviewInput.maintenance_summary));
   return reviewInput;
 }
-async function askAgent(role, prompt, context, contractRole = null) {
+async function askAgentModel(role, prompt, context, contractRole = null, { signal, handoff } = {}) {
   const agentKey = agentKeyForRole(role);
   const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
   const routeRole = agentKey === "independent_reviewer"
@@ -184,9 +185,9 @@ async function askAgent(role, prompt, context, contractRole = null) {
     : roleLabel.includes("debugger") ? "debugger" : agentKey;
   const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
-  const inputText = prompt + "\n\nPROJECT CONTEXT:\n" + context;
+  const inputText = prompt + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff) + "\n\nPROJECT CONTEXT:\n" + context;
   const { response, payload } = await fetchAgentModel({
-    provider, model, apiKey, accountId, systemPrompt: role, inputText,
+    provider, model, apiKey, accountId, systemPrompt: role, inputText, signal,
     responseSchema: provider === "gemini"
       ? contractRole === "chief"
         ? CHIEF_RESPONSE_SCHEMA
@@ -236,6 +237,31 @@ async function askAgent(role, prompt, context, contractRole = null) {
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
   return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+}
+async function askAgent(role, prompt, context, contractRole = null, sourceAgentOverride = null) {
+  const targetAgent = contractRole || agentKeyForRole(role);
+  const roleLabel = role.split(/[.!?]/, 1)[0].toLowerCase();
+  const sourceAgent = sourceAgentOverride || (
+    targetAgent === "chief" ? "task_request" :
+    targetAgent === "developer" ? (roleLabel.includes("debugger") ? "validation" : "chief") :
+    targetAgent === "qa" || targetAgent === "security" ? "developer" :
+    targetAgent === "research" ? "task_request" : "chief"
+  );
+  const taskId = TASK_ID || "manual-" + createHash("sha256").update(TASK, "utf8").digest("hex").slice(0, 24);
+  const runId = process.env.GITHUB_RUN_ID || String(process.pid);
+  const attempt = Number(process.env.AGENT_ATTEMPT_COUNT || 1);
+  const handoff = createAgentHandoff({
+    task_id: taskId,
+    run_id: runId,
+    attempt,
+    source_agent: sourceAgent,
+    target_agent: targetAgent,
+  });
+  console.log("AGENT_HANDOFF " + JSON.stringify(handoff));
+  return executeAgentHandoff(
+    handoff,
+    ({ signal }) => askAgentModel(role, prompt, context, contractRole, { signal, handoff }),
+  );
 }
 async function writeGeneratedFiles(entries, label) {
   if (!Array.isArray(entries) || entries.length === 0 || entries.length > 5) {
