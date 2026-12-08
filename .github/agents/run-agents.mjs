@@ -319,6 +319,18 @@ if (MODE === "debug") {
     throw new Error("Debugger validation failure artifact schema or stage is invalid.");
   }
   const allowedFiles = await readAllowedRepairFiles();
+  if (failureArtifact.base_sha !== process.env.AGENT_BASE_SHA) {
+    throw new Error("Debugger failure artifact base SHA does not match the checked-out trusted base.");
+  }
+  if (failureArtifact.run_id !== String(process.env.GITHUB_RUN_ID || "")) {
+    throw new Error("Debugger failure artifact run ID does not match this workflow run.");
+  }
+  if (failureArtifact.run_attempt !== Number(process.env.GITHUB_RUN_ATTEMPT || 1)) {
+    throw new Error("Debugger failure artifact run attempt does not match this workflow attempt.");
+  }
+  if (JSON.stringify(failureArtifact.allowed_files) !== JSON.stringify(allowedFiles)) {
+    throw new Error("Debugger failure artifact allowlist does not match the verified patch file set.");
+  }
   const currentFiles = await Promise.all(allowedFiles.map(async (filePath) => {
     const content = await fs.readFile(path.resolve(ROOT, filePath), "utf8");
     return { path: filePath, content };
