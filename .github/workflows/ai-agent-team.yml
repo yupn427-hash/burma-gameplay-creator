@@ -118,10 +118,10 @@ jobs:
       allowed: ${{ steps.policy.outputs.allowed }}
       reason: ${{ steps.policy.outputs.reason }}
     steps:
-      - name: Check out trusted main
+      - name: Check out the exact workflow revision for trusted policy helpers
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - name: Enforce repository Owner-only Agent Team start
