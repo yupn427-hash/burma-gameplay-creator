@@ -25,7 +25,11 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.match(workflow, /task_id:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /issue_number:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /attempt_count:\n\s+description:[^\n]*\n\s+required: true/);
-  assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: true/);
+  assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: false/);
+  assert.match(workflow, /dispatcher_run_id:\n\s+description:[^\n]*\n\s+required: false/);
+  assert.match(workflow, /dispatcher-auto-run\.mjs verify-handoff/);
+  assert.match(workflow, /inputs\.context_artifact_run_id != ''/);
+  assert.match(workflow, /inputs\.dispatcher_run_id != ''/);
   assert.match(workflow, /agent-task-attempt-v1/);
   assert.match(workflow, /already been reserved/);
   assert.match(workflow, /queue-task-id: \$TASK_ID/);
