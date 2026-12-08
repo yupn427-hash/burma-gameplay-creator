@@ -42,7 +42,6 @@ jobs:
         id: validate
         env:
           GITHUB_EVENT_PATH: ${{ github.event_path }}
-          GITHUB_OUTPUT: ${{ github.output }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: node .github/agents/dispatcher-auto-run.mjs validate-issue
 
