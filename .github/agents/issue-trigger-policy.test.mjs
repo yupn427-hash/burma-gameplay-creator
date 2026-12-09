@@ -337,6 +337,12 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
   assert.ok(providerBranch > taskBranch);
 });
 
+test("normalizes only same-run reusable orchestrator calls for existing owner-only policy checks", () => {
+  const normalized = "inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name";
+  assert.equal(workflowSource.split(normalized).length - 1, 2);
+  assert.match(workflowSource, /orchestrator_run_id:\s*\$\{\{\s*github\.run_id\s*\}\}/);
+});
+
 test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
   const generatedIds = ["collision-id", "unique-id"];
   const collisionTask = "First line\nTASK_collisionid\nLast line";
