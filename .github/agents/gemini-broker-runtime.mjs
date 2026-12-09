@@ -186,7 +186,7 @@ async function readLedgerFile(requestId) {
   const id = getRequestId(requestId);
   let output;
   try {
-    output = runGh(["api", getLedgerApiPath(id), "-f", `ref=${LEDGER_BRANCH}`]);
+    output = runGh(["api", "--method", "GET", getLedgerApiPath(id), "-f", `ref=${LEDGER_BRANCH}`]);
   } catch (error) {
     if (error.isNotFound) return null;
     throw new Error("Unable to read ledger file; refusing to assume it is missing.");
