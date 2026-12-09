@@ -269,7 +269,7 @@ describe("Voice Over Studio", () => {
     const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-chunk-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     }));
