@@ -199,6 +199,7 @@ jobs:
           };
           const setEnv = (request, saved, brokerRunId) => {
             process.env.REQUEST_FILE = saved.file;
+            process.env.GEMINI_API_KEY = "failure-path-test-key";
             process.env.REQUEST_ID = request.request_id;
             process.env.SOURCE_RUN_ID = String(request.execution_run_id);
             process.env.SOURCE_RUN_ATTEMPT = "1";
