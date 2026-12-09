@@ -250,6 +250,29 @@ test("releases a retry-wait task when the verified prior run never reached model
   assert.match(task.checkpoint, /Verified prior run skipped model generation/);
 });
 
+test("releases a blocked task only through the verified unstarted-attempt command", async (t) => {
+  const root = await fixture([baseTask("blocked-context-task", {
+    status: "blocked",
+    attempt_count: 1,
+    claimed_by: "github-actions:98765",
+    started_at: "2026-12-09T15:45:00.000Z",
+    retry_after: null,
+    blocked_reason: "Non-retryable provider failure: required context exceeded the complete-file limit.",
+    last_error: "Required task context file exceeds the complete-file context limit.",
+    failure_kind: "provider_error",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "release-unstarted", "blocked-context-task", "run_id=98765", "reason=Verified no provider call occurred.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "queued");
+  assert.equal(task.attempt_count, 0);
+  assert.equal(task.retry_after, null);
+  assert.equal(task.blocked_reason, undefined);
+  assert.equal(task.failure_kind, undefined);
+  assert.match(task.checkpoint, /Verified no provider call occurred/);
+});
+
 test("refuses to release a task claimed by a different run or with implementation evidence", async (t) => {
   const root = await fixture([baseTask("protected-task", {
     status: "in_progress",
