@@ -238,9 +238,9 @@ jobs:
               continue
             fi
             if ! jq -e '
-              [.jobs[] | select(.name | endswith("/Generate proposed patch (secret-isolated)"))] as $generate |
-              [.jobs[] | select(.name | endswith("/Independent QA review (Gemini-only, read-only)"))] as $qa |
-              [.jobs[] | select(.name | endswith("/Publish validated patch as a pull request"))] as $publish |
+              [.jobs[] | select(.name | contains("Generate proposed patch (secret-isolated)"))] as $generate |
+              [.jobs[] | select(.name | contains("Independent QA review (Gemini-only, read-only)"))] as $qa |
+              [.jobs[] | select(.name | contains("Publish validated patch as a pull request"))] as $publish |
               ($generate|length)==1 and
               $generate[0].conclusion=="success" and
               ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing" and .conclusion=="success") ] | length)==1 and
