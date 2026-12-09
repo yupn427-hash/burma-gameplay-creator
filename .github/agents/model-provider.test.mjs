@@ -154,6 +154,25 @@ test("Cloudflare Workers AI estimates usage conservatively when the compatible e
     result.payload.usageMetadata.promptTokenCount + 2);
 });
 
+test("Gemini provider returns the final Retry-After delay for queue-level scheduling", async () => {
+  let calls = 0;
+  const result = await fetchAgentModel({
+    provider: "gemini", model: "test-model", apiKey: "test-key",
+    systemPrompt: "Return JSON", inputText: "task",
+    sleepImpl: async () => {},
+    fetchImpl: async () => {
+      calls++;
+      return {
+        ...mockResponse(503, { error: { message: "high demand" } }),
+        headers: { get: (name) => name === "retry-after" ? "120" : null },
+      };
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.response.status, 503);
+  assert.equal(result.retryDelaySeconds, 120);
+});
+
 test("Gemini requests forward strict response schemas to the API", async () => {
   let requestBody;
   const responseSchema = {
