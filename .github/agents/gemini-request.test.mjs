@@ -51,6 +51,26 @@ test("honors a standard Retry-After header before retrying a transient response"
   assert.deepEqual(waits, [12000]);
 });
 
+test("does not retry before a Retry-After delay beyond the local wait bound", async () => {
+  let calls = 0;
+  const waits = [];
+  const result = await fetchGeminiWithRetry("https://example.invalid", {}, {
+    baseDelayMs: 1000,
+    maxDelayMs: 5000,
+    fetchImpl: async () => {
+      calls++;
+      return {
+        ...response(503),
+        headers: { get: (name) => name === "retry-after" ? "120" : null },
+      };
+    },
+    sleepImpl: async (ms) => waits.push(ms),
+  });
+  assert.equal(result.status, 503);
+  assert.equal(calls, 1);
+  assert.deepEqual(waits, []);
+});
+
 test("uses a longer bounded backoff for repeated transient 503 responses", async () => {
   const waits = [];
   let calls = 0;
