@@ -7,7 +7,7 @@ import { fetchAgentModel } from "./model-provider.mjs";
 import { resolveAgentProviderForRole, createProviderUsageTracker } from "./agent-provider-routing.mjs";
 import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
-import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
+import { formatProjectContext, selectProjectContextFiles, selectRequiredTaskContextFiles } from "./project-context.mjs";
 import { buildChiefProposalReviewInput } from "./chief-proposal-review-input.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
 import { validateChiefProposalReview } from "./chief-proposal-review.mjs";
@@ -105,7 +105,7 @@ async function readProjectContext() {
   const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
   // Exact paths named in the task are the most reliable signal of required context.
   // Prioritize these files and fail closed rather than silently supplying a truncated file.
-  const preferredFiles = tracked.filter((file) => TASK.includes(file));
+  const preferredFiles = selectRequiredTaskContextFiles(TASK, tracked);
   const selected = selectProjectContextFiles(tracked, 90, preferredFiles);
   const entries = await Promise.all(selected.map(async (file) => {
     try { return { path: file, content: await fs.readFile(path.join(ROOT, file), "utf8") }; }
