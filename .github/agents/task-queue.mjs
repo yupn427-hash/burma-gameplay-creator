@@ -308,6 +308,84 @@ async function releaseUnstarted(id, runId, reason) {
     console.log(JSON.stringify({ id, status: task.status, attempt_count: task.attempt_count, released: true }));
   });
 }
+async function recoverFailedRun(id, runId, completedAt, reason) {
+  if (!id) throw new Error("Task id is required.");
+  if (!/^[1-9][0-9]*$/.test(String(runId || ""))) throw new Error("A positive verified failed run ID is required.");
+  const completedAtMs = Date.parse(String(completedAt || ""));
+  if (!Number.isFinite(completedAtMs)) throw new Error("A valid failed run completion timestamp is required.");
+  const failureReason = String(reason || "").trim();
+  if (!failureReason) throw new Error("A verified failure reason is required.");
+  const repository = process.env.GITHUB_REPOSITORY || "";
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("GITHUB_REPOSITORY must be set to owner/name before failed-run recovery.");
+  }
+
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress") throw new Error("Only an in-progress task can recover from a verified failed run.");
+    if (task.claimed_by !== "github-actions:" + runId) {
+      throw new Error("Task claim does not match the verified failed workflow run.");
+    }
+    if (!Number.isInteger(task.attempt_count) || task.attempt_count < 1) {
+      throw new Error("Task has no consumed implementation attempt to recover.");
+    }
+    let issue;
+    try { issue = new URL(task.issue_url); }
+    catch { throw new Error("Failed-run recovery requires the task's canonical issue URL in this repository."); }
+    const issueMatch = issue.pathname.match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/[1-9][0-9]*$/);
+    if (issue.protocol !== "https:" || issue.hostname !== "github.com" ||
+        issue.username || issue.password || issue.search || issue.hash ||
+        !issueMatch || issueMatch[1] + "/" + issueMatch[2] !== repository) {
+      throw new Error("Failed-run recovery requires the task's canonical issue URL in this repository.");
+    }
+    const startedAt = Date.parse(task.started_at || task.updated_at || task.created_at || "");
+    if (!Number.isFinite(startedAt) || completedAtMs < startedAt) {
+      throw new Error("Failed run completion does not match the current task attempt timeline.");
+    }
+    if (task.pr_url || task.commit_sha || task.evidence || task.completed_at ||
+        task.release_evidence || task.no_op_evidence || task.completion_version !== undefined) {
+      throw new Error("Task has PR, implementation or release evidence; refusing failed-run recovery.");
+    }
+
+    const now = Date.now();
+    task.last_error = failureReason.slice(0, 1000);
+    task.failure_kind = "workflow_error";
+    delete task.claimed_by;
+    if (task.attempt_count >= MAX_ATTEMPTS) {
+      task.status = "blocked";
+      task.retry_after = null;
+      task.blocked_reason = "Maximum automatic attempts reached after a verified Agent Team workflow failure: " + task.last_error;
+      task.checkpoint = preserveCheckpoint(
+        task.checkpoint,
+        "Recovery: verified Agent Team run " + runId + " reached the automatic attempt limit; owner review is required.",
+      );
+    } else {
+      const delayHours = Math.min(24 * 7, 2 ** Math.max(1, task.attempt_count));
+      task.status = "retry_wait";
+      task.retry_after = new Date(completedAtMs + delayHours * 3600_000).toISOString();
+      task.checkpoint = preserveCheckpoint(
+        task.checkpoint,
+        "Recovery: verified Agent Team run " + runId + " failed after generation and before PR publication; bounded retry scheduled from the run completion time.",
+      );
+    }
+    task.updated_at = new Date(now).toISOString();
+    await savePair(queue, {
+      active_task: null,
+      status: "queued",
+      checkpoint_summary: "Recovered verified failed Agent Team run " + runId + " for task " + id + "; task status is " + task.status + ".",
+    });
+    console.log(JSON.stringify({
+      id,
+      status: task.status,
+      retry_after: task.retry_after,
+      attempt_count: task.attempt_count,
+      recovered_run_id: String(runId),
+    }));
+  });
+}
+
 async function linkIssue(id, rawUrl) {
   if (!id) throw new Error("Task id is required.");
   const repository = process.env.GITHUB_REPOSITORY || "";
@@ -388,12 +466,13 @@ async function main() {
   if (command === "claim") return claim();
   if (command === "link-issue") return linkIssue(id, args.url);
   if (command === "release-unstarted") return releaseUnstarted(id, args.run_id, args.reason);
+  if (command === "recover-failed-run") return recoverFailedRun(id, args.run_id, args.completed_at, args.reason);
   if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
-  throw new Error("Usage: node task-queue.mjs <claim|link-issue|release-unstarted|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+  throw new Error("Usage: node task-queue.mjs <claim|link-issue|release-unstarted|recover-failed-run|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });
