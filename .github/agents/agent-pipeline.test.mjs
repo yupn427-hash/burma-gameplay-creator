@@ -9,6 +9,7 @@ import {
   SPECIALIST_RESPONSE_SCHEMA,
   evaluateIndependentReview,
   requiresOwnerApproval,
+  resolvePostGenerationAction,
   selectOnDemandSpecialists,
   validateAgentOutput,
 } from "./agent-pipeline.mjs";
@@ -291,4 +292,16 @@ test("binds independent QA approval to exact patch, base SHA and workflow attemp
   assert.throws(() => createQaReviewEvidence({
     qa, patchSha256: "a".repeat(64), baseSha: "b".repeat(40), runId: "123456", runAttempt: 0,
   }), /positive workflow run attempt/);
+});
+
+
+test("QA review is a terminal evidence-only outcome and never enters code-file writing", () => {
+  assert.equal(resolvePostGenerationAction({ mode: "qa", outcome: "changes" }), "qa_review");
+  assert.equal(resolvePostGenerationAction({ mode: "qa", outcome: "no_changes" }), "qa_review");
+});
+
+test("Developer and Debugger retain their code-writing and no-op outcomes", () => {
+  assert.equal(resolvePostGenerationAction({ mode: "build", outcome: "changes" }), "write_files");
+  assert.equal(resolvePostGenerationAction({ mode: "debug", outcome: "changes" }), "write_files");
+  assert.equal(resolvePostGenerationAction({ mode: "build", outcome: "no_changes" }), "no_changes");
 });

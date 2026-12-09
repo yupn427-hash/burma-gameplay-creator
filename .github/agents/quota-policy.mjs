@@ -17,6 +17,9 @@ export function classifyGeminiFailure({ status = 0, code = "", message = "", ret
     message: reason.slice(0, 1000),
     provider_status: Number(status) || null,
   });
+  if (String(code).toUpperCase() === "WORKFLOW_LOGIC_ERROR") {
+    return result("workflow_error", null, text || "Agent workflow encountered an internal logic error.");
+  }
   if (/returned no changes or exceeded the 5-file limit|returned no files or exceeded the 5-file limit|exceeded the 5-file limit|developer output must contain 1-5 files and a notes array|developer output must declare changes or no_changes|developer (?:changes|no_changes) output must contain|developer no_changes output contains invalid or duplicate criterion evidence|developer output contains an invalid file entry/.test(normalized)) {
     const backoff = 15 * 60_000;
     return result("agent_output_error", backoff, text || "Agent output did not match the required structured contract; a bounded retry is scheduled.");

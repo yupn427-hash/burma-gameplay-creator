@@ -386,3 +386,10 @@ export function evaluateIndependentReview({ qa, security } = {}) {
   }
   return { passed: blockers.length === 0, blockers };
 }
+
+
+export function resolvePostGenerationAction({ mode = "build", outcome = "changes" } = {}) {
+  if (mode === "qa") return "qa_review";
+  if (outcome === "no_changes") return "no_changes";
+  return "write_files";
+}
