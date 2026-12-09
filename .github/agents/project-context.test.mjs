@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatProjectContext, selectProjectContextFiles } from "./project-context.mjs";
+import { formatProjectContext, selectProjectContextFiles, selectRequiredTaskContextFiles } from "./project-context.mjs";
 
 test("prioritizes the current project charter and runtime manifest over historical README context", () => {
   const selected = selectProjectContextFiles([
@@ -73,6 +73,31 @@ test("prioritizes application implementation over unrelated Agent Ops files", ()
     "src/routes/voiceover.tsx",
     ".github/agents/a-agent.mjs",
   ]);
+});
+
+test("does not require complete context for files explicitly protected by the task", () => {
+  const task = [
+    "Inspect .github/agents/project-context.mjs and its tests.",
+    "Do not modify .github/agents/gemini-broker.mjs or .github/agents/gemini-broker-runtime.mjs.",
+  ].join("\n");
+  assert.deepEqual(
+    selectRequiredTaskContextFiles(task, [
+      ".github/agents/project-context.mjs",
+      ".github/agents/gemini-broker.mjs",
+      ".github/agents/gemini-broker-runtime.mjs",
+    ]),
+    [".github/agents/project-context.mjs"],
+  );
+});
+
+test("keeps positive task file references as required context", () => {
+  assert.deepEqual(
+    selectRequiredTaskContextFiles(
+      "Read .github/agents/project-context.mjs and .github/agents/project-context.test.mjs.",
+      [".github/agents/project-context.mjs", ".github/agents/project-context.test.mjs"],
+    ),
+    [".github/agents/project-context.mjs", ".github/agents/project-context.test.mjs"],
+  );
 });
 
 test("selection is deterministic and respects the file limit", () => {

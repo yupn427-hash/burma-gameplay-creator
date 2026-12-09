@@ -45,6 +45,26 @@ function priority(file) {
   return 7;
 }
 
+function isNegatedTaskReference(task, file) {
+  return task.split(/\r?\n/).some((line) => {
+    const index = line.indexOf(file);
+    if (index < 0) return false;
+    const prefix = line.slice(0, index);
+    const suffix = line.slice(index + file.length);
+    return /\b(?:do not|don't|never|must not|mustn't|avoid|leave untouched|keep unchanged|preserve)\b/i.test(prefix)
+      || /\b(?:do not modify|must remain unchanged|leave untouched|keep unchanged)\b/i.test(suffix);
+  });
+}
+
+/** Return task-referenced files that are not explicitly protected by a negative instruction. */
+export function selectRequiredTaskContextFiles(task, trackedFiles) {
+  if (typeof task !== "string") throw new Error("Task text must be a string.");
+  if (!Array.isArray(trackedFiles)) throw new Error("Tracked files must be an array.");
+  return [...new Set(trackedFiles.filter((file) =>
+    typeof file === "string" && task.includes(file) && !isNegatedTaskReference(task, file)
+  ))];
+}
+
 /** Select safe context files, placing task-referenced files before general context. */
 export function selectProjectContextFiles(trackedFiles, limit = 90, preferredFiles = []) {
   if (!Array.isArray(trackedFiles)) throw new Error("Tracked files must be an array.");
