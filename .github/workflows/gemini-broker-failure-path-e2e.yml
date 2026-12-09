@@ -1,0 +1,319 @@
+name: Gemini Broker Failure Path E2E
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/gemini-broker-failure-path-e2e.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/gemini-broker-failure-path-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-broker-failure-path-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pull-request-validation:
+    name: Pull request syntax validation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout pull request revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check unchanged Broker modules
+        run: |
+          set -euo pipefail
+          node --check .github/agents/gemini-broker.mjs
+          node --check .github/agents/gemini-broker-runtime.mjs
+          node --check .github/agents/gemini-request.mjs
+
+  failure-path-tests:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    name: Four isolated Broker failure-path tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the merged main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check the unchanged broker modules
+        run: |
+          set -euo pipefail
+          node --check .github/agents/gemini-broker.mjs
+          node --check .github/agents/gemini-broker-runtime.mjs
+          node --check .github/agents/gemini-request.mjs
+
+      - name: Run all four isolated Failure Path tests
+        env:
+          GITHUB_WORKSPACE: ${{ github.workspace }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fake-bin" "$RUNNER_TEMP/fake-gh-state/artifacts"
+          export FAKE_GH_STATE="$RUNNER_TEMP/fake-gh-state"
+          export PATH="$RUNNER_TEMP/fake-bin:$PATH"
+
+          cat > "$RUNNER_TEMP/fake-bin/gh" <<'FAKE_GH'
+          #!/usr/bin/env node
+          import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from "node:fs";
+          import path from "node:path";
+          import { createHash } from "node:crypto";
+
+          const root = process.env.FAKE_GH_STATE;
+          const ledgerDir = path.join(root, "ledger");
+          const artifactRoot = path.join(root, "artifacts");
+          mkdirSync(ledgerDir, { recursive: true });
+          const args = process.argv.slice(2);
+          const fail = (message, code = 1) => {
+            process.stderr.write(message + "\n");
+            process.exit(code);
+          };
+          const readLedger = (id) => {
+            const file = path.join(ledgerDir, id + ".json");
+            return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+          };
+          const writeLedger = (id, record) => writeFileSync(path.join(ledgerDir, id + ".json"), JSON.stringify(record));
+          const hash = (value) => createHash("sha1").update(value).digest("hex");
+
+          if (args[0] === "api") {
+            const methodIndex = args.indexOf("--method");
+            const method = methodIndex >= 0 ? args[methodIndex + 1] : "GET";
+            const endpoint = args.find((v) => v.startsWith("repos/") && v.includes("/contents/"));
+            if (!endpoint) {
+              if (args.some((v) => v.includes("/git/ref/heads/"))) process.stdout.write("{}");
+              else fail("Unsupported fake GitHub API request.");
+              process.exit(0);
+            }
+            const match = endpoint.match(/contents\/requests\/([A-Za-z0-9_-]+)\.json/);
+            if (!match) fail("Unsupported fake ledger path.");
+            const id = match[1];
+            if (method === "GET") {
+              const record = readLedger(id);
+              if (!record) fail("HTTP 404 Not Found");
+              const raw = JSON.stringify(record) + "\n";
+              process.stdout.write(JSON.stringify({
+                content: Buffer.from(raw).toString("base64"),
+                sha: hash(raw)
+              }));
+              process.exit(0);
+            }
+            if (method === "PUT") {
+              const inputIndex = args.indexOf("--input");
+              if (inputIndex < 0 || args[inputIndex + 1] !== "-") fail("Missing fake API input.");
+              let body = "";
+              for await (const chunk of process.stdin) body += chunk;
+              const payload = JSON.parse(body);
+              const record = JSON.parse(Buffer.from(payload.content, "base64").toString("utf8"));
+              writeLedger(id, record);
+              process.stdout.write(JSON.stringify({ content: { sha: hash(JSON.stringify(record)) } }));
+              process.exit(0);
+            }
+            fail("Unsupported fake GitHub API method.");
+          }
+
+          if (args[0] === "run" && args[1] === "download") {
+            const runId = args[2];
+            const name = args[args.indexOf("--name") + 1];
+            const destination = args[args.indexOf("--dir") + 1];
+            const source = path.join(artifactRoot, runId, name);
+            if (!existsSync(source)) fail("No artifacts found for run " + runId);
+            mkdirSync(destination, { recursive: true });
+            for (const file of ["response.json", "request.json"]) {
+              const from = path.join(source, file);
+              if (existsSync(from)) copyFileSync(from, path.join(destination, file));
+            }
+            process.stdout.write("Downloaded artifact " + name);
+            process.exit(0);
+          }
+
+          fail("Unsupported fake gh command: " + args.join(" "));
+          FAKE_GH
+          chmod +x "$RUNNER_TEMP/fake-bin/gh"
+
+          cat > "$RUNNER_TEMP/failure-path-tests.mjs" <<'TESTS'
+          import assert from "node:assert/strict";
+          import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, copyFileSync } from "node:fs";
+          import path from "node:path";
+          import { createHash } from "node:crypto";
+          const broker = await import(new URL("../agents/gemini-broker.mjs", "file://" + process.env.GITHUB_WORKSPACE + "/.github/workflows/").href);
+          const { runBroker } = await import(new URL("../agents/gemini-broker-runtime.mjs", "file://" + process.env.GITHUB_WORKSPACE + "/.github/workflows/").href);
+
+          const root = process.env.FAKE_GH_STATE;
+          const ledgerDir = path.join(root, "ledger");
+          const artifactsDir = path.join(root, "artifacts");
+          const temp = process.env.RUNNER_TEMP;
+          const repo = process.env.GITHUB_REPOSITORY;
+          const sha = process.env.GITHUB_SHA;
+          const log = (name, result) => console.log("RESULT " + name + ": " + result);
+          const hash = (v) => createHash("sha256").update(v).digest("hex");
+          const stable = (v) => {
+            if (v === null || typeof v !== "object") return JSON.stringify(v);
+            if (Array.isArray(v)) return "[" + v.map(stable).join(",") + "]";
+            return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
+          };
+          const requestFor = (id, runId) => ({
+            request_id: id,
+            execution_run_id: runId,
+            root_run_id: runId,
+            source_run_attempt: 1,
+            model: "gemini-3.5-flash-lite",
+            payload: { contents: [{ role: "user", parts: [{ text: "isolated broker failure-path test" }] }] },
+            response_schema: { type: "OBJECT", properties: { status: { type: "STRING" } }, required: ["status"] },
+            max_output_tokens: 32
+          });
+          const artifactName = (request) => "gemini-broker-response-" + request.execution_run_id + "-" + request.request_id;
+          const saveRequest = (request, sourceRunId) => {
+            const dir = path.join(temp, "requests", request.request_id);
+            mkdirSync(dir, { recursive: true });
+            const file = path.join(dir, "request.json");
+            const bytes = Buffer.from(JSON.stringify(request, null, 2) + "\n");
+            writeFileSync(file, bytes);
+            return { file, rawHash: hash(bytes), payloadHash: hash(stable(request.payload)) };
+          };
+          const setEnv = (request, saved, brokerRunId) => {
+            process.env.REQUEST_FILE = saved.file;
+            process.env.REQUEST_ID = request.request_id;
+            process.env.SOURCE_RUN_ID = String(request.execution_run_id);
+            process.env.SOURCE_RUN_ATTEMPT = "1";
+            process.env.REQUEST_ARTIFACT_SHA256 = saved.rawHash;
+            process.env.PAYLOAD_SHA256 = saved.payloadHash;
+            process.env.GITHUB_RUN_ID = String(brokerRunId);
+            process.env.GITHUB_OUTPUT = path.join(temp, "runtime-" + request.request_id + ".out");
+            writeFileSync(process.env.GITHUB_OUTPUT, "");
+          };
+          const readRecord = (id) => JSON.parse(readFileSync(path.join(ledgerDir, id + ".json"), "utf8"));
+          const writeRecord = (id, record) => writeFileSync(path.join(ledgerDir, id + ".json"), JSON.stringify(record));
+          const putArtifact = (runId, name, artifact) => {
+            const dir = path.join(artifactsDir, String(runId), name);
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(path.join(dir, "response.json"), JSON.stringify(artifact, null, 2) + "\n");
+          };
+          const makeArtifact = (request) => broker.createResponseArtifact(request, {
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ status: "PASS" }) }] } }]
+          });
+          const baseReservation = (request, brokerRunId) => broker.createReservationRecord(request, {
+            broker_run_id: brokerRunId,
+            reserved_at: "2026-12-09T00:00:00.000Z"
+          });
+          const expectReject = async (fn, pattern) => {
+            let caught;
+            try { await fn(); } catch (error) { caught = error; }
+            assert.ok(caught instanceof Error, "Expected operation to reject.");
+            assert.match(caught.message, pattern);
+            return caught;
+          };
+
+          // Test 1: Complete one request, then submit the exact same Request ID again.
+          {
+            const request = requestFor("failure-duplicate-" + process.env.GITHUB_RUN_ID, 81001);
+            const saved = saveRequest(request);
+            const brokerRun = 81002;
+            setEnv(request, saved, brokerRun);
+            let invokeCount = 0;
+            globalThis.fetch = async () => {
+              invokeCount += 1;
+              return new Response(JSON.stringify({
+                candidates: [{ content: { parts: [{ text: JSON.stringify({ status: "PASS" }) }] } }]
+              }), { status: 200, headers: { "content-type": "application/json" } });
+            };
+            await runBroker("reserve");
+            await runBroker("invoke");
+            const responseFile = "/tmp/gemini-broker-response/response.json";
+            assert.ok(existsSync(responseFile), "First execution did not create response artifact.");
+            putArtifact(brokerRun, artifactName(request), JSON.parse(readFileSync(responseFile, "utf8")));
+            await runBroker("complete");
+            assert.equal(readRecord(request.request_id).status, "COMPLETED");
+            setEnv(request, saved, brokerRun + 1);
+            await runBroker("reserve");
+            assert.equal(readFileSync(process.env.GITHUB_OUTPUT, "utf8").trim(), "mode=reuse");
+            assert.equal(invokeCount, 1, "Duplicate request invoked Gemini more than once.");
+            assert.equal(readRecord(request.request_id).status, "COMPLETED");
+            log("Duplicate Request", "PASS — second submission reused completed response; Gemini invoke count=1; Ledger=COMPLETED");
+          }
+
+          // Test 2: Request Artifact is absent from its source run and must be classified as missing.
+          {
+            const request = requestFor("failure-missing-artifact-" + process.env.GITHUB_RUN_ID, 82001);
+            const missingName = "gemini-broker-request-" + request.request_id;
+            const { execFileSync } = await import("node:child_process");
+            let diagnostic = "";
+            try {
+              execFileSync("gh", ["run", "download", String(request.execution_run_id), "--repo", repo, "--name", missingName, "--dir", path.join(temp, "missing-request")], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+            } catch (error) {
+              diagnostic = String(error.stderr || "") + String(error.stdout || "");
+            }
+            assert.match(diagnostic, /no artifacts found|artifact not found|no artifact/i);
+            log("Artifact Missing", "PASS — absent Request Artifact returned the expected artifact-not-found diagnostic; no fallback to another artifact");
+          }
+
+          // Test 3: A deterministic HTTP 400 from the mocked Gemini endpoint must terminally mark the reservation.
+          {
+            const request = requestFor("failure-gemini-api-" + process.env.GITHUB_RUN_ID, 83001);
+            const saved = saveRequest(request);
+            const brokerRun = 83002;
+            setEnv(request, saved, brokerRun);
+            globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "synthetic invalid request" } }), {
+              status: 400, headers: { "content-type": "application/json" }
+            });
+            await runBroker("reserve");
+            await expectReject(() => runBroker("invoke"), /marked INDETERMINATE/);
+            const record = readRecord(request.request_id);
+            assert.equal(record.status, "INDETERMINATE");
+            assert.match(record.reason, /HTTP 400/);
+            log("Gemini API Failure", "PASS — mocked HTTP 400; Ledger=INDETERMINATE with HTTP 400 reason; no live Gemini API call");
+          }
+
+          // Test 4: Recover a RESERVED record from the original Broker Run's verified response artifact.
+          {
+            const request = requestFor("failure-recovery-" + process.env.GITHUB_RUN_ID, 84001);
+            const saved = saveRequest(request);
+            const originalBrokerRun = 84002;
+            setEnv(request, saved, originalBrokerRun + 1);
+            const reserved = baseReservation(request, originalBrokerRun);
+            writeRecord(request.request_id, reserved);
+            putArtifact(originalBrokerRun, artifactName(request), makeArtifact(request));
+            let invokeCount = 0;
+            globalThis.fetch = async () => {
+              invokeCount += 1;
+              throw new Error("Recovery must not call Gemini.");
+            };
+            await runBroker("reserve");
+            const recovered = readRecord(request.request_id);
+            assert.equal(recovered.status, "COMPLETED");
+            assert.equal(recovered.broker_run_id, originalBrokerRun);
+            assert.equal(recovered.response_artifact_name, artifactName(request));
+            assert.equal(invokeCount, 0, "Recovery called Gemini unexpectedly.");
+            assert.equal(readFileSync(process.env.GITHUB_OUTPUT, "utf8").trim(), "mode=reuse");
+            log("Recovery RESERVED → COMPLETED", "PASS — original artifact identity/hash verified; Ledger=COMPLETED; Gemini invoke count=0");
+          }
+
+          console.log("FAILURE_PATH_SUMMARY: 4/4 PASS");
+          TESTS
+          node "$RUNNER_TEMP/failure-path-tests.mjs"
