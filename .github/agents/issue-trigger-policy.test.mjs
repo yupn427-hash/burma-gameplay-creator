@@ -302,6 +302,7 @@ test("CLI writes a structured task_input_error output before exiting unsuccessfu
 
 
 const workflowSource = fs.readFileSync(".github/workflows/ai-agent-team.yml", "utf8");
+const queueWorkflowSource = fs.readFileSync(".github/workflows/autonomous-agent-queue.yml", "utf8");
 const orchestratorWorkflowSource = fs.readFileSync(".github/workflows/self-driving-roadmap-orchestrator.yml", "utf8");
 
 test("T07 propagates task_error_reason through the generate job output", () => {
@@ -336,6 +337,14 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
   const providerBranch = workflowSource.indexOf('elif [ -s /tmp/agent-error/agent-error.json ]');
   assert.ok(taskBranch >= 0);
   assert.ok(providerBranch > taskBranch);
+});
+
+test("allows an idempotency attempt to be reserved again only after a release event", () => {
+  assert.match(workflowSource, /agent-task-attempt-\(v1\|release-v1\)/);
+  assert.match(queueWorkflowSource, /agent-task-attempt-release-v1/);
+  assert.match(workflowSource, /LAST_ATTEMPT_EVENT/);
+  assert.match(workflowSource, /tail -n 1/);
+  assert.match(workflowSource, /if \[ "\$LAST_ATTEMPT_EVENT" = "\$MARKER" \]/);
 });
 
 test("normalizes only same-run reusable orchestrator calls for existing owner-only policy checks", () => {

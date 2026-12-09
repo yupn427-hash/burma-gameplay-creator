@@ -371,7 +371,8 @@ jobs:
           IDEMPOTENCY_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
           MARKER="<!-- agent-task-attempt-v1:$IDEMPOTENCY_KEY -->"
           COMMENTS="$(gh api --paginate --jq '.[].body // ""' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
-          if printf '%s\n' "$COMMENTS" | grep -Fq -- "$MARKER"; then
+          LAST_ATTEMPT_EVENT="$(printf '%s\n' "$COMMENTS" | grep -Eo "<!-- agent-task-attempt-(v1|release-v1):$IDEMPOTENCY_KEY -->" | tail -n 1 || true)"
+          if [ "$LAST_ATTEMPT_EVENT" = "$MARKER" ]; then
             echo "::error::This task attempt has already been reserved or dispatched. Use the next Owner-approved queue attempt."
             exit 1
           fi
