@@ -133,8 +133,8 @@ jobs:
           import { mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, copyFileSync } from "node:fs";
           import path from "node:path";
           import { createHash } from "node:crypto";
-          import * as broker from process.env.GITHUB_WORKSPACE + "/.github/agents/gemini-broker.mjs";
-          import { runBroker } from process.env.GITHUB_WORKSPACE + "/.github/agents/gemini-broker-runtime.mjs";
+          const broker = await import(new URL("../agents/gemini-broker.mjs", "file://" + process.env.GITHUB_WORKSPACE + "/.github/workflows/").href);
+          const { runBroker } = await import(new URL("../agents/gemini-broker-runtime.mjs", "file://" + process.env.GITHUB_WORKSPACE + "/.github/workflows/").href);
 
           const root = process.env.FAKE_GH_STATE;
           const ledgerDir = path.join(root, "ledger");
