@@ -283,7 +283,7 @@ async function releaseUnstarted(id, runId, reason) {
     if (task.status !== "in_progress") throw new Error("Only an in-progress task can be released.");
     if (task.claimed_by !== "github-actions:" + runId) throw new Error("Task claim does not match the verified prior workflow run.");
     if (!Number.isInteger(task.attempt_count) || task.attempt_count < 1) throw new Error("Task has no implementation attempt to release.");
-    if (task.pr_url || task.commit_sha || task.evidence || task.completed_at) {
+    if (task.pr_url || task.commit_sha || task.evidence || task.completed_at || task.release_evidence || task.no_op_evidence) {
       throw new Error("Task has implementation or release evidence; refusing to release it as unstarted.");
     }
     const now = new Date().toISOString();
