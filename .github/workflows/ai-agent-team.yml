@@ -83,7 +83,7 @@ on:
         required: true
         type: string
       task_mode:
-        description: "Select queue continuation or a verified direct Issue handoff"
+        description: "Select queue continuation or an Owner-verified direct Issue handoff"
         required: true
         type: choice
         options:
@@ -103,7 +103,7 @@ on:
         required: false
         type: string
       dispatcher_run_id:
-        description: "Successful Owner-authorized issues.opened Dispatcher run for direct Issue mode"
+        description: "Optional successful issues.opened Dispatcher run; leave empty for Owner-authorized manual direct Issue mode"
         required: false
         type: string
       runtime_sha:
@@ -167,7 +167,11 @@ jobs:
               ;;
             direct_issue)
               [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] || { echo "::error::Direct Issue mode must not include queue context."; exit 1; }
-              [[ "$DISPATCHER_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Direct Issue mode requires dispatcher_run_id."; exit 1; }
+              if [ -n "$DISPATCHER_RUN_ID" ]; then
+                [[ "$DISPATCHER_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::dispatcher_run_id must be a positive Run ID when supplied."; exit 1; }
+              else
+                echo "Manual direct Issue mode selected; Owner authorization and Issue provenance will be verified independently."
+              fi
               [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] && [ "$ATTEMPT_COUNT" = "1" ] || { echo "::error::Direct Issue task ID/attempt mismatch."; exit 1; }
               [ -n "$RUNTIME_SHA" ] || { echo "::error::Direct Issue test requires exact runtime_sha."; exit 1; }
               ;;
@@ -182,7 +186,7 @@ jobs:
           fi
 
       - name: Wait for direct Dispatcher run
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -203,7 +207,7 @@ jobs:
           ' /tmp/dispatcher-run.json >/dev/null || { echo "::error::Dispatcher run provenance invalid."; exit 1; }
 
       - name: Download Dispatcher proof and source Issue
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -215,7 +219,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/dispatcher-issue.json
 
       - name: Verify Dispatcher proof, Owner Issue and exact task
-        if: ${{ inputs.task_mode == 'direct_issue' }}
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id != '' }}
         env:
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
@@ -262,6 +266,80 @@ jobs:
           console.log("Trusted main verified Dispatcher run, proof, Owner Issue, label and exact task.");
           NODE
 
+      - name: Verify Owner-authorized manual Direct Issue (trusted inline validator)
+        if: ${{ inputs.task_mode == 'direct_issue' && inputs.dispatcher_run_id == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          TASK_ID: ${{ inputs.task_id }}
+          TASK: ${{ inputs.task }}
+          ATTEMPT_COUNT: ${{ inputs.attempt_count }}
+          RUNTIME_SHA: ${{ inputs.runtime_sha }}
+        run: |
+          set -euo pipefail
+          [ "$ATTEMPT_COUNT" = "1" ] || { echo "::error::Manual Direct Issue mode only permits attempt 1."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/manual-direct-issue.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+
+          const fail = (reason) => {
+            console.error("::error::" + reason);
+            process.exit(1);
+          };
+          const issue = JSON.parse(fs.readFileSync("/tmp/manual-direct-issue.json", "utf8"));
+          const issueNumber = Number(process.env.ISSUE_NUMBER);
+          const owner = String(process.env.REPOSITORY_OWNER || "").trim().toLowerCase();
+          const taskId = String(process.env.TASK_ID || "");
+          const task = String(process.env.TASK || "").trim();
+          const runtimeSha = String(process.env.RUNTIME_SHA || "").trim();
+
+          if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) fail("issue_number must be a positive integer.");
+          if (!owner) fail("repository_owner is required.");
+          if (taskId !== "dispatcher-issue-" + issueNumber) fail("task_id does not match the selected Issue.");
+          if (!task) fail("task input is empty.");
+          if (!/^[0-9a-f]{40}$/.test(runtimeSha)) fail("runtime_sha must be a full lowercase 40-character SHA.");
+          if (!issue || typeof issue !== "object") fail("Issue payload is missing.");
+          if (Number(issue.number) !== issueNumber || issue.pull_request) fail("Selected item is not the requested Issue.");
+          if (issue.state !== "open") fail("Issue must remain open.");
+          if (String(issue.user?.login || "").toLowerCase() !== owner) fail("Issue was not created by the repository Owner.");
+
+          const labels = Array.isArray(issue.labels)
+            ? issue.labels.map((label) => typeof label === "string" ? label : label?.name)
+            : [];
+          if (!labels.some((label) => typeof label === "string" && label.toLowerCase() === "dispatcher:auto")) {
+            fail("Issue is missing dispatcher:auto.");
+          }
+
+          const body = typeof issue.body === "string" ? issue.body : "";
+          const marker = "<!-- ai-agent-task -->";
+          const rows = body.split(/\r?\n/);
+          const markerRows = rows.filter((line) => line.trim() === marker);
+          if (markerRows.length !== 1) fail("Issue must contain exactly one ai-agent-task marker line.");
+
+          const issueTaskRows = rows.filter((line) => line.trim() !== marker);
+          const runtimeLines = issueTaskRows
+            .map((line, index) => ({ line, index, match: line.match(/^- Runtime SHA: ([0-9a-f]{40})$/) }))
+            .filter((entry) => entry.match);
+          if (runtimeLines.length !== 1) fail("Issue task must contain exactly one Runtime SHA line.");
+
+          const normalizedRows = [...issueTaskRows];
+          normalizedRows[runtimeLines[0].index] = "- Runtime SHA: " + runtimeSha;
+          const normalizeTaskText = (value) => value
+            .replace(/\r\n?/g, "\n")
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0)
+            .join("\n");
+          const normalizedIssueTask = normalizeTaskText(normalizedRows.join("\n"));
+          const normalizedInputTask = normalizeTaskText(task);
+          if (normalizedIssueTask !== normalizedInputTask) {
+            fail("Task input must exactly match Issue content after replacing its Runtime SHA with the validated runtime_sha, with line endings, blank lines and per-line surrounding whitespace normalized.");
+          }
+          console.log("Verified Owner-created open Issue, dispatcher:auto label, unique task marker, exact task text and validated Runtime SHA.");
+          NODE
+
       - name: Evaluate trigger
         id: policy
         env:
@@ -276,6 +354,7 @@ jobs:
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
+          TASK_MODE: ${{ inputs.task_mode }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -288,7 +367,7 @@ jobs:
             exit 1
           fi
           ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
-          if [ -n "$DISPATCHER_RUN_ID" ]; then
+          if [ "$TASK_MODE" = "direct_issue" ]; then
             [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] || { echo "::error::Direct Issue task_id mismatch."; exit 1; }
           elif ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
             echo "::error::The selected issue is not bound to this exact queue task_id."
