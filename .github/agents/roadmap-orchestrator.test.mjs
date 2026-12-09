@@ -45,6 +45,17 @@ test("is idempotent and preserves existing task state", () => {
   assert.equal(task.attempt_count, 1);
 });
 
+test("normalizes missing retry_after fields in restored queue snapshots", () => {
+  const value = makeQueue();
+  ensureRoadmapGoal({ queue: value, roadmap, now });
+  const task = value.tasks.find((item) => item.id === ROADMAP_GOAL_TASK_ID);
+  delete task.retry_after;
+  const result = ensureRoadmapGoal({ queue: value, roadmap, now });
+  assert.equal(result.changed, true);
+  assert.equal(task.retry_after, null);
+  assert.equal(task.status, "queued");
+});
+
 test("does not enqueue when Stage 4 is complete", () => {
   const value = makeQueue();
   const result = ensureRoadmapGoal({ queue: value, roadmap: roadmap.replaceAll("- [ ]", "- [x]"), now });
