@@ -295,7 +295,9 @@ export function Page() {
       }
       const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
       const requestId = result.requestId || response.headers.get("x-request-id");
-      throw new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
+      const failure = new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
+      Object.assign(failure, { status: response.status });
+      throw failure;
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("application/json")) {
