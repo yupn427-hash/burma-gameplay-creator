@@ -35,12 +35,25 @@ function validateQueue(queue) {
 }
 
 export function ensureRoadmapGoal({ queue, roadmap, now = new Date().toISOString() } = {}) {
+  let normalized = false;
+  for (const task of queue?.tasks || []) {
+    if (task && !Object.hasOwn(task, "retry_after")) {
+      task.retry_after = null;
+      normalized = true;
+    }
+  }
   validateQueue(queue);
   const date = new Date(now);
   if (!Number.isFinite(date.getTime()) || date.toISOString() !== now) throw new Error("now must be a valid ISO 8601 timestamp.");
-  if (stageChecklist(roadmap, 4).every((item) => item.complete)) return { changed: false, reason: "stage-4-complete", task_id: null };
+  if (stageChecklist(roadmap, 4).every((item) => item.complete)) {
+    if (normalized) queue.updated_at = now;
+    return { changed: normalized, reason: "stage-4-complete", task_id: null };
+  }
   const existing = queue.tasks.find((task) => task.id === ROADMAP_GOAL_TASK_ID);
-  if (existing) return { changed: false, reason: "goal-task-already-exists", task_id: existing.id, status: existing.status };
+  if (existing) {
+    if (normalized) queue.updated_at = now;
+    return { changed: normalized, reason: "goal-task-already-exists", task_id: existing.id, status: existing.status };
+  }
 
   queue.tasks.push({
     id: ROADMAP_GOAL_TASK_ID,

@@ -219,6 +219,7 @@ test("releases a verified unstarted attempt without consuming its attempt budget
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "queued");
   assert.equal(task.attempt_count, 0);
+  assert.equal(task.retry_after, null);
   assert.equal(task.claimed_by, undefined);
   assert.equal(task.started_at, undefined);
   assert.match(task.checkpoint, /Agent generation was skipped/);
