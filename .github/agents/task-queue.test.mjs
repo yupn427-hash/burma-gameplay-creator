@@ -205,6 +205,47 @@ test("applies bounded retry backoff and blocks after the maximum attempts", asyn
   assert.equal(task.retry_after, null);
   assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
 });
+test("releases a verified unstarted attempt without consuming its attempt budget", async (t) => {
+  const root = await fixture([baseTask("release-task", {
+    status: "in_progress",
+    attempt_count: 1,
+    claimed_by: "github-actions:12345",
+    started_at: "2026-12-09T15:00:00.000Z",
+    updated_at: "2026-12-09T15:00:00.000Z",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "release-unstarted", "release-task", "run_id=12345", "reason=Agent generation was skipped before implementation.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "queued");
+  assert.equal(task.attempt_count, 0);
+  assert.equal(task.claimed_by, undefined);
+  assert.equal(task.started_at, undefined);
+  assert.match(task.checkpoint, /Agent generation was skipped/);
+  const state = await readState(root);
+  assert.equal(state.active_task, null);
+  assert.equal(state.status, "queued");
+});
+
+test("refuses to release a task claimed by a different run or with implementation evidence", async (t) => {
+  const root = await fixture([baseTask("protected-task", {
+    status: "in_progress",
+    attempt_count: 1,
+    claimed_by: "github-actions:12345",
+    pr_url: "https://github.com/acme/repo/pull/9",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const wrongRun = run(root, "release-unstarted", "protected-task", "run_id=54321");
+  assert.notEqual(wrongRun.status, 0);
+  assert.match(wrongRun.stderr, /claim does not match/);
+  const evidence = run(root, "release-unstarted", "protected-task", "run_id=12345");
+  assert.notEqual(evidence.status, 0);
+  assert.match(evidence.stderr, /implementation or release evidence/);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "in_progress");
+  assert.equal(task.attempt_count, 1);
+});
+
 test("recovers stale in-progress tasks with exponential backoff and does not reclaim immediately", async (t) => {
   const root = await fixture([baseTask("stale-task", { status: "in_progress", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" })]);
   t.after(() => fs.rm(root, { recursive: true, force: true }));
