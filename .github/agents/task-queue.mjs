@@ -292,7 +292,7 @@ async function releaseUnstarted(id, runId, reason) {
     task.updated_at = now;
     delete task.started_at;
     delete task.claimed_by;
-    delete task.retry_after;
+    task.retry_after = null;
     delete task.last_error;
     delete task.blocked_reason;
     task.checkpoint = preserveCheckpoint(
