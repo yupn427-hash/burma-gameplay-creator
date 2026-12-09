@@ -46,7 +46,7 @@ const CHIEF_RESPONSE_SCHEMA = {
 };
 
 import { isAllowedGeneratedFile } from "./generated-file-policy.mjs";
-import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, createQaReviewEvidence, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
+import { DEVELOPER_RESPONSE_SCHEMA, ON_DEMAND_SPECIALISTS, QA_RESPONSE_SCHEMA, SECURITY_RESPONSE_SCHEMA, SPECIALIST_RESPONSE_SCHEMA, createQaReviewEvidence, resolvePostGenerationAction, requiresOwnerApproval, runIndependentReviewTracks, selectOnDemandSpecialists, validateAgentOutput } from "./agent-pipeline.mjs";
 import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
@@ -596,7 +596,10 @@ if (MODE === "qa") {
   }
 }
 
-if (outcome === "no_changes") {
+const postGenerationAction = resolvePostGenerationAction({ mode: MODE, outcome });
+if (postGenerationAction === "qa_review") {
+  console.log("QA_REVIEW_COMPLETE: evidence artifact was written; no code-generation output is required.");
+} else if (postGenerationAction === "no_changes") {
   const evidencePaths = [...new Set(developerNoChangeEvidence.flatMap((item) => item.files))];
   if (evidencePaths.length < 1 || evidencePaths.length > 5) throw new Error("No-op evidence must reference 1-5 unique existing source files.");
   const repositoryRoot = await fs.realpath(ROOT);
@@ -659,7 +662,11 @@ if (outcome === "no_changes") {
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "outcome=no_changes\n", "utf8");
   console.log("NO_OP_EVIDENCE " + JSON.stringify({ task_id: noOpEvidence.task_id, base_sha: noOpEvidence.base_sha, criteria: mappedEvidence.length, files: existingFiles.length, review_gate: review.passed }));
 } else {
-  if (!Array.isArray(files) || files.length === 0) throw new Error("No safe code changes were returned by the agent.");
+  if (!Array.isArray(files) || files.length === 0) {
+    const error = new Error("No safe code changes were returned by the agent.");
+    error.workflowLogicError = true;
+    throw error;
+  }
 await writeGeneratedFiles(files, MODE === "debug" ? "DEBUGGER" : "DEVELOPER");
 if (MODE === "debug") {
   const allowedFiles = await readAllowedRepairFiles();
@@ -785,7 +792,7 @@ if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "o
   safeMessage = safeMessage.slice(0, 1000);
   const failure = classifyGeminiFailure({
     status: error?.providerStatus || 0,
-    code: error?.providerCode || "",
+    code: error?.providerCode || (error?.workflowLogicError ? "WORKFLOW_LOGIC_ERROR" : ""),
     message: safeMessage,
     retryDelaySeconds: error?.retryDelaySeconds || 0,
     attemptCount: Number(process.env.AGENT_ATTEMPT_COUNT || 1),
