@@ -123,6 +123,45 @@ jobs:
           MAINTENANCE_EVIDENCE_PATH: /tmp/maintenance-evidence.json
         run: node .github/agents/reconcile-agent-queue.mjs
 
+      - name: Release previous orchestrator attempts that ended before patch generation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          node .github/agents/task-queue.mjs list > /tmp/queue-before-recovery.json
+          while IFS='|' read -r TASK_ID CLAIM_RUN_ID; do
+            [[ "$CLAIM_RUN_ID" =~ ^[1-9][0-9]*$ ]] || continue
+            if ! RUN_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID" 2>/dev/null)"; then
+              continue
+            fi
+            if ! jq -e --arg repo "$GITHUB_REPOSITORY" --arg owner "$REPOSITORY_OWNER" '
+              .status=="completed" and .conclusion=="success" and
+              ((.path|split("@")[0])==".github/workflows/self-driving-roadmap-orchestrator.yml") and
+              .head_branch=="main" and
+              ((.actor.login|ascii_downcase)==($owner|ascii_downcase)) and
+              ((.repository.full_name|ascii_downcase)==($repo|ascii_downcase))
+            ' <<<"$RUN_JSON" >/dev/null; then
+              continue
+            fi
+            if ! JOBS_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID/jobs?per_page=100" 2>/dev/null)"; then
+              continue
+            fi
+            if jq -e '
+              [.jobs[] | select(.name | contains("Evaluate issue-trigger policy"))] as $policy |
+              [.jobs[] | select(.name | contains("Generate proposed patch"))] as $generate |
+              [.jobs[] | select(.name | contains("Validate generated patch"))] as $validate |
+              [.jobs[] | select(.name | contains("Publish validated patch as a pull request"))] as $publish |
+              ($policy | length)==1 and $policy[0].conclusion=="success" and
+              ($generate | length)==1 and $generate[0].conclusion=="skipped" and
+              ($validate | length)>=1 and all($validate[]; .conclusion=="skipped") and
+              ($publish | length)>=1 and all($publish[]; .conclusion=="skipped")
+            ' <<<"$JOBS_JSON" >/dev/null; then
+              node .github/agents/task-queue.mjs release-unstarted "$TASK_ID" "run_id=$CLAIM_RUN_ID" "reason=Previous self-driving run completed before patch generation; released without consuming an implementation attempt."
+            fi
+          done < <(jq -r '.tasks[] | select(.status == "in_progress" and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | join("|")' /tmp/queue-before-recovery.json)
+
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |

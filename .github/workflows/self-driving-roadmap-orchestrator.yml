@@ -38,6 +38,7 @@ jobs:
       provider: gemini
       task_id: ${{ needs.dispatch.outputs.task_id }}
       task_mode: queue
+      orchestrator_run_id: ${{ github.run_id }}
       issue_number: ${{ needs.dispatch.outputs.issue_number }}
       attempt_count: ${{ needs.dispatch.outputs.attempt_count }}
       context_artifact_run_id: ${{ needs.dispatch.outputs.context_artifact_run_id }}

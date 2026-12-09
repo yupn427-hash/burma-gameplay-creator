@@ -273,6 +273,40 @@ async function transition(id, status, details = {}) {
     console.log(JSON.stringify({ id, status: task.status, retry_after: task.retry_after || null }));
   });
 }
+async function releaseUnstarted(id, runId, reason) {
+  if (!id) throw new Error("Task id is required.");
+  if (!/^[1-9][0-9]*$/.test(String(runId || ""))) throw new Error("A positive expected run ID is required.");
+  return withLock(async () => {
+    const queue = await load();
+    const task = queue.tasks.find((item) => item.id === id);
+    if (!task) throw new Error("Task not found: " + id);
+    if (task.status !== "in_progress") throw new Error("Only an in-progress task can be released.");
+    if (task.claimed_by !== "github-actions:" + runId) throw new Error("Task claim does not match the verified prior workflow run.");
+    if (!Number.isInteger(task.attempt_count) || task.attempt_count < 1) throw new Error("Task has no implementation attempt to release.");
+    if (task.pr_url || task.commit_sha || task.evidence || task.completed_at || task.release_evidence || task.no_op_evidence) {
+      throw new Error("Task has implementation or release evidence; refusing to release it as unstarted.");
+    }
+    const now = new Date().toISOString();
+    task.status = "queued";
+    task.attempt_count -= 1;
+    task.updated_at = now;
+    delete task.started_at;
+    delete task.claimed_by;
+    delete task.retry_after;
+    delete task.last_error;
+    delete task.blocked_reason;
+    task.checkpoint = preserveCheckpoint(
+      task.checkpoint,
+      String(reason || "Recovery: prior Agent Team run ended before patch generation; implementation attempt was not consumed."),
+    );
+    await savePair(queue, {
+      active_task: null,
+      status: "queued",
+      checkpoint_summary: "Released unstarted task " + id + " without consuming an implementation attempt.",
+    });
+    console.log(JSON.stringify({ id, status: task.status, attempt_count: task.attempt_count, released: true }));
+  });
+}
 async function linkIssue(id, rawUrl) {
   if (!id) throw new Error("Task id is required.");
   const repository = process.env.GITHUB_REPOSITORY || "";
@@ -352,12 +386,13 @@ async function main() {
   const args = Object.fromEntries(rest.map((arg) => { const i = arg.indexOf("="); return [arg.slice(0, i), arg.slice(i + 1)]; }));
   if (command === "claim") return claim();
   if (command === "link-issue") return linkIssue(id, args.url);
+  if (command === "release-unstarted") return releaseUnstarted(id, args.run_id, args.reason);
   if (command === "complete") return transition(id, "completed", { evidence: args.evidence, checkpoint: args.checkpoint });
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
-  throw new Error("Usage: node task-queue.mjs <claim|link-issue|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
+  throw new Error("Usage: node task-queue.mjs <claim|link-issue|release-unstarted|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
   main().catch((error) => { console.error(error.message); process.exitCode = 1; });

@@ -302,6 +302,7 @@ test("CLI writes a structured task_input_error output before exiting unsuccessfu
 
 
 const workflowSource = fs.readFileSync(".github/workflows/ai-agent-team.yml", "utf8");
+const orchestratorWorkflowSource = fs.readFileSync(".github/workflows/self-driving-roadmap-orchestrator.yml", "utf8");
 
 test("T07 propagates task_error_reason through the generate job output", () => {
   assert.match(workflowSource, /task_error_reason: \$\{\{ steps\.task\.outputs\.error_reason \}\}/);
@@ -335,6 +336,12 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
   const providerBranch = workflowSource.indexOf('elif [ -s /tmp/agent-error/agent-error.json ]');
   assert.ok(taskBranch >= 0);
   assert.ok(providerBranch > taskBranch);
+});
+
+test("normalizes only same-run reusable orchestrator calls for existing owner-only policy checks", () => {
+  const normalized = "inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name";
+  assert.equal(workflowSource.split(normalized).length - 1, 2);
+  assert.match(orchestratorWorkflowSource, /orchestrator_run_id:\s*\$\{\{\s*github\.run_id\s*\}\}/);
 });
 
 test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
