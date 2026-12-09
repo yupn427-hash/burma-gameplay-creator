@@ -45,8 +45,10 @@ jobs:
           SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
           EXECUTION_RUN_ID: ${{ inputs.execution_run_id }}
           ROOT_RUN_ID: ${{ inputs.root_run_id }}
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           node --input-type=module -e "
+          import { readFileSync } from 'node:fs';
           import { validateBrokerRequest, validateLedgerRecord, classifyExistingReservation, createReservationRecord, createCompletedRecord, createIndeterminateRecord, createResponseArtifact, validateGeminiResponse, sha256 } from './.github/agents/gemini-broker.mjs';
 
           const req = {
@@ -59,28 +61,37 @@ jobs:
             response_schema: { type: 'object' }
           };
 
-          // Test 5 - Exports 9/9
+          // Test 5 - Required broker exports
           const fns = [validateBrokerRequest, validateLedgerRecord, classifyExistingReservation, createReservationRecord, createCompletedRecord, createIndeterminateRecord, createResponseArtifact, validateGeminiResponse, sha256];
-          if (fns.some(f => typeof f !== 'function')) throw new Error('Test 5 FAIL - Missing export');
+          if (fns.some((fn) => typeof fn !== 'function')) throw new Error('Test 5 FAIL - Missing broker export');
           console.log('Test 5 PASS - Exports 9/9');
 
-          // Test 3 - Missing source_run_attempt must FAIL
-          try { validateBrokerRequest({ ...req, source_run_attempt: undefined }); throw new Error('Test 3 FAIL - Missing source_run_attempt should FAIL'); }
-          catch (e) { if (!/source_run_attempt/.test(e.message)) throw e; }
-          console.log('Test 3 PASS - Missing source_run_attempt FAILs');
+          // Test 3 - Missing source_run_attempt must be rejected for the correct reason
+          let missingAttemptRejected = false;
+          try {
+            validateBrokerRequest({ ...req, source_run_attempt: undefined });
+          } catch (error) {
+            if (!(error instanceof Error) || !/source_run_attempt/.test(error.message)) throw error;
+            missingAttemptRejected = true;
+          }
+          if (!missingAttemptRejected) throw new Error('Test 3 FAIL - Missing source_run_attempt was accepted');
+          console.log('Test 3 PASS - Missing source_run_attempt rejected');
 
-          // Test 3 - Valid request must PASS
+          // Test 3 - Valid request must be accepted
           validateBrokerRequest(req);
-          console.log('Test 3 PASS - Valid request PASS');
+          console.log('Test 3 PASS - Valid request accepted');
 
-          // Test 2 - TDZ - Runtime import must not throw ReferenceError
+          // Test 2 - Runtime import must not throw due to TDZ or missing runner environment
           const rt = await import('./.github/agents/gemini-broker-runtime.mjs');
-          if (typeof rt.runBroker !== 'function') throw new Error('Test 2 FAIL - runBroker missing');
-          console.log('Test 2 PASS - Runtime import OK, no TDZ');
+          if (typeof rt.runBroker !== 'function') throw new Error('Test 2 FAIL - runBroker export missing');
+          console.log('Test 2 PASS - Runtime import OK');
 
-          // Test 4 - Regex
-          const isNotFound = /no artifact|artifact not found|no artifacts found|artifact.*does not exist/i.test('no artifact');
-          if (!isNotFound) throw new Error('Test 4 FAIL');
-          console.log('Test 4 PASS - Regex OK');
+          // Test 4 - Verify the actual Runtime classifier, not a duplicate test-only regex
+          const runtimeSource = readFileSync('./.github/agents/gemini-broker-runtime.mjs', 'utf8');
+          const expectedClassifier = 'failure.isArtifactNotFound = /no artifact|artifact not found|no artifacts found|artifact.*does not exist/i.test(diagnostic);';
+          if (!runtimeSource.includes(expectedClassifier)) throw new Error('Test 4 FAIL - Runtime artifact-not-found regex mismatch');
+          if (/\/failed to download\.\*artifact\//i.test(runtimeSource)) throw new Error('Test 4 FAIL - Forbidden failed-to-download artifact regex is present');
+          console.log('Test 4 PASS - Runtime artifact regex exact; forbidden pattern absent');
+
           console.log('ALL TEST GATE PASS');
           "
