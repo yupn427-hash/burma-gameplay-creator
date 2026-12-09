@@ -228,6 +228,28 @@ test("releases a verified unstarted attempt without consuming its attempt budget
   assert.equal(state.status, "queued");
 });
 
+test("releases a retry-wait task when the verified prior run never reached model generation", async (t) => {
+  const root = await fixture([baseTask("retry-task", {
+    status: "retry_wait",
+    attempt_count: 1,
+    claimed_by: "github-actions:67890",
+    started_at: "2026-12-09T15:00:00.000Z",
+    retry_after: "2026-12-09T17:00:00.000Z",
+    last_error: "Context provenance failed before model generation.",
+    failure_kind: "unknown_error",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "release-unstarted", "retry-task", "run_id=67890", "reason=Verified prior run skipped model generation.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "queued");
+  assert.equal(task.attempt_count, 0);
+  assert.equal(task.retry_after, null);
+  assert.equal(task.claimed_by, undefined);
+  assert.equal(task.failure_kind, undefined);
+  assert.match(task.checkpoint, /Verified prior run skipped model generation/);
+});
+
 test("refuses to release a task claimed by a different run or with implementation evidence", async (t) => {
   const root = await fixture([baseTask("protected-task", {
     status: "in_progress",
