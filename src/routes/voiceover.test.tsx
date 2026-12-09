@@ -16,7 +16,9 @@ vi.mock("@/components/app/ui", () => ({
 
 describe("Voice Over Studio", () => {
   beforeEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -171,7 +173,7 @@ describe("Voice Over Studio", () => {
     const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: audioWavBase64 }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     }));
@@ -202,7 +204,7 @@ describe("Voice Over Studio", () => {
   });
 
   it("shows the server request ID when voice generation fails", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
       error: "Temporary Gemini TTS failure",
       requestId: "voiceover-test-request-123",
     }), {
@@ -307,9 +309,9 @@ describe("Voice Over Studio", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);
 
-    const sentence = "Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing. ";
+    const script = Array.from({ length: 18 }, (_, index) => `Part ${index + 1}: Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing.`).join(" ");
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
-      target: { value: sentence.repeat(18) },
+      target: { value: script },
     });
     const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
