@@ -302,6 +302,7 @@ describe("Voice Over Studio", () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Gemini quota exceeded" }), { status: 429, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }))
       .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }));
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);
@@ -319,12 +320,14 @@ describe("Voice Over Studio", () => {
     fireEvent.click(generateButton);
 
     await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 10_000 });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     const firstRequest = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
     const failedRequest = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
     const resumedRequest = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body));
     expect(firstRequest.text).not.toBe(failedRequest.text);
     expect(resumedRequest.text).toBe(failedRequest.text);
+    const finalRequest = JSON.parse(String((fetchMock.mock.calls[3][1] as RequestInit).body));
+    expect(finalRequest.text).not.toBe(failedRequest.text);
   });
 
 });
