@@ -62,6 +62,23 @@ function hasVerifiedReleaseEvidence(task) {
   );
 }
 
+export function normalizeQueueDefaults(queue, { now = Date.now() } = {}) {
+  if (!queue || typeof queue !== "object" || !Array.isArray(queue.tasks)) {
+    throw new Error("Invalid queue for default normalization.");
+  }
+  const updatedAt = new Date(now).toISOString();
+  let normalized = 0;
+  for (const task of queue.tasks) {
+    if (!task || typeof task !== "object" || Array.isArray(task)) continue;
+    if (!Object.hasOwn(task, "retry_after")) {
+      task.retry_after = null;
+      normalized++;
+    }
+  }
+  if (normalized > 0) queue.updated_at = updatedAt;
+  return normalized;
+}
+
 export function normalizeLegacyCompletedTasks(queue, { now = Date.now() } = {}) {
   if (!queue || typeof queue !== "object" || !Array.isArray(queue.tasks)) {
     throw new Error("Invalid queue for legacy completion normalization.");
@@ -136,6 +153,7 @@ export function prepareQueueCheckpoint(comments, { now = Date.now() } = {}) {
     throw new Error("Invalid durable queue checkpoint envelope.");
   }
 
+  normalizeQueueDefaults(saved.queue, { now });
   normalizeLegacyCompletedTasks(saved.queue, { now });
   validateTaskQueue(saved.queue);
   const state = migrateState(saved.state, { now });
