@@ -168,12 +168,25 @@ jobs:
                 (
                   $generate[0].conclusion=="failure" and
                   ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing") ] | length)==1 and
-                  ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing") ][0].conclusion=="skipped")
+                  (
+                    ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing") ][0].conclusion)=="skipped" or
+                    ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing") ][0].conclusion)=="failure"
+                  )
                 )
               ) and
               ($validate | length)>=1 and all($validate[]; .conclusion=="skipped") and
               ($publish | length)>=1 and all($publish[]; .conclusion=="skipped")
             ' <<<"$JOBS_JSON" >/dev/null; then
+              MODEL_STEP_CONCLUSION="$(jq -r --arg run "$CLAIM_RUN_ID" '.jobs[] | select(.name | contains("Generate proposed patch")) | .steps[] | select(.name=="Generate Agent Team with per-agent provider routing") | .conclusion' <<<"$JOBS_JSON")"
+              if [[ "$MODEL_STEP_CONCLUSION" == "failure" ]]; then
+                if ! RUN_LOG="$(gh run view "$CLAIM_RUN_ID" --repo "$GITHUB_REPOSITORY" --log 2>/dev/null)"; then
+                  continue
+                fi
+                if ! grep -Fq 'Required task context file exceeds the complete-file context limit: .github/agents/gemini-broker-runtime.mjs' <<<"$RUN_LOG" ||
+                   ! grep -Fq 'PROVIDER_USAGE_SUMMARY []' <<<"$RUN_LOG"; then
+                  continue
+                fi
+              fi
               TASK_ATTEMPT="$(jq -r --arg id "$TASK_ID" '.tasks[] | select(.id == $id) | .attempt_count' /tmp/queue-before-recovery.json)"
               ISSUE_URL="$(jq -r --arg id "$TASK_ID" '.tasks[] | select(.id == $id) | .issue_url // ""' /tmp/queue-before-recovery.json)"
               ISSUE_NUMBER="${ISSUE_URL##*/}"
