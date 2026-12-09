@@ -131,6 +131,33 @@ test("accepts only an active or completed main-branch queue dispatcher run from 
   assert.throws(() => validateDispatcherRun(run, "701", "acme/repo"), /run ID does not match/);
 });
 
+test("accepts owner-initiated main-branch Self-Driving Orchestrator runs as queue context sources", () => {
+  const run = {
+    id: 900,
+    name: "Self-Driving Roadmap Orchestrator",
+    path: ".github/workflows/self-driving-roadmap-orchestrator.yml",
+    head_branch: "main",
+    event: "push",
+    status: "in_progress",
+    head_sha: "b".repeat(40),
+    actor: { login: "acme" },
+    repository: { full_name: "acme/repo" },
+  };
+  assert.equal(validateDispatcherRun(run, "900", "acme/repo").run_id, 900);
+  assert.throws(
+    () => validateDispatcherRun({ ...run, actor: { login: "another-user" } }, "900", "acme/repo"),
+    /trusted main-branch/,
+  );
+  assert.throws(
+    () => validateDispatcherRun({ ...run, event: "pull_request" }, "900", "acme/repo"),
+    /trusted main-branch/,
+  );
+  assert.throws(
+    () => validateDispatcherRun({ ...run, head_branch: "feature" }, "900", "acme/repo"),
+    /trusted main-branch/,
+  );
+});
+
 test("supports queue and maintenance payloads larger than the former workflow input limits", async (t) => {
   const paths = await fixture(t);
   const queue = {
