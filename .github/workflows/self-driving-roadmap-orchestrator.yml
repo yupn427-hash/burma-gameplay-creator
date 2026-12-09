@@ -1,0 +1,50 @@
+name: Self-Driving Roadmap Orchestrator
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/agents/roadmap-orchestrator.mjs
+      - .github/workflows/autonomous-agent-queue.yml
+      - .github/workflows/ai-agent-team.yml
+      - .github/workflows/self-driving-roadmap-orchestrator.yml
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: self-driving-roadmap-orchestrator
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: Restore queue and claim one roadmap task
+    uses: ./.github/workflows/autonomous-agent-queue.yml
+    with:
+      ensure_roadmap_goal: true
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+
+  agent-team:
+    name: Execute the claimed task with the existing Agent Team
+    needs: dispatch
+    if: needs.dispatch.outputs.claimed == 'true'
+    uses: ./.github/workflows/ai-agent-team.yml
+    with:
+      task: ${{ needs.dispatch.outputs.task_description }}
+      provider: gemini
+      task_id: ${{ needs.dispatch.outputs.task_id }}
+      task_mode: queue
+      issue_number: ${{ needs.dispatch.outputs.issue_number }}
+      attempt_count: ${{ needs.dispatch.outputs.attempt_count }}
+      context_artifact_run_id: ${{ needs.dispatch.outputs.context_artifact_run_id }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write

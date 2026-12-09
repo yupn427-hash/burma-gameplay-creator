@@ -2,6 +2,35 @@ name: Autonomous Agent Queue Dispatcher
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ensure_roadmap_goal:
+        description: "Idempotently enqueue the owner-requested Stage 4–6 roadmap goal before claiming work."
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      claimed:
+        description: "Whether one ready task was claimed."
+        value: ${{ jobs.dispatch-one.outputs.claimed }}
+      task_id:
+        description: "Stable ID of the claimed task."
+        value: ${{ jobs.dispatch-one.outputs.task_id }}
+      task_title:
+        description: "Title of the claimed task."
+        value: ${{ jobs.dispatch-one.outputs.task_title }}
+      task_description:
+        description: "Description of the claimed task."
+        value: ${{ jobs.dispatch-one.outputs.task_description }}
+      attempt_count:
+        description: "Current bounded attempt count."
+        value: ${{ jobs.dispatch-one.outputs.attempt_count }}
+      issue_number:
+        description: "Durable task issue number."
+        value: ${{ jobs.dispatch-one.outputs.issue_number }}
+      context_artifact_run_id:
+        description: "Run ID containing the immutable queue context artifact."
+        value: ${{ jobs.dispatch-one.outputs.context_artifact_run_id }}
 
 permissions:
   actions: read
@@ -16,6 +45,14 @@ concurrency:
 jobs:
   dispatch-one:
     runs-on: ubuntu-latest
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      task_id: ${{ steps.claim.outputs.task_id }}
+      task_title: ${{ steps.claim.outputs.task_title }}
+      task_description: ${{ steps.claim.outputs.task_description }}
+      attempt_count: ${{ steps.claim.outputs.attempt_count }}
+      issue_number: ${{ steps.issue.outputs.issue_number }}
+      context_artifact_run_id: ${{ github.run_id }}
     timeout-minutes: 12
     steps:
       - name: Check out trusted queue definitions
@@ -49,6 +86,10 @@ jobs:
           set -euo pipefail
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
           printf '%s' "$COMMENTS" | node .github/agents/restore-queue-checkpoint.mjs
+
+      - name: Ensure the owner-requested Stage 4–6 roadmap goal is queued
+        if: ${{ inputs.ensure_roadmap_goal == true }}
+        run: node .github/agents/roadmap-orchestrator.mjs ensure --queue=.github/agents/tasks.json --roadmap=.github/agents/ROADMAP.md
 
       - name: Collect read-only maintenance evidence
         id: maintenance_evidence
@@ -148,9 +189,10 @@ jobs:
             URL="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "[Agent Queue] $TASK_TITLE" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "issue_number=${URL##*/}" >> "$GITHUB_OUTPUT"
 
       - name: Prepare Owner-controlled Agent Team handoff
-        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
+        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' && inputs.ensure_roadmap_goal != true }}
         env:
           TASK_ID: ${{ steps.claim.outputs.task_id }}
           ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
