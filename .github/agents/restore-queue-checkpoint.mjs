@@ -73,6 +73,15 @@ export function normalizeQueueDefaults(queue, { now = Date.now() } = {}) {
     if (!Object.hasOwn(task, "retry_after")) {
       task.retry_after = null;
       normalized++;
+      continue;
+    }
+    if (task.retry_after !== null &&
+        (typeof task.retry_after !== "string" || !Number.isFinite(Date.parse(task.retry_after)))) {
+      if (task.status === "retry_wait") {
+        throw new Error("Invalid retry_after for " + String(task.id || "unknown task") + "; refusing to discard an active retry delay.");
+      }
+      task.retry_after = null;
+      normalized++;
     }
   }
   if (normalized > 0) queue.updated_at = updatedAt;

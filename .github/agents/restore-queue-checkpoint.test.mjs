@@ -529,3 +529,37 @@ test("rejects compressed checkpoints whose decompressed JSON exceeds the restore
     /corrupt or exceeds the decompressed size limit/,
   );
 });
+
+
+test("clears malformed retry metadata only when the task is not waiting for a retry", () => {
+  const queuedTask = {
+    id: "queued-invalid-retry",
+    title: "Queued task",
+    description: "A queued task has no active retry delay.",
+    status: "queued",
+    priority: 10,
+    dependencies: [],
+    attempt_count: 0,
+    created_at: "2026-12-02T00:00:00.000Z",
+    retry_after: "not-a-date",
+    checkpoint: "Ready for dispatch.",
+    acceptance_criteria: ["The task can be safely claimed."]
+  };
+  const queuedQueue = { schema_version: 1, tasks: [queuedTask] };
+  assert.equal(normalizeQueueDefaults(queuedQueue, { now: NOW }), 1);
+  assert.equal(queuedTask.retry_after, null);
+  assert.doesNotThrow(() => validateTaskQueue(queuedQueue));
+
+  const retryWaitTask = {
+    ...queuedTask,
+    id: "retry-wait-invalid",
+    status: "retry_wait",
+    retry_after: "not-a-date",
+  };
+  const retryWaitQueue = { schema_version: 1, tasks: [retryWaitTask] };
+  assert.throws(
+    () => normalizeQueueDefaults(retryWaitQueue, { now: NOW }),
+    /refusing to discard an active retry delay/,
+  );
+  assert.equal(retryWaitTask.retry_after, "not-a-date");
+});
