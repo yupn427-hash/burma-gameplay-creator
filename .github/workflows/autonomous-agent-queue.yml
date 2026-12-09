@@ -205,6 +205,73 @@ jobs:
             fi
           done < <(jq -r '.tasks[] | select((.status == "in_progress" or .status == "retry_wait" or .status == "blocked") and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | join("|")' /tmp/queue-before-recovery.json)
 
+      - name: Recover verified Agent Team runs that failed after generation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          node .github/agents/task-queue.mjs list > /tmp/queue-before-failed-run-recovery.json
+          while IFS='|' read -r TASK_ID CLAIM_RUN_ID ISSUE_URL TASK_ATTEMPT; do
+            [[ "$CLAIM_RUN_ID" =~ ^[1-9][0-9]*$ ]] || continue
+            [[ "$TASK_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || continue
+            [[ "$ISSUE_URL" == "https://github.com/$GITHUB_REPOSITORY/issues/"* ]] || continue
+            ISSUE_NUMBER="${ISSUE_URL##*/}"
+            [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]] || continue
+
+            if ! RUN_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID" 2>/dev/null)"; then
+              continue
+            fi
+            if ! jq -e --arg repo "$GITHUB_REPOSITORY" --arg owner "$REPOSITORY_OWNER" '
+              .status=="completed" and .conclusion=="failure" and
+              .path==".github/workflows/self-driving-roadmap-orchestrator.yml" and
+              .head_branch=="main" and
+              ((.actor.login|ascii_downcase)==($owner|ascii_downcase)) and
+              ((.repository.full_name|ascii_downcase)==($repo|ascii_downcase))
+            ' <<<"$RUN_JSON" >/dev/null; then
+              continue
+            fi
+
+            if ! JOBS_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID/jobs?per_page=100" 2>/dev/null)"; then
+              continue
+            fi
+            if ! jq -e '
+              [.jobs[] | select(.name | endswith("/Generate proposed patch (secret-isolated)"))] as $generate |
+              [.jobs[] | select(.name | endswith("/Independent QA review (Gemini-only, read-only)"))] as $qa |
+              [.jobs[] | select(.name | endswith("/Publish validated patch as a pull request"))] as $publish |
+              ($generate|length)==1 and
+              $generate[0].conclusion=="success" and
+              ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing" and .conclusion=="success") ] | length)==1 and
+              ($qa|length)==1 and
+              $qa[0].conclusion=="failure" and
+              ([ $qa[0].steps[] | select(.name=="Run Gemini-only QA against exact patch" and .conclusion=="failure") ] | length)==1 and
+              ($publish|length)==1 and
+              $publish[0].conclusion=="skipped"
+            ' <<<"$JOBS_JSON" >/dev/null; then
+              continue
+            fi
+
+            ATTEMPT_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
+            ATTEMPT_MARKER="<!-- agent-task-attempt-v1:$ATTEMPT_KEY -->"
+            COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq -c 'add // []')"
+            if ! jq -e --arg marker "$ATTEMPT_MARKER" --arg run "$CLAIM_RUN_ID" --arg task "$TASK_ID" --arg attempt "$TASK_ATTEMPT" '
+              any(.[]; (.body | contains($marker) and contains("workflow run " + $run) and contains("task " + $task) and contains("attempt " + $attempt)))
+            ' <<<"$COMMENTS" >/dev/null; then
+              continue
+            fi
+
+            COMPLETED_AT="$(jq -r '.updated_at // empty' <<<"$RUN_JSON")"
+            [[ -n "$COMPLETED_AT" ]] || continue
+            REASON="Verified Owner-authorized Agent Team run $CLAIM_RUN_ID completed failure after successful patch generation, during independent QA review, before PR publication."
+            RESULT="$(node .github/agents/task-queue.mjs recover-failed-run "$TASK_ID" "run_id=$CLAIM_RUN_ID" "completed_at=$COMPLETED_AT" "reason=$REASON")"
+            printf '%s\n' "$RESULT"
+
+            RECOVERY_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT:$CLAIM_RUN_ID" | sha256sum | awk '{print $1}')"
+            RECOVERY_MARKER="<!-- agent-task-failed-run-recovery-v1:$RECOVERY_KEY -->"
+            RECOVERY_BODY="$(printf '%s\n%s' "$RECOVERY_MARKER" "Recovered verified failed Agent Team run $CLAIM_RUN_ID for task $TASK_ID attempt $TASK_ATTEMPT. The run generated a patch successfully, but independent QA failed before PR publication. The bounded retry delay is measured from the failed run completion time; no attempt budget was restored.")"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST -f body="$RECOVERY_BODY" >/dev/null
+          done < <(jq -r '.tasks[] | select(.status=="in_progress" and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; "")), (.issue_url // ""), (.attempt_count|tostring)] | join("|")' /tmp/queue-before-failed-run-recovery.json)
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |
