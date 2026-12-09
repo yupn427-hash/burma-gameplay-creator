@@ -254,7 +254,7 @@ jobs:
 
             ATTEMPT_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
             ATTEMPT_MARKER="<!-- agent-task-attempt-v1:$ATTEMPT_KEY -->"
-            COMMENTS="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+            COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" | jq -c 'add // []')"
             if ! jq -e --arg marker "$ATTEMPT_MARKER" --arg run "$CLAIM_RUN_ID" --arg task "$TASK_ID" --arg attempt "$TASK_ATTEMPT" '
               any(.[]; (.body | contains($marker) and contains("workflow run " + $run) and contains("task " + $task) and contains("attempt " + $attempt)))
             ' <<<"$COMMENTS" >/dev/null; then
