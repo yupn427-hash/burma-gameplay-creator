@@ -2,6 +2,22 @@ import { parseGeminiRetryDelay } from "./quota-policy.mjs";
 
 const RETRYABLE_HTTP_STATUSES = new Set([408, 500, 502, 503, 504]);
 
+export function getGeminiRetryDelaySeconds(response, payload, { now = Date.now() } = {}) {
+  const googleDelay = parseGeminiRetryDelay(payload?.error?.details);
+  const retryAfter = response?.headers?.get?.("retry-after");
+  let headerDelay = 0;
+  if (typeof retryAfter === "string" && retryAfter.trim()) {
+    const value = retryAfter.trim();
+    if (/^\d+(?:\.\d+)?$/.test(value)) {
+      headerDelay = Number(value);
+    } else {
+      const retryAt = Date.parse(value);
+      if (Number.isFinite(retryAt)) headerDelay = Math.max(0, (retryAt - now) / 1000);
+    }
+  }
+  return Math.max(0, googleDelay, headerDelay);
+}
+
 /**
  * Retry only transient transport/server failures. A single quota reservation
  * must surround this helper so retries cannot create duplicate reservations.
@@ -40,23 +56,13 @@ export async function fetchGeminiWithRetry(url, options, {
       return response;
     }
 
-    let providerDelayMs = 0;
+    let errorPayload = null;
     try {
-      const payload = await response.clone().json();
-      const seconds = parseGeminiRetryDelay(payload?.error?.details);
-      providerDelayMs = seconds * 1000;
+      errorPayload = await response.clone().json();
     } catch {
       // A malformed error body must not prevent bounded exponential backoff.
     }
-    if (providerDelayMs <= 0) {
-      const retryAfter = response?.headers?.get?.("retry-after");
-      if (retryAfter && /^\d+(?:\.\d+)?$/.test(retryAfter.trim())) {
-        providerDelayMs = Number(retryAfter.trim()) * 1000;
-      } else if (retryAfter) {
-        const retryAt = Date.parse(retryAfter);
-        if (Number.isFinite(retryAt)) providerDelayMs = Math.max(0, retryAt - Date.now());
-      }
-    }
+    const providerDelayMs = getGeminiRetryDelaySeconds(response, errorPayload) * 1000;
     const fallbackDelayMs = baseDelayMs * (2 ** (attempt - 1));
     const delayMs = providerDelayMs > 0 ? providerDelayMs : fallbackDelayMs;
     // Never retry earlier than the provider's requested delay. If it exceeds

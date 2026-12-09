@@ -187,7 +187,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
   const route = resolveAgentProviderForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff) + "\n\nPROJECT CONTEXT:\n" + context;
-  const { response, payload } = await fetchAgentModel({
+  const { response, payload, retryDelaySeconds = 0 } = await fetchAgentModel({
     provider, model, apiKey, accountId, systemPrompt: role, inputText, signal,
     responseSchema: provider === "gemini"
       ? contractRole === "chief"
@@ -216,6 +216,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
     const error = new Error(String(providerError.message || provider + " request failed (" + response.status + ")").slice(0, 1000));
     error.providerStatus = response.status;
     error.providerCode = providerError.status || providerError.code || "";
+    error.retryDelaySeconds = retryDelaySeconds;
     throw error;
   }
   const candidate = payload?.candidates?.[0], parts = candidate?.content?.parts;

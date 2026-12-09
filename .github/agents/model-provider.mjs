@@ -1,4 +1,4 @@
-import { fetchGeminiWithRetry } from "./gemini-request.mjs";
+import { fetchGeminiWithRetry, getGeminiRetryDelaySeconds } from "./gemini-request.mjs";
 export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
 export const CLOUDFLARE_FREE_MODEL = "@cf/zai-org/glm-4.7-flash";
 
@@ -52,7 +52,8 @@ export async function fetchAgentModel({
       },
       { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
     );
-    return { response, payload: await response.json() };
+    const payload = await response.json();
+    return { response, payload, retryDelaySeconds: getGeminiRetryDelaySeconds(response, payload) };
   }
   if (provider === "cloudflare") {
     if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
