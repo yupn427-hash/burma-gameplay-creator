@@ -258,4 +258,40 @@ describe("Voice Over Studio", () => {
     expect(estimateVoiceoverSeconds("မင်္ဂလာပါ hello gaming", "mixed")).toBeGreaterThan(0);
     expect(estimateVoiceoverSeconds("", "my")).toBe(0);
   });
+  it.each([
+    ["my", "ဒီနေ့ Gameplay မှာ အရေးကြီးတဲ့ ဆုံးဖြတ်ချက်တွေကို တစ်ဆင့်ချင်း ရှင်းပြသွားပါမယ်။ "],
+    ["en", "Today we will explain the important gameplay decisions, map awareness, positioning, and timing in a clear and practical way. "],
+    ["mixed", "ဒီနေ့ Gameplay မှာ map awareness နဲ့ positioning ကို သေချာကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချသွားပါမယ်။ "],
+  ] as const)("generates a long %s script through multiple WAV API chunks", async (language, sentence) => {
+    const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-chunk-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.click(screen.getByRole("button", { name: language === "my" ? "မြန်မာ" : language === "en" ? "English" : "မြန်မာ + English" }));
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: sentence.repeat(45) },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1), { timeout: 5_000 });
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 15_000 });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    for (const [, request] of fetchMock.mock.calls) {
+      const body = JSON.parse(String((request as RequestInit).body));
+      expect(body.action).toBe("speak");
+      expect(body.language).toBe(language);
+      expect(body.text.length).toBeLessThanOrEqual(4_000);
+    }
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+  });
+
 });
