@@ -81,6 +81,22 @@ test("selection is deterministic and respects the file limit", () => {
   assert.deepEqual(selectProjectContextFiles(files, 4), selectProjectContextFiles([...files].reverse(), 4));
 });
 
+test("excludes protected Gemini Broker implementation files even when a task references them", () => {
+  const protectedFiles = [
+    ".github/agents/gemini-broker.mjs",
+    ".github/agents/gemini-broker-runtime.mjs",
+  ];
+  const selected = selectProjectContextFiles([
+    ".github/agents/PROJECT.md",
+    "package.json",
+    ...protectedFiles,
+  ], 90, protectedFiles);
+  assert.deepEqual(selected, [
+    ".github/agents/PROJECT.md",
+    "package.json",
+  ]);
+});
+
 test("prioritizes exact task-referenced files ahead of general context", () => {
   const target = ".github/agents/issue-trigger-policy.test.mjs";
   const selected = selectProjectContextFiles([
