@@ -294,4 +294,37 @@ describe("Voice Over Studio", () => {
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
+  it("preserves successful WAV segments after a quota failure and resumes only missing segments", async () => {
+    const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-resume-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Gemini quota exceeded" }), { status: 429, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    const sentence = "Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing. ";
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: sentence.repeat(18) },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Partial audio preserved/i);
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 10_000 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    const firstRequest = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const failedRequest = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    const resumedRequest = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body));
+    expect(firstRequest.text).not.toBe(failedRequest.text);
+    expect(resumedRequest.text).toBe(failedRequest.text);
+  });
+
 });
