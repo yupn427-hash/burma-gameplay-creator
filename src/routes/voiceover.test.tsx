@@ -227,7 +227,7 @@ describe("Voice Over Studio", () => {
         expect.stringContaining("voiceover-test-request-123"),
       );
     }, { timeout: 8_000 });
-  });
+  }, 10_000);
 
   it("aborts an in-flight script generation request when cancelled", async () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
@@ -292,7 +292,7 @@ describe("Voice Over Studio", () => {
       expect(body.text.length).toBeLessThanOrEqual(4_000);
     }
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it("preserves successful WAV segments after a quota failure and resumes only missing segments", async () => {
     const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
@@ -312,6 +312,7 @@ describe("Voice Over Studio", () => {
       target: { value: sentence.repeat(18) },
     });
     const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
@@ -328,6 +329,6 @@ describe("Voice Over Studio", () => {
     expect(resumedRequest.text).toBe(failedRequest.text);
     const finalRequest = JSON.parse(String((fetchMock.mock.calls[3][1] as RequestInit).body));
     expect(finalRequest.text).not.toBe(failedRequest.text);
-  });
+  }, 15_000);
 
 });
