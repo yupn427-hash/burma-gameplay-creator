@@ -2,72 +2,6 @@ name: AI Agent Team
 
 on:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      task:
-        description: "Task description from the durable queue."
-        required: true
-        type: string
-      provider:
-        required: false
-        type: string
-        default: gemini
-      research_provider:
-        required: false
-        type: string
-        default: inherit
-      goal_planner_provider:
-        required: false
-        type: string
-        default: inherit
-      chief_provider:
-        required: false
-        type: string
-        default: inherit
-      product_ux_provider:
-        required: false
-        type: string
-        default: inherit
-      qa_provider:
-        required: false
-        type: string
-        default: inherit
-      developer_provider:
-        required: false
-        type: string
-        default: inherit
-      debugger_provider:
-        required: false
-        type: string
-        default: inherit
-      security_review_provider:
-        required: false
-        type: string
-        default: inherit
-      task_id:
-        required: true
-        type: string
-      task_mode:
-        required: true
-        type: string
-      issue_number:
-        required: true
-        type: string
-      attempt_count:
-        required: true
-        type: string
-      context_artifact_run_id:
-        required: false
-        type: string
-      dispatcher_run_id:
-        required: false
-        type: string
-      runtime_sha:
-        required: false
-        type: string
-    secrets:
-      GEMINI_API_KEY:
-        required: true
     inputs:
       task:
         description: "Describe the change for Chief and Developer agents"
@@ -176,6 +110,72 @@ on:
         description: "Exact open Draft PR #382 head SHA to use for Agent runtime code"
         required: false
         type: string
+  workflow_call:
+    inputs:
+      task:
+        description: "Task description from the durable queue."
+        required: true
+        type: string
+      provider:
+        required: false
+        type: string
+        default: gemini
+      research_provider:
+        required: false
+        type: string
+        default: inherit
+      goal_planner_provider:
+        required: false
+        type: string
+        default: inherit
+      chief_provider:
+        required: false
+        type: string
+        default: inherit
+      product_ux_provider:
+        required: false
+        type: string
+        default: inherit
+      qa_provider:
+        required: false
+        type: string
+        default: inherit
+      developer_provider:
+        required: false
+        type: string
+        default: inherit
+      debugger_provider:
+        required: false
+        type: string
+        default: inherit
+      security_review_provider:
+        required: false
+        type: string
+        default: inherit
+      task_id:
+        required: true
+        type: string
+      task_mode:
+        required: true
+        type: string
+      issue_number:
+        required: true
+        type: string
+      attempt_count:
+        required: true
+        type: string
+      context_artifact_run_id:
+        required: false
+        type: string
+      dispatcher_run_id:
+        required: false
+        type: string
+      runtime_sha:
+        required: false
+        type: string
+    secrets:
+      GEMINI_API_KEY:
+        required: true
 permissions:
   contents: read
 
