@@ -173,6 +173,10 @@ on:
       runtime_sha:
         required: false
         type: string
+      orchestrator_run_id:
+        description: "Same-run ID proving this invocation came through the self-driving orchestrator."
+        required: false
+        type: string
     secrets:
       GEMINI_API_KEY:
         required: true
@@ -331,7 +335,7 @@ jobs:
       - name: Evaluate trigger
         id: policy
         env:
-          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NAME: ${{ inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name }}
           APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
         run: node .github/agents/issue-trigger-policy.mjs
       - name: Reserve task attempt idempotency key
@@ -423,7 +427,7 @@ jobs:
         id: task
         env:
           MODE: validate-task
-          EVENT_NAME: ${{ github.event_name }}
+          EVENT_NAME: ${{ inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name }}
           INPUT_TASK: ${{ inputs.task }}
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: node .github/agents/issue-trigger-policy.mjs
