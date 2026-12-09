@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
 
+async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("Could not read the merged test WAV."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the merged test WAV."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 function makeWav(seconds: number, sampleRate = 24_000, channels = 1): Blob {
   const blockAlign = channels * 2;
   const dataBytes = seconds * sampleRate * blockAlign;
@@ -50,7 +63,7 @@ describe("browser-side PCM WAV merge", () => {
     const merged = await mergeVoiceoverWavSegments([makeWav(30), makeWav(15)]);
     expect(merged.type).toBe("audio/wav");
     expect(merged.size).toBe(44 + 45 * 24_000 * 2);
-    const bytes = new Uint8Array(await merged.arrayBuffer());
+    const bytes = new Uint8Array(await readBlobArrayBuffer(merged));
     const view = new DataView(bytes.buffer);
     expect(String.fromCharCode(...bytes.slice(0, 4))).toBe("RIFF");
     expect(view.getUint32(40, true)).toBe(45 * 24_000 * 2);
@@ -58,7 +71,7 @@ describe("browser-side PCM WAV merge", () => {
 
   it("preserves stereo PCM and rejects mismatched formats", async () => {
     const stereo = await mergeVoiceoverWavSegments([makeWav(1, 24_000, 2), makeWav(1, 24_000, 2)]);
-    expect(new DataView(await stereo.arrayBuffer()).getUint16(22, true)).toBe(2);
+    expect(new DataView(await readBlobArrayBuffer(stereo)).getUint16(22, true)).toBe(2);
     await expect(mergeVoiceoverWavSegments([makeWav(1), makeWav(1, 48_000)])).rejects.toThrow(/different PCM formats/);
   });
 
