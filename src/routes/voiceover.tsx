@@ -6,6 +6,7 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
+import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
@@ -59,6 +60,8 @@ export function Page() {
   const [customStyle, setCustomStyle] = useState("");
   const [pronunciationGuide, setPronunciationGuide] = useState("");
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
+  const [voiceProgress, setVoiceProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [voicePartialMessage, setVoicePartialMessage] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [fileName, setFileName] = useState("burma-gameplay-voiceover.wav");
   const [history, setHistory] = useState<VoiceoverProject[]>([]);
@@ -81,6 +84,7 @@ export function Page() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const scriptInputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
+  const partialChunksRef = useRef<{ signature: string; chunks: Array<Blob | null> } | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -129,6 +133,9 @@ export function Page() {
     setAudioIsPreview(false);
     setWaveform([]);
     setSplitDownloads([]);
+    partialChunksRef.current = null;
+    setVoiceProgress(null);
+    setVoicePartialMessage("");
     setTrimStart(0);
     setTrimEnd(0);
     setFadeIn(0);
@@ -288,7 +295,9 @@ export function Page() {
       }
       const message = result.error || (en ? `Request failed (HTTP ${response.status}).` : `လုပ်ဆောင်၍ မရပါ (HTTP ${response.status})။`);
       const requestId = result.requestId || response.headers.get("x-request-id");
-      throw new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
+      const failure = new Error(requestId ? `${message} (Request ID: ${requestId})` : message);
+      Object.assign(failure, { status: response.status });
+      throw failure;
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.toLowerCase().includes("application/json")) {
@@ -314,6 +323,44 @@ export function Page() {
     }
     const audioBuffer = audioBytes.buffer.slice(audioBytes.byteOffset, audioBytes.byteOffset + audioBytes.byteLength) as ArrayBuffer;
     return new Blob([audioBuffer], { type: "audio/wav" });
+  };
+
+  const waitBeforeRetry = (milliseconds: number, signal: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException("The request was aborted.", "AbortError"));
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, milliseconds);
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+      reject(new DOMException("The request was aborted.", "AbortError"));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
+  const callAudioWithRetry = async (body: Record<string, string>, signal: AbortSignal): Promise<Blob> => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        return await callAudio(body, signal);
+      } catch (error) {
+        if (signal.aborted) throw error;
+        const status = error instanceof Error ? (error as Error & { status?: number }).status : undefined;
+        const message = error instanceof Error ? error.message : String(error);
+        const retryable = status === 502 || status === 504
+          || (status === 503 && !/GEMINI_API_KEY|Secret|API Key/i.test(message))
+          || error instanceof TypeError;
+        if (!retryable || attempt === 2) throw error;
+        setVoicePartialMessage(en
+          ? `Temporary TTS error. Retrying this segment (${attempt + 1}/2)...`
+          : `TTS ခဏတာ အမှားဖြစ်နေပါသည်။ ဒီအပိုင်းကို ပြန်ကြိုးစားနေသည် (${attempt + 1}/2)...`);
+        await waitBeforeRetry(attempt === 0 ? 1_000 : 3_000, signal);
+      }
+    }
+    throw new Error("Voice generation retry loop ended unexpectedly.");
   };
 
   const cancelGeneration = () => {
@@ -362,11 +409,52 @@ export function Page() {
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
+    setVoicePartialMessage("");
     try {
       const requestedScript = script.trim();
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudio({ action: "speak", text: requestedScript, language, voice, style: deliveryStyle }, controller.signal);
-      if (script.trim() !== requestedScript) throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
+      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle]);
+      const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
+      if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
+
+      let cached = partialChunksRef.current;
+      if (!cached || cached.signature !== signature || cached.chunks.length !== chunks.length) {
+        cached = { signature, chunks: Array.from({ length: chunks.length }, () => null) };
+        partialChunksRef.current = cached;
+      }
+      const completedBeforeStart = cached.chunks.filter((item) => item !== null).length;
+      setVoiceProgress({ completed: completedBeforeStart, total: chunks.length });
+
+      for (const chunk of chunks) {
+        if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
+        if (cached.chunks[chunk.index]) continue;
+        setVoiceProgress({
+          completed: cached.chunks.filter((item) => item !== null).length,
+          total: chunks.length,
+        });
+        const segment = await callAudioWithRetry({
+          action: "speak",
+          text: chunk.text,
+          language,
+          voice,
+          style: deliveryStyle,
+        }, controller.signal);
+        cached.chunks[chunk.index] = segment;
+        partialChunksRef.current = cached;
+        setVoiceProgress({
+          completed: cached.chunks.filter((item) => item !== null).length,
+          total: chunks.length,
+        });
+      }
+
+      if (script.trim() !== requestedScript) {
+        throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
+      }
+      const completedSegments = cached.chunks.filter((item): item is Blob => item !== null);
+      if (completedSegments.length !== chunks.length) {
+        throw new Error("Some audio segments are still missing. Generate again to resume the remaining segments.");
+      }
+      const blob = await mergeVoiceoverWavSegments(completedSegments);
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
@@ -398,13 +486,47 @@ export function Page() {
       } catch {
         setWaveform([]);
       }
-      toast.success(en ? "Voice-over is ready." : "Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။");
+      toast.success(en
+        ? `Voice-over is ready. Merged ${chunks.length} WAV segments in your browser.`
+        : `Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။ WAV အပိုင်း ${chunks.length} ခုကို Browser ထဲတွင် ပေါင်းစည်းပြီးပါပြီ။`);
     } catch (error) {
-      if (controller.signal.aborted) toast.info(en ? "Voice generation cancelled." : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။");
-      else toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
+      const requestedScript = script.trim();
+      const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
+      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle]);
+      const cached = partialChunksRef.current;
+      const completedSegments = cached?.signature === signature
+        ? cached.chunks.filter((item): item is Blob => item !== null)
+        : [];
+      if (completedSegments.length > 0) {
+        try {
+          const partialBlob = await mergeVoiceoverWavSegments(completedSegments);
+          const preservedCache = cached;
+          const url = URL.createObjectURL(partialBlob);
+          clearAudio();
+          partialChunksRef.current = preservedCache;
+          setAudioBlob(partialBlob);
+          setAudioIsPreview(true);
+          setAudioUrl(url);
+          setFileName("burma-gameplay-voiceover-partial.wav");
+          setVoicePartialMessage(en
+            ? `Partial audio preserved: ${completedSegments.length}/${cached?.chunks.length ?? 0} segments. Generate again to resume missing segments.`
+            : `ပြီးစီးထားသော အသံအပိုင်း ${completedSegments.length}/${cached?.chunks.length ?? 0} ခုကို ထိန်းသိမ်းထားပါသည်။ Generate ကို ထပ်နှိပ်ပါက မပြီးသေးသောအပိုင်းမှ ဆက်လုပ်ပါမည်။`);
+          setWaveform(await getVoiceoverWaveform(partialBlob).catch(() => []));
+        } catch (mergeError) {
+          toast.error(mergeError instanceof Error ? mergeError.message : "Completed audio segments could not be merged.");
+        }
+      }
+      if (controller.signal.aborted) {
+        toast.info(en
+          ? (completedSegments.length > 0 ? "Generation cancelled. Completed segments were preserved." : "Voice generation cancelled.")
+          : (completedSegments.length > 0 ? "အသံထုတ်မှု ရပ်လိုက်ပါပြီ။ ပြီးစီးထားသောအပိုင်းများကို ထိန်းသိမ်းထားပါသည်။" : "အသံထုတ်မှုကို ရပ်လိုက်ပါပြီ။"));
+      } else {
+        toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
+      }
     } finally {
       if (activeRequestRef.current === controller) activeRequestRef.current = null;
       setBusy(null);
+      setVoiceProgress(null);
     }
   };
 
@@ -422,7 +544,7 @@ export function Page() {
           ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
           : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudio({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const blob = await callAudioWithRetry({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
@@ -658,6 +780,8 @@ export function Page() {
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={saveProject} className="btn btn-secondary inline-flex items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
         </div>
         {busy === "speak" && <NeonLoading variant="audio" label={en ? "Generating voice-over..." : "Voice-over အသံဖန်တီးနေပါသည်..."} caption={en ? "Building your narration waveform" : "Narration အသံလှိုင်းကို ပြင်ဆင်နေပါသည်"} />}
+        {busy === "speak" && voiceProgress && <p role="status" className="text-xs text-muted-foreground">{en ? `Completed ${voiceProgress.completed} of ${voiceProgress.total} WAV segments. Each segment is generated separately.` : `WAV အပိုင်း ${voiceProgress.completed}/${voiceProgress.total} ခု ပြီးစီးပါပြီ။ အပိုင်းတစ်ခုချင်းစီ သီးခြားအသံထုတ်နေပါသည်။`}</p>}
+        {voicePartialMessage && <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-5">{voicePartialMessage}</p>}
         {busy === "speak" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
         <p className="text-xs leading-5 text-muted-foreground">{en ? "Script and voice generation use Gemini Free Tier. Burmese is generated with Gemini 3.8 Flash TTS; language is detected from the transcript. Both stop when provider free quotas are reached; there is no paid fallback. Google may use Gemini Free Tier requests to improve its products. Do not submit private or sensitive content." : "Script ရေးခြင်းနဲ့ အသံထုတ်ခြင်းကို Gemini Free Tier ဖြင့် လုပ်ဆောင်ပါတယ်။ မြန်မာအသံအတွက် Gemini 3.8 Flash TTS ကို အသုံးပြုပြီး စာသားထဲက ဘာသာစကားကို အလိုအလျောက် ခွဲခြားသိရှိပါတယ်။ Free Tier quota ပြည့်ရင် Paid API သို့ အလိုအလျောက် မပြောင်းပါ။ Google က Free Tier Request များကို Product တိုးတက်ရေးအတွက် အသုံးပြုနိုင်ပါတယ်။ ကိုယ်ရေးကိုယ်တာ သို့မဟုတ် အရေးကြီးစာသားများ မထည့်ပါနှင့်။"}</p>
       </section>

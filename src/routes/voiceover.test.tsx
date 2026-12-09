@@ -16,7 +16,9 @@ vi.mock("@/components/app/ui", () => ({
 
 describe("Voice Over Studio", () => {
   beforeEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
@@ -171,7 +173,7 @@ describe("Voice Over Studio", () => {
     const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: audioWavBase64 }] }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
       status: 200,
       headers: { "Content-Type": "application/json" },
     }));
@@ -202,7 +204,7 @@ describe("Voice Over Studio", () => {
   });
 
   it("shows the server request ID when voice generation fails", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
       error: "Temporary Gemini TTS failure",
       requestId: "voiceover-test-request-123",
     }), {
@@ -226,8 +228,8 @@ describe("Voice Over Studio", () => {
       expect(toastMocks.error).toHaveBeenCalledWith(
         expect.stringContaining("voiceover-test-request-123"),
       );
-    });
-  });
+    }, { timeout: 8_000 });
+  }, 10_000);
 
   it("aborts an in-flight script generation request when cancelled", async () => {
     const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
@@ -258,4 +260,77 @@ describe("Voice Over Studio", () => {
     expect(estimateVoiceoverSeconds("မင်္ဂလာပါ hello gaming", "mixed")).toBeGreaterThan(0);
     expect(estimateVoiceoverSeconds("", "my")).toBe(0);
   });
+  it.each([
+    ["my", "ဒီနေ့ Gameplay မှာ အရေးကြီးတဲ့ ဆုံးဖြတ်ချက်တွေကို တစ်ဆင့်ချင်း ရှင်းပြသွားပါမယ်။ "],
+    ["en", "Today we will explain the important gameplay decisions, map awareness, positioning, and timing in a clear and practical way. "],
+    ["mixed", "ဒီနေ့ Gameplay မှာ map awareness နဲ့ positioning ကို သေချာကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချသွားပါမယ်။ "],
+  ] as const)("generates a long %s script through multiple WAV API chunks", async (language, sentence) => {
+    const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-chunk-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.click(screen.getByRole("button", { name: language === "my" ? "မြန်မာ" : language === "en" ? "English" : "မြန်မာ + English" }));
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: sentence.repeat(45) },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(1), { timeout: 5_000 });
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 15_000 });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    for (const [, request] of fetchMock.mock.calls) {
+      const body = JSON.parse(String((request as RequestInit).body));
+      expect(body.action).toBe("speak");
+      expect(body.language).toBe(language);
+      expect(body.text.length).toBeLessThanOrEqual(4_000);
+    }
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+  }, 20_000);
+
+  it("preserves successful WAV segments after a quota failure and resumes only missing segments", async () => {
+    const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-resume-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: "Gemini quota exceeded" }), { status: 429, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(geminiResponse), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    const script = Array.from({ length: 18 }, (_, index) => `Part ${index + 1}: Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing.`).join(" ");
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: script },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Partial audio preserved/i);
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 10_000 });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    const firstRequest = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    const failedRequest = JSON.parse(String((fetchMock.mock.calls[1][1] as RequestInit).body));
+    const resumedRequest = JSON.parse(String((fetchMock.mock.calls[2][1] as RequestInit).body));
+    expect(firstRequest.text).not.toBe(failedRequest.text);
+    expect(resumedRequest.text).toBe(failedRequest.text);
+    const finalRequest = JSON.parse(String((fetchMock.mock.calls[3][1] as RequestInit).body));
+    expect(finalRequest.text).not.toBe(failedRequest.text);
+  }, 15_000);
+
 });
