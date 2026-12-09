@@ -98,3 +98,16 @@ test("503 failure classification preserves a long provider Retry-After timestamp
   assert.equal(result.kind, "transient_error");
   assert.equal(Date.parse(result.retry_after), now + 120_000);
 });
+
+
+test("internal Agent workflow logic errors are not mislabeled as Gemini provider failures", () => {
+  const result = classifyGeminiFailure({
+    status: 0,
+    code: "WORKFLOW_LOGIC_ERROR",
+    message: "No safe code changes were returned by the agent.",
+    now,
+  });
+  assert.equal(result.kind, "workflow_error");
+  assert.equal(result.retry_after, null);
+  assert.equal(result.provider_status, null);
+});
