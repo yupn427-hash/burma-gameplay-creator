@@ -25,7 +25,7 @@ const body = [
   "- If FAIL, report the exact error and the step where it failed.",
 ].join("\n");
 const normalizedTask = body
-  .split(/\\r?\\n/)
+  .split(/\r?\n/)
   .filter((line) => line.trim() !== "<!-- ai-agent-task -->")
   .map((line) => line.startsWith("- Runtime SHA: ") ? "- Runtime SHA: " + runtimeSha : line)
   .join("\n")
