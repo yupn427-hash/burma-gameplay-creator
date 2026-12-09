@@ -203,7 +203,7 @@ jobs:
                 exit 1
               fi
             fi
-          done < <(jq -r '.tasks[] | select((.status == "in_progress" or .status == "retry_wait") and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | join("|")' /tmp/queue-before-recovery.json)
+          done < <(jq -r '.tasks[] | select((.status == "in_progress" or .status == "retry_wait" or .status == "blocked") and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | join("|")' /tmp/queue-before-recovery.json)
 
       - name: Recover interrupted work and claim at most one task
         id: claim
