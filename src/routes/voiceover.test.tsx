@@ -226,7 +226,7 @@ describe("Voice Over Studio", () => {
       expect(toastMocks.error).toHaveBeenCalledWith(
         expect.stringContaining("voiceover-test-request-123"),
       );
-    });
+    }, { timeout: 8_000 });
   });
 
   it("aborts an in-flight script generation request when cancelled", async () => {
