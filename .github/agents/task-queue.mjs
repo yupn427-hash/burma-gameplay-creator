@@ -280,7 +280,9 @@ async function releaseUnstarted(id, runId, reason) {
     const queue = await load();
     const task = queue.tasks.find((item) => item.id === id);
     if (!task) throw new Error("Task not found: " + id);
-    if (task.status !== "in_progress") throw new Error("Only an in-progress task can be released.");
+    if (!["in_progress", "retry_wait"].includes(task.status)) {
+      throw new Error("Only an in-progress or retry-wait task can be released as unstarted.");
+    }
     if (task.claimed_by !== "github-actions:" + runId) throw new Error("Task claim does not match the verified prior workflow run.");
     if (!Number.isInteger(task.attempt_count) || task.attempt_count < 1) throw new Error("Task has no implementation attempt to release.");
     if (task.pr_url || task.commit_sha || task.evidence || task.completed_at || task.release_evidence || task.no_op_evidence) {
@@ -294,6 +296,7 @@ async function releaseUnstarted(id, runId, reason) {
     delete task.claimed_by;
     task.retry_after = null;
     delete task.last_error;
+    delete task.failure_kind;
     delete task.blocked_reason;
     task.checkpoint = preserveCheckpoint(
       task.checkpoint,
