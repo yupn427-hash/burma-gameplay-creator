@@ -528,3 +528,90 @@ test("accepts no-op completion only with validated evidence bound to the exact t
     no_op_evidence: { ...task.no_op_evidence, validation: null },
   }] }), /invalid evidence/);
 });
+
+
+test("recovers a verified failed Agent Team run with bounded backoff from run completion", async (t) => {
+  const completedAt = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+  const startedAt = new Date(Date.parse(completedAt) - 10 * 60_000).toISOString();
+  const root = await fixture([baseTask("failed-agent-task", {
+    status: "in_progress",
+    attempt_count: 1,
+    issue_url: "https://github.com/acme/repo/issues/42",
+    claimed_by: "github-actions:12345",
+    started_at: startedAt,
+    updated_at: startedAt,
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-failed-run", "failed-agent-task",
+    "run_id=12345",
+    "completed_at=" + completedAt,
+    "reason=Verified QA review failed after successful generation.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "retry_wait");
+  assert.equal(task.attempt_count, 1);
+  assert.equal(task.claimed_by, undefined);
+  assert.equal(task.failure_kind, "workflow_error");
+  assert.equal(task.retry_after, new Date(Date.parse(completedAt) + 2 * 60 * 60_000).toISOString());
+  assert.ok(Date.parse(task.retry_after) < Date.now());
+  assert.match(task.checkpoint, /verified Agent Team run 12345 failed after generation/);
+  const state = await readState(root);
+  assert.equal(state.active_task, null);
+  assert.equal(state.status, "queued");
+});
+
+test("refuses failed-run recovery for a mismatched run, missing issue or implementation evidence", async (t) => {
+  const startedAt = new Date(Date.now() - 60 * 60_000).toISOString();
+  const completedAt = new Date(Date.now() - 30 * 60_000).toISOString();
+  const root = await fixture([baseTask("protected-failed-task", {
+    status: "in_progress",
+    attempt_count: 1,
+    issue_url: "https://github.com/acme/repo/issues/42",
+    claimed_by: "github-actions:12345",
+    started_at: startedAt,
+    updated_at: startedAt,
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const wrongRun = run(root, "recover-failed-run", "protected-failed-task",
+    "run_id=54321", "completed_at=" + completedAt, "reason=Verified failure.");
+  assert.notEqual(wrongRun.status, 0);
+  assert.match(wrongRun.stderr, /claim does not match/);
+  const missingIssue = await readQueue(root);
+  missingIssue.tasks[0].issue_url = undefined;
+  await fs.writeFile(path.join(root, ".github/agents/tasks.json"), JSON.stringify(missingIssue));
+  const noIssue = run(root, "recover-failed-run", "protected-failed-task",
+    "run_id=12345", "completed_at=" + completedAt, "reason=Verified failure.");
+  assert.notEqual(noIssue.status, 0);
+  assert.match(noIssue.stderr, /canonical issue URL/);
+  const withEvidence = await readQueue(root);
+  withEvidence.tasks[0].issue_url = "https://github.com/acme/repo/issues/42";
+  withEvidence.tasks[0].pr_url = "https://github.com/acme/repo/pull/9";
+  await fs.writeFile(path.join(root, ".github/agents/tasks.json"), JSON.stringify(withEvidence));
+  const evidence = run(root, "recover-failed-run", "protected-failed-task",
+    "run_id=12345", "completed_at=" + completedAt, "reason=Verified failure.");
+  assert.notEqual(evidence.status, 0);
+  assert.match(evidence.stderr, /implementation or release evidence/);
+  assert.equal((await readQueue(root)).tasks[0].status, "in_progress");
+});
+
+test("blocks failed-run recovery when the bounded attempt budget is exhausted", async (t) => {
+  const completedAt = new Date(Date.now() - 60 * 60_000).toISOString();
+  const startedAt = new Date(Date.parse(completedAt) - 10 * 60_000).toISOString();
+  const root = await fixture([baseTask("exhausted-failed-task", {
+    status: "in_progress",
+    attempt_count: 4,
+    issue_url: "https://github.com/acme/repo/issues/42",
+    claimed_by: "github-actions:98765",
+    started_at: startedAt,
+    updated_at: startedAt,
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-failed-run", "exhausted-failed-task",
+    "run_id=98765", "completed_at=" + completedAt, "reason=Verified QA failure.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.equal(task.claimed_by, undefined);
+  assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
+});
