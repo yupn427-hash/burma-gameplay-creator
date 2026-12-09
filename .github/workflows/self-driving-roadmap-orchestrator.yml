@@ -1,6 +1,13 @@
 name: Self-Driving Roadmap Orchestrator
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/agents/roadmap-orchestrator.mjs
+      - .github/workflows/autonomous-agent-queue.yml
+      - .github/workflows/ai-agent-team.yml
+      - .github/workflows/self-driving-roadmap-orchestrator.yml
   schedule:
     - cron: "23 */6 * * *"
   workflow_dispatch:
