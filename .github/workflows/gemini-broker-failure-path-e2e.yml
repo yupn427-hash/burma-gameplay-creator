@@ -6,6 +6,11 @@ on:
       - main
     paths:
       - ".github/workflows/gemini-broker-failure-path-e2e.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/gemini-broker-failure-path-e2e.yml"
   workflow_dispatch:
 
 permissions:
@@ -16,7 +21,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pull-request-validation:
+    name: Pull request syntax validation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout pull request revision
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Syntax-check unchanged Broker modules
+        run: |
+          set -euo pipefail
+          node --check .github/agents/gemini-broker.mjs
+          node --check .github/agents/gemini-broker-runtime.mjs
+          node --check .github/agents/gemini-request.mjs
+
   failure-path-tests:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     name: Four isolated Broker failure-path tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
