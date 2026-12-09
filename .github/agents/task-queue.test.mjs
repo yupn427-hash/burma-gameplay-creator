@@ -228,6 +228,31 @@ test("releases a verified unstarted attempt without consuming its attempt budget
   assert.equal(state.status, "queued");
 });
 
+test("releases a verified preflight failure from retry_wait without consuming its attempt budget", async (t) => {
+  const root = await fixture([baseTask("preflight-retry-task", {
+    status: "retry_wait",
+    attempt_count: 1,
+    claimed_by: "github-actions:67890",
+    started_at: "2026-12-09T15:20:00.000Z",
+    updated_at: "2026-12-09T15:22:00.000Z",
+    retry_after: "2026-12-09T17:22:00.000Z",
+    last_error: "Agent workflow failed before a valid structured provider error was recorded.",
+    failure_kind: "unknown_error",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "release-unstarted", "preflight-retry-task", "run_id=67890", "reason=Verified dispatcher provenance preflight failed before provider generation.");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "queued");
+  assert.equal(task.attempt_count, 0);
+  assert.equal(task.retry_after, null);
+  assert.equal(task.claimed_by, undefined);
+  assert.equal(task.started_at, undefined);
+  assert.equal(task.last_error, undefined);
+  assert.equal(task.failure_kind, undefined);
+  assert.match(task.checkpoint, /Verified dispatcher provenance preflight failed/);
+});
+
 test("refuses to release a task claimed by a different run or with implementation evidence", async (t) => {
   const root = await fixture([baseTask("protected-task", {
     status: "in_progress",
