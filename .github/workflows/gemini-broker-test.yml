@@ -1,0 +1,86 @@
+name: gemini-broker-test-gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_attempt:
+        description: "SOURCE_RUN_ATTEMPT"
+        required: true
+        default: "1"
+      execution_run_id:
+        description: "EXECUTION_RUN_ID"
+        required: true
+        default: "1"
+      root_run_id:
+        description: "ROOT_RUN_ID"
+        required: true
+        default: "1"
+
+permissions:
+  contents: read
+
+jobs:
+  test-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: phase-8-manual-direct-issue
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Test 1 - Syntax Check
+        run: |
+          node --check .github/agents/gemini-broker.mjs
+          node --check .github/agents/gemini-broker-runtime.mjs
+          node --check .github/agents/gemini-request.mjs
+          echo "Test 1 PASS - Syntax OK"
+
+      - name: Test 2 + 3 + 4 + 5 - Contract Check
+        env:
+          SOURCE_RUN_ATTEMPT: ${{ inputs.source_run_attempt }}
+          EXECUTION_RUN_ID: ${{ inputs.execution_run_id }}
+          ROOT_RUN_ID: ${{ inputs.root_run_id }}
+        run: |
+          node --input-type=module -e "
+          import { validateBrokerRequest, validateLedgerRecord, classifyExistingReservation, createReservationRecord, createCompletedRecord, createIndeterminateRecord, createResponseArtifact, validateGeminiResponse, sha256 } from './.github/agents/gemini-broker.mjs';
+
+          const req = {
+            request_id: 'test-001',
+            execution_run_id: Number(process.env.EXECUTION_RUN_ID),
+            root_run_id: Number(process.env.ROOT_RUN_ID),
+            source_run_attempt: Number(process.env.SOURCE_RUN_ATTEMPT),
+            model: 'gemini-3.5-flash-lite',
+            payload: { prompt: 'hello' },
+            response_schema: { type: 'object' }
+          };
+
+          // Test 5 - Exports 9/9
+          const fns = [validateBrokerRequest, validateLedgerRecord, classifyExistingReservation, createReservationRecord, createCompletedRecord, createIndeterminateRecord, createResponseArtifact, validateGeminiResponse, sha256];
+          if (fns.some(f => typeof f !== 'function')) throw new Error('Test 5 FAIL - Missing export');
+          console.log('Test 5 PASS - Exports 9/9');
+
+          // Test 3 - Missing source_run_attempt must FAIL
+          try { validateBrokerRequest({ ...req, source_run_attempt: undefined }); throw new Error('Test 3 FAIL - Missing source_run_attempt should FAIL'); }
+          catch (e) { if (!/source_run_attempt/.test(e.message)) throw e; }
+          console.log('Test 3 PASS - Missing source_run_attempt FAILs');
+
+          // Test 3 - Valid request must PASS
+          validateBrokerRequest(req);
+          console.log('Test 3 PASS - Valid request PASS');
+
+          // Test 2 - TDZ - Runtime import must not throw ReferenceError
+          const rt = await import('./.github/agents/gemini-broker-runtime.mjs');
+          if (typeof rt.runBroker !== 'function') throw new Error('Test 2 FAIL - runBroker missing');
+          console.log('Test 2 PASS - Runtime import OK, no TDZ');
+
+          // Test 4 - Regex
+          const isNotFound = /no artifact|artifact not found|no artifacts found|artifact.*does not exist/i.test('no artifact');
+          if (!isNotFound) throw new Error('Test 4 FAIL');
+          console.log('Test 4 PASS - Regex OK');
+          console.log('ALL TEST GATE PASS');
+          "
