@@ -1,0 +1,275 @@
+name: Gemini Broker E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Prompt sent to Gemini for the end-to-end broker test"
+        required: true
+        type: string
+        default: "Return a JSON object with status set to PASS and message set to a short confirmation."
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-broker-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  request:
+    name: Create and publish the exact Broker Request Artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      request_id: ${{ steps.request.outputs.request_id }}
+      source_run_id: ${{ steps.request.outputs.source_run_id }}
+      source_run_attempt: ${{ steps.request.outputs.source_run_attempt }}
+      request_artifact_sha256: ${{ steps.request.outputs.request_artifact_sha256 }}
+      payload_sha256: ${{ steps.request.outputs.payload_sha256 }}
+    steps:
+      - name: Require the trusted main branch
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Gemini Broker E2E must be dispatched from main."
+            exit 1
+          fi
+
+      - name: Check out the exact main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build request.json and calculate both required hashes
+        id: request
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PROMPT: ${{ inputs.prompt }}
+          REQUEST_DIR: ${{ runner.temp }}/gemini-broker-request
+        run: |
+          set -euo pipefail
+          mkdir -p "$REQUEST_DIR"
+          node --input-type=module <<'NODE'
+          import { createHash } from "node:crypto";
+          import { mkdirSync, writeFileSync, readFileSync, appendFileSync } from "node:fs";
+          import path from "node:path";
+          import { sha256 } from "./.github/agents/gemini-broker.mjs";
+
+          const runId = process.env.RUN_ID;
+          const runAttempt = process.env.RUN_ATTEMPT;
+          const prompt = process.env.PROMPT;
+          const requestDir = process.env.REQUEST_DIR;
+
+          if (!/^[1-9]\d*$/.test(runId || "") || !/^[1-9]\d*$/.test(runAttempt || "")) {
+            throw new Error("GitHub run identity is invalid.");
+          }
+          if (typeof prompt !== "string" || prompt.trim().length === 0) {
+            throw new Error("The E2E prompt must not be empty.");
+          }
+
+          const responseSchema = {
+            type: "OBJECT",
+            properties: {
+              status: { type: "STRING" },
+              message: { type: "STRING" }
+            },
+            required: ["status", "message"]
+          };
+
+          const requestId = `gemini-e2e-${runId}`;
+          const request = {
+            request_id: requestId,
+            execution_run_id: Number(runId),
+            root_run_id: Number(runId),
+            source_run_attempt: Number(runAttempt),
+            model: "gemini-3.5-flash-lite",
+            payload: {
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0,
+                maxOutputTokens: 64,
+                responseMimeType: "application/json",
+                responseSchema
+              }
+            },
+            response_schema: responseSchema,
+            max_output_tokens: 64
+          };
+
+          const stableStringify = (value) => {
+            if (value === null || typeof value !== "object") return JSON.stringify(value);
+            if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+            const keys = Object.keys(value).sort();
+            return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
+          };
+
+          const requestPath = path.join(requestDir, "request.json");
+          mkdirSync(requestDir, { recursive: true });
+          const requestBytes = Buffer.from(`${JSON.stringify(request, null, 2)}\n`, "utf8");
+          writeFileSync(requestPath, requestBytes, { flag: "wx" });
+
+          const rawHash = createHash("sha256").update(readFileSync(requestPath)).digest("hex");
+          const payloadHash = sha256(stableStringify(request.payload));
+          const output = process.env.GITHUB_OUTPUT;
+          const values = {
+            request_id: requestId,
+            source_run_id: runId,
+            source_run_attempt: runAttempt,
+            request_artifact_sha256: rawHash,
+            payload_sha256: payloadHash
+          };
+          for (const [key, value] of Object.entries(values)) {
+            if (/[\r\n]/.test(String(value))) throw new Error(`Invalid output value for ${key}.`);
+            appendFileSync(output, `${key}=${value}\n`, "utf8");
+          }
+
+          console.log(`Request ID: ${requestId}`);
+          console.log(`Source run: ${runId} (attempt ${runAttempt})`);
+          console.log(`Request artifact SHA-256: ${rawHash}`);
+          console.log(`Canonical payload SHA-256: ${payloadHash}`);
+          NODE
+
+      - name: Upload the exact Broker Request Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemini-broker-request-${{ steps.request.outputs.request_id }}
+          path: ${{ runner.temp }}/gemini-broker-request/request.json
+          if-no-files-found: error
+          retention-days: 2
+
+  broker:
+    name: Reserve, invoke or reuse, upload, and complete
+    needs: request
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN_ID: ${{ needs.request.outputs.source_run_id }}
+      SOURCE_RUN_ATTEMPT: ${{ needs.request.outputs.source_run_attempt }}
+      REQUEST_ID: ${{ needs.request.outputs.request_id }}
+      REQUEST_ARTIFACT_SHA256: ${{ needs.request.outputs.request_artifact_sha256 }}
+      PAYLOAD_SHA256: ${{ needs.request.outputs.payload_sha256 }}
+    steps:
+      - name: Check out the exact main revision
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download the request artifact from this exact source run
+        uses: actions/download-artifact@v4
+        with:
+          name: gemini-broker-request-${{ needs.request.outputs.request_id }}
+          path: ${{ runner.temp }}/gemini-broker-request
+
+      - name: Set the verified request file path
+        run: |
+          set -euo pipefail
+          REQUEST_FILE="$RUNNER_TEMP/gemini-broker-request/request.json"
+          test -s "$REQUEST_FILE"
+          echo "REQUEST_FILE=$REQUEST_FILE" >> "$GITHUB_ENV"
+
+      - name: Reserve the request and determine new or reuse mode
+        id: reserve
+        env:
+          REQUEST_FILE: ${{ runner.temp }}/gemini-broker-request/request.json
+        run: node .github/agents/gemini-broker-runtime.mjs reserve
+
+      - name: Validate the reservation mode
+        env:
+          MODE: ${{ steps.reserve.outputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$MODE" in
+            new|reuse) echo "Reservation mode: $MODE" ;;
+            *) echo "::error::Runtime returned an invalid reservation mode."; exit 1 ;;
+          esac
+
+      - name: Invoke Gemini for a new reservation
+        if: steps.reserve.outputs.mode == 'new'
+        env:
+          REQUEST_FILE: ${{ runner.temp }}/gemini-broker-request/request.json
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "::error::GEMINI_API_KEY is not configured in GitHub Actions Secrets."
+            exit 1
+          fi
+          node .github/agents/gemini-broker-runtime.mjs invoke
+
+      - name: Restore and verify the existing response for reuse mode
+        if: steps.reserve.outputs.mode == 'reuse'
+        env:
+          REQUEST_FILE: ${{ runner.temp }}/gemini-broker-request/request.json
+        run: node .github/agents/gemini-broker-runtime.mjs reuse
+
+      - name: Upload the deterministic response artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemini-broker-response-${{ needs.request.outputs.source_run_id }}-${{ needs.request.outputs.request_id }}
+          path: /tmp/gemini-broker-response/response.json
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+
+      - name: Complete the reservation and verify the uploaded artifact
+        env:
+          REQUEST_FILE: ${{ runner.temp }}/gemini-broker-request/request.json
+        run: node .github/agents/gemini-broker-runtime.mjs complete
+
+      - name: Verify the final ledger state and publish the E2E result
+        env:
+          REQUEST_FILE: ${{ runner.temp }}/gemini-broker-request/request.json
+        run: |
+          set -euo pipefail
+          LEDGER_PATH="requests/$REQUEST_ID.json"
+          LEDGER_B64="$(gh api "repos/$GITHUB_REPOSITORY/contents/$LEDGER_PATH?ref=agent-broker-ledger" --jq .content)"
+          printf '%s' "$LEDGER_B64" | base64 --decode > "$RUNNER_TEMP/gemini-broker-ledger.json"
+          jq -e --arg id "$REQUEST_ID" '
+            .request_id == $id and
+            .status == "COMPLETED" and
+            (.response_artifact_name | type == "string" and length > 0) and
+            (.response_sha256 | type == "string" and test("^[a-f0-9]{64}$"))
+          ' "$RUNNER_TEMP/gemini-broker-ledger.json" >/dev/null
+
+          RESPONSE_FILE="/tmp/gemini-broker-response/response.json"
+          test -s "$RESPONSE_FILE"
+          RESPONSE_SHA="$(jq -r '.response_sha256' "$RESPONSE_FILE")"
+          LEDGER_SHA="$(jq -r '.response_sha256' "$RUNNER_TEMP/gemini-broker-ledger.json")"
+          if [ "$RESPONSE_SHA" != "$LEDGER_SHA" ]; then
+            echo "::error::Response artifact hash does not match the completed ledger."
+            exit 1
+          fi
+
+          {
+            echo "## Gemini Broker E2E: PASS"
+            echo
+            echo "- Source run: $SOURCE_RUN_ID (attempt $SOURCE_RUN_ATTEMPT)"
+            echo "- Request ID: $REQUEST_ID"
+            echo "- Response artifact: $(jq -r '.response_artifact_name' "$RUNNER_TEMP/gemini-broker-ledger.json")"
+            echo "- Response SHA-256: $RESPONSE_SHA"
+            echo "- Ledger status: COMPLETED"
+            echo
+            echo "Request artifact integrity, Gemini response integrity, response artifact upload, and final ledger state were verified."
+          } >> "$GITHUB_STEP_SUMMARY"
