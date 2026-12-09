@@ -31,8 +31,9 @@ function jsonError(error: string, status: number, requestId?: string) {
 }
 
 const MAX_REQUEST_BYTES = 128_000;
-const MAX_TTS_RESPONSE_BYTES = 32_000_000;
-const TTS_TIMEOUT_MS = 120_000;
+const MAX_TTS_RESPONSE_BYTES = 8_000_000;
+const TTS_TIMEOUT_MS = 60_000;
+const MAX_TTS_CHUNK_CHARACTERS = 4_000;
 
 const scriptSchema = {
   type: "object",
@@ -80,10 +81,7 @@ const heroPromptsSchema = {
   required: ["templates"],
   additionalProperties: false,
 };
-export const Route = createFileRoute("/api/voiceover")({
-  server: {
-    handlers: {
-      POST: async ({ request }) => {
+export async function handleVoiceoverPost(request: Request): Promise<Response> {
         const requestId = crypto.randomUUID();
         const startedAt = Date.now();
         const fail = (message: string, status: number) => jsonError(message, status, requestId);
@@ -238,7 +236,7 @@ export const Route = createFileRoute("/api/voiceover")({
 
           if (action !== "speak") return fail("မမှန်ကန်သော လုပ်ဆောင်ချက်ဖြစ်သည်။", 400);
           const text = typeof body.text === "string" ? body.text.trim() : "";
-          if (text.length < 2 || text.length > 20000) return fail("အသံဖတ်မည့်စာသားကို စာလုံး ၂ မှ ၂၀၀၀၀ အတွင်း ထည့်ပါ။", 400);
+          if (text.length < 2 || text.length > MAX_TTS_CHUNK_CHARACTERS) return fail("TTS အပိုင်းတစ်ခုစီတွင် စာလုံး ၂ မှ ၄၀၀၀ အတွင်းသာ ထည့်နိုင်ပါသည်။", 400);
           const voice = typeof body.voice === "string" && VOICES.has(body.voice) ? body.voice : "Kore";
           if (body.style !== undefined && (typeof body.style !== "string" || body.style.trim().length > 240)) {
             return fail("အသံပြောဟန်ညွှန်ကြားချက်ကို စာလုံး ၂၄၀ အတွင်း ထည့်ပါ။", 400);
@@ -341,7 +339,12 @@ export const Route = createFileRoute("/api/voiceover")({
             rateLimited ? 429 : timedOut ? 504 : unavailable ? 503 : 500,
           );
         }
-      },
+}
+
+export const Route = createFileRoute("/api/voiceover")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => handleVoiceoverPost(request),
     },
   },
 });
