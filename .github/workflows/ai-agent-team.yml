@@ -335,7 +335,7 @@ jobs:
           const normalizedIssueTask = normalizeTaskText(normalizedRows.join("\n"));
           const normalizedInputTask = normalizeTaskText(task);
           if (normalizedIssueTask !== normalizedInputTask) {
-            fail("Task input must match Issue content after normalizing line endings, blank lines and per-line surrounding whitespace, and replacing its Runtime SHA with the validated runtime_sha.");
+            fail("Task input must exactly match Issue content after replacing its Runtime SHA with the validated runtime_sha, with line endings, blank lines and per-line surrounding whitespace normalized.");
           }
           console.log("Verified Owner-created open Issue, dispatcher:auto label, unique task marker, exact task text and validated Runtime SHA.");
           NODE
