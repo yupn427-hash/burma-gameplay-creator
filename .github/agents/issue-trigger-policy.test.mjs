@@ -342,7 +342,7 @@ test("allows an idempotency attempt to be reserved again only after a release ev
   assert.match(workflowSource, /agent-task-attempt-release-v1/);
   assert.match(workflowSource, /LAST_ATTEMPT_EVENT/);
   assert.match(workflowSource, /tail -n 1/);
-  assert.match(workflowSource, /LAST_ATTEMPT_EVENT.*MARKER/);
+  assert.match(workflowSource, /if \[ "\$LAST_ATTEMPT_EVENT" = "\$MARKER" \]/);
 });
 
 test("normalizes only same-run reusable orchestrator calls for existing owner-only policy checks", () => {
