@@ -18,7 +18,7 @@ const RESPONSE_ARTIFACT_PREFIX = "gemini-broker-response-";
 const requiredEnv = (name) => {
   const value = process.env[name];
   if (typeof value !== "string" || value.trim() === "") {
-    throw new Error(\`Required environment variable is missing: \${name}\`);
+    throw new Error(`Required environment variable is missing: ${name}`);
   }
   return value;
 };
@@ -27,9 +27,9 @@ const RECOVERY_DIR = path.join(requiredEnv("RUNNER_TEMP"), "gemini-broker-recove
 
 const positiveIntegerEnv = (name) => {
   const value = requiredEnv(name);
-  if (!/^[1-9]\d*$/.test(value)) throw new Error(\`\${name} must be a positive integer.\`);
+  if (!/^[1-9]\d*$/.test(value)) throw new Error(`${name} must be a positive integer.`);
   const parsed = Number(value);
-  if (!Number.isSafeInteger(parsed)) throw new Error(\`\${name} exceeds the safe integer range.\`);
+  if (!Number.isSafeInteger(parsed)) throw new Error(`${name} exceeds the safe integer range.`);
   return parsed;
 };
 
@@ -48,14 +48,14 @@ const getRequestId = (value) => {
   return value;
 };
 
-const getLedgerPath = (requestId) => \`requests/\${getRequestId(requestId)}.json\`;
-const getLedgerApiPath = (requestId) => \`repos/\${getRepository()}/contents/\${getLedgerPath(requestId)}\`;
+const getLedgerPath = (requestId) => `requests/${getRequestId(requestId)}.json`;
+const getLedgerApiPath = (requestId) => `repos/${getRepository()}/contents/${getLedgerPath(requestId)}`;
 
 const parseJson = (value, label) => {
   try {
     return JSON.parse(value);
   } catch {
-    throw new Error(\`\${label} contains invalid JSON.\`);
+    throw new Error(`${label} contains invalid JSON.`);
   }
 };
 
@@ -63,9 +63,9 @@ const rawSha256 = (value) => createHash("sha256").update(value).digest("hex");
 
 const stableStringify = (value) => {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return \`[\${value.map(stableStringify).join(",")}]\`;
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
   const keys = Object.keys(value).sort();
-  return \`{\${keys.map((k) => \`\${JSON.stringify(k)}:\${stableStringify(value[k])}\`).join(",")}}\`;
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(",")}}`;
 };
 
 const recordsEqual = (left, right, sha256) => {
@@ -84,11 +84,11 @@ const runGh = (args, input) => {
   } catch (error) {
     const stderr = String(error?.stderr || "");
     const stdout = String(error?.stdout || "");
-    const diagnostic = \`\${stderr}\n\${stdout}\`;
+    const diagnostic = `${stderr}\n${stdout}`;
     const failure = new Error("GitHub CLI request failed.");
-    failure.isNotFound = /\\bHTTP 404\\b|\\b404 Not Found\\b|\\bNot Found \\(HTTP 404\\)/i.test(diagnostic);
-    failure.isConflict = /\\bHTTP 409\\b|\\b409 Conflict\\b|\\bConflict \\(HTTP 409\\)/i.test(diagnostic);
-    failure.isAlreadyExists = /\\bHTTP 422\\b|\\bReference already exists\\b|\\balready exists\\b/i.test(diagnostic);
+    failure.isNotFound = /\bHTTP 404\b|\b404 Not Found\b|\bNot Found \(HTTP 404\)/i.test(diagnostic);
+    failure.isConflict = /\bHTTP 409\b|\b409 Conflict\b|\bConflict \(HTTP 409\)/i.test(diagnostic);
+    failure.isAlreadyExists = /\bHTTP 422\b|\bReference already exists\b|\balready exists\b/i.test(diagnostic);
     failure.isArtifactNotFound = /no artifact|artifact not found|no artifacts found|artifact.*does not exist/i.test(diagnostic);
     failure.diagnostic = diagnostic.slice(0, 2000);
     throw failure;
@@ -114,7 +114,7 @@ const loadBrokerModules = async () => {
   ];
   for (const exportName of requiredBrokerExports) {
     if (typeof broker[exportName] !== "function") {
-      throw new Error(\`Required broker export is missing: \${exportName}\`);
+      throw new Error(`Required broker export is missing: ${exportName}`);
     }
   }
   if (typeof requestModule.fetchGeminiWithRetry !== "function") {
@@ -149,13 +149,13 @@ async function ensureLedgerBranch() {
   const repository = getRepository();
   const baseSha = requiredEnv("GITHUB_SHA");
   if (!/^[a-f0-9]{40,64}$/i.test(baseSha)) throw new Error("GITHUB_SHA is not a valid Git commit SHA.");
-  const refPath = \`repos/\${repository}/git/ref/heads/\${LEDGER_BRANCH}\`;
+  const refPath = `repos/${repository}/git/ref/heads/${LEDGER_BRANCH}`;
   try {
     runGh(["api", refPath]);
     return;
   } catch (error) {
     if (!error.isNotFound) {
-      throw new Error(\`Unable to inspect ledger branch; refusing to continue. \${error.diagnostic || error.message}\`);
+      throw new Error(`Unable to inspect ledger branch; refusing to continue. ${error.diagnostic || error.message}`);
     }
   }
   try {
@@ -163,21 +163,21 @@ async function ensureLedgerBranch() {
       "api",
       "--method",
       "POST",
-      \`repos/\${repository}/git/refs\`,
+      `repos/${repository}/git/refs`,
       "-f",
-      \`ref=refs/heads/\${LEDGER_BRANCH}\`,
+      `ref=refs/heads/${LEDGER_BRANCH}`,
       "-f",
-      \`sha=\${baseSha}\`
+      `sha=${baseSha}`
     ]);
   } catch (error) {
     if (!error.isAlreadyExists && !error.isConflict) {
-      throw new Error(\`Ledger branch creation failed; refusing to continue. \${error.diagnostic || error.message}\`);
+      throw new Error(`Ledger branch creation failed; refusing to continue. ${error.diagnostic || error.message}`);
     }
   }
   try {
     runGh(["api", refPath]);
   } catch (error) {
-    throw new Error(\`Ledger branch creation could not be verified; refusing to continue. \${error.diagnostic || error.message}\`);
+    throw new Error(`Ledger branch creation could not be verified; refusing to continue. ${error.diagnostic || error.message}`);
   }
 }
 
@@ -186,7 +186,7 @@ async function readLedgerFile(requestId) {
   const id = getRequestId(requestId);
   let output;
   try {
-    output = runGh(["api", getLedgerApiPath(id), "-f", \`ref=\${LEDGER_BRANCH}\`]);
+    output = runGh(["api", getLedgerApiPath(id), "-f", `ref=${LEDGER_BRANCH}`]);
   } catch (error) {
     if (error.isNotFound) return null;
     throw new Error("Unable to read ledger file; refusing to assume it is missing.");
@@ -224,8 +224,8 @@ async function ledgerPut(requestId, nextRecord, expectedRecord) {
       throw new Error("Ledger expected-state verification failed; refusing to overwrite.");
     }
     const body = {
-      message: \`broker: update request \${id}\`,
-      content: Buffer.from(\`\${JSON.stringify(nextRecord, null, 2)}\n\`, "utf8").toString("base64"),
+      message: `broker: update request ${id}`,
+      content: Buffer.from(`${JSON.stringify(nextRecord, null, 2)}\n`, "utf8").toString("base64"),
       branch: LEDGER_BRANCH
     };
     if (current !== null) body.sha = current.fileSha;
@@ -246,8 +246,8 @@ async function ledgerPut(requestId, nextRecord, expectedRecord) {
   throw new Error("Ledger write retry limit reached.");
 }
 
-const responseArtifactName = (executionRunId, id) => \`\${RESPONSE_ARTIFACT_PREFIX}\${executionRunId}-\${id}\`;
-const requestArtifactName = (id) => \`\${REQUEST_ARTIFACT_PREFIX}\${id}\`;
+const responseArtifactName = (executionRunId, id) => `${RESPONSE_ARTIFACT_PREFIX}${executionRunId}-${id}`;
+const requestArtifactName = (id) => `${REQUEST_ARTIFACT_PREFIX}${id}`;
 
 const resetDirectory = (directory) => {
   rmSync(directory, { recursive: true, force: true });
@@ -258,7 +258,7 @@ const writeRuntimeOutput = (name, value) => {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new Error("Invalid GitHub output name.");
   const output = String(value);
   if (/[\r\n]/.test(output)) throw new Error("GitHub output value must be a single line.");
-  appendFileSync(requiredEnv("GITHUB_OUTPUT"), \`\${name}=\${output}\n\`, "utf8");
+  appendFileSync(requiredEnv("GITHUB_OUTPUT"), `${name}=${output}\n`, "utf8");
 };
 
 const readBrokerRequest = async () => {
@@ -322,7 +322,7 @@ const downloadBrokerArtifact = (sourceRunId, artifactName, destination) => {
   } catch (error) {
     resetDirectory(destination);
     if (error?.isArtifactNotFound) return false;
-    throw new Error(\`Artifact download failed for \${artifactName}: not classified as artifact-missing, refusing to treat as missing.\`);
+    throw new Error(`Artifact download failed for ${artifactName}: not classified as artifact-missing, refusing to treat as missing.`);
   }
 };
 
@@ -459,7 +459,7 @@ async function invoke() {
     const apiKey = requiredEnv("GEMINI_API_KEY");
     const endpoint =
       "https://generativelanguage.googleapis.com/v1beta/models/" +
-      \`\${encodeURIComponent(request.model)}:generateContent\`;
+      `${encodeURIComponent(request.model)}:generateContent`;
     const response = await fetchGeminiWithRetry(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
@@ -471,7 +471,7 @@ async function invoke() {
     } catch {
       throw new Error("Gemini response body is invalid or could not be parsed.");
     }
-    if (!response.ok) throw new Error(\`Gemini returned HTTP \${Number(response.status) || 0}.\`);
+    if (!response.ok) throw new Error(`Gemini returned HTTP ${Number(response.status) || 0}.`);
     broker.validateGeminiResponse(responsePayload, request.response_schema);
     const artifact = broker.createResponseArtifact(request, responsePayload, {
       created_at: new Date().toISOString()
@@ -505,7 +505,7 @@ async function invoke() {
     resetDirectory(RESPONSE_DIR);
     writeFileSync(
       path.join(RESPONSE_DIR, "response.json"),
-      \`\${JSON.stringify(artifact, null, 2)}\n\`,
+      `${JSON.stringify(artifact, null, 2)}\n`,
       { encoding: "utf8", flag: "wx" }
     );
   } catch (error) {
@@ -561,7 +561,7 @@ async function reuse() {
   resetDirectory(RESPONSE_DIR);
   writeFileSync(
     path.join(RESPONSE_DIR, "response.json"),
-    \`\${JSON.stringify(artifact, null, 2)}\n\`,
+    `${JSON.stringify(artifact, null, 2)}\n`,
     { encoding: "utf8", flag: "wx" }
   );
 }
@@ -666,7 +666,7 @@ const isDirectExecution =
 if (isDirectExecution) {
   main().catch((error) => {
     const message = error instanceof Error ? error.message : "Runtime operation failed.";
-    process.stderr.write(\`Gemini Broker Runtime: \${message}\n\`);
+    process.stderr.write(`Gemini Broker Runtime: ${message}\n`);
     process.exitCode = 1;
   });
 }
