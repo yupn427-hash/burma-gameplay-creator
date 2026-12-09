@@ -1,0 +1,11 @@
+{
+  "request_id": "gemini-e2e-48319682601",
+  "status": "RESERVED",
+  "broker_run_id": 48319682601,
+  "reserved_at": "2026-12-09T14:05:52.644Z",
+  "execution_run_id": 48319682601,
+  "root_run_id": 48319682601,
+  "source_run_attempt": 1,
+  "model": "gemini-3.5-flash-lite",
+  "request_payload_sha256": "8fd832216421782db1ae3dd5673ef7132ac699fb7482b8a155dd769420cd971c"
+}
