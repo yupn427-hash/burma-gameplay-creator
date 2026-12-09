@@ -209,5 +209,8 @@ export async function mergeVoiceoverWavSegments(segments: Blob[], maxBytes = 24_
     throw new Error("The merged WAV exceeds the 24 MB browser audio limit. Download the completed segments separately.");
   }
   if (dataBytes % reference.blockAlign !== 0) throw new Error("The merged WAV contains an incomplete PCM sample frame.");
-  return new Blob([createWavHeader(reference, dataBytes), ...parsed.map((item) => item.data)], { type: "audio/wav" });
+  return new Blob([
+    createWavHeader(reference, dataBytes),
+    ...parsed.map((item) => item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength) as ArrayBuffer),
+  ], { type: "audio/wav" });
 }
