@@ -7,6 +7,8 @@ on:
       - .github/agents/roadmap-orchestrator.mjs
       - .github/agents/restore-queue-checkpoint.mjs
       - .github/agents/agent-context-artifact.mjs
+      - .github/agents/project-context.mjs
+      - .github/agents/run-agents.mjs
       - .github/workflows/autonomous-agent-queue.yml
       - .github/workflows/ai-agent-team.yml
       - .github/workflows/self-driving-roadmap-orchestrator.yml
