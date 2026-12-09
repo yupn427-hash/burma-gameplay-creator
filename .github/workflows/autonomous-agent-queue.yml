@@ -153,7 +153,15 @@ jobs:
               [.jobs[] | select(.name | contains("Generate proposed patch"))] as $generate |
               [.jobs[] | select(.name | contains("Validate generated patch"))] as $validate |
               [.jobs[] | select(.name | contains("Publish validated patch as a pull request"))] as $publish |
-              ($policy | length)==1 and $policy[0].conclusion=="success" and
+              ($policy | length)==1 and
+              (
+                $policy[0].conclusion=="success" or
+                (
+                  $policy[0].conclusion=="failure" and
+                  ([ $policy[0].steps[] | select(.name=="Reserve task attempt idempotency key") ] | length)==1 and
+                  ([ $policy[0].steps[] | select(.name=="Reserve task attempt idempotency key") ][0].conclusion=="failure")
+                )
+              ) and
               ($generate | length)==1 and
               (
                 $generate[0].conclusion=="skipped" or
@@ -166,7 +174,22 @@ jobs:
               ($validate | length)>=1 and all($validate[]; .conclusion=="skipped") and
               ($publish | length)>=1 and all($publish[]; .conclusion=="skipped")
             ' <<<"$JOBS_JSON" >/dev/null; then
-              node .github/agents/task-queue.mjs release-unstarted "$TASK_ID" "run_id=$CLAIM_RUN_ID" "reason=Previous self-driving run completed before patch generation; released without consuming an implementation attempt."
+              TASK_ATTEMPT="$(jq -r --arg id "$TASK_ID" '.tasks[] | select(.id == $id) | .attempt_count' /tmp/queue-before-recovery.json)"
+              ISSUE_URL="$(jq -r --arg id "$TASK_ID" '.tasks[] | select(.id == $id) | .issue_url // ""' /tmp/queue-before-recovery.json)"
+              ISSUE_NUMBER="${ISSUE_URL##*/}"
+              if [[ "$TASK_ATTEMPT" =~ ^[1-9][0-9]*$ ]] &&
+                 [[ "$ISSUE_URL" == "https://github.com/$GITHUB_REPOSITORY/issues/"* ]] &&
+                 [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+                IDEMPOTENCY_KEY="$(printf '%s' "$TASK_ID:$TASK_ATTEMPT" | sha256sum | awk '{print $1}')"
+                RELEASE_MARKER="<!-- agent-task-attempt-release-v1:$IDEMPOTENCY_KEY -->"
+                gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \
+                  -f body="$RELEASE_MARKER
+Released by verified Self-Driving Roadmap Orchestrator run $GITHUB_RUN_ID. The prior attempt ended before model generation; the attempt budget is restored."
+                node .github/agents/task-queue.mjs release-unstarted "$TASK_ID" "run_id=$CLAIM_RUN_ID" "reason=Previous self-driving run completed before patch generation; released without consuming an implementation attempt."
+              else
+                echo "::error::Cannot release an unstarted attempt without a valid task issue link and attempt number."
+                exit 1
+              fi
             fi
           done < <(jq -r '.tasks[] | select((.status == "in_progress" or .status == "retry_wait") and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | join("|")' /tmp/queue-before-recovery.json)
 
