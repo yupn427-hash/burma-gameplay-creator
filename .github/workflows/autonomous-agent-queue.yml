@@ -123,6 +123,191 @@ jobs:
           MAINTENANCE_EVIDENCE_PATH: /tmp/maintenance-evidence.json
         run: node .github/agents/reconcile-agent-queue.mjs
 
+      - name: Release previous orchestrator attempts that ended before patch generation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          node .github/agents/task-queue.mjs list > /tmp/queue-before-recovery.json
+          while IFS=        id: claim
+        run: |
+          set -euo pipefail
+          node .github/agents/task-queue.mjs recover-stale
+          RESULT="$(node .github/agents/task-queue.mjs claim)"
+          printf '%s\n' "$RESULT"
+          if ! printf '%s' "$RESULT" | jq -e '.claimed == true' >/dev/null; then
+            echo "claimed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "claimed=true" >> "$GITHUB_OUTPUT"
+          echo "task_id=$(printf '%s' "$RESULT" | jq -r '.task.id')" >> "$GITHUB_OUTPUT"
+          echo "task_title=$(printf '%s' "$RESULT" | jq -r '.task.title')" >> "$GITHUB_OUTPUT"
+          echo "attempt_count=$(printf '%s' "$RESULT" | jq -r '.task.attempt_count')" >> "$GITHUB_OUTPUT"
+          { echo 'task_description<<TASK_EOF'; printf '%s\n' "$(printf '%s' "$RESULT" | jq -r '.task.description')"; echo 'TASK_EOF'; } >> "$GITHUB_OUTPUT"
+
+      - name: Package validated queue context for Agent Team
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+        run: |
+          set -euo pipefail
+          node .github/agents/agent-context-artifact.mjs pack \
+            --queue .github/agents/tasks.json \
+            --maintenance /tmp/maintenance-evidence.json \
+            --output /tmp/agent-queue-context \
+            --run-id "$GITHUB_RUN_ID" \
+            --task-id "$TASK_ID"
+
+      - name: Upload immutable queue context artifact
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-queue-context-${{ github.run_id }}
+          path: /tmp/agent-queue-context/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 6
+
+      - name: Reuse an existing task issue or create one
+        if: ${{ steps.claim.outputs.claimed == 'true' }}
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          TASK_TITLE: ${{ steps.claim.outputs.task_title }}
+          TASK_DESCRIPTION: ${{ steps.claim.outputs.task_description }}
+          ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh api --paginate --jq '.[] | select(.body? | strings | contains("<!-- queue-task-id: ")) | select(has("pull_request") | not) | {body: (.body | match("<!-- queue-task-id: [a-z0-9-]+ -->").string), user: {login: .user.login, type: .user.type}, url, html_url} | tojson' "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" | node .github/agents/task-issue-link.mjs "$TASK_ID")"
+          if [ -n "$EXISTING" ]; then
+            URL="$EXISTING"
+            ISSUE_NUMBER="${URL##*/}"
+            echo "Reusing existing task issue: $URL"
+          else
+            BODY="<!-- ai-agent-task -->
+          <!-- queue-task-id: $TASK_ID -->
+
+          $TASK_DESCRIPTION
+
+          Queue task: $TASK_ID"
+            URL="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "[Agent Queue] $TASK_TITLE" --body "$BODY")"
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "issue_number=${URL##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare Owner-controlled Agent Team handoff
+        if: ${{ steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' && inputs.ensure_roadmap_goal != true }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          ATTEMPT_COUNT: ${{ steps.claim.outputs.attempt_count || '1' }}
+          ISSUE_URL: ${{ steps.issue.outputs.url }}
+        run: |
+          set -euo pipefail
+          ISSUE_NUMBER="${ISSUE_URL##*/}"
+          {
+            echo "## Owner action required — Agent Team has NOT been started"
+            echo
+            echo "The Queue Dispatcher only prepared this task. No workflow dispatch or rerun was requested."
+            echo
+            echo "- Task ID: `$TASK_ID`"
+            echo "- Attempt: `$ATTEMPT_COUNT`"
+            echo "- Queue context artifact run ID: `$GITHUB_RUN_ID`"
+            echo "- Task issue: #$ISSUE_NUMBER"
+            echo
+            echo "To continue, the repository Owner must open **Actions → AI Agent Team → Run workflow** and manually supply:"
+            echo
+            echo "- `task`: the task description from the linked issue"
+            echo "- `task_id`: `$TASK_ID`"
+            echo "- `issue_number`: `$ISSUE_NUMBER`"
+            echo "- `attempt_count`: `$ATTEMPT_COUNT`"
+            echo "- `context_artifact_run_id`: `$GITHUB_RUN_ID`"
+            echo
+            echo "Until the Owner manually dispatches AI Agent Team, no Agent runs."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach issue reference to the claimed task
+        if: ${{ always() && steps.claim.outputs.claimed == 'true' && steps.issue.outputs.url != '' }}
+        env:
+          TASK_ID: ${{ steps.claim.outputs.task_id }}
+          ISSUE_URL: ${{ steps.issue.outputs.url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node .github/agents/task-queue.mjs link-issue "$TASK_ID" "url=$ISSUE_URL"
+
+      - name: Persist compressed queue checkpoint as an issue comment
+        if: always() && steps.restore.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs/promises';
+          import { createHash } from 'node:crypto';
+          import { gzipSync } from 'node:zlib';
+          const queue = JSON.parse(await fs.readFile('.github/agents/tasks.json', 'utf8'));
+          const state = JSON.parse(await fs.readFile('.github/agents/state.json', 'utf8'));
+          const snapshot = Buffer.from(JSON.stringify({ schema_version: 1, queue, state }), 'utf8');
+          const maxJsonBytes = 6 * 1024 * 1024;
+          const maxCompressedBytes = 1024 * 1024;
+          const maxCommentBytes = 110 * 1024;
+          if (snapshot.byteLength === 0 || snapshot.byteLength > maxJsonBytes) {
+            throw new Error('Durable queue checkpoint exceeds the 6 MiB uncompressed size limit.');
+          }
+          const compressed = gzipSync(snapshot, { level: 9 });
+          if (compressed.byteLength === 0 || compressed.byteLength > maxCompressedBytes) {
+            throw new Error('Compressed queue checkpoint exceeds the 1 MiB storage limit.');
+          }
+          const digest = createHash('sha256').update(compressed).digest('hex');
+          const encoded = compressed.toString('base64');
+          const body = [
+            '<!-- agent-queue-state-v2:' + digest + ':' + encoded + ' -->',
+            '**Autonomous Agent Queue checkpoint (compressed)**',
+            'Updated: ' + new Date().toISOString(),
+            'Compressed with gzip and verified by SHA-256. This machine-readable checkpoint is maintained by the queue dispatcher. Do not edit the encoded payload manually.',
+          ].join('\n');
+          if (Buffer.byteLength(body, 'utf8') > maxCommentBytes) {
+            throw new Error('Compressed queue checkpoint comment exceeds the 110 KiB safe storage limit.');
+          }
+          await fs.writeFile('/tmp/agent-queue-state-comment.md', body, { encoding: 'utf8', mode: 0o600 });
+          NODE
+          BODY="$(cat /tmp/agent-queue-state-comment.md)"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/78/comments?per_page=100" | jq -c 'add // []')"
+          COMMENT_ID="$(printf '%s' "$COMMENTS" | jq -r '[.[] | select(.user.login == "github-actions[bot]" and .user.type == "Bot") | select((.body | contains("<!-- agent-queue-state-v1:")) or (.body | contains("<!-- agent-queue-state-v2:")))] | last.id // empty')"
+          if [ -n "$COMMENT_ID" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" --method PATCH -f body="$BODY" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/78/comments" --method POST -f body="$BODY" >/dev/null
+          fi
+          echo "Compressed durable queue checkpoint saved with SHA-256 verification."
+\t' read -r TASK_ID CLAIM_RUN_ID; do
+            [[ "$CLAIM_RUN_ID" =~ ^[1-9][0-9]*$ ]] || continue
+            RUN_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID")"
+            if ! jq -e --arg repo "$GITHUB_REPOSITORY" --arg owner "$REPOSITORY_OWNER" '
+              .status=="completed" and .conclusion=="success" and
+              ((.path|split("@")[0])==".github/workflows/self-driving-roadmap-orchestrator.yml") and
+              .head_branch=="main" and
+              ((.actor.login|ascii_downcase)==($owner|ascii_downcase)) and
+              ((.repository.full_name|ascii_downcase)==($repo|ascii_downcase))
+            ' <<<"$RUN_JSON" >/dev/null; then
+              continue
+            fi
+            JOBS_JSON="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CLAIM_RUN_ID/jobs?per_page=100")"
+            if jq -e '
+              [.jobs[] | select(.name | contains("Evaluate issue-trigger policy"))] as $policy |
+              [.jobs[] | select(.name | contains("Generate proposed patch"))] as $generate |
+              [.jobs[] | select(.name | contains("Validate generated patch"))] as $validate |
+              [.jobs[] | select(.name | contains("Publish validated patch as a pull request"))] as $publish |
+              ($policy | length)==1 and $policy[0].conclusion=="success" and
+              ($generate | length)==1 and $generate[0].conclusion=="skipped" and
+              ($validate | length)>=1 and all($validate[]; .conclusion=="skipped") and
+              ($publish | length)>=1 and all($publish[]; .conclusion=="skipped")
+            ' <<<"$JOBS_JSON" >/dev/null; then
+              node .github/agents/task-queue.mjs release-unstarted "$TASK_ID" "run_id=$CLAIM_RUN_ID" "reason=Previous self-driving run completed before patch generation; released without consuming an implementation attempt."
+            fi
+          done < <(jq -r '.tasks[] | select(.status == "in_progress" and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; ""))] | @tsv' /tmp/queue-before-recovery.json)
+
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |
