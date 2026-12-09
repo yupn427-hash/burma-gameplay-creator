@@ -119,7 +119,8 @@ async function readProjectContext() {
     ".github/agents/specialist-registry.json",
     "package.json",
   ].filter((file) => tracked.includes(file));
-  const requiredContextFiles = [...new Set([...coreContextFiles, ...preferredFiles])];
+  const requiredTaskFiles = selected.filter((file) => preferredFiles.includes(file));
+  const requiredContextFiles = [...new Set([...coreContextFiles, ...requiredTaskFiles])];
   const context = formatProjectContext(entries, {
     maxFileChars: 12000,
     maxTotalChars: 80000,

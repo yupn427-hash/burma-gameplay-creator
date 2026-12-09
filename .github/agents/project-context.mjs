@@ -1,3 +1,8 @@
+const PROTECTED_CONTEXT_PATHS = new Set([
+  ".github/agents/gemini-broker.mjs",
+  ".github/agents/gemini-broker-runtime.mjs",
+]);
+
 const ROOT_CONTEXT = new Set([
   "README.md",
   "package.json",
@@ -14,6 +19,7 @@ function isSafeContextPath(file) {
   const normalized = file.replace(/\\/g, "/");
   if (normalized !== file || normalized.startsWith("/") || normalized.split("/").includes("..")) return false;
   const lower = normalized.toLowerCase();
+  if (PROTECTED_CONTEXT_PATHS.has(lower)) return false;
   if (lower.includes("subtitle") || lower.startsWith(".env") || lower.includes("/.env")) return false;
   const protectedSegments = ["auth", "authentication", "session", "supabase", "secret", "secrets"];
   if (lower.split("/").some((segment) => protectedSegments.includes(segment.split(".")[0].split("-")[0]))) return false;
