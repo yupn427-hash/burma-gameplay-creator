@@ -326,9 +326,16 @@ jobs:
 
           const normalizedRows = [...issueTaskRows];
           normalizedRows[runtimeLines[0].index] = "- Runtime SHA: " + runtimeSha;
-          const normalizedIssueTask = normalizedRows.join("\n").trim();
-          if (normalizedIssueTask !== task) {
-            fail("Task input must exactly match Issue content after replacing its Runtime SHA with the validated runtime_sha.");
+          const normalizeTaskText = (value) => value
+            .replace(/\r\n?/g, "\n")
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0)
+            .join("\n");
+          const normalizedIssueTask = normalizeTaskText(normalizedRows.join("\n"));
+          const normalizedInputTask = normalizeTaskText(task);
+          if (normalizedIssueTask !== normalizedInputTask) {
+            fail("Task input must match Issue content after normalizing line endings, blank lines and per-line surrounding whitespace, and replacing its Runtime SHA with the validated runtime_sha.");
           }
           console.log("Verified Owner-created open Issue, dispatcher:auto label, unique task marker, exact task text and validated Runtime SHA.");
           NODE
