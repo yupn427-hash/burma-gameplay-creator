@@ -113,12 +113,26 @@ function readFourCC(bytes: Uint8Array, offset: number): string {
   return String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 }
 
+async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The browser could not read a WAV segment."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The browser failed to read a WAV segment."));
+    reader.onabort = () => reject(new Error("Reading a WAV segment was aborted."));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 async function parsePcmWav(blob: Blob): Promise<ParsedWav> {
   if (blob.type && blob.type !== "audio/wav" && blob.type !== "audio/x-wav") {
     throw new Error("A generated audio segment is not WAV.");
   }
   if (blob.size < 44) throw new Error("A generated WAV segment is incomplete.");
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const bytes = new Uint8Array(await readBlobArrayBuffer(blob));
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (readFourCC(bytes, 0) !== "RIFF" || readFourCC(bytes, 8) !== "WAVE" || view.getUint32(4, true) !== bytes.length - 8) {
     throw new Error("A generated WAV segment has an invalid RIFF header.");
