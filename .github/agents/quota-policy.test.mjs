@@ -86,3 +86,15 @@ test("returns zero for absent or malformed RetryInfo", () => {
   assert.equal(parseGeminiRetryDelay([{ "@type": "other", retryDelay: "2s" }]), 0);
   assert.equal(parseGeminiRetryDelay([{ "@type": "google.rpc.RetryInfo", retryDelay: "2m" }]), 0);
 });
+
+test("503 failure classification preserves a long provider Retry-After timestamp", () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const result = classifyGeminiFailure({
+    status: 503,
+    message: "High demand",
+    retryDelaySeconds: 120,
+    now,
+  });
+  assert.equal(result.kind, "transient_error");
+  assert.equal(Date.parse(result.retry_after), now + 120_000);
+});
