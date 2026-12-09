@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   normalizeLegacyCompletedTasks,
+  normalizeQueueDefaults,
   prepareQueueCheckpoint,
   recoverQueueStatePair,
   restoreQueueCheckpoint,
@@ -60,6 +61,26 @@ test("uses repository seed files when no trusted checkpoint exists", () => {
   assert.equal(prepareQueueCheckpoint([
     comment(saved(), { login: "someone-else", type: "User" }),
   ]), null);
+});
+
+test("normalizes missing retry_after fields before strict durable queue validation", () => {
+  const task = {
+    id: "restored-queue-task",
+    title: "Restored queue task",
+    description: "A queued task from a checkpoint that omitted the nullable retry field.",
+    status: "queued",
+    priority: 10,
+    dependencies: [],
+    attempt_count: 0,
+    created_at: "2026-12-02T00:00:00.000Z",
+    checkpoint: "Ready for dispatch.",
+    acceptance_criteria: ["The task can be safely claimed."]
+  };
+  const savedQueue = { schema_version: 1, updated_at: "2026-12-02T00:00:00.000Z", tasks: [task] };
+  const prepared = prepareQueueCheckpoint([compressedComment(saved(legacyState, savedQueue))], { now: NOW });
+  assert.equal(prepared.queue.tasks[0].retry_after, null);
+  assert.equal(prepared.queue.updated_at, new Date(NOW).toISOString());
+  assert.doesNotThrow(() => validateTaskQueue(prepared.queue));
 });
 
 test("migrates legacy state and validates the complete checkpoint before restore", () => {
