@@ -213,6 +213,7 @@ jobs:
         run: |
           set -euo pipefail
           node .github/agents/task-queue.mjs list > /tmp/queue-before-failed-run-recovery.json
+          RECOVERED_COUNT=0
           while IFS='|' read -r TASK_ID CLAIM_RUN_ID ISSUE_URL TASK_ATTEMPT; do
             [[ "$CLAIM_RUN_ID" =~ ^[1-9][0-9]*$ ]] || continue
             [[ "$TASK_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || continue
@@ -245,7 +246,7 @@ jobs:
               ([ $generate[0].steps[] | select(.name=="Generate Agent Team with per-agent provider routing" and .conclusion=="success") ] | length)==1 and
               ($qa|length)==1 and
               $qa[0].conclusion=="failure" and
-              ([ $qa[0].steps[] | select(.name=="Run Gemini-only QA against exact patch" and .conclusion=="failure") ] | length)==1 and
+              ([ $qa[0].steps[] | select(.name=="Run Gemini-only QA against exact patch (read-only)" and .conclusion=="failure") ] | length)==1 and
               ($publish|length)==1 and
               $publish[0].conclusion=="skipped"
             ' <<<"$JOBS_JSON" >/dev/null; then
@@ -271,7 +272,9 @@ jobs:
             RECOVERY_MARKER="<!-- agent-task-failed-run-recovery-v1:$RECOVERY_KEY -->"
             RECOVERY_BODY="$(printf '%s\n%s' "$RECOVERY_MARKER" "Recovered verified failed Agent Team run $CLAIM_RUN_ID for task $TASK_ID attempt $TASK_ATTEMPT. The run generated a patch successfully, but independent QA failed before PR publication. The bounded retry delay is measured from the failed run completion time; no attempt budget was restored.")"
             gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST -f body="$RECOVERY_BODY" >/dev/null
+            RECOVERED_COUNT=$((RECOVERED_COUNT + 1))
           done < <(jq -r '.tasks[] | select(.status=="in_progress" and ((.claimed_by // "") | startswith("github-actions:"))) | [.id, (.claimed_by | sub("^github-actions:"; "")), (.issue_url // ""), (.attempt_count|tostring)] | join("|")' /tmp/queue-before-failed-run-recovery.json)
+          echo "Verified failed Agent Team run recoveries: $RECOVERED_COUNT"
       - name: Recover interrupted work and claim at most one task
         id: claim
         run: |
