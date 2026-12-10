@@ -60,7 +60,8 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
     }
     if (runtime.task_mode === "app_issue" &&
         (!Number.isSafeInteger(runtime.issue_number) || runtime.issue_number < 1 ||
-         runtime.task_id !== "app-issue-" + runtime.issue_number || runtime.queue_snapshot_present)) {
+         runtime.task_id !== "app-issue-" + runtime.issue_number || runtime.queue_snapshot_present ||
+         runtime.event_name !== "issues")) {
       throw new Error("App Issue runtime evidence does not match the validated Issue context.");
     }
     if (runtime.task_mode === "direct_issue" &&
