@@ -1,70 +1,55 @@
 // 24 kHz mono PCM16 WAV is 48 KB/s; 24 MB of base64 allows about 6m15s (18 MB WAV).
 const MAX_AUDIO_BASE64_LENGTH = 24_000_000;
 
-/**
- * Find the final complete WAV audio block in a unary Gemini Interactions response.
- * Streaming responses use a different, headerless PCM format.
- */
-function findGeminiAudioBase64(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
-  const steps = (payload as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) return null;
+/** Find and decode WAV audio from a Gemini GenerateContent response. */
+function findGeminiAudio<T>(payload: unknown, decode: (data: string) => T | null): T | null {
+  if (!payload || typeof payload !== "object" || !("candidates" in payload)) return null;
+  const candidates = (payload as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates)) return null;
 
-  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
-    const step = steps[stepIndex];
-    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
-    const content = (step as { content?: unknown }).content;
-    if (!Array.isArray(content)) continue;
-    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
-      const part = content[partIndex];
-      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
-      const data = (part as { data?: unknown }).data;
-      if (typeof data === "string" && isValidGeminiWavBase64(data)) return data;
+  for (let candidateIndex = candidates.length - 1; candidateIndex >= 0; candidateIndex -= 1) {
+    const candidate = candidates[candidateIndex];
+    if (!candidate || typeof candidate !== "object" || !("content" in candidate)) continue;
+    const content = (candidate as { content?: unknown }).content;
+    if (!content || typeof content !== "object" || !("parts" in content)) continue;
+    const parts = (content as { parts?: unknown }).parts;
+    if (!Array.isArray(parts)) continue;
+
+    for (let partIndex = parts.length - 1; partIndex >= 0; partIndex -= 1) {
+      const part = parts[partIndex];
+      if (!part || typeof part !== "object" || !("inlineData" in part)) continue;
+      const inlineData = (part as { inlineData?: unknown }).inlineData;
+      if (!inlineData || typeof inlineData !== "object" || !("data" in inlineData)) continue;
+      const data = (inlineData as { data?: unknown }).data;
+      if (typeof data !== "string") continue;
+      const decoded = decode(data);
+      if (decoded !== null) return decoded;
     }
   }
   return null;
 }
 
 export function extractGeminiAudioBase64(payload: unknown): string | null {
-  const data = findGeminiAudioBase64(payload);
-  return data && isValidGeminiWavBase64(data) ? data : null;
+  return findGeminiAudio(payload, (data) => isValidGeminiWavBase64(data) ? data : null);
 }
 
 export function extractGeminiAudioBytes(payload: unknown, observe?: AudioExtractionObserver): Uint8Array | null {
-  if (!payload || typeof payload !== "object" || !("steps" in payload)) return null;
-  const steps = (payload as { steps?: unknown }).steps;
-  if (!Array.isArray(steps)) return null;
-
-  for (let stepIndex = steps.length - 1; stepIndex >= 0; stepIndex -= 1) {
-    const step = steps[stepIndex];
-    if (!step || typeof step !== "object" || !("type" in step) || step.type !== "model_output" || !("content" in step)) continue;
-    const content = (step as { content?: unknown }).content;
-    if (!Array.isArray(content)) continue;
-    for (let partIndex = content.length - 1; partIndex >= 0; partIndex -= 1) {
-      const part = content[partIndex];
-      if (!part || typeof part !== "object" || !("type" in part) || part.type !== "audio" || !("data" in part)) continue;
-      const data = (part as { data?: unknown }).data;
-      if (typeof data !== "string") continue;
-      const bytes = decodeGeminiWavBase64(data, observe);
-      if (bytes) return bytes;
-    }
-  }
-  return null;
+  return findGeminiAudio(payload, (data) => decodeGeminiWavBase64(data, observe));
 }
 
 export function buildGeminiTtsRequest(text: string, voice: string, style: string) {
   return {
-    model: "gemini-3.8-flash-tts",
-    input: [{
-      type: "user_input",
-      content: [{
-        type: "text",
-        text,
-        annotations: [{ type: "speech_metadata", style }],
-      }],
+    contents: [{
+      parts: [{ text: `${style}\n\n${text}` }],
     }],
-    response_format: { type: "audio", mime_type: "audio/wav" },
-    generation_config: { speech_config: [{ voice }] },
+    generationConfig: {
+      responseModalities: ["AUDIO"],
+      speechConfig: {
+        voiceConfig: {
+          prebuiltVoiceConfig: { voiceName: voice },
+        },
+      },
+    },
   };
 }
 

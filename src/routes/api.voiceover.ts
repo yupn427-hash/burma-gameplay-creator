@@ -253,7 +253,7 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
             return fail("Gemini API Key မရှိသေးပါ။ Cloudflare Worker Secret ထဲမှာ GEMINI_API_KEY ကို သတ်မှတ်ပါ။", 503);
           }
 
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent", {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
             body: JSON.stringify(buildGeminiTtsRequest(text, voice, style)),
@@ -311,7 +311,7 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
               "X-Request-ID": requestId,
               "Content-Type": "application/json; charset=utf-8",
               "X-Content-Type-Options": "nosniff",
-              "X-Voiceover-Payload": "gemini-interactions",
+              "X-Voiceover-Payload": "gemini-generate-content",
             },
           });
         } catch (error) {

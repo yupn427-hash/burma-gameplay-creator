@@ -170,7 +170,7 @@ describe("Voice Over Studio", () => {
 
   it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
     const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: audioWavBase64 }] }] };
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
@@ -266,7 +266,7 @@ describe("Voice Over Studio", () => {
     ["mixed", "ဒီနေ့ Gameplay မှာ map awareness နဲ့ positioning ကို သေချာကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချသွားပါမယ်။ "],
   ] as const)("generates a long %s script through multiple WAV API chunks", async (language, sentence) => {
     const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-chunk-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify(geminiResponse), {
@@ -298,7 +298,7 @@ describe("Voice Over Studio", () => {
 
   it("preserves successful WAV segments after a quota failure and resumes only missing segments", async () => {
     const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
-    const geminiResponse = { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] };
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] };
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-resume-test") });
     Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
     const fetchMock = vi.fn()
