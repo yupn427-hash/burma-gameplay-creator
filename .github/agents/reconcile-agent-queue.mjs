@@ -311,6 +311,24 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
       task.retry_after = new Date(failure.retry_after).toISOString();
       task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
       task.checkpoint = preserveCheckpoint(task.checkpoint, "Quota deferral does not consume the implementation retry budget.");
+    } else if (kind === "validation_error") {
+      if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
+        task.status = "blocked";
+        task.retry_after = null;
+        task.blocked_reason = "Maximum automatic attempts reached after validation failure: " + task.last_error;
+      } else {
+        const requestedRetryAt = Date.parse(failure.retry_after);
+        task.status = "retry_wait";
+        task.retry_after = Number.isFinite(requestedRetryAt) && requestedRetryAt > now
+          ? new Date(requestedRetryAt).toISOString()
+          : new Date(now + 6 * 3600_000).toISOString();
+        task.checkpoint = preserveCheckpoint(task.checkpoint, "Validation failure is scheduled for a bounded retry after QA or deterministic validation evidence is corrected.");
+      }
+    } else if (kind === "publish_error" || kind === "github_permissions") {
+      task.status = "retry_wait";
+      task.retry_after = new Date(now + 24 * 3600_000).toISOString();
+      task.attempt_count = Math.max(0, (task.attempt_count ?? 1) - 1);
+      task.checkpoint = preserveCheckpoint(task.checkpoint, "Publication failure does not consume an implementation attempt; retry is deferred for Owner review.");
     } else if (["rate_limit", "transient_error", "unknown_error"].includes(kind)) {
       if ((task.attempt_count ?? 0) >= MAX_ATTEMPTS) {
         task.status = "blocked";
