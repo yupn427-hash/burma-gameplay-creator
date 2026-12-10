@@ -969,12 +969,13 @@ jobs:
           BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
+          CONTENT_ONLY: ${{ needs.generate.outputs.content_only }}
         run: |
           set -euo pipefail
           test -s "$PATCH_SHA_FILE"
           test -s "$REVIEW_EVIDENCE"
           PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
-          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
+          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" --arg content_only "$CONTENT_ONLY" '
             .schema_version == 1 and
             .review_gate.passed == true and
             .security_scan.gate == "PASS" and
@@ -1634,6 +1635,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          TASK: ${{ needs.generate.outputs.task }}
         run: |
           set -euo pipefail
           PR_NUMBER="${PR_URL##*/}"
