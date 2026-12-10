@@ -168,7 +168,7 @@ test("Gemini provider returns the final Retry-After delay for queue-level schedu
       };
     },
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(result.response.status, 503);
   assert.equal(result.retryDelaySeconds, 120);
 });
