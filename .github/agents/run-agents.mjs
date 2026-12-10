@@ -69,6 +69,7 @@ const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
 const ALLOWED_REPAIR_FILES_PATH = process.env.AGENT_ALLOWED_REPAIR_FILES_PATH || "";
 const providerUsage = createProviderUsageTracker();
+const agentRuntimeEvidence = [];
 
 async function readAllowedRepairFiles() {
   if (!ALLOWED_REPAIR_FILES_PATH) throw new Error("AGENT_ALLOWED_REPAIR_FILES_PATH is required in Debugger mode.");
@@ -240,7 +241,15 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
     const error = new Error(agentLabel + " returned malformed JSON (HTTP " + response.status + "; finish reason: " + finishReason + "; " + detail + "; response chars: " + output.length + "; parser: " + parserDetail + ").");
     error.providerStatus = Number(response.status)||200; error.providerCode = "MALFORMED_RESPONSE"; error.cause = cause; throw error;
   }
-  return contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+  const validated = contractRole ? validateAgentOutput(contractRole, parsed) : parsed;
+  agentRuntimeEvidence.push({
+    agent: agentKey,
+    provider,
+    http_status: Number(response.status),
+    finish_reason: finishReason,
+    response_chars: output.length,
+  });
+  return validated;
 }
 async function askAgent(role, prompt, context, contractRole = null, sourceAgentOverride = null) {
   const targetAgent = contractRole || agentKeyForRole(role);
@@ -621,12 +630,24 @@ if (postGenerationAction === "qa_review") {
   const finalFiles = existingFiles.map(({ path: filePath, content }) => ({ path: filePath, content }));
   const securityScan = scanSourceFiles(existingFiles);
   if (securityScan.gate !== "PASS") throw new Error("Deterministic security scan blocked no-op verification.");
+  const runtimeEvidence = {
+    schema_version: 1,
+    task_mode: TASK_MODE,
+    task_id: TASK_ID || null,
+    issue_number: ISSUE_NUMBER ? Number(ISSUE_NUMBER) : null,
+    queue_snapshot_present: Boolean(QUEUE_SNAPSHOT_TEXT.trim()),
+    task_context_resolved: true,
+    event_name: process.env.GITHUB_EVENT_NAME || null,
+    workflow_name: process.env.GITHUB_WORKFLOW || null,
+    agent_responses: agentRuntimeEvidence,
+  };
   const review = await runIndependentReviewTracks({
     runQa: () => askAgent(qaRole,
       "Task:\n" + TASK + "\n\nAcceptance criteria:\n" + JSON.stringify(acceptanceCriteriaForReview) +
       "\n\nDeveloper's criterion-by-criterion existing implementation evidence:\n" + JSON.stringify(developerNoChangeEvidence) +
       "\n\nExisting source and test files (read-only evidence):\n" + JSON.stringify(finalFiles) +
-      "\n\nReview whether every criterion is already satisfied. Do not claim tests were executed. Approve only if source and tests demonstrably satisfy every criterion.",
+      "\n\nTrusted workflow runtime evidence, recorded after task-context validation and successful Agent responses:\n" + JSON.stringify(runtimeEvidence) +
+      "\n\nReview every criterion using the appropriate evidence type. Use runtime evidence only for runtime/dispatch/context assertions; use source and tests for implementation behavior. Do not claim tests were executed unless the evidence says they were. Approve only when each criterion is demonstrably satisfied.",
       context, "qa"),
     runSecurity: () => askAgent(securityRole,
       "Task:\n" + TASK + "\n\nExisting source and test files (read-only evidence):\n" + JSON.stringify(finalFiles) +
@@ -641,7 +662,7 @@ if (postGenerationAction === "qa_review") {
     files: item.files.map((filePath) => ({ path: filePath, sha256: byPath.get(filePath) })),
   }));
   const noOpEvidence = {
-    schema_version: 1,
+    schema_version: 2,
     outcome: "no_changes",
     task_id: TASK_ID || null,
     issue_number: process.env.AGENT_ISSUE_NUMBER ? Number(process.env.AGENT_ISSUE_NUMBER) : null,
@@ -651,6 +672,7 @@ if (postGenerationAction === "qa_review") {
     run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT || 1),
     acceptance_criteria: acceptanceCriteriaForReview,
     no_change_evidence: mappedEvidence,
+    runtime_evidence: runtimeEvidence,
     security_scan: securityScan,
     reviewers: { qa: review.qa, security: review.security },
     review_gate: { passed: review.passed, blockers: review.blockers },
