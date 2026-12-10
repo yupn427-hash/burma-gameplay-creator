@@ -317,6 +317,64 @@ test("agent output-contract failures receive a bounded retry and block after the
   assert.match(exhausted.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
 });
 
+test("validation failures receive a bounded six-hour retry and block after the attempt limit", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  const makeComment = (id = 601) => {
+    const payload = Buffer.from(JSON.stringify({
+      kind: "validation_error",
+      retry_after: null,
+      message: "Independent QA or deterministic validation did not pass.",
+    })).toString("base64");
+    return { id, created_at: "2026-12-02T00:00:00.001Z", user: bot, body: "<!-- agent-task-failure:" + payload + " -->" };
+  };
+  const retry = await reconcileQueue(queueWith(), {
+    getIssueComments: async () => [makeComment()],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after validation failure evidence"); },
+    now,
+  });
+  assert.equal(retry.queue.tasks[0].status, "retry_wait");
+  assert.equal(retry.queue.tasks[0].failure_kind, "validation_error");
+  assert.equal(Date.parse(retry.queue.tasks[0].retry_after), now + 6 * 3600_000);
+  assert.equal(retry.queue.tasks[0].attempt_count, 2);
+
+  const exhaustedQueue = queueWith();
+  exhaustedQueue.tasks[0].attempt_count = 4;
+  const exhausted = await reconcileQueue(exhaustedQueue, {
+    getIssueComments: async () => [makeComment(602)],
+    getPullRequest: async () => { throw new Error("PR lookup must not run after exhausted validation failure"); },
+    now,
+  });
+  assert.equal(exhausted.queue.tasks[0].status, "blocked");
+  assert.equal(exhausted.queue.tasks[0].retry_after, null);
+  assert.match(exhausted.queue.tasks[0].blocked_reason, /Maximum automatic attempts reached/);
+});
+
+test("publication failures restore one implementation attempt and defer retry for 24 hours", async () => {
+  const now = Date.parse("2026-12-02T00:00:00.000Z");
+  for (const kind of ["publish_error", "github_permissions"]) {
+    const payload = Buffer.from(JSON.stringify({
+      kind,
+      retry_after: null,
+      message: "The validated patch could not be published.",
+    })).toString("base64");
+    const result = await reconcileQueue(queueWith(), {
+      getIssueComments: async () => [{
+        id: kind === "publish_error" ? 611 : 612,
+        created_at: "2026-12-02T00:00:00.001Z",
+        user: bot,
+        body: "<!-- agent-task-failure:" + payload + " -->",
+      }],
+      getPullRequest: async () => { throw new Error("PR lookup must not run after publication failure evidence"); },
+      now,
+    });
+    assert.equal(result.queue.tasks[0].status, "retry_wait");
+    assert.equal(result.queue.tasks[0].failure_kind, kind);
+    assert.equal(result.queue.tasks[0].attempt_count, 1);
+    assert.equal(Date.parse(result.queue.tasks[0].retry_after), now + 24 * 3600_000);
+    assert.match(result.queue.tasks[0].checkpoint, /does not consume an implementation attempt/);
+  }
+});
+
 test("monthly quota failure waits for the provider window without paid fallback", async () => {
   const now = Date.parse("2026-12-02T00:00:00.000Z");
   const payload = Buffer.from(JSON.stringify({
