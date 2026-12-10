@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_PROVIDER_ROLES, createProviderUsageTracker, resolveAgentProviderForRole } from "./agent-provider-routing.mjs";
+import { AGENT_PROVIDER_ROLES, createProviderUsageTracker, resolveAgentFallbackForRole, resolveAgentProviderForRole } from "./agent-provider-routing.mjs";
 
 test("exposes only core Agent and on-demand specialist provider routes", () => {
   assert.deepEqual(AGENT_PROVIDER_ROLES, [
@@ -99,8 +99,7 @@ test("legacy QA and Security aliases fail closed on non-Gemini configuration", (
 });
 
 
-test("Gemini role routing exposes Groq only as an optional fallback", async () => {
-  const { resolveAgentFallbackForRole } = await import("./agent-provider-routing.mjs");
+test("Gemini role routing exposes Groq only as an optional fallback", () => {
   assert.equal(resolveAgentFallbackForRole("chief", { GROQ_API_KEY: "groq-test" }).provider, "groq");
   assert.equal(resolveAgentFallbackForRole("qa", {}), null);
 });
