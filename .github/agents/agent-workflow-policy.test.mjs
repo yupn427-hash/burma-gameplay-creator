@@ -42,6 +42,17 @@ test("Agent Team accepts Owner-authorized direct dispatch and trusted orchestrat
   assert.match(workflow, /The workflow publishes a validated PR; the repository Owner must review and merge it manually/);
 });
 
+test("Agent validation isolates Check 6 and restores trusted Debugger context", async () => {
+  const workflow = await readFile(teamPath, "utf8");
+  const source = await readFile(new URL("./run-agents.mjs", import.meta.url), "utf8");
+  assert.match(workflow, /! -name 'check-6-harness\.test\.mjs'/);
+  assert.match(workflow, /docker run --rm[\\s\\S]*?--network none[\\s\\S]*?node --test \.github\/agents\/check-6-harness\.test\.mjs/);
+  assert.match(workflow, /AGENT_QUEUE_SNAPSHOT_PATH: \\$\\{\\{ inputs\.context_artifact_run_id != '' && '\/tmp\/debugger-agent-context\/queue\.json'/);
+  assert.match(workflow, /AGENT_TASK_ID: \\$\\{\\{ inputs\.context_artifact_run_id != '' && inputs\.task_id \\|\\| '' \\}\\}/);
+  assert.match(workflow, /agent-queue-context-\\$\\{\\{ inputs\.context_artifact_run_id \\}\\}/);
+  assert.match(source, /never cite package\.json, lockfiles, root configuration files, workflow files, or other repository metadata/);
+});
+
 test("App Audit remains a separate Manual-only workflow", async () => {
   const workflow = await readFile(auditPath, "utf8");
   assert.match(workflow, /^on:\n  workflow_dispatch:/m);
