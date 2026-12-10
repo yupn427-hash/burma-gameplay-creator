@@ -19,6 +19,8 @@ concurrency:
 jobs:
   authorize:
     name: Validate App Task Issue
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
