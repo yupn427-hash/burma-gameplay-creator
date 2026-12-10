@@ -480,8 +480,8 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const task = String(process.env.TASK || "");
-          const contentOnly = /\\b(content[- ]only|copy[- ]only|text[- ]only)\\b/i.test(task);
-          const contentTask = /(caption|hashtag|thumbnail|gaming content|tiktok|youtube shorts|content idea|content generation|script|မြန်မာစာ|မြန်မာ gamer)/i.test(task);
+          const contentOnly = /\b(content[- ]only|copy[- ]only|text[- ]only)\b/i.test(task);
+          const contentTask = /(caption|hashtag|thumbnail|gaming content|gameplay|tiktok|youtube shorts|content idea|content generation|script|မြန်မာစာ|မြန်မာ gamer|ခေါင်းစဉ်|ဖော်ပြချက်|စာတန်း|ပုံသေး|ဂိမ်းကွန်တင့်)/i.test(task);
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `content_only=${contentOnly}\ncontent_task=${contentTask}\n`);
           NODE
       - name: Load last five task summaries from the originating Issue
@@ -503,7 +503,7 @@ jobs:
             .filter((body) => body.includes(marker))
             .map((body) => body.slice(body.indexOf(marker) + marker.length).trim())
             .filter(Boolean).slice(-5);
-          const history = summaries.map((summary, index) => `${index + 1}. ${summary}`).join("\\n");
+          const history = summaries.map((summary, index) => `${index + 1}. ${summary}`).join("\n");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `history<<AGENT_TASK_HISTORY_EOF\n${history}\nAGENT_TASK_HISTORY_EOF\n`);
           NODE
       - name: Build task prompt with history and Burmese gaming-content guidance
@@ -519,7 +519,7 @@ jobs:
           import fs from "node:fs";
           const task = String(process.env.TASK || "");
           const history = process.env.TASK_MODE === "queue" ? "" : String(process.env.TASK_HISTORY || "").trim();
-          const memory = history ? "\\n\\nPREVIOUS TASK MEMORY (same Issue/repository; preserve game identity):\\n" + history : "";
+          const memory = history ? "\n\nPREVIOUS TASK MEMORY (same Issue/repository; preserve game identity):\n" + history : "";
           const guidance = process.env.CONTENT_TASK === "true" ? [
             "",
             "BURMA GAMEPLAY CREATOR CONTENT STYLE:",
@@ -527,7 +527,7 @@ jobs:
             "- Mix Burmese and English hashtags naturally; do not add irrelevant tags.",
             "- Always return Thumbnail Idea, Thumbnail Text, and Color Suggestion, not just a text idea.",
             "- Preserve the named game context exactly; never mix Mobile Legends, PUBG, Honor of Kings, or other games."
-          ].join("\\n") : "";
+          ].join("\n") : "";
           const prompt = task + memory + guidance;
           const delimiter = `AGENT_TASK_PROMPT_${process.env.GITHUB_RUN_ID}_${process.env.GITHUB_RUN_ATTEMPT}`;
           fs.appendFileSync(process.env.GITHUB_ENV, `AGENT_TASK<<${delimiter}\n${prompt}\n${delimiter}\n`);
@@ -929,11 +929,13 @@ jobs:
           name: agent-independent-review-${{ github.run_id }}
           path: /tmp/agent-review
       - name: Download independent QA evidence
+        if: ${{ needs.generate.outputs.content_only != 'true' }}
         uses: actions/download-artifact@v4
         with:
           name: agent-qa-review-${{ github.run_id }}
           path: /tmp/agent-qa
       - name: Bind QA evidence to the exact security-reviewed patch
+        if: ${{ needs.generate.outputs.content_only != 'true' }}
         env:
           PATCH_SHA_FILE: /tmp/agent-patch/agent.patch.sha256
           REVIEW_EVIDENCE: /tmp/agent-review/agent-independent-review.json
@@ -944,7 +946,7 @@ jobs:
         run: |
           set -euo pipefail
           PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
-          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
+          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" --arg content_only "$CONTENT_ONLY" '
             .schema_version == 1 and
             .patch_sha256 == $patch and
             .base_sha == $base and
@@ -981,7 +983,7 @@ jobs:
             .base_sha == $base and
             .run_id == $run_id and
             .run_attempt == $attempt and
-            .reviewers.qa.approved == true and
+            (if $content_only == "true" then true else .reviewers.qa.approved == true end) and
             .reviewers.security.approved == true
           ' "$REVIEW_EVIDENCE" >/dev/null
           echo "Independent review evidence is bound to base SHA $BASE_SHA, run $RUN_ID attempt $RUN_ATTEMPT and patch SHA-256 $PATCH_SHA."
@@ -1679,6 +1681,7 @@ jobs:
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || 1 }}
+          TASK: ${{ needs.generate.outputs.task }}
         run: |
           set -euo pipefail
           INPUT=/tmp/agent-noop/agent-noop-evidence.json
@@ -1720,4 +1723,9 @@ jobs:
           Task: $TASK_ID
           Base commit: $BASE_SHA
           Workflow run: $RUN_ID (attempt $RUN_ATTEMPT)
-          Independent QA, Security and exact-base deterministic validation passed. No source changes were required."
+          Independent QA, Security and exact-base deterministic validation passed. No source changes were required.
+
+          <!-- agent-task-memory-v1 -->
+          Task ID: $TASK_ID
+          Task summary: $(printf '%s' "$TASK" | tr '\n' ' ' | cut -c1-500)
+          Outcome: no_changes."
