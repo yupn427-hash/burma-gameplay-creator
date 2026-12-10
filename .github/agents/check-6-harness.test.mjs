@@ -103,7 +103,7 @@ function buildMockFetchSource() {
   ].join("\n");
 }
 
-test("Check 6: isolated Debugger → QA → Security Harness", async (t) => {
+test("Check 6: isolated Debugger and Security Harness; QA runs in a separate workflow job", async (t) => {
   await assertNetworkNamespaceIsolated();
 
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), "check-6-harness-"));
@@ -182,7 +182,7 @@ test("Check 6: isolated Debugger → QA → Security Harness", async (t) => {
   ].join("\n"));
 
   const mockCalls = JSON.parse(await readFile(mockReportPath, "utf8"));
-  assert.deepEqual(mockCalls, { debugger: 1, qa: 1, security: 1 });
+  assert.deepEqual(mockCalls, { debugger: 1, qa: 0, security: 1 });
 
   const reviewEvidence = JSON.parse(await readFile(reviewArtifactPath, "utf8"));
   assert.equal(reviewEvidence.review_gate?.passed, true);
