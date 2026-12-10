@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { packContext, validateDispatcherRun, verifyContext } from "./agent-context-artifact.mjs";
+import { packContext, verifyContext } from "./agent-context-artifact.mjs";
 
 function task(id, status = "in_progress") {
   return {
