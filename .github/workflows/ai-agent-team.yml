@@ -730,8 +730,20 @@ jobs:
 
   report-failure:
     name: Report classified task failure to originating issue
-    needs: [generate]
-    if: ${{ always() && needs.generate.result == 'failure' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    needs: [generate, qa-review, validate, debug-repair, qa-review-repaired, validate-repaired, validate-noop, publish, publish-noop]
+    if: >-
+      ${{ always() &&
+        (needs.generate.result == 'failure' ||
+         needs.qa-review.result == 'failure' ||
+         needs.validate.result == 'failure' ||
+         needs.debug-repair.result == 'failure' ||
+         needs.qa-review-repaired.result == 'failure' ||
+         needs.validate-repaired.result == 'failure' ||
+         needs.validate-noop.result == 'failure' ||
+         needs.publish.result == 'failure' ||
+         needs.publish-noop.result == 'failure') &&
+        (inputs.issue_number != '' || github.event.issue.number != '')
+      }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -752,9 +764,16 @@ jobs:
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
           TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
+          FAILURE_STAGE: ${{ (needs.publish.result == 'failure' || needs.publish-noop.result == 'failure') && 'publish' || (needs.validate-repaired.result == 'failure' || needs.validate-noop.result == 'failure' || needs.validate.result == 'failure' || needs.debug-repair.result == 'failure') && 'validation' || (needs.qa-review-repaired.result == 'failure' || needs.qa-review.result == 'failure') && 'qa' || 'generate' }}
         run: |
           set -euo pipefail
-          if [ "$TASK_ERROR_KIND" = "task_input_error" ]; then
+          if [ "$FAILURE_STAGE" = "publish" ]; then
+            RETRY_AFTER="$(date -u -d '+24 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg retry "$RETRY_AFTER" '{kind: "publish_error", retry_after: $retry, message: "The validated Agent Team patch could not be published. Owner review is required before retry."}' > /tmp/agent-error.json
+          elif [ "$FAILURE_STAGE" = "validation" ] || [ "$FAILURE_STAGE" = "qa" ]; then
+            RETRY_AFTER="$(date -u -d '+6 hours' +%Y-%m-%dT%H:%M:%SZ)"
+            jq -n --arg stage "$FAILURE_STAGE" --arg retry "$RETRY_AFTER" '{kind: "validation_error", retry_after: $retry, message: ("Agent Team " + $stage + " review or deterministic validation did not pass.")}' > /tmp/agent-error.json
+          elif [ "$TASK_ERROR_KIND" = "task_input_error" ]; then
             jq -n --arg kind "$TASK_ERROR_KIND" --arg reason "$TASK_ERROR_REASON" --arg message "$TASK_ERROR_MESSAGE" \
               '{kind: $kind, reason_code: $reason, retry_after: null, message: $message}' > /tmp/agent-error.json
           elif [ -s /tmp/agent-error/agent-error.json ] && jq -e 'type == "object" and (.kind | type == "string") and (.kind | length > 0)' /tmp/agent-error/agent-error.json >/dev/null 2>&1; then
@@ -769,6 +788,7 @@ jobs:
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "<!-- agent-task-failure:$ENCODED -->
           **Agent task failure checkpoint**
           Task: $TASK_ID
+          Stage: $FAILURE_STAGE
           Classification: $KIND
           Retry after: $RETRY_AFTER
           Detail: $MESSAGE
