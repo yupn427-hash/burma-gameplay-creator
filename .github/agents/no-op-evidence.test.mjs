@@ -85,6 +85,9 @@ test("rejects App Issue runtime evidence with mismatched Task ID or Queue Snapsh
   evidence.runtime_evidence.task_id = "app-issue-42";
   evidence.runtime_evidence.queue_snapshot_present = true;
   assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
+  evidence.runtime_evidence.queue_snapshot_present = false;
+  evidence.runtime_evidence.event_name = "workflow_dispatch";
+  assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
 });
 
 test("rejects runtime evidence that records failed or empty Agent responses", () => {
