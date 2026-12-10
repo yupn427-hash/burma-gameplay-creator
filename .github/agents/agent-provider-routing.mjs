@@ -41,6 +41,15 @@ export function resolveAgentProviderForRole(role, env = process.env) {
   return resolveAgentProvider({ ...env, AGENT_PROVIDER: "gemini" });
 }
 
+export function resolveAgentFallbackForRole(role, env = process.env) {
+  const canonicalRole = ROLE_ALIASES[role] || role;
+  if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
+    throw new Error("Unknown Agent provider fallback route: " + String(role));
+  }
+  if (typeof env.GROQ_API_KEY !== "string" || !env.GROQ_API_KEY.trim()) return null;
+  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "groq" });
+}
+
 export function createProviderUsageTracker() {
   const providers = new Map();
   function record(agent, provider, response, usage = {}) {
