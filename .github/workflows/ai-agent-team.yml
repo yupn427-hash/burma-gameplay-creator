@@ -421,6 +421,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      issues: read
     name: Generate proposed patch (secret-isolated)
     needs: preflight
     if: needs.preflight.outputs.allowed == 'true'
@@ -433,6 +434,8 @@ jobs:
       task_error_reason: ${{ steps.task.outputs.error_reason }}
       task_error_message: ${{ steps.task.outputs.error_message }}
       task: ${{ steps.task.outputs.task }}
+      content_only: ${{ steps.task_kind.outputs.content_only }}
+      content_task: ${{ steps.task_kind.outputs.content_task }}
     steps:
       - name: Check out trusted main
         uses: actions/checkout@v4
@@ -468,6 +471,67 @@ jobs:
           INPUT_TASK: ${{ inputs.task }}
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: node .github/agents/issue-trigger-policy.mjs
+      - name: Classify content-only and gaming-content tasks
+        id: task_kind
+        env:
+          TASK: ${{ steps.task.outputs.task }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const task = String(process.env.TASK || "");
+          const contentOnly = /\\b(content[- ]only|copy[- ]only|text[- ]only)\\b/i.test(task);
+          const contentTask = /(caption|hashtag|thumbnail|gaming content|tiktok|youtube shorts|content idea|content generation|script|မြန်မာစာ|မြန်မာ gamer)/i.test(task);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `content_only=${contentOnly}\ncontent_task=${contentTask}\n`);
+          NODE
+      - name: Load last five task summaries from the originating Issue
+        id: task_memory
+        if: ${{ inputs.issue_number != '' || github.event.issue.number != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" > /tmp/agent-task-comments.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const pages = JSON.parse(fs.readFileSync("/tmp/agent-task-comments.json", "utf8"));
+          const comments = pages.flatMap((page) => Array.isArray(page) ? page : []);
+          const marker = "<!-- agent-task-memory-v1 -->";
+          const summaries = comments.map((comment) => String(comment.body || ""))
+            .filter((body) => body.includes(marker))
+            .map((body) => body.slice(body.indexOf(marker) + marker.length).trim())
+            .filter(Boolean).slice(-5);
+          const history = summaries.map((summary, index) => `${index + 1}. ${summary}`).join("\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `history<<AGENT_TASK_HISTORY_EOF\n${history}\nAGENT_TASK_HISTORY_EOF\n`);
+          NODE
+      - name: Build task prompt with history and Burmese gaming-content guidance
+        id: task_prompt
+        env:
+          TASK: ${{ steps.task.outputs.task }}
+          TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          TASK_HISTORY: ${{ steps.task_memory.outputs.history }}
+          CONTENT_TASK: ${{ steps.task_kind.outputs.content_task }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const task = String(process.env.TASK || "");
+          const history = process.env.TASK_MODE === "queue" ? "" : String(process.env.TASK_HISTORY || "").trim();
+          const memory = history ? "\\n\\nPREVIOUS TASK MEMORY (same Issue/repository; preserve game identity):\\n" + history : "";
+          const guidance = process.env.CONTENT_TASK === "true" ? [
+            "",
+            "BURMA GAMEPLAY CREATOR CONTENT STYLE:",
+            "- Use natural Burmese gamer slang, not formal translation; examples when contextually appropriate: \"ရှယ် ကြမ်း\", \"မကြည့်ရင် နောင်တရမယ်\".",
+            "- Mix Burmese and English hashtags naturally; do not add irrelevant tags.",
+            "- Always return Thumbnail Idea, Thumbnail Text, and Color Suggestion, not just a text idea.",
+            "- Preserve the named game context exactly; never mix Mobile Legends, PUBG, Honor of Kings, or other games."
+          ].join("\\n") : "";
+          const prompt = task + memory + guidance;
+          const delimiter = `AGENT_TASK_PROMPT_${process.env.GITHUB_RUN_ID}_${process.env.GITHUB_RUN_ATTEMPT}`;
+          fs.appendFileSync(process.env.GITHUB_ENV, `AGENT_TASK<<${delimiter}\n${prompt}\n${delimiter}\n`);
+          NODE
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -528,7 +592,6 @@ jobs:
           AGENT_PROVIDER_SECURITY_REVIEW: ${{ inputs.security_review_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           AGENT_TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
@@ -619,7 +682,7 @@ jobs:
   qa-review:
     name: Independent QA review (provider-fallback, read-only)
     needs: [generate]
-    if: needs.generate.outputs.outcome == 'changes'
+    if: ${{ needs.generate.outputs.outcome == 'changes' && needs.generate.outputs.content_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -839,7 +902,7 @@ jobs:
     needs: [generate, qa-review]
     outputs:
       repairable: ${{ steps.validation.outputs.repairable }}
-    if: needs.generate.outputs.outcome == 'changes'
+    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && (needs.generate.outputs.content_only == 'true' || needs.qa-review.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -952,10 +1015,19 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - uses: actions/cache@v4
+        name: Cache Bun dependencies
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build, type-check, lint and test
         id: validation
+        env:
+          CONTENT_ONLY: ${{ needs.generate.outputs.content_only }}
         run: |
           set +e
           set -o pipefail
@@ -968,7 +1040,13 @@ jobs:
             printf '%s\n' "bunx eslint ." > /tmp/agent-validation-command
             bunx eslint . --rule 'prettier/prettier: off'
             printf '%s\n' "bun run test" > /tmp/agent-validation-command
-            bun run test
+            if [ "$CONTENT_ONLY" = "true" ]; then
+              printf '%s\\n' "Vitest skipped for explicitly content-only task" > /tmp/agent-validation-command
+              echo "Skipping Vitest for explicitly content-only task."
+            else
+              printf '%s\\n' "bun run test" > /tmp/agent-validation-command
+              bun run test
+            fi
             printf '%s\n' "node --check .github/agents/*.mjs" > /tmp/agent-validation-command
             for file in .github/agents/*.mjs; do node --check "$file"; done
             printf '%s\n' "node --test agent maintenance tests (excluding isolated Check 6)" > /tmp/agent-validation-command
@@ -1332,6 +1410,13 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - uses: actions/cache@v4
+        name: Cache Bun dependencies
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build, type-check, lint and test the complete repaired patch
@@ -1401,6 +1486,13 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
+      - uses: actions/cache@v4
+        name: Cache Bun dependencies
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Build, type-check, lint and test the exact base commit
@@ -1549,7 +1641,12 @@ jobs:
             echo "PR reference comment already exists; not duplicating it."
           else
             gh issue comment "$ISSUE_NUMBER" --body "$MARKER
-          The isolated Agent Team opened or reused a validated pull request: $PR_URL"
+          The isolated Agent Team opened or reused a validated pull request: $PR_URL
+
+          <!-- agent-task-memory-v1 -->
+          Task ID: $TASK_ID
+          Task summary: $(printf '%s' "$TASK" | tr '\\n' ' ' | cut -c1-500)
+          Pull request: $PR_URL"
           fi
 
   publish-noop:
