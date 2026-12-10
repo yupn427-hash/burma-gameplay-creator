@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { classifyGeminiFailure } from "./quota-policy.mjs";
 import { fetchAgentModel } from "./model-provider.mjs";
-import { resolveAgentProviderForRole, createProviderUsageTracker } from "./agent-provider-routing.mjs";
+import { resolveAgentProviderForRole, resolveAgentFallbackForRole, createProviderUsageTracker } from "./agent-provider-routing.mjs";
 import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveAgentTaskContext } from "./queue-task-context.mjs";
 import { invokeGoalPlanner } from "./goal-planner.mjs";
 import { formatProjectContext, selectProjectContextFiles, selectRequiredTaskContextFiles } from "./project-context.mjs";
@@ -188,10 +188,18 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
     ? (roleLabel.includes("security") ? "security_review" : "qa")
     : roleLabel.includes("debugger") ? "debugger" : agentKey;
   const route = resolveAgentProviderForRole(routeRole);
+  const fallbackRoute = resolveAgentFallbackForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff) + "\n\nPROJECT CONTEXT:\n" + context;
-  const { response, payload, retryDelaySeconds = 0 } = await fetchAgentModel({
-    provider, model, apiKey, accountId, systemPrompt: role, inputText, signal,
+  const { response, payload, retryDelaySeconds = 0, provider: actualProvider = provider, fallbackFrom, primaryStatus } = await fetchAgentModel({
+    provider, model, apiKey, accountId,
+    ...(fallbackRoute ? {
+      fallbackProvider: fallbackRoute.provider,
+      fallbackModel: fallbackRoute.model,
+      fallbackApiKey: fallbackRoute.apiKey,
+      fallbackAccountId: fallbackRoute.accountId,
+    } : {}),
+    systemPrompt: role, inputText, signal,
     responseSchema: provider === "gemini"
       ? contractRole === "chief"
         ? CHIEF_RESPONSE_SCHEMA
@@ -213,7 +221,13 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
     total_tokens: Number(payload?.usageMetadata?.totalTokenCount) || 0,
     estimated: payload?.usageMetadata?.usageEstimated === true,
   };
-  providerUsage.record(agentKey, provider, response, usage);
+  if (fallbackFrom) {
+    providerUsage.record(agentKey, "gemini", { ok: false }, {});
+    console.log("AGENT_PROVIDER_FALLBACK " + JSON.stringify({
+      agent: agentKey, from: fallbackFrom, to: actualProvider, primary_status: primaryStatus,
+    }));
+  }
+  providerUsage.record(agentKey, actualProvider, response, usage);
   if (!response.ok) {
     const providerError = payload?.error || {};
     const error = new Error(String(providerError.message || provider + " request failed (" + response.status + ")").slice(0, 1000));
@@ -225,7 +239,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
   const candidate = payload?.candidates?.[0], parts = candidate?.content?.parts;
   const output = Array.isArray(parts) ? parts.map((part) => part?.text || "").join("") : "";
   const finishReason = String(candidate?.finishReason || "unknown").slice(0, 80);
-  console.log("AGENT_RESPONSE " + JSON.stringify({ provider, agent: agentKey, role: role.split(/[.!?]/, 1)[0].slice(0, 60), http_status: Number(response.status)||null, finish_reason: finishReason, candidate_count: Array.isArray(payload?.candidates)?payload.candidates.length:0, part_count: Array.isArray(parts)?parts.length:0, response_chars: output.length, usage }));
+  console.log("AGENT_RESPONSE " + JSON.stringify({ provider: actualProvider, agent: agentKey, role: role.split(/[.!?]/, 1)[0].slice(0, 60), http_status: Number(response.status)||null, finish_reason: finishReason, candidate_count: Array.isArray(payload?.candidates)?payload.candidates.length:0, part_count: Array.isArray(parts)?parts.length:0, response_chars: output.length, usage }));
   const agentLabel = role.split(/[.!?]/, 1)[0] || "Agent";
   if (!output.trim()) {
     const error = new Error(agentLabel + " returned an empty response (HTTP " + response.status + "; finish reason: " + finishReason + ").");
@@ -496,11 +510,16 @@ if (MODE === "qa") {
     console.log("RESUMED PERSISTED QUEUE TASK PLAN\n" + JSON.stringify(goalPlan, null, 2));
   } else {
     const goalPlannerRoute = resolveAgentProviderForRole("goal_planner");
+    const goalPlannerFallback = resolveAgentFallbackForRole("goal_planner");
     goalPlan = await invokeGoalPlanner({
       ...goalPlannerRoute,
+      ...(goalPlannerFallback ? { fallbackApiKey: goalPlannerFallback.apiKey } : {}),
       task: TASK,
       context,
-      onUsage: ({ response, usage }) => providerUsage.record("chief", goalPlannerRoute.provider, response, usage),
+      onUsage: ({ response, usage, provider: actualProvider, fallbackFrom }) => {
+        if (fallbackFrom) providerUsage.record("chief", "gemini", { ok: false }, {});
+        providerUsage.record("chief", actualProvider || goalPlannerRoute.provider, response, usage);
+      },
     });
     console.log("VALIDATED GOAL PLAN\n" + JSON.stringify(goalPlan, null, 2));
     if (process.env.AGENT_GOAL_PLAN_PATH) {
