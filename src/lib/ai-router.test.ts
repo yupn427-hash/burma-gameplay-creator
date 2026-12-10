@@ -20,10 +20,10 @@ describe("Gemini-only provider routing", () => {
     ]);
   });
 
-  it("uses the Gemini backup credential only after the Gemini primary candidate", () => {
+  it("never uses a secondary Gemini credential when the primary is configured", () => {
     const route = resolveAiModelRoute("creator-script", "script", {
       GEMINI_API_KEY: "gemini-primary",
-      GEMINI_API_KEY_BACKUP: "gemini-backup",
+      GEMINI_API_KEY_BACKUP: "gemini-secondary",
       AI_MODEL: "gemini-test-model",
       AI_FALLBACK_PROVIDERS: "openrouter,cloudflare,openai",
       OPENAI_API_KEY: "openai-key",
@@ -33,20 +33,19 @@ describe("Gemini-only provider routing", () => {
 
     expect(route.candidates).toEqual([
       { provider: "gemini", model: "gemini-test-model", apiKeySlot: "primary" },
-      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "backup" },
     ]);
   });
 
-  it("uses the Gemini backup credential when the primary is absent", () => {
+  it("does not use a secondary Gemini credential when the primary is absent", () => {
     const route = resolveAiModelRoute("home-game-spotlight", "short input", {
-      GEMINI_API_KEY_BACKUP: "gemini-backup",
+      GEMINI_API_KEY_BACKUP: "gemini-secondary",
       AI_MODEL: "gemini-test-model",
       AI_PROVIDER: "cloudflare",
       AI: {},
     });
 
     expect(route.candidates).toEqual([
-      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "backup" },
+      { provider: "gemini", model: "gemini-test-model", apiKeySlot: "primary" },
     ]);
   });
 
@@ -74,7 +73,7 @@ describe("Gemini-only provider routing", () => {
     });
 
     expect(route.candidates.every((candidate) => candidate.provider === "gemini")).toBe(true);
-    expect(route.candidates).toHaveLength(2);
+    expect(route.candidates).toHaveLength(1);
   });
 });
 
