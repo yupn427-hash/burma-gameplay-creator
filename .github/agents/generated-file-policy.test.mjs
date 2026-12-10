@@ -28,6 +28,29 @@ test("rejects protected application files and workflow changes", () => {
   assert.equal(isAllowedGeneratedFile("package.json"), false);
 });
 
+test("blocks server-only, authenticated, generated and worker configuration paths", () => {
+  assert.equal(isAllowedGeneratedFile("src/lib/ai.server.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/subtitle-jobs.server.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/routes/_authenticated/account.tsx"), false);
+  assert.equal(isAllowedGeneratedFile("src/worker-configuration.d.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/generated/api.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/types/api.generated.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/env.d.ts"), false);
+});
+
+test("protects the policy implementation, its tests, and internal checkpoints", () => {
+  assert.equal(isAllowedGeneratedFile(".github/agents/generated-file-policy.mjs"), false);
+  assert.equal(isAllowedGeneratedFile(".github/agents/generated-file-policy.test.mjs"), false);
+  assert.equal(isAllowedGeneratedFile(".github/agents/agent-error.json"), false);
+  assert.equal(isAllowedGeneratedFile(".github/agents/agent-patch-guard.mjs"), false);
+});
+
+test("blocks authenticated and credential-bearing path segments", () => {
+  assert.equal(isAllowedGeneratedFile("src/routes/authenticated/settings.tsx"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/api-key-store.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/credentials.ts"), false);
+});
+
 test("rejects traversal, absolute paths, backslashes, and malformed paths", () => {
   assert.equal(isAllowedGeneratedFile("../docs/escape.md"), false);
   assert.equal(isAllowedGeneratedFile("docs/../README.md"), false);
