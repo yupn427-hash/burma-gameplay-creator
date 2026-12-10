@@ -46,7 +46,7 @@ describe("Voice Over TTS API", () => {
 
   it("sends one bounded chunk to Gemini and forwards only its WAV response", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }],
+      candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }],
     }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
@@ -65,14 +65,14 @@ describe("Voice Over TTS API", () => {
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(response.headers.get("cache-control")).toBe("no-store");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("test-gemini-key");
     const requestBody = JSON.parse(String(init.body));
-    expect(requestBody.input[0].content[0].text).toBe("မင်္ဂလာပါ gamers");
-    expect(requestBody.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
-    expect(requestBody.model).toBe("gemini-3.8-flash-tts");
+    expect(requestBody.contents[0].parts[0].text).toBe("natural Burmese narrator\n\nမင်္ဂလာပါ gamers");
+    expect(requestBody.generationConfig.responseModalities).toEqual(["AUDIO"]);
+    expect(requestBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
     await expect(response.json()).resolves.toMatchObject({
-      steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }],
+      candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }],
     });
   });
 
