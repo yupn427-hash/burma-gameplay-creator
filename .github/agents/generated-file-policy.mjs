@@ -38,9 +38,13 @@ export function isAllowedGeneratedFile(file) {
   ];
   if (blockedPaths.some((item) => normalized === item || normalized.startsWith(item + "/"))) return false;
 
-  const segments = normalized.toLowerCase().split("/");
-  const protectedNames = new Set(["auth", "authentication", "authenticated", "session", "supabase", "secret", "secrets", "credentials", "apikey"]);
-  if (segments.some((segment) => protectedNames.has(segment.split(".")[0]) || /(^|[-_.])api[-_]?key($|[-_.])/.test(segment) || /credential/i.test(segment))) return false;
+  const segments = normalized.split("/");
+  const protectedNames = new Set(["auth", "authentication", "authenticated", "session", "supabase", "secret", "secrets", "credential", "credentials", "apikey"]);
+  if (segments.some((segment) => {
+    const baseName = segment.split(".")[0].replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+    const nameParts = baseName.split(/[-_.]+/).filter(Boolean);
+    return nameParts.some((part) => protectedNames.has(part)) || /api[-_]?key/i.test(baseName);
+  })) return false;
 
   if (inSource && (
     normalized.endsWith(".d.ts")
