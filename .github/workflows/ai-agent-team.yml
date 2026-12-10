@@ -184,7 +184,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ai-agent-team-${{ inputs.task_id }}-${{ inputs.attempt_count || '1' }}
+  group: ai-agent-team-${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}-${{ inputs.attempt_count || '1' }}
   cancel-in-progress: false
 
 jobs:
@@ -219,8 +219,8 @@ jobs:
           fi
       - name: Validate task mode and exact PR #382 runtime SHA
         env:
-          TASK_MODE: ${{ inputs.task_mode }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           ATTEMPT_COUNT: ${{ inputs.attempt_count }}
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
@@ -234,6 +234,11 @@ jobs:
             queue)
               [[ "$CONTEXT_ARTIFACT_RUN_ID" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Queue mode requires context_artifact_run_id."; exit 1; }
               [ -z "$DISPATCHER_RUN_ID" ] || { echo "::error::Queue mode cannot include dispatcher_run_id."; exit 1; }
+              ;;
+            app_issue)
+              [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] && [ -z "$DISPATCHER_RUN_ID" ] && [ -z "$RUNTIME_SHA" ] || { echo "::error::App Issue mode cannot include queue/direct-dispatcher artifacts."; exit 1; }
+              [ "$TASK_ID" = "app-issue-$ISSUE_NUMBER" ] && [ "$ATTEMPT_COUNT" = "1" ] || { echo "::error::App Issue task ID/attempt mismatch."; exit 1; }
+              [ "$EVENT_NAME" = "issues" ] || { echo "::error::App Issue mode requires an issues event."; exit 1; }
               ;;
             direct_issue)
               [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] || { echo "::error::Direct Issue mode must not include queue context."; exit 1; }
@@ -289,7 +294,7 @@ jobs:
         env:
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           TASK: ${{ inputs.task }}
           REPOSITORY: ${{ github.repository }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
@@ -342,7 +347,7 @@ jobs:
         if: ${{ steps.policy.outputs.allowed == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
@@ -358,7 +363,9 @@ jobs:
             exit 1
           fi
           ISSUE_BODY="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" --jq '.body // ""')"
-          if [ -n "$DISPATCHER_RUN_ID" ]; then
+          if [ "$TASK_MODE" = "app_issue" ]; then
+            [ "$TASK_ID" = "app-issue-$ISSUE_NUMBER" ] || { echo "::error::App Issue task_id mismatch."; exit 1; }
+          elif [ -n "$DISPATCHER_RUN_ID" ]; then
             [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] || { echo "::error::Direct Issue task_id mismatch."; exit 1; }
           elif ! printf '%s' "$ISSUE_BODY" | grep -Fq -- "<!-- queue-task-id: $TASK_ID -->"; then
             echo "::error::The selected issue is not bound to this exact queue task_id."
@@ -466,7 +473,7 @@ jobs:
         if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
-          CONTEXT_TASK_ID: ${{ inputs.task_id }}
+          CONTEXT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
         run: |
           set -euo pipefail
           if [ -z "$CONTEXT_ARTIFACT_RUN_ID" ] || [ -z "$CONTEXT_TASK_ID" ]; then
@@ -492,8 +499,8 @@ jobs:
           AGENT_PROVIDER_SECURITY_REVIEW: ${{ inputs.security_review_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
-          AGENT_TASK_ID: ${{ inputs.task_id }}
-          AGENT_TASK_MODE: ${{ inputs.task_mode }}
+          AGENT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          AGENT_TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
@@ -693,7 +700,7 @@ jobs:
         if: ${{ inputs.context_artifact_run_id != '' && steps.checkpoint_context_download.outcome == 'success' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
-          CONTEXT_TASK_ID: ${{ inputs.task_id }}
+          CONTEXT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
         run: |
           set -euo pipefail
           node .github/agents/agent-context-artifact.mjs verify \
@@ -701,7 +708,7 @@ jobs:
             --run-id "$CONTEXT_ARTIFACT_RUN_ID" \
             --task-id "$CONTEXT_TASK_ID"
       - name: Download validated goal-plan checkpoint when available
-        if: ${{ !inputs.task_id }}
+        if: ${{ !inputs.task_id && !github.event.issue.number }}
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -714,7 +721,7 @@ jobs:
           name: agent-chief-review-${{ github.run_id }}
           path: /tmp/agent-chief-review
       - name: Validate and persist goal-plan checkpoint
-        if: ${{ inputs.task_id == '' }}
+        if: ${{ inputs.task_id == '' && github.event.issue.number == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
@@ -760,7 +767,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
           TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
@@ -1056,7 +1063,7 @@ jobs:
         if: ${{ inputs.context_artifact_run_id != '' }}
         env:
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
-          CONTEXT_TASK_ID: ${{ inputs.task_id }}
+          CONTEXT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
         run: |
           set -euo pipefail
           node .github/agents/agent-context-artifact.mjs verify \
@@ -1351,7 +1358,7 @@ jobs:
           BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || 1 }}
         run: node .github/agents/no-op-evidence.mjs verify-generated /tmp/agent-noop/agent-noop-evidence.json
@@ -1462,7 +1469,7 @@ jobs:
           REUSED: ${{ steps.commit.outputs.reused }}
           PATCH_SHA: ${{ steps.commit.outputs.patch_sha }}
           TASK: ${{ inputs.task || github.event.issue.title }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: |
           set -euo pipefail
@@ -1539,7 +1546,7 @@ jobs:
           BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
-          TASK_ID: ${{ inputs.task_id }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || 1 }}
         run: |
