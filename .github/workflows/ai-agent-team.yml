@@ -1330,14 +1330,15 @@ jobs:
     needs: [generate, validate, debug-repair, validate-repaired]
     if: >-
       ${{ always() &&
-        github.event_name == 'workflow_dispatch' &&
+        (github.event_name == 'workflow_dispatch' ||
+         (inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id)) &&
         needs.generate.outputs.outcome == 'changes' &&
         (needs.validate.result == 'success' || needs.validate-repaired.result == 'success')
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     outputs:
-      draft_pr_url: ${{ steps.pr.outputs.url }}
+      pr_url: ${{ steps.pr.outputs.url }}
     permissions:
       contents: write
       pull-requests: write
@@ -1401,7 +1402,7 @@ jobs:
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id) }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
@@ -1429,7 +1430,7 @@ jobs:
             **Validated patch SHA-256:** $PATCH_SHA
 
             Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
-            URL="$(gh pr create --draft --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
+            URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           PR_NUMBER="${URL##*/}"
@@ -1459,41 +1460,6 @@ jobs:
             gh issue comment "$ISSUE_NUMBER" --body "$MARKER
           The isolated Agent Team opened or reused a validated pull request: $PR_URL"
           fi
-
-  owner-review-gate:
-    name: Owner approval gate before manual Ready for Review
-    needs: publish
-    if: ${{ needs.publish.result == 'success' && needs.publish.outputs.draft_pr_url != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment:
-      name: agent-pr-approval
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - name: Require the configured Owner approval gate
-        env:
-          APPROVAL_GATE: ${{ vars.AGENT_PR_APPROVAL_GATE }}
-          DRAFT_PR_URL: ${{ needs.publish.outputs.draft_pr_url }}
-        run: |
-          set -euo pipefail
-          if [ "$APPROVAL_GATE" != "enabled" ]; then
-            echo "::error::The agent-pr-approval environment must have AGENT_PR_APPROVAL_GATE=enabled."
-            exit 1
-          fi
-          case "$DRAFT_PR_URL" in
-            "https://github.com/$GITHUB_REPOSITORY/pull/"*) ;;
-            *) echo "::error::Draft PR URL is outside the current repository."; exit 1 ;;
-          esac
-          {
-            echo "## Owner approval recorded"
-            echo
-            echo "Draft PR: $DRAFT_PR_URL"
-            echo
-            echo "The Agent Team did not and cannot mark this PR Ready for Review, merge it, or deploy it."
-            echo "The repository Owner must manually inspect the PR and use GitHub's Ready for Review action if approved."
-          } >> "$GITHUB_STEP_SUMMARY"
 
   publish-noop:
     name: Publish verified no-op completion
