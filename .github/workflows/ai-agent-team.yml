@@ -520,10 +520,10 @@ jobs:
           const task = String(process.env.TASK || "");
           const history = process.env.TASK_MODE === "queue" ? "" : String(process.env.TASK_HISTORY || "").trim();
           const memory = history ? "\n\nPREVIOUS TASK MEMORY (same Issue/repository; preserve game identity):\n" + history : "";
-          const guidance = process.env.CONTENT_TASK === "true" ? [
+          const guidance = process.env.TASK_MODE !== "queue" && process.env.CONTENT_TASK === "true" ? [
             "",
             "BURMA GAMEPLAY CREATOR CONTENT STYLE:",
-            "- Use natural Burmese gamer slang, not formal translation; examples when contextually appropriate: \"ရှယ် ကြမ်း\", \"မကြည့်ရင် နောင်တရမယ်\".",
+            "- Return both a Title and Description in natural Burmese gamer slang, not formal translation; examples when contextually appropriate: \"ရှယ် ကြမ်း\", \"မကြည့်ရင် နောင်တရမယ်\".",
             "- Mix Burmese and English hashtags naturally; do not add irrelevant tags.",
             "- Always return Thumbnail Idea, Thumbnail Text, and Color Suggestion, not just a text idea.",
             "- Preserve the named game context exactly; never mix Mobile Legends, PUBG, Honor of Kings, or other games."
