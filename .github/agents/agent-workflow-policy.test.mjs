@@ -44,11 +44,15 @@ test("Agent Team accepts Owner-authorized direct dispatch and trusted orchestrat
 
 test("Agent validation isolates Check 6 and restores trusted Debugger context", async () => {
   const workflow = await readFile(teamPath, "utf8");
+  const ciWorkflow = await readFile(new URL("../workflows/ci.yml", import.meta.url), "utf8");
   const source = await readFile(new URL("./run-agents.mjs", import.meta.url), "utf8");
   assert.ok(workflow.includes("! -name 'check-6-harness.test.mjs'"));
   assert.ok(workflow.includes("docker run --rm"));
   assert.ok(workflow.includes("--network none"));
   assert.ok(workflow.includes("node --test .github/agents/check-6-harness.test.mjs"));
+  assert.ok(ciWorkflow.includes("docker pull node:22"));
+  assert.ok(ciWorkflow.includes("--network none"));
+  assert.ok(ciWorkflow.includes("node --test .github/agents/check-6-harness.test.mjs"));
   assert.ok(workflow.includes("AGENT_QUEUE_SNAPSHOT_PATH: ${{ inputs.context_artifact_run_id != '' && '/tmp/debugger-agent-context/queue.json' || '' }}"));
   assert.ok(workflow.includes("AGENT_TASK_ID: ${{ inputs.context_artifact_run_id != '' && inputs.task_id || '' }}"));
   assert.ok(workflow.includes("agent-queue-context-${{ inputs.context_artifact_run_id }}"));
