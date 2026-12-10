@@ -30,7 +30,7 @@ export function resolveAgentProvider(env = process.env) {
 export async function fetchAgentModel({
   provider, model, apiKey, accountId, systemPrompt, inputText,
   responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl, signal,
-  fallbackProvider, fallbackModel, fallbackApiKey, fallbackAccountId,
+  fallbackProvider, fallbackModel, fallbackApiKey, fallbackAccountId, fallbackInputText,
 }) {
   if (provider === "gemini") {
     const response = await fetchGeminiWithRetry(
@@ -61,7 +61,7 @@ export async function fetchAgentModel({
         model: fallbackModel || GROQ_FREE_MODEL,
         apiKey: fallbackApiKey,
         systemPrompt,
-        inputText,
+        inputText: typeof fallbackInputText === "string" && fallbackInputText.trim() ? fallbackInputText : inputText,
         reasoningEffort: "low",
         jsonMode: true,
         fetchImpl,
@@ -164,6 +164,7 @@ export async function fetchAgentModel({
   if (!response.ok) {
     return {
       response,
+      provider: "groq",
       payload: { error: { message: raw?.error?.message || raw?.message || "Groq request failed (" + response.status + ")", status: raw?.error?.code || raw?.error?.type || "GROQ_ERROR" } },
     };
   }
