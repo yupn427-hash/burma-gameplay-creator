@@ -1,6 +1,6 @@
 export type AiRouteKind = "fast" | "reasoning" | "creative";
 export type AiProvider = "gemini" | "openai" | "cloudflare" | "openrouter";
-export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" | "backup" };
+export type AiProviderCandidate = { provider: AiProvider; model: string; apiKeySlot?: "primary" };
 export type AiRouterEnv = {
   AI_MODEL?: string; AI_MODEL_FAST?: string; AI_MODEL_REASONING?: string; AI_MODEL_CREATIVE?: string;
   AI_PROVIDER?: string; AI_PROVIDER_FAST?: string; AI_PROVIDER_REASONING?: string; AI_PROVIDER_CREATIVE?: string;
@@ -23,7 +23,7 @@ function isProvider(value: string | undefined): value is AiProvider {
   return value === "gemini" || value === "openai" || value === "cloudflare" || value === "openrouter";
 }
 function providerKey(provider: AiProvider, env: AiRouterEnv): string | undefined {
-  if (provider === "gemini") return env.GEMINI_API_KEY || env.GEMINI_API_KEY_BACKUP;
+  if (provider === "gemini") return env.GEMINI_API_KEY;
   if (provider === "openai") return env.OPENAI_API_KEY;
   if (provider === "openrouter") return env.OPENROUTER_API_KEY;
   return env.AI ? "cloudflare-workers-ai-binding" : undefined;
@@ -66,10 +66,6 @@ export function resolveAiModelRoute(task: string, input: string, env: AiRouterEn
   if (env.GEMINI_API_KEY?.trim()) {
     candidates.push({ provider: "gemini", model, apiKeySlot: "primary" });
   }
-  if (env.GEMINI_API_KEY_BACKUP?.trim()) {
-    candidates.push({ provider: "gemini", model, apiKeySlot: "backup" });
-  }
-
   if (candidates.length === 0) {
     candidates.push({ provider: "gemini", model, apiKeySlot: "primary" });
   }
