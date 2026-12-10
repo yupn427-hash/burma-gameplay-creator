@@ -388,7 +388,7 @@ test("T13 retries a colliding output delimiter and safely preserves special mult
 test("strips private App Task Center user markers from issue task text", () => {
   const result = validateTaskInput({
     eventName: "issues",
-    issueBody: "<!-- ai-agent-task -->\\n<!-- app-agent-task-user:auth-user-id -->\\nImplement the requested change",
+    issueBody: "<!-- ai-agent-task -->\n<!-- app-agent-task-user:auth-user-id -->\nImplement the requested change",
   });
   assert.equal(result.valid, true);
   assert.equal(result.task, "Implement the requested change");
