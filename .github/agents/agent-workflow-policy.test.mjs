@@ -16,9 +16,10 @@ test("Queue Dispatcher is manual-only and never dispatches or reruns workflows",
   assert.match(workflow, /Owner must open \*\*Actions → AI Agent Team → Run workflow\*\*/);
 });
 
-test("Agent Team starts only through an Owner-authorized manual dispatch and publishes Draft PRs", async () => {
+test("Agent Team accepts Owner-authorized direct dispatch and trusted orchestrator calls, then publishes a normal PR", async () => {
   const workflow = await readFile(teamPath, "utf8");
   assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.match(workflow, /^  workflow_call:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  issues:/m);
   assert.match(workflow, /Only the repository Owner may start the Agent Team workflow/);
@@ -34,11 +35,11 @@ test("Agent Team starts only through an Owner-authorized manual dispatch and pub
   assert.match(workflow, /queue-task-id: \$TASK_ID/);
   assert.match(workflow, /group: ai-agent-team-\$\{\{ inputs\.task_id \}\}-\$\{\{ inputs\.attempt_count/);
   assert.doesNotMatch(workflow, /gh workflow run|gh run rerun|gh workflow rerun/);
-  assert.match(workflow, /gh pr create --draft/);
-  assert.doesNotMatch(workflow, /gh pr merge/);
-  assert.match(workflow, /owner-review-gate:[\s\S]*environment:\n\s+name: agent-pr-approval/);
-  assert.match(workflow, /The repository Owner must manually inspect the PR/);
-  assert.doesNotMatch(workflow, /gh pr ready/);
+  assert.match(workflow, /gh pr create --base main/);
+  assert.doesNotMatch(workflow, /gh pr create --draft/);
+  assert.doesNotMatch(workflow, /owner-review-gate|agent-pr-approval|environment:/);
+  assert.doesNotMatch(workflow, /gh pr merge|gh pr ready/);
+  assert.match(workflow, /The workflow publishes a validated PR; the repository Owner must review and merge it manually/);
 });
 
 test("App Audit remains a separate Manual-only workflow", async () => {
