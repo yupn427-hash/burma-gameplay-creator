@@ -3,6 +3,7 @@ import { authenticateSubtitleUser, subtitleRuntimeEnv } from "@/lib/subtitle-job
 
 const REPOSITORY = "yupn427-hash/burma-gameplay-creator";
 const TASK_MARKER = "<!-- ai-agent-task -->";
+const RUN_MARKER = "<!-- agent-task-run-v1 -->";
 const json = (value: unknown, status = 200) => Response.json(value, {
   status,
   headers: { "Cache-Control": "no-store" },
@@ -78,6 +79,11 @@ export const Route = createFileRoute("/api/agent-tasks")({
           const reports = await Promise.all(ownTasks.map(async (issue) => {
             const comments = await github<GitHubComment[]>(access.token, "/issues/" + issue.number + "/comments?per_page=30");
             const latest = comments.at(-1);
+            const runComment = [...comments].reverse().find((comment) => (comment.body ?? "").includes(RUN_MARKER));
+            const runBody = runComment?.body ?? "";
+            const runId = runBody.match(/run_id:\s*([1-9][0-9]*)/)?.[1] ?? null;
+            const taskId = runBody.match(/task_id:\s*([A-Za-z0-9._:-]{3,128})/)?.[1] ?? "app-issue-" + issue.number;
+            const attemptCount = Number(runBody.match(/attempt_count:\s*([1-4])/)?.[1] ?? "1");
             const latestBody = latest?.body ?? "";
             const failure = latestBody.includes("Agent task failure checkpoint");
             const prUrl = latestBody.match(/https:\/\/github\.com\/[^\s)]+\/pull\/\d+/)?.[0]
@@ -118,6 +124,9 @@ export const Route = createFileRoute("/api/agent-tasks")({
               updatedAt: latest?.created_at ?? issue.updated_at,
               issueUrl: issue.html_url,
               pullRequestUrl: prUrl,
+              taskId,
+              runId,
+              attemptCount,
             };
           }));
           return json({ tasks: reports });
@@ -147,8 +156,7 @@ export const Route = createFileRoute("/api/agent-tasks")({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               title,
-              body: TASK_MARKER + "\n" + marker + "\n\n## App မှ ပေးပို့သော Task\n\n" + task
-                + "\n\n---\nဤ Task ကို Burma Creator AI App မှ ပေးပို့ထားပါသည်။ လျှို့ဝှက်အချက်အလက်များ မထည့်သွင်းပါ။",
+              body: TASK_MARKER + "\n" + marker + "\n\n" + task,
             }),
           });
           return json({
@@ -156,11 +164,14 @@ export const Route = createFileRoute("/api/agent-tasks")({
               number: issue.number,
               title: issue.title,
               status: "Task လက်ခံပြီး Agent Team သို့ ပို့ပြီးပါပြီ",
-              detail: "GitHub Actions က Agent Team workflow ကို အလိုအလျောက် စတင်စေပါမည်။",
+              detail: "Task ကို GitHub Issue အဖြစ် မှတ်တမ်းတင်ပြီး Agent Team အလိုအလျောက် စတင်ရန် ပို့ထားပါသည်။",
               createdAt: issue.created_at,
               updatedAt: issue.updated_at,
               issueUrl: issue.html_url,
               pullRequestUrl: null,
+              taskId: "app-issue-" + issue.number,
+              runId: null,
+              attemptCount: 1,
             },
           }, 201);
         } catch (error) {
