@@ -1,5 +1,23 @@
+import { parseGeminiRetryDelay } from "./quota-policy.mjs";
+
 export const GEMINI_RETRY_DELAY_MS = 5000;
 const RETRYABLE_HTTP_STATUSES = new Set([429, 503]);
+
+export function getGeminiRetryDelaySeconds(response, payload, { now = Date.now() } = {}) {
+  const googleDelay = parseGeminiRetryDelay(payload?.error?.details);
+  const retryAfter = response?.headers?.get?.("retry-after");
+  let headerDelay = 0;
+  if (typeof retryAfter === "string" && retryAfter.trim()) {
+    const value = retryAfter.trim();
+    if (/^\d+(?:\.\d+)?$/.test(value)) {
+      headerDelay = Number(value);
+    } else {
+      const retryAt = Date.parse(value);
+      if (Number.isFinite(retryAt)) headerDelay = Math.max(0, (retryAt - now) / 1000);
+    }
+  }
+  return Math.max(0, googleDelay, headerDelay);
+}
 
 /**
  * Perform exactly one retry, and only for HTTP 429 or 503.
