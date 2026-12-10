@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const queuePath = new URL("../workflows/autonomous-agent-queue.yml", import.meta.url);
 const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
 const auditPath = new URL("../workflows/app-audit-agent.yml", import.meta.url);
+const appTaskDispatcherPath = new URL("../workflows/agent-task-dispatcher.yml", import.meta.url);
 
 test("Queue Dispatcher is manual-only and never dispatches or reruns workflows", async () => {
   const workflow = await readFile(queuePath, "utf8");
@@ -22,18 +23,22 @@ test("Agent Team accepts Owner-authorized direct dispatch and trusted orchestrat
   assert.match(workflow, /^  workflow_call:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  issues:/m);
+  const dispatcher = await readFile(appTaskDispatcherPath, "utf8");
+  assert.match(dispatcher, /^on:\n  issues:/m);
+  assert.match(dispatcher, /uses: \.\/\.github\/workflows\/ai-agent-team\.yml/);
+  assert.match(dispatcher, /format\('app-issue-\{0\}'/);
   assert.match(workflow, /Only the repository Owner may start the Agent Team workflow/);
   assert.match(workflow, /task_id:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /issue_number:\n\s+description:[^\n]*\n\s+required: true/);
   assert.match(workflow, /attempt_count:\n\s+description:[^\n]*\n\s+required: true/);
-  assert.match(workflow, /task_mode:\n\s+description:[^\n]*\n\s+required: true\n\s+type: choice\n\s+options:\n\s+- queue\n\s+- direct_issue/);
+  assert.match(workflow, /task_mode:\n\s+description:[^\n]*\n\s+required: true\n\s+type: choice\n\s+options:\n\s+- queue\n\s+- app_issue\n\s+- direct_issue/);
   assert.match(workflow, /context_artifact_run_id:\n\s+description:[^\n]*\n\s+required: false\n\s+type: string/);
-  assert.match(workflow, /case "\$TASK_MODE" in[\s\S]*?queue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*requires context_artifact_run_id[\s\S]*?direct_issue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*must not include queue context[\s\S]*?DISPATCHER_RUN_ID.*requires dispatcher_run_id/);
+  assert.match(workflow, /case "\$TASK_MODE" in[\s\S]*?queue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*requires context_artifact_run_id[\s\S]*?app_issue\)[\s\S]*?app-issue-\$ISSUE_NUMBER[\s\S]*?direct_issue\)[\s\S]*?CONTEXT_ARTIFACT_RUN_ID.*must not include queue context[\s\S]*?DISPATCHER_RUN_ID.*requires dispatcher_run_id/);
   assert.match(workflow, /RUNTIME_SHA.*requires exact runtime_sha/);
   assert.match(workflow, /agent-task-attempt-v1/);
   assert.match(workflow, /already been reserved/);
   assert.match(workflow, /queue-task-id: \$TASK_ID/);
-  assert.match(workflow, /group: ai-agent-team-\$\{\{ inputs\.task_id \}\}-\$\{\{ inputs\.attempt_count/);
+  assert.match(workflow, /group: ai-agent-team-\$\{\{ inputs\.task_id \|\| format\('app-issue-\{0\}', github\.event\.issue\.number\) \}\}-\$\{\{ inputs\.attempt_count/);
   assert.doesNotMatch(workflow, /gh workflow run|gh run rerun|gh workflow rerun/);
   assert.match(workflow, /gh pr create --base main/);
   assert.doesNotMatch(workflow, /gh pr create --draft/);
