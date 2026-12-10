@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
+import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveAgentTaskContext, resolveQueueTaskContext } from "./queue-task-context.mjs";
 
 const task = {
   id: "queue-task-one", title: "Implement saved filters", description: "Add saved filters to the library.",
