@@ -1,192 +1,28 @@
-import { fetchGeminiWithRetry, getGeminiRetryDelaySeconds } from "./gemini-request.mjs";
-export const GROQ_FREE_MODEL = "openai/gpt-oss-120b";
-export const CLOUDFLARE_FREE_MODEL = "@cf/zai-org/glm-4.7-flash";
-
-export function resolveAgentProvider(env = process.env) {
-  const provider = String(env.AGENT_PROVIDER || "gemini").trim().toLowerCase();
-  if (provider === "gemini") {
-    const apiKey = env.GEMINI_API_KEY;
-    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing GEMINI_API_KEY repository secret.");
-    return Object.freeze({ provider, model: env.GEMINI_MODEL || "gemini-3.5-flash-lite", apiKey });
-  }
-  if (provider === "groq") {
-    const apiKey = env.GROQ_API_KEY;
-    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing GROQ_API_KEY repository secret.");
-    return Object.freeze({ provider, model: GROQ_FREE_MODEL, apiKey });
-  }
-  if (provider === "cloudflare") {
-    const apiKey = env.CLOUDFLARE_API_TOKEN;
-    const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing CLOUDFLARE_API_TOKEN repository secret.");
-    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
-      throw new Error("CLOUDFLARE_ACCOUNT_ID repository variable must be a 32-character hexadecimal account ID.");
+// model-provider.mjs
+export async function callGemini(prompt) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const model = process.env.MODEL || 'gemini-2.0-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const body = JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    if (res.ok) {
+      const data = await res.json();
+      const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      return { ok: true, text };
     }
-    return Object.freeze({ provider, model: CLOUDFLARE_FREE_MODEL, apiKey, accountId });
+    if ((res.status === 503 || res.status === 429) && attempt === 1) {
+      await new Promise(r => setTimeout(r, 5000));
+      continue;
+    }
+    return { ok: false, status: res.status, reason: `gemini_${res.status}` };
   }
-  throw new Error("AGENT_PROVIDER must be gemini, groq, or cloudflare.");
+  return { ok: false, status: 503, reason: 'gemini_503' };
 }
-
-/** Return a Gemini-shaped response payload so the existing validators stay shared. */
-export async function fetchAgentModel({
-  provider, model, apiKey, accountId, systemPrompt, inputText,
-  responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl, signal,
-  fallbackProvider, fallbackModel, fallbackApiKey, fallbackAccountId, fallbackInputText,
-}) {
-  if (provider === "gemini") {
-    const response = await fetchGeminiWithRetry(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: inputText }] }],
-          generationConfig: {
-            temperature: 0.15,
-            responseMimeType: "application/json",
-            ...(responseSchema ? { responseSchema } : {}),
-            thinkingConfig: { thinkingLevel: "MEDIUM" },
-            ...(Number.isInteger(maxOutputTokens) && maxOutputTokens > 0 ? { maxOutputTokens } : {}),
-          },
-        }),
-      },
-      { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
-    );
-    const payload = await response.json();
-    if (!response.ok && [429, 503].includes(Number(response.status))
-        && fallbackProvider === "groq" && typeof fallbackApiKey === "string" && fallbackApiKey) {
-      const fallback = await fetchAgentModel({
-        provider: "groq",
-        model: fallbackModel || GROQ_FREE_MODEL,
-        apiKey: fallbackApiKey,
-        systemPrompt,
-        inputText: typeof fallbackInputText === "string" && fallbackInputText.trim() ? fallbackInputText : inputText,
-        reasoningEffort: "low",
-        jsonMode: true,
-        fetchImpl,
-        signal,
-      });
-      return {
-        ...fallback,
-        fallbackFrom: "gemini",
-        primaryStatus: Number(response.status),
-        primaryError: String(payload?.error?.message || "Gemini HTTP " + response.status).slice(0, 500),
-      };
-    }
-    return { response, payload, provider: "gemini", retryDelaySeconds: getGeminiRetryDelaySeconds(response, payload) };
-  }
-  if (provider === "cloudflare") {
-    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
-      throw new Error("A valid CLOUDFLARE_ACCOUNT_ID is required for Workers AI.");
-    }
-    const response = await fetchImpl(
-      "https://api.cloudflare.com/client/v4/accounts/" + accountId + "/ai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + apiKey,
-        },
-        signal,
-        body: JSON.stringify({
-          model: CLOUDFLARE_FREE_MODEL,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: inputText },
-          ],
-          temperature: 0.15,
-        }),
-      },
-    );
-    const raw = await response.json();
-    if (!response.ok) {
-      const detail = Array.isArray(raw?.errors) ? raw.errors[0] : raw?.error;
-      return {
-        response,
-        payload: { error: {
-          message: detail?.message || raw?.message || "Cloudflare Workers AI request failed (" + response.status + ")",
-          code: detail?.code || detail?.error_code || "CLOUDFLARE_ERROR",
-        } },
-      };
-    }
-    const choice = raw?.choices?.[0];
-    const usage = raw?.usage || {};
-    // Some compatible responses omit usage. Reconcile conservatively rather
-    // than allowing a successful model call to become an unaccounted run.
-    const reportedPromptTokens = Number(usage.prompt_tokens);
-    const reportedOutputTokens = Number(usage.completion_tokens);
-    const promptTokens = Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0
-      ? reportedPromptTokens
-      : new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
-    const responseText = typeof choice?.message?.content === "string" ? choice.message.content : "";
-    const outputTokens = Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0
-      ? reportedOutputTokens
-      : new TextEncoder().encode(responseText).byteLength;
-    return {
-      response,
-      provider: "cloudflare",
-      payload: {
-        candidates: [{
-          finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
-          content: { parts: [{ text: responseText }] },
-        }],
-        usageMetadata: {
-          promptTokenCount: promptTokens,
-          candidatesTokenCount: outputTokens,
-          totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
-          ...(!(Number.isSafeInteger(reportedPromptTokens) && reportedPromptTokens > 0 && Number.isSafeInteger(reportedOutputTokens) && reportedOutputTokens >= 0)
-            ? { usageEstimated: true } : {}),
-        },
-      },
-    };
-  }
-  if (provider !== "groq") throw new Error("Unsupported Agent Team provider.");
-  const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + apiKey,
-    },
-    signal,
-    body: JSON.stringify({
-      model: GROQ_FREE_MODEL,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: inputText },
-      ],
-      temperature: 0.15,
-      reasoning_effort: reasoningEffort,
-      ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
-    }),
-  });
-  const raw = await response.json();
-  if (!response.ok) {
-    return {
-      response,
-      provider: "groq",
-      payload: { error: { message: raw?.error?.message || raw?.message || "Groq request failed (" + response.status + ")", status: raw?.error?.code || raw?.error?.type || "GROQ_ERROR" } },
-    };
-  }
-  const choice = raw?.choices?.[0];
-  const usage = raw?.usage || {};
-  const promptTokens = Number(usage.prompt_tokens) || new TextEncoder().encode(systemPrompt + "\n" + inputText).byteLength;
-  const outputTokens = Number(usage.completion_tokens) || new TextEncoder().encode(typeof choice?.message?.content === "string" ? choice.message.content : "").byteLength;
-  return {
-    response,
-    provider: "groq",
-    payload: {
-      candidates: [{
-        finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
-        content: { parts: [{ text: typeof choice?.message?.content === "string" ? choice.message.content : "" }] },
-      }],
-      usageMetadata: {
-        promptTokenCount: promptTokens,
-        candidatesTokenCount: outputTokens,
-        totalTokenCount: Number(usage.total_tokens) || promptTokens + outputTokens,
-        ...(!(Number(usage.prompt_tokens) > 0 && Number(usage.completion_tokens) >= 0)
-          ? { usageEstimated: true } : {}),
-      },
-    },
-  };
+export function parseOutput(text) {
+  if (!text?.trim()) return { summary: 'Empty', files: [], outcome: 'no_changes' };
+  try { return JSON.parse(text); } catch {}
+  const s = text.indexOf('{'), e = text.lastIndexOf('}');
+  if (s !== -1 && e > s) { try { return JSON.parse(text.slice(s, e + 1)); } catch {} }
+  return { summary: text.slice(0, 500), files: [], outcome: 'no_changes', raw: text };
 }
