@@ -226,8 +226,8 @@ jobs:
           TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
           EVENT_NAME: ${{ github.event_name }}
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
-          ATTEMPT_COUNT: ${{ inputs.attempt_count }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ATTEMPT_COUNT: ${{ inputs.attempt_count || '1' }}
           CONTEXT_ARTIFACT_RUN_ID: ${{ inputs.context_artifact_run_id }}
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           RUNTIME_SHA: ${{ inputs.runtime_sha }}
