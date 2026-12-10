@@ -52,7 +52,9 @@ import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
 
 const RAW_TASK = process.env.AGENT_TASK || "";
-const TASK_ID = process.env.AGENT_TASK_ID || "";\nconst TASK_MODE = process.env.AGENT_TASK_MODE || (TASK_ID ? "queue" : "manual");\nconst ISSUE_NUMBER = process.env.AGENT_ISSUE_NUMBER || "";
+const TASK_ID = process.env.AGENT_TASK_ID || "";
+const TASK_MODE = process.env.AGENT_TASK_MODE || (TASK_ID ? "queue" : "manual");
+const ISSUE_NUMBER = process.env.AGENT_ISSUE_NUMBER || "";
 const MAX_QUEUE_CONTEXT_BYTES = 5 * 1024 * 1024;
 const MAX_MAINTENANCE_CONTEXT_BYTES = 1024 * 1024;
 const QUEUE_SNAPSHOT_TEXT = process.env.AGENT_QUEUE_SNAPSHOT_PATH
