@@ -191,6 +191,10 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
   const fallbackRoute = resolveAgentFallbackForRole(routeRole);
   const { provider, model, apiKey, accountId } = route;
   const inputText = prompt + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff) + "\n\nPROJECT CONTEXT:\n" + context;
+  const fallbackInputText = prompt
+    + "\n\nVALIDATED AGENT HANDOFF:\n" + JSON.stringify(handoff)
+    + "\n\nPROJECT CONTEXT (bounded for Groq Free TPM):\n"
+    + context.slice(0, 10000);
   const { response, payload, retryDelaySeconds = 0, provider: actualProvider = provider, fallbackFrom, primaryStatus } = await fetchAgentModel({
     provider, model, apiKey, accountId,
     ...(fallbackRoute ? {
@@ -198,6 +202,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
       fallbackModel: fallbackRoute.model,
       fallbackApiKey: fallbackRoute.apiKey,
       fallbackAccountId: fallbackRoute.accountId,
+      fallbackInputText,
     } : {}),
     systemPrompt: role, inputText, signal,
     responseSchema: provider === "gemini"
