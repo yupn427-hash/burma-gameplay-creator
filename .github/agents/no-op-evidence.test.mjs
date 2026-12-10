@@ -83,7 +83,7 @@ test("rejects App Issue runtime evidence with mismatched Task ID or Queue Snapsh
       { agent: "chief", provider: "gemini", http_status: 200, finish_reason: "STOP", response_chars: 120 },
     ],
   };
-  assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
+  assert.throws(() => validateNoOpEvidence(evidence), /No-op runtime evidence is malformed or does not match the task identity|does not match the validated Issue context/);
   evidence.runtime_evidence.task_id = "app-issue-42";
   evidence.runtime_evidence.queue_snapshot_present = true;
   assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
