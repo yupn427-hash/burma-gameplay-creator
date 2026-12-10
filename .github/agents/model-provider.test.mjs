@@ -168,7 +168,7 @@ test("Gemini provider returns the final Retry-After delay for queue-level schedu
       };
     },
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(result.response.status, 503);
   assert.equal(result.retryDelaySeconds, 120);
 });
@@ -217,4 +217,50 @@ test("Gemini planner requests can enforce an explicit output-token budget", asyn
     },
   });
   assert.equal(requestBody.generationConfig.maxOutputTokens, 4096);
+});
+
+
+test("Gemini 503 falls back to Groq and returns the actual provider", async () => {
+  const calls = [];
+  const result = await fetchAgentModel({
+    provider: "gemini",
+    model: "test-model",
+    apiKey: "gemini-key",
+    fallbackProvider: "groq",
+    fallbackApiKey: "groq-key",
+    systemPrompt: "Return JSON",
+    inputText: "task",
+    sleepImpl: async (ms) => calls.push({ sleep: ms }),
+    fetchImpl: async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) });
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return mockResponse(503, { error: { message: "temporary high demand" } });
+      }
+      return mockResponse(200, {
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      });
+    },
+  });
+  assert.equal(result.provider, "groq");
+  assert.equal(result.fallbackFrom, "gemini");
+  assert.equal(result.primaryStatus, 503);
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
+  assert.equal(calls.filter((item) => item.sleep === 5000).length, 1);
+  assert.equal(calls.filter((item) => item.url?.includes("generativelanguage.googleapis.com")).length, 2);
+  assert.equal(calls.filter((item) => item.url?.includes("api.groq.com")).length, 1);
+});
+
+test("Gemini does not use fallback for non-retryable HTTP failures", async () => {
+  let calls = 0;
+  const result = await fetchAgentModel({
+    provider: "gemini", model: "test-model", apiKey: "gemini-key",
+    fallbackProvider: "groq", fallbackApiKey: "groq-key",
+    systemPrompt: "s", inputText: "u",
+    fetchImpl: async () => { calls++; return mockResponse(401, { error: { message: "unauthorized" } }); },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.provider, "gemini");
+  assert.equal(result.response.status, 401);
 });
