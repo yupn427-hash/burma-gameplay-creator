@@ -1650,7 +1650,7 @@ jobs:
 
           <!-- agent-task-memory-v1 -->
           Task ID: $TASK_ID
-          Task summary: $(printf '%s' "$TASK" | tr '\\n' ' ' | cut -c1-500)
+          Task summary: $(printf "%s" "$TASK" | cut -c1-500)
           Pull request: $PR_URL"
           fi
 
@@ -1730,5 +1730,5 @@ jobs:
 
           <!-- agent-task-memory-v1 -->
           Task ID: $TASK_ID
-          Task summary: $(printf '%s' "$TASK" | tr '\n' ' ' | cut -c1-500)
+          Task summary: $(printf "%s" "$TASK" | cut -c1-500)
           Outcome: no_changes."
