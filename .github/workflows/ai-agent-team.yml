@@ -1429,7 +1429,7 @@ jobs:
 
             **Validated patch SHA-256:** $PATCH_SHA
 
-            Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. This PR is not deployed by this workflow."
+            Chief planned the task; Developer generated the proposed change; a separate job with no secrets or write token applied and ran build, type-check, lint and tests. The workflow publishes a validated PR; the repository Owner must review and merge it manually. This PR is not deployed by this workflow."
             URL="$(gh pr create --base main --head "$BRANCH" --title "AI Agents: validated task update" --body "$BODY")"
           fi
           echo "url=$URL" >> "$GITHUB_OUTPUT"
