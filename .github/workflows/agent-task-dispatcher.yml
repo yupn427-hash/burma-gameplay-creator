@@ -7,7 +7,7 @@ on:
       - reopened
 
 permissions:
-  contents: read
+  contents: write
   issues: write
   actions: read
   pull-requests: write
