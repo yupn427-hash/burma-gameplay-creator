@@ -45,6 +45,67 @@ test("accepts only a single canonical marker at the beginning of the comment", (
 });
 
 
+test("accepts App Issue no-op evidence with validated runtime and Agent response records", () => {
+  const evidence = fixture();
+  evidence.schema_version = 2;
+  evidence.runtime_evidence = {
+    schema_version: 1,
+    task_mode: "app_issue",
+    task_id: "app-issue-42",
+    issue_number: 42,
+    queue_snapshot_present: false,
+    task_context_resolved: true,
+    event_name: "issues",
+    workflow_name: "App Agent Task Dispatcher",
+    agent_responses: [
+      { agent: "chief", provider: "gemini", http_status: 200, finish_reason: "STOP", response_chars: 120 },
+      { agent: "developer", provider: "gemini", http_status: 200, finish_reason: "STOP", response_chars: 240 },
+    ],
+  };
+  assert.doesNotThrow(() => validateNoOpEvidence(evidence));
+});
+
+test("rejects App Issue runtime evidence with mismatched Task ID or Queue Snapshot", () => {
+  const evidence = fixture();
+  evidence.schema_version = 2;
+  evidence.runtime_evidence = {
+    schema_version: 1,
+    task_mode: "app_issue",
+    task_id: "app-issue-41",
+    issue_number: 42,
+    queue_snapshot_present: false,
+    task_context_resolved: true,
+    event_name: "issues",
+    workflow_name: "App Agent Task Dispatcher",
+    agent_responses: [
+      { agent: "chief", provider: "gemini", http_status: 200, finish_reason: "STOP", response_chars: 120 },
+    ],
+  };
+  assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
+  evidence.runtime_evidence.task_id = "app-issue-42";
+  evidence.runtime_evidence.queue_snapshot_present = true;
+  assert.throws(() => validateNoOpEvidence(evidence), /does not match the validated Issue context/);
+});
+
+test("rejects runtime evidence that records failed or empty Agent responses", () => {
+  const evidence = fixture();
+  evidence.schema_version = 2;
+  evidence.runtime_evidence = {
+    schema_version: 1,
+    task_mode: "manual",
+    task_id: "sample-task",
+    issue_number: 42,
+    queue_snapshot_present: false,
+    task_context_resolved: true,
+    event_name: null,
+    workflow_name: null,
+    agent_responses: [
+      { agent: "developer", provider: "gemini", http_status: 503, finish_reason: "unknown", response_chars: 0 },
+    ],
+  };
+  assert.throws(() => validateNoOpEvidence(evidence), /invalid Agent response record/);
+});
+
 test("verifies every referenced file hash against the checked-out base and re-runs security scanning", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-noop-evidence-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
