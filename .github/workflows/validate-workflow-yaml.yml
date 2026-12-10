@@ -26,7 +26,13 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          mapfile -t FILES < <(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+          mapfile -t CHANGED_FILES < <(git diff --diff-filter=AM --name-only "$BASE_SHA" "$HEAD_SHA" -- '.github/workflows/*.yml' '.github/workflows/*.yaml')
+          FILES=()
+          for file in "${CHANGED_FILES[@]}"; do
+            if [ -f "$file" ]; then
+              FILES+=("$file")
+            fi
+          done
           if [ "${#FILES[@]}" -eq 0 ]; then
             echo "No workflow YAML files changed."
             exit 0
