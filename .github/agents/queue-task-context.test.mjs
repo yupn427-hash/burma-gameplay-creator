@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveQueueTaskContext } from "./queue-task-context.mjs";
+import { bindPersistedAcceptanceCriteria, buildQueueTaskPlan, formatQueueTaskPrompt, resolveAgentTaskContext, resolveQueueTaskContext } from "./queue-task-context.mjs";
 
 const task = {
   id: "queue-task-one", title: "Implement saved filters", description: "Add saved filters to the library.",
@@ -75,4 +75,54 @@ test("binds Chief review criteria to the immutable durable queue criteria", () =
   assert.notEqual(bound.acceptance_criteria, task.acceptance_criteria);
   assert.deepEqual(modelPlan.acceptance_criteria, ["The model attempted to weaken this criterion."]);
   assert.throws(() => bindPersistedAcceptanceCriteria(modelPlan, { acceptance_criteria: [] }), /durable queue acceptance criteria/);
+});
+
+
+test("App Task mode resolves from trusted Issue metadata without requiring a queue snapshot", async () => {
+  const { resolveAgentTaskContext } = await import("./queue-task-context.mjs");
+  assert.equal(resolveAgentTaskContext({
+    taskMode: "app_issue",
+    queueSnapshot: "",
+    taskId: "app-issue-424",
+    issueNumber: "424",
+    rawTask: "Test the App Task dispatcher without changing code.",
+  }), null);
+});
+
+test("direct Issue mode does not require queue context but validates its Issue-bound task ID", async () => {
+  const { resolveAgentTaskContext } = await import("./queue-task-context.mjs");
+  assert.equal(resolveAgentTaskContext({
+    taskMode: "direct_issue",
+    queueSnapshot: "",
+    taskId: "dispatcher-issue-425",
+    issueNumber: "425",
+    rawTask: "Run the verified direct Issue task.",
+  }), null);
+  assert.throws(() => resolveAgentTaskContext({
+    taskMode: "direct_issue",
+    queueSnapshot: "",
+    taskId: "dispatcher-issue-424",
+    issueNumber: "425",
+    rawTask: "Run the verified direct Issue task.",
+  }), /does not match its Issue number/);
+});
+
+test("queue mode still fails closed when its required snapshot is missing", () => {
+  assert.throws(() => resolveAgentTaskContext({
+    taskMode: "queue",
+    queueSnapshot: "",
+    taskId: task.id,
+    issueNumber: "424",
+    rawTask: task.description,
+  }), /queue snapshot is required/);
+});
+
+test("unknown task modes fail closed rather than bypassing queue validation", () => {
+  assert.throws(() => resolveAgentTaskContext({
+    taskMode: "unexpected_mode",
+    queueSnapshot: "",
+    taskId: "some-task",
+    issueNumber: "424",
+    rawTask: "Task description",
+  }), /Unsupported AGENT_TASK_MODE/);
 });

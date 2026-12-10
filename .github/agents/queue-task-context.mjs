@@ -95,3 +95,30 @@ export function bindPersistedAcceptanceCriteria(plan, task) {
   }
   return { ...plan, acceptance_criteria: [...task.acceptance_criteria] };
 }
+
+
+/**
+ * Resolve task context according to its trusted dispatch mode.
+ * Queue tasks remain bound to a validated, claimed snapshot. Issue-originated
+ * tasks use their preflight-validated Issue metadata and the raw task text.
+ */
+export function resolveAgentTaskContext({ taskMode, queueSnapshot, taskId, issueNumber, rawTask }) {
+  if (typeof taskId !== "string" || !taskId.trim()) return null;
+  const mode = typeof taskMode === "string" && taskMode.trim() ? taskMode.trim() : "queue";
+  if (mode === "queue") return resolveQueueTaskContext(queueSnapshot, taskId);
+  if (mode !== "app_issue" && mode !== "direct_issue") {
+    throw new Error("Unsupported AGENT_TASK_MODE for a task ID: " + mode);
+  }
+  const issue = Number(issueNumber);
+  if (!Number.isSafeInteger(issue) || issue < 1 || String(issue) !== String(issueNumber).trim()) {
+    throw new Error("A valid AGENT_ISSUE_NUMBER is required for Issue-originated tasks.");
+  }
+  const expectedTaskId = (mode === "app_issue" ? "app-issue-" : "dispatcher-issue-") + issue;
+  if (taskId !== expectedTaskId) {
+    throw new Error("Issue-originated task ID does not match its Issue number.");
+  }
+  if (typeof rawTask !== "string" || !rawTask.trim()) {
+    throw new Error("A task description is required for Issue-originated tasks.");
+  }
+  return null;
+}
