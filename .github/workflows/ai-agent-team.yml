@@ -220,6 +220,7 @@ jobs:
       - name: Validate task mode and exact PR #382 runtime SHA
         env:
           TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          EVENT_NAME: ${{ github.event_name }}
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number }}
           ATTEMPT_COUNT: ${{ inputs.attempt_count }}
@@ -349,7 +350,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
           DISPATCHER_RUN_ID: ${{ inputs.dispatcher_run_id }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
@@ -387,6 +389,29 @@ jobs:
             -f body="$MARKER
           Reserved by Owner-authorized Agent Team workflow run $GITHUB_RUN_ID for task $TASK_ID attempt $TASK_ATTEMPT."
           echo "Reserved idempotency key $IDEMPOTENCY_KEY for task $TASK_ID attempt $TASK_ATTEMPT."
+      - name: Record generated Task Center run metadata
+        if: ${{ steps.policy.outputs.allowed == 'true' && (inputs.task_mode == 'app_issue' || (inputs.task_mode == '' && github.event_name == 'issues')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          TASK_ATTEMPT: ${{ inputs.attempt_count || '1' }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          MARKER="<!-- agent-task-run-v1 -->"
+          COMMENTS="$(gh api --paginate --jq '.[].body // ""' "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s\\n' "$COMMENTS" | grep -Fq -- "$MARKER"; then
+            echo "Task run metadata already exists; keeping the original reservation."
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments" --method POST \\
+            -f body="$MARKER
+          task_id: $TASK_ID
+          issue_number: $ISSUE_NUMBER
+          run_id: $RUN_ID
+          attempt_count: $TASK_ATTEMPT"
 
   generate:
     permissions:
@@ -1460,7 +1485,7 @@ jobs:
           echo "reused=false" >> "$GITHUB_OUTPUT"
       - name: Push branch and open or reuse pull request
         id: pr
-        if: ${{ github.event_name == 'workflow_dispatch' || (inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id) }}
+        if: ${{ github.event_name == 'issues' || github.event_name == 'workflow_dispatch' || (inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id) }}
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.commit.outputs.branch }}
@@ -1468,7 +1493,7 @@ jobs:
           EXISTING_PR_URL: ${{ steps.commit.outputs.url }}
           REUSED: ${{ steps.commit.outputs.reused }}
           PATCH_SHA: ${{ steps.commit.outputs.patch_sha }}
-          TASK: ${{ inputs.task || github.event.issue.title }}
+          TASK: ${{ needs.generate.outputs.task }}
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
         run: |
