@@ -50,6 +50,9 @@ test("Agent validation isolates Check 6 and restores trusted Debugger context", 
   assert.ok(workflow.includes("docker run --rm"));
   assert.ok(workflow.includes("--network none"));
   assert.ok(workflow.includes("node --test .github/agents/check-6-harness.test.mjs"));
+  assert.ok(workflow.includes("qa-review-repaired:"));
+  assert.ok(workflow.includes("needs: [generate, debug-repair]"));
+  assert.ok(workflow.includes("Run Gemini-only QA against exact repaired patch (read-only)"));
   assert.ok(ciWorkflow.includes("docker pull node:22"));
   assert.ok(ciWorkflow.includes("--network none"));
   assert.ok(ciWorkflow.includes("node --test .github/agents/check-6-harness.test.mjs"));
