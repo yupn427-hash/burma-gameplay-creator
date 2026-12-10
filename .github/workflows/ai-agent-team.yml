@@ -1,6 +1,8 @@
 name: AI Agent Team
 
 on:
+  issues:
+    types: [opened, labeled]
   workflow_dispatch:
     inputs:
       task:
