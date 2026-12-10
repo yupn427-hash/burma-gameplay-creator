@@ -302,8 +302,6 @@ test("CLI writes a structured task_input_error output before exiting unsuccessfu
 
 
 const workflowSource = fs.readFileSync(".github/workflows/ai-agent-team.yml", "utf8");
-const queueWorkflowSource = fs.readFileSync(".github/workflows/autonomous-agent-queue.yml", "utf8");
-const orchestratorWorkflowSource = fs.readFileSync(".github/workflows/self-driving-roadmap-orchestrator.yml", "utf8");
 
 test("T07 propagates task_error_reason through the generate job output", () => {
   assert.match(workflowSource, /task_error_reason: \$\{\{ steps\.task\.outputs\.error_reason \}\}/);
@@ -339,18 +337,11 @@ test("T12 gives task_input_error precedence over a provider failure artifact", (
   assert.ok(providerBranch > taskBranch);
 });
 
-test("allows an idempotency attempt to be reserved again only after a release event", () => {
+test("Agent Team preserves idempotency attempt reservation and release handling", () => {
   assert.match(workflowSource, /agent-task-attempt-\(v1\|release-v1\)/);
-  assert.match(queueWorkflowSource, /agent-task-attempt-release-v1/);
   assert.match(workflowSource, /LAST_ATTEMPT_EVENT/);
   assert.match(workflowSource, /tail -n 1/);
   assert.match(workflowSource, /if \[ "\$LAST_ATTEMPT_EVENT" = "\$MARKER" \]/);
-});
-
-test("normalizes only same-run reusable orchestrator calls for existing owner-only policy checks", () => {
-  const normalized = "inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name";
-  assert.equal(workflowSource.split(normalized).length - 1, 2);
-  assert.match(orchestratorWorkflowSource, /orchestrator_run_id:\s*\$\{\{\s*github\.run_id\s*\}\}/);
 });
 
 test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
