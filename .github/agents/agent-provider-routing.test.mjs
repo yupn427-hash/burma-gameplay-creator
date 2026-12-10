@@ -97,3 +97,10 @@ test("legacy QA and Security aliases fail closed on non-Gemini configuration", (
   assert.throws(() => resolveAgentProviderForRole("qa", env), /Gemini-only/);
   assert.throws(() => resolveAgentProviderForRole("security_review", env), /Gemini-only/);
 });
+
+
+test("Gemini role routing exposes Groq only as an optional fallback", async () => {
+  const { resolveAgentFallbackForRole } = await import("./agent-provider-routing.mjs");
+  assert.equal(resolveAgentFallbackForRole("chief", { GROQ_API_KEY: "groq-test" }).provider, "groq");
+  assert.equal(resolveAgentFallbackForRole("qa", {}), null);
+});
