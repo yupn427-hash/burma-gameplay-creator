@@ -187,7 +187,7 @@ test("Check 6: isolated Debugger and Security Harness; QA runs in a separate wor
   const reviewEvidence = JSON.parse(await readFile(reviewArtifactPath, "utf8"));
   assert.equal(reviewEvidence.review_gate?.passed, true);
   assert.deepEqual(reviewEvidence.review_gate?.blockers, []);
-  assert.equal(reviewEvidence.reviewers?.qa?.approved, true);
+  assert.equal(reviewEvidence.reviewers?.qa, undefined, "QA evidence is produced by the separate qa-review-repaired workflow job.");
   assert.equal(reviewEvidence.reviewers?.security?.approved, true);
   assert.equal(reviewEvidence.reviewers?.security?.gate, "PASS");
 
