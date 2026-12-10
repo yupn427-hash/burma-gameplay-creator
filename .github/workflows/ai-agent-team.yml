@@ -481,7 +481,7 @@ jobs:
           import fs from "node:fs";
           const task = String(process.env.TASK || "");
           const contentOnly = /\b(content[- ]only|copy[- ]only|text[- ]only)\b/i.test(task);
-          const contentTask = /(caption|hashtag|thumbnail|gaming content|gameplay|tiktok|youtube shorts|content idea|content generation|script|မြန်မာစာ|မြန်မာ gamer|ခေါင်းစဉ်|ဖော်ပြချက်|စာတန်း|ပုံသေး|ဂိမ်းကွန်တင့်)/i.test(task);
+          const contentTask = /(caption|hashtag|thumbnail|gaming content|tiktok|youtube shorts|content idea|content generation|script|မြန်မာစာ|မြန်မာ gamer|ခေါင်းစဉ်|ဖော်ပြချက်|စာတန်း|ပုံသေး|ဂိမ်းကွန်တင့်)/i.test(task);
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `content_only=${contentOnly}\ncontent_task=${contentTask}\n`);
           NODE
       - name: Load last five task summaries from the originating Issue
@@ -946,7 +946,7 @@ jobs:
         run: |
           set -euo pipefail
           PATCH_SHA="$(cat "$PATCH_SHA_FILE")"
-          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" --arg content_only "$CONTENT_ONLY" '
+          jq -e --arg patch "$PATCH_SHA" --arg base "$BASE_SHA" --arg run_id "$RUN_ID" --argjson attempt "$RUN_ATTEMPT" '
             .schema_version == 1 and
             .patch_sha256 == $patch and
             .base_sha == $base and
