@@ -764,7 +764,7 @@ jobs:
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
           TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
-          FAILURE_STAGE: ${{ needs.publish.result == 'failure' || needs.publish-noop.result == 'failure' && 'publish' || needs.validate-repaired.result == 'failure' || needs.validate-noop.result == 'failure' || needs.validate.result == 'failure' || needs.debug-repair.result == 'failure' && 'validation' || needs.qa-review-repaired.result == 'failure' || needs.qa-review.result == 'failure' && 'qa' || 'generate' }}
+          FAILURE_STAGE: ${{ (needs.publish.result == 'failure' || needs.publish-noop.result == 'failure') && 'publish' || (needs.validate-repaired.result == 'failure' || needs.validate-noop.result == 'failure' || needs.validate.result == 'failure' || needs.debug-repair.result == 'failure') && 'validation' || (needs.qa-review-repaired.result == 'failure' || needs.qa-review.result == 'failure') && 'qa' || 'generate' }}
         run: |
           set -euo pipefail
           if [ "$FAILURE_STAGE" = "publish" ]; then
