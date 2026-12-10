@@ -1,0 +1,54 @@
+name: App Agent Task Dispatcher
+
+on:
+  issues:
+    types:
+      - opened
+      - reopened
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: app-agent-task-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    name: Validate App Task Issue
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      allowed: ${{ steps.policy.outputs.allowed }}
+    steps:
+      - name: Check out trusted main policy
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Evaluate Owner-only task trigger policy
+        id: policy
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
+        run: node .github/agents/issue-trigger-policy.mjs
+
+  run-agent-team:
+    name: Run Agent Team with generated metadata
+    needs: authorize
+    if: needs.authorize.outputs.allowed == 'true'
+    uses: ./.github/workflows/ai-agent-team.yml
+    with:
+      task: ${{ github.event.issue.body }}
+      task_id: ${{ format('app-issue-{0}', github.event.issue.number) }}
+      task_mode: app_issue
+      issue_number: ${{ github.event.issue.number }}
+      attempt_count: "1"
+      provider: gemini
+    secrets: inherit

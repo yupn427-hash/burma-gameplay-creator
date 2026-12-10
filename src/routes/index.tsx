@@ -72,6 +72,7 @@ const TOOL_CARDS = [
 type AgentTaskReport = {
   number: number; title: string; status: string; detail: string;
   createdAt: string; updatedAt: string; issueUrl: string; pullRequestUrl: string | null;
+  taskId: string; runId: string | null; attemptCount: number;
 };
 
 function AgentTaskCenter() {
@@ -167,7 +168,10 @@ function AgentTaskCenter() {
               </div>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">{task.detail}</p>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] text-muted-foreground">
-                <span>#{task.number}</span>
+                <span>Issue #{task.number}</span>
+                <span>Task ID: {task.taskId}</span>
+                {task.runId && <span>Run ID: {task.runId}</span>}
+                <span>{en ? "Attempt" : "ကြိုးစားမှု"}: {task.attemptCount}</span>
                 <span>{en ? "Updated" : "နောက်ဆုံးပြင်ဆင်ချိန်"}: {new Date(task.updatedAt).toLocaleString(en ? "en-US" : "my-MM", { dateStyle: "medium", timeStyle: "short" })}</span>
                 <a href={task.issueUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">{en ? "Task details" : "အသေးစိတ်ဖတ်ရန်"}</a>
                 {task.pullRequestUrl && <a href={task.pullRequestUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">{en ? "Review result" : "ပြင်ဆင်ချက်ကြည့်ရန်"}</a>}
