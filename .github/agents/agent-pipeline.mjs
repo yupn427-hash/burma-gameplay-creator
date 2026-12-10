@@ -308,16 +308,30 @@ export function selectOnDemandSpecialists({
 }
 
 export function requiresOwnerApproval({ task = "", changedFiles = [], specialists = [] } = {}) {
-  const text = String(task).toLowerCase();
-  const paths = Array.isArray(changedFiles) ? changedFiles : [];
-  return specialists.includes("database") ||
-    specialists.includes("devops") ||
-    /\b(authentication|authorization|secret|credential|production deploy|database migration|rls policy)\b/.test(text) ||
-    paths.some((file) =>
-      /(^|\/)(?:migrations|supabase)\//i.test(file) ||
-      file.startsWith(".github/workflows/") ||
-      /(^|\/)(?:auth|session|secrets?)\//i.test(file)
-    );
+  if (typeof task !== "string" || !Array.isArray(changedFiles) ||
+      changedFiles.some((file) => typeof file !== "string")) {
+    throw new Error("Owner approval classification inputs have an invalid shape.");
+  }
+
+  // Specialist routing is advisory. Approval depends on an execution-risk action
+  // or a concrete protected file path, never on the presence of a reviewer.
+  void specialists;
+  const text = task.toLowerCase();
+  const sensitiveExecution = [
+    /\b(?:apply|execute|run)\b.{0,100}\b(?:migration|rls|row level security|schema)\b/,
+    /\b(?:create|alter|modify|change|update)\b.{0,100}\b(?:schema|rls|row level security|authentication|authorization|auth flow|secret|credential|workflow permissions|workflow security|security policy)\b/,
+    /\b(?:deploy|rollback)\b.{0,100}\b(?:production|prod|worker|cloudflare|deployment)\b/,
+    /\b(?:rotate|revoke|delete|remove)\b.{0,100}\b(?:secrets?|credentials?|tokens?|api keys?)\b/,
+  ].some((pattern) => pattern.test(text));
+
+  const protectedPath = changedFiles.some((file) =>
+    /(^|\/)(?:migrations|supabase)\//i.test(file) ||
+    file.startsWith(".github/workflows/") ||
+    /(^|\/)(?:auth|session|secrets?|credentials?)(?:\/|\.|$)/i.test(file) ||
+    /(^|\/)wrangler\.(?:toml|jsonc?)$/i.test(file)
+  );
+
+  return sensitiveExecution || protectedPath;
 }
 
 

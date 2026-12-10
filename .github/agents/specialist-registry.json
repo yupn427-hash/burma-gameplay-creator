@@ -28,12 +28,12 @@
     {
       "id": "database",
       "trigger": "Supabase, SQL, schema, RLS, migration or data-integrity work is involved.",
-      "authority": "Analysis only; owner approval is mandatory before schema or policy changes."
+      "authority": "Read-only analysis and recommendations; specialist selection alone never triggers Owner approval. Owner approval remains mandatory before applying schema, migration or RLS changes."
     },
     {
       "id": "devops",
       "trigger": "Cloudflare, GitHub Actions, CI/CD, deployment or infrastructure work is involved.",
-      "authority": "Analysis only; owner approval is mandatory before deployment-pipeline or production changes."
+      "authority": "Read-only analysis and recommendations; specialist selection alone never triggers Owner approval. Owner approval remains mandatory before changing workflow permissions/security policy or performing production deployment/rollback."
     },
     {
       "id": "performance",
@@ -48,7 +48,14 @@
   ],
   "handoff_policy": {
     "schema_version": 1,
-    "required_fields": ["task_id", "run_id", "attempt", "source_agent", "target_agent", "idempotency_key"],
+    "required_fields": [
+      "task_id",
+      "run_id",
+      "attempt",
+      "source_agent",
+      "target_agent",
+      "idempotency_key"
+    ],
     "idempotency_key": "sha256(task_id, attempt, source_agent, target_agent)",
     "max_handoff_attempts_per_run": 1,
     "handoff_timeout_ms": 120000,
@@ -66,7 +73,8 @@
       "secrets_or_credentials",
       "production_deployment",
       "deployment_workflows",
-      "rollback"
+      "rollback",
+      "workflow_permissions_or_security_policy"
     ],
     "automatic_merge": false,
     "automatic_production_deploy": false

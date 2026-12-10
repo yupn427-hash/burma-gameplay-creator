@@ -63,10 +63,20 @@ test("exports Gemini response schemas matching Developer and specialist contract
   assert.deepEqual(SECURITY_RESPONSE_SCHEMA.properties.gate.enum, ["PASS", "BLOCK"]);
 });
 
-test("requires owner approval for database, deployment and sensitive-path changes", () => {
-  assert.equal(requiresOwnerApproval({ specialists: ["database"] }), true);
+test("requires owner approval for sensitive execution and protected paths, not specialist routing", () => {
+  assert.equal(requiresOwnerApproval({ specialists: ["database"] }), false);
+  assert.equal(requiresOwnerApproval({ specialists: ["devops"] }), false);
+  assert.equal(requiresOwnerApproval({ task: "Audit current Supabase RLS policies and review deployment workflow" }), false);
+  assert.equal(requiresOwnerApproval({ task: "Apply the Supabase RLS policy migration" }), true);
+  assert.equal(requiresOwnerApproval({ task: "Change authentication and authorization behavior" }), true);
+  assert.equal(requiresOwnerApproval({ task: "Rotate the API credentials" }), true);
+  assert.equal(requiresOwnerApproval({ task: "Deploy the Worker to production" }), true);
+  assert.equal(requiresOwnerApproval({ task: "Change workflow permissions" }), true);
   assert.equal(requiresOwnerApproval({ changedFiles: [".github/workflows/deploy.yml"] }), true);
+  assert.equal(requiresOwnerApproval({ changedFiles: ["supabase/migrations/20261210_policy.sql"] }), true);
+  assert.equal(requiresOwnerApproval({ changedFiles: ["src/lib/auth/session.ts"] }), true);
   assert.equal(requiresOwnerApproval({ task: "Update the button label", changedFiles: ["src/components/Button.tsx"] }), false);
+  assert.throws(() => requiresOwnerApproval({ changedFiles: [null] }), /invalid shape/);
 });
 
 test("validates exact Chief and Developer JSON contracts", () => {
