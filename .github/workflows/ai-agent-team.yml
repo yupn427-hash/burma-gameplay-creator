@@ -779,6 +779,8 @@ jobs:
   validate:
     name: Validate generated patch (no secrets or write token)
     needs: [generate, qa-review]
+    outputs:
+      repairable: ${{ steps.validation.outputs.repairable }}
     if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -927,6 +929,7 @@ jobs:
               --run-id "$GITHUB_RUN_ID" \
               --run-attempt "$GITHUB_RUN_ATTEMPT" \
               --allowed-files /tmp/agent-patch-paths.json
+            echo "repairable=true" >> "$GITHUB_OUTPUT"
             exit "$STATUS"
           fi
       - name: Upload structured validation failure artifact
@@ -968,7 +971,7 @@ jobs:
   debug-repair:
     name: Repair failed validation with bounded Debugger
     needs: [generate, validate]
-    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && needs.validate.result == 'failure' }}
+    if: ${{ always() && needs.generate.outputs.outcome == 'changes' && needs.validate.outputs.repairable == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
