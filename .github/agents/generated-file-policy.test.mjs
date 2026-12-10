@@ -49,6 +49,9 @@ test("blocks authenticated and credential-bearing path segments", () => {
   assert.equal(isAllowedGeneratedFile("src/routes/authenticated/settings.tsx"), false);
   assert.equal(isAllowedGeneratedFile("src/lib/api-key-store.ts"), false);
   assert.equal(isAllowedGeneratedFile("src/lib/credentials.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/supabaseClient.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/secretStore.ts"), false);
+  assert.equal(isAllowedGeneratedFile("src/lib/authSession.ts"), false);
 });
 
 test("rejects traversal, absolute paths, backslashes, and malformed paths", () => {
