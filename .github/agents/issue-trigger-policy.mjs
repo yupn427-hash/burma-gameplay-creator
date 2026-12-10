@@ -92,7 +92,7 @@ export function validateTaskInput({ eventName, inputTask = "", issueBody = "" } 
     }
     task = body
       .split(/\r?\n/)
-      .filter((line) => !line.includes(TASK_MARKER))
+      .filter((line) => !line.includes(TASK_MARKER) && !/^<!-- app-agent-task-user:[^>]+ -->$/.test(line.trim()))
       .join("\n");
   } else {
     return { valid: false, task: "", errorKind: "task_input_error", reasonCode: "missing_task_marker" };
