@@ -48,10 +48,11 @@ test("accepts only a single canonical marker at the beginning of the comment", (
 test("accepts App Issue no-op evidence with validated runtime and Agent response records", () => {
   const evidence = fixture();
   evidence.schema_version = 2;
+  evidence.task_id = "app-issue-42";
   evidence.runtime_evidence = {
     schema_version: 1,
     task_mode: "app_issue",
-    task_id: "app-issue-42",
+    task_id: "app-issue-42"
     issue_number: 42,
     queue_snapshot_present: false,
     task_context_resolved: true,
@@ -68,10 +69,11 @@ test("accepts App Issue no-op evidence with validated runtime and Agent response
 test("rejects App Issue runtime evidence with mismatched Task ID or Queue Snapshot", () => {
   const evidence = fixture();
   evidence.schema_version = 2;
+  evidence.task_id = "app-issue-42";
   evidence.runtime_evidence = {
     schema_version: 1,
     task_mode: "app_issue",
-    task_id: "app-issue-41",
+    task_id: "app-issue-41"
     issue_number: 42,
     queue_snapshot_present: false,
     task_context_resolved: true,
