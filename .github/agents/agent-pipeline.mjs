@@ -321,7 +321,7 @@ export function requiresOwnerApproval({ task = "", changedFiles = [], specialist
     /\b(?:apply|execute|run)\b.{0,100}\b(?:migration|rls|row level security|schema)\b/,
     /\b(?:create|alter|modify|change|update)\b.{0,100}\b(?:schema|rls|row level security|authentication|authorization|auth flow|secret|credential|workflow permissions|workflow security|security policy)\b/,
     /\b(?:deploy|rollback)\b.{0,100}\b(?:production|prod|worker|cloudflare|deployment)\b/,
-    /\b(?:rotate|revoke|delete|remove)\b.{0,100}\b(?:secret|credential|token|api key)\b/,
+    /\b(?:rotate|revoke|delete|remove)\b.{0,100}\b(?:secrets?|credentials?|tokens?|api keys?)\b/,
   ].some((pattern) => pattern.test(text));
 
   const protectedPath = changedFiles.some((file) =>
