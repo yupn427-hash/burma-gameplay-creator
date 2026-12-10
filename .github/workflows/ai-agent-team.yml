@@ -180,6 +180,8 @@ on:
     secrets:
       GEMINI_API_KEY:
         required: true
+      GROQ_API_KEY:
+        required: false
 permissions:
   contents: read
 
@@ -523,6 +525,7 @@ jobs:
           AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
           AGENT_PROVIDER_SECURITY_REVIEW: ${{ inputs.security_review_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TASK: ${{ steps.task.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           AGENT_TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
@@ -612,7 +615,7 @@ jobs:
           retention-days: 2
 
   qa-review:
-    name: Independent QA review (Gemini-only, read-only)
+    name: Independent QA review (provider-fallback, read-only)
     needs: [generate]
     if: needs.generate.outputs.outcome == 'changes'
     runs-on: ubuntu-latest
@@ -652,10 +655,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Gemini-only QA against exact patch (read-only)
+      - name: Run provider-fallback QA against exact patch (read-only)
         env:
           AGENT_PROVIDER: gemini
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TASK: ${{ needs.generate.outputs.task }}
           AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-criteria/agent-acceptance-criteria.json
@@ -1132,6 +1136,7 @@ jobs:
           AGENT_PROVIDER: ${{ inputs.provider || 'gemini' }}
           AGENT_PROVIDER_DEBUGGER: ${{ inputs.debugger_provider || 'inherit' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TASK: ${{ needs.generate.outputs.task }}
           AGENT_TASK_ID: ${{ inputs.context_artifact_run_id != '' && inputs.task_id || '' }}
           AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
@@ -1165,7 +1170,7 @@ jobs:
           retention-days: 2
 
   qa-review-repaired:
-    name: Independent QA review of repaired patch (Gemini-only, read-only)
+    name: Independent QA review of repaired patch (provider-fallback, read-only)
     needs: [generate, debug-repair]
     if: needs.debug-repair.result == 'success'
     runs-on: ubuntu-latest
@@ -1205,10 +1210,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run Gemini-only QA against exact repaired patch (read-only)
+      - name: Run provider-fallback QA against exact repaired patch (read-only)
         env:
           AGENT_PROVIDER: gemini
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           AGENT_TASK: ${{ needs.generate.outputs.task }}
           AGENT_BASE_SHA: ${{ needs.generate.outputs.base_sha }}
           AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-criteria/agent-acceptance-criteria.json
