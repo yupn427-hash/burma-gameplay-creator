@@ -40,7 +40,7 @@ export function isAllowedGeneratedFile(file) {
 
   const segments = normalized.toLowerCase().split("/");
   const protectedNames = new Set(["auth", "authentication", "authenticated", "session", "supabase", "secret", "secrets", "credentials", "apikey"]);
-  if (segments.some((segment) => protectedNames.has(segment.split(".")[0].split("-")[0]))) return false;
+  if (segments.some((segment) => protectedNames.has(segment.split(".")[0]) || /(^|[-_.])api[-_]?key($|[-_.])/.test(segment) || /credential/i.test(segment))) return false;
 
   if (inSource && (
     normalized.endsWith(".d.ts")
