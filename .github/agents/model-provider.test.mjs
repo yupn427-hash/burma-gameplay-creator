@@ -228,6 +228,7 @@ test("Gemini 503 falls back to Groq and returns the actual provider", async () =
     apiKey: "gemini-key",
     fallbackProvider: "groq",
     fallbackApiKey: "groq-key",
+    fallbackInputText: "compact task context",
     systemPrompt: "Return JSON",
     inputText: "task",
     sleepImpl: async (ms) => calls.push({ sleep: ms }),
@@ -250,6 +251,16 @@ test("Gemini 503 falls back to Groq and returns the actual provider", async () =
   assert.equal(calls.filter((item) => item.sleep === 5000).length, 1);
   assert.equal(calls.filter((item) => item.url?.includes("generativelanguage.googleapis.com")).length, 2);
   assert.equal(calls.filter((item) => item.url?.includes("api.groq.com")).length, 1);
+  assert.equal(calls.find((item) => item.url?.includes("api.groq.com")).body.messages[1].content, "compact task context");
+});
+
+test("Groq HTTP failures retain Groq provider identity", async () => {
+  const result = await fetchAgentModel({
+    provider: "groq", apiKey: "groq-key", systemPrompt: "s", inputText: "u",
+    fetchImpl: async () => mockResponse(413, { error: { message: "request too large" } }),
+  });
+  assert.equal(result.provider, "groq");
+  assert.equal(result.response.status, 413);
 });
 
 test("Gemini does not use fallback for non-retryable HTTP failures", async () => {
