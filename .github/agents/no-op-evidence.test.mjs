@@ -52,7 +52,7 @@ test("accepts App Issue no-op evidence with validated runtime and Agent response
   evidence.runtime_evidence = {
     schema_version: 1,
     task_mode: "app_issue",
-    task_id: "app-issue-42"
+    task_id: "app-issue-42",
     issue_number: 42,
     queue_snapshot_present: false,
     task_context_resolved: true,
@@ -73,7 +73,7 @@ test("rejects App Issue runtime evidence with mismatched Task ID or Queue Snapsh
   evidence.runtime_evidence = {
     schema_version: 1,
     task_mode: "app_issue",
-    task_id: "app-issue-41"
+    task_id: "app-issue-41",
     issue_number: 42,
     queue_snapshot_present: false,
     task_context_resolved: true,
