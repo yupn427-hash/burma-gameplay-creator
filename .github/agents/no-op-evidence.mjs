@@ -18,8 +18,11 @@ function exactKeys(value, keys) {
 }
 
 export function validateNoOpEvidence(value, { requireValidation = false } = {}) {
-  const keys = ["schema_version", "outcome", "task_id", "issue_number", "task_attempt", "base_sha", "run_id", "run_attempt", "acceptance_criteria", "no_change_evidence", "security_scan", "reviewers", "review_gate", "validation"];
-  if (!exactKeys(value, keys) || value.schema_version !== 1 || value.outcome !== "no_changes") throw new Error("No-op evidence has an invalid schema or outcome.");
+  const baseKeys = ["schema_version", "outcome", "task_id", "issue_number", "task_attempt", "base_sha", "run_id", "run_attempt", "acceptance_criteria", "no_change_evidence"];
+  const keys = value?.schema_version === 2
+    ? [...baseKeys, "runtime_evidence", "security_scan", "reviewers", "review_gate", "validation"]
+    : [...baseKeys, "security_scan", "reviewers", "review_gate", "validation"];
+  if (!exactKeys(value, keys) || ![1, 2].includes(value.schema_version) || value.outcome !== "no_changes") throw new Error("No-op evidence has an invalid schema or outcome.");
   if (value.task_id !== null && (typeof value.task_id !== "string" || !/^[a-z0-9][a-z0-9-]{2,63}$/.test(value.task_id))) throw new Error("No-op evidence task_id is invalid.");
   if (value.issue_number !== null && (!Number.isSafeInteger(value.issue_number) || value.issue_number < 1)) throw new Error("No-op evidence issue_number is invalid.");
   if (value.task_id !== null && value.issue_number === null) throw new Error("Queue no-op evidence requires its originating issue number.");
@@ -40,6 +43,40 @@ export function validateNoOpEvidence(value, { requireValidation = false } = {}) 
     }
   }
   if (criteria.size !== value.acceptance_criteria.length || value.acceptance_criteria.some((criterion) => !criteria.has(criterion))) throw new Error("No-op evidence does not cover every acceptance criterion.");
+  if (value.schema_version === 2) {
+    const runtime = value.runtime_evidence;
+    const runtimeKeys = ["schema_version", "task_mode", "task_id", "issue_number", "queue_snapshot_present", "task_context_resolved", "event_name", "workflow_name", "agent_responses"];
+    if (!exactKeys(runtime, runtimeKeys) || runtime.schema_version !== 1 ||
+        !["manual", "queue", "app_issue", "direct_issue"].includes(runtime.task_mode) ||
+        runtime.task_id !== value.task_id || runtime.issue_number !== value.issue_number ||
+        typeof runtime.queue_snapshot_present !== "boolean" || runtime.task_context_resolved !== true ||
+        !(runtime.event_name === null || nonEmpty(runtime.event_name)) ||
+        !(runtime.workflow_name === null || nonEmpty(runtime.workflow_name)) ||
+        !Array.isArray(runtime.agent_responses) || runtime.agent_responses.length < 1 || runtime.agent_responses.length > 12) {
+      throw new Error("No-op runtime evidence is malformed or does not match the task identity.");
+    }
+    if (runtime.task_mode === "queue" && runtime.task_id !== null && !runtime.queue_snapshot_present) {
+      throw new Error("Queue-mode runtime evidence must confirm a supplied Queue Snapshot.");
+    }
+    if (runtime.task_mode === "app_issue" &&
+        (!Number.isSafeInteger(runtime.issue_number) || runtime.issue_number < 1 ||
+         runtime.task_id !== "app-issue-" + runtime.issue_number || runtime.queue_snapshot_present)) {
+      throw new Error("App Issue runtime evidence does not match the validated Issue context.");
+    }
+    if (runtime.task_mode === "direct_issue" &&
+        (!Number.isSafeInteger(runtime.issue_number) || runtime.issue_number < 1 ||
+         runtime.task_id !== "dispatcher-issue-" + runtime.issue_number || runtime.queue_snapshot_present)) {
+      throw new Error("Direct Issue runtime evidence does not match the validated Issue context.");
+    }
+    for (const response of runtime.agent_responses) {
+      if (!exactKeys(response, ["agent", "provider", "http_status", "finish_reason", "response_chars"]) ||
+          !nonEmpty(response.agent) || !nonEmpty(response.provider) ||
+          !Number.isSafeInteger(response.http_status) || response.http_status < 200 || response.http_status > 299 ||
+          !nonEmpty(response.finish_reason) || !Number.isSafeInteger(response.response_chars) || response.response_chars < 1) {
+        throw new Error("No-op runtime evidence contains an invalid Agent response record.");
+      }
+    }
+  }
   if (!exactKeys(value.security_scan, ["schema_version", "gate", "findings"]) || value.security_scan.schema_version !== 1 || value.security_scan.gate !== "PASS" || !Array.isArray(value.security_scan.findings) || value.security_scan.findings.some((finding) => finding?.severity === "critical" || finding?.severity === "high")) throw new Error("No-op evidence is missing a passing deterministic security scan.");
   if (!isRecord(value.reviewers) || !isRecord(value.reviewers.qa) || !isRecord(value.reviewers.security) || value.reviewers.qa.approved !== true || !Array.isArray(value.reviewers.qa.untested_criteria) || value.reviewers.qa.untested_criteria.length !== 0 || value.reviewers.security.approved !== true || value.reviewers.security.gate !== "PASS") throw new Error("No-op evidence requires independent QA and Security approval.");
   if (!isRecord(value.review_gate) || value.review_gate.passed !== true || !Array.isArray(value.review_gate.blockers) || value.review_gate.blockers.length !== 0) throw new Error("No-op evidence review gate did not pass.");
