@@ -30,6 +30,7 @@ export function resolveAgentProvider(env = process.env) {
 export async function fetchAgentModel({
   provider, model, apiKey, accountId, systemPrompt, inputText,
   responseSchema, reasoningEffort = "medium", jsonMode = provider === "gemini", maxOutputTokens, fetchImpl = fetch, sleepImpl, signal,
+  fallbackProvider, fallbackModel, fallbackApiKey, fallbackAccountId,
 }) {
   if (provider === "gemini") {
     const response = await fetchGeminiWithRetry(
@@ -53,7 +54,27 @@ export async function fetchAgentModel({
       { fetchImpl, ...(sleepImpl ? { sleepImpl } : {}) },
     );
     const payload = await response.json();
-    return { response, payload, retryDelaySeconds: getGeminiRetryDelaySeconds(response, payload) };
+    if (!response.ok && [429, 503].includes(Number(response.status))
+        && fallbackProvider === "groq" && typeof fallbackApiKey === "string" && fallbackApiKey) {
+      const fallback = await fetchAgentModel({
+        provider: "groq",
+        model: fallbackModel || GROQ_FREE_MODEL,
+        apiKey: fallbackApiKey,
+        systemPrompt,
+        inputText,
+        reasoningEffort: "low",
+        jsonMode: true,
+        fetchImpl,
+        signal,
+      });
+      return {
+        ...fallback,
+        fallbackFrom: "gemini",
+        primaryStatus: Number(response.status),
+        primaryError: String(payload?.error?.message || "Gemini HTTP " + response.status).slice(0, 500),
+      };
+    }
+    return { response, payload, provider: "gemini", retryDelaySeconds: getGeminiRetryDelaySeconds(response, payload) };
   }
   if (provider === "cloudflare") {
     if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
@@ -104,6 +125,7 @@ export async function fetchAgentModel({
       : new TextEncoder().encode(responseText).byteLength;
     return {
       response,
+      provider: "cloudflare",
       payload: {
         candidates: [{
           finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
@@ -151,6 +173,7 @@ export async function fetchAgentModel({
   const outputTokens = Number(usage.completion_tokens) || new TextEncoder().encode(typeof choice?.message?.content === "string" ? choice.message.content : "").byteLength;
   return {
     response,
+    provider: "groq",
     payload: {
       candidates: [{
         finishReason: choice?.finish_reason === "length" ? "MAX_TOKENS" : String(choice?.finish_reason || "unknown").toUpperCase(),
