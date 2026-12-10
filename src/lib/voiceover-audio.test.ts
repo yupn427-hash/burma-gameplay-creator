@@ -71,17 +71,15 @@ function makeFiveMinuteWav(): string {
 describe("Gemini TTS WAV response validation", () => {
   it("builds the documented single-speaker Gemini 3.8 TTS request", () => {
     const request = buildGeminiTtsRequest("မင်္ဂလာပါ", "Kore", "clear and energetic");
-    expect(request.model).toBe("gemini-3.8-flash-tts");
-    expect(request.input[0].content[0].text).toBe("မင်္ဂလာပါ");
-    expect(request.input[0].content[0].annotations[0]).toEqual({ type: "speech_metadata", style: "clear and energetic" });
-    expect(request.generation_config.speech_config).toEqual([{ voice: "Kore" }]);
-    expect(request.response_format).toEqual({ type: "audio", mime_type: "audio/wav" });
+    expect(request.contents[0].parts[0].text).toBe("clear and energetic\n\nမင်္ဂလာပါ");
+    expect(request.generationConfig.responseModalities).toEqual(["AUDIO"]);
+    expect(request.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
   });
 
   it("reports base64 decode and WAV validation timings without exposing audio content", () => {
     const measurements: Array<{ stage: string; durationMs: number; valid: boolean; base64Length: number; audioBytes?: number }> = [];
     const bytes = extractGeminiAudioBytes(
-      { steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] },
+      { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] },
       (measurement) => measurements.push(measurement),
     );
 
@@ -98,38 +96,37 @@ describe("Gemini TTS WAV response validation", () => {
   });
 
   it("extracts validated WAV bytes without returning base64 to the client", () => {
-    const bytes = extractGeminiAudioBytes({ steps: [{ type: "model_output", content: [{ type: "audio", data: validWav }] }] });
+    const bytes = extractGeminiAudioBytes({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] });
     expect(bytes).toBeInstanceOf(Uint8Array);
     expect(bytes?.length).toBeGreaterThanOrEqual(44);
-    expect(extractGeminiAudioBytes({ steps: [{ type: "model_output", content: [{ type: "audio", data: "bad" }] }] })).toBeNull();
+    expect(extractGeminiAudioBytes({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "bad" } }] } }] })).toBeNull();
   });
 
-  it("extracts audio from the last model output step", () => {
+  it("extracts WAV audio from the last GenerateContent candidate and part", () => {
     expect(extractGeminiAudioBase64({
-      steps: [
-        { type: "model_output", content: [{ type: "audio", data: validWav }] },
-        { type: "tool_output", content: [{ type: "audio", data: validWav }] },
+      candidates: [
+        { content: { parts: [{ text: "first candidate" }, { inlineData: { mimeType: "audio/wav", data: validWav } }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } },
       ],
     })).toBe(validWav);
   });
 
-  it("skips malformed trailing audio and retains the previous valid WAV block", () => {
+  it("ignores malformed candidates and non-audio parts while searching backwards", () => {
     expect(extractGeminiAudioBase64({
-      steps: [{
-        type: "model_output",
-        content: [
-          { type: "audio", data: validWav },
-          { type: "audio", data: "malformed" },
-        ],
-      }],
+      candidates: [
+        null,
+        { content: { parts: [{ text: "transcript only" }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "not-base64!!" } }] } },
+        { content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } },
+      ],
     })).toBe(validWav);
   });
 
-  it("ignores non-audio and malformed model output", () => {
+  it("returns null for malformed GenerateContent payloads and non-audio parts", () => {
     expect(extractGeminiAudioBase64(null)).toBeNull();
-    expect(extractGeminiAudioBase64({ steps: [] })).toBeNull();
-    expect(extractGeminiAudioBase64({ steps: [{ type: "model_output", content: [{ type: "text", data: validWav }] }] })).toBeNull();
-    expect(extractGeminiAudioBase64({ steps: [{ type: "model_output", content: [{ type: "audio", data: "not-base64!!" }] }] })).toBeNull();
+    expect(extractGeminiAudioBase64({ candidates: [] })).toBeNull();
+    expect(extractGeminiAudioBase64({ candidates: [{ content: { parts: [{ text: "transcript only" }] } }] })).toBeNull();
+    expect(extractGeminiAudioBase64({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: "not-base64!!" } }] } }] })).toBeNull();
   });
 
   it("accepts valid WAV chunks in non-canonical order and with metadata chunks", () => {
