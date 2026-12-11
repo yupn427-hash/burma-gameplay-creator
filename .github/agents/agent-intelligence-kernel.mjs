@@ -144,6 +144,94 @@ export function describeAgentModelRoute(routes) {
   return routes.map(({ provider, model }) => ({ provider, model }));
 }
 
+export function buildRelevantSourceContext({ file, content, taskText, budget }) {
+  if (typeof file !== "string" || !file.trim() ||
+      typeof content !== "string" || typeof taskText !== "string" ||
+      !Number.isSafeInteger(budget) || budget < 1000 || budget > 50000) {
+    throw new Error("Relevant source context input is invalid.");
+  }
+  const lines = content.split(/\r?\n/);
+  const heading = "===== RELEVANT WINDOWS FROM COMPLETE FILE: " + file + " (" + lines.length + " lines) =====\n";
+  if (heading.length + content.length <= budget) {
+    return "===== COMPLETE FILE: " + file + " (" + lines.length + " lines) =====\n" + content;
+  }
+
+  const stopWords = new Set([
+    "this", "that", "with", "from", "only", "file", "into", "then", "when",
+    "what", "where", "which", "must", "should", "have", "will", "your",
+    "task", "change", "update", "make", "exact", "visible", "label",
+  ]);
+  const terms = [...new Set((taskText + " " + file).toLowerCase().match(/[a-z][a-z0-9_$-]{3,}/g) || [])]
+    .filter((term) => !stopWords.has(term));
+  const scored = lines.map((line, index) => ({
+    index,
+    score: terms.reduce((total, term) => total + (line.toLowerCase().includes(term) ? 1 : 0), 0),
+  }));
+  const centers = [];
+  const segmentCount = Math.min(4, Math.max(1, Math.ceil(lines.length / 60)));
+  for (let segment = 0; segment < segmentCount; segment += 1) {
+    const start = Math.floor((segment * lines.length) / segmentCount);
+    const end = Math.max(start + 1, Math.floor(((segment + 1) * lines.length) / segmentCount));
+    const best = scored.slice(start, end).filter((item) => item.score > 0)
+      .sort((left, right) => right.score - left.score || left.index - right.index)[0];
+    if (best && centers.every((center) => Math.abs(center - best.index) > 5)) centers.push(best.index);
+  }
+  if (!centers.length) {
+    centers.push(Math.floor(lines.length / 3));
+    if (lines.length > 12) centers.push(Math.floor((lines.length * 2) / 3));
+  }
+  const topScored = scored.filter((item) => item.score > 0)
+    .sort((left, right) => right.score - left.score || left.index - right.index);
+  for (const item of topScored) {
+    if (centers.length >= 4) break;
+    if (centers.every((center) => Math.abs(center - item.index) > 5)) centers.push(item.index);
+  }
+
+  const lineCap = Math.max(100, Math.min(300, Math.floor(budget / 25)));
+  const headerCount = Math.min(8, lines.length);
+  const renderLines = (start, end, center) => {
+    const selected = [];
+    for (let index = start; index <= end; index += 1) {
+      const isCenter = index === center;
+      const cap = isCenter ? Math.min(1400, Math.floor(budget / 3)) : lineCap;
+      const original = lines[index];
+      const value = original.length > cap ? original.slice(0, cap) + " … [line truncated]" : original;
+      selected.push((index + 1) + ": " + value);
+    }
+    return "LINES " + (start + 1) + "-" + (end + 1) + " OF " + lines.length + "\n" + selected.join("\n");
+  };
+
+  const blocks = [];
+  const header = renderLines(0, headerCount - 1, -1);
+  blocks.push(header);
+  let used = heading.length + header.length;
+  for (const center of centers) {
+    let accepted = false;
+    for (const radius of [2, 1, 0]) {
+      const start = Math.max(0, center - radius);
+      const end = Math.min(lines.length - 1, center + radius);
+      const block = renderLines(start, end, center);
+      const separatorLength = 7;
+      if (used + separatorLength + block.length <= budget) {
+        blocks.push(block);
+        used += separatorLength + block.length;
+        accepted = true;
+        break;
+      }
+    }
+    if (!accepted) continue;
+  }
+
+  if (blocks.length === 1 && lines.length > headerCount) {
+    const center = centers[0] ?? Math.floor(lines.length / 2);
+    const line = renderLines(center, center, center);
+    if (used + 7 + line.length <= budget) blocks.push(line);
+  }
+  const result = heading + blocks.join("\n...\n");
+  if (result.length > budget) throw new Error("Relevant source context exceeded its hard character budget.");
+  return result;
+}
+
 function extractProviderText(provider, payload) {
   if (provider === "gemini") {
     return payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("") || "";
