@@ -803,7 +803,7 @@ export function Page() {
           <span className="block text-[11px] text-muted-foreground">{pronunciationGuide.length}/80 · {en ? "Short names and pronunciation hints only." : "Hero အမည်နဲ့ အသံထွက်ညွှန်ကြားချက်တိုတို ထည့်ပါ။"}</span>
         </label>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
+          <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate Voice":"Voice-over ထုတ်ရန်")}</button>
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={saveProject} className="btn btn-secondary inline-flex items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
         </div>
         {busy === "speak" && <NeonLoading variant="audio" label={en ? "Generating voice-over..." : "Voice-over အသံဖန်တီးနေပါသည်..."} caption={en ? "Building your narration waveform" : "Narration အသံလှိုင်းကို ပြင်ဆင်နေပါသည်"} />}
