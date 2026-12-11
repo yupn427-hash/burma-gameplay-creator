@@ -68,6 +68,33 @@ describe("Voice Over Studio", () => {
     window.localStorage.clear();
   });
 
+  it("runs in-app diagnostics and labels missing optional checks as skipped, not errors", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      checks: [{ id: "gemini-key", status: "pass", message: "GEMINI_API_KEY is configured." }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Scan for Errors/i }));
+
+    await screen.findByText(/0 confirmed error\(s\)/i);
+    expect(screen.getByText(/GEMINI KEY · PASS/i)).toBeInTheDocument();
+    expect(screen.getByText(/GEMINI LIVE · SKIPPED/i)).toBeInTheDocument();
+    expect(screen.getByText(/No script is loaded/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/voiceover", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ action: "diagnostics" }),
+    }));
+  });
+
+  it("reports a real diagnostic API failure as an error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })));
+    render(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: /Scan for Errors/i }));
+    await screen.findByText(/1 confirmed error\(s\)/i);
+    expect(screen.getByText(/API ROUTE · FAIL/i)).toBeInTheDocument();
+  });
+
   it("renders four gaming templates and inserts the selected template", () => {
     render(<Page />);
 
