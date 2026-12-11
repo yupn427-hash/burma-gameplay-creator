@@ -336,6 +336,7 @@ jobs:
         with:
           ref: ${{ needs.dev.outputs.branch }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Security Agent - scan patch and classify with mandatory AI verdict
         id: security
         env:
