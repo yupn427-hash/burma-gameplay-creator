@@ -116,19 +116,23 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /needs\.dev\.result != 'success'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
-  assert.match(recovery, /COMPLETE SOURCE/);
+  assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
+  assert.match(recovery, /source.length>18000/);
   assert.match(recovery, /git",\["apply","--check"/);
   assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
   assert.match(recovery, /force-with-lease/);
 });
 
-test("DEV and Debugger receive complete source files instead of first-200-line truncation", async () => {
+test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /const first=lines\.join\("\\n"\)/);
-  assert.match(workflow, /CHUNK: complete file/);
-  assert.match(workflow, /Context includes the complete changed source files/);
+  assert.match(workflow, /function buildSourceContext\(file,content,taskText,budget\)/);
+  assert.match(workflow, /RELEVANT WINDOWS FROM COMPLETE FILE/);
+  assert.match(workflow, /source.length>18000/);
+  assert.match(workflow, /code.length>16000/);
+  assert.match(workflow, /max_completion_tokens:1024/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
+  assert.match(workflow, /never truncate only the first N lines/i);
 });
 
 
