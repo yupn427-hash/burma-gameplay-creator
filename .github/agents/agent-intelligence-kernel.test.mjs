@@ -154,7 +154,7 @@ test("peer consultation records require task identity and distinct model provide
     runId: "48770000000",
     consultations: [
       { provider: "groq", model: "a", result: { root_causes: [], recommended_actions: [], risks: [] } },
-      { provider: "groq", model: "b", result: { root_causes: [], recommended_actions: [], risks: [] } },
+      { provider: "groq", model: "openai/gpt-oss-120b", result: { root_causes: [], recommended_actions: [], risks: [] } },
     ],
   }), /distinct providers/);
 });
