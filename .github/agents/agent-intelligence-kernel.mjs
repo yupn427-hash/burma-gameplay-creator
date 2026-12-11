@@ -527,8 +527,9 @@ export async function callAgentPayload({
     env,
     fetchImpl,
     timeoutMs,
-    maxOutputTokens: body.generationConfig?.maxOutputTokens ||
-      body.max_completion_tokens || body.max_tokens || 4096,
+    maxOutputTokens: ["developer", "recovery", "debugger"].includes(role)
+      ? Math.max(Number(body.generationConfig?.maxOutputTokens || body.max_completion_tokens || body.max_tokens || 4096), 8192)
+      : Number(body.generationConfig?.maxOutputTokens || body.max_completion_tokens || body.max_tokens || 4096),
     ...(isGroqRequest ? { preferredProvider: "groq", onlyProvider: true } : {}),
     ...(validateResult ? { validateResult } : {}),
   });
