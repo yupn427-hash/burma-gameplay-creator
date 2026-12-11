@@ -547,7 +547,7 @@ jobs:
               systemPrompt:system,
               userPrompt:prompt,
               env:process.env,
-              maxOutputTokens:4096,
+              maxOutputTokens:8192,
               timeoutMs:90000,
               validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")
             });
