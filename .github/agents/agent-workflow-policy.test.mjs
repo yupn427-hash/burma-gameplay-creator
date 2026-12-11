@@ -47,7 +47,7 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
   assert.match(apply, /Patch paths must match PM files_to_change exactly/);
   assert.match(apply, /Applied file list differs from PM allowlist/);
-  assert.match(apply, /git",\["apply","--check"/);
+  assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
   assert.match(apply, /protected path/);
 });
@@ -118,7 +118,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /GROQ_API_KEY:/);
   assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
   assert.match(recovery, /source.length>18000/);
-  assert.match(recovery, /git",\["apply","--check"/);
+  assert.match(recovery, /git",\["apply","--recount","--check"/);
   assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
   assert.match(recovery, /force-with-lease/);
 });
@@ -141,6 +141,7 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
+  assert.match(workflow, /apply","--recount","--check/);
   assert.match(workflow, /never truncate only the first N lines/i);
 });
 
