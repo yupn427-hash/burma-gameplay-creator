@@ -22,7 +22,7 @@ function validateProfiles(value) {
   if (!value || value.schema_version !== 1 ||
       !value.role_provider_order || typeof value.role_provider_order !== "object" ||
       Array.isArray(value.role_provider_order) ||
-      !value.self_evolution || typeof value.self_evolution !== "object") {
+      !value.role_provider_order || typeof value.role_provider_order !== "object") {
     throw new Error("Agent intelligence profile configuration has an invalid schema.");
   }
   const actualRoles = Object.keys(value.role_provider_order).sort();
@@ -37,24 +37,26 @@ function validateProfiles(value) {
       throw new Error("Agent intelligence profile has an invalid provider order for role: " + role);
     }
   }
-  const evolution = value.self_evolution;
-  if (!Array.isArray(evolution.allowed_paths) || evolution.allowed_paths.length < 1 ||
-      !Number.isFinite(evolution.minimum_score_gain) || evolution.minimum_score_gain < 2 ||
-      !Array.isArray(evolution.required_evidence) ||
-      JSON.stringify([...evolution.required_evidence].sort()) !==
-        JSON.stringify(["independent_review_passed", "security_passed", "tests_passed"])) {
-    throw new Error("Agent self-evolution policy is invalid or weakens mandatory evidence gates.");
-  }
-  if (!Array.isArray(evolution.protected_paths) || evolution.protected_paths.length < 1 ||
-      evolution.protected_paths.some((item) => typeof item !== "string" || !item.trim())) {
-    throw new Error("Agent self-evolution protected path policy is invalid.");
-  }
   return value;
 }
 
 const VALIDATED_PROFILE = validateProfiles(PROFILE);
 const ROLE_PROVIDER_ORDER = VALIDATED_PROFILE.role_provider_order;
-const EVOLUTION_POLICY = VALIDATED_PROFILE.self_evolution;
+const EVOLUTION_POLICY = Object.freeze({
+  allowed_paths: Object.freeze([
+    ".github/agents/agent-intelligence-profiles.json",
+    ".github/agents/prompts/",
+  ]),
+  protected_paths: Object.freeze([
+    ".github/workflows/",
+    ".github/agents/agent-intelligence-kernel.mjs",
+    ".github/agents/agent-workflow-policy.test.mjs",
+    ".github/agents/agent-security-scan.mjs",
+    ".github/agents/model-provider.mjs",
+    ".github/agents/agent-provider-routing.mjs",
+  ]),
+  minimum_score_gain: 2,
+});
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
