@@ -49,7 +49,7 @@ const VALIDATED_PROFILE = validateProfiles(PROFILE);
 const ROLE_PROVIDER_ORDER = VALIDATED_PROFILE.role_provider_order;
 const EVOLUTION_POLICY = Object.freeze({
   allowed_profile_path: ".github/agents/agent-intelligence-profiles.json",
-  prompt_path_pattern: /^\\.github\\/agents\\/prompts\\/[a-z0-9][a-z0-9._-]*\\.md$/i,
+  prompt_path_pattern: /^\.github\/agents\/prompts\/[a-z0-9][a-z0-9._-]*\.md$/i,
   protected_paths: Object.freeze([
     ".github/workflows/",
     ".github/agents/agent-intelligence-kernel.mjs",
