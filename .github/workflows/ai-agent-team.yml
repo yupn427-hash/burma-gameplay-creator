@@ -406,11 +406,23 @@ jobs:
           }
           async function groq(){
             if(!process.env.GROQ_API_KEY)throw Error("Groq key unavailable.");
-            const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},body:JSON.stringify({model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,max_completion_tokens:1024,response_format:{type:"json_object"}}),signal:AbortSignal.timeout(90000)});
-            const j=await r.json();if(!r.ok)throw Error("Groq HTTP "+r.status+": "+JSON.stringify(j).slice(0,1000));
-            const v=JSON.parse(j.choices?.[0]?.message?.content||"{}");
-            if(typeof v.patch!=="string"||!v.patch.startsWith("diff --git "))throw Error("Groq returned no applicable patch: "+String(v.summary||""));
-            return v;
+            let lastError;
+            for(let attempt=0;attempt<3;attempt++){
+              const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},body:JSON.stringify({model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,max_completion_tokens:1024,response_format:{type:"json_object"}}),signal:AbortSignal.timeout(90000)});
+              const j=await r.json();
+              if((r.status===429||r.status===503)&&attempt<2){
+                const retryAfter=Number(r.headers.get("retry-after"));
+                const waitMs=Number.isFinite(retryAfter)&&retryAfter>0?Math.min(retryAfter*1000,120000):60000;
+                console.error("Groq temporarily unavailable; retrying after "+waitMs+"ms.");
+                await new Promise(resolve=>setTimeout(resolve,waitMs));
+                continue;
+              }
+              if(!r.ok)throw Error("Groq HTTP "+r.status+": "+JSON.stringify(j).slice(0,1000));
+              const v=JSON.parse(j.choices?.[0]?.message?.content||"{}");
+              if(typeof v.patch!=="string"||!v.patch.startsWith("diff --git "))throw Error("Groq returned no applicable patch: "+String(v.summary||""));
+              return v;
+            }
+            throw lastError||Error("Groq retry budget exhausted.");
           }
           let result;try{result=await gemini()}catch(e){console.error("Gemini recovery failed; switching to Groq:",String(e));result=await groq()}
           const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
