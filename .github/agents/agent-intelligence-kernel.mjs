@@ -450,31 +450,43 @@ export async function callAgentJson({
     }
   }
   const failures = [];
+  let totalAttempts = 0;
   for (const route of routes) {
-    try {
-      const result = await requestProvider(route, {
-        systemPrompt,
-        userPrompt,
-        maxOutputTokens,
-        timeoutMs,
-        fetchImpl,
-        role,
-      });
-      if (validateResult && validateResult(result) !== true) {
-        throw new Error(route.provider + " response failed the Agent role schema.");
+    let rateLimitRetries = 0;
+    while (true) {
+      totalAttempts += 1;
+      try {
+        const result = await requestProvider(route, {
+          systemPrompt,
+          userPrompt,
+          maxOutputTokens,
+          timeoutMs,
+          fetchImpl,
+          role,
+        });
+        if (validateResult && validateResult(result) !== true) {
+          throw new Error(route.provider + " response failed the Agent role schema.");
+        }
+        return Object.freeze({
+          result,
+          provider: route.provider,
+          model: route.model,
+          attempts: totalAttempts,
+          fallback_used: failures.length > 0 || rateLimitRetries > 0,
+        });
+      } catch (error) {
+        if (error?.status === 429 && rateLimitRetries === 0 &&
+            Number.isSafeInteger(error.retryAfterMs) && error.retryAfterMs <= 30_000) {
+          rateLimitRetries += 1;
+          await new Promise((resolve) => setTimeout(resolve, error.retryAfterMs));
+          continue;
+        }
+        failures.push({
+          provider: route.provider,
+          message: String(error?.message || "Unknown provider failure").slice(0, 240),
+        });
+        break;
       }
-      return Object.freeze({
-        result,
-        provider: route.provider,
-        model: route.model,
-        attempts: failures.length + 1,
-        fallback_used: failures.length > 0,
-      });
-    } catch (error) {
-      failures.push({
-        provider: route.provider,
-        message: String(error?.message || "Unknown provider failure").slice(0, 240),
-      });
     }
   }
   throw new Error("All configured Agent model providers failed: " +
