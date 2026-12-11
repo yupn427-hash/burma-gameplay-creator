@@ -48,10 +48,8 @@ function validateProfiles(value) {
 const VALIDATED_PROFILE = validateProfiles(PROFILE);
 const ROLE_PROVIDER_ORDER = VALIDATED_PROFILE.role_provider_order;
 const EVOLUTION_POLICY = Object.freeze({
-  allowed_paths: Object.freeze([
-    ".github/agents/agent-intelligence-profiles.json",
-    ".github/agents/prompts/",
-  ]),
+  allowed_profile_path: ".github/agents/agent-intelligence-profiles.json",
+  prompt_path_pattern: /^\\.github\\/agents\\/prompts\\/[a-z0-9][a-z0-9._-]*\\.md$/i,
   protected_paths: Object.freeze([
     ".github/workflows/",
     ".github/agents/agent-intelligence-kernel.mjs",
@@ -264,7 +262,7 @@ export function createPeerConsultationRecord({
   }
   const normalized = consultations.map((item) => {
     if (!isRecord(item) || !["gemini", "groq", "cloudflare"].includes(item.provider) ||
-        typeof item.model !== "string" || !isRecord(item.result) ||
+        item.model !== MODEL_CATALOG[item.provider]?.model || !isRecord(item.result) ||
         !Array.isArray(item.result.root_causes) ||
         !Array.isArray(item.result.recommended_actions) ||
         !Array.isArray(item.result.risks)) {
@@ -307,8 +305,7 @@ export function validateSelfEvolutionProposal(proposal) {
       proposal.changed_files.some((file) => typeof file !== "string" ||
         file.includes("\\") || file.startsWith("/") ||
         file.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
-        !EVOLUTION_POLICY.allowed_paths.some((allowed) =>
-          allowed.endsWith("/") ? file.startsWith(allowed) : file === allowed) ||
+        !(file === EVOLUTION_POLICY.allowed_profile_path || EVOLUTION_POLICY.prompt_path_pattern.test(file)) ||
         EVOLUTION_POLICY.protected_paths.some((blocked) =>
           blocked.endsWith("/") ? file.startsWith(blocked) : file === blocked)) ||
       new Set(proposal.changed_files).size !== proposal.changed_files.length) {
