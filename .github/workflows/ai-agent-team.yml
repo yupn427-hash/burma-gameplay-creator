@@ -424,7 +424,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import path from "node:path";
-          import { callAgentJson, createPeerConsultationRecord } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { AGENT_TEAM_STRUCTURE, callAgentJson, createPeerConsultationRecord } from "./.github/agents/agent-intelligence-kernel.mjs";
           const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
           const failurePath = "/tmp/dev-failure/dev-failure.json";
           const failure = fs.existsSync(failurePath)
@@ -465,7 +465,7 @@ jobs:
             GEMINI_API_KEY: process.env.GEMINI_API_KEY,
             GROQ_API_KEY: process.env.GROQ_API_KEY,
           };
-          const roles = ["peer_consultation", "peer_consultation_secondary"];
+          const roles = AGENT_TEAM_STRUCTURE.collaboration.dev_failure.slice(0, AGENT_TEAM_STRUCTURE.limits.max_peer_agents);
           const settled = await Promise.allSettled(roles.map((role) =>
             callAgentJson({ role, systemPrompt: system, userPrompt: prompt, env, maxOutputTokens: 1200, timeoutMs: 60000, validateResult: (result) => ["root_causes", "recommended_actions", "risks"].every((key) => Array.isArray(result[key]) && result[key].length <= 8 && result[key].every((value) => typeof value === "string" && value.trim() && value.length <= 500)) })
           ));
