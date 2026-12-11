@@ -3,11 +3,6 @@ import fs from "node:fs";
 const MODEL_CATALOG = Object.freeze({
   gemini: Object.freeze({ model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
   groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
-  cloudflare: Object.freeze({
-    model: "@cf/zai-org/glm-4.7-flash",
-    secret: "CLOUDFLARE_API_TOKEN",
-    account: "CLOUDFLARE_ACCOUNT_ID",
-  }),
 });
 
 const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
@@ -18,7 +13,7 @@ function validateProfiles(value) {
     "pm", "architect", "developer", "recovery", "debugger", "release",
     "evolution", "qa", "security", "peer_consultation", "peer_consultation_secondary",
   ];
-  const providers = new Set(["gemini", "groq", "cloudflare"]);
+  const providers = new Set(["gemini", "groq"]);
   if (!value || value.schema_version !== 1 ||
       !value.role_provider_order || typeof value.role_provider_order !== "object" ||
       Array.isArray(value.role_provider_order)) {
@@ -150,9 +145,7 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         },
       };
     } else {
-      url = route.provider === "groq"
-        ? "https://api.groq.com/openai/v1/chat/completions"
-        : "https://api.cloudflare.com/client/v4/accounts/" + route.accountId + "/ai/v1/chat/completions";
+      url = "https://api.groq.com/openai/v1/chat/completions";
       headers = {
         "Content-Type": "application/json",
         Authorization: "Bearer " + route.apiKey,
@@ -165,9 +158,8 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         ],
         temperature: 0.1,
         response_format: { type: "json_object" },
-        ...(route.provider === "groq"
-          ? { reasoning_effort: "low", max_completion_tokens: maxOutputTokens || 4096 }
-          : { max_completion_tokens: maxOutputTokens || 4096 }),
+        reasoning_effort: "low",
+        max_completion_tokens: maxOutputTokens || 4096,
       };
     }
 
@@ -223,7 +215,7 @@ export async function callAgentJson({
 
   let routes = resolveAgentModelRoute(role, env);
   if (preferredProvider !== undefined) {
-    if (!["gemini", "groq", "cloudflare"].includes(preferredProvider)) {
+    if (!["gemini", "groq"].includes(preferredProvider)) {
       throw new Error("Unknown preferred Agent model provider: " + String(preferredProvider));
     }
     const preferredIndex = routes.findIndex((route) => route.provider === preferredProvider);
@@ -332,7 +324,7 @@ export function createPeerConsultationRecord({
     throw new Error("Peer consultation must contain one or two independent responses.");
   }
   const normalized = consultations.map((item) => {
-    if (!isRecord(item) || !["gemini", "groq", "cloudflare"].includes(item.provider) ||
+    if (!isRecord(item) || !["gemini", "groq"].includes(item.provider) ||
         item.model !== MODEL_CATALOG[item.provider]?.model || !isRecord(item.result) ||
         !Array.isArray(item.result.root_causes) ||
         !Array.isArray(item.result.recommended_actions) ||
