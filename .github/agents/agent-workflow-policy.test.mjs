@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
 const ciPath = new URL("../workflows/ci.yml", import.meta.url);
@@ -16,6 +20,7 @@ test("single workflow exposes only the supported Issue and manual dispatch trigg
   assert.match(workflow, /^  pm:/m);
   assert.match(workflow, /^  architect:/m);
   assert.match(workflow, /^  dev:/m);
+  assert.match(workflow, /^  recovery:/m);
   assert.match(workflow, /^  qa:/m);
   assert.match(workflow, /^  security-gate:/m);
   assert.match(workflow, /^  debugger:/m);
@@ -65,7 +70,7 @@ test("Security Gate is a blocking independent verdict and fails closed", async (
   assert.ok(start >= 0);
   assert.ok(end > start);
   const gate = workflow.slice(start, end);
-  assert.match(gate, /needs: \[dev, debugger\]/);
+  assert.match(gate, /needs: \[dev, recovery, debugger\]/);
   assert.match(gate, /outputs:\n      is_safe: \$\{\{ steps\.security\.outputs\.is_safe \}\}/);
   assert.match(gate, /typeof result\.is_safe!==\"boolean\"/);
   assert.match(gate, /Array\.isArray\(result\.issues\)/);
@@ -80,7 +85,7 @@ test("Debugger is limited to QA failures and cannot repair Security Gate failure
   assert.ok(start >= 0);
   assert.ok(end > start);
   const debuggerJob = workflow.slice(start, end);
-  assert.match(debuggerJob, /needs: \[dev, qa\]/);
+  assert.match(debuggerJob, /needs: \[dev, recovery, qa\]/);
   assert.match(debuggerJob, /needs\.qa\.outputs\.passed != 'true'/);
   assert.doesNotMatch(debuggerJob, /needs\.security-gate|security-fail\.json/);
 });
@@ -90,12 +95,70 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, dev, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[pm, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
   assert.match(release, /needs\.debugger\.outputs\.repaired == 'true'/);
   assert.doesNotMatch(release, /gh pr merge|gh pr ready|wrangler deploy|bun run deploy/);
+});
+
+
+test("Recovery Agent runs after DEV failure with full source and exact PM allowlist", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
+  assert.ok(start >= 0);
+  assert.ok(end > start);
+  const recovery = workflow.slice(start, end);
+  assert.match(recovery, /needs: \[pm, architect, dev\]/);
+  assert.match(recovery, /needs\.dev\.result != 'success'/);
+  assert.match(recovery, /GEMINI_API_KEY:/);
+  assert.match(recovery, /GROQ_API_KEY:/);
+  assert.match(recovery, /COMPLETE SOURCE/);
+  assert.match(recovery, /git",\["apply","--check"/);
+  assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
+  assert.match(recovery, /force-with-lease/);
+});
+
+test("DEV and Debugger receive complete source files instead of first-200-line truncation", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /const first=lines\.join\("\\n"\)/);
+  assert.match(workflow, /CHUNK: complete file/);
+  assert.match(workflow, /Context includes the complete changed source files/);
+  assert.match(workflow, /maximum 5 attempts/);
+  assert.match(workflow, /Debugger patch violates PM allowlist/);
+});
+
+
+
+test("PM and Architect retry malformed model responses with the secondary provider", async () => {
+  const workflow = await readWorkflow();
+  const pmStart = workflow.indexOf("\n  pm:");
+  const archStart = workflow.indexOf("\n  architect:", pmStart);
+  const devStart = workflow.indexOf("\n  dev:", archStart);
+  const pm = workflow.slice(pmStart, archStart);
+  const architect = workflow.slice(archStart, devStart);
+  assert.match(pm, /PM response invalid after provider fallback/);
+  assert.match(pm, /Gemini PM returned invalid JSON\/schema; retrying with Groq/);
+  assert.match(architect, /Architect response invalid after provider fallback/);
+  assert.match(architect, /Gemini Architect returned invalid JSON\/schema; retrying with Groq/);
+});
+
+test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
+  const workflow = await readWorkflow();
+  const scripts = [...workflow.matchAll(/^ {10}node --input-type=module <<'NODE'\r?\n([\s\S]*?)^ {10}NODE$/gm)];
+  assert.ok(scripts.length >= 7, "expected to validate every embedded Node script");
+  const directory = await mkdtemp(join(tmpdir(), "agent-workflow-syntax-"));
+  try {
+    for (let index = 0; index < scripts.length; index += 1) {
+      const file = join(directory, "script-" + index + ".mjs");
+      await writeFile(file, scripts[index][1], "utf8");
+      execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("CI retains Agent module syntax checks, maintenance tests and isolated Check 6", async () => {
