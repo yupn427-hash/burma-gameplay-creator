@@ -8,25 +8,53 @@ const MODEL_CATALOG = Object.freeze({
   }),
 });
 
-const ROLE_PROVIDER_ORDER = Object.freeze({
-  pm: ["gemini", "groq", "cloudflare"],
-  architect: ["gemini", "groq", "cloudflare"],
-  developer: ["gemini", "groq", "cloudflare"],
-  recovery: ["gemini", "groq", "cloudflare"],
-  debugger: ["gemini", "groq", "cloudflare"],
-  release: ["gemini", "groq", "cloudflare"],
-  evolution: ["gemini", "groq", "cloudflare"],
-  qa: ["groq", "gemini", "cloudflare"],
-  security: ["groq", "gemini", "cloudflare"],
-  peer_consultation: ["groq", "gemini", "cloudflare"],
-  peer_consultation_secondary: ["gemini", "groq", "cloudflare"],
-});
+import fs from "node:fs";
 
-const EVOLUTION_FILE_ALLOWLIST = Object.freeze([
-  /^\.github\/agents\/prompts\/[a-z0-9][a-z0-9._-]*\.md$/i,
-  /^\.github\/agents\/agent-intelligence-profiles\.json$/,
-  /^\.github\/agents\/agent-intelligence-profiles\.test\.mjs$/,
-]);
+const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
+const PROFILE = JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+
+function validateProfiles(value) {
+  const expectedRoles = [
+    "pm", "architect", "developer", "recovery", "debugger", "release",
+    "evolution", "qa", "security", "peer_consultation", "peer_consultation_secondary",
+  ];
+  const providers = new Set(["gemini", "groq", "cloudflare"]);
+  if (!value || value.schema_version !== 1 ||
+      !value.role_provider_order || typeof value.role_provider_order !== "object" ||
+      Array.isArray(value.role_provider_order) ||
+      !value.self_evolution || typeof value.self_evolution !== "object") {
+    throw new Error("Agent intelligence profile configuration has an invalid schema.");
+  }
+  const actualRoles = Object.keys(value.role_provider_order).sort();
+  if (JSON.stringify(actualRoles) !== JSON.stringify([...expectedRoles].sort())) {
+    throw new Error("Agent intelligence profiles must define every supported role exactly once.");
+  }
+  for (const role of expectedRoles) {
+    const route = value.role_provider_order[role];
+    if (!Array.isArray(route) || route.length < 1 || route.length > providers.size ||
+        route.some((provider) => !providers.has(provider)) ||
+        new Set(route).size !== route.length) {
+      throw new Error("Agent intelligence profile has an invalid provider order for role: " + role);
+    }
+  }
+  const evolution = value.self_evolution;
+  if (!Array.isArray(evolution.allowed_paths) || evolution.allowed_paths.length < 1 ||
+      !Number.isFinite(evolution.minimum_score_gain) || evolution.minimum_score_gain < 2 ||
+      !Array.isArray(evolution.required_evidence) ||
+      JSON.stringify([...evolution.required_evidence].sort()) !==
+        JSON.stringify(["independent_review_passed", "security_passed", "tests_passed"])) {
+    throw new Error("Agent self-evolution policy is invalid or weakens mandatory evidence gates.");
+  }
+  if (!Array.isArray(evolution.protected_paths) || evolution.protected_paths.length < 1 ||
+      evolution.protected_paths.some((item) => typeof item !== "string" || !item.trim())) {
+    throw new Error("Agent self-evolution protected path policy is invalid.");
+  }
+  return value;
+}
+
+const VALIDATED_PROFILE = validateProfiles(PROFILE);
+const ROLE_PROVIDER_ORDER = VALIDATED_PROFILE.role_provider_order;
+const EVOLUTION_POLICY = VALIDATED_PROFILE.self_evolution;
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -270,14 +298,17 @@ export function validateSelfEvolutionProposal(proposal) {
       !Array.isArray(proposal.changed_files) || proposal.changed_files.length < 1 ||
       proposal.changed_files.length > 5 ||
       proposal.changed_files.some((file) => typeof file !== "string" ||
-        !EVOLUTION_FILE_ALLOWLIST.some((pattern) => pattern.test(file))) ||
+        !EVOLUTION_POLICY.allowed_paths.some((allowed) =>
+          allowed.endsWith("/") ? file.startsWith(allowed) : file === allowed) ||
+        EVOLUTION_POLICY.protected_paths.some((blocked) =>
+          blocked.endsWith("/") ? file.startsWith(blocked) : file === blocked)) ||
       new Set(proposal.changed_files).size !== proposal.changed_files.length) {
     throw new Error("Self-evolution proposal contains invalid or protected file paths.");
   }
   const { baseline_score: baseline, candidate_score: candidate } = proposal;
   if (!Number.isFinite(baseline) || !Number.isFinite(candidate) ||
       baseline < 0 || baseline > 100 || candidate < 0 || candidate > 100 ||
-      candidate < baseline + 2) {
+      candidate < baseline + EVOLUTION_POLICY.minimum_score_gain) {
     throw new Error("Self-evolution must improve the measured benchmark score by at least two points.");
   }
   if (!isRecord(proposal.evidence) ||
