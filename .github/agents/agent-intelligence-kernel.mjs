@@ -204,12 +204,16 @@ export async function callAgentJson({
   timeoutMs = 90_000,
   preferredProvider,
   onlyProvider = false,
+  validateResult,
 } = {}) {
   if (typeof systemPrompt !== "string" || !systemPrompt.trim() ||
       typeof userPrompt !== "string" || !userPrompt.trim()) {
     throw new Error("Agent systemPrompt and userPrompt are required.");
   }
   if (typeof fetchImpl !== "function") throw new Error("Agent fetch implementation is required.");
+  if (validateResult !== undefined && typeof validateResult !== "function") {
+    throw new Error("Agent validateResult must be a function when provided.");
+  }
   if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 128 || maxOutputTokens > 32768) {
     throw new Error("Agent maxOutputTokens must be between 128 and 32768.");
   }
@@ -241,6 +245,9 @@ export async function callAgentJson({
         fetchImpl,
         role,
       });
+      if (validateResult && validateResult(result) !== true) {
+        throw new Error(route.provider + " response failed the Agent role schema.");
+      }
       return Object.freeze({
         result,
         provider: route.provider,
