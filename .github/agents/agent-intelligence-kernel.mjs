@@ -273,6 +273,7 @@ export async function callAgentPayload({
   env = process.env,
   fetchImpl = fetch,
   timeoutMs = 90_000,
+  validateResult,
 } = {}) {
   if (typeof url !== "string" || !url.trim() || !isRecord(body)) {
     throw new Error("Agent provider URL and request body are required.");
@@ -300,6 +301,7 @@ export async function callAgentPayload({
     maxOutputTokens: body.generationConfig?.maxOutputTokens ||
       body.max_completion_tokens || body.max_tokens || 4096,
     ...(isGroqRequest ? { preferredProvider: "groq", onlyProvider: true } : {}),
+    ...(validateResult ? { validateResult } : {}),
   });
   const serialized = JSON.stringify(response.result);
   return Object.freeze({
