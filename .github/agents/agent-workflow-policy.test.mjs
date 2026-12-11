@@ -283,3 +283,26 @@ test("active Agent prompts are externalized into self-evolvable, policy-guarded 
   assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
   assert.match(workflow, /symlink escaped the repository root/);
 });
+
+
+test("all active Agent roles validate their response schema before provider fallback", async () => {
+  const workflow = await readWorkflow();
+  for (const marker of [
+    'role: "pm"',
+    'role:"architect"',
+    'role:"developer"',
+    'role:"recovery"',
+    'role:"qa"',
+    'role:"security"',
+    'role:"debugger"',
+    'role:"release"',
+  ]) {
+    assert.ok(workflow.includes(marker), "Missing routed role " + marker);
+  }
+  assert.match(workflow, /validatePlan\(value\);return true/);
+  assert.match(workflow, /validateArchitecture\(value\);return true/);
+  assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
+  assert.match(workflow, /validateResult:\(value\)=>Array\.isArray\(value\.failed_tests\)/);
+  assert.match(workflow, /validateResult:\(value\)=>typeof value\.is_safe==="boolean"/);
+  assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
+});
