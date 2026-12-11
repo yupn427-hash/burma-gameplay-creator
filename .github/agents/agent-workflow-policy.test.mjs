@@ -123,7 +123,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /force-with-lease/);
   assert.match(recovery, /Deterministic fallback refused/);
   assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
-  assert.match(recovery, /unique primary action button/);
+  assert.match(recovery, /matching accessible-name assertions/);
 });
 
 test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {
@@ -162,6 +162,20 @@ test("PM and Architect retry malformed model responses with the secondary provid
   assert.match(architect, /Architect response invalid after provider fallback/);
   assert.match(architect, /Gemini Architect returned invalid JSON\/schema; retrying with Groq/);
 });
+
+
+test("QA Vitest process never receives AI provider credentials", async () => {
+  const workflow = await readWorkflow();
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
+  const qa = workflow.slice(qaStart, securityStart);
+  const testStep = qa.slice(qa.indexOf("QA - install and run Vitest without AI credentials"), qa.indexOf("QA Agent - analyze test evidence"));
+  assert.ok(testStep.length > 0);
+  assert.doesNotMatch(testStep, /GEMINI_API_KEY|GROQ_API_KEY/);
+  assert.match(qa, /TEST_STATUS: \$\{\{ steps\.test\.outputs\.test_status \}\}/);
+  assert.match(qa, /QA Agent - analyze test evidence with isolated AI credentials/);
+});
+
 
 test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
   const workflow = await readWorkflow();
