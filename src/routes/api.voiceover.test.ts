@@ -33,7 +33,7 @@ describe("Voice Over TTS API", () => {
       ],
       overall: "needs_review",
       summary: "One evidence-backed review item.",
-    });
+    } as never));
     const source = "This is a sufficiently long voice-over script used to validate evidence matching. This exact phrase is repeated.";
     const response = await handleVoiceoverPost(makeRequest({ action: "review-script", text: source, language: "en" }));
     expect(response.status).toBe(200);
