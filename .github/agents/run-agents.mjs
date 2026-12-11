@@ -52,7 +52,8 @@ import { scanGitDiff, scanSourceFiles } from "./agent-security-scan.mjs";
 import { validateNoOpEvidence } from "./no-op-evidence.mjs";
 import { createAgentHandoff, executeAgentHandoff } from "./agent-handoff.mjs";
 
-const RAW_TASK = process.env.AGENT_TASK || "";
+const RAW_TASK = process.env.AGENT_RAW_TASK || process.env.AGENT_TASK || "";
+const TASK_INPUT = process.env.AGENT_TASK || "";
 const TASK_ID = process.env.AGENT_TASK_ID || "";
 const TASK_MODE = process.env.AGENT_TASK_MODE || (TASK_ID ? "queue" : "manual");
 const ISSUE_NUMBER = process.env.AGENT_ISSUE_NUMBER || "";
@@ -65,7 +66,7 @@ if (Buffer.byteLength(QUEUE_SNAPSHOT_TEXT, "utf8") > MAX_QUEUE_CONTEXT_BYTES) {
   throw new Error("Queue snapshot exceeds the 5 MiB artifact context limit.");
 }
 const QUEUE_TASK = resolveAgentTaskContext({ taskMode: TASK_MODE, queueSnapshot: QUEUE_SNAPSHOT_TEXT, taskId: TASK_ID, issueNumber: ISSUE_NUMBER, rawTask: RAW_TASK });
-const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : RAW_TASK;
+const TASK = QUEUE_TASK ? formatQueueTaskPrompt(QUEUE_TASK) : TASK_INPUT;
 const MODE = process.argv[2] || "build";
 const FAILURE_LOG = process.env.AGENT_FAILURE_LOG || "";
 const ALLOWED_REPAIR_FILES_PATH = process.env.AGENT_ALLOWED_REPAIR_FILES_PATH || "";
