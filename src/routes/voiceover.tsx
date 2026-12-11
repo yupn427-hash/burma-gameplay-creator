@@ -18,6 +18,8 @@ export const Route = createFileRoute("/voiceover")({
 type Language = "my" | "en" | "mixed";
 type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }> };
 type DiagnosticCheck = { id: string; status: "pass" | "fail" | "skipped"; message: string };
+type ScriptQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; explanation: string; recommendation: string };
+type ScriptQaReport = { findings: ScriptQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -62,6 +64,9 @@ export function Page() {
   const [pronunciationGuide, setPronunciationGuide] = useState("");
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
+  const [scriptQaBusy, setScriptQaBusy] = useState(false);
+  const [scriptQaReport, setScriptQaReport] = useState<ScriptQaReport | null>(null);
+  const [scriptQaScannedScript, setScriptQaScannedScript] = useState("");
   const [diagnosticChecks, setDiagnosticChecks] = useState<DiagnosticCheck[]>([]);
   const [diagnosticScannedAt, setDiagnosticScannedAt] = useState<number | null>(null);
   const [voiceProgress, setVoiceProgress] = useState<{ completed: number; total: number } | null>(null);
@@ -521,6 +526,35 @@ export function Page() {
     }
   };
 
+  const reviewScript = async () => {
+    const sourceScript = script.trim();
+    if (sourceScript.length < 80 || scriptQaBusy || busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setScriptQaBusy(true);
+    setScriptQaReport(null);
+    setScriptQaScannedScript("");
+    try {
+      const result = await callApi({ action: "review-script", text: sourceScript, language }, controller.signal);
+      if (!Array.isArray(result.findings) || !["ready", "needs_review", "not_ready"].includes(String(result.overall))) {
+        throw new Error(en ? "The Script QA service returned an invalid report." : "Script QA မှ မမှန်ကန်သော Report ပြန်ရရှိသည်။");
+      }
+      const report = result as unknown as ScriptQaReport;
+      const verified = report.findings.filter((finding) =>
+        typeof finding.evidence === "string" && finding.evidence.length > 0 && sourceScript.includes(finding.evidence),
+      );
+      setScriptQaReport({ ...report, findings: verified });
+      setScriptQaScannedScript(sourceScript);
+      toast.success(en ? "Script review completed." : "Script QA စစ်ဆေးမှုပြီးပါပြီ။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Script review cancelled." : "Script QA ကို ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Script review failed.");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setScriptQaBusy(false);
+    }
+  };
+
   const generateVoice = async () => {
     if (script.trim().length < 2) return;
     const controller = new AbortController();
@@ -878,6 +912,30 @@ export function Page() {
           <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
           <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
         </span></label>
+        <div className="space-y-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold inline-flex items-center gap-2"><ScanSearch className="h-4 w-4 text-primary" />{en ? "Master Script QA Bot" : "Master Script QA Bot"}</div>
+            <button type="button" onClick={reviewScript} disabled={busy !== null || scriptQaBusy || script.trim().length < 80} className="btn btn-secondary inline-flex items-center gap-2">
+              <ScanSearch className="h-4 w-4" />{scriptQaBusy ? (en ? "Reviewing..." : "စစ်ဆေးနေသည်...") : (en ? "Review Script" : "Script ကို စစ်ဆေးရန်")}
+            </button>
+          </div>
+          <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}</p>
+          {scriptQaReport && scriptQaScannedScript === script.trim() && <div className="space-y-2" aria-live="polite">
+            <div className="rounded-md border border-border p-3 text-xs">
+              <div className="font-semibold">{en ? "Result" : "ရလဒ်"} · {scriptQaReport.overall.replace(/_/g, " ").toUpperCase()}</div>
+              <p className="mt-1 text-muted-foreground">{scriptQaReport.summary}</p>
+              <p className="mt-1 text-muted-foreground">{scriptQaReport.findings.length} {en ? "evidence-verified finding(s)" : "သက်သေစစ်ဆေးပြီး တွေ့ရှိချက်"}</p>
+            </div>
+            {scriptQaReport.findings.map((finding, index) => <div key={index} className="rounded-md border border-border p-3 text-xs space-y-1">
+              <div className="font-semibold">{finding.severity.toUpperCase()} · {finding.category}</div>
+              <blockquote className="border-l-2 border-primary pl-2 text-muted-foreground">“{finding.evidence}”</blockquote>
+              <p>{finding.explanation}</p>
+              <p className="text-muted-foreground">{en ? "Recommendation" : "အကြံပြုချက်"}: {finding.recommendation}</p>
+            </div>)}
+            {scriptQaReport.findings.length === 0 && <p className="text-xs text-emerald-600">{en ? "No evidence-backed issues were found. This does not guarantee factual accuracy or audio quality." : "သက်သေပြနိုင်တဲ့ ပြဿနာ မတွေ့ပါ။ အချက်အလက်မှန်ကန်မှုနဲ့ အသံအရည်အသွေးကို အပြည့်အဝ အာမမခံပါ။"}</p>}
+          </div>}
+          {scriptQaReport && scriptQaScannedScript !== script.trim() && <p className="text-xs text-amber-600">{en ? "The script changed. Run the review again before generating audio." : "Script ပြောင်းလဲသွားပါပြီ။ အသံမထုတ်ခင် ပြန်စစ်ဆေးပါ။"}</p>}
+        </div>
         {scriptParagraphs.length > 0 && <div className="space-y-3 rounded-lg border border-border p-3">
           <div className="flex items-center gap-2 font-semibold"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure & paragraph editor" : "Script အပိုင်းခွဲခြင်းနှင့် Paragraph ပြင်ဆင်ရန်"}</div>
           <p className="text-xs text-muted-foreground">{en ? "Work on one paragraph at a time. Rewriting uses one Gemini script request and does not use TTS quota." : "Paragraph တစ်ခုချင်းစီကို သီးခြားပြင်ဆင်နိုင်ပါတယ်။ ပြန်ရေးခြင်းက Gemini Script Request တစ်ကြိမ်သာ အသုံးပြုပြီး TTS Quota မသုံးပါ။"}</p>
