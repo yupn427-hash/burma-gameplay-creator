@@ -134,6 +134,8 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
+  assert.match(workflow, /Recovery patch metadata/);
+  assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /context=render\(4,4\)/);
   assert.match(workflow, /Groq temporarily unavailable; retrying after/);
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
