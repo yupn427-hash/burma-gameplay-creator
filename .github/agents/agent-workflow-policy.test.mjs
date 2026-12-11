@@ -49,3 +49,42 @@ test("Agent validation isolates Check 6 and restores trusted Debugger context", 
   assert.ok(workflow.includes("agent-queue-context-${{ inputs.context_artifact_run_id }}"));
   assert.ok(source.includes("never cite package.json, lockfiles, root configuration files, workflow files, or other repository metadata"));
 });
+
+
+test("Evaluate, Goal Plan and baseline Vitest run as independent parallel jobs", async () => {
+  const workflow = await readFile(teamPath, "utf8");
+  assert.match(workflow, /^  preflight:/m);
+  assert.match(workflow, /^  goal-plan:/m);
+  assert.match(workflow, /^  vitest:/m);
+  const generate = workflow.slice(workflow.indexOf("  generate:"), workflow.indexOf("  qa-review:"));
+  assert.match(generate, /needs: \[preflight, goal-plan, vitest\]/);
+  assert.match(workflow, /node \.github\/agents\/run-agents\.mjs plan/);
+  assert.match(workflow, /AGENT_GOAL_PLAN_INPUT_PATH:/);
+  assert.match(workflow, /Run baseline Vitest/);
+  assert.match(workflow, /steps\.kind\.outputs\.content_only != 'true'/);
+});
+
+test("Content-only tasks publish a complete content result and skip QA and Vitest", async () => {
+  const workflow = await readFile(teamPath, "utf8");
+  const source = await readFile(new URL("./run-agents.mjs", import.meta.url), "utf8");
+  assert.match(workflow, /run-agents\.mjs content/);
+  assert.match(workflow, /publish-content:/);
+  assert.match(workflow, /agent-content-result-/);
+  assert.match(workflow, /Thumbnail Idea/);
+  assert.match(workflow, /Thumbnail Text/);
+  assert.match(workflow, /Color Suggestion/);
+  assert.match(source, /MODE === "content"/);
+  assert.match(source, /thumbnail_idea/);
+  assert.match(source, /thumbnail_text/);
+  assert.match(source, /color_suggestion/);
+});
+
+test("Every Issue completion path publishes Status, Result and PR link idempotently", async () => {
+  const workflow = await readFile(teamPath, "utf8");
+  const finalMarkerCount = (workflow.match(/agent-task-final:\$RUN_ID:\$RUN_ATTEMPT/g) || []).length;
+  assert.ok(finalMarkerCount >= 3);
+  assert.match(workflow, /\*\*Status:\*\* COMPLETED/);
+  assert.match(workflow, /\*\*Status:\*\* FAILED/);
+  assert.match(workflow, /\*\*Result:\*\*/);
+  assert.match(workflow, /\*\*PR link:\*\*/);
+});

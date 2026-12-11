@@ -67,13 +67,41 @@ test("Groq request uses provider-managed output sizing and low reasoning effort"
   assert.equal(requestBody.reasoning_effort, "low");
 });
 
-test("Groq provider errors are normalized without retries", async () => {
+test("Groq retries one HTTP 429 using the bounded retry delay", async () => {
   let calls = 0;
+  const sleeps = [];
   const result = await fetchAgentModel({
     provider: "groq", apiKey: "test-key", systemPrompt: "s", inputText: "u",
-    fetchImpl: async () => { calls++; return mockResponse(429, { error: { message: "rate limited", code: "rate_limit_exceeded" } }); },
+    sleepImpl: async (ms) => sleeps.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return mockResponse(429, { error: { message: "rate limited", code: "rate_limit_exceeded" } });
+      return mockResponse(200, {
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+        usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+      });
+    },
   });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
+  assert.deepEqual(sleeps, [5000]);
+  assert.equal(result.provider, "groq");
+  assert.equal(result.response.status, 200);
+  assert.equal(result.payload.candidates[0].content.parts[0].text, JSON.stringify({ ok: true }));
+});
+
+test("Groq stops after one retry when the rate limit persists", async () => {
+  let calls = 0;
+  const sleeps = [];
+  const result = await fetchAgentModel({
+    provider: "groq", apiKey: "test-key", systemPrompt: "s", inputText: "u",
+    sleepImpl: async (ms) => sleeps.push(ms),
+    fetchImpl: async () => {
+      calls++;
+      return mockResponse(429, { error: { message: "rate limited", code: "rate_limit_exceeded" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.deepEqual(sleeps, [5000]);
   assert.equal(result.response.status, 429);
   assert.equal(result.payload.error.status, "rate_limit_exceeded");
 });

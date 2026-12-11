@@ -417,14 +417,173 @@ jobs:
           run_id: $RUN_ID
           attempt_count: $TASK_ATTEMPT"
 
+  goal-plan:
+    name: Generate validated Goal Plan (parallel with Evaluate and Vitest)
+    if: ${{ inputs.runtime_sha == '' && (inputs.task_mode != 'queue' || github.event_name == 'issues') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      base_sha: ${{ steps.base.outputs.sha }}
+      plan_ready: ${{ steps.plan.outcome }}
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - id: base
+        name: Record exact plan base commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Enforce Owner authorization independently before model use
+        env:
+          ACTOR: ${{ github.actor }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [ "$ACTOR" != "$REPOSITORY_OWNER" ]; then
+            echo "::error::Only the repository Owner may start the Goal Planner."
+            exit 1
+          fi
+      - name: Validate task input
+        id: task
+        env:
+          MODE: validate-task
+          EVENT_NAME: ${{ inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name }}
+          INPUT_TASK: ${{ inputs.task }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node .github/agents/issue-trigger-policy.mjs
+      - name: Re-evaluate Issue authorization before Goal Planner API use
+        id: policy
+        env:
+          EVENT_NAME: ${{ inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || github.event_name }}
+          APPROVERS: ${{ vars.AI_AGENT_APPROVERS }}
+        run: node .github/agents/issue-trigger-policy.mjs
+      - name: Verify task identity and mode
+        env:
+          TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ALLOWED: ${{ steps.policy.outputs.allowed }}
+        run: |
+          set -euo pipefail
+          [ "$ALLOWED" = "true" ] || { echo "::error::Goal Planner authorization was denied."; exit 1; }
+          case "$TASK_MODE" in
+            app_issue) [ "$TASK_ID" = "app-issue-$ISSUE_NUMBER" ] || { echo "::error::App Issue task ID mismatch."; exit 1; } ;;
+            direct_issue) [ "$TASK_ID" = "dispatcher-issue-$ISSUE_NUMBER" ] || { echo "::error::Direct Issue task ID mismatch."; exit 1; } ;;
+            queue) echo "Queue tasks use their persisted plan; skipping model planning."; exit 0 ;;
+            *) echo "::error::Unsupported task mode."; exit 1 ;;
+          esac
+      - name: Classify content-only task
+        id: kind
+        env:
+          TASK: ${{ steps.task.outputs.task }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const task = String(process.env.TASK || "");
+          const contentOnly = /\b(content[- ]only|copy[- ]only|text[- ]only)\b/i.test(task);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "content_only=" + contentOnly + "\n");
+          NODE
+      - name: Set up Node
+        if: steps.kind.outputs.content_only != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Goal Planner independently
+        id: plan
+        if: steps.kind.outputs.content_only != 'true'
+        env:
+          AGENT_PROVIDER: gemini
+          AGENT_PROVIDER_GOAL_PLANNER: gemini
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          AGENT_TASK: ${{ steps.task.outputs.task }}
+          AGENT_TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          AGENT_TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
+          AGENT_ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          AGENT_BASE_SHA: ${{ steps.base.outputs.sha }}
+          AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+        run: |
+          set -euo pipefail
+          node .github/agents/run-agents.mjs plan
+          echo "outcome=success" >> "$GITHUB_OUTPUT"
+      - name: Upload validated Goal Plan artifact
+        if: steps.plan.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-goal-plan.json
+          if-no-files-found: error
+          retention-days: 2
+
+  vitest:
+    name: Run baseline Vitest (parallel with Evaluate and Goal Plan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate task input for content-only classification
+        id: task
+        env:
+          MODE: validate-task
+          EVENT_NAME: ${{ inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id && 'workflow_dispatch' || (github.event_name == 'workflow_call' && 'workflow_dispatch' || github.event_name) }}
+          INPUT_TASK: ${{ inputs.task }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node .github/agents/issue-trigger-policy.mjs
+      - name: Classify content-only task
+        id: kind
+        env:
+          TASK: ${{ steps.task.outputs.task }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const task = String(process.env.TASK || "");
+          const contentOnly = /\b(content[- ]only|copy[- ]only|text[- ]only)\b/i.test(task);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "content_only=" + contentOnly + "\n");
+          NODE
+      - name: Set up Bun
+        if: steps.kind.outputs.content_only != 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Cache Bun dependencies
+        if: steps.kind.outputs.content_only != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+      - name: Install dependencies
+        if: steps.kind.outputs.content_only != 'true'
+        run: bun install --frozen-lockfile
+      - name: Run baseline Vitest
+        if: steps.kind.outputs.content_only != 'true'
+        run: bun run test
+
   generate:
     permissions:
       actions: read
       contents: read
       issues: read
     name: Generate proposed patch (secret-isolated)
-    needs: preflight
-    if: needs.preflight.outputs.allowed == 'true'
+    needs: [preflight, goal-plan, vitest]
+    if: ${{ needs.preflight.outputs.allowed == 'true' && (needs.goal-plan.result == 'success' || needs.goal-plan.result == 'skipped') && needs.vitest.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -440,7 +599,7 @@ jobs:
       - name: Check out trusted main
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ needs.goal-plan.outputs.base_sha || 'main' }}
           fetch-depth: 1
           persist-credentials: false
       - name: Check out exact PR #382 runtime source
@@ -463,6 +622,12 @@ jobs:
       - id: base
         name: Record exact base commit
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Download parallel Goal Plan artifact
+        if: ${{ needs.goal-plan.outputs.plan_ready == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-goal-plan-${{ github.run_id }}
+          path: /tmp/agent-plan
       - name: Validate task input
         id: task
         env:
@@ -596,6 +761,10 @@ jobs:
           AGENT_TASK_MODE: ${{ inputs.task_mode || 'app_issue' }}
           AGENT_ATTEMPT_COUNT: ${{ inputs.attempt_count || 1 }}
           AGENT_GOAL_PLAN_PATH: /tmp/agent-goal-plan.json
+          AGENT_GOAL_PLAN_INPUT_PATH: ${{ needs.goal-plan.outputs.plan_ready == 'success' && '/tmp/agent-plan/agent-goal-plan.json' || '' }}
+          AGENT_RAW_TASK: ${{ steps.task.outputs.task }}
+          AGENT_CONTENT_RESULT_PATH: /tmp/agent-content-result.json
+          CONTENT_ONLY: ${{ steps.task_kind.outputs.content_only }}
           AGENT_CHIEF_REVIEW_PATH: /tmp/agent-chief-review.json
           AGENT_REVIEW_PATH: /tmp/agent-independent-review.json
           AGENT_ACCEPTANCE_CRITERIA_PATH: /tmp/agent-acceptance-criteria.json
@@ -610,8 +779,20 @@ jobs:
           if [ -n "$RUNTIME_SHA" ]; then
             node "$GITHUB_WORKSPACE/runtime-source/.github/agents/run-agents.mjs" build
           else
-            node .github/agents/run-agents.mjs build
+            if [ "$CONTENT_ONLY" = "true" ]; then
+              node .github/agents/run-agents.mjs content
+            else
+              node .github/agents/run-agents.mjs build
+            fi
           fi
+      - name: Upload generated content result
+        if: steps.agents.outputs.outcome == 'content'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-content-result-${{ github.run_id }}
+          path: /tmp/agent-content-result.json
+          if-no-files-found: error
+          retention-days: 2
       - name: Upload validated goal-plan checkpoint
         if: always()
         uses: actions/upload-artifact@v4
@@ -831,10 +1012,13 @@ jobs:
 
   report-failure:
     name: Report classified task failure to originating issue
-    needs: [generate, qa-review, validate, debug-repair, qa-review-repaired, validate-repaired, validate-noop, publish, publish-noop]
+    needs: [preflight, goal-plan, vitest, generate, qa-review, validate, debug-repair, qa-review-repaired, validate-repaired, validate-noop, publish, publish-noop, publish-content]
     if: >-
       ${{ always() &&
-        (needs.generate.result == 'failure' ||
+        (needs.preflight.result == 'failure' ||
+         needs.goal-plan.result == 'failure' ||
+         needs.vitest.result == 'failure' ||
+         needs.generate.result == 'failure' ||
          needs.qa-review.result == 'failure' ||
          needs.validate.result == 'failure' ||
          needs.debug-repair.result == 'failure' ||
@@ -842,8 +1026,10 @@ jobs:
          needs.validate-repaired.result == 'failure' ||
          needs.validate-noop.result == 'failure' ||
          needs.publish.result == 'failure' ||
-         needs.publish-noop.result == 'failure') &&
-        (inputs.issue_number != '' || github.event.issue.number != '')
+         needs.publish-noop.result == 'failure' ||
+         needs.publish-content.result == 'failure') &&
+        (inputs.issue_number != '' || github.event.issue.number != '') &&
+        (github.event_name != 'issues' || github.actor == github.repository_owner)
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -865,7 +1051,11 @@ jobs:
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
           TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
-          FAILURE_STAGE: ${{ (needs.publish.result == 'failure' || needs.publish-noop.result == 'failure') && 'publish' || (needs.validate-repaired.result == 'failure' || needs.validate-noop.result == 'failure' || needs.validate.result == 'failure' || needs.debug-repair.result == 'failure') && 'validation' || (needs.qa-review-repaired.result == 'failure' || needs.qa-review.result == 'failure') && 'qa' || 'generate' }}
+          TASK: ${{ inputs.task || github.event.issue.body }}
+          PR_URL: ${{ needs.publish.outputs.pr_url }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          FAILURE_STAGE: ${{ (needs.publish.result == 'failure' || needs.publish-noop.result == 'failure' || needs.publish-content.result == 'failure') && 'publish' || (needs.validate-repaired.result == 'failure' || needs.validate-noop.result == 'failure' || needs.validate.result == 'failure' || needs.debug-repair.result == 'failure') && 'validation' || (needs.qa-review-repaired.result == 'failure' || needs.qa-review.result == 'failure') && 'qa' || needs.goal-plan.result == 'failure' && 'goal-plan' || needs.vitest.result == 'failure' && 'vitest' || needs.preflight.result == 'failure' && 'evaluate' || 'generate' }}
         run: |
           set -euo pipefail
           if [ "$FAILURE_STAGE" = "publish" ]; then
@@ -886,14 +1076,25 @@ jobs:
           KIND="$(jq -r '.kind // "unknown_error"' /tmp/agent-error.json)"
           RETRY_AFTER="$(jq -r '.retry_after // "not scheduled"' /tmp/agent-error.json)"
           MESSAGE="$(jq -r '.message // "No provider detail available."' /tmp/agent-error.json)"
+          FINAL_MARKER="<!-- agent-task-final:$RUN_ID:$RUN_ATTEMPT -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$FINAL_MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "Final failure result already exists for this workflow attempt."
+            exit 0
+          fi
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "<!-- agent-task-failure:$ENCODED -->
-          **Agent task failure checkpoint**
-          Task: $TASK_ID
-          Stage: $FAILURE_STAGE
-          Classification: $KIND
-          Retry after: $RETRY_AFTER
-          Detail: $MESSAGE
-          No paid fallback was attempted."
+          $FINAL_MARKER
+          **Status:** FAILED
+          **Result:** $MESSAGE
+          **Stage:** $FAILURE_STAGE
+          **Classification:** $KIND
+          **Retry after:** $RETRY_AFTER
+          **PR link:** ${PR_URL:-Not created}
+
+          <!-- agent-task-memory-v1 -->
+          Task ID: $TASK_ID
+          Task summary: $(printf "%s" "$TASK" | cut -c1-500)
+          Outcome: failed."
 
           echo "Automatic queue dispatch and retry are disabled. The task remains checkpointed for Owner review."
 
@@ -1511,12 +1712,90 @@ jobs:
           for file in .github/agents/*.mjs; do node --check "$file"; done
           node --test .github/agents/*.test.mjs
 
+  publish-content:
+    name: Publish final content result to originating Issue
+    needs: [generate]
+    if: ${{ needs.generate.outputs.outcome == 'content' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Download generated content result
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-content-result-${{ github.run_id }}
+          path: /tmp/agent-content
+      - name: Validate and publish final content comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
+          TASK: ${{ needs.generate.outputs.task }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          CONTENT_PATH: /tmp/agent-content/agent-content-result.json
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const content = JSON.parse(fs.readFileSync(process.env.CONTENT_PATH, "utf8"));
+          const fields = ["title", "description", "hashtags", "thumbnail_idea", "thumbnail_text", "color_suggestion"];
+          if (content.schema_version !== 1 || fields.some((key) => !Object.hasOwn(content, key))) {
+            throw new Error("Content result schema is invalid.");
+          }
+          if (fields.filter((key) => key !== "hashtags").some((key) => typeof content[key] !== "string" || !content[key].trim()) ||
+              !Array.isArray(content.hashtags) || content.hashtags.length < 3 || content.hashtags.length > 12 ||
+              content.hashtags.some((tag) => typeof tag !== "string" || !tag.trim())) {
+            throw new Error("Content result fields are incomplete.");
+          }
+          const marker = "<!-- agent-task-final:" + process.env.RUN_ID + ":" + process.env.RUN_ATTEMPT + " -->";
+          const lines = [
+            marker,
+            "**Status:** COMPLETED",
+            "**Result:** Content-only task completed.",
+            "**PR link:** Not applicable (content-only task).",
+            "",
+            "### Title",
+            content.title,
+            "",
+            "### Description",
+            content.description,
+            "",
+            "### Hashtags",
+            content.hashtags.join(" "),
+            "",
+            "### Thumbnail Idea",
+            content.thumbnail_idea,
+            "",
+            "### Thumbnail Text",
+            content.thumbnail_text,
+            "",
+            "### Color Suggestion",
+            content.color_suggestion,
+            "",
+            "<!-- agent-task-memory-v1 -->",
+            "Task ID: " + process.env.TASK_ID,
+            "Task summary: " + process.env.TASK.slice(0, 500),
+            "Outcome: content_completed."
+          ];
+          fs.writeFileSync("/tmp/agent-content/final-comment.md", lines.join("\n"), "utf8");
+          NODE
+          MARKER="<!-- agent-task-final:$RUN_ID:$RUN_ATTEMPT -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "Final content comment already exists for this workflow attempt."
+            exit 0
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/agent-content/final-comment.md
+
   publish:
     name: Publish validated patch as a pull request
     needs: [generate, validate, debug-repair, validate-repaired]
     if: >-
       ${{ always() &&
-        (github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'issues' || github.event_name == 'workflow_dispatch' ||
          (inputs.orchestrator_run_id != '' && inputs.orchestrator_run_id == github.run_id)) &&
         needs.generate.outputs.outcome == 'changes' &&
         (needs.validate.result == 'success' || needs.validate-repaired.result == 'success')
@@ -1629,7 +1908,7 @@ jobs:
           path: /tmp/agent-meta/agent-pr-metadata.json
           if-no-files-found: error
           retention-days: 2
-      - name: Reply to originating task issue once per PR
+      - name: Publish final Issue status, result and PR link
         if: ${{ steps.pr.outputs.url != '' && (github.event_name == 'issues' || inputs.issue_number != '') }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1637,16 +1916,22 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.url }}
           TASK_ID: ${{ inputs.task_id || format('app-issue-{0}', github.event.issue.number) }}
           TASK: ${{ needs.generate.outputs.task }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
           PR_NUMBER="${PR_URL##*/}"
-          MARKER="<!-- agent-task-pr:$PR_NUMBER -->"
+          FINAL_MARKER="<!-- agent-task-final:$RUN_ID:$RUN_ATTEMPT -->"
+          PR_MARKER="<!-- agent-task-pr:$PR_NUMBER -->"
           COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
-          if printf '%s' "$COMMENTS" | jq -e --arg marker "$MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
-            echo "PR reference comment already exists; not duplicating it."
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$FINAL_MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "Final Issue result already exists for this workflow attempt."
           else
-            gh issue comment "$ISSUE_NUMBER" --body "$MARKER
-          The isolated Agent Team opened or reused a validated pull request: $PR_URL
+            gh issue comment "$ISSUE_NUMBER" --body "$FINAL_MARKER
+          $PR_MARKER
+          **Status:** COMPLETED
+          **Result:** Agent Team completed the task, validation passed, and a pull request was opened or reused.
+          **PR link:** $PR_URL
 
           <!-- agent-task-memory-v1 -->
           Task ID: $TASK_ID
@@ -1657,7 +1942,7 @@ jobs:
   publish-noop:
     name: Publish verified no-op completion
     needs: [generate, validate-noop]
-    if: ${{ needs.generate.outputs.outcome == 'no_changes' && inputs.task_id != '' && (inputs.issue_number != '' || github.event.issue.number != '') }}
+    if: ${{ needs.generate.outputs.outcome == 'no_changes' && (inputs.task_id != '' || github.event.issue.number != '') && (inputs.issue_number != '' || github.event.issue.number != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -1720,13 +2005,23 @@ jobs:
             echo "No-op completion marker already exists for this exact workflow attempt."
             exit 0
           fi
+          FINAL_MARKER="<!-- agent-task-final:$RUN_ID:$RUN_ATTEMPT -->"
+          COMMENTS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100")"
+          if printf '%s' "$COMMENTS" | jq -e --arg marker "$FINAL_MARKER" 'flatten | any(.[]; ((.body // "") | contains($marker)))' >/dev/null; then
+            echo "Final no-op result already exists for this workflow attempt."
+            exit 0
+          fi
           gh issue comment "$ISSUE_NUMBER" --body "<!-- agent-task-noop-v1:$ENCODED -->
           $RUN_MARKER
-          **Verified no-op completion**
-          Task: $TASK_ID
-          Base commit: $BASE_SHA
-          Workflow run: $RUN_ID (attempt $RUN_ATTEMPT)
-          Independent QA, Security and exact-base deterministic validation passed. No source changes were required.
+          $FINAL_MARKER
+          **Status:** COMPLETED
+          **Result:** No source changes were required; independent QA, Security and exact-base validation passed.
+          **PR link:** Not applicable (no code changes).
+
+          <!-- agent-task-memory-v1 -->
+          Task ID: $TASK_ID
+          Task summary: $(printf "%s" "$TASK" | cut -c1-500)
+          Outcome: no_changes."
 
           <!-- agent-task-memory-v1 -->
           Task ID: $TASK_ID
