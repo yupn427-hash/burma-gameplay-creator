@@ -130,6 +130,8 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /source.length>18000/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:1024/);
+  assert.match(workflow, /Groq temporarily unavailable; retrying after/);
+  assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /never truncate only the first N lines/i);
