@@ -308,8 +308,7 @@ jobs:
           const branch="agent/app-issue-"+process.env.ISSUE_NUMBER;
           try { execFileSync("git",["fetch","origin",branch],{stdio:"ignore"}); } catch(error) { console.log("No prior issue branch found; starting from main: "+String(error)); }
           const remote=execFileSync("git",["branch","--remotes","--list","origin/"+branch],{encoding:"utf8"}).trim();
-          if(remote) execFileSync("git",["switch","-C",branch,"origin/"+branch],{stdio:"inherit"});
-          else execFileSync("git",["switch","-C",branch,"main"],{stdio:"inherit"});
+          execFileSync("git",["switch","-C",branch,"main"],{stdio:"inherit"});
           const source=allowed.map(p=>{if(!fs.existsSync(p))throw Error("Missing source file: "+p);return "===== "+p+" =====\n"+fs.readFileSync(p,"utf8")}).join("\n\n");
           if(source.length>140000) throw Error("Full source context exceeds safe limit; refusing truncated patch.");
           const issue=JSON.parse(execFileSync("gh",["api","repos/"+process.env.GH_REPOSITORY+"/issues/"+process.env.ISSUE_NUMBER],{encoding:"utf8"}));
