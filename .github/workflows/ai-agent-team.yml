@@ -341,13 +341,13 @@ jobs:
         id: outcome
         if: always()
         env:
-          CHECKOUT_OUTCOME: \${{ steps.checkout.outcome }}
-          PLAN_OUTCOME: \${{ steps.plan.outcome }}
-          BUN_OUTCOME: \${{ steps.bun.outcome }}
-          INSTALL_OUTCOME: \${{ steps.install.outcome }}
-          GENERATE_OUTCOME: \${{ steps.generate.outcome }}
-          APPLY_OUTCOME: \${{ steps.apply.outcome }}
-          PUSH_OUTCOME: \${{ steps.push.outcome }}
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          BUN_OUTCOME: ${{ steps.bun.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          GENERATE_OUTCOME: ${{ steps.generate.outcome }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
+          PUSH_OUTCOME: ${{ steps.push.outcome }}
         run: |
           if [[ "$CHECKOUT_OUTCOME" == "failure" || "$PLAN_OUTCOME" == "failure" || "$BUN_OUTCOME" == "failure" || "$INSTALL_OUTCOME" == "failure" || "$GENERATE_OUTCOME" == "failure" || "$APPLY_OUTCOME" == "failure" || "$PUSH_OUTCOME" == "failure" ]]; then
             echo "dev_failed=true" >> "$GITHUB_OUTPUT"
