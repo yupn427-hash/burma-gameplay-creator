@@ -234,9 +234,20 @@ export function buildRelevantSourceContext({ file, content, taskText, budget }) 
 
 function extractProviderText(provider, payload) {
   if (provider === "gemini") {
-    return payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("") || "";
+    const parts = payload?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return "";
+    return parts
+      .filter((part) => part && part.thought !== true && typeof part.text === "string")
+      .map((part) => part.text)
+      .join("\n");
   }
-  return payload?.choices?.[0]?.message?.content || "";
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content.filter((part) => part?.type === "text" && typeof part.text === "string")
+      .map((part) => part.text).join("\n");
+  }
+  return "";
 }
 
 function parseJsonObject(raw, provider) {
@@ -245,14 +256,53 @@ function parseJsonObject(raw, provider) {
     .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
     .replace(/\s*\x60\x60\x60$/, "")
     .trim();
-  let parsed;
+  if (!normalized) throw new Error(provider + " returned an empty final response.");
+
   try {
-    parsed = JSON.parse(normalized);
-  } catch {
-    throw new Error(provider + " returned malformed JSON.");
+    const direct = JSON.parse(normalized);
+    if (!isRecord(direct)) throw new Error(provider + " returned a non-object JSON response.");
+    return direct;
+  } catch (error) {
+    if (error?.message?.includes("non-object JSON response")) throw error;
   }
-  if (!isRecord(parsed)) throw new Error(provider + " returned a non-object JSON response.");
-  return parsed;
+
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = 0; index < normalized.length; index += 1) {
+    const character = normalized[index];
+    if (start < 0) {
+      if (character === "{") {
+        start = index;
+        depth = 1;
+        inString = false;
+        escaped = false;
+      }
+      continue;
+    }
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (character === "\\") escaped = true;
+      else if (character === '"') inString = false;
+      continue;
+    }
+    if (character === '"') inString = true;
+    else if (character === "{") depth += 1;
+    else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const candidate = JSON.parse(normalized.slice(start, index + 1));
+          if (isRecord(candidate)) return candidate;
+        } catch {
+          // Continue scanning for the next complete JSON object.
+        }
+        start = -1;
+      }
+    }
+  }
+  throw new Error(provider + " returned malformed JSON object (response_chars=" + normalized.length + ").");
 }
 
 async function requestProvider(route, { systemPrompt, userPrompt, maxOutputTokens, timeoutMs, fetchImpl, role }) {
