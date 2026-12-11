@@ -321,3 +321,13 @@ test("editable team structure is loaded by the active workflow and cannot weaken
   assert.deepEqual(structure.collaboration.qa_failure, ["debugger"]);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE/);
 });
+
+
+test("owner-created app-issue tickets automatically start the Agent Team", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
+  assert.match(workflow, /github\.event\.action == 'opened'/);
+  assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'app-issue-'\)/);
+  assert.match(workflow, /github\.actor == github\.repository_owner/);
+  assert.match(workflow, /github\.event\.action == 'labeled'/);
+});
