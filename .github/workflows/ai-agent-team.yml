@@ -85,7 +85,7 @@ jobs:
           } else {
             if(plan.continue!==true||typeof plan.goal!=="string"||!plan.goal.trim()||!Array.isArray(plan.files_to_change)||!plan.files_to_change.length||!Array.isArray(plan.acceptance_criteria)||!plan.acceptance_criteria.length||typeof plan.risk!=="string") throw new Error("PM plan violates required JSON schema.");
             const allowed=new Set(files);
-            for(const p of plan.files_to_change) if(!allowed.has(p)||p==="README.md"||p==="package-lock.json"||p.startsWith(".env")||/secret|credential|auth|supabase|database/i.test(p)) throw new Error("PM selected a protected or unknown file: "+p);
+            for(const p of plan.files_to_change) if(!allowed.has(p)||p.toLowerCase().endsWith("readme.md")||p==="package-lock.json"||p.startsWith(".env")||/secret|credential|auth|supabase|database/i.test(p)) throw new Error("PM selected a protected or unknown file: "+p);
             fs.writeFileSync("plan.json",JSON.stringify(plan,null,2));
             fs.appendFileSync(process.env.GITHUB_OUTPUT,"continue=true\n");
           }
@@ -208,16 +208,29 @@ jobs:
           execFileSync("git",["apply","--check","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["apply","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
+          const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).split("\n").filter(Boolean);
+          if(!changed.some(file=>/\.(test|spec)\.[cm]?[jt]sx?$/.test(file)))throw new Error("DEV patch must include at least one test file change.");
+          if(changed.some(file=>/README\.md$|package-lock\.json$|(^|\/)\.env|secret|credential|(^|\/)wrangler\.(toml|jsonc)$/i.test(file)))throw new Error("DEV patch touched a protected file.");
           fs.writeFileSync("/tmp/dev-summary.txt",String(result.summary||"AI patch applied."));
           NODE
-      - name: Fix stale generated routeTree analyzer import when analyzer is absent
+      - name: Regenerate routes and reject stale generated imports
         run: |
           set -euo pipefail
           bun run generate:routes
-          if grep -nE 'analyzer|Analyzer' src/routeTree.gen.ts; then
-            echo "::error::Generated route tree still contains analyzer references after regeneration."
-            exit 1
-          fi
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import path from "node:path";
+          const generated=fs.readFileSync("src/routeTree.gen.ts","utf8");
+          const imports=[...generated.matchAll(/from ['"]\.\/routes\/([^'"]+)['"]/g)].map(match=>match[1]);
+          const missing=imports.filter(modulePath=>{
+            const base=path.join("src/routes",modulePath);
+            return ![base+".tsx",base+".ts",path.join(base,"index.tsx"),path.join(base,"route.tsx")].some(file=>fs.existsSync(file));
+          });
+          const staleAnalyzer=missing.filter(file=>/analyzer/i.test(file));
+          if(staleAnalyzer.length)throw new Error("Stale analyzer route import remains in generated route tree: "+staleAnalyzer.join(", "));
+          if(missing.length)throw new Error("Generated route tree contains imports for missing route files: "+missing.join(", "));
+          console.log("Generated route imports verified: "+imports.length);
+          NODE
       - name: Commit and push Issue branch
         id: push
         env:
