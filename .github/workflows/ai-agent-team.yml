@@ -20,7 +20,7 @@ concurrency:
 jobs:
   pm:
     name: PM Agent - Issue analysis and plan
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.label.name == 'agent:run' && github.actor == github.repository_owner) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task') && github.actor == github.repository_owner) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
