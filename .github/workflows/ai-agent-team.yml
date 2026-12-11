@@ -248,7 +248,7 @@ jobs:
           const chunks=unique.map(file=>{
             if(!file.startsWith("src/")||/(^|\/)(README\.md|package(?:-lock)?\.json|bun\.lock|ci\.yml|\.env[^/]*|secrets?)(\/|$)/i.test(file)||file.startsWith(".github/workflows/"))throw Error("PM selected a prohibited path: "+file);
             if(!fs.existsSync(file))throw Error("PM selected missing file: "+file);
-            return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,Math.floor(18000/unique.length));
+            return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,(file.endsWith(".test.tsx")?5000:13000));
           }).join("\n\n");
           if(chunks.length>18000)throw Error("DEV relevant source context exceeds the 18,000-character provider budget.");
           const tree=unique.join("\n");
@@ -405,7 +405,7 @@ jobs:
           const taskText=[issue.title,issue.body,plan.goal,...(plan.acceptance_criteria||[])].join(" ");
           const source=allowed.map(p=>{
             if(!fs.existsSync(p))throw Error("Missing source file: "+p);
-            return buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,Math.floor(18000/allowed.length));
+            return buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,(p.endsWith(".test.tsx")?5000:13000));
           }).join("\n\n");
           if(source.length>18000)throw Error("Recovery source context exceeds 18,000 characters; refusing oversized provider request.");
 
@@ -715,7 +715,7 @@ jobs:
               return "===== RELEVANT WINDOWS FROM COMPLETE FILE: "+file+" ("+sourceLines.length+" lines) =====\n"+context;
             }
             const taskText=[plan.goal,...(plan.acceptance_criteria||[]),failure].join(" ");
-            const code=changed.map(p=>buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,Math.floor(16000/changed.length))).join("\n\n");
+            const code=changed.map(p=>buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,(p.endsWith(".test.tsx")?5000:11000))).join("\n\n");
             if(code.length>16000)throw Error("Debugger relevant source context exceeds 16,000 characters.");
             const prompt="REPAIR ATTEMPT "+attempt+"/5. Use a different hypothesis from prior attempts.\nFAILURE JSON:\n"+failure+
               "\nLAST 40 TEST LOG LINES:\n"+lines.slice(-40).join("\n")+"\nRELEVANT SOURCE WINDOWS:\n"+code;
