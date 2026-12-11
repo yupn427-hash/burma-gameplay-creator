@@ -229,7 +229,7 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Custom delivery direction/i), {
       target: { value: "Speak clearly and confidently at a fast pace." },
     });
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    const generateButton = screen.getByRole("button", { name: /Generate Voice/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
@@ -263,7 +263,7 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: "Hello gaming world" },
     });
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    const generateButton = screen.getByRole("button", { name: /Generate Voice/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
@@ -323,7 +323,7 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: sentence.repeat(45) },
     });
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    const generateButton = screen.getByRole("button", { name: /Generate Voice/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
@@ -356,7 +356,7 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: script },
     });
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    const generateButton = screen.getByRole("button", { name: /Generate Voice/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
 
