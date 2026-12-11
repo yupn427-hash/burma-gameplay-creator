@@ -259,12 +259,23 @@ jobs:
           let usedGroq=false;
           try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
           catch(e){console.error("Gemini DEV failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;usedGroq=true;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
+          function normalizePatch(value){
+            if(typeof value!=="string")return "";
+            let patch=value.trim().replace(/^```(?:diff)?\s*/i,"").replace(/\s*```$/,"").trim();
+            if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
+            return patch;
+          }
           let result;try{result=JSON.parse(raw)}catch(error){console.error("DEV response JSON invalid:",String(error));result={};}
+          if(!result||typeof result!=="object")result={};
+          result.patch=normalizePatch(result.patch);
           if((typeof result.patch!=="string"||!result.patch.trim()||!result.patch.startsWith("diff --git "))&&!usedGroq&&process.env.GROQ_API_KEY){
             console.error("DEV Gemini response had no usable patch; requesting Groq with bounded context.");
             const fallback=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});
             result=JSON.parse(fallback.choices?.[0]?.message?.content||"{}");
+            if(!result||typeof result!=="object")result={};
+            result.patch=normalizePatch(result.patch);
           }
+          console.log("DEV patch metadata: "+JSON.stringify({provider:usedGroq?"groq":"gemini-or-groq-fallback",keys:Object.keys(result),patchLength:typeof result.patch==="string"?result.patch.length:0,patchPrefix:String(result.patch||"").slice(0,40),summary:String(result.summary||"")}));
           if(typeof result.patch!=="string"||!result.patch.trim()||!result.patch.startsWith("diff --git "))throw Error("DEV returned no applicable patch after provider fallback: "+String(result.summary||""));
           fs.writeFileSync("/tmp/dev.patch",result.patch);
           fs.writeFileSync("/tmp/dev-summary.txt",String(result.summary||"Patch generated."));
@@ -429,6 +440,14 @@ jobs:
             throw lastError||Error("Groq retry budget exhausted.");
           }
           let result;try{result=await gemini()}catch(e){console.error("Gemini recovery failed; switching to Groq:",String(e));result=await groq()}
+          function normalizePatch(value){
+            if(typeof value!=="string")return "";
+            let patch=value.trim().replace(/^```(?:diff)?\s*/i,"").replace(/\s*```$/,"").trim();
+            if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
+            return patch;
+          }
+          result.patch=normalizePatch(result.patch);
+          console.log("Recovery patch metadata: "+JSON.stringify({keys:Object.keys(result),patchLength:result.patch.length,patchPrefix:result.patch.slice(0,40),summary:String(result.summary||"")}));
           const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
           const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
           if(JSON.stringify([...new Set(actual)])!==JSON.stringify(allowed))throw Error("Recovery diff paths differ from PM allowlist.");
@@ -650,11 +669,21 @@ jobs:
             let raw;
             try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json",maxOutputTokens:4096}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
             catch(e){console.error("Gemini Debugger failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
+            function normalizePatch(value){
+              if(typeof value!=="string")return "";
+              let patch=value.trim().replace(/^```(?:diff)?\s*/i,"").replace(/\s*```$/,"").trim();
+              if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
+              return patch;
+            }
             let result;try{result=JSON.parse(raw)}catch(error){console.error("Debugger Gemini JSON invalid at attempt "+attempt+": "+String(error));result={};}
+            if(!result||typeof result!=="object")result={};
+            result.patch=normalizePatch(result.patch);
             if((typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))&&process.env.GROQ_API_KEY){
               console.error("Debugger Gemini response was empty or unusable; requesting independent Groq repair.");
               const fallback=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});
               result=JSON.parse(fallback.choices?.[0]?.message?.content||"{}");
+              if(!result||typeof result!=="object")result={};
+              result.patch=normalizePatch(result.patch);
             }
             if(typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))throw Error("Debugger returned no valid targeted diff after provider fallback at attempt "+attempt);
             const paths=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
