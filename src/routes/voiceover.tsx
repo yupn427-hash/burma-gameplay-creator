@@ -243,15 +243,19 @@ export function Page() {
         restoredWaveform = await getVoiceoverWaveform(blob);
       } catch {
         if (!isCurrentRestore()) return;
+        let invalidAudioRemoved = false;
         try {
           await deleteVoiceoverAudio(project.id);
+          invalidAudioRemoved = true;
         } catch {
           if (isCurrentRestore()) {
             toast.error(en ? "The invalid saved audio could not be removed." : "မမှန်ကန်သော Audio ဖိုင်ကို ဖျက်၍မရပါ။");
           }
         }
         if (isCurrentRestore()) {
-          toast.info(en ? "Project restored, but its saved audio was invalid and has been removed." : "Project ပြန်ရပါပြီ။ မမှန်ကန်တဲ့ Audio ဖိုင်ကို ဖယ်ရှားလိုက်ပါပြီ။");
+          toast.info(invalidAudioRemoved
+            ? (en ? "Project restored, but its invalid saved audio was removed." : "Project ပြန်ရပါပြီ။ မမှန်ကန်တဲ့ Audio ဖိုင်ကို ဖယ်ရှားလိုက်ပါပြီ။")
+            : (en ? "Project restored, but its invalid saved audio could not be removed." : "Project ပြန်ရပါပြီ။ မမှန်ကန်တဲ့ Audio ဖိုင်ကို ဖယ်ရှား၍မရပါ။"));
         }
         return;
       }
