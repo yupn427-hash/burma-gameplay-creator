@@ -113,7 +113,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
   assert.match(recovery, /needs: \[pm, architect, dev\]/);
-  assert.match(recovery, /needs\.dev\.result != 'success'/);
+  assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
   assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
