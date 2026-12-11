@@ -129,7 +129,12 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /RELEVANT WINDOWS FROM COMPLETE FILE/);
   assert.match(workflow, /source.length>18000/);
   assert.match(workflow, /code.length>16000/);
+  assert.match(workflow, /max_completion_tokens:2048/);
   assert.match(workflow, /max_completion_tokens:1024/);
+  assert.match(workflow, /reasoning_effort:"low"/);
+  assert.match(workflow, /function normalizePatch\(value\)/);
+  assert.match(workflow, /DEV patch metadata/);
+  assert.match(workflow, /context=render\(4,4\)/);
   assert.match(workflow, /Groq temporarily unavailable; retrying after/);
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
