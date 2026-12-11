@@ -96,6 +96,36 @@ describe("Voice Over Studio", () => {
     expect(screen.getByText(/API ROUTE · FAIL/i)).toBeInTheDocument();
   });
 
+  it("runs the Master Script QA Bot only when requested and shows evidence-backed findings", async () => {
+    const source = "This is a sufficiently long script for the Master QA Bot to inspect. The story continues with a clear gameplay explanation.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      findings: [{
+        category: "naturalness",
+        severity: "warning",
+        evidence: "clear gameplay explanation",
+        explanation: "This phrase may sound generic when spoken.",
+        recommendation: "Add a specific detail from the actual gameplay.",
+      }],
+      overall: "needs_review",
+      summary: "One item needs review.",
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source } });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Review Script/i }));
+    await screen.findByText(/NEEDS REVIEW/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      action: "review-script",
+      language: "en",
+      text: source,
+    });
+    expect(screen.getByText(/clear gameplay explanation/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source + " Added sentence." } });
+    expect(screen.getByText(/script changed/i)).toBeInTheDocument();
+  });
+
   it("renders four gaming templates and inserts the selected template", () => {
     render(<Page />);
 
