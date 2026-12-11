@@ -88,6 +88,9 @@ test("callAgentJson falls back from Groq to Gemini and returns provider metadata
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
     if (url.includes("api.groq.com")) {
+      const request = JSON.parse(options.body);
+      assert.equal(request.include_reasoning, false);
+      assert.equal(request.max_completion_tokens >= 4096, true);
       return new Response(JSON.stringify({ error: { message: "rate limited" } }), {
         status: 429,
         headers: { "content-type": "application/json", "x-ratelimit-reset-tokens": "1ms" },
@@ -259,6 +262,8 @@ test("all legacy Agent request payloads are routed through the role profile", as
       assert.equal(options.headers["x-goog-api-key"], GEMINI_KEY);
       const request = JSON.parse(options.body);
       assert.equal(request.systemInstruction.parts[0].text, "You are DEV.");
+      assert.equal(request.generationConfig.thinkingConfig.thinkingLevel, "MEDIUM");
+      assert.equal(request.generationConfig.maxOutputTokens >= 8192, true);
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: JSON.stringify({ patch: "diff --git a/src/a b/src/a", summary: "fixed" }) }] } }],
       }), { status: 200, headers: { "content-type": "application/json" } });
