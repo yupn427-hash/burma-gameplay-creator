@@ -65,6 +65,7 @@ export async function fetchAgentModel({
         reasoningEffort: "low",
         jsonMode: true,
         fetchImpl,
+        sleepImpl,
         signal,
       });
       return {
@@ -142,7 +143,8 @@ export async function fetchAgentModel({
     };
   }
   if (provider !== "groq") throw new Error("Unsupported Agent Team provider.");
-  const response = await fetchImpl("https://api.groq.com/openai/v1/chat/completions", {
+  const groqUrl = "https://api.groq.com/openai/v1/chat/completions";
+  const groqOptions = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -159,7 +161,24 @@ export async function fetchAgentModel({
       reasoning_effort: reasoningEffort,
       ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
     }),
-  });
+  };
+  let response = await fetchImpl(groqUrl, groqOptions);
+  if (Number(response?.status) === 429) {
+    const retryAfter = response.headers?.get?.("retry-after");
+    let delayMs = 5000;
+    if (typeof retryAfter === "string" && retryAfter.trim()) {
+      const value = retryAfter.trim();
+      if (/^\d+(?:\.\d+)?$/.test(value)) {
+        delayMs = Math.max(0, Number(value) * 1000);
+      } else {
+        const retryAt = Date.parse(value);
+        if (Number.isFinite(retryAt)) delayMs = Math.max(0, retryAt - Date.now());
+      }
+    }
+    const sleep = sleepImpl || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    await sleep(delayMs);
+    response = await fetchImpl(groqUrl, groqOptions);
+  }
   const raw = await response.json();
   if (!response.ok) {
     return {
