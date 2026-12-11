@@ -123,7 +123,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
 
 test("DEV and Debugger receive complete source files instead of first-200-line truncation", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /const first=lines\.join\("\n"\)/);
+  assert.match(workflow, /const first=lines\.join\("\\n"\)/);
   assert.match(workflow, /CHUNK: complete file/);
   assert.match(workflow, /Context includes the complete changed source files/);
   assert.match(workflow, /maximum 5 attempts/);
