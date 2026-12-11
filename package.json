@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
+    "generate:routes": "bun scripts/generate-route-tree.mjs",
+    "prebuild": "bun run generate:routes",
     "build": "node scripts/build-cloudflare.mjs",
+    "pretest": "bun run generate:routes",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -81,6 +84,7 @@
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
+    "@tanstack/router-generator": "1.167.41",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
