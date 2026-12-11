@@ -141,6 +141,7 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
+  assert.match(workflow, /apply","--recount","--check/);
   assert.match(workflow, /never truncate only the first N lines/i);
 });
 
