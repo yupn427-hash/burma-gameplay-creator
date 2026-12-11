@@ -50,7 +50,6 @@ export function validateAgentTeamStructure(value) {
     "peer_consultation",
     "peer_consultation_secondary",
     "architect",
-    "developer",
     "debugger",
     "release",
   ]);
