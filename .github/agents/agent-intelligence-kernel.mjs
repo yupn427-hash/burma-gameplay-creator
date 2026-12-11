@@ -7,6 +7,8 @@ const MODEL_CATALOG = Object.freeze({
 
 const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
 const PROFILE = JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
+const STRUCTURE_PATH = new URL("./agent-team-structure.json", import.meta.url);
+const STRUCTURE = JSON.parse(fs.readFileSync(STRUCTURE_PATH, "utf8"));
 
 function validateProfiles(value) {
   const expectedRoles = [
@@ -42,8 +44,62 @@ function validateProfiles(value) {
 
 const VALIDATED_PROFILE = validateProfiles(PROFILE);
 const ROLE_PROVIDER_ORDER = VALIDATED_PROFILE.role_provider_order;
+
+export function validateAgentTeamStructure(value) {
+  const allowedPeerRoles = new Set([
+    "peer_consultation",
+    "peer_consultation_secondary",
+    "architect",
+    "developer",
+    "debugger",
+    "release",
+  ]);
+  if (!isRecord(value) || value.schema_version !== 1 ||
+      !isRecord(value.collaboration) || !isRecord(value.limits) || !isRecord(value.guards)) {
+    throw new Error("Agent Team structure has an invalid schema.");
+  }
+  const devRoles = value.collaboration.dev_failure;
+  const qaRoles = value.collaboration.qa_failure;
+  if (!Array.isArray(devRoles) || devRoles.length < 1 || devRoles.length > 2 ||
+      devRoles.some((role) => typeof role !== "string" || !allowedPeerRoles.has(role)) ||
+      new Set(devRoles).size !== devRoles.length ||
+      new Set(devRoles.map((role) => ROLE_PROVIDER_ORDER[role][0])).size !== devRoles.length) {
+    throw new Error("DEV failure collaboration must use one or two distinct specialist providers.");
+  }
+  if (!Array.isArray(qaRoles) || qaRoles.length !== 1 || qaRoles[0] !== "debugger") {
+    throw new Error("QA failure collaboration must retain the Debugger Agent.");
+  }
+  if (!Number.isSafeInteger(value.limits.max_peer_agents) ||
+      value.limits.max_peer_agents !== devRoles.length ||
+      value.limits.max_peer_agents < 1 || value.limits.max_peer_agents > 2 ||
+      value.limits.max_recovery_attempts !== 1) {
+    throw new Error("Agent Team collaboration limits exceed the validated execution contract.");
+  }
+  if (value.guards.security_gate_required !== true || value.guards.auto_merge_enabled !== false) {
+    throw new Error("The mandatory Security Gate and disabled auto-merge boundary cannot be changed.");
+  }
+  return Object.freeze({
+    schema_version: 1,
+    collaboration: Object.freeze({
+      dev_failure: Object.freeze([...devRoles]),
+      qa_failure: Object.freeze(["debugger"]),
+    }),
+    limits: Object.freeze({
+      max_peer_agents: value.limits.max_peer_agents,
+      max_recovery_attempts: 1,
+    }),
+    guards: Object.freeze({
+      security_gate_required: true,
+      auto_merge_enabled: false,
+    }),
+  });
+}
+
+export const AGENT_TEAM_STRUCTURE = validateAgentTeamStructure(STRUCTURE);
+
 const EVOLUTION_POLICY = Object.freeze({
   allowed_profile_path: ".github/agents/agent-intelligence-profiles.json",
+  allowed_structure_path: ".github/agents/agent-team-structure.json",
   prompt_path_pattern: /^\.github\/agents\/prompts\/[a-z0-9][a-z0-9._-]*\.md$/i,
   protected_paths: Object.freeze([
     ".github/workflows/",
@@ -363,7 +419,7 @@ export function validateSelfEvolutionProposal(proposal) {
       proposal.changed_files.some((file) => typeof file !== "string" ||
         file.includes("\\") || file.startsWith("/") ||
         file.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
-        !(file === EVOLUTION_POLICY.allowed_profile_path || EVOLUTION_POLICY.prompt_path_pattern.test(file)) ||
+        !(file === EVOLUTION_POLICY.allowed_profile_path || file === EVOLUTION_POLICY.allowed_structure_path || EVOLUTION_POLICY.prompt_path_pattern.test(file)) ||
         EVOLUTION_POLICY.protected_paths.some((blocked) =>
           blocked.endsWith("/") ? file.startsWith(blocked) : file === blocked)) ||
       new Set(proposal.changed_files).size !== proposal.changed_files.length) {
