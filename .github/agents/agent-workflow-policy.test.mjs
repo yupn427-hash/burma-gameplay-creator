@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
 const ciPath = new URL("../workflows/ci.yml", import.meta.url);
@@ -124,6 +128,23 @@ test("DEV and Debugger receive complete source files instead of first-200-line t
   assert.match(workflow, /Context includes the complete changed source files/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
+});
+
+
+test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
+  const workflow = await readWorkflow();
+  const scripts = [...workflow.matchAll(/^ {10}node --input-type=module <<'NODE'\r?\n([\s\S]*?)^ {10}NODE$/gm)];
+  assert.ok(scripts.length >= 7, "expected to validate every embedded Node script");
+  const directory = await mkdtemp(join(tmpdir(), "agent-workflow-syntax-"));
+  try {
+    for (let index = 0; index < scripts.length; index += 1) {
+      const file = join(directory, "script-" + index + ".mjs");
+      await writeFile(file, scripts[index][1], "utf8");
+      execFileSync(process.execPath, ["--check", file], { stdio: "pipe" });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("CI retains Agent module syntax checks, maintenance tests and isolated Check 6", async () => {
