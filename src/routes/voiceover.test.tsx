@@ -73,6 +73,7 @@ describe("Voice Over Studio", () => {
       checks: [{ id: "gemini-key", status: "pass", message: "GEMINI_API_KEY is configured." }],
     }), { status: 200, headers: { "Content-Type": "application/json" } }));
     vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: vi.fn() });
     render(<Page />);
 
     fireEvent.click(screen.getByRole("button", { name: /Scan for Errors/i }));
