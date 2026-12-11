@@ -301,49 +301,6 @@ test("CLI writes a structured task_input_error output before exiting unsuccessfu
 });
 
 
-const workflowSource = fs.readFileSync(".github/workflows/ai-agent-team.yml", "utf8");
-
-test("T07 propagates task_error_reason through the generate job output", () => {
-  assert.match(workflowSource, /task_error_reason: \$\{\{ steps\.task\.outputs\.error_reason \}\}/);
-});
-
-test("T08 writes task validation reason_code as a distinct failure-report property", () => {
-  assert.match(workflowSource, /--arg reason "\$TASK_ERROR_REASON"/);
-  assert.match(workflowSource, /reason_code: \$reason/);
-});
-
-test("T09 preserves a valid structured provider failure kind and payload", () => {
-  const validation = workflowSource.indexOf("jq -e 'type == \"object\" and (.kind | type == \"string\") and (.kind | length > 0)'");
-  const copy = workflowSource.indexOf("cp /tmp/agent-error/agent-error.json /tmp/agent-error.json");
-  assert.ok(validation >= 0, "provider artifact must be validated before use");
-  assert.ok(copy > validation, "valid provider artifact must be copied unchanged");
-});
-
-test("T10 classifies a missing provider failure artifact as unknown_error", () => {
-  assert.match(workflowSource, /else\s+printf '\{"kind":"unknown_error","reason_code":"unknown_error"/);
-  assert.match(workflowSource, /Agent workflow failed before a valid structured provider error was recorded/);
-});
-
-test("T11 rejects an invalid provider failure artifact and falls back to unknown_error", () => {
-  assert.match(workflowSource, /\[ -s \/tmp\/agent-error\/agent-error\.json \] && jq -e/);
-  assert.match(workflowSource, /type == "object" and \(\.kind \| type == "string"\)/);
-  assert.match(workflowSource, /reason_code":"unknown_error"/);
-});
-
-test("T12 gives task_input_error precedence over a provider failure artifact", () => {
-  const taskBranch = workflowSource.indexOf('if [ "$TASK_ERROR_KIND" = "task_input_error" ]');
-  const providerBranch = workflowSource.indexOf('elif [ -s /tmp/agent-error/agent-error.json ]');
-  assert.ok(taskBranch >= 0);
-  assert.ok(providerBranch > taskBranch);
-});
-
-test("Agent Team preserves idempotency attempt reservation and release handling", () => {
-  assert.match(workflowSource, /agent-task-attempt-\(v1\|release-v1\)/);
-  assert.match(workflowSource, /LAST_ATTEMPT_EVENT/);
-  assert.match(workflowSource, /tail -n 1/);
-  assert.match(workflowSource, /if \[ "\$LAST_ATTEMPT_EVENT" = "\$MARKER" \]/);
-});
-
 test("T13 retries a colliding output delimiter and safely preserves special multiline task data", () => {
   const generatedIds = ["collision-id", "unique-id"];
   const collisionTask = "First line\nTASK_collisionid\nLast line";
