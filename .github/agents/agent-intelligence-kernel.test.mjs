@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   callAgentJson,
+  callAgentPayload,
   createPeerConsultationRecord,
   describeAgentModelRoute,
   resolveAgentModelRoute,
@@ -257,4 +258,83 @@ test("self-evolution rejects path traversal and Windows path separators", () => 
       evidence: { tests_passed: true, security_passed: true, independent_review_passed: true },
     }), /protected file paths/);
   }
+});
+
+
+test("all legacy Agent request payloads are routed through the role profile", async () => {
+  let requestedUrl = "";
+  const payload = await callAgentPayload({
+    role: "developer",
+    url: "https://generativelanguage.googleapis.com/v1beta/models/legacy-model:generateContent",
+    body: {
+      systemInstruction: { parts: [{ text: "You are DEV." }] },
+      contents: [{ role: "user", parts: [{ text: "Return a JSON patch summary." }] }],
+      generationConfig: { maxOutputTokens: 2048 },
+    },
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url, options) => {
+      requestedUrl = url;
+      assert.equal(options.headers["x-goog-api-key"], GEMINI_KEY);
+      const request = JSON.parse(options.body);
+      assert.equal(request.systemInstruction.parts[0].text, "You are DEV.");
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ patch: "diff --git a/src/a b/src/a", summary: "fixed" }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(requestedUrl.includes("gemini-3.8-flash"), true);
+  assert.equal(payload.__provider, "gemini");
+  assert.equal(JSON.parse(payload.candidates[0].content.parts[0].text).summary, "fixed");
+  assert.equal(JSON.parse(payload.choices[0].message.content).summary, "fixed");
+});
+
+test("legacy Groq fallback requests are pinned to Groq and cannot silently switch providers", async () => {
+  let callCount = 0;
+  await assert.rejects(() => callAgentPayload({
+    role: "developer",
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    body: {
+      messages: [
+        { role: "system", content: "You are DEV." },
+        { role: "user", content: "Return JSON." },
+      ],
+      max_completion_tokens: 1024,
+    },
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      callCount += 1;
+      assert.equal(url.includes("api.groq.com"), true);
+      return new Response(JSON.stringify({ error: "unavailable" }), {
+        status: 503,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    timeoutMs: 5000,
+  }), /All configured Agent model providers failed/);
+  assert.equal(callCount, 1);
+});
+
+test("preferred provider reorders a role route without weakening its fallback chain", async () => {
+  const routes = resolveAgentModelRoute("developer", {
+    GEMINI_API_KEY: GEMINI_KEY,
+    GROQ_API_KEY: GROQ_KEY,
+  });
+  const preferred = await callAgentJson({
+    role: "developer",
+    preferredProvider: "groq",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return {ok:true}.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      assert.equal(url.includes("api.groq.com"), true);
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(routes[0].provider, "gemini");
+  assert.equal(preferred.provider, "groq");
+  assert.equal(preferred.result.ok, true);
 });
