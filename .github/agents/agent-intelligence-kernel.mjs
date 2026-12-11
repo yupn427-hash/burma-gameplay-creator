@@ -64,11 +64,6 @@ function getProviderCredential(provider, env) {
   const definition = MODEL_CATALOG[provider];
   const apiKey = env[definition.secret];
   if (typeof apiKey !== "string" || !apiKey.trim()) return null;
-  if (definition.account) {
-    const accountId = env[definition.account];
-    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) return null;
-    return { provider, model: definition.model, apiKey, accountId };
-  }
   return { provider, model: definition.model, apiKey };
 }
 
