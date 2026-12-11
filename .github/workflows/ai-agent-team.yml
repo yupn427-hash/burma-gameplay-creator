@@ -530,7 +530,12 @@ jobs:
             try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json",maxOutputTokens:12000}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
             catch(e){console.error("Gemini Debugger failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
             let result;try{result=JSON.parse(raw)}catch{throw Error("Debugger returned invalid JSON at attempt "+attempt)}
-            if(typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))throw Error("Debugger returned no valid targeted diff at attempt "+attempt);
+            if((typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))&&process.env.GROQ_API_KEY){
+              console.error("Debugger Gemini response was empty or unusable; requesting independent Groq repair.");
+              const fallback=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,response_format:{type:"json_object"}});
+              result=JSON.parse(fallback.choices?.[0]?.message?.content||"{}");
+            }
+            if(typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))throw Error("Debugger returned no valid targeted diff after provider fallback at attempt "+attempt);
             const paths=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
             if(!paths.length||paths.some(m=>m[1]!==m[2]||!allowed.has(m[2])||!changed.includes(m[2])))throw Error("Debugger patch violates PM allowlist at attempt "+attempt);
             fs.writeFileSync("/tmp/repair.patch",result.patch);
@@ -544,7 +549,9 @@ jobs:
             execFileSync("git",["config","user.name","github-actions[bot]"]);
             execFileSync("git",["config","user.email","41898282+github-actions[bot]@users.noreply.github.com"]);
             execFileSync("git",["add","--",...changed]);
-            if(!execFileSync("git",["diff","--cached","--quiet"],{stdio:"ignore"})){}
+            const staged=spawnSync("git",["diff","--cached","--quiet"],{encoding:"utf8"});
+            if(staged.status===0)throw Error("Debugger produced no staged changes after a reported repair.");
+            if(staged.status!==1)throw Error("Unable to verify staged Debugger repair changes: "+String(staged.stderr||""));
             execFileSync("git",["commit","-m","fix: evidence-based repair for issue #"+process.env.ISSUE_NUMBER],{stdio:"inherit"});
             execFileSync("git",["push","--force-with-lease","origin","HEAD"],{stdio:"inherit"});
             fs.appendFileSync(process.env.GITHUB_OUTPUT,"repaired=true\n");
