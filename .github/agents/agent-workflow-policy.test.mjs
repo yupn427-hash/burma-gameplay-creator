@@ -355,3 +355,12 @@ test("DEV failure evidence is persisted after failed steps and Recovery can use 
   assert.match(workflow, /Deterministic fallback refused: Issue\/plan does not specify an exact visible label/);
   assert.match(kernel, /buildRelevantSourceContext/);
 });
+
+
+test("all active Agents use the shared router without duplicate manual Groq retries", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /callAgentPayload/);
+  assert.match(workflow, /callAgentJson/);
+  assert.doesNotMatch(workflow, /api\.groq\.com\/openai\/v1\/chat\/completions/);
+  assert.doesNotMatch(workflow, /Gemini (?:PM|Architect|DEV|Debugger|Release) failed; Groq fallback/);
+});
