@@ -22,12 +22,13 @@ test("coding roles prioritize Gemini 3.8 Flash and retain free provider fallback
   });
   assert.deepEqual(describeAgentModelRoute(routes), [
     { provider: "gemini", model: "gemini-3.8-flash" },
+    { provider: "groq", model: "qwen/qwen3.8-27b" },
     { provider: "groq", model: "openai/gpt-oss-120b" },
   ]);
 });
 
 test("QA and Security prioritize an independent Groq model", () => {
-  for (const role of ["qa", "security", "peer_consultation"]) {
+  for (const role of ["qa", "security"]) {
     const routes = resolveAgentModelRoute(role, {
       GEMINI_API_KEY: GEMINI_KEY,
       GROQ_API_KEY: GROQ_KEY,
@@ -35,8 +36,18 @@ test("QA and Security prioritize an independent Groq model", () => {
     assert.deepEqual(describeAgentModelRoute(routes), [
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "gemini", model: "gemini-3.8-flash" },
+      { provider: "groq", model: "qwen/qwen3.8-27b" },
     ]);
   }
+  const peers = describeAgentModelRoute(resolveAgentModelRoute("peer_consultation", {
+    GEMINI_API_KEY: GEMINI_KEY,
+    GROQ_API_KEY: GROQ_KEY,
+  }));
+  assert.deepEqual(peers, [
+    { provider: "groq", model: "qwen/qwen3.8-27b" },
+    { provider: "gemini", model: "gemini-3.8-flash" },
+    { provider: "groq", model: "openai/gpt-oss-120b" },
+  ]);
 });
 
 test("secondary peer consultation prioritizes Gemini for a second independent opinion", () => {
@@ -46,6 +57,8 @@ test("secondary peer consultation prioritizes Gemini for a second independent op
   });
   assert.equal(routes[0].provider, "gemini");
   assert.equal(routes[1].provider, "groq");
+  assert.equal(routes[1].model, "openai/gpt-oss-120b");
+  assert.equal(routes[2].model, "qwen/qwen3.8-27b");
 });
 
 test("Cloudflare is excluded from active routes until its API credential is verified", () => {
@@ -77,7 +90,7 @@ test("callAgentJson falls back from Groq to Gemini and returns provider metadata
     if (url.includes("api.groq.com")) {
       return new Response(JSON.stringify({ error: { message: "rate limited" } }), {
         status: 429,
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-ratelimit-reset-tokens": "1ms" },
       });
     }
     return new Response(JSON.stringify({
@@ -101,11 +114,12 @@ test("callAgentJson falls back from Groq to Gemini and returns provider metadata
   assert.deepEqual(response.result, { approved: true });
   assert.equal(response.provider, "gemini");
   assert.equal(response.model, "gemini-3.8-flash");
-  assert.equal(response.attempts, 2);
+  assert.equal(response.attempts, 3);
   assert.equal(response.fallback_used, true);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[0].url.includes("api.groq.com"), true);
-  assert.equal(calls[1].url.includes("gemini-3.8-flash"), true);
+  assert.equal(calls[1].url.includes("api.groq.com"), true);
+  assert.equal(calls[2].url.includes("gemini-3.8-flash"), true);
 });
 
 test("callAgentJson does not silently accept malformed or non-object model output", async () => {
