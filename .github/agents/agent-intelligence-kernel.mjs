@@ -202,6 +202,8 @@ export async function callAgentJson({
   fetchImpl = fetch,
   maxOutputTokens = 4096,
   timeoutMs = 90_000,
+  preferredProvider,
+  onlyProvider = false,
 } = {}) {
   if (typeof systemPrompt !== "string" || !systemPrompt.trim() ||
       typeof userPrompt !== "string" || !userPrompt.trim()) {
@@ -215,7 +217,19 @@ export async function callAgentJson({
     throw new Error("Agent timeoutMs must be between 1000 and 120000.");
   }
 
-  const routes = resolveAgentModelRoute(role, env);
+  let routes = resolveAgentModelRoute(role, env);
+  if (preferredProvider !== undefined) {
+    if (!["gemini", "groq", "cloudflare"].includes(preferredProvider)) {
+      throw new Error("Unknown preferred Agent model provider: " + String(preferredProvider));
+    }
+    const preferredIndex = routes.findIndex((route) => route.provider === preferredProvider);
+    if (onlyProvider) {
+      if (preferredIndex < 0) throw new Error("Requested Agent provider is not configured: " + preferredProvider);
+      routes = [routes[preferredIndex]];
+    } else if (preferredIndex >= 0) {
+      routes = [routes[preferredIndex], ...routes.filter((route) => route.provider !== preferredProvider)];
+    }
+  }
   const failures = [];
   for (const route of routes) {
     try {
@@ -243,6 +257,52 @@ export async function callAgentJson({
   }
   throw new Error("All configured Agent model providers failed: " +
     failures.map((failure) => failure.provider + ": " + failure.message).join(" | "));
+}
+
+export async function callAgentPayload({
+  role,
+  url,
+  body,
+  env = process.env,
+  timeoutMs = 90_000,
+} = {}) {
+  if (typeof url !== "string" || !url.trim() || !isRecord(body)) {
+    throw new Error("Agent provider URL and request body are required.");
+  }
+  const systemPrompt = body.systemInstruction?.parts
+    ?.map((part) => part?.text || "").join("\n") ||
+    body.messages?.filter((message) => message?.role === "system")
+      .map((message) => String(message.content || "")).join("\n");
+  const userPrompt = body.contents
+    ?.flatMap((content) => content?.parts || [])
+    .map((part) => part?.text || "").join("\n") ||
+    body.messages?.filter((message) => message?.role === "user")
+      .map((message) => String(message.content || "")).join("\n");
+  if (!systemPrompt?.trim() || !userPrompt?.trim()) {
+    throw new Error("Agent provider payload is missing its system or user prompt.");
+  }
+  const isGroqRequest = url.includes("api.groq.com/openai/v1/chat/completions");
+  const response = await callAgentJson({
+    role,
+    systemPrompt,
+    userPrompt,
+    env,
+    timeoutMs,
+    maxOutputTokens: body.generationConfig?.maxOutputTokens ||
+      body.max_completion_tokens || body.max_tokens || 4096,
+    ...(isGroqRequest ? { preferredProvider: "groq", onlyProvider: true } : {}),
+  });
+  const serialized = JSON.stringify(response.result);
+  return Object.freeze({
+    candidates: [{
+      finishReason: "STOP",
+      content: { parts: [{ text: serialized }] },
+    }],
+    choices: [{ message: { content: serialized } }],
+    __provider: response.provider,
+    __model: response.model,
+    __fallback_used: response.fallback_used,
+  });
 }
 
 export function createPeerConsultationRecord({
