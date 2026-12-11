@@ -15,7 +15,7 @@ async function readWorkflow() {
 
 test("single workflow exposes only the supported Issue and manual dispatch triggers", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /^on:\n  issues:\n    types: \[labeled\]\n  workflow_dispatch:/m);
+  assert.match(workflow, /^on:\n  issues:\n    types: \[opened, labeled\]\n  workflow_dispatch:/m);
   assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /^  pm:/m);
