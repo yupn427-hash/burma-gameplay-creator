@@ -51,6 +51,10 @@ These prompt files are loaded by the active workflow, not dead documentation.
 
 ## Execution and collaboration
 
+- An owner-created Issue whose title starts with `app-issue-` starts the Agent Team automatically when opened.
+- The existing owner-applied `agent:run` and `agent-task` labels remain supported.
+- Manual `workflow_dispatch` remains available for controlled reruns.
+
 1. PM defines acceptance criteria and the exact file allowlist.
 2. Architect validates the plan.
 3. DEV implements only the approved files.
