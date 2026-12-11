@@ -449,3 +449,47 @@ test("relevant source context preserves small complete files and rejects invalid
     budget: 999,
   }), /input is invalid/);
 });
+
+
+test("Gemini thought parts are excluded and JSON objects are extracted from fenced output", async () => {
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return a JSON object.",
+    userPrompt: "Return approved true.",
+    env: { GEMINI_API_KEY: GEMINI_KEY },
+    fetchImpl: async () => new Response(JSON.stringify({
+      candidates: [{
+        finishReason: "STOP",
+        content: { parts: [
+          { thought: true, text: "Internal reasoning that is not the final answer." },
+          { text: "Here is the result:\n```json\n{\"approved\":true}\n```" },
+        ] },
+      }],
+    }), { status: 200, headers: { "content-type": "application/json" } }),
+  });
+  assert.deepEqual(response.result, { approved: true });
+});
+
+test("Groq responses without final content fall through to the next independent provider", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "security",
+    systemPrompt: "Return a JSON verdict.",
+    userPrompt: "Review this patch.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("api.groq.com")) {
+        return new Response(JSON.stringify({
+          choices: [{ finish_reason: "length", message: { content: null, reasoning: "Reasoning only." } }],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ is_safe: true }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+  assert.deepEqual(response.result, { is_safe: true });
+  assert.equal(response.provider, "gemini");
+  assert.equal(calls.length, 2);
+});
