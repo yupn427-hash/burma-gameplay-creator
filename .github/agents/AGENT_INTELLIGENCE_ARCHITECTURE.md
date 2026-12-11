@@ -9,7 +9,7 @@ The active Agent Team uses four separate layers so model choices, collaboration 
 `.github/agents/agent-intelligence-kernel.mjs`
 
 - Routes every active role through one provider interface.
-- Uses Gemini 3.8 Flash and Groq GPT-OSS 120B.
+- Uses Gemini 3.8 Flash, Groq Qwen 3.8 27B, and Groq GPT-OSS 120B.
 - Validates each role's response schema before accepting it.
 - Falls back to the next configured provider when a request fails, JSON is malformed, or the role schema is invalid.
 - Enforces provider diversity for independent QA, Security, and peer review.
@@ -21,9 +21,11 @@ This file, workflow files, security policy tests, application code, credentials,
 
 `.github/agents/agent-intelligence-profiles.json`
 
-- PM, Architect, Developer, Recovery, Debugger, Release, and Evolution roles prefer Gemini, then Groq.
-- QA, Security, and primary peer consultation prefer Groq, then Gemini.
-- Secondary peer consultation prefers Gemini, then Groq.
+- PM, Developer, Recovery, Debugger, Release, and Evolution roles prefer Gemini, then Groq Qwen 3.8 27B, then GPT-OSS 120B.
+- Architect prefers Gemini, then GPT-OSS 120B, then Qwen 3.8 27B.
+- QA and Security prefer GPT-OSS 120B, then Gemini, then Qwen 3.8 27B.
+- Primary peer consultation prefers Qwen 3.8 27B, then Gemini, then GPT-OSS 120B.
+- Secondary peer consultation prefers Gemini, then GPT-OSS 120B, then Qwen 3.8 27B.
 - QA and Security provider diversity is mandatory and cannot be weakened by a profile change.
 
 ### 3. Collaboration structure
@@ -80,8 +82,8 @@ It rejects path traversal, executable prompt files, workflow/kernel/security cha
 ## Verified provider status
 
 - Gemini 3.8 Flash is the primary model and must be verified in the post-merge Agent Team E2E run.
-- Groq GPT-OSS 120B is the independent reviewer/fallback model. The repository smoke benchmark confirmed its structured-output checks pass.
-- Groq GPT-OSS 20B and Qwen 3.8 27B also passed the smoke benchmark, but that test is not a comparative coding-quality leaderboard.
+- Groq GPT-OSS 120B and Qwen 3.8 27B are used for different roles; both passed the repository's structured-output smoke checks.
+- Groq GPT-OSS 20B also passed the smoke benchmark, but that test is not a comparative coding-quality leaderboard.
 - Cloudflare Workers AI returned HTTP 401 with the current repository token and is disabled in active routing.
 
 ## Immutable operating limits
