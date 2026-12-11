@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   callAgentJson,
   AGENT_TEAM_STRUCTURE,
+  buildRelevantSourceContext,
   callAgentPayload,
   createPeerConsultationRecord,
   describeAgentModelRoute,
@@ -397,4 +398,40 @@ test("self-evolution may adjust the collaboration graph but not its immutable gu
     evidence: { tests_passed: true, security_passed: true, independent_review_passed: true },
   });
   assert.deepEqual(proposal.changed_files, [".github/agents/agent-team-structure.json"]);
+});
+
+
+test("relevant source context stays within hard budgets and samples distant matches", () => {
+  const lines = Array.from({ length: 240 }, (_, index) => {
+    const marker = [14, 119, 229].includes(index) ? "Generate voice button label" : "unrelated component implementation";
+    return "const line" + (index + 1) + " = " + JSON.stringify(marker + " " + "x".repeat(90)) + ";";
+  });
+  const result = buildRelevantSourceContext({
+    file: "src/routes/voiceover.test.tsx",
+    content: lines.join("\n"),
+    taskText: "Change Generate voice button label",
+    budget: 5000,
+  });
+  assert.ok(result.length <= 5000);
+  assert.ok(result.includes("Generate voice"));
+  const ranges = [...result.matchAll(/LINES (\d+)-(\d+) OF 240/g)].map((match) => Number(match[1]));
+  assert.ok(ranges.some((start) => start > 100));
+  assert.ok(ranges.some((start) => start > 200));
+});
+
+test("relevant source context preserves small complete files and rejects invalid budgets", () => {
+  const complete = buildRelevantSourceContext({
+    file: "src/example.ts",
+    content: "export const value = 1;",
+    taskText: "value",
+    budget: 1000,
+  });
+  assert.match(complete, /COMPLETE FILE/);
+  assert.match(complete, /export const value = 1/);
+  assert.throws(() => buildRelevantSourceContext({
+    file: "src/example.ts",
+    content: "x",
+    taskText: "x",
+    budget: 999,
+  }), /input is invalid/);
 });
