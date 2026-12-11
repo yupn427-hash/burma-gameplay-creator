@@ -81,6 +81,7 @@ export function Page() {
   const [paragraphIndex, setParagraphIndex] = useState(0);
   const [rewriteInstruction, setRewriteInstruction] = useState("Make this paragraph more natural, engaging, and easy to speak aloud.");
   const audioRestoreRef = useRef<string | null>(null);
+  const audioRestoreVersionRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement>(null);
   const scriptInputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
@@ -123,6 +124,7 @@ export function Page() {
   useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
   const clearAudio = () => {
+    audioRestoreVersionRef.current += 1;
     if (audioRef.current) audioRef.current.pause();
     setAudioUrl("");
     setCurrentTime(0);
@@ -226,22 +228,47 @@ export function Page() {
     setPronunciationGuide(project.pronunciationGuide ?? "");
     setScriptLength(project.scriptLength);
     setActiveProjectId(project.id);
-    audioRestoreRef.current = project.id;
     clearAudio();
+    const restoreVersion = ++audioRestoreVersionRef.current;
+    audioRestoreRef.current = project.id;
+    const isCurrentRestore = () =>
+      audioRestoreVersionRef.current === restoreVersion
+      && audioRestoreRef.current === project.id;
+
     void loadVoiceoverAudio(project.id).then(async (blob) => {
-      if (audioRestoreRef.current !== project.id || !blob) return;
+      if (!isCurrentRestore() || !blob) return;
+
+      let restoredWaveform: number[];
+      try {
+        restoredWaveform = await getVoiceoverWaveform(blob);
+      } catch {
+        if (!isCurrentRestore()) return;
+        let invalidAudioRemoved = false;
+        try {
+          await deleteVoiceoverAudio(project.id);
+          invalidAudioRemoved = true;
+        } catch {
+          if (isCurrentRestore()) {
+            toast.error(en ? "The invalid saved audio could not be removed." : "မမှန်ကန်သော Audio ဖိုင်ကို ဖျက်၍မရပါ။");
+          }
+        }
+        if (isCurrentRestore()) {
+          toast.info(invalidAudioRemoved
+            ? (en ? "Project restored, but its invalid saved audio was removed." : "Project ပြန်ရပါပြီ။ မမှန်ကန်တဲ့ Audio ဖိုင်ကို ဖယ်ရှားလိုက်ပါပြီ။")
+            : (en ? "Project restored, but its invalid saved audio could not be removed." : "Project ပြန်ရပါပြီ။ မမှန်ကန်တဲ့ Audio ဖိုင်ကို ဖယ်ရှား၍မရပါ။"));
+        }
+        return;
+      }
+
+      if (!isCurrentRestore()) return;
       const url = URL.createObjectURL(blob);
       setAudioBlob(blob);
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover.wav");
-      try {
-        setWaveform(await getVoiceoverWaveform(blob));
-      } catch {
-        setWaveform([]);
-      }
+      setWaveform(restoredWaveform);
       toast.success(en ? "Project and saved audio recovered." : "Project နဲ့ သိမ်းထားတဲ့ Audio ကို ပြန်ရယူပြီးပါပြီ။");
     }).catch(() => {
-      if (audioRestoreRef.current === project.id) {
+      if (isCurrentRestore()) {
         toast.info(en ? "Project restored. Its saved audio could not be recovered." : "Project ပြန်ရပါပြီ။ Audio ဖိုင်ကို ပြန်ရယူ၍ မရပါ။");
       }
     });

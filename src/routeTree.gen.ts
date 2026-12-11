@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as AnalyzerRouteImport } from './routes/analyzer'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as EditingRouteImport } from './routes/editing'
@@ -31,11 +30,6 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AnalyzerRoute = AnalyzerRouteImport.update({
-  id: '/analyzer',
-  path: '/analyzer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -96,7 +90,6 @@ const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/analyzer': typeof AnalyzerRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/editing': typeof EditingRoute
@@ -111,7 +104,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/analyzer': typeof AnalyzerRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/editing': typeof EditingRoute
@@ -128,7 +120,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/analyzer': typeof AnalyzerRoute
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/editing': typeof EditingRoute
@@ -145,7 +136,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/analyzer'
     | '/auth'
     | '/captions'
     | '/editing'
@@ -160,7 +150,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/analyzer'
     | '/auth'
     | '/captions'
     | '/editing'
@@ -176,7 +165,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
-    | '/analyzer'
     | '/auth'
     | '/captions'
     | '/editing'
@@ -193,7 +181,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  AnalyzerRoute: typeof AnalyzerRoute
   AuthRoute: typeof AuthRoute
   CaptionsRoute: typeof CaptionsRoute
   EditingRoute: typeof EditingRoute
@@ -220,13 +207,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/analyzer': {
-      id: '/analyzer'
-      path: '/analyzer'
-      fullPath: '/analyzer'
-      preLoaderRoute: typeof AnalyzerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -323,7 +303,6 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  AnalyzerRoute: AnalyzerRoute,
   AuthRoute: AuthRoute,
   CaptionsRoute: CaptionsRoute,
   EditingRoute: EditingRoute,

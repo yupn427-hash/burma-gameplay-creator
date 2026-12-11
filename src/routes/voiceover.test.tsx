@@ -1,9 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+const voiceoverStorageMocks = vi.hoisted(() => ({
+  loadProjects: vi.fn(),
+  saveProjects: vi.fn(),
+  loadAudio: vi.fn(),
+  deleteAudio: vi.fn(),
+  getWaveform: vi.fn(),
+}));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
+
+vi.mock("@/lib/voiceover-storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/voiceover-storage")>();
+  return {
+    ...actual,
+    loadVoiceoverProjects: voiceoverStorageMocks.loadProjects,
+    saveVoiceoverProjects: voiceoverStorageMocks.saveProjects,
+    loadVoiceoverAudio: voiceoverStorageMocks.loadAudio,
+    deleteVoiceoverAudio: voiceoverStorageMocks.deleteAudio,
+  };
+});
+
+vi.mock("@/lib/voiceover-audio-editor", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/voiceover-audio-editor")>();
+  return {
+    ...actual,
+    getVoiceoverWaveform: voiceoverStorageMocks.getWaveform,
+  };
+});
+
 
 vi.mock("@/components/app/ui", () => ({
   PageHeader: ({ title, desc }: { title: string; desc: string }) => (
@@ -14,6 +41,17 @@ vi.mock("@/components/app/ui", () => ({
   NeonLoading: () => null,
 }));
 
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, resolve, reject };
+}
+
 describe("Voice Over Studio", () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -22,6 +60,11 @@ describe("Voice Over Studio", () => {
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
+    voiceoverStorageMocks.loadProjects.mockReset().mockResolvedValue([]);
+    voiceoverStorageMocks.saveProjects.mockReset().mockResolvedValue(undefined);
+    voiceoverStorageMocks.loadAudio.mockReset().mockResolvedValue(null);
+    voiceoverStorageMocks.deleteAudio.mockReset().mockResolvedValue(undefined);
+    voiceoverStorageMocks.getWaveform.mockReset().mockResolvedValue([0.4, 0.6, 0.8]);
     window.localStorage.clear();
   });
 
@@ -332,5 +375,152 @@ describe("Voice Over Studio", () => {
     const finalRequest = JSON.parse(String((fetchMock.mock.calls[3][1] as RequestInit).body));
     expect(finalRequest.text).not.toBe(failedRequest.text);
   }, 15_000);
+
+
+  it("does not let a late Project A audio load replace Project B audio", async () => {
+    const projectA = {
+      id: "project-a", title: "Project A", prompt: "", script: "Project A script",
+      language: "en", voice: "Kore", style: "energetic gaming narrator",
+      scriptLength: "standard", updatedAt: 1,
+    };
+    const projectB = {
+      id: "project-b", title: "Project B", prompt: "", script: "Project B script",
+      language: "en", voice: "Puck", style: "calm and clear storyteller",
+      scriptLength: "standard", updatedAt: 2,
+    };
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
+    const pendingA = deferred<Blob | null>();
+    const blobA = new Blob(["audio-a"], { type: "audio/wav" });
+    const blobB = new Blob(["audio-b"], { type: "audio/wav" });
+    voiceoverStorageMocks.loadAudio.mockImplementation((id: string) =>
+      id === "project-a" ? pendingA.promise : Promise.resolve(blobB),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => blob === blobA ? "blob:project-a" : "blob:project-b"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    render(<Page />);
+
+    await screen.findByText("Project A");
+    fireEvent.click(screen.getByText("Project A"));
+    fireEvent.click(screen.getByText("Project B"));
+    await screen.findByRole("img", { name: /Audio waveform preview/i });
+    expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-b");
+
+    pendingA.resolve(blobA);
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-b");
+    expect(toastMocks.success.mock.calls.filter(([message]) =>
+      String(message).includes("Project and saved audio recovered"),
+    )).toHaveLength(1);
+  });
+
+  it("does not let a late Project A waveform overwrite Project B waveform", async () => {
+    const projectA = {
+      id: "project-a", title: "Project A", prompt: "", script: "Project A script",
+      language: "en", voice: "Kore", style: "energetic gaming narrator",
+      scriptLength: "standard", updatedAt: 1,
+    };
+    const projectB = {
+      id: "project-b", title: "Project B", prompt: "", script: "Project B script",
+      language: "en", voice: "Puck", style: "calm and clear storyteller",
+      scriptLength: "standard", updatedAt: 2,
+    };
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
+    const blobA = new Blob(["audio-a"], { type: "audio/wav" });
+    const blobB = new Blob(["audio-b"], { type: "audio/wav" });
+    const pendingWaveformA = deferred<number[]>();
+    voiceoverStorageMocks.loadAudio.mockImplementation((id: string) =>
+      Promise.resolve(id === "project-a" ? blobA : blobB),
+    );
+    voiceoverStorageMocks.getWaveform.mockImplementation((blob: Blob) =>
+      blob === blobA ? pendingWaveformA.promise : Promise.resolve([0.8, 0.6]),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => blob === blobA ? "blob:project-a" : "blob:project-b"),
+    });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    render(<Page />);
+
+    await screen.findByText("Project A");
+    fireEvent.click(screen.getByText("Project A"));
+    await waitFor(() => expect(voiceoverStorageMocks.getWaveform).toHaveBeenCalledWith(blobA));
+    fireEvent.click(screen.getByText("Project B"));
+    const waveform = await screen.findByRole("img", { name: /Audio waveform preview/i });
+    await waitFor(() => expect(waveform.querySelector("span")?.getAttribute("style")).toContain("80%"));
+
+    pendingWaveformA.resolve([0.2, 0.1]);
+    await Promise.resolve();
+    await waitFor(() => expect(waveform.querySelector("span")?.getAttribute("style")).toContain("80%"));
+    expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-b");
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes invalid saved WAV audio instead of restoring an unusable audio URL", async () => {
+    const project = {
+      id: "invalid-project", title: "Invalid Audio Project", prompt: "", script: "Project script",
+      language: "en", voice: "Kore", style: "energetic gaming narrator",
+      scriptLength: "standard", updatedAt: 1,
+    };
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([project]);
+    voiceoverStorageMocks.loadAudio.mockResolvedValue(new Blob(["not a wav file"], { type: "audio/wav" }));
+    voiceoverStorageMocks.getWaveform.mockRejectedValue(new Error("Invalid WAV header"));
+    const createObjectUrl = vi.fn(() => "blob:invalid-audio");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectUrl });
+    render(<Page />);
+
+    await screen.findByText("Invalid Audio Project");
+    fireEvent.click(screen.getByText("Invalid Audio Project"));
+
+    await waitFor(() => expect(voiceoverStorageMocks.deleteAudio).toHaveBeenCalledWith("invalid-project"));
+    expect(createObjectUrl).not.toHaveBeenCalled();
+    expect(document.querySelector("audio")).toBeNull();
+    expect(toastMocks.info).toHaveBeenCalledWith(
+      expect.stringContaining("invalid saved audio was removed"),
+    );
+  });
+
+
+  it("pauses Project A playback and revokes its URL when switching to Project B", async () => {
+    const projectA = {
+      id: "project-a", title: "Project A", prompt: "", script: "Project A script",
+      language: "en", voice: "Kore", style: "energetic gaming narrator",
+      scriptLength: "standard", updatedAt: 1,
+    };
+    const projectB = {
+      id: "project-b", title: "Project B", prompt: "", script: "Project B script",
+      language: "en", voice: "Puck", style: "calm and clear storyteller",
+      scriptLength: "standard", updatedAt: 2,
+    };
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
+    const blobA = new Blob(["audio-a"], { type: "audio/wav" });
+    const blobB = new Blob(["audio-b"], { type: "audio/wav" });
+    voiceoverStorageMocks.loadAudio.mockImplementation((id: string) =>
+      Promise.resolve(id === "project-a" ? blobA : blobB),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => blob === blobA ? "blob:project-a" : "blob:project-b"),
+    });
+    const revokeObjectUrl = vi.fn();
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectUrl });
+    const pauseAudio = vi.spyOn(HTMLMediaElement.prototype, "pause");
+    render(<Page />);
+
+    await screen.findByText("Project A");
+    fireEvent.click(screen.getByText("Project A"));
+    await waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-a"));
+    const audio = document.querySelector("audio");
+    expect(audio).not.toBeNull();
+    Object.defineProperty(audio, "paused", { configurable: true, value: false });
+    fireEvent.play(audio as HTMLAudioElement);
+
+    fireEvent.click(screen.getByText("Project B"));
+    await waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-b"));
+    expect(pauseAudio).toHaveBeenCalled();
+    await waitFor(() => expect(revokeObjectUrl).toHaveBeenCalledWith("blob:project-a"));
+  });
 
 });
