@@ -232,6 +232,26 @@ export function buildRelevantSourceContext({ file, content, taskText, budget }) 
   return result;
 }
 
+function parseRetryAfterMs(headers) {
+  const retryAfter = headers?.get?.("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(60_000, Math.max(1_000, seconds * 1000));
+    const date = Date.parse(retryAfter);
+    if (Number.isFinite(date)) return Math.min(60_000, Math.max(1_000, date - Date.now()));
+  }
+  for (const header of ["x-ratelimit-reset-tokens", "x-ratelimit-reset-requests"]) {
+    const value = headers?.get?.(header);
+    const match = typeof value === "string" ? value.match(/^(\d+(?:\.\d+)?)(ms|s|m)$/i) : null;
+    if (!match) continue;
+    const amount = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    const multiplier = unit === "ms" ? 1 : unit === "m" ? 60_000 : 1000;
+    return Math.min(60_000, Math.max(1_000, amount * multiplier));
+  }
+  return 15_000;
+}
+
 function extractProviderText(provider, payload) {
   if (provider === "gemini") {
     const parts = payload?.candidates?.[0]?.content?.parts;
@@ -326,7 +346,7 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
           temperature: 0.1,
           responseMimeType: "application/json",
           thinkingConfig: {
-            thinkingLevel: ["developer", "recovery", "debugger", "security"].includes(role) ? "HIGH" : "MEDIUM",
+            thinkingLevel: "MEDIUM",
           },
           ...(Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0
             ? { maxOutputTokens } : {}),
@@ -347,6 +367,7 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         temperature: 0.1,
         response_format: { type: "json_object" },
         reasoning_effort: "low",
+        include_reasoning: false,
         max_completion_tokens: maxOutputTokens || 4096,
       };
     }
@@ -361,13 +382,27 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
     try {
       payload = await response.json();
     } catch {
+      if (!response.ok) {
+        const httpError = new Error(route.provider + " request failed with HTTP " + response.status + ".");
+        httpError.status = response.status;
+        if (response.status === 429) httpError.retryAfterMs = parseRetryAfterMs(response.headers);
+        throw httpError;
+      }
       throw new Error(route.provider + " returned a non-JSON HTTP response (" + response.status + ").");
     }
     if (!response.ok) {
-      throw new Error(route.provider + " request failed with HTTP " + response.status + ".");
+      const httpError = new Error(route.provider + " request failed with HTTP " + response.status + ".");
+      httpError.status = response.status;
+      if (response.status === 429) httpError.retryAfterMs = parseRetryAfterMs(response.headers);
+      throw httpError;
     }
     const text = extractProviderText(route.provider, payload);
-    if (!text.trim()) throw new Error(route.provider + " returned an empty response.");
+    if (!text.trim()) {
+      const finishReason = route.provider === "gemini"
+        ? payload?.candidates?.[0]?.finishReason
+        : payload?.choices?.[0]?.finish_reason;
+      throw new Error(route.provider + " returned no final content (finish_reason=" + String(finishReason || "unknown") + ").");
+    }
     return parseJsonObject(text, route.provider);
   } finally {
     clearTimeout(timeout);
