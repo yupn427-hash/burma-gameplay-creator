@@ -1028,7 +1028,8 @@ jobs:
          needs.publish.result == 'failure' ||
          needs.publish-noop.result == 'failure' ||
          needs.publish-content.result == 'failure') &&
-        (inputs.issue_number != '' || github.event.issue.number != '')
+        (inputs.issue_number != '' || github.event.issue.number != '') &&
+        (github.event_name != 'issues' || github.actor == github.repository_owner)
       }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -1050,6 +1051,7 @@ jobs:
           TASK_ERROR_KIND: ${{ needs.generate.outputs.task_error_kind }}
           TASK_ERROR_REASON: ${{ needs.generate.outputs.task_error_reason }}
           TASK_ERROR_MESSAGE: ${{ needs.generate.outputs.task_error_message }}
+          TASK: ${{ inputs.task || github.event.issue.body }}
           PR_URL: ${{ needs.publish.outputs.pr_url }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -1091,7 +1093,7 @@ jobs:
 
           <!-- agent-task-memory-v1 -->
           Task ID: $TASK_ID
-          Task summary: ${TASK_ERROR_MESSAGE:-Task execution did not complete.}
+          Task summary: $(printf "%s" "$TASK" | cut -c1-500)
           Outcome: failed."
 
           echo "Automatic queue dispatch and retry are disabled. The task remains checkpointed for Owner review."
