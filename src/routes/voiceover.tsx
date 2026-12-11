@@ -544,7 +544,7 @@ export function Page() {
         typeof finding.evidence === "string" && finding.evidence.length > 0 && sourceScript.includes(finding.evidence),
       );
       setScriptQaReport({ ...report, findings: verified });
-      setScriptQaScannedScript(sourceScript);
+      setScriptQaScannedScript(JSON.stringify([sourceScript, language]));
       toast.success(en ? "Script review completed." : "Script QA စစ်ဆေးမှုပြီးပါပြီ။");
     } catch (error) {
       if (controller.signal.aborted) toast.info(en ? "Script review cancelled." : "Script QA ကို ရပ်လိုက်ပါပြီ။");
@@ -920,7 +920,7 @@ export function Page() {
             </button>
           </div>
           <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}</p>
-          {scriptQaReport && scriptQaScannedScript === script.trim() && <div className="space-y-2" aria-live="polite">
+          {scriptQaReport && scriptQaScannedScript === JSON.stringify([script.trim(), language]) && <div className="space-y-2" aria-live="polite">
             <div className="rounded-md border border-border p-3 text-xs">
               <div className="font-semibold">{en ? "Result" : "ရလဒ်"} · {scriptQaReport.overall.replace(/_/g, " ").toUpperCase()}</div>
               <p className="mt-1 text-muted-foreground">{scriptQaReport.summary}</p>
@@ -934,7 +934,7 @@ export function Page() {
             </div>)}
             {scriptQaReport.findings.length === 0 && <p className="text-xs text-emerald-600">{en ? "No evidence-backed issues were found. This does not guarantee factual accuracy or audio quality." : "သက်သေပြနိုင်တဲ့ ပြဿနာ မတွေ့ပါ။ အချက်အလက်မှန်ကန်မှုနဲ့ အသံအရည်အသွေးကို အပြည့်အဝ အာမမခံပါ။"}</p>}
           </div>}
-          {scriptQaReport && scriptQaScannedScript !== script.trim() && <p className="text-xs text-amber-600">{en ? "The script changed. Run the review again before generating audio." : "Script ပြောင်းလဲသွားပါပြီ။ အသံမထုတ်ခင် ပြန်စစ်ဆေးပါ။"}</p>}
+          {scriptQaReport && scriptQaScannedScript !== JSON.stringify([script.trim(), language]) && <p className="text-xs text-amber-600">{en ? "The script changed. Run the review again before generating audio." : "Script ပြောင်းလဲသွားပါပြီ။ အသံမထုတ်ခင် ပြန်စစ်ဆေးပါ။"}</p>}
         </div>
         {scriptParagraphs.length > 0 && <div className="space-y-3 rounded-lg border border-border p-3">
           <div className="flex items-center gap-2 font-semibold"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure & paragraph editor" : "Script အပိုင်းခွဲခြင်းနှင့် Paragraph ပြင်ဆင်ရန်"}</div>
