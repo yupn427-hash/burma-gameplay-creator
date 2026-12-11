@@ -113,7 +113,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
   assert.match(recovery, /needs: \[pm, architect, dev\]/);
-  assert.match(recovery, /needs\.dev\.result != 'success'/);
+  assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
   assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
@@ -188,6 +188,27 @@ test("QA pass/fail is determined by the real Vitest exit code, not model JSON", 
   assert.match(qa, /const passed=testStatus===0/);
   assert.match(qa, /Both QA analysis providers failed; using deterministic test log evidence/);
   assert.match(qa, /QA Agent response schema invalid; using deterministic failure lines/);
+});
+
+
+
+test("successful Recovery converts the DEV step failure into a successful workflow result", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\n  dev:");
+  const recoveryStart = workflow.indexOf("\n  recovery:", devStart);
+  const securityStart = workflow.indexOf("\n  security-gate:", recoveryStart);
+  const debuggerStart = workflow.indexOf("\n  debugger:", securityStart);
+  const releaseStart = workflow.indexOf("\n  release:", debuggerStart);
+  const dev = workflow.slice(devStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, securityStart);
+  const security = workflow.slice(securityStart, debuggerStart);
+  const release = workflow.slice(releaseStart);
+  assert.ok(dev.includes("continue-on-error: true"));
+  assert.ok(dev.includes("dev_failed: ${{ steps.outcome.outputs.dev_failed }}"));
+  assert.ok(dev.includes("Record DEV outcome for Recovery"));
+  assert.ok(recovery.includes("needs.dev.outputs.dev_failed == 'true'"));
+  assert.ok(security.includes("needs.dev.outputs.dev_failed != 'true'"));
+  assert.ok(release.includes("needs.dev.outputs.dev_failed != 'true'"));
 });
 
 

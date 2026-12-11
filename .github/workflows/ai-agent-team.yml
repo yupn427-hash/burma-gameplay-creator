@@ -189,27 +189,34 @@ jobs:
     if: needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    continue-on-error: true
     permissions:
       contents: write
       issues: read
     outputs:
       branch: ${{ steps.push.outputs.branch }}
+      dev_failed: ${{ steps.outcome.outputs.dev_failed }}
     steps:
       - uses: actions/checkout@v4
+        id: checkout
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
+        id: plan
         with:
           name: agent-plan
       - name: Set up Bun
+        id: bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - name: Install project dependencies
+        id: install
         run: bun install --frozen-lockfile
       - name: DEV Agent - request patch from Gemini or Groq (API credentials only)
+        id: generate
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -283,6 +290,7 @@ jobs:
           console.log("AI patch generated. It has NOT been applied in this credential-bearing step.");
           NODE
       - name: Validate allowlist and apply patch in clean environment
+        id: apply
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -329,6 +337,25 @@ jobs:
           git commit -m "fix: implement issue #$ISSUE_NUMBER"
           git push --force origin "$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+      - name: Record DEV outcome for Recovery
+        id: outcome
+        if: always()
+        env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          BUN_OUTCOME: ${{ steps.bun.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          GENERATE_OUTCOME: ${{ steps.generate.outcome }}
+          APPLY_OUTCOME: ${{ steps.apply.outcome }}
+          PUSH_OUTCOME: ${{ steps.push.outcome }}
+        run: |
+          if [[ "$CHECKOUT_OUTCOME" == "failure" || "$PLAN_OUTCOME" == "failure" || "$BUN_OUTCOME" == "failure" || "$INSTALL_OUTCOME" == "failure" || "$GENERATE_OUTCOME" == "failure" || "$APPLY_OUTCOME" == "failure" || "$PUSH_OUTCOME" == "failure" ]]; then
+            echo "dev_failed=true" >> "$GITHUB_OUTPUT"
+            echo "DEV failed; Recovery Agent is required."
+          else
+            echo "dev_failed=false" >> "$GITHUB_OUTPUT"
+            echo "DEV completed successfully."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: agent-dev-summary
@@ -338,7 +365,7 @@ jobs:
   recovery:
     name: Recovery Agent - recover failed DEV with full source context
     needs: [pm, architect, dev]
-    if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.result != 'success' }}
+    if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -516,7 +543,7 @@ jobs:
   qa:
     name: QA Agent - Vitest
     needs: [dev, recovery]
-    if: ${{ always() && (needs.dev.result == 'success' || needs.recovery.result == 'success') }}
+    if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -600,7 +627,7 @@ jobs:
   security-gate:
     name: Security Gate - independent blocking review
     needs: [dev, recovery, debugger]
-    if: ${{ always() && (needs.dev.result == 'success' || needs.recovery.result == 'success') && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
+    if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -655,7 +682,7 @@ jobs:
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 5 attempts)
     needs: [dev, recovery, qa]
-    if: ${{ always() && (needs.dev.result == 'success' || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
+    if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -782,7 +809,7 @@ jobs:
   release:
     name: Release Agent - AI PR summary, human merge only
     needs: [pm, dev, recovery, qa, security-gate, debugger]
-    if: ${{ always() && needs.pm.outputs.continue == 'true' && (needs.dev.result == 'success' || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') }}
+    if: ${{ always() && needs.pm.outputs.continue == 'true' && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
