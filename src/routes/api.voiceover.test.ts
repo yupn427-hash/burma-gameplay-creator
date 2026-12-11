@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("Voice Over TTS API", () => {
   it("reviews a script with Gemini and removes findings without exact source evidence", async () => {
-    vi.mocked(askJson).mockResolvedValueOnce({
+    vi.mocked(askJson).mockImplementationOnce(async () => ({
       findings: [
         { category: "naturalness", severity: "warning", evidence: "This line sounds awkward", explanation: "The phrase is unnatural.", recommendation: "Rewrite it for spoken flow." },
         { category: "repetition", severity: "suggestion", evidence: "This exact phrase is repeated", explanation: "This phrase repeats.", recommendation: "Remove one occurrence." },
