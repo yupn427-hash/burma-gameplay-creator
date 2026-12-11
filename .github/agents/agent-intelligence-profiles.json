@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "role_provider_order": {
+    "pm": ["gemini", "groq", "cloudflare"],
+    "architect": ["gemini", "groq", "cloudflare"],
+    "developer": ["gemini", "groq", "cloudflare"],
+    "recovery": ["gemini", "groq", "cloudflare"],
+    "debugger": ["gemini", "groq", "cloudflare"],
+    "release": ["gemini", "groq", "cloudflare"],
+    "evolution": ["gemini", "groq", "cloudflare"],
+    "qa": ["groq", "gemini", "cloudflare"],
+    "security": ["groq", "gemini", "cloudflare"],
+    "peer_consultation": ["groq", "gemini", "cloudflare"],
+    "peer_consultation_secondary": ["gemini", "groq", "cloudflare"]
+  },
+  "self_evolution": {
+    "allowed_paths": [
+      ".github/agents/agent-intelligence-profiles.json",
+      ".github/agents/prompts/"
+    ],
+    "minimum_score_gain": 2,
+    "required_evidence": [
+      "tests_passed",
+      "security_passed",
+      "independent_review_passed"
+    ],
+    "protected_paths": [
+      ".github/workflows/",
+      ".github/agents/agent-intelligence-kernel.mjs",
+      ".github/agents/agent-workflow-policy.test.mjs",
+      ".github/agents/agent-security-scan.mjs",
+      ".github/agents/model-provider.mjs",
+      ".github/agents/agent-provider-routing.mjs"
+    ]
+  }
+}
