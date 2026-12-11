@@ -265,3 +265,15 @@ test("Agent self-evolution is measurable and cannot change its immutable safety 
   assert.match(kernel, /independent_review_passed/);
   assert.match(workflow, /peer-consultation/);
 });
+
+
+test("active Agent prompts are externalized into self-evolvable, policy-guarded files", async () => {
+  const workflow = await readWorkflow();
+  for (const role of ["peer-consultation", "recovery", "qa", "security"]) {
+    assert.match(workflow, new RegExp("prompts/" + role + "\\.md"));
+    const prompt = await readFile(new URL("./prompts/" + role + ".md", import.meta.url), "utf8");
+    assert.ok(prompt.trim().length > 100);
+  }
+  assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
+  assert.match(workflow, /symlink escaped the repository root/);
+});
