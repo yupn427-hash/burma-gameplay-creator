@@ -305,7 +305,7 @@ export function validateSelfEvolutionProposal(proposal) {
       !Array.isArray(proposal.changed_files) || proposal.changed_files.length < 1 ||
       proposal.changed_files.length > 5 ||
       proposal.changed_files.some((file) => typeof file !== "string" ||
-        file.includes("\\\\") || file.startsWith("/") ||
+        file.includes("\\") || file.startsWith("/") ||
         file.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
         !EVOLUTION_POLICY.allowed_paths.some((allowed) =>
           allowed.endsWith("/") ? file.startsWith(allowed) : file === allowed) ||
