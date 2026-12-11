@@ -216,3 +216,44 @@ test("self-evolution requires measurable gain and all independent gates", () => 
     evidence: { tests_passed: true, security_passed: false, independent_review_passed: true },
   }), /passing tests, Security and independent review/);
 });
+
+
+test("Cloudflare Workers AI is used only as an optional configured fallback", async () => {
+  let requestedUrl = "";
+  const response = await callAgentJson({
+    role: "release",
+    systemPrompt: "Return a JSON result.",
+    userPrompt: "Summarize this patch.",
+    env: {
+      CLOUDFLARE_API_TOKEN: CLOUDFLARE_KEY,
+      CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID,
+    },
+    fetchImpl: async (url) => {
+      requestedUrl = url;
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ summary: "Reviewed" }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "cloudflare");
+  assert.equal(response.model, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(requestedUrl.includes("/accounts/" + ACCOUNT_ID + "/ai/v1/chat/completions"), true);
+});
+
+test("self-evolution rejects path traversal and Windows path separators", () => {
+  for (const file of [
+    ".github/agents/prompts/../../workflows/unsafe.yml",
+    ".github/agents/prompts/..\\agent-workflow-policy.test.mjs",
+    ".github/agents/prompts/./recovery.md",
+  ]) {
+    assert.throws(() => validateSelfEvolutionProposal({
+      schema_version: 1,
+      summary: "Attempted path traversal.",
+      changed_files: [file],
+      baseline_score: 70,
+      candidate_score: 80,
+      evidence: { tests_passed: true, security_passed: true, independent_review_passed: true },
+    }), /protected file paths/);
+  }
+});
