@@ -36,7 +36,7 @@ const generator = new Generator({ config, root });
 await generator.run();
 
 const generatedTree = readFileSync(config.generatedRouteTree, "utf8");
-const routeImports = [...generatedTree.matchAll(/from\\s+["'](\\.\\/routes\\/[^"']+)["']/g)];
+const routeImports = [...generatedTree.matchAll(/from\s+["'](\.\/routes\/[^"']+)["']/g)];
 
 if (routeImports.length === 0) {
   throw new Error("TanStack Router generated an empty route tree.");
