@@ -850,27 +850,18 @@ jobs:
             if(code.length>16000)throw Error("Debugger relevant source context exceeds 16,000 characters.");
             const prompt="REPAIR ATTEMPT "+attempt+"/5. Use a different hypothesis from prior attempts.\nFAILURE JSON:\n"+failure+
               "\nLAST 40 TEST LOG LINES:\n"+lines.slice(-40).join("\n")+"\nRELEVANT SOURCE WINDOWS:\n"+code;
-            async function req(url,h,b){const routed=await callAgentPayload({role:"debugger",url,body:b,env:process.env,validateResult:(value)=>typeof value.patch==="string"&&value.patch.includes("diff --git ")&&typeof value.summary==="string"&&value.summary.trim().length>0});process.env.AGENT_LAST_PROVIDER=routed.__provider;return routed}
-            let raw;
-            try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json",maxOutputTokens:4096}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
-            catch(e){console.error("Gemini Debugger failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
+            async function req(url,h,b){const routed=await callAgentPayload({role:"debugger",url,body:b,env:process.env,validateResult:(value)=>typeof value.patch==="string"&&normalizePatch(value.patch).startsWith("diff --git ")&&typeof value.summary==="string"&&value.summary.trim().length>0});process.env.AGENT_LAST_PROVIDER=routed.__provider;return routed}
             function normalizePatch(value){
               if(typeof value!=="string")return "";
-              let patch=value.trim().replace(/^```(?:diff)?\s*/i,"").replace(/\s*```$/,"").trim();
+              let patch=value.trim().replace(/^\x60\x60\x60(?:diff)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"").trim();
               if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
               return patch;
             }
-            let result;try{result=JSON.parse(raw)}catch(error){console.error("Debugger Gemini JSON invalid at attempt "+attempt+": "+String(error));result={};}
-            if(!result||typeof result!=="object")result={};
+            const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.2,responseMimeType:"application/json",maxOutputTokens:8192}});
+            const raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"{}";
+            const result=JSON.parse(raw);
             result.patch=normalizePatch(result.patch);
-            if((typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))&&process.env.GROQ_API_KEY){
-              console.error("Debugger Gemini response was empty or unusable; requesting independent Groq repair.");
-              const fallback=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});
-              result=JSON.parse(fallback.choices?.[0]?.message?.content||"{}");
-              if(!result||typeof result!=="object")result={};
-              result.patch=normalizePatch(result.patch);
-            }
-            if(typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))throw Error("Debugger returned no valid targeted diff after provider fallback at attempt "+attempt);
+            if(typeof result.patch!=="string"||!result.patch.startsWith("diff --git "))throw Error("Debugger returned no valid targeted diff after shared provider routing at attempt "+attempt);
             const paths=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
             if(!paths.length||paths.some(m=>m[1]!==m[2]||!allowed.has(m[2])||!changed.includes(m[2])))throw Error("Debugger patch violates PM allowlist at attempt "+attempt);
             fs.writeFileSync("/tmp/repair.patch",result.patch);
