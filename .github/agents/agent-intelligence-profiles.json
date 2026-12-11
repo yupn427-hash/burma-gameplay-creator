@@ -3,47 +3,58 @@
   "role_provider_order": {
     "pm": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "architect": [
       "gemini",
-      "groq"
+      "groq",
+      "groq_qwen"
     ],
     "developer": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "recovery": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "debugger": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "release": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "evolution": [
       "gemini",
+      "groq_qwen",
       "groq"
     ],
     "qa": [
       "groq",
-      "gemini"
+      "gemini",
+      "groq_qwen"
     ],
     "security": [
       "groq",
-      "gemini"
+      "gemini",
+      "groq_qwen"
     ],
     "peer_consultation": [
-      "groq",
-      "gemini"
+      "groq_qwen",
+      "gemini",
+      "groq"
     ],
     "peer_consultation_secondary": [
       "gemini",
-      "groq"
+      "groq",
+      "groq_qwen"
     ]
   }
 }
