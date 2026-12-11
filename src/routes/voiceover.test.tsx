@@ -114,7 +114,7 @@ describe("Voice Over Studio", () => {
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source } });
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Review Script/i }));
-    await screen.findByText(/NEEDS REVIEW/i);
+    await screen.findByText(/Result\s*·\s*NEEDS REVIEW/i);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
       action: "review-script",
