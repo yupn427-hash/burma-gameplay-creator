@@ -1,8 +1,9 @@
 import fs from "node:fs";
 
 const MODEL_CATALOG = Object.freeze({
-  gemini: Object.freeze({ model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
-  groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
+  gemini: Object.freeze({ provider: "gemini", model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
+  groq: Object.freeze({ provider: "groq", model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
+  groq_qwen: Object.freeze({ provider: "groq", model: "qwen/qwen3.8-27b", secret: "GROQ_API_KEY" }),
 });
 
 const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
@@ -15,7 +16,7 @@ function validateProfiles(value) {
     "pm", "architect", "developer", "recovery", "debugger", "release",
     "evolution", "qa", "security", "peer_consultation", "peer_consultation_secondary",
   ];
-  const providers = new Set(["gemini", "groq"]);
+  const routeIds = new Set(Object.keys(MODEL_CATALOG));
   if (!value || value.schema_version !== 1 ||
       !value.role_provider_order || typeof value.role_provider_order !== "object" ||
       Array.isArray(value.role_provider_order)) {
@@ -27,16 +28,17 @@ function validateProfiles(value) {
   }
   for (const role of expectedRoles) {
     const route = value.role_provider_order[role];
-    if (!Array.isArray(route) || route.length < 1 || route.length > providers.size ||
-        route.some((provider) => !providers.has(provider)) ||
+    if (!Array.isArray(route) || route.length < 1 || route.length > routeIds.size ||
+        route.some((provider) => !routeIds.has(provider)) ||
         new Set(route).size !== route.length) {
       throw new Error("Agent intelligence profile has an invalid provider order for role: " + role);
     }
   }
-  if (value.role_provider_order.qa[0] !== "groq" ||
-      value.role_provider_order.security[0] !== "groq" ||
-      value.role_provider_order.peer_consultation[0] !== "groq" ||
-      value.role_provider_order.peer_consultation_secondary[0] !== "gemini") {
+  const primaryProvider = (role) => MODEL_CATALOG[value.role_provider_order[role][0]].provider;
+  if (primaryProvider("qa") !== "groq" ||
+      primaryProvider("security") !== "groq" ||
+      primaryProvider("peer_consultation") !== "groq" ||
+      primaryProvider("peer_consultation_secondary") !== "gemini") {
     throw new Error("Independent QA, Security and peer-review model diversity cannot be weakened by profile changes.");
   }
   return value;
@@ -62,7 +64,7 @@ export function validateAgentTeamStructure(value) {
   if (!Array.isArray(devRoles) || devRoles.length < 1 || devRoles.length > 2 ||
       devRoles.some((role) => typeof role !== "string" || !allowedPeerRoles.has(role)) ||
       new Set(devRoles).size !== devRoles.length ||
-      new Set(devRoles.map((role) => ROLE_PROVIDER_ORDER[role][0])).size !== devRoles.length) {
+      new Set(devRoles.map((role) => MODEL_CATALOG[ROLE_PROVIDER_ORDER[role][0]].provider)).size !== devRoles.length) {
     throw new Error("DEV failure collaboration must use one or two distinct specialist providers.");
   }
   if (!Array.isArray(qaRoles) || qaRoles.length !== 1 || qaRoles[0] !== "debugger") {
@@ -119,7 +121,7 @@ function getProviderCredential(provider, env) {
   const definition = MODEL_CATALOG[provider];
   const apiKey = env[definition.secret];
   if (typeof apiKey !== "string" || !apiKey.trim()) return null;
-  return { provider, model: definition.model, apiKey };
+  return { provider: definition.provider, route_id: provider, model: definition.model, apiKey };
 }
 
 export function resolveAgentModelRoute(role, env = process.env) {
