@@ -462,9 +462,14 @@ jobs:
             if(!exactLabel)throw Error("Deterministic fallback refused: Issue/plan does not specify an exact visible label.");
             const target=exactLabel[1].trim();
             if(!target||target.length>80||/["'\x60<>{}\r\n]/.test(target))throw Error("Deterministic fallback refused an unsafe label string.");
-            if(allowed.length!==1)throw Error("Deterministic fallback requires exactly one PM-approved source file.");
-            const file=allowed[0];
+            if(allowed.length!==2)throw Error("Deterministic fallback requires exactly two PM-approved files: the UI source and its matching test file.");
+            const sourceFiles=allowed.filter(p=>/\/voiceover\.tsx$/.test(p)&&!/\.test\.tsx$/.test(p));
+            const testFiles=allowed.filter(p=>/\/voiceover\.test\.tsx$/.test(p));
+            if(sourceFiles.length!==1||testFiles.length!==1)throw Error("Deterministic fallback refused unexpected source/test allowlist paths.");
+            const file=sourceFiles[0];
+            const testFile=testFiles[0];
             const original=fs.readFileSync(file,"utf8");
+            const testOriginal=fs.readFileSync(testFile,"utf8");
             const buttons=[...original.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match=>match[0]);
             const candidates=[];
             for(const button of buttons){
@@ -476,12 +481,17 @@ jobs:
             const candidate=candidates[0];
             const updatedButton=candidate.button.replace(candidate.quote+candidate.oldLabel+candidate.quote,candidate.quote+target+candidate.quote);
             if(updatedButton===candidate.button||original.split(candidate.button).length!==2)throw Error("Deterministic fallback refused an ambiguous source replacement.");
-            fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
+            const testOccurrences=testOriginal.split(candidate.oldLabel).length-1;
+            if(testOccurrences<1)throw Error("Deterministic fallback refused: matching accessible-name assertions were not found in the PM-approved test file.");
+            const updatedTest=testOriginal.replaceAll(candidate.oldLabel,target);
             let deterministicPatch;
             try {
-              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file],{encoding:"utf8"});
+              fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
+              fs.writeFileSync(testFile,updatedTest);
+              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file,testFile],{encoding:"utf8"});
             } finally {
               fs.writeFileSync(file,original);
+              fs.writeFileSync(testFile,testOriginal);
             }
             if(!deterministicPatch.startsWith("diff --git "))throw Error("Deterministic fallback failed to generate a standard Git diff.");
             result.patch=deterministicPatch;
