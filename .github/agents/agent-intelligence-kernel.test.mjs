@@ -338,3 +338,43 @@ test("preferred provider reorders a role route without weakening its fallback ch
   assert.equal(preferred.provider, "groq");
   assert.equal(preferred.result.ok, true);
 });
+
+
+test("schema-invalid primary model output falls back to the next independent provider", async () => {
+  const providers = [];
+  const response = await callAgentJson({
+    role: "recovery",
+    preferredProvider: "groq",
+    systemPrompt: "Return a complete patch object.",
+    userPrompt: "Return a patch with a valid unified diff.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    validateResult: (result) => typeof result.patch === "string" && result.patch.startsWith("diff --git "),
+    fetchImpl: async (url) => {
+      if (url.includes("api.groq.com")) {
+        providers.push("groq");
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ patch: "", summary: "empty" }) } }],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      providers.push("gemini");
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ patch: "diff --git a/src/a b/src/a", summary: "valid" }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.deepEqual(providers, ["groq", "gemini"]);
+  assert.equal(response.provider, "gemini");
+  assert.equal(response.fallback_used, true);
+  assert.equal(response.result.summary, "valid");
+});
+
+test("callAgentJson rejects non-function role validators before making a request", async () => {
+  await assert.rejects(() => callAgentJson({
+    role: "developer",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return an object.",
+    env: { GEMINI_API_KEY: GEMINI_KEY },
+    validateResult: true,
+  }), /validateResult must be a function/);
+});
