@@ -301,8 +301,8 @@ test("all active Agent roles validate their response schema before provider fall
   ]) {
     assert.ok(workflow.includes(marker), "Missing routed role " + marker);
   }
-  assert.match(workflow, /validatePlan\(value\);return true/);
-  assert.match(workflow, /validateArchitecture\(value\);return true/);
+  assert.match(workflow, /validatePlan\(value\);\s*return true/);
+  assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
   assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
   assert.match(workflow, /validateResult:\(value\)=>Array\.isArray\(value\.failed_tests\)/);
   assert.match(workflow, /validateResult:\(value\)=>typeof value\.is_safe==="boolean"/);
