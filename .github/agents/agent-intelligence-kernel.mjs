@@ -1,0 +1,301 @@
+const MODEL_CATALOG = Object.freeze({
+  gemini: Object.freeze({ model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
+  groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
+  cloudflare: Object.freeze({
+    model: "@cf/zai-org/glm-4.7-flash",
+    secret: "CLOUDFLARE_API_TOKEN",
+    account: "CLOUDFLARE_ACCOUNT_ID",
+  }),
+});
+
+const ROLE_PROVIDER_ORDER = Object.freeze({
+  pm: ["gemini", "groq", "cloudflare"],
+  architect: ["gemini", "groq", "cloudflare"],
+  developer: ["gemini", "groq", "cloudflare"],
+  recovery: ["gemini", "groq", "cloudflare"],
+  debugger: ["gemini", "groq", "cloudflare"],
+  release: ["gemini", "groq", "cloudflare"],
+  evolution: ["gemini", "groq", "cloudflare"],
+  qa: ["groq", "gemini", "cloudflare"],
+  security: ["groq", "gemini", "cloudflare"],
+  peer_consultation: ["groq", "gemini", "cloudflare"],
+  peer_consultation_secondary: ["gemini", "groq", "cloudflare"],
+});
+
+const EVOLUTION_FILE_ALLOWLIST = Object.freeze([
+  /^\.github\/agents\/prompts\/[a-z0-9][a-z0-9._-]*\.md$/i,
+  /^\.github\/agents\/agent-intelligence-profiles\.json$/,
+  /^\.github\/agents\/agent-intelligence-profiles\.test\.mjs$/,
+]);
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function getProviderCredential(provider, env) {
+  const definition = MODEL_CATALOG[provider];
+  const apiKey = env[definition.secret];
+  if (typeof apiKey !== "string" || !apiKey.trim()) return null;
+  if (definition.account) {
+    const accountId = env[definition.account];
+    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) return null;
+    return { provider, model: definition.model, apiKey, accountId };
+  }
+  return { provider, model: definition.model, apiKey };
+}
+
+export function resolveAgentModelRoute(role, env = process.env) {
+  if (typeof role !== "string" || !Object.hasOwn(ROLE_PROVIDER_ORDER, role)) {
+    throw new Error("Unknown Agent intelligence role: " + String(role));
+  }
+  const routes = ROLE_PROVIDER_ORDER[role]
+    .map((provider) => getProviderCredential(provider, env))
+    .filter(Boolean);
+  if (routes.length === 0) {
+    throw new Error("No free-tier model credentials are configured for Agent role: " + role);
+  }
+  return Object.freeze(routes.map((route) => Object.freeze(route)));
+}
+
+export function describeAgentModelRoute(routes) {
+  if (!Array.isArray(routes) || routes.length < 1 ||
+      routes.some((route) => !isRecord(route) || typeof route.provider !== "string" ||
+        typeof route.model !== "string")) {
+    throw new Error("Agent model route is invalid.");
+  }
+  return routes.map(({ provider, model }) => ({ provider, model }));
+}
+
+function extractProviderText(provider, payload) {
+  if (provider === "gemini") {
+    return payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("") || "";
+  }
+  return payload?.choices?.[0]?.message?.content || "";
+}
+
+function parseJsonObject(raw, provider) {
+  const normalized = String(raw || "").trim()
+    .replace(/^\uFEFF/, "")
+    .replace(/^\x60\x60\x60(?:json)?\s*/i, "")
+    .replace(/\s*\x60\x60\x60$/, "")
+    .trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(normalized);
+  } catch {
+    throw new Error(provider + " returned malformed JSON.");
+  }
+  if (!isRecord(parsed)) throw new Error(provider + " returned a non-object JSON response.");
+  return parsed;
+}
+
+async function requestProvider(route, { systemPrompt, userPrompt, maxOutputTokens, timeoutMs, fetchImpl, role }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new Error("Agent model request timed out.")), timeoutMs);
+  try {
+    let url;
+    let headers;
+    let body;
+    if (route.provider === "gemini") {
+      url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(route.model) + ":generateContent";
+      headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": route.apiKey,
+      };
+      body = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: "application/json",
+          thinkingConfig: {
+            thinkingLevel: ["developer", "recovery", "debugger", "security"].includes(role) ? "HIGH" : "MEDIUM",
+          },
+          ...(Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0
+            ? { maxOutputTokens } : {}),
+        },
+      };
+    } else {
+      url = route.provider === "groq"
+        ? "https://api.groq.com/openai/v1/chat/completions"
+        : "https://api.cloudflare.com/client/v4/accounts/" + route.accountId + "/ai/v1/chat/completions";
+      headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + route.apiKey,
+      };
+      body = {
+        model: route.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        ...(route.provider === "groq"
+          ? { reasoning_effort: "low", max_completion_tokens: maxOutputTokens || 4096 }
+          : { max_completion_tokens: maxOutputTokens || 4096 }),
+      };
+    }
+
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    let payload;
+    try {
+      payload = await response.json();
+    } catch {
+      throw new Error(route.provider + " returned a non-JSON HTTP response (" + response.status + ").");
+    }
+    if (!response.ok) {
+      throw new Error(route.provider + " request failed with HTTP " + response.status + ".");
+    }
+    const text = extractProviderText(route.provider, payload);
+    if (!text.trim()) throw new Error(route.provider + " returned an empty response.");
+    return parseJsonObject(text, route.provider);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+export async function callAgentJson({
+  role,
+  systemPrompt,
+  userPrompt,
+  env = process.env,
+  fetchImpl = fetch,
+  maxOutputTokens = 4096,
+  timeoutMs = 90_000,
+} = {}) {
+  if (typeof systemPrompt !== "string" || !systemPrompt.trim() ||
+      typeof userPrompt !== "string" || !userPrompt.trim()) {
+    throw new Error("Agent systemPrompt and userPrompt are required.");
+  }
+  if (typeof fetchImpl !== "function") throw new Error("Agent fetch implementation is required.");
+  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 128 || maxOutputTokens > 32768) {
+    throw new Error("Agent maxOutputTokens must be between 128 and 32768.");
+  }
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 120_000) {
+    throw new Error("Agent timeoutMs must be between 1000 and 120000.");
+  }
+
+  const routes = resolveAgentModelRoute(role, env);
+  const failures = [];
+  for (const route of routes) {
+    try {
+      const result = await requestProvider(route, {
+        systemPrompt,
+        userPrompt,
+        maxOutputTokens,
+        timeoutMs,
+        fetchImpl,
+        role,
+      });
+      return Object.freeze({
+        result,
+        provider: route.provider,
+        model: route.model,
+        attempts: failures.length + 1,
+        fallback_used: failures.length > 0,
+      });
+    } catch (error) {
+      failures.push({
+        provider: route.provider,
+        message: String(error?.message || "Unknown provider failure").slice(0, 240),
+      });
+    }
+  }
+  throw new Error("All configured Agent model providers failed: " +
+    failures.map((failure) => failure.provider + ": " + failure.message).join(" | "));
+}
+
+export function createPeerConsultationRecord({
+  taskId,
+  runId,
+  consultations,
+  createdAt = new Date().toISOString(),
+} = {}) {
+  if (typeof taskId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{2,127}$/.test(taskId)) {
+    throw new Error("Peer consultation taskId is invalid.");
+  }
+  if (!/^\d+$/.test(String(runId ?? "")) || Number(runId) < 1) {
+    throw new Error("Peer consultation runId must be a positive workflow run ID.");
+  }
+  if (!Array.isArray(consultations) || consultations.length < 1 || consultations.length > 2) {
+    throw new Error("Peer consultation must contain one or two independent responses.");
+  }
+  const normalized = consultations.map((item) => {
+    if (!isRecord(item) || typeof item.provider !== "string" ||
+        typeof item.model !== "string" || !isRecord(item.result) ||
+        !Array.isArray(item.result.root_causes) ||
+        !Array.isArray(item.result.recommended_actions) ||
+        !Array.isArray(item.result.risks)) {
+      throw new Error("Peer consultation response failed its structured contract.");
+    }
+    for (const key of ["root_causes", "recommended_actions", "risks"]) {
+      if (item.result[key].length > 8 ||
+          item.result[key].some((value) => typeof value !== "string" || !value.trim())) {
+        throw new Error("Peer consultation " + key + " must contain at most eight non-empty strings.");
+      }
+    }
+    return {
+      provider: item.provider,
+      model: item.model,
+      result: {
+        root_causes: item.result.root_causes,
+        recommended_actions: item.result.recommended_actions,
+        risks: item.result.risks,
+      },
+    };
+  });
+  if (new Set(normalized.map((item) => item.provider)).size !== normalized.length) {
+    throw new Error("Peer consultations must come from distinct providers.");
+  }
+  if (!Number.isFinite(Date.parse(createdAt))) throw new Error("Peer consultation createdAt is invalid.");
+  return Object.freeze({
+    schema_version: 1,
+    task_id: taskId,
+    run_id: String(runId),
+    created_at: createdAt,
+    consultations: normalized,
+  });
+}
+
+export function validateSelfEvolutionProposal(proposal) {
+  if (!isRecord(proposal) || proposal.schema_version !== 1 ||
+      typeof proposal.summary !== "string" || !proposal.summary.trim() ||
+      !Array.isArray(proposal.changed_files) || proposal.changed_files.length < 1 ||
+      proposal.changed_files.length > 5 ||
+      proposal.changed_files.some((file) => typeof file !== "string" ||
+        !EVOLUTION_FILE_ALLOWLIST.some((pattern) => pattern.test(file))) ||
+      new Set(proposal.changed_files).size !== proposal.changed_files.length) {
+    throw new Error("Self-evolution proposal contains invalid or protected file paths.");
+  }
+  const { baseline_score: baseline, candidate_score: candidate } = proposal;
+  if (!Number.isFinite(baseline) || !Number.isFinite(candidate) ||
+      baseline < 0 || baseline > 100 || candidate < 0 || candidate > 100 ||
+      candidate < baseline + 2) {
+    throw new Error("Self-evolution must improve the measured benchmark score by at least two points.");
+  }
+  if (!isRecord(proposal.evidence) ||
+      proposal.evidence.tests_passed !== true ||
+      proposal.evidence.security_passed !== true ||
+      proposal.evidence.independent_review_passed !== true) {
+    throw new Error("Self-evolution requires passing tests, Security and independent review evidence.");
+  }
+  return Object.freeze({
+    schema_version: 1,
+    summary: proposal.summary.trim(),
+    changed_files: [...proposal.changed_files].sort(),
+    baseline_score: baseline,
+    candidate_score: candidate,
+    evidence: {
+      tests_passed: true,
+      security_passed: true,
+      independent_review_passed: true,
+    },
+  });
+}
