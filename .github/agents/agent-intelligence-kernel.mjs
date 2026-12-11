@@ -264,6 +264,7 @@ export async function callAgentPayload({
   url,
   body,
   env = process.env,
+  fetchImpl = fetch,
   timeoutMs = 90_000,
 } = {}) {
   if (typeof url !== "string" || !url.trim() || !isRecord(body)) {
@@ -287,6 +288,7 @@ export async function callAgentPayload({
     systemPrompt,
     userPrompt,
     env,
+    fetchImpl,
     timeoutMs,
     maxOutputTokens: body.generationConfig?.maxOutputTokens ||
       body.max_completion_tokens || body.max_tokens || 4096,
