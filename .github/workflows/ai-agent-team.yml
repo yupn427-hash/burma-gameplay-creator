@@ -354,7 +354,7 @@ jobs:
           fi
       - name: Persist DEV failure evidence for peer consultation
         id: failure-evidence
-        if: steps.outcome.outputs.dev_failed == 'true'
+        if: always() && steps.outcome.outputs.dev_failed == 'true'
         env:
           CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
           PLAN_OUTCOME: ${{ steps.plan.outcome }}
@@ -382,7 +382,7 @@ jobs:
           fs.writeFileSync("dev-failure.json", JSON.stringify(evidence, null, 2) + "\n");
           NODE
       - uses: actions/upload-artifact@v4
-        if: steps.outcome.outputs.dev_failed == 'true'
+        if: always() && steps.outcome.outputs.dev_failed == 'true'
         with:
           name: agent-dev-failure
           path: dev-failure.json
