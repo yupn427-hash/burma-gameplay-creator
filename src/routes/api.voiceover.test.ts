@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { handleVoiceoverPost } from "./api.voiceover";
+import { askJson } from "@/lib/ai.server";
+
+vi.mock("@/lib/ai.server", () => ({ askJson: vi.fn() }));
 
 const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
 
@@ -22,6 +25,39 @@ afterEach(() => {
 });
 
 describe("Voice Over TTS API", () => {
+  it("reviews a script with Gemini and removes findings without exact source evidence", async () => {
+    vi.mocked(askJson).mockResolvedValueOnce({
+      findings: [
+        { category: "naturalness", severity: "warning", evidence: "This line sounds awkward", explanation: "The phrase is unnatural.", recommendation: "Rewrite it for spoken flow." },
+        { category: "repetition", severity: "suggestion", evidence: "This exact phrase is repeated", explanation: "This phrase repeats.", recommendation: "Remove one occurrence." },
+      ],
+      overall: "needs_review",
+      summary: "One evidence-backed review item.",
+    });
+    const source = "This is a sufficiently long voice-over script used to validate evidence matching. This exact phrase is repeated.";
+    const response = await handleVoiceoverPost(makeRequest({ action: "review-script", text: source, language: "en" }));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      overall: "ready",
+      findings: [{
+        category: "repetition",
+        evidence: "This exact phrase is repeated",
+      }],
+    });
+    expect(askJson).toHaveBeenCalledWith(
+      expect.stringContaining(source),
+      "voiceover-script-qa",
+      expect.objectContaining({ type: "object" }),
+      expect.objectContaining({ onlyProvider: "gemini", cacheTtlSeconds: 0 }),
+    );
+  });
+
+  it("rejects short scripts before making an AI review request", async () => {
+    const response = await handleVoiceoverPost(makeRequest({ action: "review-script", text: "Too short", language: "en" }));
+    expect(response.status).toBe(400);
+    expect(askJson).not.toHaveBeenCalled();
+  });
+
   it("reports Gemini key configuration without exposing the key or calling Gemini", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
