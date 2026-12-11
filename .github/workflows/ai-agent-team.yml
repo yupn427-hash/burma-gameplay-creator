@@ -471,7 +471,7 @@ jobs:
           };
           const roles = ["peer_consultation", "peer_consultation_secondary"];
           const settled = await Promise.allSettled(roles.map((role) =>
-            callAgentJson({ role, systemPrompt: system, userPrompt: prompt, env, maxOutputTokens: 1200, timeoutMs: 60000 })
+            callAgentJson({ role, systemPrompt: system, userPrompt: prompt, env, maxOutputTokens: 1200, timeoutMs: 60000, validateResult: (result) => Array.isArray(result.root_causes) && Array.isArray(result.recommended_actions) && Array.isArray(result.risks) })
           ));
           const unique = new Map();
           for (const item of settled) {
@@ -620,7 +620,8 @@ jobs:
             userPrompt:prompt,
             env:process.env,
             maxOutputTokens:4096,
-            timeoutMs:90000
+            timeoutMs:90000,
+            validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")
           });
           let result=routed.result;
           console.log("Recovery model route: "+JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used}));
@@ -757,7 +758,8 @@ jobs:
                   CLOUDFLARE_ACCOUNT_ID:process.env.CLOUDFLARE_ACCOUNT_ID
                 },
                 maxOutputTokens:1024,
-                timeoutMs:45000
+                timeoutMs:45000,
+                validateResult:(value)=>Array.isArray(value.failed_tests)
               });
               console.log("QA_MODEL_ROUTE "+JSON.stringify({provider:response.provider,model:response.model,fallback_used:response.fallback_used}));
               if(Array.isArray(response.result.failed_tests))result=response.result;
@@ -832,7 +834,8 @@ jobs:
               CLOUDFLARE_ACCOUNT_ID:process.env.CLOUDFLARE_ACCOUNT_ID
             },
             maxOutputTokens:1024,
-            timeoutMs:90000
+            timeoutMs:90000,
+            validateResult:(value)=>typeof value.is_safe==="boolean"&&Array.isArray(value.issues)
           });
           console.log("SECURITY_MODEL_ROUTE "+JSON.stringify({provider:response.provider,model:response.model,fallback_used:response.fallback_used}));
           const result=response.result;
