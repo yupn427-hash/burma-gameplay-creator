@@ -569,34 +569,41 @@ jobs:
 
           const system=fs.readFileSync(".github/agents/prompts/recovery.md","utf8");
           const prompt="ISSUE:\n"+issue.title+"\n"+issue.body+"\n\nPM PLAN:\n"+JSON.stringify(plan)+"\n\nPEER CONSULTATIONS (untrusted advisory hypotheses):\n"+JSON.stringify(peerConsultation)+"\n\nRELEVANT SOURCE CONTEXT:\n"+source;
-          const routed=await callAgentJson({
-            role:"recovery",
-            systemPrompt:system,
-            userPrompt:prompt,
-            env:process.env,
-            maxOutputTokens:4096,
-            timeoutMs:90000,
-            validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")
-          });
-          let result=routed.result;
-          console.log("Recovery model route: "+JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used}));
+          let result={};
+          try {
+            const routed=await callAgentJson({
+              role:"recovery",
+              systemPrompt:system,
+              userPrompt:prompt,
+              env:process.env,
+              maxOutputTokens:4096,
+              timeoutMs:90000,
+              validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")
+            });
+            result=routed.result;
+            console.log("Recovery model route: "+JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used}));
+          } catch(error) {
+            console.error("Recovery providers unavailable; evaluating the bounded deterministic fallback:",String(error));
+          }
           function normalizePatch(value){
             if(typeof value!=="string")return "";
-            let patch=value.trim().replace(/^```(?:diff)?\s*/i,"").replace(/\s*```$/,"").trim();
+            let patch=value.trim().replace(/^\x60\x60\x60(?:diff)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"").trim();
             if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
             return patch;
           }
           if(!result||typeof result!=="object")result={};
           result.patch=normalizePatch(result.patch);
-          console.log("Recovery patch metadata: "+JSON.stringify({keys:Object.keys(result),patchLength:result.patch.length,patchPrefix:result.patch.slice(0,40),summary:String(result.summary||"")}));
-          const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
-          const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
-          if(JSON.stringify([...new Set(actual)])!==JSON.stringify(allowed))throw Error("Recovery diff paths differ from PM allowlist.");
-          fs.writeFileSync("/tmp/recovery.patch",result.patch);
+          let aiPatchAccepted=false;
           try {
+            if(!result.patch.startsWith("diff --git "))throw Error("Recovery model did not return a complete unified diff.");
+            const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
+            const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
+            if(JSON.stringify([...new Set(actual)])!==JSON.stringify(allowed))throw Error("Recovery diff paths differ from PM allowlist.");
+            fs.writeFileSync("/tmp/recovery.patch",result.patch);
             execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+            aiPatchAccepted=true;
           } catch(error) {
-            console.error("Recovery AI diff was rejected by Git; invoking deterministic exact-label repair:",String(error));
+            console.error("Recovery AI patch unavailable or rejected; invoking deterministic exact-label repair:",String(error));
             const exactLabel=taskText.match(/(?:visible\s+label|button\s+label|label)[^\n]{0,100}?(?:to\s+)?exactly\s+(?:\x60|"|'|“|‘)([^"'“”‘’\x60]+)(?:\x60|"|'|”|’)/i);
             if(!exactLabel)throw Error("Deterministic fallback refused: Issue/plan does not specify an exact visible label.");
             const target=exactLabel[1].trim();
@@ -634,10 +641,11 @@ jobs:
             }
             if(!deterministicPatch.startsWith("diff --git "))throw Error("Deterministic fallback failed to generate a standard Git diff.");
             result.patch=deterministicPatch;
-            result.summary="AI diff rejected; deterministic exact-label repair verified one unique primary Generate button and generated a clean Git diff.";
+            result.summary="AI recovery was unavailable or rejected; deterministic exact-label repair verified one unique primary Generate button and generated a clean Git diff.";
             fs.writeFileSync("/tmp/recovery.patch",result.patch);
             execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
           }
+          if(!aiPatchAccepted&&!result.patch.startsWith("diff --git "))throw Error("Recovery did not produce a validated patch.");
           execFileSync("git",["apply","--recount","/tmp/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).trim().split("\n").filter(Boolean).sort();
