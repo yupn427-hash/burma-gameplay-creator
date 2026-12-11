@@ -22,6 +22,28 @@ afterEach(() => {
 });
 
 describe("Voice Over TTS API", () => {
+  it("reports Gemini key configuration without exposing the key or calling Gemini", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await handleVoiceoverPost(makeRequest({ action: "diagnostics" }));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      checks: [{
+        id: "gemini-key",
+        status: "pass",
+        message: expect.stringContaining("configured"),
+      }],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing Gemini key as a confirmed configuration failure", async () => {
+    const response = await handleVoiceoverPost(makeRequest({ action: "diagnostics" }, ""));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      checks: [{ id: "gemini-key", status: "fail", message: expect.stringContaining("missing") }],
+    });
+  });
   it("rejects a request that exceeds the per-chunk character limit before contacting Gemini", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
