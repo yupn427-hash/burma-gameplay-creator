@@ -16,6 +16,7 @@ test("single workflow exposes only the supported Issue and manual dispatch trigg
   assert.match(workflow, /^  pm:/m);
   assert.match(workflow, /^  architect:/m);
   assert.match(workflow, /^  dev:/m);
+  assert.match(workflow, /^  recovery:/m);
   assert.match(workflow, /^  qa:/m);
   assert.match(workflow, /^  security-gate:/m);
   assert.match(workflow, /^  debugger:/m);
@@ -65,7 +66,7 @@ test("Security Gate is a blocking independent verdict and fails closed", async (
   assert.ok(start >= 0);
   assert.ok(end > start);
   const gate = workflow.slice(start, end);
-  assert.match(gate, /needs: \[dev, debugger\]/);
+  assert.match(gate, /needs: \[dev, recovery, debugger\]/);
   assert.match(gate, /outputs:\n      is_safe: \$\{\{ steps\.security\.outputs\.is_safe \}\}/);
   assert.match(gate, /typeof result\.is_safe!==\"boolean\"/);
   assert.match(gate, /Array\.isArray\(result\.issues\)/);
@@ -80,7 +81,7 @@ test("Debugger is limited to QA failures and cannot repair Security Gate failure
   assert.ok(start >= 0);
   assert.ok(end > start);
   const debuggerJob = workflow.slice(start, end);
-  assert.match(debuggerJob, /needs: \[dev, qa\]/);
+  assert.match(debuggerJob, /needs: \[dev, recovery, qa\]/);
   assert.match(debuggerJob, /needs\.qa\.outputs\.passed != 'true'/);
   assert.doesNotMatch(debuggerJob, /needs\.security-gate|security-fail\.json/);
 });
@@ -90,12 +91,39 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, dev, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[pm, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
   assert.match(release, /needs\.debugger\.outputs\.repaired == 'true'/);
   assert.doesNotMatch(release, /gh pr merge|gh pr ready|wrangler deploy|bun run deploy/);
+});
+
+
+test("Recovery Agent runs after DEV failure with full source and exact PM allowlist", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
+  assert.ok(start >= 0);
+  assert.ok(end > start);
+  const recovery = workflow.slice(start, end);
+  assert.match(recovery, /needs: \[pm, architect, dev\]/);
+  assert.match(recovery, /needs\.dev\.result != 'success'/);
+  assert.match(recovery, /GEMINI_API_KEY:/);
+  assert.match(recovery, /GROQ_API_KEY:/);
+  assert.match(recovery, /COMPLETE SOURCE/);
+  assert.match(recovery, /git",\["apply","--check"/);
+  assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
+  assert.match(recovery, /force-with-lease/);
+});
+
+test("DEV and Debugger receive complete source files instead of first-200-line truncation", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /const first=lines\.join\("\n"\)/);
+  assert.match(workflow, /CHUNK: complete file/);
+  assert.match(workflow, /Context includes the complete changed source files/);
+  assert.match(workflow, /maximum 5 attempts/);
+  assert.match(workflow, /Debugger patch violates PM allowlist/);
 });
 
 test("CI retains Agent module syntax checks, maintenance tests and isolated Check 6", async () => {
