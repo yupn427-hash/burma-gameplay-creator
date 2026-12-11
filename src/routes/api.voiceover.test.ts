@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleVoiceoverPost } from "./api.voiceover";
 import { askJson } from "@/lib/ai.server";
 
@@ -22,6 +22,10 @@ function makeRequest(body: unknown, apiKey = "test-gemini-key"): Request {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+beforeEach(() => {
+  vi.mocked(askJson).mockReset();
 });
 
 describe("Voice Over TTS API", () => {
