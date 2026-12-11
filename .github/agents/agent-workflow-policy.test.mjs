@@ -263,8 +263,8 @@ test("Agent self-evolution is measurable and cannot change its immutable safety 
   const workflow = await readWorkflow();
   const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
   const profiles = JSON.parse(await readFile(new URL("./agent-intelligence-profiles.json", import.meta.url), "utf8"));
-  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini", "cloudflare"]);
-  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq", "cloudflare"]);
+  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini"]);
+  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq"]);
   assert.match(kernel, /minimum_score_gain: 2/);
   assert.match(kernel, /\.github\/workflows\//);
   assert.match(kernel, /agent-workflow-policy\.test\.mjs/);
