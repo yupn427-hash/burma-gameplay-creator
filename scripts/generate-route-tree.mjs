@@ -1,47 +1,42 @@
-import { Generator } from "@tanstack/router-generator";
-import path from "node:path";
+import { Generator, getConfig } from "@tanstack/router-generator";
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 const root = process.cwd();
-const config = {
-  target: "react",
-  routesDirectory: path.resolve(root, "src/routes"),
-  generatedRouteTree: path.resolve(root, "src/routeTree.gen.ts"),
-  routeFileIgnorePrefix: "-",
-  routeFileIgnorePattern: "\\.(test|spec)\\.",
-  quoteStyle: "single",
-  semicolons: false,
-  disableLogging: false,
-  routeTreeFileHeader: [
-    "/* eslint-disable */",
-    "// @ts-nocheck",
-    "// noinspection JSUnusedGlobalSymbols",
-  ],
-  routeTreeFileFooter: [
-    "import type { getRouter } from './router.tsx'",
-    "import type { startInstance } from './start.ts'",
-    "declare module '@tanstack/react-start' {",
-    "  interface Register {",
-    "    ssr: true",
-    "    router: Awaited<ReturnType<typeof getRouter>>",
-    "    config: Awaited<ReturnType<typeof startInstance.getOptions>>",
-    "  }",
-    "}",
-  ],
-  indexToken: "index",
-  routeToken: "route",
-  disableTypes: false,
-  addExtensions: false,
-  enableRouteTreeFormatting: true,
-  tmpDir: path.resolve(root, ".tanstack/tmp"),
-  importRoutesUsingAbsolutePaths: false,
-};
+const config = getConfig(
+  {
+    target: "react",
+    routesDirectory: "./src/routes",
+    generatedRouteTree: "./src/routeTree.gen.ts",
+    routeFileIgnorePrefix: "-",
+    routeFileIgnorePattern: "\\.(test|spec)\\.",
+    quoteStyle: "single",
+    semicolons: false,
+    routeTreeFileHeader: [
+      "/* eslint-disable */",
+      "// @ts-nocheck",
+      "// noinspection JSUnusedGlobalSymbols",
+    ],
+    routeTreeFileFooter: [
+      "import type { getRouter } from './router.tsx'",
+      "import type { startInstance } from './start.ts'",
+      "declare module '@tanstack/react-start' {",
+      "  interface Register {",
+      "    ssr: true",
+      "    router: Awaited<ReturnType<typeof getRouter>>",
+      "    config: Awaited<ReturnType<typeof startInstance.getOptions>>",
+      "  }",
+      "}",
+    ],
+  },
+  root,
+);
 
 const generator = new Generator({ config, root });
 await generator.run();
 
 const generatedTree = readFileSync(config.generatedRouteTree, "utf8");
-const routeImports = [...generatedTree.matchAll(/from\s+["'](\.\/routes\/[^"']+)["']/g)];
+const routeImports = [...generatedTree.matchAll(/from\\s+["'](\\.\\/routes\\/[^"']+)["']/g)];
 
 if (routeImports.length === 0) {
   throw new Error("TanStack Router generated an empty route tree.");
