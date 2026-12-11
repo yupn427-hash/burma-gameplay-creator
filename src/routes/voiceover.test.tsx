@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 const toastMocks = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 const voiceoverStorageMocks = vi.hoisted(() => ({
+  loadProjects: vi.fn(),
+  saveProjects: vi.fn(),
   loadAudio: vi.fn(),
   deleteAudio: vi.fn(),
   getWaveform: vi.fn(),
@@ -14,6 +16,8 @@ vi.mock("@/lib/voiceover-storage", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/voiceover-storage")>();
   return {
     ...actual,
+    loadVoiceoverProjects: voiceoverStorageMocks.loadProjects,
+    saveVoiceoverProjects: voiceoverStorageMocks.saveProjects,
     loadVoiceoverAudio: voiceoverStorageMocks.loadAudio,
     deleteVoiceoverAudio: voiceoverStorageMocks.deleteAudio,
   };
@@ -56,6 +60,8 @@ describe("Voice Over Studio", () => {
     toastMocks.success.mockClear();
     toastMocks.error.mockClear();
     toastMocks.info.mockClear();
+    voiceoverStorageMocks.loadProjects.mockReset().mockResolvedValue([]);
+    voiceoverStorageMocks.saveProjects.mockReset().mockResolvedValue(undefined);
     voiceoverStorageMocks.loadAudio.mockReset().mockResolvedValue(null);
     voiceoverStorageMocks.deleteAudio.mockReset().mockResolvedValue(undefined);
     voiceoverStorageMocks.getWaveform.mockReset().mockResolvedValue([0.4, 0.6, 0.8]);
@@ -382,7 +388,7 @@ describe("Voice Over Studio", () => {
       language: "en", voice: "Puck", style: "calm and clear storyteller",
       scriptLength: "standard", updatedAt: 2,
     };
-    window.localStorage.setItem("bgc-voiceover-projects-v1", JSON.stringify([projectA, projectB]));
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
     const pendingA = deferred<Blob | null>();
     const blobA = new Blob(["audio-a"], { type: "audio/wav" });
     const blobB = new Blob(["audio-b"], { type: "audio/wav" });
@@ -421,7 +427,7 @@ describe("Voice Over Studio", () => {
       language: "en", voice: "Puck", style: "calm and clear storyteller",
       scriptLength: "standard", updatedAt: 2,
     };
-    window.localStorage.setItem("bgc-voiceover-projects-v1", JSON.stringify([projectA, projectB]));
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
     const blobA = new Blob(["audio-a"], { type: "audio/wav" });
     const blobB = new Blob(["audio-b"], { type: "audio/wav" });
     const pendingWaveformA = deferred<number[]>();
@@ -458,7 +464,7 @@ describe("Voice Over Studio", () => {
       language: "en", voice: "Kore", style: "energetic gaming narrator",
       scriptLength: "standard", updatedAt: 1,
     };
-    window.localStorage.setItem("bgc-voiceover-projects-v1", JSON.stringify([project]));
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([project]);
     voiceoverStorageMocks.loadAudio.mockResolvedValue(new Blob(["not a wav file"], { type: "audio/wav" }));
     voiceoverStorageMocks.getWaveform.mockRejectedValue(new Error("Invalid WAV header"));
     const createObjectUrl = vi.fn(() => "blob:invalid-audio");
