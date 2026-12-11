@@ -331,3 +331,16 @@ test("owner-created app-issue tickets automatically start the Agent Team", async
   assert.match(workflow, /github\.actor == github\.repository_owner/);
   assert.match(workflow, /github\.event\.action == 'labeled'/);
 });
+
+
+test("peer consultation is advisory and cannot block the bounded Recovery path", async () => {
+  const workflow = await readWorkflow();
+  const peerStart = workflow.indexOf("  peer-consultation:");
+  const recoveryStart = workflow.indexOf("  recovery:", peerStart);
+  const peer = workflow.slice(peerStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, workflow.indexOf("  qa:", recoveryStart));
+  assert.match(peer, /continue-on-error:\s*true/);
+  assert.match(recovery, /needs:\s*\[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
+  assert.match(recovery, /agent-peer-consultation/);
+});
