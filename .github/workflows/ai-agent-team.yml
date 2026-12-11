@@ -60,18 +60,6 @@ jobs:
             process.env.AGENT_LAST_PROVIDER = routed.__provider;
             return routed;
           }
-          let raw="";
-          let usedGroq=false;
-          try {
-            const j=await request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});usedGroq=j.__provider!=="gemini";
-            raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
-          } catch(e) {
-            console.error("Gemini PM failed; Groq fallback:",String(e));
-            if(!process.env.GROQ_API_KEY) throw e;
-            usedGroq=true;
-            const j=await request("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,response_format:{type:"json_object"}});
-            raw=j.choices?.[0]?.message?.content||"";
-          }
           function validatePlan(candidate) {
             if(candidate.continue===false) {
               if(typeof candidate.question!=="string"||!candidate.question.trim()) throw new Error("PM clarification response has no question.");
@@ -82,15 +70,9 @@ jobs:
             for(const p of candidate.files_to_change) if(!allowed.has(p)||p.toLowerCase().endsWith("readme.md")||p==="package-lock.json"||p.startsWith(".env")||/secret|credential|auth|supabase|database/i.test(p)) throw new Error("PM selected a protected or unknown file: "+p);
             return candidate;
           }
-          let plan;
-          try { plan=validatePlan(JSON.parse(raw)); }
-          catch(error) {
-            if(usedGroq||!process.env.GROQ_API_KEY) throw new Error("PM response invalid after provider fallback: "+String(error));
-            console.error("Gemini PM returned invalid JSON/schema; retrying with Groq:",String(error));
-            const fallback=await request("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,response_format:{type:"json_object"}});
-            raw=fallback.choices?.[0]?.message?.content||"";
-            plan=validatePlan(JSON.parse(raw));
-          }
+          const j=await request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});
+          const raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
+          const plan=validatePlan(JSON.parse(raw));
           if(plan.continue===false) {
             if(typeof plan.question!=="string"||!plan.question.trim()) throw new Error("PM unclear-task response has no question.");
             fs.writeFileSync("plan.json",JSON.stringify(plan,null,2));
