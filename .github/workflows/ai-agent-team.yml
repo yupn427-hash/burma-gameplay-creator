@@ -549,7 +549,7 @@ jobs:
               env:process.env,
               maxOutputTokens:8192,
               timeoutMs:90000,
-              validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")
+              validateResult:(value)=>typeof value.patch==="string"&&normalizePatch(value.patch).startsWith("diff --git ")
             });
             result=routed.result;
             console.log("Recovery model route: "+JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used}));
