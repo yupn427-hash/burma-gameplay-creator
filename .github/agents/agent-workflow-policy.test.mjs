@@ -121,6 +121,9 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /git",\["apply","--recount","--check"/);
   assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
   assert.match(recovery, /force-with-lease/);
+  assert.match(recovery, /Deterministic fallback refused/);
+  assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
+  assert.match(recovery, /unique primary action button/);
 });
 
 test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {

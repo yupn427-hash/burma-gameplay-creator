@@ -454,7 +454,41 @@ jobs:
           const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
           if(JSON.stringify([...new Set(actual)])!==JSON.stringify(allowed))throw Error("Recovery diff paths differ from PM allowlist.");
           fs.writeFileSync("/tmp/recovery.patch",result.patch);
-          execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+          try {
+            execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+          } catch(error) {
+            console.error("Recovery AI diff was rejected by Git; invoking deterministic exact-label repair:",String(error));
+            const exactLabel=taskText.match(/(?:visible\s+label|button\s+label|label)[^\n]{0,100}?(?:to\s+)?exactly\s+(?:\x60|"|'|“|‘)([^"'“”‘’\x60]+)(?:\x60|"|'|”|’)/i);
+            if(!exactLabel)throw Error("Deterministic fallback refused: Issue/plan does not specify an exact visible label.");
+            const target=exactLabel[1].trim();
+            if(!target||target.length>80||/["'\x60<>{}\r\n]/.test(target))throw Error("Deterministic fallback refused an unsafe label string.");
+            if(allowed.length!==1)throw Error("Deterministic fallback requires exactly one PM-approved source file.");
+            const file=allowed[0];
+            const original=fs.readFileSync(file,"utf8");
+            const buttons=[...original.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match=>match[0]);
+            const candidates=[];
+            for(const button of buttons){
+              if(!/btn-primary/.test(button)||!/onClick\s*=\s*\{/.test(button))continue;
+              const labels=[...button.matchAll(/(["'])(Generate\s+[^"']+)\1/g)];
+              if(labels.length===1&&labels[0][2]!==target)candidates.push({button,oldLabel:labels[0][2],quote:labels[0][1]});
+            }
+            if(candidates.length!==1)throw Error("Deterministic fallback refused: expected one unique primary action button with a Generate label; found "+candidates.length+".");
+            const candidate=candidates[0];
+            const updatedButton=candidate.button.replace(candidate.quote+candidate.oldLabel+candidate.quote,candidate.quote+target+candidate.quote);
+            if(updatedButton===candidate.button||original.split(candidate.button).length!==2)throw Error("Deterministic fallback refused an ambiguous source replacement.");
+            fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
+            let deterministicPatch;
+            try {
+              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file],{encoding:"utf8"});
+            } finally {
+              fs.writeFileSync(file,original);
+            }
+            if(!deterministicPatch.startsWith("diff --git "))throw Error("Deterministic fallback failed to generate a standard Git diff.");
+            result.patch=deterministicPatch;
+            result.summary="AI diff rejected; deterministic exact-label repair verified one unique primary Generate button and generated a clean Git diff.";
+            fs.writeFileSync("/tmp/recovery.patch",result.patch);
+            execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+          }
           execFileSync("git",["apply","--recount","/tmp/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).trim().split("\n").filter(Boolean).sort();
