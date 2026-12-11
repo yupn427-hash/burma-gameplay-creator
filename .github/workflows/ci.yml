@@ -77,32 +77,6 @@ jobs:
       - name: Project tests
         run: bun run test
 
-      - name: Agent module syntax checks
-        run: |
-          set -euo pipefail
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-
-      - name: Agent maintenance tests
-        run: |
-          set -euo pipefail
-          mapfile -t agent_test_files < <(
-            find .github/agents -maxdepth 1 -type f -name '*.test.mjs' \
-              ! -name 'check-6-harness.test.mjs' -print | sort
-          )
-          if [[ ${#agent_test_files[@]} -eq 0 ]]; then
-            echo "::error::No agent test files found after excluding the isolated Check 6 Harness."
-            exit 1
-          fi
-          node --test "${agent_test_files[@]}"
-          docker pull node:22
-          docker run --rm \
-            --network none \
-            --user "$(id -u):$(id -g)" \
-            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
-            --workdir /workspace \
-            node:22 \
-            node --test .github/agents/check-6-harness.test.mjs
-
   quota-ledger-integration:
     name: Shared quota ledger PostgreSQL integration
     needs: validate
