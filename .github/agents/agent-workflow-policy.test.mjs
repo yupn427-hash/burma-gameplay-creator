@@ -249,6 +249,10 @@ test("active Agent Team uses the upgraded model and independent peer consultatio
   assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
   assert.match(workflow, /callAgentJson\(\{\s*role:"qa"/);
   assert.match(workflow, /callAgentJson\(\{\s*role:"security"/);
+  for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
+    assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
+  }
+  assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
   assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
