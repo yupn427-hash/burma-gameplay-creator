@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatProjectContext, selectProjectContextFiles, selectRequiredTaskContextFiles } from "./project-context.mjs";
+import { formatProjectContext, selectProjectContextFiles, selectRequiredTaskContextFiles, summarizeLargeTestFile } from "./project-context.mjs";
 
 test("prioritizes the current project charter and runtime manifest over historical README context", () => {
   const selected = selectProjectContextFiles([
@@ -175,4 +175,48 @@ test("rejects invalid limits and malformed input collections", () => {
   assert.throws(() => selectProjectContextFiles([], 90, "bad"), /array/);
   assert.throws(() => formatProjectContext({}, {}), /array/);
   assert.throws(() => formatProjectContext([], { maxTotalChars: 0 }), /limits/);
+});
+
+
+test("summarizes oversized required test files using the first 200 lines and test outline", () => {
+  const source = [
+    ...Array.from({ length: 205 }, (_, index) => "const setupLine" + index + " = " + index + ";"),
+    "function restoreProjectAudio() {}",
+    "it(\"restores audio for the selected project\", () => {});",
+    "describe(\"waveform loading\", () => {});",
+  ].join("\n");
+  const summary = summarizeLargeTestFile(source, { maxChars: 12000, maxLines: 200 });
+  assert.match(summary, /first 200 lines/);
+  assert.match(summary, /setupLine199/);
+  assert.doesNotMatch(summary, /setupLine200/);
+  assert.match(summary, /restoreProjectAudio/);
+  assert.match(summary, /restores audio for the selected project/);
+  assert.match(summary, /waveform loading/);
+});
+
+test("falls back to a test-file outline when the first 200 lines exceed the context budget", () => {
+  const source = [
+    "function loadProjectAudio() {}",
+    "it(\"does not leak project audio\", () => {});",
+    "const oversizedLine = \"" + "x".repeat(15000) + "\";",
+  ].join("\n");
+  const summary = summarizeLargeTestFile(source, { maxChars: 500, maxLines: 200 });
+  assert.match(summary, /TEST FILE OUTLINE/);
+  assert.match(summary, /loadProjectAudio/);
+  assert.match(summary, /does not leak project audio/);
+  assert.doesNotMatch(summary, /oversizedLine/);
+  assert.ok(summary.length <= 500);
+});
+
+test("does not fail formatting when an oversized required test file needs a summary", () => {
+  const source = "it(\"keeps the selected project isolated\", () => {});\n" + "x".repeat(13000);
+  const context = formatProjectContext([
+    { path: "src/routes/voiceover.test.tsx", content: source },
+  ], {
+    maxFileChars: 12000,
+    maxTotalChars: 14000,
+    requiredFullPaths: ["src/routes/voiceover.test.tsx"],
+  });
+  assert.match(context, /keeps the selected project isolated/);
+  assert.doesNotMatch(context, /x{1000}/);
 });
