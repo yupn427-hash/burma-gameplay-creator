@@ -887,8 +887,11 @@ jobs:
           cp /tmp/qa-evidence/fail.json ./fail.json 2>/dev/null || printf '{"failed_tests":["QA evidence unavailable"]}' > fail.json
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { AGENT_TEAM_STRUCTURE, callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
           import {execFileSync,spawnSync} from "node:child_process";
+          if (!AGENT_TEAM_STRUCTURE.collaboration.qa_failure.includes("debugger")) {
+            throw new Error("QA failure recovery requires the Debugger Agent in the validated team structure.");
+          }
           const plan=JSON.parse(fs.readFileSync("plan.json","utf8"));
           const allowed=new Set(plan.files_to_change||[]);
           const changed=execFileSync("git",["diff","origin/main...HEAD","--name-only"],{encoding:"utf8"}).trim().split("\n").filter(Boolean);
