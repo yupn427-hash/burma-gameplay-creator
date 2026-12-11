@@ -371,7 +371,7 @@ test("team structure rejects duplicate providers, unsafe escalation and weakened
   };
   assert.throws(() => validateAgentTeamStructure({
     ...base,
-    collaboration: { ...base.collaboration, dev_failure: ["architect", "developer"] },
+    collaboration: { ...base.collaboration, dev_failure: ["architect", "debugger"] },
   }), /distinct specialist providers/);
   assert.throws(() => validateAgentTeamStructure({
     ...base,
