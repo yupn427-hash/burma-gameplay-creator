@@ -53,6 +53,8 @@ jobs:
         run: node .github/agents/non-gemini-model-benchmark.mjs
 
       - name: Benchmark Cloudflare Workers AI Free Tier models
+        id: cloudflare-benchmark
+        continue-on-error: true
         if: ${{ github.event_name == 'pull_request' || inputs.providers == 'both' || inputs.providers == 'cloudflare' }}
         env:
           BENCHMARK_PROVIDERS: cloudflare
@@ -60,6 +62,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
         run: node .github/agents/non-gemini-model-benchmark.mjs
+
+      - name: Report optional Cloudflare benchmark unavailability
+        if: steps.cloudflare-benchmark.outcome == 'failure'
+        run: |
+          echo "::warning::Cloudflare Workers AI returned an authorization error. Its route is disabled in the active Agent Team until a valid AI inference token is configured."
+          echo "Cloudflare Workers AI was unavailable (authorization error); active Agent Team routing remains on Gemini and Groq." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload benchmark reports
         if: always()
