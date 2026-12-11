@@ -219,34 +219,13 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { buildRelevantSourceContext, callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
           import {execFileSync} from "node:child_process";
           const plan=JSON.parse(fs.readFileSync("plan.json","utf8"));
           if(!Array.isArray(plan.files_to_change)||!plan.files_to_change.length)throw Error("PM plan has no allowed files.");
           const unique=[...new Set(plan.files_to_change)];
           if(unique.length!==plan.files_to_change.length)throw Error("PM plan contains duplicate file paths.");
-          function buildSourceContext(file,content,taskText,budget) {
-            const lines=content.split(/\r?\n/);
-            if(content.length<=budget) return "===== COMPLETE FILE: "+file+" ("+lines.length+" lines) =====\n"+content;
-            const stop=new Set(["this","that","with","from","only","file","into","then","when","what","where","which","must","should","have","will","your","task","change","update","make","exact","visible","label"]);
-            const terms=[...new Set((taskText+" "+file).toLowerCase().match(/[a-z][a-z0-9_$-]{3,}/g)||[])].filter(x=>!stop.has(x));
-            const hits=lines.map((line,index)=>({index,score:terms.reduce((n,term)=>n+(line.toLowerCase().includes(term)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.index-b.index);
-            function render(limit,radius) {
-              const selected=hits.slice(0,limit);
-              const ranges=[[0,Math.min(39,lines.length-1)],...selected.map(x=>[Math.max(0,x.index-radius),Math.min(lines.length-1,x.index+radius)])];
-              if(!selected.length) ranges.push([Math.max(0,lines.length-60),lines.length-1]);
-              ranges.sort((a,b)=>a[0]-b[0]);
-              const merged=[];
-              for(const range of ranges){const last=merged[merged.length-1];if(last&&range[0]<=last[1]+1)last[1]=Math.max(last[1],range[1]);else merged.push(range.slice())}
-              return merged.map(([start,end])=>"LINES "+(start+1)+"-"+(end+1)+" OF "+lines.length+"\n"+lines.slice(start,end+1).map((line,i)=>(start+i+1)+": "+line).join("\n")).join("\n...\n");
-            }
-            let context=render(10,12);
-            if(context.length>budget)context=render(8,8);
-            if(context.length>budget)context=render(6,6);
-            if(context.length>budget)context=render(4,4);
-            if(context.length>budget)throw Error("Relevant source windows exceed the safe per-file context budget for "+file+".");
-            return "===== RELEVANT WINDOWS FROM COMPLETE FILE: "+file+" ("+lines.length+" lines) =====\n"+context;
-          }
+          const buildSourceContext = (file,content,taskText,budget) => buildRelevantSourceContext({file,content,taskText,budget});
           const taskText=[plan.goal,...plan.acceptance_criteria].join(" ");
           const chunks=unique.map(file=>{
             if(!file.startsWith("src/")||/(^|\/)(README\.md|package(?:-lock)?\.json|bun\.lock|ci\.yml|\.env[^/]*|secrets?)(\/|$)/i.test(file)||file.startsWith(".github/workflows/"))throw Error("PM selected a prohibited path: "+file);
@@ -580,28 +559,7 @@ jobs:
           const remote=execFileSync("git",["branch","--remotes","--list","origin/"+branch],{encoding:"utf8"}).trim();
           execFileSync("git",["switch","-C",branch,"main"],{stdio:"inherit"});
           const issue=JSON.parse(execFileSync("gh",["api","repos/"+process.env.GH_REPOSITORY+"/issues/"+process.env.ISSUE_NUMBER],{encoding:"utf8"}));
-          function buildSourceContext(file,content,taskText,budget) {
-            const lines=content.split(/\r?\n/);
-            if(content.length<=budget) return "===== COMPLETE FILE: "+file+" ("+lines.length+" lines) =====\n"+content;
-            const stop=new Set(["this","that","with","from","only","file","into","then","when","what","where","which","must","should","have","will","your","task","change","update","make","exact","visible","label"]);
-            const terms=[...new Set((taskText+" "+file).toLowerCase().match(/[a-z][a-z0-9_$-]{3,}/g)||[])].filter(x=>!stop.has(x));
-            const hits=lines.map((line,index)=>({index,score:terms.reduce((n,term)=>n+(line.toLowerCase().includes(term)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.index-b.index);
-            function render(limit,radius) {
-              const selected=hits.slice(0,limit);
-              const ranges=[[0,Math.min(39,lines.length-1)],...selected.map(x=>[Math.max(0,x.index-radius),Math.min(lines.length-1,x.index+radius)])];
-              if(!selected.length) ranges.push([Math.max(0,lines.length-60),lines.length-1]);
-              ranges.sort((a,b)=>a[0]-b[0]);
-              const merged=[];
-              for(const range of ranges){const last=merged[merged.length-1];if(last&&range[0]<=last[1]+1)last[1]=Math.max(last[1],range[1]);else merged.push(range.slice())}
-              return merged.map(([start,end])=>"LINES "+(start+1)+"-"+(end+1)+" OF "+lines.length+"\n"+lines.slice(start,end+1).map((line,i)=>(start+i+1)+": "+line).join("\n")).join("\n...\n");
-            }
-            let context=render(10,12);
-            if(context.length>budget)context=render(8,8);
-            if(context.length>budget)context=render(6,6);
-            if(context.length>budget)context=render(4,4);
-            if(context.length>budget)throw Error("Relevant source windows exceed safe per-file context budget for "+file+".");
-            return "===== RELEVANT WINDOWS FROM COMPLETE FILE: "+file+" ("+lines.length+" lines) =====\n"+context;
-          }
+          const buildSourceContext = (file,content,taskText,budget) => buildRelevantSourceContext({file,content,taskText,budget});
           const taskText=[issue.title,issue.body,plan.goal,...(plan.acceptance_criteria||[])].join(" ");
           const source=allowed.map(p=>{
             if(!fs.existsSync(p))throw Error("Missing source file: "+p);
@@ -731,7 +689,7 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { callAgentJson } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { buildRelevantSourceContext, callAgentJson } from "./.github/agents/agent-intelligence-kernel.mjs";
           const testStatus=Number(process.env.TEST_STATUS);
           if(!Number.isInteger(testStatus))throw Error("QA test step did not provide a valid exit code.");
           const log=fs.readFileSync("test.log","utf8");
@@ -888,7 +846,7 @@ jobs:
           cp /tmp/qa-evidence/fail.json ./fail.json 2>/dev/null || printf '{"failed_tests":["QA evidence unavailable"]}' > fail.json
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { AGENT_TEAM_STRUCTURE, callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { AGENT_TEAM_STRUCTURE, buildRelevantSourceContext, callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
           import {execFileSync,spawnSync} from "node:child_process";
           if (!AGENT_TEAM_STRUCTURE.collaboration.qa_failure.includes("debugger")) {
             throw new Error("QA failure recovery requires the Debugger Agent in the validated team structure.");
@@ -907,27 +865,7 @@ jobs:
             if(test.status===0){repaired=true;break;}
             const lines=log.split(/\r?\n/);
             const failure=JSON.stringify({attempt,failed_tests:lines.filter(x=>/FAIL|failed|error|Error:|AssertionError/i.test(x)).slice(-40),last_40_lines:lines.slice(-40)});
-            function buildSourceContext(file,content,taskText,budget) {
-              const sourceLines=content.split(/\r?\n/);
-              if(content.length<=budget)return "===== COMPLETE FILE: "+file+" ("+sourceLines.length+" lines) =====\n"+content;
-              const stop=new Set(["this","that","with","from","only","file","into","then","when","what","where","which","must","should","have","will","your","task","change","update","make","exact","visible","label"]);
-              const terms=[...new Set((taskText+" "+file).toLowerCase().match(/[a-z][a-z0-9_$-]{3,}/g)||[])].filter(x=>!stop.has(x));
-              const hits=sourceLines.map((line,index)=>({index,score:terms.reduce((n,term)=>n+(line.toLowerCase().includes(term)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.index-b.index);
-              function render(limit,radius){
-                const selected=hits.slice(0,limit);
-                const ranges=[[0,Math.min(39,sourceLines.length-1)],...selected.map(x=>[Math.max(0,x.index-radius),Math.min(sourceLines.length-1,x.index+radius)])];
-                if(!selected.length)ranges.push([Math.max(0,sourceLines.length-60),sourceLines.length-1]);
-                ranges.sort((a,b)=>a[0]-b[0]);
-                const merged=[];
-                for(const range of ranges){const last=merged[merged.length-1];if(last&&range[0]<=last[1]+1)last[1]=Math.max(last[1],range[1]);else merged.push(range.slice())}
-                return merged.map(([start,end])=>"LINES "+(start+1)+"-"+(end+1)+" OF "+sourceLines.length+"\n"+sourceLines.slice(start,end+1).map((line,i)=>(start+i+1)+": "+line).join("\n")).join("\n...\n");
-              }
-              let context=render(8,10);
-              if(context.length>budget)context=render(6,7);
-              if(context.length>budget)context=render(4,4);
-              if(context.length>budget)throw Error("Debugger relevant source windows exceed safe budget for "+file+".");
-              return "===== RELEVANT WINDOWS FROM COMPLETE FILE: "+file+" ("+sourceLines.length+" lines) =====\n"+context;
-            }
+            const buildSourceContext = (file,content,taskText,budget) => buildRelevantSourceContext({file,content,taskText,budget});
             const taskText=[plan.goal,...(plan.acceptance_criteria||[]),failure].join(" ");
             const code=changed.map(p=>buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,(p.endsWith(".test.tsx")?5000:11000))).join("\n\n");
             if(code.length>16000)throw Error("Debugger relevant source context exceeds 16,000 characters.");
