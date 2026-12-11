@@ -168,6 +168,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: agent-plan
@@ -252,6 +253,7 @@ jobs:
           git switch -C "$BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
           git add -- src
           if git diff --cached --quiet; then echo "::error::DEV produced no changes."; exit 1; fi
           git commit -m "fix: implement issue #$ISSUE_NUMBER"
@@ -321,7 +323,8 @@ jobs:
 
   security-gate:
     name: Security Gate - independent blocking review
-    needs: dev
+    needs: [dev, debugger]
+    if: ${{ always() && needs.dev.result == 'success' && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -374,8 +377,8 @@ jobs:
 
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 10 attempts)
-    needs: [dev, qa, security-gate]
-    if: ${{ always() && needs.dev.result == 'success' && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && needs.qa.outputs.passed != 'true' }}
+    needs: [dev, qa]
+    if: ${{ always() && needs.dev.result == 'success' && needs.qa.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
