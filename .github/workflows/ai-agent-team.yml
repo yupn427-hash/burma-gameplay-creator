@@ -2,7 +2,7 @@ name: AI Agent Team
 
 on:
   issues:
-    types: [labeled]
+    types: [opened, labeled]
   workflow_dispatch:
     inputs:
       issue_number:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   pm:
     name: PM Agent - Issue analysis and plan
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task') && github.actor == github.repository_owner) }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.actor == github.repository_owner && ((github.event.action == 'labeled' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task')) || (github.event.action == 'opened' && startsWith(github.event.issue.title, 'app-issue-')))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
