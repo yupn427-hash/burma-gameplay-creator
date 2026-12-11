@@ -397,6 +397,7 @@ jobs:
     name: Peer Consultation - independent model diagnosis
     needs: [pm, architect, dev]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
+    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
