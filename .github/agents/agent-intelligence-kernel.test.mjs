@@ -11,14 +11,11 @@ import {
 
 const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
-const ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
 
 test("coding roles prioritize Gemini 3.8 Flash and retain free provider fallbacks", () => {
   const routes = resolveAgentModelRoute("developer", {
     GEMINI_API_KEY: GEMINI_KEY,
     GROQ_API_KEY: GROQ_KEY,
-    CLOUDFLARE_API_TOKEN: CLOUDFLARE_KEY,
-    CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID,
   });
   assert.deepEqual(describeAgentModelRoute(routes), [
     { provider: "gemini", model: "gemini-3.8-flash" },
