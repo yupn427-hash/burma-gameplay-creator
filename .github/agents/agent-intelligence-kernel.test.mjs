@@ -246,6 +246,7 @@ test("self-evolution rejects path traversal and Windows path separators", () => 
     ".github/agents/prompts/../../workflows/unsafe.yml",
     ".github/agents/prompts/..\\agent-workflow-policy.test.mjs",
     ".github/agents/prompts/./recovery.md",
+    ".github/agents/prompts/agent-malware.mjs",
   ]) {
     assert.throws(() => validateSelfEvolutionProposal({
       schema_version: 1,
