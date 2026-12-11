@@ -875,17 +875,17 @@ jobs:
           let result;try{result=JSON.parse(raw)}catch{throw Error("Release Agent returned invalid JSON")}
           for(const key of ["title","summary","tests","learning_log"])if(typeof result[key]!=="string"||!result[key].trim())throw Error("Release Agent missing "+key);
           const body="## Summary\n"+result.summary+"\n\n## Tests\n"+result.tests+"\n\n## Learning Log\n"+result.learning_log+"\n\nCloses #"+process.env.ISSUE_NUMBER+"\n\n**Human review and merge required. This workflow does not auto-merge or deploy.**";
-          const existing=execFileSync("gh",["pr","list","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--state","open","--json","number,url"],{encoding:"utf8"}).trim();
-const openPullRequests=JSON.parse(existing||"[]");
-let pr;
-if(openPullRequests.length){
-  const current=openPullRequests[0];
-  execFileSync("gh",["pr","edit",String(current.number),"--repo",process.env.GH_REPOSITORY,"--title",result.title,"--body",body],{stdio:"inherit"});
-  pr=current.url;
-  console.log("Release reused existing open PR #"+current.number+": "+pr);
-}else{
-  pr=execFileSync("gh",["pr","create","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--title",result.title,"--body",body],{encoding:"utf8"}).trim();
-}
+                    const existing=execFileSync("gh",["pr","list","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--state","open","--json","number,url"],{encoding:"utf8"}).trim();
+          const openPullRequests=JSON.parse(existing||"[]");
+          let pr;
+          if(openPullRequests.length){
+            const current=openPullRequests[0];
+            execFileSync("gh",["pr","edit",String(current.number),"--repo",process.env.GH_REPOSITORY,"--title",result.title,"--body",body],{stdio:"inherit"});
+            pr=current.url;
+            console.log("Release reused existing open PR #"+current.number+": "+pr);
+          }else{
+            pr=execFileSync("gh",["pr","create","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--title",result.title,"--body",body],{encoding:"utf8"}).trim();
+          }
           const comment="Agent Team completed its run.\n\nPR: "+pr+"\n\nTest result: "+result.tests+"\n\nLearning Log for the next Issue:\n"+result.learning_log+"\n\nHuman review and merge required. No production deployment was performed.";
           execFileSync("gh",["issue","comment",process.env.ISSUE_NUMBER,"--repo",process.env.GH_REPOSITORY,"--body",comment],{stdio:"inherit"});
           NODE
