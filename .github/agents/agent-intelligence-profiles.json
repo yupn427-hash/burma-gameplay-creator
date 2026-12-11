@@ -3,58 +3,47 @@
   "role_provider_order": {
     "pm": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "architect": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "developer": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "recovery": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "debugger": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "release": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "evolution": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ],
     "qa": [
       "groq",
-      "gemini",
-      "cloudflare"
+      "gemini"
     ],
     "security": [
       "groq",
-      "gemini",
-      "cloudflare"
+      "gemini"
     ],
     "peer_consultation": [
       "groq",
-      "gemini",
-      "cloudflare"
+      "gemini"
     ],
     "peer_consultation_secondary": [
       "gemini",
-      "groq",
-      "cloudflare"
+      "groq"
     ]
   }
 }
