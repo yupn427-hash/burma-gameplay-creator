@@ -179,6 +179,18 @@ test("QA Vitest process never receives AI provider credentials", async () => {
 });
 
 
+
+test("QA pass/fail is determined by the real Vitest exit code, not model JSON", async () => {
+  const workflow = await readWorkflow();
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
+  const qa = workflow.slice(qaStart, securityStart);
+  assert.match(qa, /const passed=testStatus===0/);
+  assert.match(qa, /Both QA analysis providers failed; using deterministic test log evidence/);
+  assert.match(qa, /QA Agent response schema invalid; using deterministic failure lines/);
+});
+
+
 test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
   const workflow = await readWorkflow();
   const scripts = [...workflow.matchAll(/^ {10}node --input-type=module <<'NODE'\r?\n([\s\S]*?)^ {10}NODE$/gm)];
