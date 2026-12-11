@@ -41,4 +41,4 @@ The PR #468 smoke run returned:
 - Groq `qwen/qwen3.8-27b`: passed all 5 checks (about 0.8 seconds).
 - All three tested Cloudflare Workers AI models returned HTTP 401 with the current repository token.
 
-These are deterministic smoke-test results, not a comparative reasoning-quality ranking. The active Agent Team therefore uses Gemini 3.8 Flash and Groq GPT-OSS 120B; Cloudflare is disabled until its AI inference credential is corrected.
+These are deterministic smoke-test results, not a comparative reasoning-quality ranking. The active Agent Team uses Gemini 3.8 Flash as the primary model, Groq Qwen 3.8 27B for coding/recovery fallback, and Groq GPT-OSS 120B for independent QA/Security review. Cloudflare is disabled until its AI inference credential is corrected.
