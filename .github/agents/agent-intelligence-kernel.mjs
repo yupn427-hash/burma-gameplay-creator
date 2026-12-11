@@ -36,6 +36,12 @@ function validateProfiles(value) {
       throw new Error("Agent intelligence profile has an invalid provider order for role: " + role);
     }
   }
+  if (value.role_provider_order.qa[0] !== "groq" ||
+      value.role_provider_order.security[0] !== "groq" ||
+      value.role_provider_order.peer_consultation[0] !== "groq" ||
+      value.role_provider_order.peer_consultation_secondary[0] !== "gemini") {
+    throw new Error("Independent QA, Security and peer-review model diversity cannot be weakened by profile changes.");
+  }
   return value;
 }
 
@@ -257,7 +263,7 @@ export function createPeerConsultationRecord({
     throw new Error("Peer consultation must contain one or two independent responses.");
   }
   const normalized = consultations.map((item) => {
-    if (!isRecord(item) || typeof item.provider !== "string" ||
+    if (!isRecord(item) || !["gemini", "groq", "cloudflare"].includes(item.provider) ||
         typeof item.model !== "string" || !isRecord(item.result) ||
         !Array.isArray(item.result.root_causes) ||
         !Array.isArray(item.result.recommended_actions) ||
@@ -266,7 +272,7 @@ export function createPeerConsultationRecord({
     }
     for (const key of ["root_causes", "recommended_actions", "risks"]) {
       if (item.result[key].length > 8 ||
-          item.result[key].some((value) => typeof value !== "string" || !value.trim())) {
+          item.result[key].some((value) => typeof value !== "string" || !value.trim() || value.length > 500)) {
         throw new Error("Peer consultation " + key + " must contain at most eight non-empty strings.");
       }
     }
@@ -299,6 +305,8 @@ export function validateSelfEvolutionProposal(proposal) {
       !Array.isArray(proposal.changed_files) || proposal.changed_files.length < 1 ||
       proposal.changed_files.length > 5 ||
       proposal.changed_files.some((file) => typeof file !== "string" ||
+        file.includes("\\\\") || file.startsWith("/") ||
+        file.split("/").some((segment) => segment === ".." || segment === "." || segment === "") ||
         !EVOLUTION_POLICY.allowed_paths.some((allowed) =>
           allowed.endsWith("/") ? file.startsWith(allowed) : file === allowed) ||
         EVOLUTION_POLICY.protected_paths.some((blocked) =>
