@@ -478,7 +478,7 @@ describe("Voice Over Studio", () => {
     expect(createObjectUrl).not.toHaveBeenCalled();
     expect(document.querySelector("audio")).toBeNull();
     expect(toastMocks.info).toHaveBeenCalledWith(
-      expect.stringContaining("saved audio was invalid"),
+      expect.stringContaining("invalid saved audio was removed"),
     );
   });
 
