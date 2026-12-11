@@ -191,6 +191,27 @@ test("QA pass/fail is determined by the real Vitest exit code, not model JSON", 
 });
 
 
+
+test("successful Recovery converts the DEV step failure into a successful workflow result", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\n  dev:");
+  const recoveryStart = workflow.indexOf("\n  recovery:", devStart);
+  const securityStart = workflow.indexOf("\n  security-gate:", recoveryStart);
+  const debuggerStart = workflow.indexOf("\n  debugger:", securityStart);
+  const releaseStart = workflow.indexOf("\n  release:", debuggerStart);
+  const dev = workflow.slice(devStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, securityStart);
+  const security = workflow.slice(securityStart, debuggerStart);
+  const release = workflow.slice(releaseStart);
+  assert.ok(dev.includes("continue-on-error: true"));
+  assert.ok(dev.includes("dev_failed: ${{ steps.outcome.outputs.dev_failed }}"));
+  assert.ok(dev.includes("Record DEV outcome for Recovery"));
+  assert.ok(recovery.includes("needs.dev.outputs.dev_failed == 'true'"));
+  assert.ok(security.includes("needs.dev.outputs.dev_failed != 'true'"));
+  assert.ok(release.includes("needs.dev.outputs.dev_failed != 'true'"));
+});
+
+
 test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
   const workflow = await readWorkflow();
   const scripts = [...workflow.matchAll(/^ {10}node --input-type=module <<'NODE'\r?\n([\s\S]*?)^ {10}NODE$/gm)];
