@@ -135,7 +135,7 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /p\.endsWith\("\.test\.tsx"\)\?5000:11000/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
-  assert.match(workflow, /max_completion_tokens:1024/);
+  assert.match(workflow, /maxOutputTokens:1024/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
@@ -250,7 +250,8 @@ test("active Agent Team uses the upgraded model and independent peer consultatio
   assert.match(workflow, /callAgentJson\(\{\s*role:"qa"/);
   assert.match(workflow, /callAgentJson\(\{\s*role:"security"/);
   assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
-  assert.match(workflow, /PM allowlist remains authoritative/);
+  const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
+  assert.match(recoveryPrompt, /exact immutable allowlist/);
 });
 
 test("Agent self-evolution is measurable and cannot change its immutable safety boundary", async () => {
