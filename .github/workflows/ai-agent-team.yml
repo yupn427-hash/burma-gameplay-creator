@@ -462,9 +462,14 @@ jobs:
             if(!exactLabel)throw Error("Deterministic fallback refused: Issue/plan does not specify an exact visible label.");
             const target=exactLabel[1].trim();
             if(!target||target.length>80||/["'\x60<>{}\r\n]/.test(target))throw Error("Deterministic fallback refused an unsafe label string.");
-            if(allowed.length!==1)throw Error("Deterministic fallback requires exactly one PM-approved source file.");
-            const file=allowed[0];
+            if(allowed.length!==2)throw Error("Deterministic fallback requires exactly two PM-approved files: the UI source and its matching test file.");
+            const sourceFiles=allowed.filter(p=>/\/voiceover\.tsx$/.test(p)&&!/\.test\.tsx$/.test(p));
+            const testFiles=allowed.filter(p=>/\/voiceover\.test\.tsx$/.test(p));
+            if(sourceFiles.length!==1||testFiles.length!==1)throw Error("Deterministic fallback refused unexpected source/test allowlist paths.");
+            const file=sourceFiles[0];
+            const testFile=testFiles[0];
             const original=fs.readFileSync(file,"utf8");
+            const testOriginal=fs.readFileSync(testFile,"utf8");
             const buttons=[...original.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match=>match[0]);
             const candidates=[];
             for(const button of buttons){
@@ -476,12 +481,17 @@ jobs:
             const candidate=candidates[0];
             const updatedButton=candidate.button.replace(candidate.quote+candidate.oldLabel+candidate.quote,candidate.quote+target+candidate.quote);
             if(updatedButton===candidate.button||original.split(candidate.button).length!==2)throw Error("Deterministic fallback refused an ambiguous source replacement.");
-            fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
+            const testOccurrences=testOriginal.split(candidate.oldLabel).length-1;
+            if(testOccurrences<1)throw Error("Deterministic fallback refused: matching accessible-name assertions were not found in the PM-approved test file.");
+            const updatedTest=testOriginal.replaceAll(candidate.oldLabel,target);
             let deterministicPatch;
             try {
-              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file],{encoding:"utf8"});
+              fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
+              fs.writeFileSync(testFile,updatedTest);
+              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file,testFile],{encoding:"utf8"});
             } finally {
               fs.writeFileSync(file,original);
+              fs.writeFileSync(testFile,testOriginal);
             }
             if(!deterministicPatch.startsWith("diff --git "))throw Error("Deterministic fallback failed to generate a standard Git diff.");
             result.patch=deterministicPatch;
@@ -520,37 +530,45 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: QA Agent - install and test, persist test.log and fail.json
-        id: qa
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      - name: QA - install and run Vitest without AI credentials
+        id: test
         run: |
           set +e
           bun install --frozen-lockfile > install.log 2>&1
           install_status=$?
           if [ "$install_status" -eq 0 ]; then bun run test -- --run > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
-          TEST_STATUS="$test_status" node --input-type=module <<'NODE'
+          echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
+          echo "Vitest exit code: $test_status"
+          exit 0
+      - name: QA Agent - analyze test evidence with isolated AI credentials
+        id: qa
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TEST_STATUS: ${{ steps.test.outputs.test_status }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
           import fs from "node:fs";
+          const testStatus=Number(process.env.TEST_STATUS);
+          if(!Number.isInteger(testStatus))throw Error("QA test step did not provide a valid exit code.");
           const log=fs.readFileSync("test.log","utf8");
           const system="You are QA Agent. Evaluate the actual Vitest log against the test process exit code. Return ONLY JSON {passed:boolean,failed_tests:string[],log_path:string}. If exit code is nonzero, passed MUST be false. Extract concrete failing test names and do not invent failures.";
           const logLines=log.split(/\r?\n/);
           const diagnostics=logLines.filter(line=>/not ok|FAIL|failed|error|Error:|AssertionError|# tests|# pass|# fail/i.test(line)).slice(-80);
-          const prompt="TEST EXIT CODE: "+process.env.TEST_STATUS+"\nFAILURE/SUMMARY LINES:\n"+diagnostics.join("\n")+"\n\nLAST 60 LOG LINES:\n"+logLines.slice(-60).join("\n");
+          const prompt="TEST EXIT CODE: "+testStatus+"\nFAILURE/SUMMARY LINES:\n"+diagnostics.join("\n")+"\n\nLAST 60 LOG LINES:\n"+logLines.slice(-60).join("\n");
           async function req(url,h,b){let err;for(let i=0;i<3;i++){try{const r=await fetch(url,{method:"POST",headers:h,body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error("HTTP "+r.status+" "+JSON.stringify(j).slice(0,1000));return j}catch(e){err=e;if(i<2)await new Promise(x=>setTimeout(x,60000))}}throw err}
           let raw;
           try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0,responseMimeType:"application/json"}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
           catch(e){console.error("Gemini QA failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0,max_completion_tokens:1024,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
           let result;try{result=JSON.parse(raw)}catch{throw Error("QA Agent returned invalid JSON")}
           if(typeof result.passed!=="boolean"||!Array.isArray(result.failed_tests)||typeof result.log_path!=="string")throw Error("QA Agent JSON schema invalid");
-          const passed=process.env.TEST_STATUS==="0"&&result.passed&&result.failed_tests.length===0;
+          const passed=testStatus===0&&result.passed&&result.failed_tests.length===0;
           result.passed=passed;result.log_path="test.log";
           fs.writeFileSync("qa.json",JSON.stringify(result,null,2));
-          const lines=log.split(/\r?\n/);
-          fs.writeFileSync("fail.json",JSON.stringify({passed,failed_tests:result.failed_tests,last_100_lines:lines.slice(-100),log_path:"test.log"},null,2));
+          fs.writeFileSync("fail.json",JSON.stringify({passed,failed_tests:result.failed_tests,last_100_lines:logLines.slice(-100),log_path:"test.log"},null,2));
           fs.appendFileSync(process.env.GITHUB_OUTPUT,"passed="+String(passed)+"\n");
           NODE
-          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
