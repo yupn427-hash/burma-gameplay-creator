@@ -7,7 +7,7 @@ const config = {
   routesDirectory: path.resolve(root, "src/routes"),
   generatedRouteTree: path.resolve(root, "src/routeTree.gen.ts"),
   routeFileIgnorePrefix: "-",
-  routeFileIgnorePattern: "\\\\.(test|spec)\\\\.",
+  routeFileIgnorePattern: "\\.(test|spec)\\.",
   quoteStyle: "single",
   semicolons: false,
   disableLogging: false,
