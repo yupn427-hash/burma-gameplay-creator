@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   callAgentJson,
+  AGENT_TEAM_STRUCTURE,
   callAgentPayload,
   createPeerConsultationRecord,
   describeAgentModelRoute,
   resolveAgentModelRoute,
+  validateAgentTeamStructure,
   validateSelfEvolutionProposal,
 } from "./agent-intelligence-kernel.mjs";
 
@@ -342,4 +344,57 @@ test("callAgentJson rejects non-function role validators before making a request
     env: { GEMINI_API_KEY: GEMINI_KEY },
     validateResult: true,
   }), /validateResult must be a function/);
+});
+
+
+test("team structure selects specialist peers while preserving mandatory safety gates", () => {
+  assert.deepEqual(AGENT_TEAM_STRUCTURE.collaboration.dev_failure, [
+    "peer_consultation",
+    "peer_consultation_secondary",
+  ]);
+  assert.deepEqual(AGENT_TEAM_STRUCTURE.collaboration.qa_failure, ["debugger"]);
+  assert.equal(AGENT_TEAM_STRUCTURE.limits.max_peer_agents, 2);
+  assert.equal(AGENT_TEAM_STRUCTURE.limits.max_recovery_attempts, 1);
+  assert.equal(AGENT_TEAM_STRUCTURE.guards.security_gate_required, true);
+  assert.equal(AGENT_TEAM_STRUCTURE.guards.auto_merge_enabled, false);
+});
+
+test("team structure rejects duplicate providers, unsafe escalation and weakened security", () => {
+  const base = {
+    schema_version: 1,
+    collaboration: {
+      dev_failure: ["peer_consultation", "peer_consultation_secondary"],
+      qa_failure: ["debugger"],
+    },
+    limits: { max_peer_agents: 2, max_recovery_attempts: 1 },
+    guards: { security_gate_required: true, auto_merge_enabled: false },
+  };
+  assert.throws(() => validateAgentTeamStructure({
+    ...base,
+    collaboration: { ...base.collaboration, dev_failure: ["architect", "developer"] },
+  }), /distinct specialist providers/);
+  assert.throws(() => validateAgentTeamStructure({
+    ...base,
+    limits: { ...base.limits, max_recovery_attempts: 3 },
+  }), /execution contract/);
+  assert.throws(() => validateAgentTeamStructure({
+    ...base,
+    guards: { ...base.guards, security_gate_required: false },
+  }), /Security Gate/);
+  assert.throws(() => validateAgentTeamStructure({
+    ...base,
+    guards: { ...base.guards, auto_merge_enabled: true },
+  }), /auto-merge boundary/);
+});
+
+test("self-evolution may adjust the collaboration graph but not its immutable guardrails", () => {
+  const proposal = validateSelfEvolutionProposal({
+    schema_version: 1,
+    summary: "Use a single peer specialist for low-risk DEV failures.",
+    changed_files: [".github/agents/agent-team-structure.json"],
+    baseline_score: 70,
+    candidate_score: 74,
+    evidence: { tests_passed: true, security_passed: true, independent_review_passed: true },
+  });
+  assert.deepEqual(proposal.changed_files, [".github/agents/agent-team-structure.json"]);
 });
