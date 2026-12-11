@@ -211,4 +211,10 @@ for (const result of results.filter((item) => item.error || item.reason)) {
   lines.push("- " + (result.provider || "") + " " + (result.model || "") + ": " + (result.error || result.reason));
 }
 await fs.writeFile("/tmp/non-gemini-model-benchmark-" + reportSuffix + ".md", lines.join("\n") + "\n");
-if (!completed.length) process.exitCode = 1;
+if (!completed.length) {
+  if (process.env.BENCHMARK_OPTIONAL_PROVIDER === "true") {
+    console.log("::warning::Optional benchmark provider is unavailable; its active routing remains disabled.");
+  } else {
+    process.exitCode = 1;
+  }
+}
