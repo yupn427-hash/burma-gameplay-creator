@@ -142,7 +142,8 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /Recovery patch metadata/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /context=render\(4,4\)/);
-  assert.match(workflow, /Groq temporarily unavailable; retrying after/);
+  assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
+  assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
