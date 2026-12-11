@@ -11,7 +11,6 @@ import {
 
 const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
-const CLOUDFLARE_KEY = "cloudflare-secret-test";
 const ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
 
 test("coding roles prioritize Gemini 3.8 Flash and retain free provider fallbacks", () => {
@@ -24,7 +23,6 @@ test("coding roles prioritize Gemini 3.8 Flash and retain free provider fallback
   assert.deepEqual(describeAgentModelRoute(routes), [
     { provider: "gemini", model: "gemini-3.8-flash" },
     { provider: "groq", model: "openai/gpt-oss-120b" },
-    { provider: "cloudflare", model: "@cf/zai-org/glm-4.7-flash" },
   ]);
 });
 
@@ -50,17 +48,10 @@ test("secondary peer consultation prioritizes Gemini for a second independent op
   assert.equal(routes[1].provider, "groq");
 });
 
-test("Cloudflare is included only when both its token and valid account ID exist", () => {
-  assert.deepEqual(
-    describeAgentModelRoute(resolveAgentModelRoute("release", {
-      GEMINI_API_KEY: GEMINI_KEY,
-      CLOUDFLARE_API_TOKEN: CLOUDFLARE_KEY,
-    })),
-    [{ provider: "gemini", model: "gemini-3.8-flash" }],
-  );
+test("Cloudflare is excluded from active routes until its API credential is verified", () => {
   assert.throws(() => resolveAgentModelRoute("release", {
-    CLOUDFLARE_API_TOKEN: CLOUDFLARE_KEY,
-    CLOUDFLARE_ACCOUNT_ID: "invalid",
+    CLOUDFLARE_API_TOKEN: "unauthorized-token",
+    CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
   }), /No free-tier model credentials/);
 });
 
@@ -218,29 +209,6 @@ test("self-evolution requires measurable gain and all independent gates", () => 
   }), /passing tests, Security and independent review/);
 });
 
-
-test("Cloudflare Workers AI is used only as an optional configured fallback", async () => {
-  let requestedUrl = "";
-  const response = await callAgentJson({
-    role: "release",
-    systemPrompt: "Return a JSON result.",
-    userPrompt: "Summarize this patch.",
-    env: {
-      CLOUDFLARE_API_TOKEN: CLOUDFLARE_KEY,
-      CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID,
-    },
-    fetchImpl: async (url) => {
-      requestedUrl = url;
-      return new Response(JSON.stringify({
-        choices: [{ message: { content: JSON.stringify({ summary: "Reviewed" }) } }],
-      }), { status: 200, headers: { "content-type": "application/json" } });
-    },
-    timeoutMs: 5000,
-  });
-  assert.equal(response.provider, "cloudflare");
-  assert.equal(response.model, "@cf/zai-org/glm-4.7-flash");
-  assert.equal(requestedUrl.includes("/accounts/" + ACCOUNT_ID + "/ai/v1/chat/completions"), true);
-});
 
 test("self-evolution rejects path traversal and Windows path separators", () => {
   for (const file of [
