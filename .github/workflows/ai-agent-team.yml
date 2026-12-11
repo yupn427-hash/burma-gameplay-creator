@@ -63,7 +63,7 @@ jobs:
           let raw="";
           let usedGroq=false;
           try {
-            const j=await request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});
+            const j=await request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});usedGroq=j.__provider!=="gemini";
             raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||"";
           } catch(e) {
             console.error("Gemini PM failed; Groq fallback:",String(e));
@@ -152,7 +152,7 @@ jobs:
           async function req(url,h,b){const routed=await callAgentPayload({role:"architect",url,body:b,env:process.env});process.env.AGENT_LAST_PROVIDER=routed.__provider;return routed}
           let raw;
           let usedGroq=false;
-          try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
+          try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json"}});usedGroq=j.__provider!=="gemini";raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
           catch(e){console.error("Gemini Architect failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;usedGroq=true;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
           function validateArchitecture(candidate) {
             if(typeof candidate.breaks_architecture!=="boolean"||typeof candidate.reason!=="string"||typeof candidate.suggestion!=="string") throw Error("Architect JSON schema invalid");
@@ -260,7 +260,7 @@ jobs:
           async function req(url,h,b){const routed=await callAgentPayload({role:"developer",url,body:b,env:process.env});process.env.AGENT_LAST_PROVIDER=routed.__provider;return routed}
           let raw;
           let usedGroq=false;
-          try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
+          try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});usedGroq=j.__provider!=="gemini";raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
           catch(e){console.error("Gemini DEV failed; Groq fallback:",String(e));if(!process.env.GROQ_API_KEY)throw e;usedGroq=true;const j=await req("https://api.groq.com/openai/v1/chat/completions",{"content-type":"application/json",authorization:"Bearer "+process.env.GROQ_API_KEY},{model:"openai/gpt-oss-120b",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.1,reasoning_effort:"low",max_completion_tokens:2048,response_format:{type:"json_object"}});raw=j.choices?.[0]?.message?.content||""}
           function normalizePatch(value){
             if(typeof value!=="string")return "";
@@ -622,7 +622,7 @@ jobs:
             maxOutputTokens:4096,
             timeoutMs:90000
           });
-          const result=routed.result;
+          let result=routed.result;
           console.log("Recovery model route: "+JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used}));
           function normalizePatch(value){
             if(typeof value!=="string")return "";
