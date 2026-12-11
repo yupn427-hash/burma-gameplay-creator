@@ -20,6 +20,10 @@ The benchmark step receives only the selected providers' credentials. It never r
 
 ## Run
 
+The benchmark runs automatically for same-repository pull requests that change the Agent model router, role-provider profile, benchmark implementation, or benchmark workflow. This checks alternative-provider availability before a routing change is accepted.
+
+For an explicit manual run:
+
 1. Open **Actions → Non-Gemini Model Benchmark → Run workflow**.
 2. Choose `both` to test all six models, or select one provider.
 3. Download the `non-gemini-model-benchmark-<run-id>` artifact.
