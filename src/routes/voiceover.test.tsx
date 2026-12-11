@@ -482,4 +482,45 @@ describe("Voice Over Studio", () => {
     );
   });
 
+
+  it("pauses Project A playback and revokes its URL when switching to Project B", async () => {
+    const projectA = {
+      id: "project-a", title: "Project A", prompt: "", script: "Project A script",
+      language: "en", voice: "Kore", style: "energetic gaming narrator",
+      scriptLength: "standard", updatedAt: 1,
+    };
+    const projectB = {
+      id: "project-b", title: "Project B", prompt: "", script: "Project B script",
+      language: "en", voice: "Puck", style: "calm and clear storyteller",
+      scriptLength: "standard", updatedAt: 2,
+    };
+    voiceoverStorageMocks.loadProjects.mockResolvedValue([projectA, projectB]);
+    const blobA = new Blob(["audio-a"], { type: "audio/wav" });
+    const blobB = new Blob(["audio-b"], { type: "audio/wav" });
+    voiceoverStorageMocks.loadAudio.mockImplementation((id: string) =>
+      Promise.resolve(id === "project-a" ? blobA : blobB),
+    );
+    Object.defineProperty(URL, "createObjectURL", {
+      configurable: true,
+      value: vi.fn((blob: Blob) => blob === blobA ? "blob:project-a" : "blob:project-b"),
+    });
+    const revokeObjectUrl = vi.fn();
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revokeObjectUrl });
+    const pauseAudio = vi.spyOn(HTMLMediaElement.prototype, "pause");
+    render(<Page />);
+
+    await screen.findByText("Project A");
+    fireEvent.click(screen.getByText("Project A"));
+    await waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-a"));
+    const audio = document.querySelector("audio");
+    expect(audio).not.toBeNull();
+    Object.defineProperty(audio, "paused", { configurable: true, value: false });
+    fireEvent.play(audio as HTMLAudioElement);
+
+    fireEvent.click(screen.getByText("Project B"));
+    await waitFor(() => expect(document.querySelector("audio")?.getAttribute("src")).toBe("blob:project-b"));
+    expect(pauseAudio).toHaveBeenCalled();
+    await waitFor(() => expect(revokeObjectUrl).toHaveBeenCalledWith("blob:project-a"));
+  });
+
 });
