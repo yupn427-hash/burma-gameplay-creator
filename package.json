@@ -6,14 +6,12 @@
   "scripts": {
     "dev": "vite dev",
     "generate:routes": "bun scripts/generate-route-tree.mjs",
-    "prebuild": "bun run generate:routes",
-    "build": "node scripts/build-cloudflare.mjs",
-    "pretest": "bun run generate:routes",
+    "build": "bun run generate:routes && node scripts/build-cloudflare.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "bun run generate:routes && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
