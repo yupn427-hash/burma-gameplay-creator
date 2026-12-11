@@ -1,3 +1,5 @@
+import fs from "node:fs";
+
 const MODEL_CATALOG = Object.freeze({
   gemini: Object.freeze({ model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
   groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
@@ -7,8 +9,6 @@ const MODEL_CATALOG = Object.freeze({
     account: "CLOUDFLARE_ACCOUNT_ID",
   }),
 });
-
-import fs from "node:fs";
 
 const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
 const PROFILE = JSON.parse(fs.readFileSync(PROFILE_PATH, "utf8"));
@@ -21,8 +21,7 @@ function validateProfiles(value) {
   const providers = new Set(["gemini", "groq", "cloudflare"]);
   if (!value || value.schema_version !== 1 ||
       !value.role_provider_order || typeof value.role_provider_order !== "object" ||
-      Array.isArray(value.role_provider_order) ||
-      !value.role_provider_order || typeof value.role_provider_order !== "object") {
+      Array.isArray(value.role_provider_order)) {
     throw new Error("Agent intelligence profile configuration has an invalid schema.");
   }
   const actualRoles = Object.keys(value.role_provider_order).sort();
