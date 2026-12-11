@@ -131,6 +131,8 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /function buildSourceContext\(file,content,taskText,budget\)/);
   assert.match(workflow, /RELEVANT WINDOWS FROM COMPLETE FILE/);
   assert.match(workflow, /source.length>18000/);
+  assert.match(workflow, /file\.endsWith\("\.test\.tsx"\)\?5000:13000/);
+  assert.match(workflow, /p\.endsWith\("\.test\.tsx"\)\?5000:11000/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
   assert.match(workflow, /max_completion_tokens:1024/);
