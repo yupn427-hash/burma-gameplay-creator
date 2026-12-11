@@ -523,7 +523,7 @@ jobs:
             const lines=log.split(/\r?\n/);
             const failure=JSON.stringify({attempt,failed_tests:lines.filter(x=>/FAIL|failed|error|Error:|AssertionError/i.test(x)).slice(-100),last_100_lines:lines.slice(-100)});
             const code=changed.map(p=>"===== COMPLETE FILE: "+p+" =====\n"+fs.readFileSync(p,"utf8")).join("\n\n");
-          if(code.length>140000)throw Error("Debugger context exceeds safe limit; refusing truncated repair.");
+            if(code.length>140000)throw Error("Debugger context exceeds safe limit; refusing truncated repair.");
             const prompt="REPAIR ATTEMPT "+attempt+"/5. Use a different hypothesis from prior attempts.\nFAILURE JSON:\n"+failure+
               "\nFULL LAST 100 TEST LOG LINES:\n"+lines.slice(-100).join("\n")+"\nCHANGED SOURCE CHUNKS:\n"+code;
             async function req(url,h,b){let err;for(let i=0;i<3;i++){try{const r=await fetch(url,{method:"POST",headers:h,body:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error("HTTP "+r.status+" "+JSON.stringify(j));return j}catch(e){err=e;if(i<2)await new Promise(x=>setTimeout(x,60000))}}throw err}
@@ -547,7 +547,7 @@ jobs:
             execFileSync("git",["add","--",...changed]);
             if(!execFileSync("git",["diff","--cached","--quiet"],{stdio:"ignore"})){}
             execFileSync("git",["commit","-m","fix: evidence-based repair for issue #"+process.env.ISSUE_NUMBER],{stdio:"inherit"});
-            execFileSync("git",["push","origin","HEAD"],{stdio:"inherit"});
+            execFileSync("git",["push","--force-with-lease","origin","HEAD"],{stdio:"inherit"});
             fs.appendFileSync(process.env.GITHUB_OUTPUT,"repaired=true\n");
           }
           NODE
