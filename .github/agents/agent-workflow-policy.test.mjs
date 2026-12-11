@@ -112,7 +112,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(start >= 0);
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /needs: \[pm, architect, dev\]/);
+  assert.match(recovery, /needs: \[pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
@@ -186,7 +186,7 @@ test("QA pass/fail is determined by the real Vitest exit code, not model JSON", 
   const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
   assert.match(qa, /const passed=testStatus===0/);
-  assert.match(qa, /Both QA analysis providers failed; using deterministic test log evidence/);
+  assert.match(qa, /All QA analysis providers failed; using deterministic test log evidence/);
   assert.match(qa, /QA Agent response schema invalid; using deterministic failure lines/);
 });
 
@@ -238,4 +238,30 @@ test("CI retains Agent module syntax checks, maintenance tests and isolated Chec
   assert.match(ci, /docker run --rm/);
   assert.match(ci, /--network none/);
   assert.match(ci, /node --test \.github\/agents\/check-6-harness\.test\.mjs/);
+});
+
+
+test("active Agent Team uses the upgraded model and independent peer consultation", async () => {
+  const workflow = await readWorkflow();
+  assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
+  assert.match(workflow, /gemini-3\.8-flash/);
+  assert.match(workflow, /^  peer-consultation:/m);
+  assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:"qa"/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:"security"/);
+  assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
+  assert.match(workflow, /PM allowlist remains authoritative/);
+});
+
+test("Agent self-evolution is measurable and cannot change its immutable safety boundary", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
+  const profiles = JSON.parse(await readFile(new URL("./agent-intelligence-profiles.json", import.meta.url), "utf8"));
+  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini", "cloudflare"]);
+  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq", "cloudflare"]);
+  assert.match(kernel, /minimum_score_gain: 2/);
+  assert.match(kernel, /\.github\/workflows\//);
+  assert.match(kernel, /agent-workflow-policy\.test\.mjs/);
+  assert.match(kernel, /independent_review_passed/);
+  assert.match(workflow, /peer-consultation/);
 });
