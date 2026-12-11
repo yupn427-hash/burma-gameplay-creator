@@ -131,6 +131,20 @@ test("DEV and Debugger receive complete source files instead of first-200-line t
 });
 
 
+
+test("PM and Architect retry malformed model responses with the secondary provider", async () => {
+  const workflow = await readWorkflow();
+  const pmStart = workflow.indexOf("\n  pm:");
+  const archStart = workflow.indexOf("\n  architect:", pmStart);
+  const devStart = workflow.indexOf("\n  dev:", archStart);
+  const pm = workflow.slice(pmStart, archStart);
+  const architect = workflow.slice(archStart, devStart);
+  assert.match(pm, /PM response invalid after provider fallback/);
+  assert.match(pm, /Gemini PM returned invalid JSON\/schema; retrying with Groq/);
+  assert.match(architect, /Architect response invalid after provider fallback/);
+  assert.match(architect, /Gemini Architect returned invalid JSON\/schema; retrying with Groq/);
+});
+
 test("all embedded Node scripts in the Agent Team workflow pass node syntax validation", async () => {
   const workflow = await readWorkflow();
   const scripts = [...workflow.matchAll(/^ {10}node --input-type=module <<'NODE'\r?\n([\s\S]*?)^ {10}NODE$/gm)];
