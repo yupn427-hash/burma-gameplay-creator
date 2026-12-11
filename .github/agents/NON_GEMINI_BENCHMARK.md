@@ -20,6 +20,10 @@ The benchmark step receives only the selected providers' credentials. It never r
 
 ## Run
 
+The benchmark runs automatically for same-repository pull requests that change the Agent model router, role-provider profile, benchmark implementation, or benchmark workflow. This checks alternative-provider availability before a routing change is accepted.
+
+For an explicit manual run:
+
 1. Open **Actions → Non-Gemini Model Benchmark → Run workflow**.
 2. Choose `both` to test all six models, or select one provider.
 3. Download the `non-gemini-model-benchmark-<run-id>` artifact.
@@ -27,3 +31,14 @@ The benchmark step receives only the selected providers' credentials. It never r
 Each model receives one fixed, small smoke-test request. The checks cover strict JSON output, a deterministic arithmetic result, normalized tag handling, and basic TypeScript implementation markers. The report includes HTTP status, latency, provider-reported usage when available, rate-limit headers, and check results.
 
 This is a smoke benchmark, not a comprehensive coding benchmark. It makes no retries, no automatic provider switching, no paid fallback, and no changes to the production Agent Team provider assignments or quota/retry policies. Cloudflare Neurons are not interchangeable with tokens; if the provider does not report usage, the report says so rather than inventing a token estimate.
+
+
+## Verified result — 2026-12-11
+
+The PR #468 smoke run returned:
+- Groq `openai/gpt-oss-120b`: passed all 5 checks (about 1.8 seconds).
+- Groq `openai/gpt-oss-20b`: passed all 5 checks (about 1.3 seconds).
+- Groq `qwen/qwen3.8-27b`: passed all 5 checks (about 0.8 seconds).
+- All three tested Cloudflare Workers AI models returned HTTP 401 with the current repository token.
+
+These are deterministic smoke-test results, not a comparative reasoning-quality ranking. The active Agent Team therefore uses Gemini 3.8 Flash and Groq GPT-OSS 120B; Cloudflare is disabled until its AI inference credential is corrected.

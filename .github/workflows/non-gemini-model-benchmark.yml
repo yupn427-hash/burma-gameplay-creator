@@ -1,6 +1,13 @@
 name: Non-Gemini Model Benchmark
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/agents/agent-intelligence-kernel.mjs"
+      - ".github/agents/agent-intelligence-profiles.json"
+      - ".github/agents/non-gemini-model-benchmark.mjs"
+      - ".github/workflows/non-gemini-model-benchmark.yml"
   workflow_dispatch:
     inputs:
       providers:
@@ -17,12 +24,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: non-gemini-model-benchmark
-  cancel-in-progress: false
+  group: non-gemini-model-benchmark-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   benchmark:
     name: Smoke-test non-Gemini Free Tier models
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,7 +45,7 @@ jobs:
           node-version: 22
 
       - name: Benchmark Groq Free Tier models
-        if: "${{ inputs.providers == 'both' || inputs.providers == 'groq' }}"
+        if: ${{ github.event_name == 'pull_request' || inputs.providers == 'both' || inputs.providers == 'groq' }}
         env:
           BENCHMARK_PROVIDERS: groq
           BENCHMARK_REPORT_SUFFIX: groq
@@ -45,10 +53,11 @@ jobs:
         run: node .github/agents/non-gemini-model-benchmark.mjs
 
       - name: Benchmark Cloudflare Workers AI Free Tier models
-        if: "${{ inputs.providers == 'both' || inputs.providers == 'cloudflare' }}"
+        if: ${{ github.event_name == 'pull_request' || inputs.providers == 'both' || inputs.providers == 'cloudflare' }}
         env:
           BENCHMARK_PROVIDERS: cloudflare
           BENCHMARK_REPORT_SUFFIX: cloudflare
+          BENCHMARK_OPTIONAL_PROVIDER: "true"
           CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
         run: node .github/agents/non-gemini-model-benchmark.mjs

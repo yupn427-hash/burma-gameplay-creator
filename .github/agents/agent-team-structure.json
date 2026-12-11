@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "collaboration": {
+    "dev_failure": [
+      "peer_consultation",
+      "peer_consultation_secondary"
+    ],
+    "qa_failure": [
+      "debugger"
+    ]
+  },
+  "limits": {
+    "max_peer_agents": 2,
+    "max_recovery_attempts": 1
+  },
+  "guards": {
+    "security_gate_required": true,
+    "auto_merge_enabled": false
+  }
+}

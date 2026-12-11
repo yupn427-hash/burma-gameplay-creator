@@ -15,7 +15,7 @@ async function readWorkflow() {
 
 test("single workflow exposes only the supported Issue and manual dispatch triggers", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /^on:\n  issues:\n    types: \[labeled\]\n  workflow_dispatch:/m);
+  assert.match(workflow, /^on:\n  issues:\n    types: \[opened, labeled\]\n  workflow_dispatch:/m);
   assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /^  pm:/m);
@@ -112,7 +112,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(start >= 0);
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /needs: \[pm, architect, dev\]/);
+  assert.match(recovery, /needs: \[pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
@@ -135,14 +135,15 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /p\.endsWith\("\.test\.tsx"\)\?5000:11000/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
-  assert.match(workflow, /max_completion_tokens:1024/);
+  assert.match(workflow, /maxOutputTokens:1024/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
   assert.match(workflow, /Recovery patch metadata/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /context=render\(4,4\)/);
-  assert.match(workflow, /Groq temporarily unavailable; retrying after/);
+  assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
+  assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
@@ -186,7 +187,7 @@ test("QA pass/fail is determined by the real Vitest exit code, not model JSON", 
   const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
   assert.match(qa, /const passed=testStatus===0/);
-  assert.match(qa, /Both QA analysis providers failed; using deterministic test log evidence/);
+  assert.match(qa, /All QA analysis providers failed; using deterministic test log evidence/);
   assert.match(qa, /QA Agent response schema invalid; using deterministic failure lines/);
 });
 
@@ -238,4 +239,108 @@ test("CI retains Agent module syntax checks, maintenance tests and isolated Chec
   assert.match(ci, /docker run --rm/);
   assert.match(ci, /--network none/);
   assert.match(ci, /node --test \.github\/agents\/check-6-harness\.test\.mjs/);
+});
+
+
+test("active Agent Team uses the upgraded model and independent peer consultation", async () => {
+  const workflow = await readWorkflow();
+  assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
+  assert.match(workflow, /gemini-3\.8-flash/);
+  assert.match(workflow, /^  peer-consultation:/m);
+  assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:"qa"/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:"security"/);
+  for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
+    assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
+  }
+  assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
+  assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
+  const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
+  assert.match(recoveryPrompt, /exact immutable allowlist/);
+});
+
+test("Agent self-evolution is measurable and cannot change its immutable safety boundary", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
+  const profiles = JSON.parse(await readFile(new URL("./agent-intelligence-profiles.json", import.meta.url), "utf8"));
+  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini"]);
+  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq"]);
+  assert.match(kernel, /minimum_score_gain: 2/);
+  assert.match(kernel, /\.github\/workflows\//);
+  assert.match(kernel, /agent-workflow-policy\.test\.mjs/);
+  assert.match(kernel, /independent_review_passed/);
+  assert.match(workflow, /peer-consultation/);
+});
+
+
+test("active Agent prompts are externalized into self-evolvable, policy-guarded files", async () => {
+  const workflow = await readWorkflow();
+  for (const role of ["peer-consultation", "recovery", "qa", "security"]) {
+    assert.match(workflow, new RegExp("prompts/" + role + "\\.md"));
+    const prompt = await readFile(new URL("./prompts/" + role + ".md", import.meta.url), "utf8");
+    assert.ok(prompt.trim().length > 100);
+  }
+  assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
+  assert.match(workflow, /symlink escaped the repository root/);
+});
+
+
+test("all active Agent roles validate their response schema before provider fallback", async () => {
+  const workflow = await readWorkflow();
+  for (const marker of [
+    'role: "pm"',
+    'role:"architect"',
+    'role:"developer"',
+    'role:"recovery"',
+    'role:"qa"',
+    'role:"security"',
+    'role:"debugger"',
+    'role:"release"',
+  ]) {
+    assert.ok(workflow.includes(marker), "Missing routed role " + marker);
+  }
+  assert.match(workflow, /validatePlan\(value\);\s*return true/);
+  assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
+  assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
+  assert.match(workflow, /validateResult:\(value\)=>Array\.isArray\(value\.failed_tests\)/);
+  assert.match(workflow, /validateResult:\(value\)=>typeof value\.is_safe==="boolean"/);
+  assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
+});
+
+
+test("editable team structure is loaded by the active workflow and cannot weaken guards", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
+  const structure = JSON.parse(await readFile(new URL("./agent-team-structure.json", import.meta.url), "utf8"));
+  assert.match(kernel, /validateAgentTeamStructure/);
+  assert.match(kernel, /security_gate_required !== true/);
+  assert.match(kernel, /auto_merge_enabled !== false/);
+  assert.deepEqual(structure.collaboration.dev_failure, ["peer_consultation", "peer_consultation_secondary"]);
+  assert.deepEqual(structure.collaboration.qa_failure, ["debugger"]);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE/);
+});
+
+
+test("owner-created app-issue tickets automatically start the Agent Team", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
+  assert.match(workflow, /github\.event\.action == 'opened'/);
+  assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'app-issue-'\)/);
+  assert.match(workflow, /github\.actor == github\.repository_owner/);
+  assert.match(workflow, /github\.event\.action == 'labeled'/);
+});
+
+
+test("peer consultation is advisory and cannot block the bounded Recovery path", async () => {
+  const workflow = await readWorkflow();
+  const peerStart = workflow.indexOf("  peer-consultation:");
+  const recoveryStart = workflow.indexOf("  recovery:", peerStart);
+  const peer = workflow.slice(peerStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, workflow.indexOf("  qa:", recoveryStart));
+  assert.match(peer, /continue-on-error:\s*true/);
+  assert.match(recovery, /needs:\s*\[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
+  assert.match(recovery, /agent-peer-consultation/);
 });

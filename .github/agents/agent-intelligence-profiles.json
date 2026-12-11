@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "role_provider_order": {
+    "pm": [
+      "gemini",
+      "groq"
+    ],
+    "architect": [
+      "gemini",
+      "groq"
+    ],
+    "developer": [
+      "gemini",
+      "groq"
+    ],
+    "recovery": [
+      "gemini",
+      "groq"
+    ],
+    "debugger": [
+      "gemini",
+      "groq"
+    ],
+    "release": [
+      "gemini",
+      "groq"
+    ],
+    "evolution": [
+      "gemini",
+      "groq"
+    ],
+    "qa": [
+      "groq",
+      "gemini"
+    ],
+    "security": [
+      "groq",
+      "gemini"
+    ],
+    "peer_consultation": [
+      "groq",
+      "gemini"
+    ],
+    "peer_consultation_secondary": [
+      "gemini",
+      "groq"
+    ]
+  }
+}
