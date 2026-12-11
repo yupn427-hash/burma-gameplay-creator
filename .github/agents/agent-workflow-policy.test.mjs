@@ -344,3 +344,14 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
   assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
   assert.match(recovery, /agent-peer-consultation/);
 });
+
+
+test("DEV failure evidence is persisted after failed steps and Recovery can use the bounded exact-label fallback", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
+  assert.match(workflow, /Persist DEV failure evidence for peer consultation\s+if: always\(\) && steps\.outcome\.outputs\.dev_failed == 'true'/);
+  assert.match(workflow, /Upload DEV failure evidence\s+if: always\(\) && steps\.outcome\.outputs\.dev_failed == 'true'/);
+  assert.match(workflow, /Recovery providers unavailable; evaluating the bounded deterministic fallback/);
+  assert.match(workflow, /Deterministic fallback refused: Issue\/plan does not specify an exact visible label/);
+  assert.match(kernel, /buildRelevantSourceContext/);
+});
