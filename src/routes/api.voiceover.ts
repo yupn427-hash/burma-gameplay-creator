@@ -108,6 +108,22 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
           const action = body.action;
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
 
+          if (action === "diagnostics") {
+            const geminiKeyConfigured = Boolean(getGeminiKey(request).trim());
+            return Response.json(
+              {
+                checks: [{
+                  id: "gemini-key",
+                  status: geminiKeyConfigured ? "pass" : "fail",
+                  message: geminiKeyConfigured
+                    ? "GEMINI_API_KEY is configured in the server runtime. Key validity and Gemini connectivity were not tested."
+                    : "GEMINI_API_KEY is missing from the server runtime.",
+                }],
+              },
+              { headers: { "Cache-Control": "no-store", "X-Request-ID": requestId } },
+            );
+          }
+
           if (action === "hero-prompts") {
             const heroName = typeof body.heroName === "string" ? body.heroName.trim() : "";
             if (heroName.length < 2 || heroName.length > 60) {
