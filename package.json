@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "node scripts/build-cloudflare.mjs",
+    "generate:routes": "bun scripts/generate-route-tree.mjs",
+    "build": "bun run generate:routes && node scripts/build-cloudflare.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "bun run generate:routes && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
@@ -81,6 +82,7 @@
     "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.6.0",
     "@testing-library/react": "^16.0.0",
+    "@tanstack/router-generator": "1.167.41",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
