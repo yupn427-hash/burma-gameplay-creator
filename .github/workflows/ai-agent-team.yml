@@ -627,7 +627,7 @@ jobs:
   security-gate:
     name: Security Gate - independent blocking review
     needs: [dev, recovery, debugger]
-    if: ${{ always() && (needs.dev.result == 'success' || needs.recovery.result == 'success') && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
+    if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -682,7 +682,7 @@ jobs:
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 5 attempts)
     needs: [dev, recovery, qa]
-    if: ${{ always() && (needs.dev.result == 'success' || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
+    if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -809,7 +809,7 @@ jobs:
   release:
     name: Release Agent - AI PR summary, human merge only
     needs: [pm, dev, recovery, qa, security-gate, debugger]
-    if: ${{ always() && needs.pm.outputs.continue == 'true' && (needs.dev.result == 'success' || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') }}
+    if: ${{ always() && needs.pm.outputs.continue == 'true' && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
