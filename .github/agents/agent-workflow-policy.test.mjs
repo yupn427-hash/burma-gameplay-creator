@@ -254,6 +254,8 @@ test("active Agent Team uses the upgraded model and independent peer consultatio
     assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
   }
   assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
   assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
@@ -305,4 +307,17 @@ test("all active Agent roles validate their response schema before provider fall
   assert.match(workflow, /validateResult:\(value\)=>Array\.isArray\(value\.failed_tests\)/);
   assert.match(workflow, /validateResult:\(value\)=>typeof value\.is_safe==="boolean"/);
   assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
+});
+
+
+test("editable team structure is loaded by the active workflow and cannot weaken guards", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
+  const structure = JSON.parse(await readFile(new URL("./agent-team-structure.json", import.meta.url), "utf8"));
+  assert.match(kernel, /validateAgentTeamStructure/);
+  assert.match(kernel, /security_gate_required !== true/);
+  assert.match(kernel, /auto_merge_enabled !== false/);
+  assert.deepEqual(structure.collaboration.dev_failure, ["peer_consultation", "peer_consultation_secondary"]);
+  assert.deepEqual(structure.collaboration.qa_failure, ["debugger"]);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE/);
 });
