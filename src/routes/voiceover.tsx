@@ -16,7 +16,7 @@ export const Route = createFileRoute("/voiceover")({
 });
 
 type Language = "my" | "en" | "mixed";
-type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }> };
+type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }>; findings?: ScriptQaFinding[]; overall?: "ready" | "needs_review" | "not_ready"; summary?: string };
 type DiagnosticCheck = { id: string; status: "pass" | "fail" | "skipped"; message: string };
 type ScriptQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; explanation: string; recommendation: string };
 type ScriptQaReport = { findings: ScriptQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
