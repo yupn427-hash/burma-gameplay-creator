@@ -887,7 +887,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     duration: number;
     estimatedBytes: number;
     firstClip: LocalClip;
-    audioDestination: MediaStreamAudioDestinationNode | null;
+    audioDestination: MediaStreamAudioDestinationNode;
   }) => {
     const safeBaseName = args.firstClip.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60) || "video";
     const opfsName = "bgc-" + Date.now() + "-" + safeBaseName + ".mp4";
@@ -900,14 +900,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         bitrate: exportBitrate * 1_000_000,
         hardwareAcceleration: "prefer-hardware",
       });
-      const audioTrack = args.audioDestination?.stream.getAudioTracks()[0];
-      const audioSource = audioTrack ? new MediaStreamAudioTrackSource(audioTrack, {
+      const audioTrack = args.audioDestination.stream.getAudioTracks()[0];
+      if (!audioTrack) throw new Error("The browser did not provide an audio mix track for MP4 export.");
+      const audioSource = new MediaStreamAudioTrackSource(audioTrack, {
         codec: "aac",
         bitrate: exportAudioBitrate * 1_000,
-      }) : null;
+      });
       const output = outputHandle.output;
       output.addVideoTrack(videoSource, { frameRate: exportFps });
-      if (audioSource) output.addAudioTrack(audioSource);
+      output.addAudioTrack(audioSource);
       webCodecsOutputRef.current = output;
       webCodecsVideoSourceRef.current = videoSource;
       webCodecsAudioSourceRef.current = audioSource;
