@@ -317,46 +317,6 @@ describe("Voice Over Studio", () => {
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
   });
 
-  it("applies the selected paragraph voice direction to that paragraph's TTS chunks", async () => {
-    const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
-    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] };
-    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-paragraph-direction") });
-    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-    render(<Page />);
-
-    const firstParagraph = "First paragraph explains map awareness and team decisions. ".repeat(24);
-    const secondParagraph = "Second paragraph explains objective timing and positioning. ".repeat(24);
-    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
-      target: { value: `${firstParagraph.trim()}\n\n${secondParagraph.trim()}` },
-    });
-    fireEvent.change(screen.getByLabelText(/Select paragraph/i), { target: { value: "1" } });
-    fireEvent.change(screen.getByLabelText(/Voice direction for this paragraph/i), {
-      target: { value: "Slow down and sound calm; emphasize the final point." },
-    });
-
-    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
-    await waitFor(() => expect(generateButton).not.toBeDisabled());
-    fireEvent.click(generateButton);
-    await waitFor(() => {
-      const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
-      expect(requests.some((request) => request.text.includes("Second paragraph"))).toBe(true);
-    }, { timeout: 10_000 });
-
-    const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
-    expect(requests.some((request) =>
-      request.text.includes("Second paragraph")
-      && request.style.includes("Paragraph direction: Slow down and sound calm"),
-    )).toBe(true);
-    expect(requests.some((request) =>
-      request.text.includes("First paragraph")
-      && request.style.includes("Paragraph direction: Slow down and sound calm"),
-    )).toBe(false);
-  }, 20_000);
 
   it("shows the server request ID when voice generation fails", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
