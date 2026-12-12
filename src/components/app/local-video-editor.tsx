@@ -286,12 +286,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const nextClips = clips.map((clip) => clip.id === selectedClip.id ? { ...clip, ...patch } : clip);
       if (patch.speed !== undefined) {
         const oldTimelineStart = getTimelineClipStart(clips, selectedClip.id);
-        const sourceOffset = Math.max(0, playhead - oldTimelineStart) * getClipSpeed(selectedClip);
-        const nextTimelineStart = getTimelineClipStart(nextClips, selectedClip.id);
-        const nextSelectedClip = nextClips.find((clip) => clip.id === selectedClip.id) ?? selectedClip;
-        const nextPlayhead = nextTimelineStart + sourceOffset / getClipSpeed(nextSelectedClip);
-        playheadRef.current = nextPlayhead;
-        setPlayhead(nextPlayhead);
+        const oldOffset = playhead - oldTimelineStart;
+        if (oldOffset >= 0 && oldOffset <= getTimelineClipDuration(selectedClip)) {
+          const sourceOffset = oldOffset * getClipSpeed(selectedClip);
+          const nextTimelineStart = getTimelineClipStart(nextClips, selectedClip.id);
+          const nextSelectedClip = nextClips.find((clip) => clip.id === selectedClip.id) ?? selectedClip;
+          const nextPlayhead = nextTimelineStart + sourceOffset / getClipSpeed(nextSelectedClip);
+          playheadRef.current = nextPlayhead;
+          setPlayhead(nextPlayhead);
+        }
       }
       setClips(nextClips);
     } catch (error) {
@@ -723,7 +726,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
                 advanceToNextClip();
               }
             }} onEnded={() => { if (isPlayingRef.current) advanceToNextClip(); }}/> : <div className="px-6 text-center text-sm text-white/60"><Video className="mx-auto mb-2 h-8 w-8"/>{en ? "Add a video to start editing" : "စတင် Edit လုပ်ရန် Video ထည့်ပါ"}</div>}
-            {previewFadeOpacity > 0 && <div className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: previewFadeOpacity }} />}
+            {previewFadeOpacity > 0 && <div className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-100 ease-linear" style={{ opacity: previewFadeOpacity }} />}
             {activeTexts.map((layer) => <div key={layer.id} className="pointer-events-none absolute inset-x-4 text-center font-bold" style={{ top: layer.position === "top" ? "8%" : layer.position === "center" ? "50%" : undefined, bottom: layer.position === "bottom" ? "8%" : undefined, transform: layer.position === "center" ? "translateY(-50%)" : undefined, color: layer.color, fontSize: layer.fontSize, textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{layer.text}</div>)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
