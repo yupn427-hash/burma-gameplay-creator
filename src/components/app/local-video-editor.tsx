@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, type LocalVideoProjectRecord } from "@/lib/local-video-project-storage";
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
-import { getActiveTextLayer, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
+import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
 import {
   getTimelineDuration,
   getTimelineClipStart,
@@ -58,7 +58,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const totalDuration = useMemo(() => getTimelineDuration(clips), [clips]);
   const selectedAudio = audioTracks.find((track) => track.id === activeAudioId);
   const selectedText = textLayers.find((layer) => layer.id === selectedTextId);
-  const activeText = getActiveTextLayer(textLayers, playhead);
+  const activeTexts = getActiveTextLayers(textLayers, playhead);
 
   useEffect(() => {
     let cancelled = false;
@@ -103,7 +103,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         id: "active",
         clips,
         videoFiles: getReferencedVideoFiles(clips, sourceFiles),
-        audioTracks: audioTracks.map(({ url: _url, ...track }) => track),
+        audioTracks: audioTracks.map((track) => ({ id: track.id, file: track.file, startAt: track.startAt, trimStart: track.trimStart, trimEnd: track.trimEnd, sourceDuration: track.sourceDuration, volume: track.volume, fadeIn: track.fadeIn, fadeOut: track.fadeOut })),
         activeAudioId,
         overlayText: textLayers[0]?.text ?? "",
         textLayers,
@@ -128,12 +128,13 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setPreviewPlaying(false);
     if (video.src !== selectedSource.url) video.src = selectedSource.url;
     const seek = () => {
+      Object.values(audioElementsRef.current).forEach((audio) => audio?.pause());
       const requestedTime = pendingSeekRef.current ?? selectedClip.start;
       pendingSeekRef.current = null;
       video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
       setPlayhead(getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start));
       if (isPlayingRef.current) {
-        void video.play().then(() => setPreviewPlaying(true)).catch(() => {
+        void video.play().then(() => { setPreviewPlaying(true); }).catch(() => {
           isPlayingRef.current = false;
           setPreviewPlaying(false);
         });
@@ -286,6 +287,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         setPreviewPlaying(true);
       } catch {
         isPlayingRef.current = false;
+        syncAudioTracks(playhead, false);
         setPreviewPlaying(false);
         setMessage(en ? "Browser could not start playback. Tap Play again." : "Browser မှာ Playback မစနိုင်ပါ။ Play ကို ထပ်နှိပ်ပါ။");
       }
@@ -333,7 +335,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
                 advanceToNextClip();
               }
             }} onEnded={() => { if (isPlayingRef.current) advanceToNextClip(); }}/> : <div className="px-6 text-center text-sm text-white/60"><Video className="mx-auto mb-2 h-8 w-8"/>{en ? "Add a video to start editing" : "စတင် Edit လုပ်ရန် Video ထည့်ပါ"}</div>}
-            {activeText && <div className="pointer-events-none absolute inset-x-4 text-center font-bold" style={{ top: activeText.position === "top" ? "8%" : activeText.position === "center" ? "50%" : undefined, bottom: activeText.position === "bottom" ? "8%" : undefined, transform: activeText.position === "center" ? "translateY(-50%)" : undefined, color: activeText.color, fontSize: activeText.fontSize, textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{activeText.text}</div>}
+            {activeTexts.map((layer) => <div key={layer.id} className="pointer-events-none absolute inset-x-4 text-center font-bold" style={{ top: layer.position === "top" ? "8%" : layer.position === "center" ? "50%" : undefined, bottom: layer.position === "bottom" ? "8%" : undefined, transform: layer.position === "center" ? "translateY(-50%)" : undefined, color: layer.color, fontSize: layer.fontSize, textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{layer.text}</div>)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void togglePreview()} disabled={!selectedClip} className="esports-action inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-40">{previewPlaying ? <Pause className="h-4 w-4"/> : <Play className="h-4 w-4"/>}{previewPlaying ? (en ? "Pause" : "ခဏရပ်") : (en ? "Play" : "ဖွင့်မည်")}</button>
