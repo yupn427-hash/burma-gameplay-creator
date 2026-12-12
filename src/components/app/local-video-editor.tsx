@@ -385,7 +385,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   };
 
   useEffect(() => {
-    syncVideoAudio(selectedClip);
+    const video = videoRef.current;
+    if (!video) return;
+    const volume = selectedClip ? getClipVideoVolume(selectedClip) : 1;
+    const graph = videoAudioGraphRef.current;
+    if (graph && audioContextRef.current) {
+      video.volume = 1;
+      graph.gain.gain.setTargetAtTime(volume, audioContextRef.current.currentTime, 0.025);
+    } else video.volume = volume;
   }, [selectedClip?.id, selectedClip?.videoVolume, selectedClip?.videoMuted]);
 
   const pauseWebCodecsClock = () => {
@@ -642,24 +649,32 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       });
       audioTracksRef.current = exportAudioTracks;
       setAudioTracks(exportAudioTracks);
-      if (exportAudioTracks.length) {
-        const audioContext = audioContextRef.current ?? new AudioContext();
-        audioContextRef.current = audioContext;
-        if (audioContext.state === "suspended") await audioContext.resume();
-        ensureNotCancelled();
-        audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
-        audioDestinationRef.current = audioDestination;
-        for (const track of exportAudioTracks) {
-          const element = audioElementsRef.current[track.id];
-          if (!element) throw new Error("An audio track is not ready: " + track.file.name);
-          if (!audioGraphRef.current[track.id]) {
-            const source = audioContext.createMediaElementSource(element);
-            const gain = audioContext.createGain();
-            source.connect(gain);
-            gain.connect(audioContext.destination);
-            gain.connect(audioDestination);
-            audioGraphRef.current[track.id] = { source, gain };
-          }
+      const audioContext = audioContextRef.current ?? new AudioContext();
+      audioContextRef.current = audioContext;
+      if (audioContext.state === "suspended") await audioContext.resume();
+      ensureNotCancelled();
+      const destination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
+      audioDestinationRef.current = destination;
+      audioDestination = destination;
+      if (!videoAudioGraphRef.current) {
+        const source = audioContext.createMediaElementSource(activeVideo);
+        const gain = audioContext.createGain();
+        source.connect(gain);
+        gain.connect(audioContext.destination);
+        gain.connect(destination);
+        videoAudioGraphRef.current = { source, gain };
+      }
+      syncVideoAudio(firstClip);
+      for (const track of exportAudioTracks) {
+        const element = audioElementsRef.current[track.id];
+        if (!element) throw new Error("An audio track is not ready: " + track.file.name);
+        if (!audioGraphRef.current[track.id]) {
+          const source = audioContext.createMediaElementSource(element);
+          const gain = audioContext.createGain();
+          source.connect(gain);
+          gain.connect(audioContext.destination);
+          gain.connect(destination);
+          audioGraphRef.current[track.id] = { source, gain };
         }
       }
 
@@ -672,7 +687,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           bitrate: exportBitrate * 1_000_000,
           hardwareAcceleration: "prefer-hardware",
         });
-        const audioSupported = !exportAudioTracks.length || await canEncodeAudio("aac", {
+        const audioSupported = await canEncodeAudio("aac", {
           numberOfChannels: 2,
           sampleRate: audioContextRef.current?.sampleRate ?? 48000,
           bitrate: exportAudioBitrate * 1_000,
@@ -698,7 +713,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
         throw new Error(en ? "This browser supports neither WebCodecs MP4 encoding nor MediaRecorder canvas recording." : "ဒီ Browser မှာ WebCodecs MP4 Encoding နဲ့ MediaRecorder Canvas Recording နှစ်မျိုးလုံး မထောက်ပံ့ပါ။");
       }
-      const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), exportAudioTracks.length > 0);
+      const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), true);
       if (!mimeType) {
         throw new Error(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ WebM အစားထိုးမထုတ်ပါ။");
       }
