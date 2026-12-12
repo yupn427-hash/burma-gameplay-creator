@@ -53,7 +53,7 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
         && typeof item.paragraphDirections === "object"
         && !Array.isArray(item.paragraphDirections)
         && Object.entries(item.paragraphDirections).length <= 40
-        && Object.entries(item.paragraphDirections).every(([key, value]) => /^\\d+$/.test(key) && typeof value === "string" && value.length <= 120)
+        && Object.entries(item.paragraphDirections).every(([key, value]) => /^\d+$/.test(key) && typeof value === "string" && value.length <= 120)
       ))
       && (item.scriptLength === undefined || item.scriptLength === "short" || item.scriptLength === "standard" || item.scriptLength === "long" || item.scriptLength === "five-minute")
       && typeof item.updatedAt === "number"
