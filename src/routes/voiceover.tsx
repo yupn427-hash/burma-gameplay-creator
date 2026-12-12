@@ -942,7 +942,7 @@ export function Page() {
               <ScanSearch className="h-4 w-4" />{scriptQaBusy ? (en ? "Reviewing..." : "စစ်ဆေးနေသည်...") : (en ? "Review Script" : "Script ကို စစ်ဆေးရန်")}
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}
+          <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}</p>
           <div className="rounded-md border border-border p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">{en ? "Local script preflight · no AI request" : "Local Script Preflight · AI Request မလိုပါ"}</span>
