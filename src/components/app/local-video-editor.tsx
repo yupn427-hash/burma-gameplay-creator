@@ -3,6 +3,8 @@ import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, 
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
 import { estimateLocalExportBytes, getExportDimensions, getMp4RecorderMimeType, validateLocalExportDuration, type LocalExportFps, type LocalExportResolution } from "@/lib/local-video-export";
+import { createLocalMp4Output, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
+import { canEncodeAudio, canEncodeVideo, CanvasSource, MediaStreamAudioTrackSource, type Output } from "mediabunny";
 import {
   getTimelineDuration,
   getTimelineClipDuration,
@@ -82,6 +84,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
+  const webCodecsOutputRef = useRef<Output | null>(null);
+  const webCodecsOutputHandleRef = useRef<LocalMp4OutputHandle | null>(null);
+  const webCodecsVideoSourceRef = useRef<CanvasSource | null>(null);
+  const webCodecsAudioSourceRef = useRef<MediaStreamAudioTrackSource | null>(null);
+  const webCodecsFinalizingRef = useRef(false);
+  const finishWebCodecsRef = useRef<() => void>(() => undefined);
   const audioElementsRef = useRef<Record<string, HTMLAudioElement | null>>({});
   const audioTracksRef = useRef<LocalAudio[]>([]);
   const sourceUrlsRef = useRef<string[]>([]);
