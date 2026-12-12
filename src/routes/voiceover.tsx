@@ -9,7 +9,7 @@ import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
-import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
+import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -593,8 +593,16 @@ export function Page() {
 
       let cached = partialChunksRef.current;
       if (!cached || cached.signature !== signature || cached.chunks.length !== chunks.length) {
-        cached = { signature, chunks: Array.from({ length: chunks.length }, () => null) };
+        const recoveredChunks = await loadVoiceoverRecovery(signature).catch(() => null);
+        cached = recoveredChunks && recoveredChunks.length === chunks.length
+          ? { signature, chunks: recoveredChunks }
+          : { signature, chunks: Array.from({ length: chunks.length }, () => null) };
         partialChunksRef.current = cached;
+        if (recoveredChunks && recoveredChunks.length === chunks.length) {
+          setVoicePartialMessage(en
+            ? "Recovered completed WAV segments from this browser. Only missing segments will be generated."
+            : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ WAV အပိုင်းတွေကို ပြန်ရယူပြီးပါပြီ။ မပြီးသေးတဲ့အပိုင်းတွေကိုသာ ဆက်ထုတ်ပါမယ်။");
+        }
       }
       const completedBeforeStart = cached.chunks.filter((item) => item !== null).length;
       setVoiceProgress({ completed: completedBeforeStart, total: chunks.length });
@@ -615,6 +623,11 @@ export function Page() {
         }, controller.signal);
         cached.chunks[chunk.index] = segment;
         partialChunksRef.current = cached;
+        await saveVoiceoverRecovery(signature, cached.chunks).catch(() => {
+          setVoicePartialMessage(en
+            ? "This browser could not persist recovery data. Keep this tab open until generation finishes."
+            : "Browser ထဲမှာ Recovery Data သိမ်း၍မရပါ။ အသံထုတ်ပြီးဆုံးသည်အထိ ဒီ Tab ကို မပိတ်ပါနှင့်။");
+        });
         setVoiceProgress({
           completed: cached.chunks.filter((item) => item !== null).length,
           total: chunks.length,
@@ -629,6 +642,9 @@ export function Page() {
         throw new Error("Some audio segments are still missing. Generate again to resume the remaining segments.");
       }
       const blob = await mergeVoiceoverWavSegments(completedSegments);
+      await deleteVoiceoverRecovery(signature).catch(() => {
+        toast.info(en ? "Audio is ready, but temporary recovery data could not be cleared." : "အသံဖိုင်ရပါပြီ။ ယာယီ Recovery Data ကို ဖျက်၍မရပါ။");
+      });
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
