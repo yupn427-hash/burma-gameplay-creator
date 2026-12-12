@@ -403,6 +403,64 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     }
   };
 
+  const drawExportFrame = (activeVideo: HTMLVideoElement, canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, duration: number) => {
+    context.fillStyle = "#000000";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const timelinePosition = getTimelineClipAtTime(clipsRef.current, playheadRef.current);
+    const currentClip = timelinePosition?.clip;
+    context.filter = getClipFilterCss(currentClip?.filter);
+    if (activeVideo.readyState >= 2 && activeVideo.videoWidth > 0) {
+      const scale = Math.min(canvas.width / activeVideo.videoWidth, canvas.height / activeVideo.videoHeight);
+      const drawWidth = activeVideo.videoWidth * scale;
+      const drawHeight = activeVideo.videoHeight * scale;
+      context.drawImage(activeVideo, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+    }
+    context.filter = "none";
+    const activeLayers = getActiveTextLayers(textLayers, playheadRef.current);
+    activeLayers.forEach((layer, index) => {
+      const fontSize = Math.max(12, Math.round(layer.fontSize * canvas.width / 1280));
+      context.font = "700 " + fontSize + "px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillStyle = layer.color;
+      context.strokeStyle = "#000000";
+      context.lineWidth = Math.max(2, fontSize * 0.12);
+      context.lineJoin = "round";
+      context.shadowColor = "#000000";
+      context.shadowBlur = Math.max(2, fontSize * 0.12);
+      const words = layer.text.split(/\s+/);
+      const lines: string[] = [];
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? line + " " + word : word;
+        if (line && context.measureText(candidate).width > canvas.width * 0.9) {
+          lines.push(line);
+          line = word;
+        } else line = candidate;
+      }
+      if (line) lines.push(line);
+      const lineHeight = fontSize * 1.25;
+      const blockHeight = lines.length * lineHeight;
+      const baseY = layer.position === "top" ? canvas.height * 0.1 + blockHeight / 2 : layer.position === "center" ? canvas.height / 2 : canvas.height * 0.9 - blockHeight / 2;
+      lines.forEach((lineText, lineIndex) => {
+        const y = baseY + (lineIndex - (lines.length - 1) / 2) * lineHeight + index * (layer.position === "top" ? blockHeight + 8 : 0);
+        context.strokeText(lineText, canvas.width / 2, y, canvas.width * 0.9);
+        context.fillText(lineText, canvas.width / 2, y, canvas.width * 0.9);
+      });
+      context.shadowBlur = 0;
+    });
+    const fadeOpacity = currentClip ? getClipTransitionOpacity(currentClip, activeVideo.currentTime) : 0;
+    if (fadeOpacity > 0) {
+      context.fillStyle = "rgba(0, 0, 0, " + fadeOpacity + ")";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    const progress = Math.min(99, Math.floor(playheadRef.current / duration * 100));
+    if (progress !== exportProgressRef.current) {
+      exportProgressRef.current = progress;
+      setExportProgress(progress);
+    }
+  };
+
   const renderMp4 = async () => {
     const video = videoRef.current;
     const canvas = exportCanvasRef.current;
@@ -611,61 +669,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
       const drawFrame = () => {
         if (!exportingRef.current) return;
-        context.fillStyle = "#000000";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        const timelinePosition = getTimelineClipAtTime(clipsRef.current, playheadRef.current);
-        const currentClip = timelinePosition?.clip;
-        context.filter = getClipFilterCss(currentClip?.filter);
-        if (activeVideo.readyState >= 2 && activeVideo.videoWidth > 0) {
-          const scale = Math.min(canvas.width / activeVideo.videoWidth, canvas.height / activeVideo.videoHeight);
-          const drawWidth = activeVideo.videoWidth * scale;
-          const drawHeight = activeVideo.videoHeight * scale;
-          context.drawImage(activeVideo, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
-        }
-        context.filter = "none";
-        const activeLayers = getActiveTextLayers(textLayers, playheadRef.current);
-        activeLayers.forEach((layer, index) => {
-          const fontSize = Math.max(12, Math.round(layer.fontSize * canvas.width / 1280));
-          context.font = "700 " + fontSize + "px sans-serif";
-          context.textAlign = "center";
-          context.textBaseline = "middle";
-          context.fillStyle = layer.color;
-          context.strokeStyle = "#000000";
-          context.lineWidth = Math.max(2, fontSize * 0.12);
-          context.lineJoin = "round";
-          context.shadowColor = "#000000";
-          context.shadowBlur = Math.max(2, fontSize * 0.12);
-          const words = layer.text.split(/\s+/);
-          const lines: string[] = [];
-          let line = "";
-          for (const word of words) {
-            const candidate = line ? line + " " + word : word;
-            if (line && context.measureText(candidate).width > canvas.width * 0.9) {
-              lines.push(line);
-              line = word;
-            } else line = candidate;
-          }
-          if (line) lines.push(line);
-          const lineHeight = fontSize * 1.25;
-          const blockHeight = lines.length * lineHeight;
-          const baseY = layer.position === "top" ? canvas.height * 0.1 + blockHeight / 2 : layer.position === "center" ? canvas.height / 2 : canvas.height * 0.9 - blockHeight / 2;
-          lines.forEach((lineText, lineIndex) => {
-            const y = baseY + (lineIndex - (lines.length - 1) / 2) * lineHeight + index * (layer.position === "top" ? blockHeight + 8 : 0);
-            context.strokeText(lineText, canvas.width / 2, y, canvas.width * 0.9);
-            context.fillText(lineText, canvas.width / 2, y, canvas.width * 0.9);
-          });
-          context.shadowBlur = 0;
-        });
-        const fadeOpacity = currentClip ? getClipTransitionOpacity(currentClip, activeVideo.currentTime) : 0;
-        if (fadeOpacity > 0) {
-          context.fillStyle = "rgba(0, 0, 0, " + fadeOpacity + ")";
-          context.fillRect(0, 0, canvas.width, canvas.height);
-        }
-        const progress = Math.min(99, Math.floor(playheadRef.current / duration * 100));
-        if (progress !== exportProgressRef.current) {
-          exportProgressRef.current = progress;
-          setExportProgress(progress);
-        }
+        drawExportFrame(activeVideo, canvas, context, duration);
         exportAnimationRef.current = requestAnimationFrame(drawFrame);
       };
 
