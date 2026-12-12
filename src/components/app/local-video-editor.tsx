@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, type LocalVideoProjectRecord } from "@/lib/local-video-project-storage";
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
+import { estimateLocalExportBytes, getExportDimensions, getMp4RecorderMimeType, validateLocalExportDuration, type LocalExportFps, type LocalExportResolution } from "@/lib/local-video-export";
 import {
   getTimelineDuration,
   getTimelineClipStart,
@@ -22,6 +23,11 @@ function makeId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : "clip-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+}
+
+function formatBytes(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return "0 MB";
+  return value >= 1024 * 1024 * 1024 ? (value / (1024 * 1024 * 1024)).toFixed(2) + " GB" : (value / (1024 * 1024)).toFixed(1) + " MB";
 }
 
 function formatTime(value: number) {
@@ -47,7 +53,28 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const [playhead, setPlayhead] = useState(0);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [message, setMessage] = useState("");
+  const [exportResolution, setExportResolution] = useState<LocalExportResolution>("1080");
+  const [exportFps, setExportFps] = useState<LocalExportFps>(30);
+  const [exportBitrate, setExportBitrate] = useState(8);
+  const [exportAudioBitrate, setExportAudioBitrate] = useState(192);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState(0);
+  const [exportUrl, setExportUrl] = useState("");
+  const [exportName, setExportName] = useState("edited-video.mp4");
+  const [exportError, setExportError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
+  const exportCanvasRef = useRef<HTMLCanvasElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const exportStreamRef = useRef<MediaStream | null>(null);
+  const exportChunksRef = useRef<Blob[]>([]);
+  const exportCancelledRef = useRef(false);
+  const exportingRef = useRef(false);
+  const exportAnimationRef = useRef(0);
+  const exportProgressRef = useRef(-1);
+  const playheadRef = useRef(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
   const audioElementsRef = useRef<Record<string, HTMLAudioElement | null>>({});
   const sourceUrlsRef = useRef<string[]>([]);
   const audioUrlsRef = useRef<string[]>([]);
@@ -59,6 +86,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const selectedAudio = audioTracks.find((track) => track.id === activeAudioId);
   const selectedText = textLayers.find((layer) => layer.id === selectedTextId);
   const activeTexts = getActiveTextLayers(textLayers, playhead);
+  const estimatedExportBytes = useMemo(() => {
+    try { return estimateLocalExportBytes(totalDuration, exportBitrate, exportAudioBitrate); }
+    catch { return 0; }
+  }, [totalDuration, exportBitrate, exportAudioBitrate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +150,13 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   useEffect(() => () => {
     sourceUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     audioUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+    exportStreamRef.current?.getVideoTracks().forEach((track) => track.stop());
+    void audioContextRef.current?.close();
   }, []);
+
+  useEffect(() => () => { if (exportUrl) URL.revokeObjectURL(exportUrl); }, [exportUrl]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -132,7 +169,9 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const requestedTime = pendingSeekRef.current ?? selectedClip.start;
       pendingSeekRef.current = null;
       video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
-      setPlayhead(getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start));
+      const restoredTimelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start);
+      playheadRef.current = restoredTimelineTime;
+      setPlayhead(restoredTimelineTime);
       if (isPlayingRef.current) {
         void video.play().then(() => { setPreviewPlaying(true); }).catch(() => {
           isPlayingRef.current = false;
@@ -266,7 +305,9 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     const currentIndex = clips.findIndex((clip) => clip.id === selectedClip?.id);
     const nextClip = clips[currentIndex + 1];
     if (nextClip) {
-      setPlayhead(getTimelineClipStart(clips, nextClip.id));
+      const nextTimelineTime = getTimelineClipStart(clips, nextClip.id);
+      playheadRef.current = nextTimelineTime;
+      setPlayhead(nextTimelineTime);
       setSelectedId(nextClip.id);
     } else {
       isPlayingRef.current = false;
@@ -328,6 +369,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               const timelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, time - selectedClip.start);
+              playheadRef.current = timelineTime;
               setPlayhead(timelineTime);
               syncAudioTracks(timelineTime, isPlayingRef.current);
               if (isPlayingRef.current && selectedClip && time >= selectedClip.end - 0.04) {
@@ -343,7 +385,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <button type="button" onClick={splitAtPlayhead} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"><Scissors className="h-4 w-4"/>{en ? "Split" : "ခွဲမည်"}</button>
             <button type="button" onClick={removeSelected} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4"/>{en ? "Delete clip" : "ဖျက်မည်"}</button>
           </div>
-          <label className="block space-y-1 text-xs text-muted-foreground">{en ? "Playhead" : "Timeline နေရာရွေးရန်"}<input aria-label="Timeline playhead" className="w-full accent-primary" type="range" min={0} max={Math.max(0.1, totalDuration)} step="0.05" value={Math.min(playhead, totalDuration)} disabled={!selectedClip} onChange={(event) => { const value = Number(event.target.value); const position = getTimelineClipAtTime(clips, value); setPlayhead(value); syncAudioTracks(value, false); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) { videoRef.current.currentTime = targetTime; } } }}/></label>
+          <label className="block space-y-1 text-xs text-muted-foreground">{en ? "Playhead" : "Timeline နေရာရွေးရန်"}<input aria-label="Timeline playhead" className="w-full accent-primary" type="range" min={0} max={Math.max(0.1, totalDuration)} step="0.05" value={Math.min(playhead, totalDuration)} disabled={!selectedClip} onChange={(event) => { const value = Number(event.target.value); const position = getTimelineClipAtTime(clips, value); playheadRef.current = value; setPlayhead(value); syncAudioTracks(value, false); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) { videoRef.current.currentTime = targetTime; } } }}/></label>
         </div>
 
         <div className="space-y-3 rounded-xl border border-border p-3">
@@ -366,7 +408,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         <div className="space-y-2">
           <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">VIDEO</span><div className="flex min-h-14 gap-1 overflow-x-auto rounded-lg bg-secondary/40 p-1">{clips.length ? clips.map((clip, index) => <button type="button" key={clip.id} onClick={() => { setSelectedId(clip.id); setPlayhead(getTimelineClipStart(clips, clip.id)); }} className={"min-w-28 flex-1 rounded-md border p-2 text-left text-xs " + (selectedClip?.id === clip.id ? "border-primary bg-primary/15" : "border-border bg-card")}><span className="block truncate font-semibold">{index + 1}. {clip.name}</span><span className="text-muted-foreground">{formatTime(clip.end - clip.start)}</span></button>) : <span className="p-3 text-xs text-muted-foreground">{en ? "No video clips" : "Video Clip မရှိသေးပါ"}</span>}</div></div>
           <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">AUDIO</span><div className="min-h-14 space-y-1 rounded-lg bg-secondary/40 p-2">{audioTracks.length ? audioTracks.map((track) => <div key={track.id} className={"flex items-center gap-2 rounded-md border p-2 text-xs " + (activeAudioId === track.id ? "border-emerald-500 bg-emerald-500/15" : "border-emerald-500/30 bg-emerald-500/5")}><AudioLines className="h-4 w-4 shrink-0 text-emerald-600"/><button type="button" onClick={() => setActiveAudioId(track.id)} className="min-w-0 flex-1 truncate text-left">{track.file.name}</button><span className="text-[10px] text-muted-foreground">{formatTime(track.startAt)} · {Math.round(track.volume * 100)}%</span><button type="button" onClick={() => { setAudioTracks((current) => current.filter((item) => item.id !== track.id)); if (activeAudioId === track.id) setActiveAudioId(""); audioElementsRef.current[track.id]?.pause(); delete audioElementsRef.current[track.id]; URL.revokeObjectURL(track.url); }} className="text-destructive"><Trash2 className="h-4 w-4"/></button></div>) : <span className="text-xs text-muted-foreground">{en ? "Add a music or audio file" : "Music / Audio မထည့်ရသေးပါ"}</span>}</div></div>
-          <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">TEXT</span><div className="flex min-h-12 flex-wrap gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-2 text-xs">{textLayers.length ? textLayers.map((layer) => <button type="button" key={layer.id} onClick={() => { setSelectedTextId(layer.id); setPlayhead(layer.startAt); const position = getTimelineClipAtTime(clips, layer.startAt); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) videoRef.current.currentTime = targetTime; } }} className={"rounded-md border px-2 py-1 " + (selectedTextId === layer.id ? "border-violet-500 bg-violet-500/20" : "border-violet-500/30")}>{layer.text.slice(0, 28)} · {formatTime(layer.startAt)}–{formatTime(layer.endAt)}</button>) : <span className="p-2 text-muted-foreground">{en ? "No text layers" : "စာတန်းမရှိသေးပါ"}</span>}</div></div>
+          <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">TEXT</span><div className="flex min-h-12 flex-wrap gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-2 text-xs">{textLayers.length ? textLayers.map((layer) => <button type="button" key={layer.id} onClick={() => { setSelectedTextId(layer.id); playheadRef.current = layer.startAt; setPlayhead(layer.startAt); const position = getTimelineClipAtTime(clips, layer.startAt); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) videoRef.current.currentTime = targetTime; } }} className={"rounded-md border px-2 py-1 " + (selectedTextId === layer.id ? "border-violet-500 bg-violet-500/20" : "border-violet-500/30")}>{layer.text.slice(0, 28)} · {formatTime(layer.startAt)}–{formatTime(layer.endAt)}</button>) : <span className="p-2 text-muted-foreground">{en ? "No text layers" : "စာတန်းမရှိသေးပါ"}</span>}</div></div>
         </div>
         {selectedAudio && <div className="space-y-2 border-t border-border pt-3"><p className="break-all text-xs font-semibold">{en ? "Audio track settings" : "Audio Track အပြင်အဆင်"} · {selectedAudio.file.name}</p><label className="block space-y-1 text-xs">{en ? "Timeline start" : "Timeline စတင်ချိန်"} · {selectedAudio.startAt.toFixed(1)}s<input aria-label="Audio start time" className="w-full accent-primary" type="range" min="0" max={Math.max(totalDuration + 30, selectedAudio.startAt)} step="0.1" value={selectedAudio.startAt} onChange={(event) => updateAudioSettings(selectedAudio.id, { startAt: Number(event.target.value) })}/></label>{selectedAudio.sourceDuration > 0 && <><label className="block space-y-1 text-xs">{en ? "Trim start" : "Audio အစဖြတ်"} · {selectedAudio.trimStart.toFixed(1)}s<input aria-label="Audio trim start" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - 0.1)} step="0.1" value={selectedAudio.trimStart} onChange={(event) => updateAudioSettings(selectedAudio.id, { trimStart: Number(event.target.value) })}/></label><label className="block space-y-1 text-xs">{en ? "Trim end" : "Audio အဆုံးဖြတ်"} · {selectedAudio.trimEnd.toFixed(1)}s<input aria-label="Audio trim end" className="w-full accent-primary" type="range" min={selectedAudio.trimStart + 0.1} max={selectedAudio.sourceDuration} step="0.1" value={selectedAudio.trimEnd} onChange={(event) => updateAudioSettings(selectedAudio.id, { trimEnd: Number(event.target.value) })}/></label></> }<label className="block space-y-1 text-xs">{en ? "Volume" : "အသံအတိုးအကျယ်"} · {Math.round(selectedAudio.volume * 100)}%<input aria-label="Audio volume" className="w-full accent-primary" type="range" min="0" max="1" step="0.01" value={selectedAudio.volume} onChange={(event) => updateAudioSettings(selectedAudio.id, { volume: Number(event.target.value) })}/></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs">{en ? "Fade in" : "အသံတဖြည်းဖြည်းတိုး"} · {selectedAudio.fadeIn.toFixed(1)}s<input aria-label="Audio fade in" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - selectedAudio.trimStart)} step="0.1" value={selectedAudio.fadeIn} onChange={(event) => updateAudioSettings(selectedAudio.id, { fadeIn: Number(event.target.value) })}/></label><label className="space-y-1 text-xs">{en ? "Fade out" : "အသံတဖြည်းဖြည်းလျော့"} · {selectedAudio.fadeOut.toFixed(1)}s<input aria-label="Audio fade out" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - selectedAudio.trimStart)} step="0.1" value={selectedAudio.fadeOut} onChange={(event) => updateAudioSettings(selectedAudio.id, { fadeOut: Number(event.target.value) })}/></label></div></div>}
         {audioTracks.map((track) => <audio key={track.id} ref={(element) => { audioElementsRef.current[track.id] = element; }} src={track.url} preload="metadata" className="hidden" onLoadedMetadata={(event) => updateAudioDuration(track.id, event.currentTarget.duration)}/>)}
