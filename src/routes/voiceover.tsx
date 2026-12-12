@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
-import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
+import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
 
@@ -796,6 +796,30 @@ export function Page() {
     }
   };
 
+  const normalizeAudio = async () => {
+    if (!audioBlob || audioEditing) return;
+    setAudioEditing(true);
+    try {
+      const normalized = await normalizeVoiceoverWav(audioBlob, -18, -1);
+      const url = URL.createObjectURL(normalized);
+      setAudioBlob(normalized);
+      setAudioUrl(url);
+      setAudioQualityReport(null);
+      setFileName("burma-gameplay-voiceover-normalized.wav");
+      setWaveform(await getVoiceoverWaveform(normalized));
+      if (activeProjectId && !audioIsPreview) {
+        await saveVoiceoverAudio(activeProjectId, normalized).catch(() => {
+          toast.info(en ? "Normalized audio is ready but could not be saved for recovery." : "Normalize လုပ်ပြီးပါပြီ။ Recovery အတွက် သိမ်း၍မရပါ။");
+        });
+      }
+      toast.success(en ? "RMS normalization applied with a -1 dBFS peak ceiling." : "RMS Normalization ကို Peak -1 dBFS ကန့်သတ်ချက်ဖြင့် ပြုလုပ်ပြီးပါပြီ။");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : (en ? "Audio normalization failed." : "အသံအတိုးအကျယ် ညှိ၍မရပါ။"));
+    } finally {
+      setAudioEditing(false);
+    }
+  };
+
   const splitAudio = async () => {
     if (!audioBlob || audioEditing) return;
     setAudioEditing(true);
@@ -1129,6 +1153,7 @@ export function Page() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={applyAudioEdits} disabled={audioEditing || !audioBlob} className="btn btn-secondary">{audioEditing ? (en ? "Processing..." : "လုပ်ဆောင်နေသည်...") : (en ? "Apply trim / fade / volume" : "Trim / Fade / Volume အသုံးချရန်")}</button>
+            <button type="button" onClick={normalizeAudio} disabled={audioEditing || !audioBlob} className="btn btn-secondary">{audioEditing ? (en ? "Processing..." : "လုပ်ဆောင်နေသည်...") : (en ? "Normalize RMS to -18 dBFS" : "RMS -18 dBFS သို့ ညှိရန်")}</button>
             <button type="button" onClick={splitAudio} disabled={audioEditing || !audioBlob || duration < 1} className="btn btn-secondary">{en ? "Split into two files" : "Audio နှစ်ပိုင်း ခွဲရန်"}</button>
           </div>
           {splitDownloads.length > 0 && <div className="flex flex-wrap gap-2">{splitDownloads.map((item) => <a key={item.name} href={item.url} download={item.name} className="btn btn-secondary text-xs">{item.name}</a>)}</div>}
