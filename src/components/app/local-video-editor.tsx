@@ -129,6 +129,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     if (!list?.length) return;
     const additions: LocalClip[] = [];
     const nextSources: Record<string, LocalSource> = {};
+    const nextFiles: Record<string, File> = {};
     Array.from(list).forEach((file) => {
       if (!file.type.startsWith("video/")) return;
       if (file.size > 1024 * 1024 * 1024) {
@@ -139,11 +140,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const url = URL.createObjectURL(file);
       sourceUrlsRef.current.push(url);
       nextSources[sourceKey] = { url };
+      nextFiles[sourceKey] = file;
       additions.push({ id: makeId(), name: file.name, sourceKey, start: 0, end: 0, sourceDuration: 0 });
     });
     if (!additions.length) return;
     setSources((current) => ({ ...current, ...nextSources }));
-    setSourceFiles((current) => ({ ...current, ...Object.fromEntries(Array.from(list).filter((file) => file.type.startsWith("video/") && file.size <= 1024 * 1024 * 1024).map((file, index) => [additions[index]?.sourceKey, file]).filter(([key]) => typeof key === "string")) as Record<string, File> }));
+    setSourceFiles((current) => ({ ...current, ...nextFiles }));
     if (!clips.length) setSelectedId(additions[0].id);
     setClips((current) => [...current, ...additions]);
     setMessage(en ? "Videos added locally. Nothing was uploaded." : "Video များကို ဖုန်း Browser ထဲတွင်သာ ထည့်ပြီးပါပြီ။ Server သို့ Upload မလုပ်ထားပါ။");
@@ -249,15 +251,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr]">
         <label className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-4 text-sm font-semibold">
           <FilePlus2 className="h-5 w-5 text-primary"/>{en ? "Add video clips" : "Video Clip များ ထည့်မည်"}
-          <input className="sr-only" type="file" accept="video/*" multiple onChange={(event) => { addVideos(event.target.files); event.currentTarget.value = ""; }}/>
+          <input className="sr-only" type="file" accept="video/*" multiple disabled={!projectReady} onChange={(event) => { addVideos(event.target.files); event.currentTarget.value = ""; }}/>
         </label>
         <label className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-4 text-sm font-semibold">
           <Music2 className="h-5 w-5 text-primary"/>{en ? "Add music / audio" : "Music / Audio ထည့်မည်"}
-          <input className="sr-only" type="file" accept="audio/*" multiple onChange={(event) => { Array.from(event.target.files ?? []).forEach(addAudio); event.currentTarget.value = ""; }}/>
+          <input className="sr-only" type="file" accept="audio/*" multiple disabled={!projectReady} onChange={(event) => { Array.from(event.target.files ?? []).forEach(addAudio); event.currentTarget.value = ""; }}/>
         </label>
       </div>
 
-      {(message || saveMessage) && <p role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{message || saveMessage}</p>}
+      {(!projectReady || message || saveMessage) && <p role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{!projectReady ? (en ? "Restoring local project…" : "သိမ်းထားသော Project ကို ပြန်ဖွင့်နေပါသည်…") : (message || saveMessage)}</p>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
         <div className="space-y-2">
