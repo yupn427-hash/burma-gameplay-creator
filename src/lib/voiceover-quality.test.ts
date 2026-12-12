@@ -22,7 +22,7 @@ function makePcmWav(samples: Int16Array, sampleRate = 16_000, channels = 1): Blo
   view.setUint16(34, 16, true);
   writeText(36, "data");
   view.setUint32(40, dataBytes, true);
-  return new Blob([header, samples.buffer], { type: "audio/wav" });
+  return new Blob([header, samples.slice().buffer as ArrayBuffer], { type: "audio/wav" });
 }
 
 describe("Voice Over deterministic quality analysis", () => {
