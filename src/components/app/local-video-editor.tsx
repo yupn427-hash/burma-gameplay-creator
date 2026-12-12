@@ -82,6 +82,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const exportProgressRef = useRef(-1);
   const playheadRef = useRef(0);
   const clipsRef = useRef<LocalClip[]>([]);
+  const selectedClipRef = useRef<LocalClip | undefined>(undefined);
+  const selectedSourceRef = useRef<LocalSource | undefined>(undefined);
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
@@ -110,6 +112,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const activeTexts = getActiveTextLayers(textLayers, playhead);
   audioTracksRef.current = audioTracks;
   clipsRef.current = clips;
+  selectedClipRef.current = selectedClip;
+  selectedSourceRef.current = selectedSource;
   const previewFadeOpacity = selectedClip && videoRef.current ? getClipTransitionOpacity(selectedClip, videoRef.current.currentTime) : 0;
   const estimatedExportBytes = useMemo(() => {
     try { return estimateLocalExportBytes(totalDuration, exportBitrate, exportAudioBitrate); }
@@ -187,17 +191,19 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !selectedClip || !selectedSource) return;
+    const currentClip = selectedClipRef.current;
+    const currentSource = selectedSourceRef.current;
+    if (!video || !currentClip || !currentSource) return;
     video.pause();
     setPreviewPlaying(false);
-    if (video.src !== selectedSource.url) video.src = selectedSource.url;
+    if (video.src !== currentSource.url) video.src = currentSource.url;
     const seek = () => {
       Object.values(audioElementsRef.current).forEach((audio) => audio?.pause());
-      const requestedTime = pendingSeekRef.current ?? selectedClip.start;
+      const requestedTime = pendingSeekRef.current ?? currentClip.start;
       pendingSeekRef.current = null;
       video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
-      video.playbackRate = getClipSpeed(selectedClip);
-      const restoredTimelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start) / getClipSpeed(selectedClip);
+      video.playbackRate = getClipSpeed(currentClip);
+      const restoredTimelineTime = getTimelineClipStart(clipsRef.current, currentClip.id) + Math.max(0, requestedTime - currentClip.start) / getClipSpeed(currentClip);
       playheadRef.current = restoredTimelineTime;
       setPlayhead(restoredTimelineTime);
       if (isPlayingRef.current) {
@@ -219,7 +225,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   }, [selectedId, selectedSource?.url, selectedClip?.start]);
 
   useEffect(() => {
-    if (videoRef.current && selectedClip) videoRef.current.playbackRate = getClipSpeed(selectedClip);
+    const currentClip = selectedClipRef.current;
+    if (videoRef.current && currentClip) videoRef.current.playbackRate = getClipSpeed(currentClip);
   }, [selectedClip?.id, selectedClip?.speed]);
 
   const addVideos = (list: FileList | null) => {
@@ -387,7 +394,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const volume = selectedClip ? getClipVideoVolume(selectedClip) : 1;
+    const currentClip = selectedClipRef.current;
+    const volume = currentClip ? getClipVideoVolume(currentClip) : 1;
     const graph = videoAudioGraphRef.current;
     if (graph && audioContextRef.current) {
       video.volume = 1;
@@ -639,7 +647,6 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         ensureNotCancelled();
       }
-      let audioDestination: MediaStreamAudioDestinationNode;
       const exportAudioTracks = audioTracksRef.current.map((track) => {
         const element = audioElementsRef.current[track.id];
         const duration = element?.duration ?? track.sourceDuration;
@@ -653,9 +660,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       audioContextRef.current = audioContext;
       if (audioContext.state === "suspended") await audioContext.resume();
       ensureNotCancelled();
-      const destination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
-      audioDestinationRef.current = destination;
-      audioDestination = destination;
+      const audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
+      audioDestinationRef.current = audioDestination;
       if (!videoAudioGraphRef.current) {
         const source = audioContext.createMediaElementSource(activeVideo);
         const gain = audioContext.createGain();
