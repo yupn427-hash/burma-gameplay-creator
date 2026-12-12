@@ -172,7 +172,8 @@ describe("Voice Over TTS API", () => {
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("test-gemini-key");
     const requestBody = JSON.parse(String(init.body));
-    expect(requestBody.contents[0].parts[0].text).toBe("natural Burmese narrator\n\nမင်္ဂလာပါ gamers");
+    expect(requestBody.contents[0].parts[0].text).toBe("မင်္ဂလာပါ gamers");
+    expect(requestBody.contents[0].parts[0].speechMetadata).toEqual({ style: "natural Burmese narrator" });
     expect(requestBody.generationConfig.responseModalities).toEqual(["AUDIO"]);
     expect(requestBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
     await expect(response.json()).resolves.toMatchObject({
