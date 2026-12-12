@@ -661,7 +661,17 @@ export function Page() {
 
       let cached = partialChunksRef.current;
       if (!cached || cached.signature !== signature || cached.chunks.length !== chunks.length) {
-        const recoveredChunks = await loadVoiceoverRecovery(signature).catch(() => null);
+        let recoveredChunks = await loadVoiceoverRecovery(signature).catch(() => null);
+        if (recoveredChunks && recoveredChunks.length === chunks.length) {
+          try {
+            for (const segment of recoveredChunks) {
+              if (segment) await getVoiceoverWaveform(segment);
+            }
+          } catch {
+            recoveredChunks = null;
+            await deleteVoiceoverRecovery(signature).catch(() => undefined);
+          }
+        }
         cached = recoveredChunks && recoveredChunks.length === chunks.length
           ? { signature, chunks: recoveredChunks }
           : { signature, chunks: Array.from({ length: chunks.length }, () => null) };
