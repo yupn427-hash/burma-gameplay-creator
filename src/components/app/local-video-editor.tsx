@@ -933,12 +933,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         ? (en ? "WebCodecs is streaming the MP4 into local browser storage. Keep this page open." : "WebCodecs က MP4 ကို Browser Local Storage ထဲ တိုက်ရိုက်ရေးနေပါတယ်။ စာမျက်နှာကို ဖွင့်ထားပါ။")
         : (en ? "WebCodecs is rendering the MP4 locally." : "WebCodecs က MP4 ကို ဖုန်းထဲမှာ Render လုပ်နေပါတယ်။"));
       finishWebCodecsRef.current = () => { void finishWebCodecsExport(); };
-      if (audioSource) {
-        void audioSource.errorPromise.catch((error: unknown) => {
+      void audioSource.errorPromise.catch((error: unknown) => {
           exportFailureRef.current = error instanceof Error ? error.message : "WebCodecs audio encoder failed.";
           void cancelWebCodecsExport(exportFailureRef.current);
-        });
-      }
+      });
       playheadRef.current = 0;
       setPlayhead(0);
       isPlayingRef.current = true;
@@ -1116,7 +1114,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       </div>
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">{en ? "Local editing and MP4 export" : "Local Editing အခြေခံလုပ်ဆောင်ချက်"}</p>
-        <p>{en ? "Video clips, trim, split, reorder, timed text and multi-track audio are edited locally. MP4 export prefers WebCodecs H.264/AAC with local OPFS streaming, then falls back only to browser MP4/H.264 MediaRecorder; WebM is never produced. Clip speed, visual filters and fade-through-black transitions are supported. Audio preview synchronization is browser-timed, not sample-accurate. Xiaomi device runtime validation is still required. Selected media is never uploaded." : "Video Clip ထည့်ခြင်း၊ Trim၊ Split၊ အစီအစဉ်ပြောင်းခြင်း၊ အချိန်သတ်မှတ် Text နဲ့ Audio Track အများအပြားကို ဖုန်း Browser ထဲမှာပဲ Edit လုပ်နိုင်ပါတယ်။ MP4 Export မှာ WebCodecs H.264/AAC နဲ့ Local OPFS Streaming ကို အရင်သုံးပြီး မရမှ Browser MP4/H.264 MediaRecorder ကို အစားထိုးသုံးပါတယ်။ WebM မထုတ်ပါ။ Clip Speed၊ Visual Filter နဲ့ Fade Transition တွေ ပါဝင်ပါတယ်။ Audio Sync က Browser အချိန်ညှိမှုဖြစ်ပြီး Sample-accurate မဟုတ်ပါ။ Xiaomi ဖုန်းပေါ် Runtime စမ်းသပ်မှု ဆက်လိုအပ်ပါသေးတယ်။ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။ ရွေးထားတဲ့ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။"}
+        <p>{en ? "Video clips, trim, split, reorder, timed text and multi-track audio are edited locally. MP4 export prefers WebCodecs H.264/AAC with local OPFS streaming, then falls back only to browser MP4/H.264 MediaRecorder; WebM is never produced. Clip speed, visual filters, fade-through-black transitions, original video audio volume/mute and additional audio-track mixing are supported. Audio synchronization is browser-timed, not sample-accurate. Xiaomi device runtime validation is still required. Selected media is never uploaded." : "Video Clip ထည့်ခြင်း၊ Trim၊ Split၊ အစီအစဉ်ပြောင်းခြင်း၊ အချိန်သတ်မှတ် Text နဲ့ Audio Track အများအပြားကို ဖုန်း Browser ထဲမှာပဲ Edit လုပ်နိုင်ပါတယ်။ MP4 Export မှာ WebCodecs H.264/AAC နဲ့ Local OPFS Streaming ကို အရင်သုံးပြီး မရမှ Browser MP4/H.264 MediaRecorder ကို အစားထိုးသုံးပါတယ်။ WebM မထုတ်ပါ။ Clip Speed၊ Visual Filter၊ Fade Transition၊ မူရင်း Video အသံအတိုးအကျယ်/ပိတ်ခြင်းနဲ့ ထပ်ထည့်ထားတဲ့ Audio Track များ ရောစပ်ခြင်း ပါဝင်ပါတယ်။ Audio Sync က Browser အချိန်ညှိမှုဖြစ်ပြီး Sample-accurate မဟုတ်ပါ။ Xiaomi ဖုန်းပေါ် Runtime စမ်းသပ်မှု ဆက်လိုအပ်ပါသေးတယ်။ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။ ရွေးထားတဲ့ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။"}
         </p>
       </div>
     </section>
