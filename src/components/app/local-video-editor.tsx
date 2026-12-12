@@ -446,7 +446,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (!context) throw new Error("Could not initialize the export canvas.");
 
       if (audioTracks.length) {
-        for (const track of exportAudioTracks) {
+        for (const track of audioTracks) {
           const element = audioElementsRef.current[track.id];
           if (!element) throw new Error("An audio track is not ready: " + track.file.name);
           if (element.readyState < 1) await new Promise<void>((resolve, reject) => {
@@ -469,7 +469,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         if (audioContext.state === "suspended") await audioContext.resume();
         audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
         audioDestinationRef.current = audioDestination;
-        for (const track of audioTracks) {
+        for (const track of exportAudioTracks) {
           const element = audioElementsRef.current[track.id];
           if (!element) throw new Error("An audio track is not ready: " + track.file.name);
           if (!audioGraphRef.current[track.id]) {
