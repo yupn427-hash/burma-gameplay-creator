@@ -71,15 +71,19 @@ export function getAudioPlaybackState(
   };
 }
 
-export function getActiveTextLayer(layers: TextTimelineLayer[], timelineTime: number): TextTimelineLayer | null {
-  if (!Number.isFinite(timelineTime) || timelineTime < 0) return null;
-  return layers.find((layer) =>
+export function getActiveTextLayers(layers: TextTimelineLayer[], timelineTime: number): TextTimelineLayer[] {
+  if (!Number.isFinite(timelineTime) || timelineTime < 0) return [];
+  return layers.filter((layer) =>
     layer.text.trim().length > 0 &&
     Number.isFinite(layer.startAt) &&
     Number.isFinite(layer.endAt) &&
     timelineTime >= layer.startAt &&
     timelineTime < layer.endAt
-  ) ?? null;
+  );
+}
+
+export function getActiveTextLayer(layers: TextTimelineLayer[], timelineTime: number): TextTimelineLayer | null {
+  return getActiveTextLayers(layers, timelineTime)[0] ?? null;
 }
 
 export function validateTextTimelineLayer(layer: TextTimelineLayer): void {
