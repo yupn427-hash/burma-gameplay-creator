@@ -8,6 +8,11 @@ export type LocalVideoProjectRecord = {
   updatedAt: number;
 };
 
+export function getReferencedVideoFiles<T>(clips: Array<{ sourceKey: string }>, videoFiles: Record<string, T>): Record<string, T> {
+  const referenced = new Set(clips.map((clip) => clip.sourceKey));
+  return Object.fromEntries(Object.entries(videoFiles).filter(([key]) => referenced.has(key)));
+}
+
 const DATABASE_NAME = "burma-gameplay-local-editor";
 const DATABASE_VERSION = 1;
 const STORE_NAME = "projects";
