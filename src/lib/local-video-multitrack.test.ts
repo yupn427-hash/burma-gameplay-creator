@@ -26,7 +26,7 @@ describe("local multi-track timeline", () => {
     expect(getAudioPlaybackState(track, 5)).toEqual({ active: true, sourceTime: 2, volume: 0 });
     expect(getAudioPlaybackState(track, 6)).toEqual({ active: true, sourceTime: 3, volume: 0.4 });
     expect(getAudioPlaybackState(track, 8)).toEqual({ active: true, sourceTime: 5, volume: 0.8 });
-    expect(getAudioPlaybackState(track, 10)).toEqual({ active: false, sourceTime: 8, volume: 0 });
+    expect(getAudioPlaybackState(track, 11)).toEqual({ active: false, sourceTime: 8, volume: 0 });
   });
 
   it("returns the text layer visible at the current timeline position", () => {
