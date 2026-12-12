@@ -587,6 +587,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           }
         });
       }
+      ensureNotCancelled();
       activeVideo.currentTime = firstClip.start;
       activeVideo.playbackRate = getClipSpeed(firstClip);
       const dimensions = getExportDimensions(activeVideo.videoWidth || 1280, activeVideo.videoHeight || 720, exportResolution);
@@ -876,6 +877,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       webCodecsVideoSourceRef.current = videoSource;
       webCodecsAudioSourceRef.current = audioSource;
       await output.start();
+      if (exportCancelledRef.current) {
+        try { await output.cancel(); } catch { /* Output may already be cancelled. */ }
+        await outputHandle.removePartialFile();
+        webCodecsOutputRef.current = null;
+        webCodecsOutputHandleRef.current = null;
+        webCodecsVideoSourceRef.current = null;
+        webCodecsAudioSourceRef.current = null;
+        throw new Error(en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။");
+      }
       exportingRef.current = true;
       exportProgressRef.current = -1;
       webCodecsStartTimeRef.current = performance.now();
@@ -898,6 +908,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       isPlayingRef.current = true;
       syncAudioTracks(0, true);
       await args.activeVideo.play();
+      if (exportCancelledRef.current) return;
       setPreviewPlaying(true);
       const frameDuration = 1 / exportFps;
       let lastTimestamp = -frameDuration;
