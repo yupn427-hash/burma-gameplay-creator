@@ -189,7 +189,7 @@ export function analyzeVoiceoverScript(
   }
 
   return {
-    status: checks.some((check) => check.severity === "warning") ? "review" : "ready",
+    status: checks.length > 0 ? "review" : "ready",
     checks,
     burmeseCharacters,
     englishWords,
