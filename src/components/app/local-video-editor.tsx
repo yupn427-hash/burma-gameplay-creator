@@ -3,7 +3,7 @@ import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, 
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
 import { estimateLocalExportBytes, getExportDimensions, getMp4RecorderMimeType, validateLocalExportDuration, type LocalExportFps, type LocalExportResolution } from "@/lib/local-video-export";
-import { createLocalMp4Output, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
+import { createLocalMp4Output, LOCAL_MP4_BUFFER_TARGET_LIMIT, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
 import { canEncodeAudio, canEncodeVideo, CanvasSource, MediaStreamAudioTrackSource, type Output } from "mediabunny";
 import {
   getTimelineDuration,
@@ -89,6 +89,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const webCodecsVideoSourceRef = useRef<CanvasSource | null>(null);
   const webCodecsAudioSourceRef = useRef<MediaStreamAudioTrackSource | null>(null);
   const webCodecsFinalizingRef = useRef(false);
+  const completedOpfsCleanupRef = useRef<(() => Promise<void>) | null>(null);
   const webCodecsStartTimeRef = useRef(0);
   const webCodecsPauseStartedAtRef = useRef<number | null>(null);
   const webCodecsPausedDurationRef = useRef(0);
@@ -173,6 +174,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     sourceUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     audioUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
     if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    if (webCodecsOutputRef.current) void webCodecsOutputRef.current.cancel().then(() => webCodecsOutputHandleRef.current?.removePartialFile()).catch(() => undefined);
+    void completedOpfsCleanupRef.current?.();
     if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
     exportStreamRef.current?.getVideoTracks().forEach((track) => track.stop());
     void audioContextRef.current?.close();
@@ -495,6 +498,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setExportError("");
     setExportProgress(0);
     setExportUrl("");
+    void completedOpfsCleanupRef.current?.();
+    completedOpfsCleanupRef.current = null;
     exportCancelledRef.current = false;
     exportFailureRef.current = "";
     exportChunksRef.current = [];
@@ -765,6 +770,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (file.size > 1_073_741_824) throw new Error("The actual MP4 exceeded the 1 GB safety limit.");
       const outputBlob = new Blob([file], { type: "video/mp4" });
       setExportUrl(URL.createObjectURL(outputBlob));
+      if (outputHandle.storage === "opfs") completedOpfsCleanupRef.current = outputHandle.removePartialFile;
       const firstClip = clipsRef.current[0];
       setExportName((firstClip?.name.replace(/\.[^.]+$/, "") || "edited-video") + "-edited.mp4");
       setExportProgress(100);
@@ -917,6 +923,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
   const cancelExport = () => {
     if (!exportingRef.current) return;
+    if (webCodecsOutputRef.current) {
+      void cancelWebCodecsExport();
+      return;
+    }
     exportCancelledRef.current = true;
     exportingRef.current = false;
     if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
