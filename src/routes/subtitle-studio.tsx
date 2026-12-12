@@ -4,6 +4,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { AudioLines, Captions, Download, FileVideo, Scissors, Square, Upload, Video } from "lucide-react";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
+import { loadVoiceoverAudio, loadVoiceoverProjects } from "@/lib/voiceover-storage";
+import type { VoiceoverProject } from "@/lib/voiceover-history";
+import { buildScriptCaptionSegments, getWavDurationSeconds } from "@/lib/script-captions";
 
 export const Route = createFileRoute("/subtitle-studio")({
   head: () => seo("AI Subtitle Studio", "Burned-in subtitle ဖုံးကွယ်ပြီး AI subtitle အသစ်ထုတ်ပါ"),
@@ -36,6 +39,9 @@ function formatSrtTime(seconds: number) {
 function Page() {
   const en = useUiLanguage() === "en";
   const [file, setFile] = useState<File | null>(null);
+  const [voiceoverProjects, setVoiceoverProjects] = useState<VoiceoverProject[]>([]);
+  const [selectedVoiceoverId, setSelectedVoiceoverId] = useState("");
+  const [voiceoverAudio, setVoiceoverAudio] = useState<Blob | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [target, setTarget] = useState<TargetLanguage>("my");
   const [segments, setSegments] = useState<Segment[]>([]);
@@ -73,8 +79,16 @@ function Page() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const voiceoverSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const animationRef = useRef<number>(0);
 
+  useEffect(() => {
+    let active = true;
+    void loadVoiceoverProjects(localStorage.getItem("bgc-voiceover-projects-v1"))
+      .then((projects) => { if (active) { setVoiceoverProjects(projects); setSelectedVoiceoverId(projects[0]?.id ?? ""); } })
+      .catch(() => { if (active) toast.error(en ? "Could not read local Voice Over projects." : "Voice Over Project များကို ဖတ်မရပါ။"); });
+    return () => { active = false; };
+  }, [en]);
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
   useEffect(() => { const saved = localStorage.getItem("subtitle-upload-session"); if (!saved) return; try { const session = JSON.parse(saved) as { jobId?: string }; if (session.jobId) setUploadJobId(session.jobId); } catch { localStorage.removeItem("subtitle-upload-session"); } }, []);
   useEffect(() => () => { if (renderUrl) URL.revokeObjectURL(renderUrl); }, [renderUrl]);
@@ -121,6 +135,22 @@ function Page() {
     return audioDestinationRef.current!.stream;
   };
 
+
+  const importVoiceoverProject = async () => {
+    if (!selectedVoiceoverId) { toast.error(en ? "Choose a Voice Over project first." : "Voice Over Project ကို ရွေးပါ။"); return; }
+    try {
+      const project = voiceoverProjects.find((item) => item.id === selectedVoiceoverId);
+      if (!project) throw new Error(en ? "The selected Voice Over project is no longer available." : "ရွေးထားသော Voice Over Project ကို မတွေ့ပါ။");
+      const audio = await loadVoiceoverAudio(project.id);
+      if (!audio) throw new Error(en ? "This project has no saved WAV audio. Open Voice Over Studio and save or regenerate its audio first." : "ဒီ Project မှာ WAV အသံမသိမ်းထားပါ။ Voice Over Studio မှာ Audio ကို ပြန်သိမ်းပါ သို့မဟုတ် ပြန်ထုတ်ပါ။");
+      const duration = getWavDurationSeconds(await audio.slice(0, 44).arrayBuffer());
+      const captions = buildScriptCaptionSegments(project.script, duration, project.language);
+      if (!captions.length) throw new Error(en ? "No usable captions could be built from this script." : "ဒီ Script မှာ အသုံးပြုနိုင်တဲ့ Caption မထုတ်နိုင်ပါ။");
+      setVoiceoverAudio(audio); setSegments(captions); setTarget("none");
+      setProgress(en ? "Voice Over imported. Timing is estimated from WAV duration; review captions before export." : "Voice Over ကို ယူပြီးပါပြီ။ WAV ကြာချိန်အပေါ်မူတည်ပြီး Timing ခန့်မှန်းထားတာဖြစ်လို့ Export မလုပ်ခင် စစ်ဆေးပါ။");
+      toast.success(en ? "Voice Over imported without AI." : "Voice Over ကို AI မသုံးဘဲ တိုက်ရိုက်ယူပြီးပါပြီ။");
+    } catch (error) { toast.error(error instanceof Error ? error.message : (en ? "Voice Over import failed." : "Voice Over ယူ၍မရပါ။")); }
+  };
 
   const getAccessToken = async () => {
     const { data, error } = await supabase.auth.getSession();
@@ -372,6 +402,7 @@ function Page() {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     let audioStream = audioDestinationRef.current?.stream;
+    let voiceoverSource: AudioBufferSourceNode | null = null;
     if (!audioStream && video) audioStream = await getAudioCapture(video);
     if (!video || !canvas || !audioStream || !segments.length) {
       toast.error(en ? "Generate subtitles first." : "အရင်ဆုံး Subtitle ထုတ်ပါ။");
@@ -383,6 +414,14 @@ function Page() {
     }
     try {
       if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
+      if (voiceoverAudio) {
+        const context = audioContextRef.current, destination = audioDestinationRef.current;
+        if (!context || !destination) throw new Error("Audio mixer is unavailable.");
+        const voiceBuffer = await context.decodeAudioData(await voiceoverAudio.arrayBuffer());
+        if (voiceBuffer.duration > video.duration + 0.25) throw new Error(en ? "Voice Over is longer than the selected video. Trim the Voice Over or choose a longer video before export." : "Voice Over အသံကြာချိန်က Video ထက် ပိုရှည်နေပါတယ်။ Audio ကိုဖြတ်ပါ သို့မဟုတ် Video ပိုရှည်တာကို ရွေးပါ။");
+        voiceoverSource = context.createBufferSource(); voiceoverSource.buffer = voiceBuffer;
+        voiceoverSource.connect(destination); voiceoverSourceRef.current = voiceoverSource;
+      }
       const sourceWidth = video.videoWidth || 1280;
       const sourceHeight = video.videoHeight || 720;
       const requestedHeight = exportResolution === "original" ? 1080 : Number(exportResolution);
@@ -449,12 +488,13 @@ function Page() {
       setBusy("render");
       setProgress(en ? "Rendering in real time. Keep this page open until it finishes…" : "Video ကို အချိန်နဲ့အမျှ Render လုပ်နေပါတယ်။ ပြီးတဲ့အထိ ဒီစာမျက်နှာကို ဖွင့်ထားပါ…");
       video.currentTime = 0;
-      video.onended = () => { cancelAnimationFrame(animationRef.current); if (recorder.state !== "inactive") recorder.stop(); };
+      video.onended = () => { cancelAnimationFrame(animationRef.current); if (voiceoverSourceRef.current) { try { voiceoverSourceRef.current.stop(); } catch { /* already ended */ } voiceoverSourceRef.current = null; } if (recorder.state !== "inactive") recorder.stop(); };
       await video.play();
+      voiceoverSource?.start(0);
       draw();
     } catch (error) {
-      setBusy(null);
-      setProgress("");
+      if (voiceoverSourceRef.current) { try { voiceoverSourceRef.current.stop(); } catch { /* already ended */ } voiceoverSourceRef.current = null; }
+      setBusy(null); setProgress("");
       toast.error(error instanceof Error ? error.message : "Video render မအောင်မြင်ပါ။");
     }
   };
@@ -487,6 +527,18 @@ function Page() {
           {recording && <button type="button" onClick={stopCapture} className="inline-flex items-center gap-2 rounded-xl border border-destructive/40 px-4 py-3 text-sm font-bold text-destructive"><Square className="h-4 w-4"/>Stop</button>}
         </div>
         {busy !== null ? <NeonLoading variant={busy === "render" ? "video" : busy === "record" ? "audio" : "agent"} label={progress || (en ? "Processing..." : "လုပ်ဆောင်နေပါသည်…")} caption={busy === "render" ? (en ? "Rendering the subtitled video in your browser" : "Subtitle ပါသော Video ကို Browser ထဲတွင် Render လုပ်နေပါသည်") : busy === "record" ? (en ? "Capturing audio from the video" : "Video မှ အသံကို ဖမ်းယူနေပါသည်") : (en ? "Uploading extracted audio for background transcription" : "အသံဖိုင်ကို Background Transcription အတွက် တင်နေပါသည်")} /> : progress && <p className="text-xs text-muted-foreground">{progress}</p>}
+      </section>
+
+      <section className="panel space-y-3 p-4 sm:p-5">
+        <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary"><AudioLines className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "Import Voice Over · Code-only captions" : "Voice Over တိုက်ရိုက်ယူမည် · AI မပါ Auto Caption"}</h2><p className="text-xs text-muted-foreground">{en ? "Read saved WAV audio and the original script from this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ Voice Over WAV နဲ့ မူရင်း Script ကို တိုက်ရိုက်ယူပါ။"}</p></div></div>
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <select className="field w-full" value={selectedVoiceoverId} onChange={(event) => setSelectedVoiceoverId(event.target.value)} disabled={!voiceoverProjects.length}>
+            {voiceoverProjects.length === 0 ? <option value="">{en ? "No saved Voice Over projects" : "သိမ်းထားတဲ့ Voice Over Project မရှိသေးပါ"}</option> : voiceoverProjects.map((project) => <option key={project.id} value={project.id}>{project.title} · {new Date(project.updatedAt).toLocaleString()}</option>)}
+          </select>
+          <button type="button" onClick={() => void importVoiceoverProject()} disabled={!selectedVoiceoverId || busy !== null} className="esports-action rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50">{en ? "Import WAV + Auto Caption" : "WAV + Auto Caption ယူမည်"}</button>
+        </div>
+        <p className="text-xs text-muted-foreground">{en ? "Caption timing is estimated from the script and actual WAV duration. No Gemini, Groq or speech recognition is called." : "Script နဲ့ WAV ကြာချိန်ကို အခြေခံပြီး Caption Timing ခန့်မှန်းပါတယ်။ Gemini၊ Groq နဲ့ Speech Recognition API မသုံးပါ။"}</p>
+        {voiceoverAudio && <p className="text-xs text-emerald-600">{en ? "Voice Over audio will be mixed into the exported video." : "Video Export လုပ်တဲ့အခါ Voice Over အသံကို Video ထဲ ထည့်ပေးပါမယ်။"}</p>}
       </section>
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
