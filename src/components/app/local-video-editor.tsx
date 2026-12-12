@@ -76,6 +76,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
   const audioElementsRef = useRef<Record<string, HTMLAudioElement | null>>({});
+  const audioTracksRef = useRef<LocalAudio[]>([]);
   const sourceUrlsRef = useRef<string[]>([]);
   const audioUrlsRef = useRef<string[]>([]);
   const isPlayingRef = useRef(false);
@@ -86,6 +87,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const selectedAudio = audioTracks.find((track) => track.id === activeAudioId);
   const selectedText = textLayers.find((layer) => layer.id === selectedTextId);
   const activeTexts = getActiveTextLayers(textLayers, playhead);
+  audioTracksRef.current = audioTracks;
   const estimatedExportBytes = useMemo(() => {
     try { return estimateLocalExportBytes(totalDuration, exportBitrate, exportAudioBitrate); }
     catch { return 0; }
@@ -227,7 +229,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   };
 
   const syncAudioTracks = (timelineTime: number, shouldPlay: boolean) => {
-    audioTracks.forEach((track) => {
+    audioTracksRef.current.forEach((track) => {
       const audio = audioElementsRef.current[track.id];
       if (!audio) return;
       const state = getAudioPlaybackState(track, timelineTime);
@@ -312,7 +314,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     } else {
       isPlayingRef.current = false;
       setPreviewPlaying(false);
-      syncAudioTracks(playhead, false);
+      syncAudioTracks(playheadRef.current, false);
+      if (exportingRef.current && recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
     }
   };
 
@@ -442,8 +445,25 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Could not initialize the export canvas.");
 
-      let audioDestination: MediaStreamAudioDestinationNode | null = null;
       if (audioTracks.length) {
+        for (const track of exportAudioTracks) {
+          const element = audioElementsRef.current[track.id];
+          if (!element) throw new Error("An audio track is not ready: " + track.file.name);
+          if (element.readyState < 1) await new Promise<void>((resolve, reject) => {
+            const timeout = window.setTimeout(() => { cleanup(); reject(new Error("Timed out while reading audio metadata: " + track.file.name)); }, 15000);
+            const cleanup = () => { window.clearTimeout(timeout); element.removeEventListener("loadedmetadata", onLoaded); element.removeEventListener("error", onError); };
+            const onLoaded = () => { cleanup(); resolve(); };
+            const onError = () => { cleanup(); reject(new Error("Could not read audio metadata: " + track.file.name)); };
+            element.addEventListener("loadedmetadata", onLoaded, { once: true });
+            element.addEventListener("error", onError, { once: true });
+            element.load();
+          });
+        }
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      }
+      let audioDestination: MediaStreamAudioDestinationNode | null = null;
+      const exportAudioTracks = audioTracksRef.current;
+      if (exportAudioTracks.length) {
         const audioContext = audioContextRef.current ?? new AudioContext();
         audioContextRef.current = audioContext;
         if (audioContext.state === "suspended") await audioContext.resume();
@@ -671,11 +691,27 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">{en ? "Timeline" : "Editing Timeline"}</h3><span className="text-xs text-muted-foreground">{clips.length} {en ? "clips" : "Clip"} · {formatTime(totalDuration)}</span></div>
         <div className="space-y-2">
           <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">VIDEO</span><div className="flex min-h-14 gap-1 overflow-x-auto rounded-lg bg-secondary/40 p-1">{clips.length ? clips.map((clip, index) => <button type="button" key={clip.id} onClick={() => { setSelectedId(clip.id); setPlayhead(getTimelineClipStart(clips, clip.id)); }} className={"min-w-28 flex-1 rounded-md border p-2 text-left text-xs " + (selectedClip?.id === clip.id ? "border-primary bg-primary/15" : "border-border bg-card")}><span className="block truncate font-semibold">{index + 1}. {clip.name}</span><span className="text-muted-foreground">{formatTime(clip.end - clip.start)}</span></button>) : <span className="p-3 text-xs text-muted-foreground">{en ? "No video clips" : "Video Clip မရှိသေးပါ"}</span>}</div></div>
-          <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">AUDIO</span><div className="min-h-14 space-y-1 rounded-lg bg-secondary/40 p-2">{audioTracks.length ? audioTracks.map((track) => <div key={track.id} className={"flex items-center gap-2 rounded-md border p-2 text-xs " + (activeAudioId === track.id ? "border-emerald-500 bg-emerald-500/15" : "border-emerald-500/30 bg-emerald-500/5")}><AudioLines className="h-4 w-4 shrink-0 text-emerald-600"/><button type="button" onClick={() => setActiveAudioId(track.id)} className="min-w-0 flex-1 truncate text-left">{track.file.name}</button><span className="text-[10px] text-muted-foreground">{formatTime(track.startAt)} · {Math.round(track.volume * 100)}%</span><button type="button" onClick={() => { setAudioTracks((current) => current.filter((item) => item.id !== track.id)); if (activeAudioId === track.id) setActiveAudioId(""); audioElementsRef.current[track.id]?.pause(); delete audioElementsRef.current[track.id]; URL.revokeObjectURL(track.url); }} className="text-destructive"><Trash2 className="h-4 w-4"/></button></div>) : <span className="text-xs text-muted-foreground">{en ? "Add a music or audio file" : "Music / Audio မထည့်ရသေးပါ"}</span>}</div></div>
+          <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">AUDIO</span><div className="min-h-14 space-y-1 rounded-lg bg-secondary/40 p-2">{audioTracks.length ? audioTracks.map((track) => <div key={track.id} className={"flex items-center gap-2 rounded-md border p-2 text-xs " + (activeAudioId === track.id ? "border-emerald-500 bg-emerald-500/15" : "border-emerald-500/30 bg-emerald-500/5")}><AudioLines className="h-4 w-4 shrink-0 text-emerald-600"/><button type="button" onClick={() => setActiveAudioId(track.id)} className="min-w-0 flex-1 truncate text-left">{track.file.name}</button><span className="text-[10px] text-muted-foreground">{formatTime(track.startAt)} · {Math.round(track.volume * 100)}%</span><button type="button" onClick={() => { setAudioTracks((current) => current.filter((item) => item.id !== track.id)); if (activeAudioId === track.id) setActiveAudioId(""); audioElementsRef.current[track.id]?.pause(); const graph = audioGraphRef.current[track.id]; graph?.source.disconnect(); graph?.gain.disconnect(); delete audioGraphRef.current[track.id]; delete audioElementsRef.current[track.id]; URL.revokeObjectURL(track.url); }} className="text-destructive"><Trash2 className="h-4 w-4"/></button></div>) : <span className="text-xs text-muted-foreground">{en ? "Add a music or audio file" : "Music / Audio မထည့်ရသေးပါ"}</span>}</div></div>
           <div className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-2"><span className="pt-2 text-[11px] font-semibold text-muted-foreground">TEXT</span><div className="flex min-h-12 flex-wrap gap-2 rounded-lg border border-violet-500/30 bg-violet-500/10 p-2 text-xs">{textLayers.length ? textLayers.map((layer) => <button type="button" key={layer.id} onClick={() => { setSelectedTextId(layer.id); playheadRef.current = layer.startAt; setPlayhead(layer.startAt); const position = getTimelineClipAtTime(clips, layer.startAt); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) videoRef.current.currentTime = targetTime; } }} className={"rounded-md border px-2 py-1 " + (selectedTextId === layer.id ? "border-violet-500 bg-violet-500/20" : "border-violet-500/30")}>{layer.text.slice(0, 28)} · {formatTime(layer.startAt)}–{formatTime(layer.endAt)}</button>) : <span className="p-2 text-muted-foreground">{en ? "No text layers" : "စာတန်းမရှိသေးပါ"}</span>}</div></div>
         </div>
         {selectedAudio && <div className="space-y-2 border-t border-border pt-3"><p className="break-all text-xs font-semibold">{en ? "Audio track settings" : "Audio Track အပြင်အဆင်"} · {selectedAudio.file.name}</p><label className="block space-y-1 text-xs">{en ? "Timeline start" : "Timeline စတင်ချိန်"} · {selectedAudio.startAt.toFixed(1)}s<input aria-label="Audio start time" className="w-full accent-primary" type="range" min="0" max={Math.max(totalDuration + 30, selectedAudio.startAt)} step="0.1" value={selectedAudio.startAt} onChange={(event) => updateAudioSettings(selectedAudio.id, { startAt: Number(event.target.value) })}/></label>{selectedAudio.sourceDuration > 0 && <><label className="block space-y-1 text-xs">{en ? "Trim start" : "Audio အစဖြတ်"} · {selectedAudio.trimStart.toFixed(1)}s<input aria-label="Audio trim start" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - 0.1)} step="0.1" value={selectedAudio.trimStart} onChange={(event) => updateAudioSettings(selectedAudio.id, { trimStart: Number(event.target.value) })}/></label><label className="block space-y-1 text-xs">{en ? "Trim end" : "Audio အဆုံးဖြတ်"} · {selectedAudio.trimEnd.toFixed(1)}s<input aria-label="Audio trim end" className="w-full accent-primary" type="range" min={selectedAudio.trimStart + 0.1} max={selectedAudio.sourceDuration} step="0.1" value={selectedAudio.trimEnd} onChange={(event) => updateAudioSettings(selectedAudio.id, { trimEnd: Number(event.target.value) })}/></label></> }<label className="block space-y-1 text-xs">{en ? "Volume" : "အသံအတိုးအကျယ်"} · {Math.round(selectedAudio.volume * 100)}%<input aria-label="Audio volume" className="w-full accent-primary" type="range" min="0" max="1" step="0.01" value={selectedAudio.volume} onChange={(event) => updateAudioSettings(selectedAudio.id, { volume: Number(event.target.value) })}/></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs">{en ? "Fade in" : "အသံတဖြည်းဖြည်းတိုး"} · {selectedAudio.fadeIn.toFixed(1)}s<input aria-label="Audio fade in" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - selectedAudio.trimStart)} step="0.1" value={selectedAudio.fadeIn} onChange={(event) => updateAudioSettings(selectedAudio.id, { fadeIn: Number(event.target.value) })}/></label><label className="space-y-1 text-xs">{en ? "Fade out" : "အသံတဖြည်းဖြည်းလျော့"} · {selectedAudio.fadeOut.toFixed(1)}s<input aria-label="Audio fade out" className="w-full accent-primary" type="range" min="0" max={Math.max(0, selectedAudio.trimEnd - selectedAudio.trimStart)} step="0.1" value={selectedAudio.fadeOut} onChange={(event) => updateAudioSettings(selectedAudio.id, { fadeOut: Number(event.target.value) })}/></label></div></div>}
         {audioTracks.map((track) => <audio key={track.id} ref={(element) => { audioElementsRef.current[track.id] = element; }} src={track.url} preload="metadata" className="hidden" onLoadedMetadata={(event) => updateAudioDuration(track.id, event.currentTarget.duration)}/>)}
+      </div>
+      <canvas ref={exportCanvasRef} className="hidden" aria-hidden="true"/>
+      <div className="space-y-3 rounded-xl border border-primary/30 p-3">
+        <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{en ? "Export MP4" : "MP4 ဖိုင်ထုတ်မည်"}</h3><span className="text-xs text-muted-foreground">{en ? "Local · H.264" : "ဖုန်းထဲတွင်သာ · H.264"}</span></div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1 text-xs">{en ? "Resolution" : "Resolution"}<select className="field w-full" value={exportResolution} onChange={(event) => setExportResolution(event.target.value as LocalExportResolution)}><option value="720">720p</option><option value="1080">1080p</option><option value="1440">1440p</option><option value="2160">4K / 2160p</option></select></label>
+          <label className="space-y-1 text-xs">{en ? "Frame rate" : "FPS"}<select className="field w-full" value={exportFps} onChange={(event) => setExportFps(Number(event.target.value) as LocalExportFps)}><option value="24">24 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+          <label className="space-y-1 text-xs">{en ? "Video bitrate" : "Video Bitrate"} · {exportBitrate} Mbps<input aria-label="Video bitrate" className="w-full accent-primary" type="range" min="2" max="50" step="1" value={exportBitrate} onChange={(event) => setExportBitrate(Number(event.target.value))}/></label>
+          <label className="space-y-1 text-xs">{en ? "Audio bitrate" : "Audio Bitrate"}<select className="field w-full" value={exportAudioBitrate} onChange={(event) => setExportAudioBitrate(Number(event.target.value))}><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label>
+        </div>
+        <p className="text-xs text-muted-foreground">{en ? "Estimated file size: " : "ခန့်မှန်းဖိုင်အရွယ်အစား: "}<strong>{formatBytes(estimatedExportBytes)}</strong> · {en ? "Maximum 10 minutes / 1 GB. Actual codec support depends on your browser and phone." : "အများဆုံး ၁၀ မိနစ် / 1GB။ Codec ထောက်ပံ့မှုက Browser နဲ့ ဖုန်းပေါ် မူတည်ပါတယ်။"}</p>
+        {estimatedExportBytes > 1_073_741_824 && <p className="text-xs text-destructive">{en ? "Estimated output is over 1 GB. Reduce bitrate or duration." : "ခန့်မှန်းဖိုင်အရွယ်အစား 1GB ကျော်နေပါတယ်။ Bitrate သို့မဟုတ် ကြာချိန် လျှော့ပါ။"}</p>}
+        {exporting && <div className="space-y-2"><div className="flex justify-between text-xs"><span>{en ? "Rendering locally…" : "ဖုန်းထဲမှာ Render လုပ်နေသည်…"}</span><span className="tabular-nums">{exportProgress}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{ width: exportProgress + "%" }}/></div></div>}
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void renderMp4()} disabled={!projectReady || !clips.length || exporting || totalDuration <= 0 || totalDuration > 600 || estimatedExportBytes <= 0 || estimatedExportBytes > 1_073_741_824} className="esports-action rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-40">{en ? "Export MP4" : "MP4 ထုတ်မည်"}</button>{exporting && <button type="button" onClick={cancelExport} className="rounded-lg border border-destructive/40 px-3 py-2 text-xs font-semibold text-destructive">{en ? "Cancel export" : "Export ပယ်ဖျက်"}</button>}{exportUrl && <a href={exportUrl} download={exportName} className="rounded-lg border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-600">{en ? "Download MP4" : "MP4 ဒေါင်းလုဒ်"}</a>}</div>
+        {exportError && <p role="alert" className="text-xs text-destructive">{exportError}</p>}
+        {exportUrl && <video src={exportUrl} controls playsInline className="aspect-video w-full rounded-lg bg-black"/>}
       </div>
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">{en ? "Local editing foundation" : "Local Editing အခြေခံလုပ်ဆောင်ချက်"}</p>
