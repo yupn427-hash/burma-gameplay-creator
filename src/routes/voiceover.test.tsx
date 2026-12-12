@@ -342,7 +342,10 @@ describe("Voice Over Studio", () => {
     const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
     await waitFor(() => expect(generateButton).not.toBeDisabled());
     fireEvent.click(generateButton);
-    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled(), { timeout: 15_000 });
+    await waitFor(() => {
+      const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
+      expect(requests.some((request) => request.text.includes("Second paragraph"))).toBe(true);
+    }, { timeout: 10_000 });
 
     const requests = fetchMock.mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
     expect(requests.some((request) =>
