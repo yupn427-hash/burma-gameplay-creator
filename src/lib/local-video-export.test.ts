@@ -27,8 +27,9 @@ describe("local MP4 export helpers", () => {
   });
 
   it("selects only MP4 recorder types and never falls back to WebM", () => {
-    expect(getMp4RecorderMimeType((type) => type === "video/mp4;codecs=avc1")).toBe("video/mp4;codecs=avc1");
-    expect(getMp4RecorderMimeType((type) => type.includes("webm"))).toBeNull();
+    expect(getMp4RecorderMimeType((type) => type === "video/mp4;codecs=avc1", false)).toBe("video/mp4;codecs=avc1");
+    expect(getMp4RecorderMimeType((type) => type === "video/mp4;codecs=avc1", true)).toBeNull();
+    expect(getMp4RecorderMimeType((type) => type.includes("webm"), true)).toBeNull();
   });
 
   it("enforces the ten-minute and one-gigabyte local export limits", () => {
