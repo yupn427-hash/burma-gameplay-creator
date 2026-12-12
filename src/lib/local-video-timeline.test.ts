@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   getTimelineDuration,
+  getTimelineClipDuration,
+  getClipFilterCss,
+  getClipSpeed,
+  getClipTransitionOpacity,
+  validateClipSpeed,
   getTimelineClipAtTime,
   getTimelineClipStart,
   moveTimelineClip,
@@ -55,6 +60,40 @@ describe("local video timeline", () => {
     expect(getTimelineClipAtTime(clips, 4)).toEqual({ clip: clips[1], offset: 1 });
     expect(getTimelineClipAtTime(clips, 8)).toEqual({ clip: clips[1], offset: 5 });
     expect(getTimelineClipAtTime(clips, 8.01)).toBeNull();
+  });
+
+  it("calculates timeline duration using clip playback speed", () => {
+    const fast = { ...clip("fast", 0, 10), speed: 2 };
+    const slow = { ...clip("slow", 0, 10), speed: 0.5 };
+    expect(getClipSpeed(fast)).toBe(2);
+    expect(getTimelineClipDuration(fast)).toBe(5);
+    expect(getTimelineClipDuration(slow)).toBe(20);
+    expect(getTimelineDuration([fast, slow])).toBe(25);
+    expect(getTimelineClipStart([fast, slow], "slow")).toBe(5);
+    expect(getTimelineClipAtTime([fast, slow], 7)).toEqual({ clip: slow, offset: 2 });
+  });
+
+  it("defaults invalid persisted speeds to normal speed and validates user settings", () => {
+    expect(getClipSpeed({ ...clip("bad"), speed: 8 })).toBe(1);
+    expect(() => validateClipSpeed(0.1)).toThrow();
+    expect(() => validateClipSpeed(2.1)).toThrow();
+    expect(() => validateClipSpeed(1.5)).not.toThrow();
+  });
+
+  it("returns stable CSS filters for supported presets", () => {
+    expect(getClipFilterCss("none")).toBe("none");
+    expect(getClipFilterCss("grayscale")).toBe("grayscale(1)");
+    expect(getClipFilterCss("cinematic")).toContain("contrast");
+  });
+
+  it("calculates fade-through-black opacity using timeline time at clip speed", () => {
+    const item = { ...clip("fade", 0, 10), speed: 2, transitionIn: 1, transitionOut: 1 };
+    expect(getClipTransitionOpacity(item, 0)).toBe(1);
+    expect(getClipTransitionOpacity(item, 1)).toBe(0.5);
+    expect(getClipTransitionOpacity(item, 2)).toBe(0);
+    expect(getClipTransitionOpacity(item, 8)).toBe(0);
+    expect(getClipTransitionOpacity(item, 9)).toBe(0.5);
+    expect(getClipTransitionOpacity(item, 10)).toBe(1);
   });
 
   it("calculates total timeline duration from trimmed clip ranges", () => {
