@@ -40,12 +40,13 @@ export function estimateLocalExportBytes(
   return Math.ceil(durationSeconds * bitsPerSecond / 8 * 1.02);
 }
 
-export function getMp4RecorderMimeType(isTypeSupported: (mimeType: string) => boolean): string | null {
-  const candidates = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    "video/mp4;codecs=avc1",
-    "video/mp4",
-  ];
+export function getMp4RecorderMimeType(
+  isTypeSupported: (mimeType: string) => boolean,
+  hasAudio = true,
+): string | null {
+  const candidates = hasAudio
+    ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"]
+    : ["video/mp4;codecs=avc1.42E01E", "video/mp4;codecs=avc1", "video/mp4"];
   return candidates.find(isTypeSupported) ?? null;
 }
 
