@@ -2,9 +2,10 @@ export type LocalVideoProjectRecord = {
   id: "active";
   clips: import("@/lib/local-video-timeline").TimelineClip[];
   videoFiles: Record<string, File>;
-  audioTracks: Array<{ id: string; file: File }>;
+  audioTracks: Array<{ id: string; file: File; startAt?: number; trimStart?: number; trimEnd?: number; sourceDuration?: number; volume?: number; fadeIn?: number; fadeOut?: number }>;
   activeAudioId: string;
   overlayText: string;
+  textLayers?: import("@/lib/local-video-multitrack").TextTimelineLayer[];
   updatedAt: number;
 };
 
