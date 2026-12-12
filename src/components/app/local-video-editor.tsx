@@ -639,7 +639,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         ensureNotCancelled();
       }
-      let audioDestination: MediaStreamAudioDestinationNode | null = null;
+      let audioDestination: MediaStreamAudioDestinationNode;
       const exportAudioTracks = audioTracksRef.current.map((track) => {
         const element = audioElementsRef.current[track.id];
         const duration = element?.duration ?? track.sourceDuration;
@@ -720,7 +720,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
       ensureNotCancelled();
       const canvasStream = canvas.captureStream(exportFps);
-      const outputTracks = [...canvasStream.getVideoTracks(), ...(audioDestination?.stream.getAudioTracks() ?? [])];
+      const outputTracks = [...canvasStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()];
       const outputStream = new MediaStream(outputTracks);
       exportStreamRef.current = outputStream;
       const recorder = new MediaRecorder(outputStream, {
