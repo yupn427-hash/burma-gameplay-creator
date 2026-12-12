@@ -737,8 +737,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
                 advanceToNextClip();
               }
             }} onEnded={() => { if (isPlayingRef.current) advanceToNextClip(); }}/> : <div className="px-6 text-center text-sm text-white/60"><Video className="mx-auto mb-2 h-8 w-8"/>{en ? "Add a video to start editing" : "စတင် Edit လုပ်ရန် Video ထည့်ပါ"}</div>}
+{activeTexts.map((layer) => <div key={layer.id} className="pointer-events-none absolute inset-x-4 text-center font-bold" style={{ top: layer.position === "top" ? "8%" : layer.position === "center" ? "50%" : undefined, bottom: layer.position === "bottom" ? "8%" : undefined, transform: layer.position === "center" ? "translateY(-50%)" : undefined, color: layer.color, fontSize: layer.fontSize, textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{layer.text}</div>)}
             {previewFadeOpacity > 0 && <div className="pointer-events-none absolute inset-0 bg-black transition-opacity duration-100 ease-linear" style={{ opacity: previewFadeOpacity }} />}
-            {activeTexts.map((layer) => <div key={layer.id} className="pointer-events-none absolute inset-x-4 text-center font-bold" style={{ top: layer.position === "top" ? "8%" : layer.position === "center" ? "50%" : undefined, bottom: layer.position === "bottom" ? "8%" : undefined, transform: layer.position === "center" ? "translateY(-50%)" : undefined, color: layer.color, fontSize: layer.fontSize, textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{layer.text}</div>)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void togglePreview()} disabled={!selectedClip} className="esports-action inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-40">{previewPlaying ? <Pause className="h-4 w-4"/> : <Play className="h-4 w-4"/>}{previewPlaying ? (en ? "Pause" : "ခဏရပ်") : (en ? "Play" : "ဖွင့်မည်")}</button>
