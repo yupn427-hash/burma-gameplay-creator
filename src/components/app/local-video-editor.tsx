@@ -38,15 +38,17 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const [message, setMessage] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const sourceUrlsRef = useRef<string[]>([]);
+  const audioUrlsRef = useRef<string[]>([]);
   const selectedClip = clips.find((clip) => clip.id === selectedId) ?? clips[0];
   const selectedSource = selectedClip ? sources[selectedClip.sourceKey] : undefined;
   const totalDuration = useMemo(() => getTimelineDuration(clips), [clips]);
   const selectedAudio = audioTracks.find((track) => track.id === activeAudioId);
 
   useEffect(() => () => {
-    Object.values(sources).forEach((source) => URL.revokeObjectURL(source.url));
-    audioTracks.forEach((track) => URL.revokeObjectURL(track.url));
-  }, [sources, audioTracks]);
+    sourceUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    audioUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -74,22 +76,21 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       }
       const sourceKey = makeId();
       const url = URL.createObjectURL(file);
+      sourceUrlsRef.current.push(url);
       nextSources[sourceKey] = { file, url, duration: 0 };
       additions.push({ id: makeId(), name: file.name, sourceKey, start: 0, end: 0, sourceDuration: 0 });
     });
     if (!additions.length) return;
     setSources((current) => ({ ...current, ...nextSources }));
-    setClips((current) => {
-      const merged = [...current, ...additions];
-      if (!current.length) setSelectedId(merged[0].id);
-      return merged;
-    });
+    if (!clips.length) setSelectedId(additions[0].id);
+    setClips((current) => [...current, ...additions]);
     setMessage(en ? "Videos added locally. Nothing was uploaded." : "Video များကို ဖုန်း Browser ထဲတွင်သာ ထည့်ပြီးပါပြီ။ Server သို့ Upload မလုပ်ထားပါ။");
   };
 
   const addAudio = (file: File | undefined) => {
     if (!file || !file.type.startsWith("audio/")) return;
     const track = { id: makeId(), file, url: URL.createObjectURL(file) };
+    audioUrlsRef.current.push(track.url);
     setAudioTracks((current) => [...current, track]);
     setActiveAudioId(track.id);
   };
