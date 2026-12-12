@@ -84,7 +84,6 @@ export function getActiveTextLayer(layers: TextTimelineLayer[], timelineTime: nu
 
 export function validateTextTimelineLayer(layer: TextTimelineLayer): void {
   if (!layer.id.trim()) throw new Error("Text layer ID is required.");
-  if (!layer.text.trim()) throw new Error("Text layer content is required.");
   if (!Number.isFinite(layer.startAt) || !Number.isFinite(layer.endAt) || layer.startAt < 0 || layer.endAt <= layer.startAt) {
     throw new Error("Text layer timing must be a valid positive range.");
   }
