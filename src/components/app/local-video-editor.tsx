@@ -14,6 +14,7 @@ import {
   getClipTransform,
   getClipPreviewTransformCss,
   getClipTransitionOpacity,
+  getClipTransitionMotion,
   validateClipSpeed,
   getTimelineClipStart,
   getTimelineClipAtTime,
