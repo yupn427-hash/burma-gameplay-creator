@@ -9,6 +9,7 @@ import {
   getTimelineDuration,
   getTimelineClipDuration,
   getClipSpeed,
+  getClipVideoVolume,
   getClipFilterCss,
   getClipTransitionOpacity,
   validateClipSpeed,
@@ -84,6 +85,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
+  const videoAudioGraphRef = useRef<{ source: MediaElementAudioSourceNode; gain: GainNode } | null>(null);
   const webCodecsOutputRef = useRef<Output | null>(null);
   const webCodecsOutputHandleRef = useRef<LocalMp4OutputHandle | null>(null);
   const webCodecsVideoSourceRef = useRef<CanvasSource | null>(null);
@@ -371,6 +373,21 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     syncAudioTracks(playheadRef.current, false);
   };
 
+  const syncVideoAudio = (clip: LocalClip | undefined = selectedClip) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const volume = clip ? getClipVideoVolume(clip) : 1;
+    const graph = videoAudioGraphRef.current;
+    if (graph && audioContextRef.current) {
+      video.volume = 1;
+      graph.gain.gain.setTargetAtTime(volume, audioContextRef.current.currentTime, 0.025);
+    } else video.volume = volume;
+  };
+
+  useEffect(() => {
+    syncVideoAudio(selectedClip);
+  }, [selectedClip?.id, selectedClip?.videoVolume, selectedClip?.videoMuted]);
+
   const pauseWebCodecsClock = () => {
     if (webCodecsPauseStartedAtRef.current === null) webCodecsPauseStartedAtRef.current = performance.now();
     webCodecsAudioSourceRef.current?.pause();
@@ -413,6 +430,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       }
       isPlayingRef.current = true;
       try {
+        if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
+        syncVideoAudio(selectedClip);
         syncAudioTracks(playheadRef.current, true);
         await video.play();
         setPreviewPlaying(true);
@@ -1004,6 +1023,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" style={{ filter: getClipFilterCss(selectedClip?.filter) }} onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               const timelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, time - selectedClip.start) / getClipSpeed(selectedClip);
+              syncVideoAudio(selectedClip);
               playheadRef.current = timelineTime;
               setPlayhead(timelineTime);
               syncAudioTracks(timelineTime, isPlayingRef.current);
@@ -1030,6 +1050,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <p className="break-all text-xs font-semibold">{selectedClip.name}</p>
             <label className="block space-y-1 text-xs">{en ? "Trim start" : "အစဖြတ်မည့်နေရာ"} · {selectedClip.start.toFixed(1)}s<input className="w-full accent-primary" type="range" min="0" max={Math.max(0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.start} onChange={(event) => updateTrim("start", Number(event.target.value))}/></label>
             <label className="block space-y-1 text-xs">{en ? "Trim end" : "အဆုံးဖြတ်မည့်နေရာ"} · {selectedClip.end.toFixed(1)}s<input className="w-full accent-primary" type="range" min={Math.max(0, selectedClip.start + 0.1)} max={Math.max(selectedClip.start + 0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.end} onChange={(event) => updateTrim("end", Number(event.target.value))}/></label>
+            <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2">
+              <label className="block space-y-1 text-xs">{en ? "Original video audio" : "မူရင်း Video အသံ"} · {Math.round(getClipVideoVolume(selectedClip) * 100)}%<input aria-label="Original video audio volume" className="w-full accent-primary" type="range" min="0" max="1" step="0.01" value={selectedClip.videoVolume ?? 1} onChange={(event) => updateClipSettings({ videoVolume: Number(event.target.value) })}/></label>
+              <label className="flex items-center gap-2 text-xs"><input aria-label="Mute original video audio" type="checkbox" checked={selectedClip.videoMuted ?? false} onChange={(event) => updateClipSettings({ videoMuted: event.target.checked })}/>{en ? "Mute original clip audio" : "မူရင်း Video အသံပိတ်မည်"}</label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">{en ? "Playback speed" : "Playback Speed"}<select className="field w-full" value={selectedClip.speed ?? 1} onChange={(event) => updateClipSettings({ speed: Number(event.target.value) })}><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
               <label className="space-y-1 text-xs">{en ? "Video filter" : "Video Filter"}<select className="field w-full" value={selectedClip.filter ?? "none"} onChange={(event) => updateClipSettings({ filter: event.target.value as TimelineClip["filter"] })}><option value="none">{en ? "Original" : "မူရင်း"}</option><option value="grayscale">{en ? "Grayscale" : "အဖြူအမည်း"}</option><option value="sepia">Sepia</option><option value="vivid">{en ? "Vivid" : "အရောင်တောက်"}</option><option value="cinematic">Cinematic</option><option value="bright">{en ? "Bright" : "အလင်းတိုး"}</option></select></label>
