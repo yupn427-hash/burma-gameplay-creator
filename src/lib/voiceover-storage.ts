@@ -4,12 +4,16 @@ import {
 } from "@/lib/voiceover-history";
 
 const DATABASE_NAME = "bgc-voiceover-studio";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const PROJECT_STORE = "projects";
 const AUDIO_STORE = "audio";
+const RECOVERY_STORE = "recovery";
 const MAX_RECOVERED_AUDIO_PROJECTS = 8;
+const MAX_RECOVERY_BYTES = 24_000_000;
+const MAX_RECOVERY_CHUNKS = 128;
 
 type StoredAudio = { id: string; blob: Blob; savedAt: number };
+export type VoiceoverRecovery = { signature: string; chunks: Array<Blob | null>; savedAt: number };
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -25,6 +29,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!database.objectStoreNames.contains(AUDIO_STORE)) {
         database.createObjectStore(AUDIO_STORE, { keyPath: "id" });
+      }
+      if (!database.objectStoreNames.contains(RECOVERY_STORE)) {
+        database.createObjectStore(RECOVERY_STORE, { keyPath: "signature" });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -130,6 +137,69 @@ export async function deleteVoiceoverAudio(projectId: string): Promise<void> {
     const transaction = database.transaction(AUDIO_STORE, "readwrite");
     const done = transactionDone(transaction);
     transaction.objectStore(AUDIO_STORE).delete(projectId);
+    await done;
+  } finally {
+    database.close();
+  }
+}
+
+
+/**
+ * Persist generated WAV segments independently so a page reload or browser
+ * interruption does not discard already completed TTS work.
+ */
+export async function saveVoiceoverRecovery(
+  signature: string,
+  chunks: Array<Blob | null>,
+): Promise<void> {
+  const totalBytes = chunks.reduce((total, chunk) => total + (chunk?.size ?? 0), 0);
+  if (!signature || signature.length > 30_000 || chunks.length < 1
+    || chunks.length > MAX_RECOVERY_CHUNKS || totalBytes > MAX_RECOVERY_BYTES
+    || chunks.some((chunk) => chunk !== null && (chunk.size < 44 || chunk.type !== "audio/wav"))) {
+    throw new Error("The partial Voice Over recovery data exceeds local storage limits or contains an invalid WAV segment.");
+  }
+
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(RECOVERY_STORE, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(RECOVERY_STORE).put({
+      signature,
+      chunks,
+      savedAt: Date.now(),
+    } satisfies VoiceoverRecovery);
+    await done;
+  } finally {
+    database.close();
+  }
+}
+
+export async function loadVoiceoverRecovery(signature: string): Promise<Array<Blob | null> | null> {
+  if (!signature || signature.length > 30_000) return null;
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(RECOVERY_STORE, "readonly");
+    const done = transactionDone(transaction);
+    const stored = await requestResult(transaction.objectStore(RECOVERY_STORE).get(signature)) as VoiceoverRecovery | undefined;
+    await done;
+    if (!stored || stored.signature !== signature || !Array.isArray(stored.chunks)
+      || stored.chunks.length < 1 || stored.chunks.length > MAX_RECOVERY_CHUNKS
+      || stored.chunks.some((chunk) => chunk !== null && (!(chunk instanceof Blob) || chunk.size < 44 || chunk.type !== "audio/wav"))) {
+      return null;
+    }
+    return stored.chunks;
+  } finally {
+    database.close();
+  }
+}
+
+export async function deleteVoiceoverRecovery(signature: string): Promise<void> {
+  if (!signature || signature.length > 30_000) return;
+  const database = await openDatabase();
+  try {
+    const transaction = database.transaction(RECOVERY_STORE, "readwrite");
+    const done = transactionDone(transaction);
+    transaction.objectStore(RECOVERY_STORE).delete(signature);
     await done;
   } finally {
     database.close();
