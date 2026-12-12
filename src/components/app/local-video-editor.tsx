@@ -468,7 +468,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       }
       let audioDestination: MediaStreamAudioDestinationNode | null = null;
-      const exportAudioTracks = audioTracksRef.current;
+      const exportAudioTracks = audioTracksRef.current.map((track) => {
+        const element = audioElementsRef.current[track.id];
+        const duration = element?.duration ?? track.sourceDuration;
+        return Number.isFinite(duration) && duration > 0
+          ? { ...track, ...normalizeAudioSettings({ ...track, trimEnd: track.trimEnd > 0 ? track.trimEnd : duration }, duration) }
+          : track;
+      });
+      audioTracksRef.current = exportAudioTracks;
+      setAudioTracks(exportAudioTracks);
       if (exportAudioTracks.length) {
         const audioContext = audioContextRef.current ?? new AudioContext();
         audioContextRef.current = audioContext;
