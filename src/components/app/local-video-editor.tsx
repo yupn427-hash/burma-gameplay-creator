@@ -591,12 +591,16 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         if (!exportingRef.current) return;
         context.fillStyle = "#000000";
         context.fillRect(0, 0, canvas.width, canvas.height);
+        const timelinePosition = getTimelineClipAtTime(clipsRef.current, playheadRef.current);
+        const currentClip = timelinePosition?.clip;
+        context.filter = getClipFilterCss(currentClip?.filter);
         if (activeVideo.readyState >= 2 && activeVideo.videoWidth > 0) {
           const scale = Math.min(canvas.width / activeVideo.videoWidth, canvas.height / activeVideo.videoHeight);
           const drawWidth = activeVideo.videoWidth * scale;
           const drawHeight = activeVideo.videoHeight * scale;
           context.drawImage(activeVideo, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
         }
+        context.filter = "none";
         const activeLayers = getActiveTextLayers(textLayers, playheadRef.current);
         activeLayers.forEach((layer, index) => {
           const fontSize = Math.max(12, Math.round(layer.fontSize * canvas.width / 1280));
@@ -630,6 +634,11 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           });
           context.shadowBlur = 0;
         });
+        const fadeOpacity = currentClip ? getClipTransitionOpacity(currentClip, activeVideo.currentTime) : 0;
+        if (fadeOpacity > 0) {
+          context.fillStyle = "rgba(0, 0, 0, " + fadeOpacity + ")";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+        }
         const progress = Math.min(99, Math.floor(playheadRef.current / duration * 100));
         if (progress !== exportProgressRef.current) {
           exportProgressRef.current = progress;
@@ -732,6 +741,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <p className="break-all text-xs font-semibold">{selectedClip.name}</p>
             <label className="block space-y-1 text-xs">{en ? "Trim start" : "အစဖြတ်မည့်နေရာ"} · {selectedClip.start.toFixed(1)}s<input className="w-full accent-primary" type="range" min="0" max={Math.max(0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.start} onChange={(event) => updateTrim("start", Number(event.target.value))}/></label>
             <label className="block space-y-1 text-xs">{en ? "Trim end" : "အဆုံးဖြတ်မည့်နေရာ"} · {selectedClip.end.toFixed(1)}s<input className="w-full accent-primary" type="range" min={Math.max(0, selectedClip.start + 0.1)} max={Math.max(selectedClip.start + 0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.end} onChange={(event) => updateTrim("end", Number(event.target.value))}/></label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-xs">{en ? "Playback speed" : "Playback Speed"}<select className="field w-full" value={selectedClip.speed ?? 1} onChange={(event) => updateClipSettings({ speed: Number(event.target.value) })}><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              <label className="space-y-1 text-xs">{en ? "Video filter" : "Video Filter"}<select className="field w-full" value={selectedClip.filter ?? "none"} onChange={(event) => updateClipSettings({ filter: event.target.value as TimelineClip["filter"] })}><option value="none">{en ? "Original" : "မူရင်း"}</option><option value="grayscale">{en ? "Grayscale" : "အဖြူအမည်း"}</option><option value="sepia">Sepia</option><option value="vivid">{en ? "Vivid" : "အရောင်တောက်"}</option><option value="cinematic">Cinematic</option><option value="bright">{en ? "Bright" : "အလင်းတိုး"}</option></select></label>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1 text-xs">{en ? "Fade in" : "အစ Fade"} · {(selectedClip.transitionIn ?? 0).toFixed(2)}s<input aria-label="Clip fade in" className="w-full accent-primary" type="range" min="0" max="2" step="0.25" value={selectedClip.transitionIn ?? 0} onChange={(event) => updateClipSettings({ transitionIn: Number(event.target.value) })}/></label>
+              <label className="space-y-1 text-xs">{en ? "Fade out" : "အဆုံး Fade"} · {(selectedClip.transitionOut ?? 0).toFixed(2)}s<input aria-label="Clip fade out" className="w-full accent-primary" type="range" min="0" max="2" step="0.25" value={selectedClip.transitionOut ?? 0} onChange={(event) => updateClipSettings({ transitionOut: Number(event.target.value) })}/></label>
+            </div>
             <div className="flex gap-2"><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, -1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowLeft className="h-4 w-4"/>{en ? "Move left" : "ဘယ်ရွှေ့"}</button><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, 1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowRight className="h-4 w-4"/>{en ? "Move right" : "ညာရွှေ့"}</button></div>
           </> : <p className="text-xs text-muted-foreground">{en ? "Select a clip in the timeline." : "Timeline မှ Clip ကို ရွေးပါ။"}</p>}
           <div className="border-t border-border pt-3">
