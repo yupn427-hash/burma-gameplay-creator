@@ -671,7 +671,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         const gain = audioContext.createGain();
         source.connect(gain);
         gain.connect(audioContext.destination);
-        gain.connect(destination);
+        gain.connect(audioDestination);
         videoAudioGraphRef.current = { source, gain };
       }
       syncVideoAudio(firstClip);
@@ -683,7 +683,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           const gain = audioContext.createGain();
           source.connect(gain);
           gain.connect(audioContext.destination);
-          gain.connect(destination);
+          gain.connect(audioDestination);
           audioGraphRef.current[track.id] = { source, gain };
         }
       }
