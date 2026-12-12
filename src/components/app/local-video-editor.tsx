@@ -526,11 +526,13 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         activeVideo.pause();
         syncAudioTracks(playheadRef.current, false);
         if (exportCancelledRef.current) {
+          exportChunksRef.current = [];
           setExportError(exportFailureRef.current || (en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။"));
           return;
         }
         const outputType = recorder.mimeType || mimeType;
         const output = new Blob(exportChunksRef.current, { type: outputType });
+        exportChunksRef.current = [];
         if (!outputType.toLowerCase().startsWith("video/mp4") || output.size === 0) {
           setExportError(en ? "The browser did not produce a valid MP4 file." : "Browser က မှန်ကန်တဲ့ MP4 ဖိုင် မထုတ်ပေးနိုင်ပါ။");
           return;
