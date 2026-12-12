@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   getTimelineDuration,
+  getTimelineClipAtTime,
+  getTimelineClipStart,
   moveTimelineClip,
   removeTimelineClip,
   splitTimelineClip,
@@ -44,6 +46,14 @@ describe("local video timeline", () => {
     expect(moveTimelineClip(clips, "b", 1).map((item) => item.id)).toEqual(["a", "c", "b"]);
     expect(clips.map((item) => item.id)).toEqual(["a", "b", "c"]);
     expect(removeTimelineClip(clips, "b").map((item) => item.id)).toEqual(["a", "c"]);
+  });
+
+  it("maps timeline time across sequential clips", () => {
+    const clips = [clip("a", 2, 5), clip("b", 1, 6)];
+    expect(getTimelineClipStart(clips, "b")).toBe(3);
+    expect(getTimelineClipAtTime(clips, 0)).toEqual({ clip: clips[0], offset: 0 });
+    expect(getTimelineClipAtTime(clips, 4)).toEqual({ clip: clips[1], offset: 1 });
+    expect(getTimelineClipAtTime(clips, 8)).toBeNull();
   });
 
   it("calculates total timeline duration from trimmed clip ranges", () => {
