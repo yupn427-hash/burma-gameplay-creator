@@ -4,6 +4,7 @@ import {
   getTimelineClipDuration,
   getClipFilterCss,
   getClipSpeed,
+  getClipVideoVolume,
   getClipTransitionOpacity,
   validateClipSpeed,
   getTimelineClipAtTime,
@@ -71,6 +72,13 @@ describe("local video timeline", () => {
     expect(getTimelineDuration([fast, slow])).toBe(25);
     expect(getTimelineClipStart([fast, slow], "slow")).toBe(5);
     expect(getTimelineClipAtTime([fast, slow], 7)).toEqual({ clip: slow, offset: 2 });
+  });
+
+  it("normalizes original video audio volume and mute state", () => {
+    expect(getClipVideoVolume(clip("default"))).toBe(1);
+    expect(getClipVideoVolume({ ...clip("quiet"), videoVolume: 0.25 })).toBe(0.25);
+    expect(getClipVideoVolume({ ...clip("muted"), videoMuted: true, videoVolume: 1 })).toBe(0);
+    expect(getClipVideoVolume({ ...clip("invalid"), videoVolume: 4 })).toBe(1);
   });
 
   it("defaults invalid persisted speeds to normal speed and validates user settings", () => {
