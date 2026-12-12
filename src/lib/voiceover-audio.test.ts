@@ -71,7 +71,8 @@ function makeFiveMinuteWav(): string {
 describe("Gemini TTS WAV response validation", () => {
   it("builds the documented single-speaker Gemini 3.8 TTS request", () => {
     const request = buildGeminiTtsRequest("မင်္ဂလာပါ", "Kore", "clear and energetic");
-    expect(request.contents[0].parts[0].text).toBe("clear and energetic\n\nမင်္ဂလာပါ");
+    expect(request.contents[0].parts[0].text).toBe("မင်္ဂလာပါ");
+    expect(request.contents[0].parts[0].speechMetadata).toEqual({ style: "clear and energetic" });
     expect(request.generationConfig.responseModalities).toEqual(["AUDIO"]);
     expect(request.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
   });

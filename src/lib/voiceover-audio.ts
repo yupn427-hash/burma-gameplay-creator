@@ -40,7 +40,11 @@ export function extractGeminiAudioBytes(payload: unknown, observe?: AudioExtract
 export function buildGeminiTtsRequest(text: string, voice: string, style: string) {
   return {
     contents: [{
-      parts: [{ text: `${style}\n\n${text}` }],
+      role: "user",
+      parts: [{
+        text,
+        ...(style.trim() ? { speechMetadata: { style: style.trim() } } : {}),
+      }],
     }],
     generationConfig: {
       responseModalities: ["AUDIO"],
