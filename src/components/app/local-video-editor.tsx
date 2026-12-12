@@ -359,7 +359,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       setExportError(en ? "This browser does not support local video recording." : "ဒီ Browser မှာ Local Video Recording မထောက်ပံ့ပါ။");
       return;
     }
-    const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type));
+    const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), audioTracks.length > 0);
     if (!mimeType) {
       setExportError(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled to protect your MP4 requirement." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ MP4 လိုအပ်ချက်ကို ထိန်းထားရန် WebM အစားထိုးမထုတ်ပါ။");
       return;
