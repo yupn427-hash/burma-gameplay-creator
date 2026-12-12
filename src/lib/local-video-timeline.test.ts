@@ -53,7 +53,8 @@ describe("local video timeline", () => {
     expect(getTimelineClipStart(clips, "b")).toBe(3);
     expect(getTimelineClipAtTime(clips, 0)).toEqual({ clip: clips[0], offset: 0 });
     expect(getTimelineClipAtTime(clips, 4)).toEqual({ clip: clips[1], offset: 1 });
-    expect(getTimelineClipAtTime(clips, 8)).toBeNull();
+    expect(getTimelineClipAtTime(clips, 8)).toEqual({ clip: clips[1], offset: 5 });
+    expect(getTimelineClipAtTime(clips, 8.01)).toBeNull();
   });
 
   it("calculates total timeline duration from trimmed clip ranges", () => {
