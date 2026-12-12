@@ -161,13 +161,26 @@ export async function saveVoiceoverRecovery(
 
   const database = await openDatabase();
   try {
+    const readTransaction = database.transaction(RECOVERY_STORE, "readonly");
+    const readDone = transactionDone(readTransaction);
+    const existing = await requestResult(readTransaction.objectStore(RECOVERY_STORE).getAll()) as VoiceoverRecovery[];
+    await readDone;
+    const retainedSignatures = new Set(
+      existing
+        .filter((item) => item.signature !== signature)
+        .sort((left, right) => right.savedAt - left.savedAt)
+        .slice(0, 2)
+        .map((item) => item.signature),
+    );
     const transaction = database.transaction(RECOVERY_STORE, "readwrite");
     const done = transactionDone(transaction);
-    transaction.objectStore(RECOVERY_STORE).put({
-      signature,
-      chunks,
-      savedAt: Date.now(),
-    } satisfies VoiceoverRecovery);
+    const store = transaction.objectStore(RECOVERY_STORE);
+    store.put({ signature, chunks, savedAt: Date.now() } satisfies VoiceoverRecovery);
+    for (const item of existing) {
+      if (item.signature !== signature && !retainedSignatures.has(item.signature)) {
+        store.delete(item.signature);
+      }
+    }
     await done;
   } finally {
     database.close();
