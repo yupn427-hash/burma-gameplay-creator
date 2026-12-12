@@ -73,6 +73,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const [exportName, setExportName] = useState("edited-video.mp4");
   const [exportError, setExportError] = useState("");
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
   const exportCanvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const exportStreamRef = useRef<MediaStream | null>(null);
