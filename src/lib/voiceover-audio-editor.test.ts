@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "./voiceover-audio-editor";
 
-function makePcmWav(durationSeconds: number, sampleRate = 24_000): Blob {
+function makePcmWav(durationSeconds: number, sampleRate = 24_000, amplitude = 12_000): Blob {
   const frames = durationSeconds * sampleRate;
   const dataBytes = frames * 2;
   const header = new ArrayBuffer(44);
@@ -23,7 +23,7 @@ function makePcmWav(durationSeconds: number, sampleRate = 24_000): Blob {
   writeText(36, "data");
   view.setUint32(40, dataBytes, true);
   const samples = new Int16Array(frames);
-  samples.fill(12_000);
+  samples.fill(amplitude);
   return new Blob([header, samples.buffer], { type: "audio/wav" });
 }
 
@@ -84,7 +84,7 @@ describe("browser chunked WAV processing", () => {
   });
 
   it("rejects silent WAV normalization and invalid target ranges", async () => {
-    const silent = makePcmWav(new Int16Array(24_000));
+    const silent = makePcmWav(1, 24_000, 0);
     await expect(normalizeVoiceoverWav(silent)).rejects.toThrow(/silent WAV/);
     await expect(normalizeVoiceoverWav(makePcmWav(1), -5, -1)).rejects.toThrow(/RMS target/);
   });
