@@ -63,6 +63,7 @@ export function Page() {
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
   const [pronunciationGuide, setPronunciationGuide] = useState("");
+  const [paragraphDirections, setParagraphDirections] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
   const [scriptQaBusy, setScriptQaBusy] = useState(false);
@@ -184,6 +185,7 @@ export function Page() {
   const updateScript = (value: string) => {
     setScript(value);
     setSelectedTemplateId(null);
+    setParagraphDirections({});
     clearAudio();
   };
 
@@ -191,6 +193,7 @@ export function Page() {
     setActiveProjectId(null);
     audioRestoreRef.current = null;
     setSelectedTemplateId(template.id);
+    setParagraphDirections({});
     setScript(template.script);
     clearAudio();
   };
@@ -200,6 +203,7 @@ export function Page() {
     setActiveProjectId(null);
     audioRestoreRef.current = null;
     setSelectedTemplateId(`hero:${template.id}`);
+    setParagraphDirections({});
     setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus, template.title));
     setScriptLength("five-minute");
     clearAudio();
@@ -222,6 +226,7 @@ export function Page() {
       style,
       customStyle: customStyle.trim(),
       pronunciationGuide: pronunciationGuide.trim(),
+      paragraphDirections,
       scriptLength,
       updatedAt: now,
     };
@@ -240,6 +245,7 @@ export function Page() {
     setStyle(project.style);
     setCustomStyle(project.customStyle ?? "");
     setPronunciationGuide(project.pronunciationGuide ?? "");
+    setParagraphDirections(project.paragraphDirections ?? {});
     setScriptLength(project.scriptLength);
     setActiveProjectId(project.id);
     clearAudio();
@@ -597,6 +603,7 @@ export function Page() {
         style,
         customStyle: customStyle.trim(),
         pronunciationGuide: pronunciationGuide.trim(),
+        paragraphDirections,
         scriptLength,
         updatedAt: Date.now(),
       };
@@ -611,7 +618,7 @@ export function Page() {
         }
       });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle]);
+      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
       const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
 
@@ -631,6 +638,8 @@ export function Page() {
       const completedBeforeStart = cached.chunks.filter((item) => item !== null).length;
       setVoiceProgress({ completed: completedBeforeStart, total: chunks.length });
 
+      let chunkSearchOffset = 0;
+      let lastParagraphIndex = 0;
       for (const chunk of chunks) {
         if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
         if (cached.chunks[chunk.index]) continue;
@@ -638,12 +647,24 @@ export function Page() {
           completed: cached.chunks.filter((item) => item !== null).length,
           total: chunks.length,
         });
+        const chunkSourceOffset = requestedScript.indexOf(chunk.text, chunkSearchOffset);
+        const paragraphIndex = chunkSourceOffset >= 0
+          ? requestedScript.slice(0, chunkSourceOffset).split(/\n\s*\n/).length - 1
+          : lastParagraphIndex;
+        if (chunkSourceOffset >= 0) {
+          chunkSearchOffset = chunkSourceOffset + chunk.text.length;
+          lastParagraphIndex = paragraphIndex;
+        }
+        const paragraphDirection = paragraphDirections[String(paragraphIndex)]?.trim();
+        const chunkDeliveryStyle = paragraphDirection
+          ? `${deliveryStyle.slice(0, 145)}; Paragraph direction: ${paragraphDirection.slice(0, 80)}`.slice(0, 240)
+          : deliveryStyle;
         const segment = await callAudioWithRetry({
           action: "speak",
           text: chunk.text,
           language,
           voice,
-          style: deliveryStyle,
+          style: chunkDeliveryStyle,
         }, controller.signal);
         cached.chunks[chunk.index] = segment;
         partialChunksRef.current = cached;
@@ -691,7 +712,7 @@ export function Page() {
     } catch (error) {
       const requestedScript = script.trim();
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle]);
+      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
@@ -1036,6 +1057,9 @@ export function Page() {
             </select>
           </label>
           <p className="rounded-md bg-muted/50 p-2 text-xs leading-5">{scriptParagraphs[Math.min(paragraphIndex, scriptParagraphs.length - 1)]}</p>
+           <label className="block space-y-1 text-xs font-medium">{en ? "Voice direction for this paragraph (optional)" : "ဒီ Paragraph အတွက် အသံပြောဟန် (မဖြစ်မနေ မဟုတ်ပါ)"}
+             <textarea className="field min-h-16 w-full" maxLength={120} value={paragraphDirections[String(Math.min(paragraphIndex, scriptParagraphs.length - 1))] ?? ""} onChange={(event) => { setParagraphDirections((current) => ({ ...current, [String(Math.min(paragraphIndex, scriptParagraphs.length - 1))]: event.target.value })); clearAudio(); }} placeholder={en ? "Example: Slow down, sound calm, emphasize the final sentence." : "ဥပမာ - ဖြည်းဖြည်းပြောပါ၊ အေးဆေးတဲ့ဟန်ထားပြီး နောက်ဆုံးစာကြောင်းကို အလေးပေးပါ။"} />
+           </label>
           <label className="block space-y-1 text-xs font-medium">{en ? "Rewrite direction" : "ပြန်လည်ပြင်ဆင်ရန် ညွှန်ကြားချက်"}
             <textarea className="field min-h-16 w-full" maxLength={240} value={rewriteInstruction} onChange={(event) => setRewriteInstruction(event.target.value)} />
           </label>
