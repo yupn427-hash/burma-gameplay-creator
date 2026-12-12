@@ -100,11 +100,6 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setClips((current) => current.map((clip) => clip.id === clipId && clip.sourceDuration === 0
       ? { ...clip, sourceDuration: duration, end: duration }
       : clip));
-    setSources((current) => {
-      const clip = clips.find((item) => item.id === clipId);
-      if (!clip || !current[clip.sourceKey]) return current;
-      return current;
-    });
   };
 
   const updateTrim = (field: "start" | "end", value: number) => {
