@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   getActiveTextLayer,
+  getActiveTextLayers,
   getAudioPlaybackState,
   normalizeAudioSettings,
   validateTextTimelineLayer,
@@ -36,6 +37,7 @@ describe("local multi-track timeline", () => {
     expect(getActiveTextLayer(layers, 1)?.id).toBe("a");
     expect(getActiveTextLayer(layers, 2)?.id).toBe("b");
     expect(getActiveTextLayer(layers, 5)).toBeNull();
+    expect(getActiveTextLayers([...layers, { ...layers[1], id: "c", text: "Overlay" }], 3)).toHaveLength(2);
   });
 
   it("rejects invalid text layer timing, size, and color", () => {
