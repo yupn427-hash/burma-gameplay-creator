@@ -5,6 +5,8 @@ import {
   getClipFilterCss,
   getClipSpeed,
   getClipVideoVolume,
+  getClipTransform,
+  getClipPreviewTransformCss,
   getClipTransitionOpacity,
   validateClipSpeed,
   getTimelineClipAtTime,
@@ -72,6 +74,20 @@ describe("local video timeline", () => {
     expect(getTimelineDuration([fast, slow])).toBe(25);
     expect(getTimelineClipStart([fast, slow], "slow")).toBe(5);
     expect(getTimelineClipAtTime([fast, slow], 7)).toEqual({ clip: slow, offset: 2 });
+  });
+
+  it("normalizes crop, rotation, mirror and pan settings", () => {
+    const transform = getClipTransform({ ...clip("transform"), rotation: 90, mirrorHorizontal: true, zoom: 1.5, panX: 0.5, panY: -0.5 });
+    expect(transform).toEqual({ rotation: 90, mirrorHorizontal: true, mirrorVertical: false, zoom: 1.5, panX: 0.5, panY: -0.5 });
+    expect(getClipTransform({ ...clip("invalid-transform"), rotation: 45, zoom: 8, panX: 4 })).toMatchObject({ rotation: 0, zoom: 2, panX: 1 });
+    expect(getClipTransform({ ...clip("no-zoom-pan"), zoom: 1, panX: 0.8, panY: -0.8 })).toMatchObject({ panX: 0, panY: 0 });
+  });
+
+  it("fits rotated preview dimensions and includes mirror and crop transform", () => {
+    const css = getClipPreviewTransformCss({ ...clip("portrait"), rotation: 90, zoom: 1.5, panX: 0.5, mirrorVertical: true }, 1080, 1920, 1280, 720);
+    expect(css).toContain("rotate(90deg)");
+    expect(css).toContain("scaleX(1) scaleY(-1)");
+    expect(css).toContain("translate(12.5%, 0%)");
   });
 
   it("normalizes original video audio volume and mute state", () => {

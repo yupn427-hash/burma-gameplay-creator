@@ -11,7 +11,59 @@ export type TimelineClip = {
   transitionOut?: number;
   videoVolume?: number;
   videoMuted?: boolean;
+  rotation?: number;
+  mirrorHorizontal?: boolean;
+  mirrorVertical?: boolean;
+  zoom?: number;
+  panX?: number;
+  panY?: number;
 };
+
+export type ClipTransform = {
+  rotation: 0 | 90 | 180 | 270;
+  mirrorHorizontal: boolean;
+  mirrorVertical: boolean;
+  zoom: number;
+  panX: number;
+  panY: number;
+};
+
+export function getClipTransform(clip: TimelineClip | undefined): ClipTransform {
+  const rawRotation = clip?.rotation ?? 0;
+  const rotation = rawRotation === 90 || rawRotation === 180 || rawRotation === 270 ? rawRotation : 0;
+  const zoom = Number.isFinite(clip?.zoom) ? Math.min(2, Math.max(1, clip?.zoom ?? 1)) : 1;
+  const panX = Number.isFinite(clip?.panX) ? Math.min(1, Math.max(-1, clip?.panX ?? 0)) : 0;
+  const panY = Number.isFinite(clip?.panY) ? Math.min(1, Math.max(-1, clip?.panY ?? 0)) : 0;
+  return {
+    rotation,
+    mirrorHorizontal: clip?.mirrorHorizontal === true,
+    mirrorVertical: clip?.mirrorVertical === true,
+    zoom,
+    panX: zoom === 1 ? 0 : panX,
+    panY: zoom === 1 ? 0 : panY,
+  };
+}
+
+export function getClipPreviewTransformCss(
+  clip: TimelineClip | undefined,
+  sourceWidth: number,
+  sourceHeight: number,
+  containerWidth: number,
+  containerHeight: number,
+): string {
+  const transform = getClipTransform(clip);
+  let rotationFit = 1;
+  if ((transform.rotation === 90 || transform.rotation === 270)
+    && sourceWidth > 0 && sourceHeight > 0 && containerWidth > 0 && containerHeight > 0) {
+    const objectFitScale = Math.min(containerWidth / sourceWidth, containerHeight / sourceHeight);
+    const contentWidth = sourceWidth * objectFitScale;
+    const contentHeight = sourceHeight * objectFitScale;
+    rotationFit = Math.min(1, containerWidth / contentHeight, containerHeight / contentWidth);
+  }
+  const translateX = transform.panX * (transform.zoom - 1) * 50;
+  const translateY = transform.panY * (transform.zoom - 1) * 50;
+  return `translate(${translateX}%, ${translateY}%) rotate(${transform.rotation}deg) scale(${rotationFit * transform.zoom}) scaleX(${transform.mirrorHorizontal ? -1 : 1}) scaleY(${transform.mirrorVertical ? -1 : 1})`;
+}
 
 export function getClipVideoVolume(clip: TimelineClip): number {
   if (clip.videoMuted) return 0;
