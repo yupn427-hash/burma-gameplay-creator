@@ -126,6 +126,19 @@ describe("Voice Over Studio", () => {
     expect(screen.getByText(/script changed/i)).toBeInTheDocument();
   });
 
+  it("runs deterministic local script preflight without making an AI request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "ဒီနေ့ gameplay မှာ team fight ကို control လုပ်ပြီး objective ယူသွားမယ်။" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Run preflight/i }));
+    expect(await screen.findByText(/Local script preflight/i)).toBeInTheDocument();
+    expect(screen.getByText(/English words/i)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("renders four gaming templates and inserts the selected template", () => {
     render(<Page />);
 
