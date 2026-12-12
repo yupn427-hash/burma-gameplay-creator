@@ -18,10 +18,12 @@ export const Route = createFileRoute("/voiceover")({
 });
 
 type Language = "my" | "en" | "mixed";
-type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }>; findings?: ScriptQaFinding[]; overall?: "ready" | "needs_review" | "not_ready"; summary?: string };
+type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }>; findings?: ScriptQaFinding[]; overall?: "ready" | "needs_review" | "not_ready"; summary?: string; transcript?: string };
 type DiagnosticCheck = { id: string; status: "pass" | "fail" | "skipped"; message: string };
 type ScriptQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; explanation: string; recommendation: string };
 type ScriptQaReport = { findings: ScriptQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
+type PronunciationQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; heard: string; explanation: string; recommendation: string };
+type PronunciationQaReport = { transcript: string; findings: PronunciationQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -75,6 +77,11 @@ export function Page() {
   const [scriptPreflight, setScriptPreflight] = useState<{ signature: string; report: VoiceoverScriptPreflight } | null>(null);
   const [audioQualityReport, setAudioQualityReport] = useState<{ blob: Blob; report: VoiceoverAudioQuality } | null>(null);
   const [audioQualityBusy, setAudioQualityBusy] = useState(false);
+  const [pronunciationQaBusy, setPronunciationQaBusy] = useState(false);
+  const [pronunciationQaReport, setPronunciationQaReport] = useState<{ blob: Blob; signature: string; report: PronunciationQaReport } | null>(null);
+  const [selectedSentenceIndex, setSelectedSentenceIndex] = useState(0);
+  const [sentencePreviewUrl, setSentencePreviewUrl] = useState("");
+  const [sentencePreviewBlob, setSentencePreviewBlob] = useState<Blob | null>(null);
   const [voiceProgress, setVoiceProgress] = useState<{ completed: number; total: number } | null>(null);
   const [voicePartialMessage, setVoicePartialMessage] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
@@ -107,6 +114,7 @@ export function Page() {
   const [playbackError, setPlaybackError] = useState("");
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
   const scriptParagraphs = script.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  const scriptSentences = (script.match(/[^။.!?\\n]+[။.!?]?/gu) ?? []).map((sentence) => sentence.trim()).filter(Boolean);
   const [monitoringEvents, setMonitoringEvents] = useState(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -168,6 +176,7 @@ export function Page() {
     });
   }, [history, historyLoaded, en]);
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { if (sentencePreviewUrl) URL.revokeObjectURL(sentencePreviewUrl); }, [sentencePreviewUrl]);
   useEffect(() => () => { splitDownloads.forEach((item) => URL.revokeObjectURL(item.url)); }, [splitDownloads]);
   useEffect(() => () => { activeRequestRef.current?.abort(); }, []);
 
@@ -216,8 +225,16 @@ export function Page() {
     setCurrentTime(value);
   };
 
+  const clearSentencePreview = () => {
+    setSentencePreviewUrl("");
+    setSentencePreviewBlob(null);
+  };
+
   const updateScript = (value: string) => {
     setScript(value);
+    clearSentencePreview();
+    setSelectedSentenceIndex(0);
+    setPronunciationQaReport(null);
     setSelectedTemplateId(null);
     setParagraphDirections({});
     clearAudio();
@@ -447,6 +464,68 @@ export function Page() {
   const runScriptPreflight = () => {
     const signature = JSON.stringify([script.trim(), language]);
     setScriptPreflight({ signature, report: analyzeVoiceoverScript(script, language) });
+  };
+
+  const regenerateSelectedSentence = async () => {
+    const sentence = scriptSentences[selectedSentenceIndex];
+    if (!sentence || busy !== null) return;
+    const controller = new AbortController();
+    activeRequestRef.current = controller;
+    setBusy("speak");
+    try {
+      const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
+      const blob = await callAudioWithRetry({ action: "speak", text: sentence, language, voice, style: delivery }, controller.signal);
+      const url = URL.createObjectURL(blob);
+      clearSentencePreview();
+      setSentencePreviewBlob(blob);
+      setSentencePreviewUrl(url);
+      toast.success(en ? "Sentence preview regenerated. Your master WAV was not changed." : "ရွေးထားတဲ့ စာကြောင်းအသံ Preview အသစ် ရပါပြီ။ မူရင်း WAV ကို မပြောင်းထားပါ။");
+    } catch (error) {
+      if (controller.signal.aborted) toast.info(en ? "Sentence regeneration cancelled." : "စာကြောင်းအသံ ပြန်ထုတ်မှု ရပ်လိုက်ပါပြီ။");
+      else toast.error(error instanceof Error ? error.message : "Sentence regeneration failed.");
+    } finally {
+      if (activeRequestRef.current === controller) activeRequestRef.current = null;
+      setBusy(null);
+    }
+  };
+
+  const runPronunciationQa = async () => {
+    if (!audioBlob || pronunciationQaBusy) return;
+    if (audioBlob.size > 4_000_000) {
+      toast.error(en ? "Pronunciation QA currently accepts WAV files up to 4 MB. Use a shorter audio clip." : "Pronunciation QA အတွက် WAV ဖိုင် ၄ MB အောက်သာ လက်ခံပါသည်။ အသံအပိုင်းတိုကို အသုံးပြုပါ။");
+      return;
+    }
+    setPronunciationQaBusy(true);
+    try {
+      const audioBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = typeof reader.result === "string" ? reader.result : "";
+          const separator = dataUrl.indexOf(",");
+          if (separator < 0) reject(new Error("Could not encode the WAV file."));
+          else resolve(dataUrl.slice(separator + 1));
+        };
+        reader.onerror = () => reject(reader.error ?? new Error("Could not read the WAV file."));
+        reader.onabort = () => reject(new Error("WAV reading was aborted."));
+        reader.readAsDataURL(audioBlob);
+      });
+      const result = await callApi({ action: "pronunciation-qa", text: script.trim(), language, audioBase64 });
+      if (typeof result.transcript !== "string" || !Array.isArray(result.findings) || !result.overall || !result.summary) {
+        throw new Error(en ? "Gemini returned an incomplete pronunciation report." : "Gemini မှ အသံထွက် QA ရလဒ် မပြည့်စုံပါ။");
+      }
+      const report: PronunciationQaReport = {
+        transcript: result.transcript,
+        findings: result.findings as PronunciationQaFinding[],
+        overall: result.overall,
+        summary: result.summary,
+      };
+      setPronunciationQaReport({ blob: audioBlob, signature: JSON.stringify([script.trim(), language]), report });
+      toast.success(en ? "Speech transcription and pronunciation QA completed." : "အသံမှ စာသားပြန်ဖော်ခြင်းနဲ့ အသံထွက် QA စစ်ဆေးမှု ပြီးပါပြီ။");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : (en ? "Pronunciation QA failed." : "Pronunciation QA မအောင်မြင်ပါ။"));
+    } finally {
+      setPronunciationQaBusy(false);
+    }
   };
 
   const runAudioQualityCheck = async () => {
@@ -1128,6 +1207,22 @@ export function Page() {
           <button type="button" onClick={rewriteParagraph} disabled={busy !== null || !scriptParagraphs.length || rewriteInstruction.trim().length < 3} className="btn btn-secondary inline-flex items-center gap-2">
             <WandSparkles className="h-4 w-4" />{en ? "Rewrite selected paragraph" : "ရွေးထားတဲ့ Paragraph ကို ပြန်ရေးရန်"}
           </button>
+          {scriptSentences.length > 0 && <div className="space-y-2 rounded-md border border-primary/30 p-3">
+            <label className="block space-y-1 text-xs font-medium">{en ? "Select sentence to regenerate" : "အသံပြန်ထုတ်မည့် စာကြောင်းရွေးရန်"}
+              <select className="field w-full" value={Math.min(selectedSentenceIndex, scriptSentences.length - 1)} onChange={(event) => { setSelectedSentenceIndex(Number(event.target.value)); clearSentencePreview(); }}>
+                {scriptSentences.map((sentence, index) => <option key={index} value={index}>{(en ? "Sentence " : "စာကြောင်း ") + (index + 1) + " · " + sentence.slice(0, 72)}</option>)}
+              </select>
+            </label>
+            <p className="rounded-md bg-muted/50 p-2 text-xs leading-5">{scriptSentences[Math.min(selectedSentenceIndex, scriptSentences.length - 1)]}</p>
+            <button type="button" onClick={regenerateSelectedSentence} disabled={busy !== null || !scriptSentences.length} className="btn btn-secondary text-xs">
+              {busy === "speak" ? (en ? "Generating sentence..." : "စာကြောင်းအသံထုတ်နေသည်...") : (en ? "Regenerate selected sentence · 1 TTS request" : "ရွေးထားတဲ့ စာကြောင်းအသံ ပြန်ထုတ်ရန် · TTS ၁ ကြိမ်")}
+            </button>
+            {sentencePreviewUrl && sentencePreviewBlob && <div className="space-y-2 rounded-md bg-muted/40 p-2">
+              <p className="text-xs font-semibold">{en ? "New sentence preview · master audio unchanged" : "စာကြောင်းအသံ Preview အသစ် · မူရင်းအသံ မပြောင်းပါ"}</p>
+              <audio controls src={sentencePreviewUrl} className="w-full" />
+              <a href={sentencePreviewUrl} download="voiceover-sentence-preview.wav" className="btn btn-secondary inline-flex text-xs">{en ? "Download sentence WAV" : "စာကြောင်း WAV ဒေါင်းလုဒ်"}</a>
+            </div>}
+          </div>}
         </div>}
         <div className="space-y-2 rounded-lg border border-border p-3">
           <p className="text-xs font-semibold">{en ? "Insert speech cues at cursor" : "Cursor နေရာတွင် အသံညွှန်ကြားချက် ထည့်ရန်"}</p>
@@ -1212,6 +1307,25 @@ export function Page() {
             {audioQualityReport.report.findings.map((finding) => <p key={finding.id} className={finding.severity === "warning" ? "text-amber-600" : "text-muted-foreground"}>{finding.severity.toUpperCase()} · {finding.message}</p>)}
             {audioQualityReport.report.findings.length === 0 && <p className="text-emerald-600">{en ? "No signal-level warnings detected. This does not confirm speech clarity or pronunciation." : "Signal Level ပိုင်း သတိပေးချက် မတွေ့ပါ။ စကားပြောရှင်းလင်းမှုနဲ့ အသံထွက်မှန်ကန်မှုကို အတည်ပြုခြင်း မဟုတ်ပါ။"}</p>}
             <p className="text-muted-foreground">{en ? "Analysis runs locally in your browser and does not consume Gemini quota." : "စစ်ဆေးမှုကို Browser ထဲမှာပဲ လုပ်ဆောင်ပြီး Gemini Quota မသုံးပါ။"}</p>
+          </div>}
+        </div>
+        <div className="rounded-lg border border-primary/30 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold">{en ? "Speech & Burmese pronunciation QA · Gemini 3.8 Flash" : "စကားပြောစာသားနှင့် မြန်မာအသံထွက် QA · Gemini 3.8 Flash"}</span>
+            <button type="button" onClick={runPronunciationQa} disabled={pronunciationQaBusy || !audioBlob || script.trim().length < 2} className="btn btn-secondary text-xs">{pronunciationQaBusy ? (en ? "Listening and checking..." : "နားထောင်စစ်ဆေးနေသည်...") : (en ? "Transcribe & compare" : "အသံမှစာသားဖော်ပြီး နှိုင်းယှဉ်ရန်")}</button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">{en ? "Sends this WAV and the current script to Gemini for transcription and evidence-based comparison. Uses Gemini quota. WAV must be 4 MB or smaller; audio is not stored by this feature." : "ဒီ WAV ဖိုင်နဲ့ လက်ရှိ Script ကို Gemini ထံပို့ပြီး စာသားပြန်ဖော်ကာ သက်သေအထောက်အထားနဲ့ နှိုင်းယှဉ်စစ်ဆေးပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ WAV ၄ MB အောက်ဖြစ်ရပါမယ်။ ဒီ Feature က Audio ကို မသိမ်းပါ။"}</p>
+          {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), language]) && <div aria-live="polite" className="space-y-2 text-xs">
+            <p className="font-semibold">{pronunciationQaReport.report.overall.toUpperCase()} · {pronunciationQaReport.report.summary}</p>
+            <div className="rounded-md bg-muted/50 p-2 whitespace-pre-wrap">{pronunciationQaReport.report.transcript}</div>
+            {pronunciationQaReport.report.findings.map((finding, index) => <div key={index} className="rounded-md border border-border p-2 space-y-1">
+              <p className="font-semibold">{finding.severity.toUpperCase()} · {finding.category}</p>
+              <p>{en ? "Script" : "မူရင်း Script"}: {finding.evidence}</p>
+              <p>{en ? "Heard" : "ကြားရသည့်အသံ"}: {finding.heard}</p>
+              <p className="text-muted-foreground">{finding.explanation}</p>
+              <p>{finding.recommendation}</p>
+            </div>)}
+            {pronunciationQaReport.report.findings.length === 0 && <p className="text-emerald-600">{en ? "No clear text mismatch detected. Listen once yourself; automated transcription cannot fully judge naturalness or accent." : "စာသားကွာခြားမှု ထင်ရှားတာ မတွေ့ပါ။ သဘာဝကျမှုနဲ့ Accent ကို AI က အပြည့်အဝ မဆုံးဖြတ်နိုင်တာကြောင့် ကိုယ်တိုင်လည်း နားထောင်စစ်ဆေးပါ။"}</p>}
           </div>}
         </div>
         <div className="space-y-3 rounded-lg border border-border p-3">
