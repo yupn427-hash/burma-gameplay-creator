@@ -748,6 +748,173 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     }
   };
 
+  const finishWebCodecsExport = async () => {
+    if (webCodecsFinalizingRef.current) return;
+    const output = webCodecsOutputRef.current;
+    const outputHandle = webCodecsOutputHandleRef.current;
+    if (!output || !outputHandle) return;
+    webCodecsFinalizingRef.current = true;
+    exportingRef.current = false;
+    if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+    try {
+      await webCodecsVideoSourceRef.current?.close();
+      await webCodecsAudioSourceRef.current?.close();
+      await output.finalize();
+      const file = await outputHandle.getFile();
+      if (file.size === 0) throw new Error("WebCodecs produced an empty MP4 file.");
+      if (file.size > 1_073_741_824) throw new Error("The actual MP4 exceeded the 1 GB safety limit.");
+      const outputBlob = new Blob([file], { type: "video/mp4" });
+      setExportUrl(URL.createObjectURL(outputBlob));
+      const firstClip = clipsRef.current[0];
+      setExportName((firstClip?.name.replace(/\.[^.]+$/, "") || "edited-video") + "-edited.mp4");
+      setExportProgress(100);
+      setExportError("");
+      setMessage(en ? "WebCodecs MP4 export completed locally." : "WebCodecs MP4 Export ကို ဖုန်းထဲမှာ ပြီးစီးပါပြီ။");
+    } catch (error) {
+      exportFailureRef.current = error instanceof Error ? error.message : "WebCodecs MP4 finalization failed.";
+      try { await output.cancel(); } catch { /* Output may already be finalized. */ }
+      await outputHandle.removePartialFile();
+      setExportError(exportFailureRef.current);
+    } finally {
+      webCodecsOutputRef.current = null;
+      webCodecsOutputHandleRef.current = null;
+      webCodecsVideoSourceRef.current = null;
+      webCodecsAudioSourceRef.current = null;
+      webCodecsFinalizingRef.current = false;
+      finishWebCodecsRef.current = () => undefined;
+      webCodecsPauseStartedAtRef.current = null;
+      webCodecsPausedDurationRef.current = 0;
+      setExporting(false);
+      isPlayingRef.current = false;
+      setPreviewPlaying(false);
+      videoRef.current?.pause();
+      syncAudioTracks(playheadRef.current, false);
+    }
+  };
+
+  const cancelWebCodecsExport = async (failureMessage?: string) => {
+    if (webCodecsFinalizingRef.current) return;
+    const output = webCodecsOutputRef.current;
+    const outputHandle = webCodecsOutputHandleRef.current;
+    if (!output) return;
+    exportCancelledRef.current = true;
+    exportingRef.current = false;
+    if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+    videoRef.current?.pause();
+    isPlayingRef.current = false;
+    syncAudioTracks(playheadRef.current, false);
+    try { await webCodecsVideoSourceRef.current?.close(); } catch { /* Source may already be closed. */ }
+    try { await webCodecsAudioSourceRef.current?.close(); } catch { /* Source may already be closed. */ }
+    try { await output.cancel(); } catch { /* Output may already be finalized. */ }
+    await outputHandle?.removePartialFile();
+    webCodecsOutputRef.current = null;
+    webCodecsOutputHandleRef.current = null;
+    webCodecsVideoSourceRef.current = null;
+    webCodecsAudioSourceRef.current = null;
+    webCodecsFinalizingRef.current = false;
+    finishWebCodecsRef.current = () => undefined;
+    webCodecsPauseStartedAtRef.current = null;
+    webCodecsPausedDurationRef.current = 0;
+    setExporting(false);
+    setPreviewPlaying(false);
+    setExportError(failureMessage || (en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။"));
+  };
+
+  const startWebCodecsExport = async (args: {
+    canvas: HTMLCanvasElement;
+    activeVideo: HTMLVideoElement;
+    context: CanvasRenderingContext2D;
+    duration: number;
+    estimatedBytes: number;
+    firstClip: LocalClip;
+    audioDestination: MediaStreamAudioDestinationNode | null;
+  }) => {
+    const safeBaseName = args.firstClip.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60) || "video";
+    const opfsName = "bgc-" + Date.now() + "-" + safeBaseName + ".mp4";
+    const outputHandle = await createLocalMp4Output(opfsName, args.estimatedBytes);
+    webCodecsOutputHandleRef.current = outputHandle;
+    try {
+      const videoSource = new CanvasSource(args.canvas, {
+        codec: "avc",
+        bitrate: exportBitrate * 1_000_000,
+        hardwareAcceleration: "prefer-hardware",
+      });
+      const audioTrack = args.audioDestination?.stream.getAudioTracks()[0];
+      const audioSource = audioTrack ? new MediaStreamAudioTrackSource(audioTrack, {
+        codec: "aac",
+        bitrate: exportAudioBitrate * 1_000,
+        sampleRate: audioContextRef.current?.sampleRate ?? 48000,
+        numberOfChannels: 2,
+      }) : null;
+      const output = outputHandle.output;
+      output.addVideoTrack(videoSource, { frameRate: exportFps });
+      if (audioSource) output.addAudioTrack(audioSource);
+      webCodecsOutputRef.current = output;
+      webCodecsVideoSourceRef.current = videoSource;
+      webCodecsAudioSourceRef.current = audioSource;
+      await output.start();
+      exportingRef.current = true;
+      exportProgressRef.current = -1;
+      webCodecsStartTimeRef.current = performance.now();
+      webCodecsPausedDurationRef.current = 0;
+      webCodecsPauseStartedAtRef.current = null;
+      webCodecsFinalizingRef.current = false;
+      setExporting(true);
+      setMessage(args.estimatedBytes > LOCAL_MP4_BUFFER_TARGET_LIMIT
+        ? (en ? "WebCodecs is streaming the MP4 into local browser storage. Keep this page open." : "WebCodecs က MP4 ကို Browser Local Storage ထဲ တိုက်ရိုက်ရေးနေပါတယ်။ စာမျက်နှာကို ဖွင့်ထားပါ။")
+        : (en ? "WebCodecs is rendering the MP4 locally." : "WebCodecs က MP4 ကို ဖုန်းထဲမှာ Render လုပ်နေပါတယ်။"));
+      finishWebCodecsRef.current = () => { void finishWebCodecsExport(); };
+      if (audioSource) {
+        void audioSource.errorPromise.catch((error: unknown) => {
+          exportFailureRef.current = error instanceof Error ? error.message : "WebCodecs audio encoder failed.";
+          void cancelWebCodecsExport(exportFailureRef.current);
+        });
+      }
+      playheadRef.current = 0;
+      setPlayhead(0);
+      isPlayingRef.current = true;
+      syncAudioTracks(0, true);
+      await args.activeVideo.play();
+      setPreviewPlaying(true);
+      const frameDuration = 1 / exportFps;
+      let lastTimestamp = -frameDuration;
+      const captureFrame = async () => {
+        if (!exportingRef.current) return;
+        const currentVideo = videoRef.current;
+        if (!currentVideo || currentVideo.paused || currentVideo.readyState < 2) {
+          exportAnimationRef.current = requestAnimationFrame(() => { void captureFrame(); });
+          return;
+        }
+        const elapsed = Math.max(0, (performance.now() - webCodecsStartTimeRef.current - webCodecsPausedDurationRef.current) / 1000);
+        const timestamp = Math.floor(elapsed * exportFps) / exportFps;
+        if (timestamp >= args.duration || (!isPlayingRef.current && playheadRef.current >= args.duration - 0.1)) {
+          finishWebCodecsRef.current();
+          return;
+        }
+        if (timestamp > lastTimestamp) {
+          lastTimestamp = timestamp;
+          drawExportFrame(currentVideo, args.canvas, args.context, args.duration);
+          try {
+            await videoSource.add(timestamp, frameDuration);
+          } catch (error) {
+            exportFailureRef.current = error instanceof Error ? error.message : "WebCodecs video encoder failed.";
+            await cancelWebCodecsExport(exportFailureRef.current);
+            return;
+          }
+        }
+        exportAnimationRef.current = requestAnimationFrame(() => { void captureFrame(); });
+      };
+      exportAnimationRef.current = requestAnimationFrame(() => { void captureFrame(); });
+    } catch (error) {
+      if (webCodecsOutputRef.current) await cancelWebCodecsExport(error instanceof Error ? error.message : "WebCodecs export failed.");
+      else {
+        await outputHandle.removePartialFile();
+        webCodecsOutputHandleRef.current = null;
+      }
+      throw error;
+    }
+  };
+
   const cancelExport = () => {
     if (!exportingRef.current) return;
     exportCancelledRef.current = true;
