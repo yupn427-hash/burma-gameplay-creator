@@ -31,8 +31,9 @@ export async function createLocalMp4Output(
     let directory: FileSystemDirectoryHandle | null = null;
     try {
       const root = await storage.getDirectory();
-      directory = await root.getDirectoryHandle("burma-gameplay-local-exports", { create: true });
-      const fileHandle = await directory.getFileHandle(fileName, { create: true });
+      const opfsDirectory = await root.getDirectoryHandle("burma-gameplay-local-exports", { create: true });
+      directory = opfsDirectory;
+      const fileHandle = await opfsDirectory.getFileHandle(fileName, { create: true });
       const writable = await fileHandle.createWritable({ keepExistingData: false });
       const target = new StreamTarget(
         writable as unknown as WritableStream<StreamTargetChunk>,
@@ -43,7 +44,7 @@ export async function createLocalMp4Output(
         storage: "opfs",
         getFile: async () => fileHandle.getFile(),
         removePartialFile: async () => {
-          try { await directory.removeEntry(fileName); } catch { /* File may already be removed. */ }
+          try { await opfsDirectory.removeEntry(fileName); } catch { /* File may already be removed. */ }
         },
       };
     } catch {
