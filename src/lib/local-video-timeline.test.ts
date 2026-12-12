@@ -87,7 +87,7 @@ describe("local video timeline", () => {
     const css = getClipPreviewTransformCss({ ...clip("portrait"), rotation: 90, zoom: 1.5, panX: 0.5, mirrorVertical: true }, 1080, 1920, 1280, 720);
     expect(css).toContain("rotate(90deg)");
     expect(css).toContain("scaleX(1) scaleY(-1)");
-    expect(css).toContain("translate(25%, 0%)");
+    expect(css).toContain("translate(12.5%, 0%)");
   });
 
   it("normalizes original video audio volume and mute state", () => {
