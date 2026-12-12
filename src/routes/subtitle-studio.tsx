@@ -418,6 +418,7 @@ function Page() {
         const context = audioContextRef.current, destination = audioDestinationRef.current;
         if (!context || !destination) throw new Error("Audio mixer is unavailable.");
         const voiceBuffer = await context.decodeAudioData(await voiceoverAudio.arrayBuffer());
+        if (voiceBuffer.duration > video.duration + 0.25) throw new Error(en ? "Voice Over is longer than the selected video. Trim the Voice Over or choose a longer video before export." : "Voice Over အသံကြာချိန်က Video ထက် ပိုရှည်နေပါတယ်။ Audio ကိုဖြတ်ပါ သို့မဟုတ် Video ပိုရှည်တာကို ရွေးပါ။");
         voiceoverSource = context.createBufferSource(); voiceoverSource.buffer = voiceBuffer;
         voiceoverSource.connect(destination); voiceoverSourceRef.current = voiceoverSource;
       }
