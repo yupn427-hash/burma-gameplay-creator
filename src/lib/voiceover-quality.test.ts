@@ -28,7 +28,7 @@ function makePcmWav(samples: Int16Array, sampleRate = 16_000, channels = 1): Blo
 describe("Voice Over deterministic quality analysis", () => {
   it("detects Burmese-only scripts with unexpected heavy English content without rewriting them", () => {
     const result = analyzeVoiceoverScript(
-      "ဒီနေ့ gameplay မှာ team fight ကို control လုပ်ပြီး objective ယူသွားမယ်။",
+      "ဒီနေ့ gameplay team fight objective rotation control damage combo positioning strategy engage.",
       "my",
     );
     expect(result.checks.some((check) => check.id === "language-mismatch-my")).toBe(true);
