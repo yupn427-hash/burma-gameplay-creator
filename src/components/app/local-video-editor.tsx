@@ -3,7 +3,7 @@ import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, 
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
 import { estimateLocalExportBytes, getExportDimensions, getMp4RecorderMimeType, validateLocalExportDuration, type LocalExportFps, type LocalExportResolution } from "@/lib/local-video-export";
-import { createLocalMp4Output, LOCAL_MP4_BUFFER_TARGET_LIMIT, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
+import { createLocalMp4Output, LOCAL_MP4_BUFFER_TARGET_LIMIT, LocalMp4StorageError, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
 import { canEncodeAudio, canEncodeVideo, CanvasSource, MediaStreamAudioTrackSource, type Output } from "mediabunny";
 import {
   getTimelineDuration,
@@ -669,9 +669,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           await startWebCodecsExport({ canvas, activeVideo, context, duration, estimatedBytes, firstClip, audioDestination });
           return;
         } catch (error) {
-          if (webCodecsOutputRef.current || exportCancelledRef.current) throw error;
+          if (webCodecsOutputRef.current || exportCancelledRef.current || error instanceof LocalMp4StorageError) throw error;
           setMessage(en ? "WebCodecs local storage is unavailable; trying the browser MP4 recorder." : "WebCodecs Local Storage မရနိုင်သဖြင့် Browser MP4 Recorder ကို စမ်းသုံးနေပါတယ်။");
         }
+      }
+      if (estimatedBytes > LOCAL_MP4_BUFFER_TARGET_LIMIT) {
+        throw new LocalMp4StorageError(en ? "Large MP4 exports require WebCodecs and local OPFS streaming on this browser. Reduce bitrate or duration if these features are unavailable." : "ဒီ Browser မှာ 100MB ကျော် MP4 ထုတ်ရန် WebCodecs နဲ့ Local OPFS လိုအပ်ပါတယ်။ မထောက်ပံ့ပါက Bitrate သို့မဟုတ် ကြာချိန် လျှော့ပါ။");
       }
       if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
         throw new Error(en ? "This browser supports neither WebCodecs MP4 encoding nor MediaRecorder canvas recording." : "ဒီ Browser မှာ WebCodecs MP4 Encoding နဲ့ MediaRecorder Canvas Recording နှစ်မျိုးလုံး မထောက်ပံ့ပါ။");
