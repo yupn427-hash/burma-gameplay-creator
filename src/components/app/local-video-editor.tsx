@@ -196,7 +196,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       playheadRef.current = restoredTimelineTime;
       setPlayhead(restoredTimelineTime);
       if (isPlayingRef.current) {
-        void video.play().then(() => { resumeWebCodecsClock(); setPreviewPlaying(true); }).catch(() => {
+        void video.play().then(() => {
+          if (webCodecsPauseStartedAtRef.current !== null) {
+            webCodecsPausedDurationRef.current += performance.now() - webCodecsPauseStartedAtRef.current;
+            webCodecsPauseStartedAtRef.current = null;
+          }
+          webCodecsAudioSourceRef.current?.resume();
+          setPreviewPlaying(true);
+        }).catch(() => {
           isPlayingRef.current = false;
           setPreviewPlaying(false);
         });
