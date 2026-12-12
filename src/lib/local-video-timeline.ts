@@ -9,6 +9,7 @@ export type TimelineClip = {
   filter?: "none" | "grayscale" | "sepia" | "vivid" | "cinematic" | "bright";
   transitionIn?: number;
   transitionOut?: number;
+  transitionEffect?: "fade" | "zoom" | "slide-left" | "slide-right";
   videoVolume?: number;
   videoMuted?: boolean;
   rotation?: number;
@@ -50,6 +51,7 @@ export function getClipPreviewTransformCss(
   sourceHeight: number,
   containerWidth: number,
   containerHeight: number,
+  motion: ClipTransitionMotion = { scale: 1, translateX: 0, translateY: 0 },
 ): string {
   const transform = getClipTransform(clip);
   let rotationFit = 1;
@@ -60,9 +62,9 @@ export function getClipPreviewTransformCss(
     const contentHeight = sourceHeight * objectFitScale;
     rotationFit = Math.min(1, containerWidth / contentHeight, containerHeight / contentWidth);
   }
-  const translateX = transform.panX * (transform.zoom - 1) * 50;
-  const translateY = transform.panY * (transform.zoom - 1) * 50;
-  return `translate(${translateX}%, ${translateY}%) rotate(${transform.rotation}deg) scale(${rotationFit * transform.zoom}) scaleX(${transform.mirrorHorizontal ? -1 : 1}) scaleY(${transform.mirrorVertical ? -1 : 1})`;
+  const translateX = transform.panX * (transform.zoom - 1) * 50 + motion.translateX;
+  const translateY = transform.panY * (transform.zoom - 1) * 50 + motion.translateY;
+  return `translate(${translateX}%, ${translateY}%) rotate(${transform.rotation}deg) scale(${rotationFit * transform.zoom * motion.scale}) scaleX(${transform.mirrorHorizontal ? -1 : 1}) scaleY(${transform.mirrorVertical ? -1 : 1})`;
 }
 
 export function getClipVideoVolume(clip: TimelineClip): number {
@@ -95,8 +97,38 @@ export function getClipFilterCss(filter: TimelineClip["filter"]): string {
   }
 }
 
+export type ClipTransitionMotion = { scale: number; translateX: number; translateY: number };
+
+export function getClipTransitionMotion(clip: TimelineClip, sourceTime: number): ClipTransitionMotion {
+  if (!Number.isFinite(sourceTime)) return { scale: 1, translateX: 0, translateY: 0 };
+  const speed = getClipSpeed(clip);
+  const elapsed = Math.max(0, (sourceTime - clip.start) / speed);
+  const duration = getTimelineClipDuration(clip);
+  const fadeIn = Math.min(2, duration, Math.max(0, clip.transitionIn ?? 0));
+  const fadeOut = Math.min(2, duration, Math.max(0, clip.transitionOut ?? 0));
+  let progress: number | null = null;
+  let entering = false;
+  if (fadeIn > 0 && elapsed < fadeIn) {
+    progress = Math.min(1, Math.max(0, elapsed / fadeIn));
+    entering = true;
+  } else if (fadeOut > 0 && elapsed > duration - fadeOut) {
+    progress = Math.min(1, Math.max(0, (elapsed - (duration - fadeOut)) / fadeOut));
+  }
+  if (progress === null) return { scale: 1, translateX: 0, translateY: 0 };
+  switch (clip.transitionEffect ?? "fade") {
+    case "zoom":
+      return { scale: entering ? 1.12 - 0.12 * progress : 1 + 0.12 * progress, translateX: 0, translateY: 0 };
+    case "slide-left":
+      return { scale: 1, translateX: entering ? (progress - 1) * 100 : progress * 100, translateY: 0 };
+    case "slide-right":
+      return { scale: 1, translateX: entering ? (1 - progress) * 100 : -progress * 100, translateY: 0 };
+    default:
+      return { scale: 1, translateX: 0, translateY: 0 };
+  }
+}
+
 export function getClipTransitionOpacity(clip: TimelineClip, sourceTime: number): number {
-  if (!Number.isFinite(sourceTime)) return 0;
+  if (!Number.isFinite(sourceTime) || (clip.transitionEffect ?? "fade") !== "fade") return 0;
   const speed = getClipSpeed(clip);
   const elapsed = Math.max(0, (sourceTime - clip.start) / speed);
   const duration = getTimelineClipDuration(clip);
