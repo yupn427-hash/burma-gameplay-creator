@@ -132,15 +132,13 @@ export function Page() {
       durationMs: Math.max(0, Math.min(3_600_000, Math.floor(durationMs))),
       ...(errorMessage ? { errorCategory: classifyVoiceoverError(errorMessage) } : {}),
     };
-    setMonitoringEvents((current) => {
-      const updated = appendVoiceoverMonitorEvent(current, event);
-      try {
-        window.localStorage.setItem(VOICEOVER_MONITORING_KEY, JSON.stringify(updated));
-      } catch {
-        toast.info(en ? "Local generation metrics could not be saved in this browser." : "Generation Metrics ကို Browser ထဲတွင် သိမ်း၍မရပါ။");
-      }
-      return updated;
-    });
+    const updated = appendVoiceoverMonitorEvent(monitoringEvents, event);
+    setMonitoringEvents(updated);
+    try {
+      window.localStorage.setItem(VOICEOVER_MONITORING_KEY, JSON.stringify(updated));
+    } catch {
+      toast.info(en ? "Local generation metrics could not be saved in this browser." : "Generation Metrics ကို Browser ထဲတွင် သိမ်း၍မရပါ။");
+    }
   };
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
