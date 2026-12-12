@@ -8,7 +8,7 @@ import {
 
 export const LOCAL_MP4_BUFFER_TARGET_LIMIT = 100 * 1024 * 1024;
 
-export class LocalMp4StorageError extends Error {
+export class LocalMp4StorageError extends Error {}
 
 export type LocalMp4OutputHandle = {
   output: Output;
