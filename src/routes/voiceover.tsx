@@ -114,7 +114,7 @@ export function Page() {
   const [playbackError, setPlaybackError] = useState("");
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
   const scriptParagraphs = script.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
-  const scriptSentences = (script.match(/[^။.!?\n]+[။.!?]?/gu) ?? []).map((sentence) => sentence.trim()).filter(Boolean);
+  const scriptSentences = (script.match(/[^။.!?\\n]+[။.!?]?/gu) ?? []).map((sentence) => sentence.trim()).filter(Boolean);
   const [monitoringEvents, setMonitoringEvents] = useState(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -189,9 +189,6 @@ export function Page() {
     setIsPlaying(false);
     setPlaybackError("");
     setAudioQualityReport(null);
-    setPronunciationQaReport(null);
-    setSentencePreviewUrl("");
-    setSentencePreviewBlob(null);
     setAudioBlob(null);
     setAudioIsPreview(false);
     setWaveform([]);
@@ -470,7 +467,7 @@ export function Page() {
   };
 
   const regenerateSelectedSentence = async () => {
-    const sentence = scriptSentences[Math.min(selectedSentenceIndex, scriptSentences.length - 1)];
+    const sentence = scriptSentences[selectedSentenceIndex];
     if (!sentence || busy !== null) return;
     const controller = new AbortController();
     activeRequestRef.current = controller;

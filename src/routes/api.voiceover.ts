@@ -277,10 +277,15 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
               return fail("Gemini Audio QA ရလဒ် မပြည့်စုံပါ။", 502);
             }
             const verifiedFindings = report.findings.filter((finding) =>
-              sourceScript.includes(finding.evidence)
+              Boolean(finding)
+              && typeof finding === "object"
+              && typeof finding.evidence === "string"
               && finding.evidence.length > 0
-              && report.transcript!.includes(finding.heard)
+              && sourceScript.includes(finding.evidence)
+              && typeof finding.heard === "string"
               && finding.heard.length > 0
+              && report.transcript!.includes(finding.heard)
+              && typeof finding.category === "string"
               && ["omission", "substitution", "repetition", "unclear", "pronunciation"].includes(finding.category)
               && ["error", "warning", "suggestion"].includes(finding.severity)
               && typeof finding.explanation === "string"
