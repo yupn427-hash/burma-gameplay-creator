@@ -18,10 +18,10 @@ export function getExportDimensions(
   if (!Number.isFinite(sourceWidth) || !Number.isFinite(sourceHeight) || sourceWidth <= 0 || sourceHeight <= 0) {
     throw new Error("Source video dimensions must be positive finite numbers.");
   }
-  const targetHeight = Number(resolution);
-  const scale = targetHeight / sourceHeight;
+  const targetLongEdge = Number(resolution) * 16 / 9;
+  const scale = targetLongEdge / Math.max(sourceWidth, sourceHeight);
   const width = Math.max(2, Math.round((sourceWidth * scale) / 2) * 2);
-  const height = Math.max(2, Math.round(targetHeight / 2) * 2);
+  const height = Math.max(2, Math.round((sourceHeight * scale) / 2) * 2);
   if (width > 4096 || height > 4096) throw new Error("Output dimensions exceed the 4K limit.");
   return { width, height };
 }
