@@ -34,6 +34,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const [sources, setSources] = useState<Record<string, LocalSource>>({});
   const [sourceFiles, setSourceFiles] = useState<Record<string, File>>({});
   const [projectReady, setProjectReady] = useState(false);
+  const [restoreError, setRestoreError] = useState("");
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [saveMessage, setSaveMessage] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [audioTracks, setAudioTracks] = useState<LocalAudio[]>([]);
@@ -55,6 +57,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
   useEffect(() => {
     let cancelled = false;
+    setRestoreError("");
     void loadLocalVideoProject().then((saved) => {
       if (cancelled) return;
       if (saved) {
@@ -79,13 +82,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         setSelectedId(saved.clips[0]?.id ?? "");
         setSaveMessage("Project restored from this browser.");
       }
+      setProjectReady(true);
     }).catch(() => {
-      if (!cancelled) setSaveMessage("Local project restore failed. Existing browser storage may be unavailable.");
-    }).finally(() => {
-      if (!cancelled) setProjectReady(true);
+      if (!cancelled) setRestoreError("Local project restore failed. Editing and auto-save are paused to protect the saved project.");
     });
     return () => { cancelled = true; };
-  }, []);
+  }, [restoreAttempt]);
 
   useEffect(() => {
     if (!projectReady) return;
@@ -93,7 +95,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const record: LocalVideoProjectRecord = {
         id: "active",
         clips,
-        videoFiles: sourceFiles,
+        videoFiles: Object.fromEntries([...new Set(clips.map((clip) => clip.sourceKey))].filter((key) => sourceFiles[key]).map((key) => [key, sourceFiles[key]])),
         audioTracks: audioTracks.map(({ id, file }) => ({ id, file })),
         activeAudioId,
         overlayText,
@@ -202,6 +204,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const removeSelected = () => {
     if (!selectedClip) return;
     const next = removeTimelineClip(clips, selectedClip.id);
+    const retainedSourceKeys = new Set(next.map((clip) => clip.sourceKey));
+    Object.entries(sources).forEach(([key, source]) => {
+      if (!retainedSourceKeys.has(key)) URL.revokeObjectURL(source.url);
+    });
+    setSources((current) => Object.fromEntries(Object.entries(current).filter(([key]) => retainedSourceKeys.has(key))));
+    setSourceFiles((current) => Object.fromEntries(Object.entries(current).filter(([key]) => retainedSourceKeys.has(key))));
     setClips(next);
     setSelectedId(next[0]?.id ?? "");
     isPlayingRef.current = false;
@@ -267,7 +275,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         </label>
       </div>
 
-      {(!projectReady || message || saveMessage) && <p role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{!projectReady ? (en ? "Restoring local project…" : "သိမ်းထားသော Project ကို ပြန်ဖွင့်နေပါသည်…") : (message || saveMessage)}</p>}
+      {(!projectReady || restoreError || message || saveMessage) && <div role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{restoreError ? <div className="flex flex-wrap items-center justify-between gap-2"><span>{restoreError}</span><button type="button" onClick={() => setRestoreAttempt((attempt) => attempt + 1)} className="rounded-md border border-border px-3 py-2 font-semibold">{en ? "Retry restore" : "ပြန်ဖွင့်ရန် ထပ်ကြိုးစားမည်"}</button></div> : !projectReady ? (en ? "Restoring local project…" : "သိမ်းထားသော Project ကို ပြန်ဖွင့်နေပါသည်…") : (message || saveMessage)}</div>}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
         <div className="space-y-2">
