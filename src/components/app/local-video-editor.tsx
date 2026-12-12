@@ -668,7 +668,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           await startWebCodecsExport({ canvas, activeVideo, context, duration, estimatedBytes, firstClip, audioDestination });
           return;
         } catch (error) {
-          if (webCodecsOutputRef.current) throw error;
+          if (webCodecsOutputRef.current || exportCancelledRef.current) throw error;
           setMessage(en ? "WebCodecs local storage is unavailable; trying the browser MP4 recorder." : "WebCodecs Local Storage မရနိုင်သဖြင့် Browser MP4 Recorder ကို စမ်းသုံးနေပါတယ်။");
         }
       }
@@ -854,6 +854,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     const safeBaseName = args.firstClip.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60) || "video";
     const opfsName = "bgc-" + Date.now() + "-" + safeBaseName + ".mp4";
     const outputHandle = await createLocalMp4Output(opfsName, args.estimatedBytes);
+    if (exportCancelledRef.current) { await outputHandle.removePartialFile(); throw new Error(en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။"); }
     webCodecsOutputHandleRef.current = outputHandle;
     try {
       const videoSource = new CanvasSource(args.canvas, {
@@ -941,6 +942,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     if (!exportingRef.current) return;
     if (webCodecsOutputRef.current) {
       void cancelWebCodecsExport();
+      return;
+    }
+    if (webCodecsOutputHandleRef.current) {
+      exportCancelledRef.current = true;
+      exportingRef.current = false;
+      void webCodecsOutputHandleRef.current.removePartialFile();
+      webCodecsOutputHandleRef.current = null;
+      setExporting(false);
       return;
     }
     exportCancelledRef.current = true;
