@@ -40,8 +40,8 @@ export function getClipTransitionOpacity(clip: TimelineClip, sourceTime: number)
   const speed = getClipSpeed(clip);
   const elapsed = Math.max(0, (sourceTime - clip.start) / speed);
   const duration = getTimelineClipDuration(clip);
-  const fadeIn = Math.min(2, Math.max(0, clip.transitionIn ?? 0));
-  const fadeOut = Math.min(2, Math.max(0, clip.transitionOut ?? 0));
+  const fadeIn = Math.min(2, duration, Math.max(0, clip.transitionIn ?? 0));
+  const fadeOut = Math.min(2, duration, Math.max(0, clip.transitionOut ?? 0));
   let opacity = 0;
   if (fadeIn > 0 && elapsed < fadeIn) opacity = Math.max(opacity, 1 - elapsed / fadeIn);
   if (fadeOut > 0 && elapsed > duration - fadeOut) opacity = Math.max(opacity, (elapsed - (duration - fadeOut)) / fadeOut);
