@@ -19,7 +19,7 @@ describe("local MP4 export helpers", () => {
   });
 
   it("estimates output bytes including a small container overhead allowance", () => {
-    expect(estimateLocalExportBytes(60, 8, 192)).toBe(62_016_000);
+    expect(estimateLocalExportBytes(60, 8, 192)).toBe(62_668_800);
     expect(() => estimateLocalExportBytes(0, 8, 192)).toThrow();
     expect(() => estimateLocalExportBytes(60, 1, 192)).toThrow();
     expect(() => estimateLocalExportBytes(60, 8, 160)).toThrow();
