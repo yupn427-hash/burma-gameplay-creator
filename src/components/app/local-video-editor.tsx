@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AudioLines, ChevronDown, ChevronUp, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
+import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import {
   getTimelineDuration,
   moveTimelineClip,
@@ -192,6 +192,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <button type="button" onClick={splitAtPlayhead} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"><Scissors className="h-4 w-4"/>{en ? "Split" : "ခွဲမည်"}</button>
             <button type="button" onClick={removeSelected} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4"/>{en ? "Delete clip" : "ဖျက်မည်"}</button>
           </div>
+          <label className="block space-y-1 text-xs text-muted-foreground">{en ? "Playhead" : "Timeline နေရာရွေးရန်"}<input aria-label="Timeline playhead" className="w-full accent-primary" type="range" min={selectedClip?.start ?? 0} max={Math.max((selectedClip?.start ?? 0) + 0.1, selectedClip?.end ?? 0.1)} step="0.05" value={Math.min(playhead, selectedClip?.end ?? 0)} disabled={!selectedClip} onChange={(event) => { const value = Number(event.target.value); setPlayhead(value); if (videoRef.current) videoRef.current.currentTime = value; }}/></label>
         </div>
 
         <div className="space-y-3 rounded-xl border border-border p-3">
@@ -200,7 +201,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <p className="break-all text-xs font-semibold">{selectedClip.name}</p>
             <label className="block space-y-1 text-xs">{en ? "Trim start" : "အစဖြတ်မည့်နေရာ"} · {selectedClip.start.toFixed(1)}s<input className="w-full accent-primary" type="range" min="0" max={Math.max(0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.start} onChange={(event) => updateTrim("start", Number(event.target.value))}/></label>
             <label className="block space-y-1 text-xs">{en ? "Trim end" : "အဆုံးဖြတ်မည့်နေရာ"} · {selectedClip.end.toFixed(1)}s<input className="w-full accent-primary" type="range" min={Math.max(0, selectedClip.start + 0.1)} max={Math.max(selectedClip.start + 0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.end} onChange={(event) => updateTrim("end", Number(event.target.value))}/></label>
-            <div className="flex gap-2"><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, -1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ChevronUp className="h-4 w-4"/>{en ? "Move left" : "ဘယ်ရွှေ့"}</button><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, 1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ChevronDown className="h-4 w-4"/>{en ? "Move right" : "ညာရွှေ့"}</button></div>
+            <div className="flex gap-2"><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, -1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowLeft className="h-4 w-4"/>{en ? "Move left" : "ဘယ်ရွှေ့"}</button><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, 1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowRight className="h-4 w-4"/>{en ? "Move right" : "ညာရွှေ့"}</button></div>
           </> : <p className="text-xs text-muted-foreground">{en ? "Select a clip in the timeline." : "Timeline မှ Clip ကို ရွေးပါ။"}</p>}
           <div className="border-t border-border pt-3">
             <label className="mb-2 flex items-center gap-2 text-xs font-semibold"><Type className="h-4 w-4"/>{en ? "Text overlay" : "Video ပေါ် စာတန်းထည့်ရန်"}</label>
