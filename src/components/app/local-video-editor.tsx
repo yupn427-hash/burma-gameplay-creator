@@ -9,6 +9,7 @@ import {
   getTimelineDuration,
   getTimelineClipDuration,
   getClipSpeed,
+  getClipVideoVolume,
   getClipFilterCss,
   getClipTransitionOpacity,
   validateClipSpeed,
@@ -81,9 +82,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const exportProgressRef = useRef(-1);
   const playheadRef = useRef(0);
   const clipsRef = useRef<LocalClip[]>([]);
+  const selectedClipRef = useRef<LocalClip | undefined>(undefined);
+  const selectedSourceRef = useRef<LocalSource | undefined>(undefined);
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const audioGraphRef = useRef<Record<string, { source: MediaElementAudioSourceNode; gain: GainNode }>>({});
+  const videoAudioGraphRef = useRef<{ source: MediaElementAudioSourceNode; gain: GainNode } | null>(null);
   const webCodecsOutputRef = useRef<Output | null>(null);
   const webCodecsOutputHandleRef = useRef<LocalMp4OutputHandle | null>(null);
   const webCodecsVideoSourceRef = useRef<CanvasSource | null>(null);
@@ -108,6 +112,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const activeTexts = getActiveTextLayers(textLayers, playhead);
   audioTracksRef.current = audioTracks;
   clipsRef.current = clips;
+  selectedClipRef.current = selectedClip;
+  selectedSourceRef.current = selectedSource;
   const previewFadeOpacity = selectedClip && videoRef.current ? getClipTransitionOpacity(selectedClip, videoRef.current.currentTime) : 0;
   const estimatedExportBytes = useMemo(() => {
     try { return estimateLocalExportBytes(totalDuration, exportBitrate, exportAudioBitrate); }
@@ -185,17 +191,19 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !selectedClip || !selectedSource) return;
+    const currentClip = selectedClipRef.current;
+    const currentSource = selectedSourceRef.current;
+    if (!video || !currentClip || !currentSource) return;
     video.pause();
     setPreviewPlaying(false);
-    if (video.src !== selectedSource.url) video.src = selectedSource.url;
+    if (video.src !== currentSource.url) video.src = currentSource.url;
     const seek = () => {
       Object.values(audioElementsRef.current).forEach((audio) => audio?.pause());
-      const requestedTime = pendingSeekRef.current ?? selectedClip.start;
+      const requestedTime = pendingSeekRef.current ?? currentClip.start;
       pendingSeekRef.current = null;
       video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
-      video.playbackRate = getClipSpeed(selectedClip);
-      const restoredTimelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start) / getClipSpeed(selectedClip);
+      video.playbackRate = getClipSpeed(currentClip);
+      const restoredTimelineTime = getTimelineClipStart(clipsRef.current, currentClip.id) + Math.max(0, requestedTime - currentClip.start) / getClipSpeed(currentClip);
       playheadRef.current = restoredTimelineTime;
       setPlayhead(restoredTimelineTime);
       if (isPlayingRef.current) {
@@ -212,12 +220,17 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         });
       }
     };
-    if (video.readyState >= 1) seek();
-    else video.addEventListener("loadedmetadata", seek, { once: true });
+    if (video.readyState >= 1) {
+      seek();
+      return;
+    }
+    video.addEventListener("loadedmetadata", seek, { once: true });
+    return () => video.removeEventListener("loadedmetadata", seek);
   }, [selectedId, selectedSource?.url, selectedClip?.start]);
 
   useEffect(() => {
-    if (videoRef.current && selectedClip) videoRef.current.playbackRate = getClipSpeed(selectedClip);
+    const currentClip = selectedClipRef.current;
+    if (videoRef.current && currentClip) videoRef.current.playbackRate = getClipSpeed(currentClip);
   }, [selectedClip?.id, selectedClip?.speed]);
 
   const addVideos = (list: FileList | null) => {
@@ -371,6 +384,29 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     syncAudioTracks(playheadRef.current, false);
   };
 
+  const syncVideoAudio = (clip: LocalClip | undefined = selectedClip) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const volume = clip ? getClipVideoVolume(clip) : 1;
+    const graph = videoAudioGraphRef.current;
+    if (graph && audioContextRef.current) {
+      video.volume = 1;
+      graph.gain.gain.setTargetAtTime(volume, audioContextRef.current.currentTime, 0.025);
+    } else video.volume = volume;
+  };
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const currentClip = selectedClipRef.current;
+    const volume = currentClip ? getClipVideoVolume(currentClip) : 1;
+    const graph = videoAudioGraphRef.current;
+    if (graph && audioContextRef.current) {
+      video.volume = 1;
+      graph.gain.gain.setTargetAtTime(volume, audioContextRef.current.currentTime, 0.025);
+    } else video.volume = volume;
+  }, [selectedClip?.id, selectedClip?.videoVolume, selectedClip?.videoMuted]);
+
   const pauseWebCodecsClock = () => {
     if (webCodecsPauseStartedAtRef.current === null) webCodecsPauseStartedAtRef.current = performance.now();
     webCodecsAudioSourceRef.current?.pause();
@@ -413,6 +449,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       }
       isPlayingRef.current = true;
       try {
+        if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
+        syncVideoAudio(selectedClip);
         syncAudioTracks(playheadRef.current, true);
         await video.play();
         setPreviewPlaying(true);
@@ -613,7 +651,6 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         ensureNotCancelled();
       }
-      let audioDestination: MediaStreamAudioDestinationNode | null = null;
       const exportAudioTracks = audioTracksRef.current.map((track) => {
         const element = audioElementsRef.current[track.id];
         const duration = element?.duration ?? track.sourceDuration;
@@ -623,24 +660,31 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       });
       audioTracksRef.current = exportAudioTracks;
       setAudioTracks(exportAudioTracks);
-      if (exportAudioTracks.length) {
-        const audioContext = audioContextRef.current ?? new AudioContext();
-        audioContextRef.current = audioContext;
-        if (audioContext.state === "suspended") await audioContext.resume();
-        ensureNotCancelled();
-        audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
-        audioDestinationRef.current = audioDestination;
-        for (const track of exportAudioTracks) {
-          const element = audioElementsRef.current[track.id];
-          if (!element) throw new Error("An audio track is not ready: " + track.file.name);
-          if (!audioGraphRef.current[track.id]) {
-            const source = audioContext.createMediaElementSource(element);
-            const gain = audioContext.createGain();
-            source.connect(gain);
-            gain.connect(audioContext.destination);
-            gain.connect(audioDestination);
-            audioGraphRef.current[track.id] = { source, gain };
-          }
+      const audioContext = audioContextRef.current ?? new AudioContext();
+      audioContextRef.current = audioContext;
+      if (audioContext.state === "suspended") await audioContext.resume();
+      ensureNotCancelled();
+      const audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
+      audioDestinationRef.current = audioDestination;
+      if (!videoAudioGraphRef.current) {
+        const source = audioContext.createMediaElementSource(activeVideo);
+        const gain = audioContext.createGain();
+        source.connect(gain);
+        gain.connect(audioContext.destination);
+        gain.connect(audioDestination);
+        videoAudioGraphRef.current = { source, gain };
+      }
+      syncVideoAudio(firstClip);
+      for (const track of exportAudioTracks) {
+        const element = audioElementsRef.current[track.id];
+        if (!element) throw new Error("An audio track is not ready: " + track.file.name);
+        if (!audioGraphRef.current[track.id]) {
+          const source = audioContext.createMediaElementSource(element);
+          const gain = audioContext.createGain();
+          source.connect(gain);
+          gain.connect(audioContext.destination);
+          gain.connect(audioDestination);
+          audioGraphRef.current[track.id] = { source, gain };
         }
       }
 
@@ -653,7 +697,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           bitrate: exportBitrate * 1_000_000,
           hardwareAcceleration: "prefer-hardware",
         });
-        const audioSupported = !exportAudioTracks.length || await canEncodeAudio("aac", {
+        const audioSupported = await canEncodeAudio("aac", {
           numberOfChannels: 2,
           sampleRate: audioContextRef.current?.sampleRate ?? 48000,
           bitrate: exportAudioBitrate * 1_000,
@@ -679,14 +723,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
         throw new Error(en ? "This browser supports neither WebCodecs MP4 encoding nor MediaRecorder canvas recording." : "ဒီ Browser မှာ WebCodecs MP4 Encoding နဲ့ MediaRecorder Canvas Recording နှစ်မျိုးလုံး မထောက်ပံ့ပါ။");
       }
-      const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), exportAudioTracks.length > 0);
+      const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), true);
       if (!mimeType) {
         throw new Error(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ WebM အစားထိုးမထုတ်ပါ။");
       }
 
       ensureNotCancelled();
       const canvasStream = canvas.captureStream(exportFps);
-      const outputTracks = [...canvasStream.getVideoTracks(), ...(audioDestination?.stream.getAudioTracks() ?? [])];
+      const outputTracks = [...canvasStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()];
       const outputStream = new MediaStream(outputTracks);
       exportStreamRef.current = outputStream;
       const recorder = new MediaRecorder(outputStream, {
@@ -853,7 +897,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     duration: number;
     estimatedBytes: number;
     firstClip: LocalClip;
-    audioDestination: MediaStreamAudioDestinationNode | null;
+    audioDestination: MediaStreamAudioDestinationNode;
   }) => {
     const safeBaseName = args.firstClip.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60) || "video";
     const opfsName = "bgc-" + Date.now() + "-" + safeBaseName + ".mp4";
@@ -866,14 +910,15 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         bitrate: exportBitrate * 1_000_000,
         hardwareAcceleration: "prefer-hardware",
       });
-      const audioTrack = args.audioDestination?.stream.getAudioTracks()[0];
-      const audioSource = audioTrack ? new MediaStreamAudioTrackSource(audioTrack, {
+      const audioTrack = args.audioDestination.stream.getAudioTracks()[0];
+      if (!audioTrack) throw new Error("The browser did not provide an audio mix track for MP4 export.");
+      const audioSource = new MediaStreamAudioTrackSource(audioTrack, {
         codec: "aac",
         bitrate: exportAudioBitrate * 1_000,
-      }) : null;
+      });
       const output = outputHandle.output;
       output.addVideoTrack(videoSource, { frameRate: exportFps });
-      if (audioSource) output.addAudioTrack(audioSource);
+      output.addAudioTrack(audioSource);
       webCodecsOutputRef.current = output;
       webCodecsVideoSourceRef.current = videoSource;
       webCodecsAudioSourceRef.current = audioSource;
@@ -898,12 +943,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         ? (en ? "WebCodecs is streaming the MP4 into local browser storage. Keep this page open." : "WebCodecs က MP4 ကို Browser Local Storage ထဲ တိုက်ရိုက်ရေးနေပါတယ်။ စာမျက်နှာကို ဖွင့်ထားပါ။")
         : (en ? "WebCodecs is rendering the MP4 locally." : "WebCodecs က MP4 ကို ဖုန်းထဲမှာ Render လုပ်နေပါတယ်။"));
       finishWebCodecsRef.current = () => { void finishWebCodecsExport(); };
-      if (audioSource) {
-        void audioSource.errorPromise.catch((error: unknown) => {
+      void audioSource.errorPromise.catch((error: unknown) => {
           exportFailureRef.current = error instanceof Error ? error.message : "WebCodecs audio encoder failed.";
           void cancelWebCodecsExport(exportFailureRef.current);
-        });
-      }
+      });
       playheadRef.current = 0;
       setPlayhead(0);
       isPlayingRef.current = true;
@@ -1004,6 +1047,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" style={{ filter: getClipFilterCss(selectedClip?.filter) }} onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               const timelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, time - selectedClip.start) / getClipSpeed(selectedClip);
+              syncVideoAudio(selectedClip);
               playheadRef.current = timelineTime;
               setPlayhead(timelineTime);
               syncAudioTracks(timelineTime, isPlayingRef.current);
@@ -1030,6 +1074,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <p className="break-all text-xs font-semibold">{selectedClip.name}</p>
             <label className="block space-y-1 text-xs">{en ? "Trim start" : "အစဖြတ်မည့်နေရာ"} · {selectedClip.start.toFixed(1)}s<input className="w-full accent-primary" type="range" min="0" max={Math.max(0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.start} onChange={(event) => updateTrim("start", Number(event.target.value))}/></label>
             <label className="block space-y-1 text-xs">{en ? "Trim end" : "အဆုံးဖြတ်မည့်နေရာ"} · {selectedClip.end.toFixed(1)}s<input className="w-full accent-primary" type="range" min={Math.max(0, selectedClip.start + 0.1)} max={Math.max(selectedClip.start + 0.1, selectedClip.sourceDuration)} step="0.1" value={selectedClip.end} onChange={(event) => updateTrim("end", Number(event.target.value))}/></label>
+            <div className="space-y-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-2">
+              <label className="block space-y-1 text-xs">{en ? "Original video audio" : "မူရင်း Video အသံ"} · {Math.round(getClipVideoVolume(selectedClip) * 100)}%<input aria-label="Original video audio volume" className="w-full accent-primary" type="range" min="0" max="1" step="0.01" value={selectedClip.videoVolume ?? 1} onChange={(event) => updateClipSettings({ videoVolume: Number(event.target.value) })}/></label>
+              <label className="flex items-center gap-2 text-xs"><input aria-label="Mute original video audio" type="checkbox" checked={selectedClip.videoMuted ?? false} onChange={(event) => updateClipSettings({ videoMuted: event.target.checked })}/>{en ? "Mute original clip audio" : "မူရင်း Video အသံပိတ်မည်"}</label>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">{en ? "Playback speed" : "Playback Speed"}<select className="field w-full" value={selectedClip.speed ?? 1} onChange={(event) => updateClipSettings({ speed: Number(event.target.value) })}><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
               <label className="space-y-1 text-xs">{en ? "Video filter" : "Video Filter"}<select className="field w-full" value={selectedClip.filter ?? "none"} onChange={(event) => updateClipSettings({ filter: event.target.value as TimelineClip["filter"] })}><option value="none">{en ? "Original" : "မူရင်း"}</option><option value="grayscale">{en ? "Grayscale" : "အဖြူအမည်း"}</option><option value="sepia">Sepia</option><option value="vivid">{en ? "Vivid" : "အရောင်တောက်"}</option><option value="cinematic">Cinematic</option><option value="bright">{en ? "Bright" : "အလင်းတိုး"}</option></select></label>
@@ -1076,7 +1124,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       </div>
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5 text-muted-foreground">
         <p className="font-semibold text-foreground">{en ? "Local editing and MP4 export" : "Local Editing အခြေခံလုပ်ဆောင်ချက်"}</p>
-        <p>{en ? "Video clips, trim, split, reorder, timed text and multi-track audio are edited locally. MP4 export prefers WebCodecs H.264/AAC with local OPFS streaming, then falls back only to browser MP4/H.264 MediaRecorder; WebM is never produced. Clip speed, visual filters and fade-through-black transitions are supported. Audio preview synchronization is browser-timed, not sample-accurate. Xiaomi device runtime validation is still required. Selected media is never uploaded." : "Video Clip ထည့်ခြင်း၊ Trim၊ Split၊ အစီအစဉ်ပြောင်းခြင်း၊ အချိန်သတ်မှတ် Text နဲ့ Audio Track အများအပြားကို ဖုန်း Browser ထဲမှာပဲ Edit လုပ်နိုင်ပါတယ်။ MP4 Export မှာ WebCodecs H.264/AAC နဲ့ Local OPFS Streaming ကို အရင်သုံးပြီး မရမှ Browser MP4/H.264 MediaRecorder ကို အစားထိုးသုံးပါတယ်။ WebM မထုတ်ပါ။ Clip Speed၊ Visual Filter နဲ့ Fade Transition တွေ ပါဝင်ပါတယ်။ Audio Sync က Browser အချိန်ညှိမှုဖြစ်ပြီး Sample-accurate မဟုတ်ပါ။ Xiaomi ဖုန်းပေါ် Runtime စမ်းသပ်မှု ဆက်လိုအပ်ပါသေးတယ်။ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။ ရွေးထားတဲ့ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။"}
+        <p>{en ? "Video clips, trim, split, reorder, timed text and multi-track audio are edited locally. MP4 export prefers WebCodecs H.264/AAC with local OPFS streaming, then falls back only to browser MP4/H.264 MediaRecorder; WebM is never produced. Clip speed, visual filters, fade-through-black transitions, original video audio volume/mute and additional audio-track mixing are supported. Audio synchronization is browser-timed, not sample-accurate. Xiaomi device runtime validation is still required. Selected media is never uploaded." : "Video Clip ထည့်ခြင်း၊ Trim၊ Split၊ အစီအစဉ်ပြောင်းခြင်း၊ အချိန်သတ်မှတ် Text နဲ့ Audio Track အများအပြားကို ဖုန်း Browser ထဲမှာပဲ Edit လုပ်နိုင်ပါတယ်။ MP4 Export မှာ WebCodecs H.264/AAC နဲ့ Local OPFS Streaming ကို အရင်သုံးပြီး မရမှ Browser MP4/H.264 MediaRecorder ကို အစားထိုးသုံးပါတယ်။ WebM မထုတ်ပါ။ Clip Speed၊ Visual Filter၊ Fade Transition၊ မူရင်း Video အသံအတိုးအကျယ်/ပိတ်ခြင်းနဲ့ ထပ်ထည့်ထားတဲ့ Audio Track များ ရောစပ်ခြင်း ပါဝင်ပါတယ်။ Audio Sync က Browser အချိန်ညှိမှုဖြစ်ပြီး Sample-accurate မဟုတ်ပါ။ Xiaomi ဖုန်းပေါ် Runtime စမ်းသပ်မှု ဆက်လိုအပ်ပါသေးတယ်။ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။ ရွေးထားတဲ့ Media ဖိုင်တွေကို Server သို့ Upload မလုပ်ပါ။"}
         </p>
       </div>
     </section>

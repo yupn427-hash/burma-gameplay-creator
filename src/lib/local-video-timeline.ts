@@ -9,7 +9,15 @@ export type TimelineClip = {
   filter?: "none" | "grayscale" | "sepia" | "vivid" | "cinematic" | "bright";
   transitionIn?: number;
   transitionOut?: number;
+  videoVolume?: number;
+  videoMuted?: boolean;
 };
+
+export function getClipVideoVolume(clip: TimelineClip): number {
+  if (clip.videoMuted) return 0;
+  const volume = clip.videoVolume ?? 1;
+  return Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+}
 
 export function getClipSpeed(clip: TimelineClip): number {
   const speed = clip.speed ?? 1;
