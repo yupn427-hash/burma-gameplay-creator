@@ -6,7 +6,7 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
-import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
+import { locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
@@ -689,14 +689,15 @@ export function Page() {
       let lastParagraphIndex = 0;
       for (const chunk of chunks) {
         if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
-        const chunkSourceOffset = requestedScript.indexOf(chunk.text, chunkSearchOffset);
-        const paragraphIndex = chunkSourceOffset >= 0
-          ? requestedScript.slice(0, chunkSourceOffset).split(/\n\s*\n/).length - 1
-          : lastParagraphIndex;
-        if (chunkSourceOffset >= 0) {
-          chunkSearchOffset = chunkSourceOffset + chunk.text.length;
-          lastParagraphIndex = paragraphIndex;
-        }
+        const chunkLocation = locateVoiceoverChunkParagraph(
+          requestedScript,
+          chunk.text,
+          chunkSearchOffset,
+          lastParagraphIndex,
+        );
+        const paragraphIndex = chunkLocation.paragraphIndex;
+        chunkSearchOffset = chunkLocation.nextSearchOffset;
+        lastParagraphIndex = paragraphIndex;
         if (cached.chunks[chunk.index]) continue;
         setVoiceProgress({
           completed: cached.chunks.filter((item) => item !== null).length,
