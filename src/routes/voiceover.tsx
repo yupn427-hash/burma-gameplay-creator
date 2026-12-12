@@ -586,6 +586,30 @@ export function Page() {
     setVoicePartialMessage("");
     try {
       const requestedScript = script.trim();
+      const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const project: VoiceoverProject = {
+        id: projectId,
+        title: requestedScript.replace(/\\s+/g, " ").slice(0, 48),
+        prompt: prompt.trim(),
+        script: requestedScript,
+        language,
+        voice,
+        style,
+        customStyle: customStyle.trim(),
+        pronunciationGuide: pronunciationGuide.trim(),
+        scriptLength,
+        updatedAt: Date.now(),
+      };
+      const pendingHistory = upsertVoiceoverProject(history, project);
+      setActiveProjectId(projectId);
+      setHistory(pendingHistory);
+      await saveVoiceoverProjects(pendingHistory).catch(() => {
+        try {
+          window.localStorage.setItem(VOICEOVER_HISTORY_KEY, JSON.stringify(pendingHistory));
+        } catch {
+          toast.info(en ? "The script could not be saved for reload recovery. Keep this tab open until generation finishes." : "Reload Recovery အတွက် Script ကို သိမ်း၍မရပါ။ အသံထုတ်ပြီးဆုံးသည်အထိ ဒီ Tab ကို မပိတ်ပါနှင့်။");
+        }
+      });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
       const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle]);
       const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
@@ -650,22 +674,7 @@ export function Page() {
       setAudioBlob(blob);
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover.wav");
-      const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const project: VoiceoverProject = {
-        id: projectId,
-        title: requestedScript.replace(/\s+/g, " ").slice(0, 48),
-        prompt: prompt.trim(),
-        script: requestedScript,
-        language,
-        voice,
-        style,
-        customStyle: customStyle.trim(),
-        pronunciationGuide: pronunciationGuide.trim(),
-        scriptLength,
-        updatedAt: Date.now(),
-      };
-      setActiveProjectId(projectId);
-      setHistory((items) => upsertVoiceoverProject(items, project));
+      setHistory((items) => upsertVoiceoverProject(items, { ...project, updatedAt: Date.now() }));
       try {
         await saveVoiceoverAudio(projectId, blob);
       } catch {
