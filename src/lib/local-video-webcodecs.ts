@@ -8,6 +8,8 @@ import {
 
 export const LOCAL_MP4_BUFFER_TARGET_LIMIT = 100 * 1024 * 1024;
 
+export class LocalMp4StorageError extends Error {
+
 export type LocalMp4OutputHandle = {
   output: Output;
   storage: "opfs" | "memory";
@@ -50,13 +52,13 @@ export async function createLocalMp4Output(
     } catch {
       try { await directory?.removeEntry(fileName); } catch { /* File may not have been created. */ }
       if (estimatedBytes > LOCAL_MP4_BUFFER_TARGET_LIMIT) {
-        throw new Error("This browser could not open local OPFS storage for a large export. Free browser storage or use a browser with Origin Private File System support.");
+        throw new LocalMp4StorageError("This browser could not open local OPFS storage for a large export. Free browser storage or use a browser with Origin Private File System support.");
       }
     }
   }
 
   if (estimatedBytes > LOCAL_MP4_BUFFER_TARGET_LIMIT) {
-    throw new Error("This browser has no local streaming file storage. For memory safety, exports above 100 MB are disabled on this browser.");
+    throw new LocalMp4StorageError("This browser has no local streaming file storage. For memory safety, exports above 100 MB are disabled on this browser.");
   }
 
   const target = new BufferTarget();
