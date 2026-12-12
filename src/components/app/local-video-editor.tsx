@@ -308,7 +308,13 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const start = field === "start" ? value : selectedClip.start;
       const end = field === "end" ? value : selectedClip.end;
       setClips((current) => current.map((clip) => clip.id === selectedClip.id ? trimTimelineClip(clip, start, end) : clip));
-      if (field === "start" && videoRef.current) videoRef.current.currentTime = value;
+      if (field === "start" && videoRef.current) {
+        videoRef.current.currentTime = value;
+        const timelineTime = getTimelineClipStart(clips, selectedClip.id);
+        playheadRef.current = timelineTime;
+        setPlayhead(timelineTime);
+        syncAudioTracks(timelineTime, false);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Invalid clip range.");
     }
@@ -341,7 +347,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     isPlayingRef.current = false;
     setPreviewPlaying(false);
     videoRef.current?.pause();
-    syncAudioTracks(playhead, false);
+    syncAudioTracks(playheadRef.current, false);
   };
 
   const advanceToNextClip = () => {
@@ -364,15 +370,20 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     const video = videoRef.current;
     if (!video || !selectedClip) return;
     if (video.paused) {
-      if (video.currentTime < selectedClip.start || video.currentTime >= selectedClip.end) video.currentTime = selectedClip.start;
+      if (video.currentTime < selectedClip.start || video.currentTime >= selectedClip.end) {
+        video.currentTime = selectedClip.start;
+        const timelineStart = getTimelineClipStart(clips, selectedClip.id);
+        playheadRef.current = timelineStart;
+        setPlayhead(timelineStart);
+      }
       isPlayingRef.current = true;
       try {
-        syncAudioTracks(playhead, true);
+        syncAudioTracks(playheadRef.current, true);
         await video.play();
         setPreviewPlaying(true);
       } catch {
         isPlayingRef.current = false;
-        syncAudioTracks(playhead, false);
+        syncAudioTracks(playheadRef.current, false);
         setPreviewPlaying(false);
         setMessage(en ? "Browser could not start playback. Tap Play again." : "Browser မှာ Playback မစနိုင်ပါ။ Play ကို ထပ်နှိပ်ပါ။");
       }
