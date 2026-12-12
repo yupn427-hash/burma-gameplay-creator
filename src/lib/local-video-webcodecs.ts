@@ -28,9 +28,10 @@ export async function createLocalMp4Output(
 
   const storage = typeof navigator !== "undefined" ? navigator.storage as StorageManagerWithOpfs : undefined;
   if (storage?.getDirectory) {
+    let directory: FileSystemDirectoryHandle | null = null;
     try {
       const root = await storage.getDirectory();
-      const directory = await root.getDirectoryHandle("burma-gameplay-local-exports", { create: true });
+      directory = await root.getDirectoryHandle("burma-gameplay-local-exports", { create: true });
       const fileHandle = await directory.getFileHandle(fileName, { create: true });
       const writable = await fileHandle.createWritable({ keepExistingData: false });
       const target = new StreamTarget(
@@ -46,6 +47,7 @@ export async function createLocalMp4Output(
         },
       };
     } catch {
+      try { await directory?.removeEntry(fileName); } catch { /* File may not have been created. */ }
       if (estimatedBytes > LOCAL_MP4_BUFFER_TARGET_LIMIT) {
         throw new Error("This browser could not open local OPFS storage for a large export. Free browser storage or use a browser with Origin Private File System support.");
       }
