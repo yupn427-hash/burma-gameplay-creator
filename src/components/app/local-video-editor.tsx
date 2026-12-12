@@ -68,6 +68,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const exportStreamRef = useRef<MediaStream | null>(null);
   const exportChunksRef = useRef<Blob[]>([]);
   const exportCancelledRef = useRef(false);
+  const exportFailureRef = useRef("");
   const exportingRef = useRef(false);
   const exportAnimationRef = useRef(0);
   const exportProgressRef = useRef(-1);
@@ -363,6 +364,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setExportProgress(0);
     setExportUrl("");
     exportCancelledRef.current = false;
+    exportFailureRef.current = "";
     exportChunksRef.current = [];
     try {
       const measuredClips: LocalClip[] = [];
@@ -512,7 +514,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         activeVideo.pause();
         syncAudioTracks(playheadRef.current, false);
         if (exportCancelledRef.current) {
-          setExportError(en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။");
+          setExportError(exportFailureRef.current || (en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။"));
           return;
         }
         const outputType = recorder.mimeType || mimeType;
@@ -532,7 +534,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       };
       recorder.onerror = () => {
         exportCancelledRef.current = true;
-        setExportError(en ? "The browser encoder failed during MP4 export." : "MP4 ထုတ်နေစဉ် Browser Encoder အမှားဖြစ်သွားပါတယ်။");
+        exportFailureRef.current = en ? "The browser encoder failed during MP4 export." : "MP4 ထုတ်နေစဉ် Browser Encoder အမှားဖြစ်သွားပါတယ်။";
+        setExportError(exportFailureRef.current);
         if (recorder.state !== "inactive") recorder.stop();
       };
 
@@ -597,6 +600,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       setPreviewPlaying(true);
     } catch (error) {
       exportCancelledRef.current = true;
+      exportFailureRef.current = error instanceof Error ? error.message : "MP4 export failed.";
       exportingRef.current = false;
       if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
       if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
@@ -608,7 +612,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       isPlayingRef.current = false;
       videoRef.current?.pause();
       syncAudioTracks(playheadRef.current, false);
-      setExportError(error instanceof Error ? error.message : "MP4 export failed.");
+      setExportError(exportFailureRef.current);
     }
   };
 
