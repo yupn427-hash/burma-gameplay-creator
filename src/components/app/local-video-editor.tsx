@@ -503,6 +503,13 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     exportCancelledRef.current = false;
     exportFailureRef.current = "";
     exportChunksRef.current = [];
+    isPlayingRef.current = false;
+    video.pause();
+    syncAudioTracks(playheadRef.current, false);
+    exportingRef.current = true;
+    setExporting(true);
+    setMessage(en ? "Preparing local MP4 export…" : "Local MP4 Export အတွက် ပြင်ဆင်နေပါတယ်…");
+    const ensureNotCancelled = () => { if (exportCancelledRef.current) throw new Error(en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။"); };
     try {
       const measuredClips: LocalClip[] = [];
       for (const clip of clips) {
@@ -538,12 +545,14 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           metadataVideo.src = source.url;
           metadataVideo.load();
         });
+        ensureNotCancelled();
         const duration = metadataVideo.duration;
         metadataVideo.removeAttribute("src");
         metadataVideo.load();
         if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid video duration: " + clip.name);
         measuredClips.push({ ...clip, sourceDuration: duration, end: clip.end > clip.start ? Math.min(clip.end, duration) : duration });
       }
+      ensureNotCancelled();
       const duration = getTimelineDuration(measuredClips);
       const estimatedBytes = estimateLocalExportBytes(duration, exportBitrate, exportAudioBitrate);
       validateLocalExportDuration(duration, estimatedBytes);
@@ -554,6 +563,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       setSelectedId(firstClip.id);
       pendingSeekRef.current = firstClip.start;
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      ensureNotCancelled();
       const activeVideo = videoRef.current;
       if (!activeVideo) throw new Error("Video preview element is unavailable.");
       if (activeVideo.src !== firstSource.url || activeVideo.readyState < 1) {
@@ -600,6 +610,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           });
         }
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        ensureNotCancelled();
       }
       let audioDestination: MediaStreamAudioDestinationNode | null = null;
       const exportAudioTracks = audioTracksRef.current.map((track) => {
@@ -615,6 +626,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         const audioContext = audioContextRef.current ?? new AudioContext();
         audioContextRef.current = audioContext;
         if (audioContext.state === "suspended") await audioContext.resume();
+        ensureNotCancelled();
         audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
         audioDestinationRef.current = audioDestination;
         for (const track of exportAudioTracks) {
@@ -631,6 +643,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         }
       }
 
+      ensureNotCancelled();
       let webCodecsSupported = false;
       try {
         const videoSupported = await canEncodeVideo("avc", {
@@ -644,10 +657,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           sampleRate: audioContextRef.current?.sampleRate ?? 48000,
           bitrate: exportAudioBitrate * 1_000,
         });
+        ensureNotCancelled();
         webCodecsSupported = videoSupported && audioSupported;
       } catch {
         webCodecsSupported = false;
       }
+      ensureNotCancelled();
       if (webCodecsSupported) {
         try {
           await startWebCodecsExport({ canvas, activeVideo, context, duration, estimatedBytes, firstClip, audioDestination });
@@ -665,6 +680,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         throw new Error(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ WebM အစားထိုးမထုတ်ပါ။");
       }
 
+      ensureNotCancelled();
       const canvasStream = canvas.captureStream(exportFps);
       const outputTracks = [...canvasStream.getVideoTracks(), ...(audioDestination?.stream.getAudioTracks() ?? [])];
       const outputStream = new MediaStream(outputTracks);
