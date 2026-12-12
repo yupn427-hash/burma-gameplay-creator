@@ -84,6 +84,48 @@ describe("Voice Over TTS API", () => {
       checks: [{ id: "gemini-key", status: "fail", message: expect.stringContaining("missing") }],
     });
   });
+  it("transcribes WAV with Gemini 3.8 Flash and validates exact script/transcript evidence", async () => {
+    const transcript = "မင်္ဂလာပါ gamers";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({
+        transcript,
+        findings: [{
+          category: "substitution", severity: "warning",
+          evidence: "မင်္ဂလာပါ gamers", heard: transcript,
+          explanation: "A word may have been pronounced differently.",
+          recommendation: "Listen to this phrase and regenerate if needed.",
+        }],
+        overall: "needs_review", summary: "One possible pronunciation issue.",
+      }) }] } }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await handleVoiceoverPost(makeRequest({
+      action: "pronunciation-qa", language: "mixed",
+      text: "မင်္ဂလာပါ gamers", audioBase64: validWav,
+    }));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      transcript,
+      overall: "needs_review",
+      findings: [{ evidence: "မင်္ဂလာပါ gamers", heard: transcript }],
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
+    expect(JSON.parse(String(init.body)).contents[0].parts[1].inlineData).toMatchObject({
+      mimeType: "audio/wav", data: validWav,
+    });
+  });
+
+  it("rejects invalid pronunciation WAV data before contacting Gemini", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await handleVoiceoverPost(makeRequest({
+      action: "pronunciation-qa", text: "Hello world", audioBase64: "bm90LWF3YQ==",
+    }));
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects a request that exceeds the per-chunk character limit before contacting Gemini", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
