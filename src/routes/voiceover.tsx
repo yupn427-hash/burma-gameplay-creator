@@ -10,6 +10,7 @@ import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-c
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
+import { appendVoiceoverMonitorEvent, classifyVoiceoverError, parseVoiceoverMonitoring, summarizeVoiceoverMonitoring, VOICEOVER_MONITORING_KEY, type VoiceoverGenerationOutcome } from "@/lib/voiceover-monitoring";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -106,6 +107,41 @@ export function Page() {
   const [playbackError, setPlaybackError] = useState("");
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
   const scriptParagraphs = script.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
+  const [monitoringEvents, setMonitoringEvents] = useState(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      return parseVoiceoverMonitoring(window.localStorage.getItem(VOICEOVER_MONITORING_KEY));
+    } catch {
+      return [];
+    }
+  });
+  const monitoringSummary = summarizeVoiceoverMonitoring(monitoringEvents);
+  const recordGenerationEvent = (
+    outcome: VoiceoverGenerationOutcome,
+    chunkCount: number,
+    durationMs: number,
+    errorMessage?: string,
+  ) => {
+    const event = {
+      id: `vo-monitor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      createdAt: Date.now(),
+      outcome,
+      language,
+      voice,
+      chunkCount,
+      durationMs: Math.max(0, Math.min(3_600_000, Math.floor(durationMs))),
+      ...(errorMessage ? { errorCategory: classifyVoiceoverError(errorMessage) } : {}),
+    };
+    setMonitoringEvents((current) => {
+      const updated = appendVoiceoverMonitorEvent(current, event);
+      try {
+        window.localStorage.setItem(VOICEOVER_MONITORING_KEY, JSON.stringify(updated));
+      } catch {
+        toast.info(en ? "Local generation metrics could not be saved in this browser." : "Generation Metrics ကို Browser ထဲတွင် သိမ်း၍မရပါ။");
+      }
+      return updated;
+    });
+  };
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
@@ -590,6 +626,8 @@ export function Page() {
     activeRequestRef.current = controller;
     setBusy("speak");
     setVoicePartialMessage("");
+    const generationStartedAt = Date.now();
+    let generatedChunkCount = 0;
     try {
       const requestedScript = script.trim();
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -621,6 +659,7 @@ export function Page() {
       const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
       const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
+      generatedChunkCount = chunks.length;
 
       let cached = partialChunksRef.current;
       if (!cached || cached.signature !== signature || cached.chunks.length !== chunks.length) {
@@ -706,10 +745,17 @@ export function Page() {
       } catch {
         setWaveform([]);
       }
+      recordGenerationEvent("success", chunks.length, Date.now() - generationStartedAt);
       toast.success(en
         ? `Voice-over is ready. Merged ${chunks.length} WAV segments in your browser.`
         : `Voice-over အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ။ WAV အပိုင်း ${chunks.length} ခုကို Browser ထဲတွင် ပေါင်းစည်းပြီးပါပြီ။`);
     } catch (error) {
+      recordGenerationEvent(
+        controller.signal.aborted ? "cancelled" : "failure",
+        generatedChunkCount,
+        Date.now() - generationStartedAt,
+        error instanceof Error ? error.message : String(error),
+      );
       const requestedScript = script.trim();
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
       const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
@@ -934,6 +980,12 @@ export function Page() {
             </li>)}
           </ul>
           <p className="text-[11px] text-muted-foreground">{en ? "Only failed checks are reported as errors. Skipped checks are not failures. Gemini live TTS is intentionally not called." : "FAIL ဖြစ်သော စစ်ဆေးချက်များကိုသာ Error အဖြစ် ပြသည်။ SKIPPED သည် Error မဟုတ်ပါ။ Gemini Live TTS ကို ရည်ရွယ်ချက်ရှိရှိ မခေါ်ထားပါ။"}</p>
+        <div className="rounded-lg border border-border p-3 space-y-1" aria-live="polite">
+          <div className="text-xs font-semibold">{en ? "Local generation monitor · last 50 runs" : "Local Generation Monitor · နောက်ဆုံး Run ၅၀"}</div>
+          <p className="text-xs text-muted-foreground">{monitoringSummary.total} runs · {monitoringSummary.success} success · {monitoringSummary.failure} failed · {monitoringSummary.cancelled} cancelled</p>
+          <p className="text-xs text-muted-foreground">{en ? "Success rate" : "အောင်မြင်မှုနှုန်း"}: {monitoringSummary.successRate}% · {en ? "Average successful duration" : "အောင်မြင်သော Run ၏ ပျမ်းမျှကြာချိန်"}: {formatAudioTime(monitoringSummary.averageSuccessDurationMs / 1000)}</p>
+          <p className="text-[11px] text-muted-foreground">{en ? "Stored only in this browser. Script text, audio, API keys and request IDs are not recorded. This monitor does not expose Gemini quota." : "ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ Script စာသား၊ Audio၊ API Key နဲ့ Request ID များကို မသိမ်းပါ။ Gemini Quota ကိုလည်း မဖော်ပြနိုင်ပါ။"}</p>
+        </div>
         </div>}
       </section>
 
