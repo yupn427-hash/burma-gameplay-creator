@@ -220,8 +220,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         });
       }
     };
-    if (video.readyState >= 1) seek();
-    else video.addEventListener("loadedmetadata", seek, { once: true });
+    if (video.readyState >= 1) {
+      seek();
+      return;
+    }
+    video.addEventListener("loadedmetadata", seek, { once: true });
+    return () => video.removeEventListener("loadedmetadata", seek);
   }, [selectedId, selectedSource?.url, selectedClip?.start]);
 
   useEffect(() => {
