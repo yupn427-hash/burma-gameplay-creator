@@ -47,6 +47,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const sourceUrlsRef = useRef<string[]>([]);
   const audioUrlsRef = useRef<string[]>([]);
   const isPlayingRef = useRef(false);
+  const pendingSeekRef = useRef<number | null>(null);
   const selectedClip = clips.find((clip) => clip.id === selectedId) ?? clips[0];
   const selectedSource = selectedClip ? sources[selectedClip.sourceKey] : undefined;
   const totalDuration = useMemo(() => getTimelineDuration(clips), [clips]);
@@ -117,8 +118,10 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setPreviewPlaying(false);
     if (video.src !== selectedSource.url) video.src = selectedSource.url;
     const seek = () => {
-      video.currentTime = Math.min(selectedClip.start, Math.max(0, video.duration - 0.05));
-      setPlayhead(getTimelineClipStart(clips, selectedClip.id));
+      const requestedTime = pendingSeekRef.current ?? selectedClip.start;
+      pendingSeekRef.current = null;
+      video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
+      setPlayhead(getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start));
       if (isPlayingRef.current) void video.play().catch(() => setPreviewPlaying(false));
     };
     if (video.readyState >= 1) seek();
@@ -280,7 +283,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <button type="button" onClick={splitAtPlayhead} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40"><Scissors className="h-4 w-4"/>{en ? "Split" : "ခွဲမည်"}</button>
             <button type="button" onClick={removeSelected} disabled={!selectedClip} className="inline-flex items-center gap-2 rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive disabled:opacity-40"><Trash2 className="h-4 w-4"/>{en ? "Delete clip" : "ဖျက်မည်"}</button>
           </div>
-          <label className="block space-y-1 text-xs text-muted-foreground">{en ? "Playhead" : "Timeline နေရာရွေးရန်"}<input aria-label="Timeline playhead" className="w-full accent-primary" type="range" min={0} max={Math.max(0.1, totalDuration)} step="0.05" value={Math.min(playhead, totalDuration)} disabled={!selectedClip} onChange={(event) => { const value = Number(event.target.value); const position = getTimelineClipAtTime(clips, value); setPlayhead(value); if (position) { setSelectedId(position.clip.id); if (videoRef.current) videoRef.current.currentTime = position.clip.start + position.offset; } }}/></label>
+          <label className="block space-y-1 text-xs text-muted-foreground">{en ? "Playhead" : "Timeline နေရာရွေးရန်"}<input aria-label="Timeline playhead" className="w-full accent-primary" type="range" min={0} max={Math.max(0.1, totalDuration)} step="0.05" value={Math.min(playhead, totalDuration)} disabled={!selectedClip} onChange={(event) => { const value = Number(event.target.value); const position = getTimelineClipAtTime(clips, value); setPlayhead(value); if (position) { const targetTime = position.clip.start + position.offset; if (position.clip.id !== selectedId) { pendingSeekRef.current = targetTime; setSelectedId(position.clip.id); } else if (videoRef.current) { videoRef.current.currentTime = targetTime; } } }}/></label>
         </div>
 
         <div className="space-y-3 rounded-xl border border-border p-3">
