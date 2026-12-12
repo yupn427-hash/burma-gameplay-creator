@@ -867,7 +867,6 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const audioSource = audioTrack ? new MediaStreamAudioTrackSource(audioTrack, {
         codec: "aac",
         bitrate: exportAudioBitrate * 1_000,
-        sampleRate: audioContextRef.current?.sampleRate ?? 48000,
         numberOfChannels: 2,
       }) : null;
       const output = outputHandle.output;
