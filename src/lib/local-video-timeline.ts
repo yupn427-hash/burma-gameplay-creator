@@ -5,7 +5,48 @@ export type TimelineClip = {
   start: number;
   end: number;
   sourceDuration: number;
+  speed?: number;
+  filter?: "none" | "grayscale" | "sepia" | "vivid" | "cinematic" | "bright";
+  transitionIn?: number;
+  transitionOut?: number;
 };
+
+export function getClipSpeed(clip: TimelineClip): number {
+  const speed = clip.speed ?? 1;
+  return Number.isFinite(speed) && speed >= 0.25 && speed <= 2 ? speed : 1;
+}
+
+export function getTimelineClipDuration(clip: TimelineClip): number {
+  return Math.max(0, clip.end - clip.start) / getClipSpeed(clip);
+}
+
+export function validateClipSpeed(speed: number): void {
+  if (!Number.isFinite(speed) || speed < 0.25 || speed > 2) throw new Error("Clip speed must be between 0.25x and 2x.");
+}
+
+export function getClipFilterCss(filter: TimelineClip["filter"]): string {
+  switch (filter) {
+    case "grayscale": return "grayscale(1)";
+    case "sepia": return "sepia(0.85)";
+    case "vivid": return "saturate(1.35) contrast(1.08)";
+    case "cinematic": return "contrast(1.15) saturate(0.85) brightness(0.95)";
+    case "bright": return "brightness(1.15) contrast(1.05)";
+    default: return "none";
+  }
+}
+
+export function getClipTransitionOpacity(clip: TimelineClip, sourceTime: number): number {
+  if (!Number.isFinite(sourceTime)) return 0;
+  const speed = getClipSpeed(clip);
+  const elapsed = Math.max(0, (sourceTime - clip.start) / speed);
+  const duration = getTimelineClipDuration(clip);
+  const fadeIn = Math.min(2, Math.max(0, clip.transitionIn ?? 0));
+  const fadeOut = Math.min(2, Math.max(0, clip.transitionOut ?? 0));
+  let opacity = 0;
+  if (fadeIn > 0 && elapsed < fadeIn) opacity = Math.max(opacity, 1 - elapsed / fadeIn);
+  if (fadeOut > 0 && elapsed > duration - fadeOut) opacity = Math.max(opacity, (elapsed - (duration - fadeOut)) / fadeOut);
+  return Math.min(1, Math.max(0, opacity));
+}
 
 export function validateClipRange(start: number, end: number, sourceDuration: number): void {
   if (!Number.isFinite(sourceDuration) || sourceDuration <= 0) throw new Error("Video duration must be a positive finite number.");
@@ -46,7 +87,7 @@ export function getTimelineClipStart(clips: TimelineClip[], clipId: string): num
   let elapsed = 0;
   for (const clip of clips) {
     if (clip.id === clipId) return elapsed;
-    elapsed += Math.max(0, clip.end - clip.start);
+    elapsed += getTimelineClipDuration(clip);
   }
   return elapsed;
 }
@@ -55,7 +96,7 @@ export function getTimelineClipAtTime(clips: TimelineClip[], timelineTime: numbe
   if (!Number.isFinite(timelineTime) || timelineTime < 0) return null;
   let elapsed = 0;
   for (const clip of clips) {
-    const duration = Math.max(0, clip.end - clip.start);
+    const duration = getTimelineClipDuration(clip);
     if (timelineTime < elapsed + duration || (timelineTime === elapsed + duration && clip === clips[clips.length - 1])) {
       return { clip, offset: Math.min(duration, Math.max(0, timelineTime - elapsed)) };
     }
@@ -65,5 +106,5 @@ export function getTimelineClipAtTime(clips: TimelineClip[], timelineTime: numbe
 }
 
 export function getTimelineDuration(clips: TimelineClip[]): number {
-  return clips.reduce((total, clip) => total + Math.max(0, clip.end - clip.start), 0);
+  return clips.reduce((total, clip) => total + getTimelineClipDuration(clip), 0);
 }
