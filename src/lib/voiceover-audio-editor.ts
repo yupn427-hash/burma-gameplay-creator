@@ -198,6 +198,55 @@ export async function processVoiceoverWav(
   });
 }
 
+/**
+ * Normalize average PCM signal level toward a target RMS while respecting a
+ * peak ceiling. This is RMS normalization, not EBU R128 / LUFS broadcast
+ * loudness measurement.
+ */
+export async function normalizeVoiceoverWav(
+  blob: Blob,
+  targetRmsDbfs = -18,
+  peakCeilingDbfs = -1,
+): Promise<Blob> {
+  if (!Number.isFinite(targetRmsDbfs) || targetRmsDbfs < -30 || targetRmsDbfs > -12
+    || !Number.isFinite(peakCeilingDbfs) || peakCeilingDbfs < -6 || peakCeilingDbfs > -0.1) {
+    throw new Error("RMS target must be -30 to -12 dBFS and peak ceiling must be -6 to -0.1 dBFS.");
+  }
+
+  const info = await inspectPcmWav(blob);
+  const chunkFrames = Math.max(1, info.sampleRate * PROCESSING_CHUNK_SECONDS);
+  let sumSquares = 0;
+  let sampleCount = 0;
+  let peak = 0;
+
+  for (let startFrame = 0; startFrame < info.totalFrames; startFrame += chunkFrames) {
+    const endFrame = Math.min(info.totalFrames, startFrame + chunkFrames);
+    const start = info.dataOffset + startFrame * info.blockAlign;
+    const end = info.dataOffset + endFrame * info.blockAlign;
+    const bytes = new Uint8Array(await readBlobArrayBuffer(blob.slice(start, end)));
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+    for (let offset = 0; offset < bytes.byteLength; offset += 2) {
+      const sample = view.getInt16(offset, true);
+      const normalized = sample / 32768;
+      peak = Math.max(peak, Math.abs(normalized));
+      sumSquares += normalized * normalized;
+      sampleCount += 1;
+    }
+    await yieldToBrowser();
+  }
+
+  const rms = Math.sqrt(sumSquares / Math.max(1, sampleCount));
+  if (rms <= 0 || peak <= 0) throw new Error("Cannot normalize a silent WAV file.");
+  const targetRms = 10 ** (targetRmsDbfs / 20);
+  const peakCeiling = 10 ** (peakCeilingDbfs / 20);
+  const requestedGain = targetRms / rms;
+  const safeGain = Math.min(requestedGain, peakCeiling / peak);
+  if (!Number.isFinite(safeGain) || safeGain <= 0) throw new Error("The calculated normalization gain is invalid.");
+
+  return buildWavRange(blob, info, 0, info.totalFrames, (sample) => sample * safeGain);
+}
+
 export async function splitVoiceoverWav(blob: Blob, splitAtSeconds: number): Promise<[Blob, Blob]> {
   const info = await inspectPcmWav(blob);
   if (!Number.isFinite(splitAtSeconds) || splitAtSeconds < 0.05 || splitAtSeconds > info.duration - 0.05) {
