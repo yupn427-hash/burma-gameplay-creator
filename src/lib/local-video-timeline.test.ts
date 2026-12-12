@@ -8,6 +8,7 @@ import {
   getClipTransform,
   getClipPreviewTransformCss,
   getClipTransitionOpacity,
+  getClipTransitionMotion,
   validateClipSpeed,
   getTimelineClipAtTime,
   getTimelineClipStart,
@@ -118,6 +119,24 @@ describe("local video timeline", () => {
     expect(getClipTransitionOpacity(item, 8)).toBe(0);
     expect(getClipTransitionOpacity(item, 9)).toBe(0.5);
     expect(getClipTransitionOpacity(item, 10)).toBe(1);
+  });
+
+  it("calculates zoom and slide transition motion without a black fade", () => {
+    const zoom = { ...clip("zoom"), transitionEffect: "zoom" as const, transitionIn: 1, transitionOut: 1 };
+    expect(getClipTransitionMotion(zoom, 0).scale).toBeCloseTo(1.12);
+    expect(getClipTransitionMotion(zoom, 1).scale).toBe(1);
+    expect(getClipTransitionMotion(zoom, 9).scale).toBe(1);
+    expect(getClipTransitionMotion(zoom, 10).scale).toBeCloseTo(1.12);
+    expect(getClipTransitionOpacity(zoom, 0)).toBe(0);
+
+    const slideLeft = { ...clip("slide-left"), transitionEffect: "slide-left" as const, transitionIn: 1, transitionOut: 1 };
+    expect(getClipTransitionMotion(slideLeft, 0).translateX).toBe(-100);
+    expect(getClipTransitionMotion(slideLeft, 1).translateX).toBe(0);
+    expect(getClipTransitionMotion(slideLeft, 10).translateX).toBe(100);
+
+    const slideRight = { ...clip("slide-right"), transitionEffect: "slide-right" as const, transitionIn: 1, transitionOut: 1 };
+    expect(getClipTransitionMotion(slideRight, 0).translateX).toBe(100);
+    expect(getClipTransitionMotion(slideRight, 10).translateX).toBe(-100);
   });
 
   it("calculates total timeline duration from trimmed clip ranges", () => {
