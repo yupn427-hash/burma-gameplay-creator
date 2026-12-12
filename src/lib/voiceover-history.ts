@@ -23,6 +23,7 @@ export type VoiceoverProject = {
   style: string;
   customStyle?: string;
   pronunciationGuide?: string;
+  paragraphDirections?: Record<string, string>;
   scriptLength: VoiceoverScriptLength;
   updatedAt: number;
 };
@@ -47,6 +48,13 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && typeof item.style === "string" && (VOICEOVER_STYLES as readonly string[]).includes(item.style)
       && (item.customStyle === undefined || (typeof item.customStyle === "string" && item.customStyle.length <= 180))
       && (item.pronunciationGuide === undefined || (typeof item.pronunciationGuide === "string" && item.pronunciationGuide.length <= 80))
+      && (item.paragraphDirections === undefined || (
+        !!item.paragraphDirections
+        && typeof item.paragraphDirections === "object"
+        && !Array.isArray(item.paragraphDirections)
+        && Object.entries(item.paragraphDirections).length <= 40
+        && Object.entries(item.paragraphDirections).every(([key, value]) => /^\d+$/.test(key) && typeof value === "string" && value.length <= 120)
+      ))
       && (item.scriptLength === undefined || item.scriptLength === "short" || item.scriptLength === "standard" || item.scriptLength === "long" || item.scriptLength === "five-minute")
       && typeof item.updatedAt === "number"
       && Number.isSafeInteger(item.updatedAt)

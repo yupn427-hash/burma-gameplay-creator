@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
+import { locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
 
 async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
@@ -39,6 +39,21 @@ function makeWav(seconds: number, sampleRate = 24_000, channels = 1): Blob {
 }
 
 describe("voice-over TTS chunking", () => {
+  it("maps ordered trimmed chunks to their original paragraphs, including cached chunks", () => {
+    const script = "Opening paragraph explains the first point.\n\nSecond paragraph explains the next point.";
+    const first = locateVoiceoverChunkParagraph(script, "Opening paragraph explains the first point.");
+    const second = locateVoiceoverChunkParagraph(
+      script,
+      "Second paragraph explains the next point.",
+      first.nextSearchOffset,
+      first.paragraphIndex,
+    );
+    expect(first.paragraphIndex).toBe(0);
+    expect(second.paragraphIndex).toBe(1);
+    expect(second.nextSearchOffset).toBeGreaterThan(first.nextSearchOffset);
+  });
+
+
   it.each(["my", "en", "mixed"] as const)("splits %s narration into ordered chunks no longer than 60 seconds", (language) => {
     const sentence = language === "en"
       ? "This is a detailed gameplay narration sentence with useful explanation and clear pacing. "

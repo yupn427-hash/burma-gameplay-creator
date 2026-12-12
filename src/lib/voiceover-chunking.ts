@@ -6,6 +6,35 @@ export type VoiceoverTextChunk = {
   estimatedSeconds: number;
 };
 
+export type VoiceoverChunkLocation = {
+  paragraphIndex: number;
+  nextSearchOffset: number;
+};
+
+/** Locate a trimmed TTS chunk in the original script and identify its paragraph. */
+export function locateVoiceoverChunkParagraph(
+  script: string,
+  chunkText: string,
+  searchFrom = 0,
+  fallbackParagraphIndex = 0,
+): VoiceoverChunkLocation {
+  const safeSearchFrom = Number.isSafeInteger(searchFrom) && searchFrom >= 0 ? searchFrom : 0;
+  const safeFallback = Number.isSafeInteger(fallbackParagraphIndex) && fallbackParagraphIndex >= 0
+    ? fallbackParagraphIndex
+    : 0;
+  if (!chunkText) return { paragraphIndex: safeFallback, nextSearchOffset: safeSearchFrom };
+
+  const sourceOffset = script.indexOf(chunkText, safeSearchFrom);
+  if (sourceOffset < 0) {
+    return { paragraphIndex: safeFallback, nextSearchOffset: safeSearchFrom };
+  }
+
+  return {
+    paragraphIndex: script.slice(0, sourceOffset).split(/\n\s*\n/).length - 1,
+    nextSearchOffset: sourceOffset + chunkText.length,
+  };
+}
+
 export function estimateVoiceoverChunkSeconds(text: string, language: VoiceoverLanguage): number {
   const trimmed = text.trim();
   if (!trimmed) return 0;

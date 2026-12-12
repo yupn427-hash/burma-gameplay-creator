@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "./voiceover-audio-editor";
+import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "./voiceover-audio-editor";
 
-function makePcmWav(durationSeconds: number, sampleRate = 24_000): Blob {
+function makePcmWav(durationSeconds: number, sampleRate = 24_000, amplitude = 12_000): Blob {
   const frames = durationSeconds * sampleRate;
   const dataBytes = frames * 2;
   const header = new ArrayBuffer(44);
@@ -23,7 +23,7 @@ function makePcmWav(durationSeconds: number, sampleRate = 24_000): Blob {
   writeText(36, "data");
   view.setUint32(40, dataBytes, true);
   const samples = new Int16Array(frames);
-  samples.fill(12_000);
+  samples.fill(amplitude);
   return new Blob([header, samples.buffer], { type: "audio/wav" });
 }
 
@@ -71,6 +71,22 @@ describe("browser chunked WAV processing", () => {
     expect(samples[0]).toBe(0);
     expect(samples[Math.floor(0.5 * 24_000)]).toBeGreaterThan(12_000);
     expect(samples[samples.length - 1]).toBe(0);
+  });
+
+  it("normalizes RMS level while keeping the output a valid WAV", async () => {
+    const output = await normalizeVoiceoverWav(makePcmWav(2), -18, -1);
+    expect(output.type).toBe("audio/wav");
+    const samples = await readMonoSamples(output);
+    const rms = Math.sqrt(samples.reduce((sum, sample) => sum + (sample / 32768) ** 2, 0) / samples.length);
+    const rmsDbfs = 20 * Math.log10(rms);
+    expect(rmsDbfs).toBeGreaterThan(-18.5);
+    expect(rmsDbfs).toBeLessThan(-17.5);
+  });
+
+  it("rejects silent WAV normalization and invalid target ranges", async () => {
+    const silent = makePcmWav(1, 24_000, 0);
+    await expect(normalizeVoiceoverWav(silent)).rejects.toThrow(/silent WAV/);
+    await expect(normalizeVoiceoverWav(makePcmWav(1), -5, -1)).rejects.toThrow(/RMS target/);
   });
 
   it("splits a WAV into two independently valid WAV files", async () => {
