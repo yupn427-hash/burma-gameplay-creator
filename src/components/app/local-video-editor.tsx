@@ -11,6 +11,8 @@ import {
   getClipSpeed,
   getClipVideoVolume,
   getClipFilterCss,
+  getClipTransform,
+  getClipPreviewTransformCss,
   getClipTransitionOpacity,
   validateClipSpeed,
   getTimelineClipStart,
@@ -115,6 +117,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   selectedClipRef.current = selectedClip;
   selectedSourceRef.current = selectedSource;
   const previewFadeOpacity = selectedClip && videoRef.current ? getClipTransitionOpacity(selectedClip, videoRef.current.currentTime) : 0;
+  const previewTransform = getClipPreviewTransformCss(selectedClip, videoRef.current?.videoWidth ?? 0, videoRef.current?.videoHeight ?? 0, previewContainerRef.current?.clientWidth ?? 1280, previewContainerRef.current?.clientHeight ?? 720);
   const estimatedExportBytes = useMemo(() => {
     try { return estimateLocalExportBytes(totalDuration, exportBitrate, exportAudioBitrate); }
     catch { return 0; }
@@ -475,10 +478,20 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     const currentClip = timelinePosition?.clip;
     context.filter = getClipFilterCss(currentClip?.filter);
     if (activeVideo.readyState >= 2 && activeVideo.videoWidth > 0) {
-      const scale = Math.min(canvas.width / activeVideo.videoWidth, canvas.height / activeVideo.videoHeight);
+      const transform = getClipTransform(currentClip);
+      const rotatedWidth = transform.rotation === 90 || transform.rotation === 270 ? activeVideo.videoHeight : activeVideo.videoWidth;
+      const rotatedHeight = transform.rotation === 90 || transform.rotation === 270 ? activeVideo.videoWidth : activeVideo.videoHeight;
+      const scale = Math.min(canvas.width / rotatedWidth, canvas.height / rotatedHeight) * transform.zoom;
       const drawWidth = activeVideo.videoWidth * scale;
       const drawHeight = activeVideo.videoHeight * scale;
-      context.drawImage(activeVideo, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+      const panOffsetX = transform.panX * (transform.zoom - 1) * canvas.width * 0.5;
+      const panOffsetY = transform.panY * (transform.zoom - 1) * canvas.height * 0.5;
+      context.save();
+      context.translate(canvas.width / 2 + panOffsetX, canvas.height / 2 + panOffsetY);
+      context.rotate(transform.rotation * Math.PI / 180);
+      context.scale(transform.mirrorHorizontal ? -1 : 1, transform.mirrorVertical ? -1 : 1);
+      context.drawImage(activeVideo, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      context.restore();
     }
     context.filter = "none";
     const activeLayers = getActiveTextLayers(textLayers, playheadRef.current);
@@ -1043,8 +1056,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
         <div className="space-y-2">
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-black">
-            {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" style={{ filter: getClipFilterCss(selectedClip?.filter) }} onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
+          <div ref={previewContainerRef} className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-black">
+            {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" style={{ filter: getClipFilterCss(selectedClip?.filter), transform: previewTransform, transformOrigin: "center center" }} onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               const timelineTime = getTimelineClipStart(clips, selectedClip.id) + Math.max(0, time - selectedClip.start) / getClipSpeed(selectedClip);
               syncVideoAudio(selectedClip);
@@ -1081,6 +1094,21 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">{en ? "Playback speed" : "Playback Speed"}<select className="field w-full" value={selectedClip.speed ?? 1} onChange={(event) => updateClipSettings({ speed: Number(event.target.value) })}><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
               <label className="space-y-1 text-xs">{en ? "Video filter" : "Video Filter"}<select className="field w-full" value={selectedClip.filter ?? "none"} onChange={(event) => updateClipSettings({ filter: event.target.value as TimelineClip["filter"] })}><option value="none">{en ? "Original" : "မူရင်း"}</option><option value="grayscale">{en ? "Grayscale" : "အဖြူအမည်း"}</option><option value="sepia">Sepia</option><option value="vivid">{en ? "Vivid" : "အရောင်တောက်"}</option><option value="cinematic">Cinematic</option><option value="bright">{en ? "Bright" : "အလင်းတိုး"}</option></select></label>
+            </div>
+            <div className="space-y-2 rounded-lg border border-sky-500/25 bg-sky-500/5 p-2">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-xs">{en ? "Rotate" : "လှည့်ရန်"}<select aria-label="Clip rotation" className="field w-full" value={getClipTransform(selectedClip).rotation} onChange={(event) => updateClipSettings({ rotation: Number(event.target.value) })}><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+                <label className="space-y-1 text-xs">{en ? "Zoom / crop" : "Zoom / Crop"} · {(selectedClip.zoom ?? 1).toFixed(2)}×<input aria-label="Clip zoom" className="w-full accent-primary" type="range" min="1" max="2" step="0.05" value={getClipTransform(selectedClip).zoom} onChange={(event) => updateClipSettings({ zoom: Number(event.target.value) })}/></label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex items-center gap-2 text-xs"><input aria-label="Mirror horizontally" type="checkbox" checked={selectedClip.mirrorHorizontal ?? false} onChange={(event) => updateClipSettings({ mirrorHorizontal: event.target.checked })}/>{en ? "Mirror horizontal" : "အလျားပြောင်းပြန်"}</label>
+                <label className="flex items-center gap-2 text-xs"><input aria-label="Mirror vertically" type="checkbox" checked={selectedClip.mirrorVertical ?? false} onChange={(event) => updateClipSettings({ mirrorVertical: event.target.checked })}/>{en ? "Mirror vertical" : "ဒေါင်လိုက်ပြောင်းပြန်"}</label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-xs">{en ? "Crop horizontal" : "အလျား Crop"} · {(getClipTransform(selectedClip).panX).toFixed(2)}<input aria-label="Crop horizontal position" className="w-full accent-primary" type="range" min="-1" max="1" step="0.05" disabled={getClipTransform(selectedClip).zoom <= 1} value={getClipTransform(selectedClip).panX} onChange={(event) => updateClipSettings({ panX: Number(event.target.value) })}/></label>
+                <label className="space-y-1 text-xs">{en ? "Crop vertical" : "ဒေါင်လိုက် Crop"} · {(getClipTransform(selectedClip).panY).toFixed(2)}<input aria-label="Crop vertical position" className="w-full accent-primary" type="range" min="-1" max="1" step="0.05" disabled={getClipTransform(selectedClip).zoom <= 1} value={getClipTransform(selectedClip).panY} onChange={(event) => updateClipSettings({ panY: Number(event.target.value) })}/></label>
+              </div>
+              <button type="button" onClick={() => updateClipSettings({ rotation: 0, mirrorHorizontal: false, mirrorVertical: false, zoom: 1, panX: 0, panY: 0 })} className="w-full rounded-md border border-border px-2 py-1.5 text-xs font-semibold">{en ? "Reset transform" : "မူလအတိုင်း ပြန်ထားမည်"}</button>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">{en ? "Fade in" : "အစ Fade"} · {(selectedClip.transitionIn ?? 0).toFixed(2)}s<input aria-label="Clip fade in" className="w-full accent-primary" type="range" min="0" max="2" step="0.25" value={selectedClip.transitionIn ?? 0} onChange={(event) => updateClipSettings({ transitionIn: Number(event.target.value) })}/></label>
