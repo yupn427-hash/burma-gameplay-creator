@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { loadLocalVideoProject, saveLocalVideoProject, type LocalVideoProjectRecord } from "@/lib/local-video-project-storage";
+import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, type LocalVideoProjectRecord } from "@/lib/local-video-project-storage";
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
 import {
   getTimelineDuration,
@@ -95,7 +95,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const record: LocalVideoProjectRecord = {
         id: "active",
         clips,
-        videoFiles: Object.fromEntries([...new Set(clips.map((clip) => clip.sourceKey))].filter((key) => sourceFiles[key]).map((key) => [key, sourceFiles[key]])),
+        videoFiles: getReferencedVideoFiles(clips, sourceFiles),
         audioTracks: audioTracks.map(({ id, file }) => ({ id, file })),
         activeAudioId,
         overlayText,
