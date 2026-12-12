@@ -42,6 +42,28 @@ export function removeTimelineClip<T extends TimelineClip>(clips: T[], clipId: s
   return clips.filter((clip) => clip.id !== clipId);
 }
 
+export function getTimelineClipStart(clips: TimelineClip[], clipId: string): number {
+  let elapsed = 0;
+  for (const clip of clips) {
+    if (clip.id === clipId) return elapsed;
+    elapsed += Math.max(0, clip.end - clip.start);
+  }
+  return elapsed;
+}
+
+export function getTimelineClipAtTime(clips: TimelineClip[], timelineTime: number): { clip: TimelineClip; offset: number } | null {
+  if (!Number.isFinite(timelineTime) || timelineTime < 0) return null;
+  let elapsed = 0;
+  for (const clip of clips) {
+    const duration = Math.max(0, clip.end - clip.start);
+    if (timelineTime < elapsed + duration || (timelineTime === elapsed + duration && clip === clips[clips.length - 1])) {
+      return { clip, offset: Math.min(duration, Math.max(0, timelineTime - elapsed)) };
+    }
+    elapsed += duration;
+  }
+  return null;
+}
+
 export function getTimelineDuration(clips: TimelineClip[]): number {
   return clips.reduce((total, clip) => total + Math.max(0, clip.end - clip.start), 0);
 }
