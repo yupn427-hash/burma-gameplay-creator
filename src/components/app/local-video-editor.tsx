@@ -236,7 +236,11 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const state = getAudioPlaybackState(track, timelineTime);
       if (!state.active) { audio.pause(); return; }
       if (Math.abs(audio.currentTime - state.sourceTime) > 0.3) audio.currentTime = state.sourceTime;
-      audio.volume = state.volume;
+      const audioGraph = audioGraphRef.current[track.id];
+      if (audioGraph && audioContextRef.current) {
+        audio.volume = 1;
+        audioGraph.gain.gain.setTargetAtTime(state.volume, audioContextRef.current.currentTime, 0.025);
+      } else audio.volume = state.volume;
       if (shouldPlay && audio.paused) void audio.play().catch(() => setMessage(en ? "Browser blocked audio playback. Tap Play again." : "Browser က Audio Playback ကို ပိတ်ထားပါတယ်။ Play ကို ထပ်နှိပ်ပါ။"));
       if (!shouldPlay) audio.pause();
     });
