@@ -197,7 +197,8 @@ export async function loadVoiceoverRecovery(signature: string): Promise<Array<Bl
     await done;
     if (!stored || stored.signature !== signature || !Array.isArray(stored.chunks)
       || stored.chunks.length < 1 || stored.chunks.length > MAX_RECOVERY_CHUNKS
-      || stored.chunks.some((chunk) => chunk !== null && (!(chunk instanceof Blob) || chunk.size < 44 || chunk.type !== "audio/wav"))) {
+      || stored.chunks.some((chunk) => chunk !== null && (!(chunk instanceof Blob) || chunk.size < 44 || chunk.type !== "audio/wav"))
+      || stored.chunks.reduce((total, chunk) => total + (chunk?.size ?? 0), 0) > MAX_RECOVERY_BYTES) {
       return null;
     }
     return stored.chunks;
