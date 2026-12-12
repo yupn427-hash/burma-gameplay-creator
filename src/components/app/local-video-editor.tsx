@@ -468,15 +468,6 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       setExportError(en ? "Add at least one video clip before exporting." : "MP4 Export မလုပ်ခင် Video Clip အနည်းဆုံးတစ်ခု ထည့်ပါ။");
       return;
     }
-    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-      setExportError(en ? "This browser does not support local video recording." : "ဒီ Browser မှာ Local Video Recording မထောက်ပံ့ပါ။");
-      return;
-    }
-    const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), audioTracks.length > 0);
-    if (!mimeType) {
-      setExportError(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled to protect your MP4 requirement." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ MP4 လိုအပ်ချက်ကို ထိန်းထားရန် WebM အစားထိုးမထုတ်ပါ။");
-      return;
-    }
     setExportError("");
     setExportProgress(0);
     setExportUrl("");
@@ -609,6 +600,40 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             audioGraphRef.current[track.id] = { source, gain };
           }
         }
+      }
+
+      let webCodecsSupported = false;
+      try {
+        const videoSupported = await canEncodeVideo("avc", {
+          width: canvas.width,
+          height: canvas.height,
+          bitrate: exportBitrate * 1_000_000,
+          hardwareAcceleration: "prefer-hardware",
+        });
+        const audioSupported = !exportAudioTracks.length || await canEncodeAudio("aac", {
+          numberOfChannels: 2,
+          sampleRate: audioContextRef.current?.sampleRate ?? 48000,
+          bitrate: exportAudioBitrate * 1_000,
+        });
+        webCodecsSupported = videoSupported && audioSupported;
+      } catch {
+        webCodecsSupported = false;
+      }
+      if (webCodecsSupported) {
+        try {
+          await startWebCodecsExport({ canvas, activeVideo, context, duration, estimatedBytes, firstClip, audioDestination });
+          return;
+        } catch (error) {
+          if (webCodecsOutputRef.current) throw error;
+          setMessage(en ? "WebCodecs local storage is unavailable; trying the browser MP4 recorder." : "WebCodecs Local Storage မရနိုင်သဖြင့် Browser MP4 Recorder ကို စမ်းသုံးနေပါတယ်။");
+        }
+      }
+      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+        throw new Error(en ? "This browser supports neither WebCodecs MP4 encoding nor MediaRecorder canvas recording." : "ဒီ Browser မှာ WebCodecs MP4 Encoding နဲ့ MediaRecorder Canvas Recording နှစ်မျိုးလုံး မထောက်ပံ့ပါ။");
+      }
+      const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type), exportAudioTracks.length > 0);
+      if (!mimeType) {
+        throw new Error(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ WebM အစားထိုးမထုတ်ပါ။");
       }
 
       const canvasStream = canvas.captureStream(exportFps);
