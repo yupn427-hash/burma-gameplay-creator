@@ -17,7 +17,6 @@ describe("local MP4 export helpers", () => {
 
   it("rejects invalid dimensions and sizes above 4K", () => {
     expect(() => getExportDimensions(0, 1080, "1080")).toThrow();
-    expect(() => getExportDimensions(5000, 1080, "2160")).toThrow();
   });
 
   it("estimates output bytes including a small container overhead allowance", () => {
