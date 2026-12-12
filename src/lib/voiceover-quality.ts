@@ -50,7 +50,21 @@ function fourCC(bytes: Uint8Array, offset: number): string {
 }
 
 async function readSlice(blob: Blob, start: number, end: number): Promise<Uint8Array> {
-  return new Uint8Array(await blob.slice(start, end).arrayBuffer());
+  const part = blob.slice(start, end);
+  if (typeof part.arrayBuffer === "function") {
+    return new Uint8Array(await part.arrayBuffer());
+  }
+  const buffer = await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new Error("The browser could not read the WAV data."));
+    };
+    reader.onerror = () => reject(reader.error ?? new Error("The browser failed to read the WAV data."));
+    reader.onabort = () => reject(new Error("Reading the WAV data was aborted."));
+    reader.readAsArrayBuffer(part);
+  });
+  return new Uint8Array(buffer);
 }
 
 async function inspectPcmWav(blob: Blob): Promise<PcmWavInfo> {
