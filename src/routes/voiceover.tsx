@@ -8,6 +8,7 @@ import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemp
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
+import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, loadVoiceoverAudio, loadVoiceoverProjects, saveVoiceoverAudio, saveVoiceoverProjects } from "@/lib/voiceover-storage";
 
 export const Route = createFileRoute("/voiceover")({
@@ -69,6 +70,9 @@ export function Page() {
   const [scriptQaScannedScript, setScriptQaScannedScript] = useState("");
   const [diagnosticChecks, setDiagnosticChecks] = useState<DiagnosticCheck[]>([]);
   const [diagnosticScannedAt, setDiagnosticScannedAt] = useState<number | null>(null);
+  const [scriptPreflight, setScriptPreflight] = useState<{ signature: string; report: VoiceoverScriptPreflight } | null>(null);
+  const [audioQualityReport, setAudioQualityReport] = useState<{ blob: Blob; report: VoiceoverAudioQuality } | null>(null);
+  const [audioQualityBusy, setAudioQualityBusy] = useState(false);
   const [voiceProgress, setVoiceProgress] = useState<{ completed: number; total: number } | null>(null);
   const [voicePartialMessage, setVoicePartialMessage] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
@@ -140,6 +144,7 @@ export function Page() {
     setDuration(0);
     setIsPlaying(false);
     setPlaybackError("");
+    setAudioQualityReport(null);
     setAudioBlob(null);
     setAudioIsPreview(false);
     setWaveform([]);
@@ -397,6 +402,24 @@ export function Page() {
       }
     }
     throw new Error("Voice generation retry loop ended unexpectedly.");
+  };
+
+  const runScriptPreflight = () => {
+    const signature = JSON.stringify([script.trim(), language]);
+    setScriptPreflight({ signature, report: analyzeVoiceoverScript(script, language) });
+  };
+
+  const runAudioQualityCheck = async () => {
+    if (!audioBlob || audioQualityBusy) return;
+    setAudioQualityBusy(true);
+    try {
+      const report = await analyzeVoiceoverWavQuality(audioBlob);
+      setAudioQualityReport({ blob: audioBlob, report });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : (en ? "Audio quality analysis failed." : "Audio Quality စစ်ဆေး၍ မရပါ။"));
+    } finally {
+      setAudioQualityBusy(false);
+    }
   };
 
   const runDiagnostics = async () => {
@@ -919,7 +942,19 @@ export function Page() {
               <ScanSearch className="h-4 w-4" />{scriptQaBusy ? (en ? "Reviewing..." : "စစ်ဆေးနေသည်...") : (en ? "Review Script" : "Script ကို စစ်ဆေးရန်")}
             </button>
           </div>
-          <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}</p>
+          <p className="text-xs text-muted-foreground">{en ? "AI reviews spelling, grammar, spoken naturalness, Burmese pronunciation risks, repetition, story flow and questionable game claims. This is a separate Gemini script-review request; it does not generate audio or use TTS." : "AI က စာလုံးပေါင်း၊ သဒ္ဒါ၊ စကားပြောသဘာဝကျမှု၊ မြန်မာအသံထွက်အခက်အခဲ၊ ထပ်နေမှု၊ ဇာတ်ကြောင်းစီးဆင်းမှုနဲ့ သံသယရှိတဲ့ Game အချက်အလက်တွေကို စစ်ဆေးပေးမယ်။ Gemini Script Request သီးခြားတစ်ကြိမ်ဖြစ်ပြီး TTS အသံမထုတ်ပါ။"}
+          <div className="rounded-md border border-border p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold">{en ? "Local script preflight · no AI request" : "Local Script Preflight · AI Request မလိုပါ"}</span>
+              <button type="button" onClick={runScriptPreflight} disabled={busy !== null || script.trim().length === 0} className="btn btn-secondary text-xs">{en ? "Run preflight" : "Preflight စစ်ရန်"}</button>
+            </div>
+            {scriptPreflight && scriptPreflight.signature === JSON.stringify([script.trim(), language]) && <div aria-live="polite" className="space-y-1 text-xs">
+              <p className="font-semibold">{scriptPreflight.report.status === "ready" ? (en ? "No blocking text checks" : "တားဆီးရမည့် Text ပြဿနာ မတွေ့ပါ") : (en ? "Review suggested" : "ပြန်လည်စစ်ဆေးရန် အကြံပြုသည်")}</p>
+              <p className="text-muted-foreground">{scriptPreflight.report.burmeseCharacters} Burmese characters · {scriptPreflight.report.englishWords} English words · {scriptPreflight.report.estimatedCharacters.toLocaleString()} characters</p>
+              {scriptPreflight.report.checks.map((check) => <p key={check.id} className="text-amber-600">{check.severity.toUpperCase()} · {check.message}{check.evidence ? ` Evidence: “${check.evidence}”` : ""}</p>)}
+              <p className="text-muted-foreground">{en ? "This deterministic preflight checks text structure and language balance only; it does not verify spelling, game facts or actual pronunciation." : "ဒီ Preflight က စာသားဖွဲ့စည်းပုံနဲ့ ဘာသာစကားအချိုးကိုသာ စစ်ဆေးပါတယ်။ စာလုံးပေါင်း၊ Game အချက်အလက်နဲ့ တကယ့်အသံထွက်ကို အတည်မပြုပါ။"}</p>
+            </div>}
+          </div>
           {scriptQaReport && scriptQaScannedScript === JSON.stringify([script.trim(), language]) && <div className="space-y-2" aria-live="polite">
             <div className="rounded-md border border-border p-3 text-xs">
               <div className="font-semibold">{en ? "Result" : "ရလဒ်"} · {scriptQaReport.overall.replace(/_/g, " ").toUpperCase()}</div>
@@ -1030,6 +1065,20 @@ export function Page() {
           {waveform.map((peak, index) => <span key={index} className="min-w-0 flex-1 rounded-full bg-primary/80" style={{ height: String(Math.max(4, peak * 100)) + "%" }} />)}
         </div>}
         {playbackError && <p role="alert" className="text-sm text-destructive">{playbackError}</p>}
+        <div className="rounded-lg border border-border p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold">{en ? "Technical audio quality scan" : "Audio Quality နည်းပညာပိုင်း စစ်ဆေးရန်"}</span>
+            <button type="button" onClick={runAudioQualityCheck} disabled={audioQualityBusy || !audioBlob} className="btn btn-secondary text-xs">{audioQualityBusy ? (en ? "Analyzing..." : "စစ်ဆေးနေသည်...") : (en ? "Analyze WAV" : "WAV စစ်ဆေးရန်")}</button>
+          </div>
+          {audioQualityReport?.blob === audioBlob && <div aria-live="polite" className="space-y-1 text-xs">
+            <p>{formatAudioTime(audioQualityReport.report.durationSeconds)} · {audioQualityReport.report.sampleRate.toLocaleString()} Hz · {audioQualityReport.report.channels === 1 ? "Mono" : "Stereo"}</p>
+            <p>Peak {audioQualityReport.report.peakDbfs} dBFS · RMS {audioQualityReport.report.rmsDbfs} dBFS · Clipped samples {audioQualityReport.report.clippedSamples}</p>
+            <p>{audioQualityReport.report.silentWindows}/{audioQualityReport.report.analyzedWindows} one-second windows below -55 dBFS</p>
+            {audioQualityReport.report.findings.map((finding) => <p key={finding.id} className={finding.severity === "warning" ? "text-amber-600" : "text-muted-foreground"}>{finding.severity.toUpperCase()} · {finding.message}</p>)}
+            {audioQualityReport.report.findings.length === 0 && <p className="text-emerald-600">{en ? "No signal-level warnings detected. This does not confirm speech clarity or pronunciation." : "Signal Level ပိုင်း သတိပေးချက် မတွေ့ပါ။ စကားပြောရှင်းလင်းမှုနဲ့ အသံထွက်မှန်ကန်မှုကို အတည်ပြုခြင်း မဟုတ်ပါ။"}</p>}
+            <p className="text-muted-foreground">{en ? "Analysis runs locally in your browser and does not consume Gemini quota." : "စစ်ဆေးမှုကို Browser ထဲမှာပဲ လုပ်ဆောင်ပြီး Gemini Quota မသုံးပါ။"}</p>
+          </div>}
+        </div>
         <div className="space-y-3 rounded-lg border border-border p-3">
           <div className="flex items-center gap-2 font-semibold"><AudioLines className="h-4 w-4 text-primary" />{en ? "Audio editor" : "Audio တည်းဖြတ်ရန်"}</div>
           <p className="text-xs text-muted-foreground">{en ? "Edits run locally in this browser. The original Gemini audio is not requested again." : "အသံတည်းဖြတ်မှုကို ဖုန်း Browser ထဲမှာပဲ လုပ်ဆောင်ပါတယ်။ Gemini TTS ကို ထပ်မခေါ်ပါ။"}</p>
