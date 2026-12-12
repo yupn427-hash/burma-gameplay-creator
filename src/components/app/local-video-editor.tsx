@@ -340,6 +340,270 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     }
   };
 
+  const renderMp4 = async () => {
+    const video = videoRef.current;
+    const canvas = exportCanvasRef.current;
+    if (!video || !canvas || !clips.length) {
+      setExportError(en ? "Add at least one video clip before exporting." : "MP4 Export မလုပ်ခင် Video Clip အနည်းဆုံးတစ်ခု ထည့်ပါ။");
+      return;
+    }
+    if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+      setExportError(en ? "This browser does not support local video recording." : "ဒီ Browser မှာ Local Video Recording မထောက်ပံ့ပါ။");
+      return;
+    }
+    const mimeType = getMp4RecorderMimeType((type) => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) {
+      setExportError(en ? "This browser cannot encode MP4/H.264 with MediaRecorder. WebM fallback is disabled to protect your MP4 requirement." : "ဒီ Browser မှာ MediaRecorder MP4/H.264 မထောက်ပံ့ပါ။ MP4 လိုအပ်ချက်ကို ထိန်းထားရန် WebM အစားထိုးမထုတ်ပါ။");
+      return;
+    }
+    setExportError("");
+    setExportProgress(0);
+    setExportUrl("");
+    exportCancelledRef.current = false;
+    exportChunksRef.current = [];
+    try {
+      const measuredClips: LocalClip[] = [];
+      for (const clip of clips) {
+        if (clip.sourceDuration > 0 && clip.end > clip.start) {
+          measuredClips.push(clip);
+          continue;
+        }
+        const source = sources[clip.sourceKey];
+        if (!source) throw new Error("A video source is missing from the local project.");
+        const metadataVideo = document.createElement("video");
+        metadataVideo.preload = "metadata";
+        metadataVideo.muted = true;
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error("Timed out while reading video metadata: " + clip.name));
+          }, 15000);
+          const cleanup = () => {
+            window.clearTimeout(timeout);
+            metadataVideo.removeEventListener("loadedmetadata", onLoaded);
+            metadataVideo.removeEventListener("error", onError);
+          };
+          const onLoaded = () => {
+            cleanup();
+            resolve();
+          };
+          const onError = () => {
+            cleanup();
+            reject(new Error("Could not read video metadata: " + clip.name));
+          };
+          metadataVideo.addEventListener("loadedmetadata", onLoaded, { once: true });
+          metadataVideo.addEventListener("error", onError, { once: true });
+          metadataVideo.src = source.url;
+          metadataVideo.load();
+        });
+        const duration = metadataVideo.duration;
+        metadataVideo.removeAttribute("src");
+        metadataVideo.load();
+        if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid video duration: " + clip.name);
+        measuredClips.push({ ...clip, sourceDuration: duration, end: clip.end > clip.start ? Math.min(clip.end, duration) : duration });
+      }
+      const duration = getTimelineDuration(measuredClips);
+      const estimatedBytes = estimateLocalExportBytes(duration, exportBitrate, exportAudioBitrate);
+      validateLocalExportDuration(duration, estimatedBytes);
+      const firstClip = measuredClips[0];
+      const firstSource = sources[firstClip.sourceKey];
+      if (!firstSource) throw new Error("The first video source is unavailable.");
+      setClips(measuredClips);
+      setSelectedId(firstClip.id);
+      pendingSeekRef.current = firstClip.start;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const activeVideo = videoRef.current;
+      if (!activeVideo) throw new Error("Video preview element is unavailable.");
+      if (activeVideo.src !== firstSource.url || activeVideo.readyState < 1) {
+        await new Promise<void>((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            cleanup();
+            reject(new Error("Timed out while preparing the first video clip."));
+          }, 15000);
+          const cleanup = () => {
+            window.clearTimeout(timeout);
+            activeVideo.removeEventListener("loadedmetadata", onLoaded);
+            activeVideo.removeEventListener("error", onError);
+          };
+          const onLoaded = () => { cleanup(); resolve(); };
+          const onError = () => { cleanup(); reject(new Error("Could not load the first video clip.")); };
+          activeVideo.addEventListener("loadedmetadata", onLoaded, { once: true });
+          activeVideo.addEventListener("error", onError, { once: true });
+          if (activeVideo.src !== firstSource.url) {
+            activeVideo.src = firstSource.url;
+            activeVideo.load();
+          }
+        });
+      }
+      activeVideo.currentTime = firstClip.start;
+      const dimensions = getExportDimensions(activeVideo.videoWidth || 1280, activeVideo.videoHeight || 720, exportResolution);
+      canvas.width = dimensions.width;
+      canvas.height = dimensions.height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Could not initialize the export canvas.");
+
+      let audioDestination: MediaStreamAudioDestinationNode | null = null;
+      if (audioTracks.length) {
+        const audioContext = audioContextRef.current ?? new AudioContext();
+        audioContextRef.current = audioContext;
+        if (audioContext.state === "suspended") await audioContext.resume();
+        audioDestination = audioDestinationRef.current ?? audioContext.createMediaStreamDestination();
+        audioDestinationRef.current = audioDestination;
+        for (const track of audioTracks) {
+          const element = audioElementsRef.current[track.id];
+          if (!element) throw new Error("An audio track is not ready: " + track.file.name);
+          if (!audioGraphRef.current[track.id]) {
+            const source = audioContext.createMediaElementSource(element);
+            const gain = audioContext.createGain();
+            source.connect(gain);
+            gain.connect(audioContext.destination);
+            gain.connect(audioDestination);
+            audioGraphRef.current[track.id] = { source, gain };
+          }
+        }
+      }
+
+      const canvasStream = canvas.captureStream(exportFps);
+      const outputTracks = [...canvasStream.getVideoTracks(), ...(audioDestination?.stream.getAudioTracks() ?? [])];
+      const outputStream = new MediaStream(outputTracks);
+      exportStreamRef.current = outputStream;
+      const recorder = new MediaRecorder(outputStream, {
+        mimeType,
+        videoBitsPerSecond: exportBitrate * 1_000_000,
+        audioBitsPerSecond: exportAudioBitrate * 1_000,
+      });
+      recorderRef.current = recorder;
+      exportingRef.current = true;
+      exportProgressRef.current = -1;
+      setExporting(true);
+      setMessage(en ? "Exporting locally. Keep this page open until the MP4 is ready." : "ဖုန်း Browser ထဲမှာ MP4 ထုတ်နေပါတယ်။ ပြီးတဲ့အထိ ဒီစာမျက်နှာကို ဖွင့်ထားပါ။");
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) exportChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        exportingRef.current = false;
+        if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+        exportStreamRef.current?.getVideoTracks().forEach((track) => track.stop());
+        exportStreamRef.current = null;
+        recorderRef.current = null;
+        setExporting(false);
+        isPlayingRef.current = false;
+        setPreviewPlaying(false);
+        activeVideo.pause();
+        syncAudioTracks(playheadRef.current, false);
+        if (exportCancelledRef.current) {
+          setExportError(en ? "MP4 export was cancelled." : "MP4 Export ကို ပယ်ဖျက်လိုက်ပါပြီ။");
+          return;
+        }
+        const outputType = recorder.mimeType || mimeType;
+        const output = new Blob(exportChunksRef.current, { type: outputType });
+        if (!outputType.toLowerCase().startsWith("video/mp4") || output.size === 0) {
+          setExportError(en ? "The browser did not produce a valid MP4 file." : "Browser က မှန်ကန်တဲ့ MP4 ဖိုင် မထုတ်ပေးနိုင်ပါ။");
+          return;
+        }
+        if (output.size > 1_073_741_824) {
+          setExportError(en ? "The actual MP4 exceeded the 1 GB safety limit." : "ထွက်လာတဲ့ MP4 ဖိုင်က 1GB Safety Limit ကျော်သွားပါတယ်။");
+          return;
+        }
+        setExportUrl(URL.createObjectURL(output));
+        setExportName((firstClip.name.replace(/\.[^.]+$/, "") || "edited-video") + "-edited.mp4");
+        setExportProgress(100);
+        setMessage(en ? "Local MP4 export completed." : "Local MP4 Export ပြီးပါပြီ။");
+      };
+      recorder.onerror = () => {
+        exportCancelledRef.current = true;
+        setExportError(en ? "The browser encoder failed during MP4 export." : "MP4 ထုတ်နေစဉ် Browser Encoder အမှားဖြစ်သွားပါတယ်။");
+        if (recorder.state !== "inactive") recorder.stop();
+      };
+
+      const drawFrame = () => {
+        if (!exportingRef.current) return;
+        context.fillStyle = "#000000";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        if (activeVideo.readyState >= 2 && activeVideo.videoWidth > 0) {
+          const scale = Math.min(canvas.width / activeVideo.videoWidth, canvas.height / activeVideo.videoHeight);
+          const drawWidth = activeVideo.videoWidth * scale;
+          const drawHeight = activeVideo.videoHeight * scale;
+          context.drawImage(activeVideo, (canvas.width - drawWidth) / 2, (canvas.height - drawHeight) / 2, drawWidth, drawHeight);
+        }
+        const activeLayers = getActiveTextLayers(textLayers, playheadRef.current);
+        activeLayers.forEach((layer, index) => {
+          const fontSize = Math.max(12, Math.round(layer.fontSize * canvas.width / 1280));
+          context.font = "700 " + fontSize + "px sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "middle";
+          context.fillStyle = layer.color;
+          context.strokeStyle = "#000000";
+          context.lineWidth = Math.max(2, fontSize * 0.12);
+          context.lineJoin = "round";
+          context.shadowColor = "#000000";
+          context.shadowBlur = Math.max(2, fontSize * 0.12);
+          const words = layer.text.split(/\s+/);
+          const lines: string[] = [];
+          let line = "";
+          for (const word of words) {
+            const candidate = line ? line + " " + word : word;
+            if (line && context.measureText(candidate).width > canvas.width * 0.9) {
+              lines.push(line);
+              line = word;
+            } else line = candidate;
+          }
+          if (line) lines.push(line);
+          const lineHeight = fontSize * 1.25;
+          const blockHeight = lines.length * lineHeight;
+          const baseY = layer.position === "top" ? canvas.height * 0.1 + blockHeight / 2 : layer.position === "center" ? canvas.height / 2 : canvas.height * 0.9 - blockHeight / 2;
+          lines.forEach((lineText, lineIndex) => {
+            const y = baseY + (lineIndex - (lines.length - 1) / 2) * lineHeight + index * (layer.position === "top" ? blockHeight + 8 : 0);
+            context.strokeText(lineText, canvas.width / 2, y, canvas.width * 0.9);
+            context.fillText(lineText, canvas.width / 2, y, canvas.width * 0.9);
+          });
+          context.shadowBlur = 0;
+        });
+        const progress = Math.min(99, Math.floor(playheadRef.current / duration * 100));
+        if (progress !== exportProgressRef.current) {
+          exportProgressRef.current = progress;
+          setExportProgress(progress);
+        }
+        exportAnimationRef.current = requestAnimationFrame(drawFrame);
+      };
+
+      recorder.start(1000);
+      exportAnimationRef.current = requestAnimationFrame(drawFrame);
+      playheadRef.current = 0;
+      setPlayhead(0);
+      isPlayingRef.current = true;
+      syncAudioTracks(0, true);
+      await activeVideo.play();
+      setPreviewPlaying(true);
+    } catch (error) {
+      exportCancelledRef.current = true;
+      exportingRef.current = false;
+      if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+      if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+      else {
+        exportStreamRef.current?.getVideoTracks().forEach((track) => track.stop());
+        exportStreamRef.current = null;
+        setExporting(false);
+      }
+      isPlayingRef.current = false;
+      videoRef.current?.pause();
+      syncAudioTracks(playheadRef.current, false);
+      setExportError(error instanceof Error ? error.message : "MP4 export failed.");
+    }
+  };
+
+  const cancelExport = () => {
+    if (!exportingRef.current) return;
+    exportCancelledRef.current = true;
+    exportingRef.current = false;
+    if (exportAnimationRef.current) cancelAnimationFrame(exportAnimationRef.current);
+    isPlayingRef.current = false;
+    videoRef.current?.pause();
+    syncAudioTracks(playheadRef.current, false);
+    if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    else setExporting(false);
+  };
+
   return (
     <section className="panel space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
