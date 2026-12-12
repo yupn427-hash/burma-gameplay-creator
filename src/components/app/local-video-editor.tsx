@@ -122,7 +122,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       pendingSeekRef.current = null;
       video.currentTime = Math.min(requestedTime, Math.max(0, video.duration - 0.05));
       setPlayhead(getTimelineClipStart(clips, selectedClip.id) + Math.max(0, requestedTime - selectedClip.start));
-      if (isPlayingRef.current) void video.play().catch(() => setPreviewPlaying(false));
+      if (isPlayingRef.current) {
+        void video.play().then(() => setPreviewPlaying(true)).catch(() => {
+          isPlayingRef.current = false;
+          setPreviewPlaying(false);
+        });
+      }
     };
     if (video.readyState >= 1) seek();
     else video.addEventListener("loadedmetadata", seek, { once: true });
