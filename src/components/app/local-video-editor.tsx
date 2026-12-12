@@ -281,8 +281,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (video.currentTime < selectedClip.start || video.currentTime >= selectedClip.end) video.currentTime = selectedClip.start;
       isPlayingRef.current = true;
       try {
-        await video.play();
         syncAudioTracks(playhead, true);
+        await video.play();
         setPreviewPlaying(true);
       } catch {
         isPlayingRef.current = false;
