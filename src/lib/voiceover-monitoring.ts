@@ -51,7 +51,7 @@ export function parseVoiceoverMonitoring(raw: string | null): VoiceoverGeneratio
 
 export function classifyVoiceoverError(message: string): VoiceoverErrorCategory {
   if (/quota|429|rate.?limit|free tier/i.test(message)) return "quota";
-  if (/network|fetch failed|connection|offline/i.test(message)) return "network";
+  if (/network|failed to fetch|fetch failed|connection|offline/i.test(message)) return "network";
   if (/timeout|timed out|504/i.test(message)) return "timeout";
   if (/http 5\d\d|server|502|503/i.test(message)) return "server";
   return "other";
