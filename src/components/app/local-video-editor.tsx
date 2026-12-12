@@ -10,7 +10,7 @@ import {
 } from "@/lib/local-video-timeline";
 
 type LocalClip = TimelineClip;
-type LocalSource = { file: File; url: string; duration: number };
+type LocalSource = { url: string };
 type LocalAudio = { id: string; file: File; url: string };
 
 function makeId() {
@@ -77,7 +77,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       const sourceKey = makeId();
       const url = URL.createObjectURL(file);
       sourceUrlsRef.current.push(url);
-      nextSources[sourceKey] = { file, url, duration: 0 };
+      nextSources[sourceKey] = { url };
       additions.push({ id: makeId(), name: file.name, sourceKey, start: 0, end: 0, sourceDuration: 0 });
     });
     if (!additions.length) return;
@@ -103,7 +103,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     setSources((current) => {
       const clip = clips.find((item) => item.id === clipId);
       if (!clip || !current[clip.sourceKey]) return current;
-      return { ...current, [clip.sourceKey]: { ...current[clip.sourceKey], duration } };
+      return current;
     });
   };
 
@@ -179,10 +179,12 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         </label>
       </div>
 
+      {message && <p role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{message}</p>}
+
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,1fr)]">
         <div className="space-y-2">
           <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-black">
-            {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" onLoadedMetadata={(event) => updateDuration(selectedClip.id, event.currentTarget.duration)} onTimeUpdate={(event) => {
+            {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               setPlayhead(time);
               if (selectedClip && time >= selectedClip.end) { event.currentTarget.pause(); setPreviewPlaying(false); }
