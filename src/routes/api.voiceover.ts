@@ -200,7 +200,8 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
             let audioBytes: Uint8Array;
             try {
               const binary = atob(audioBase64);
-              if (binary.length < 44 || binary.length > MAX_PRONUNCIATION_AUDIO_BYTES) return fail("Pronunciation QA အတွက် WAV ဖိုင်သည် ၄ MB အောက် ဖြစ်ရပါမည်။", 413);
+              if (binary.length < 44) return fail("WAV အသံဖိုင်သည် မပြည့်စုံပါ။", 400);
+              if (binary.length > MAX_PRONUNCIATION_AUDIO_BYTES) return fail("Pronunciation QA အတွက် WAV ဖိုင်သည် ၄ MB အောက် ဖြစ်ရပါမည်။", 413);
               audioBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
             } catch {
               return fail("WAV အသံဖိုင်ကို Decode လုပ်၍ မရပါ။", 400);
