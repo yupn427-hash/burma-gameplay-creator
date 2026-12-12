@@ -89,6 +89,9 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const webCodecsVideoSourceRef = useRef<CanvasSource | null>(null);
   const webCodecsAudioSourceRef = useRef<MediaStreamAudioTrackSource | null>(null);
   const webCodecsFinalizingRef = useRef(false);
+  const webCodecsStartTimeRef = useRef(0);
+  const webCodecsPauseStartedAtRef = useRef<number | null>(null);
+  const webCodecsPausedDurationRef = useRef(0);
   const finishWebCodecsRef = useRef<() => void>(() => undefined);
   const audioElementsRef = useRef<Record<string, HTMLAudioElement | null>>({});
   const audioTracksRef = useRef<LocalAudio[]>([]);
@@ -193,7 +196,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       playheadRef.current = restoredTimelineTime;
       setPlayhead(restoredTimelineTime);
       if (isPlayingRef.current) {
-        void video.play().then(() => { setPreviewPlaying(true); }).catch(() => {
+        void video.play().then(() => { resumeWebCodecsClock(); setPreviewPlaying(true); }).catch(() => {
           isPlayingRef.current = false;
           setPreviewPlaying(false);
         });
@@ -358,6 +361,19 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     syncAudioTracks(playheadRef.current, false);
   };
 
+  const pauseWebCodecsClock = () => {
+    if (webCodecsPauseStartedAtRef.current === null) webCodecsPauseStartedAtRef.current = performance.now();
+    webCodecsAudioSourceRef.current?.pause();
+  };
+
+  const resumeWebCodecsClock = () => {
+    if (webCodecsPauseStartedAtRef.current !== null) {
+      webCodecsPausedDurationRef.current += performance.now() - webCodecsPauseStartedAtRef.current;
+      webCodecsPauseStartedAtRef.current = null;
+    }
+    webCodecsAudioSourceRef.current?.resume();
+  };
+
   const advanceToNextClip = () => {
     const currentIndex = clips.findIndex((clip) => clip.id === selectedClip?.id);
     const nextClip = clips[currentIndex + 1];
@@ -370,7 +386,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       isPlayingRef.current = false;
       setPreviewPlaying(false);
       syncAudioTracks(playheadRef.current, false);
-      if (exportingRef.current && recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+      if (webCodecsOutputRef.current) finishWebCodecsRef.current();
+      else if (exportingRef.current && recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop();
     }
   };
 
