@@ -68,6 +68,64 @@ describe("Voice Over Studio", () => {
     window.localStorage.clear();
   });
 
+  it("runs in-app diagnostics and labels missing optional checks as skipped, not errors", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      checks: [{ id: "gemini-key", status: "pass", message: "GEMINI_API_KEY is configured." }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    Object.defineProperty(window, "AudioContext", { configurable: true, value: vi.fn() });
+    render(<Page />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Scan for Errors/i }));
+
+    await screen.findByText(/0 confirmed error\(s\)/i);
+    expect(screen.getByText(/GEMINI KEY · PASS/i)).toBeInTheDocument();
+    expect(screen.getByText(/GEMINI LIVE · SKIPPED/i)).toBeInTheDocument();
+    expect(screen.getByText(/No script is loaded/i)).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/voiceover", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ action: "diagnostics" }),
+    }));
+  });
+
+  it("reports a real diagnostic API failure as an error", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("unavailable", { status: 503 })));
+    render(<Page />);
+    fireEvent.click(screen.getByRole("button", { name: /Scan for Errors/i }));
+    await screen.findByText(/1 confirmed error\(s\)/i);
+    expect(screen.getByText(/API ROUTE · FAIL/i)).toBeInTheDocument();
+  });
+
+  it("runs the Master Script QA Bot only when requested and shows evidence-backed findings", async () => {
+    const source = "This is a sufficiently long script for the Master QA Bot to inspect. The story continues with a clear gameplay explanation.";
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      findings: [{
+        category: "naturalness",
+        severity: "warning",
+        evidence: "clear gameplay explanation",
+        explanation: "This phrase may sound generic when spoken.",
+        recommendation: "Add a specific detail from the actual gameplay.",
+      }],
+      overall: "needs_review",
+      summary: "One item needs review.",
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source } });
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Review Script/i }));
+    await screen.findByText(/Result\s*·\s*NEEDS REVIEW/i);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+      action: "review-script",
+      language: "en",
+      text: source,
+    });
+    expect(screen.getAllByText(/clear gameplay explanation/).length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source + " Added sentence." } });
+    expect(screen.getByText(/script changed/i)).toBeInTheDocument();
+  });
+
   it("renders four gaming templates and inserts the selected template", () => {
     render(<Page />);
 
