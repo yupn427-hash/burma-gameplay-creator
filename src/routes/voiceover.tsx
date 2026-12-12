@@ -679,11 +679,6 @@ export function Page() {
       let lastParagraphIndex = 0;
       for (const chunk of chunks) {
         if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
-        if (cached.chunks[chunk.index]) continue;
-        setVoiceProgress({
-          completed: cached.chunks.filter((item) => item !== null).length,
-          total: chunks.length,
-        });
         const chunkSourceOffset = requestedScript.indexOf(chunk.text, chunkSearchOffset);
         const paragraphIndex = chunkSourceOffset >= 0
           ? requestedScript.slice(0, chunkSourceOffset).split(/\n\s*\n/).length - 1
@@ -692,6 +687,11 @@ export function Page() {
           chunkSearchOffset = chunkSourceOffset + chunk.text.length;
           lastParagraphIndex = paragraphIndex;
         }
+        if (cached.chunks[chunk.index]) continue;
+        setVoiceProgress({
+          completed: cached.chunks.filter((item) => item !== null).length,
+          total: chunks.length,
+        });
         const paragraphDirection = paragraphDirections[String(paragraphIndex)]?.trim();
         const chunkDeliveryStyle = paragraphDirection
           ? `${deliveryStyle.slice(0, 145)}; Paragraph direction: ${paragraphDirection.slice(0, 80)}`.slice(0, 240)
