@@ -642,7 +642,9 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       ensureNotCancelled();
       activeVideo.currentTime = firstClip.start;
       activeVideo.playbackRate = getClipSpeed(firstClip);
-      const dimensions = getExportDimensions(activeVideo.videoWidth || 1280, activeVideo.videoHeight || 720, exportResolution);
+      const firstTransform = getClipTransform(firstClip);
+      const rotateExport = firstTransform.rotation === 90 || firstTransform.rotation === 270;
+      const dimensions = getExportDimensions(rotateExport ? activeVideo.videoHeight || 720 : activeVideo.videoWidth || 1280, rotateExport ? activeVideo.videoWidth || 1280 : activeVideo.videoHeight || 720, exportResolution);
       canvas.width = dimensions.width;
       canvas.height = dimensions.height;
       const context = canvas.getContext("2d");
