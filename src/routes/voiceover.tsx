@@ -992,6 +992,7 @@ export function Page() {
           <div className="text-xs font-semibold">{en ? "Local generation monitor · last 50 runs" : "Local Generation Monitor · နောက်ဆုံး Run ၅၀"}</div>
           <p className="text-xs text-muted-foreground">{monitoringSummary.total} runs · {monitoringSummary.success} success · {monitoringSummary.failure} failed · {monitoringSummary.cancelled} cancelled</p>
           <p className="text-xs text-muted-foreground">{en ? "Success rate" : "အောင်မြင်မှုနှုန်း"}: {monitoringSummary.successRate}% · {en ? "Average successful duration" : "အောင်မြင်သော Run ၏ ပျမ်းမျှကြာချိန်"}: {formatAudioTime(monitoringSummary.averageSuccessDurationMs / 1000)}</p>
+          <p className="text-xs text-muted-foreground">{en ? "Error categories" : "Error အမျိုးအစား"}: quota {monitoringEvents.filter((event) => event.errorCategory === "quota").length} · network {monitoringEvents.filter((event) => event.errorCategory === "network").length} · timeout {monitoringEvents.filter((event) => event.errorCategory === "timeout").length} · server {monitoringEvents.filter((event) => event.errorCategory === "server").length}</p>
           <p className="text-[11px] text-muted-foreground">{en ? "Stored only in this browser. Script text, audio, API keys and request IDs are not recorded. This monitor does not expose Gemini quota." : "ဒီ Browser ထဲမှာသာ သိမ်းထားသည်။ Script စာသား၊ Audio၊ API Key နဲ့ Request ID များကို မသိမ်းပါ။ Gemini Quota ကိုလည်း မဖော်ပြနိုင်ပါ။"}</p>
         </div>
         </div>}
