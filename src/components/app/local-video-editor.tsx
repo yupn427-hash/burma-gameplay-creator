@@ -194,7 +194,23 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
     const next = removeTimelineClip(clips, selectedClip.id);
     setClips(next);
     setSelectedId(next[0]?.id ?? "");
+    isPlayingRef.current = false;
     setPreviewPlaying(false);
+    videoRef.current?.pause();
+    audioRef.current?.pause();
+  };
+
+  const advanceToNextClip = () => {
+    const currentIndex = clips.findIndex((clip) => clip.id === selectedClip?.id);
+    const nextClip = clips[currentIndex + 1];
+    if (nextClip) {
+      setPlayhead(getTimelineClipStart(clips, nextClip.id));
+      setSelectedId(nextClip.id);
+    } else {
+      isPlayingRef.current = false;
+      setPreviewPlaying(false);
+      audioRef.current?.pause();
+    }
   };
 
   const togglePreview = async () => {
@@ -208,6 +224,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
         if (audioRef.current) await audioRef.current.play().catch(() => undefined);
         setPreviewPlaying(true);
       } catch {
+        isPlayingRef.current = false;
+        setPreviewPlaying(false);
         setMessage(en ? "Browser could not start playback. Tap Play again." : "Browser မှာ Playback မစနိုင်ပါ။ Play ကို ထပ်နှိပ်ပါ။");
       }
     } else {
@@ -247,19 +265,11 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             {selectedSource ? <video ref={videoRef} src={selectedSource.url} playsInline preload="metadata" className="h-full w-full object-contain" onLoadedMetadata={(event) => { if (selectedClip) updateDuration(selectedClip.id, event.currentTarget.duration); }} onTimeUpdate={(event) => {
               const time = event.currentTarget.currentTime;
               setPlayhead(getTimelineClipStart(clips, selectedClip.id) + Math.max(0, time - selectedClip.start));
-              if (selectedClip && time >= selectedClip.end) { event.currentTarget.pause(); }
-            }} onEnded={() => {
-              const currentIndex = clips.findIndex((clip) => clip.id === selectedClip?.id);
-              const nextClip = clips[currentIndex + 1];
-              if (nextClip) {
-                setPlayhead(getTimelineClipStart(clips, nextClip.id));
-                setSelectedId(nextClip.id);
-              } else {
-                isPlayingRef.current = false;
-                setPreviewPlaying(false);
-                audioRef.current?.pause();
+              if (isPlayingRef.current && selectedClip && time >= selectedClip.end - 0.04) {
+                event.currentTarget.pause();
+                advanceToNextClip();
               }
-            }}/> : <div className="px-6 text-center text-sm text-white/60"><Video className="mx-auto mb-2 h-8 w-8"/>{en ? "Add a video to start editing" : "စတင် Edit လုပ်ရန် Video ထည့်ပါ"}</div>}
+            }} onEnded={() => { if (isPlayingRef.current) advanceToNextClip(); }}/> : <div className="px-6 text-center text-sm text-white/60"><Video className="mx-auto mb-2 h-8 w-8"/>{en ? "Add a video to start editing" : "စတင် Edit လုပ်ရန် Video ထည့်ပါ"}</div>}
             {overlayText && <div className="pointer-events-none absolute inset-x-4 bottom-5 text-center text-xl font-bold text-white" style={{ textShadow: "0 2px 5px #000, 0 0 3px #000" }}>{overlayText}</div>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
