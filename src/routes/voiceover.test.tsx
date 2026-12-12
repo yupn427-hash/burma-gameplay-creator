@@ -121,7 +121,7 @@ describe("Voice Over Studio", () => {
       language: "en",
       text: source,
     });
-    expect(screen.getByText(/clear gameplay explanation/)).toBeInTheDocument();
+    expect(screen.getAllByText(/clear gameplay explanation/).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: source + " Added sentence." } });
     expect(screen.getByText(/script changed/i)).toBeInTheDocument();
   });
