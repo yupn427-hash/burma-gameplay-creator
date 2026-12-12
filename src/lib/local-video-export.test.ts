@@ -9,7 +9,9 @@ import {
 describe("local MP4 export helpers", () => {
   it("calculates even output dimensions while preserving source aspect ratio", () => {
     expect(getExportDimensions(1920, 1080, "1080")).toEqual({ width: 1920, height: 1080 });
-    expect(getExportDimensions(1080, 1920, "1080")).toEqual({ width: 608, height: 1080 });
+    expect(getExportDimensions(1080, 1920, "1080")).toEqual({ width: 1080, height: 1920 });
+    expect(getExportDimensions(1080, 1920, "720")).toEqual({ width: 720, height: 1280 });
+    expect(getExportDimensions(1080, 1920, "2160")).toEqual({ width: 2160, height: 3840 });
     expect(getExportDimensions(1920, 1080, "2160")).toEqual({ width: 3840, height: 2160 });
   });
 
