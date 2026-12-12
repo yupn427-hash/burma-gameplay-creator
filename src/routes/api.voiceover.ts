@@ -197,16 +197,16 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
             if (!audioBase64 || audioBase64.length > Math.ceil(MAX_PRONUNCIATION_AUDIO_BYTES * 4 / 3) + 8 || audioBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
               return fail("WAV အသံဖိုင် Base64 ပုံစံ မမှန်ကန်ပါ သို့မဟုတ် အရွယ်အစားကျော်လွန်နေပါသည်။", 400);
             }
-            let audioBytes: Uint8Array;
+            const paddingBytes = audioBase64.endsWith("==") ? 2 : audioBase64.endsWith("=") ? 1 : 0;
+            const decodedAudioBytes = Math.floor(audioBase64.length * 3 / 4) - paddingBytes;
+            if (decodedAudioBytes < 44) return fail("WAV အသံဖိုင်သည် မပြည့်စုံပါ။", 400);
+            if (decodedAudioBytes > MAX_PRONUNCIATION_AUDIO_BYTES) return fail("Pronunciation QA အတွက် WAV ဖိုင်သည် ၄ MB အောက် ဖြစ်ရပါမည်။", 413);
+            let wavHeader: string;
             try {
-              const binary = atob(audioBase64);
-              if (binary.length < 44) return fail("WAV အသံဖိုင်သည် မပြည့်စုံပါ။", 400);
-              if (binary.length > MAX_PRONUNCIATION_AUDIO_BYTES) return fail("Pronunciation QA အတွက် WAV ဖိုင်သည် ၄ MB အောက် ဖြစ်ရပါမည်။", 413);
-              audioBytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+              wavHeader = atob(audioBase64.slice(0, 16));
             } catch {
-              return fail("WAV အသံဖိုင်ကို Decode လုပ်၍ မရပါ။", 400);
+              return fail("WAV အသံဖိုင် Header ကို Decode လုပ်၍ မရပါ။", 400);
             }
-            const wavHeader = String.fromCharCode(...audioBytes.slice(0, 12));
             if (wavHeader.slice(0, 4) !== "RIFF" || wavHeader.slice(8, 12) !== "WAVE") {
               return fail("Pronunciation QA သည် WAV ဖိုင်ကိုသာ လက်ခံပါသည်။", 400);
             }
