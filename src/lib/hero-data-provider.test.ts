@@ -19,7 +19,7 @@ describe("code-based Hero Encyclopedia providers", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/heroes")) {
-        return jsonResponse([{ id: 1, name: "npc_dota_hero_antimage", localized_name: "Anti-Mage", primary_attr: "agi", attack_type: "Melee", roles: ["Carry", "Escape"] }]);
+        return jsonResponse([{ id: 1, name: "npc_dota_hero_antimage", localized_name: "Anti-Mage", primary_attr: "agi", attack_type: "Melee", roles: ["Carry", "Escape"] }, { id: 2, name: "npc_dota_hero_axe", localized_name: "Axe", primary_attr: "str", attack_type: "Melee", roles: ["Initiator"] }]);
       }
       if (url.endsWith("/constants/hero_abilities")) {
         return jsonResponse({ npc_dota_hero_antimage: { abilities: ["antimage_mana_break", "generic_hidden"] } });
