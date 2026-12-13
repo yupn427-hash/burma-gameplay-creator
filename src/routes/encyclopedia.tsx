@@ -106,8 +106,8 @@ function Page() {
   const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game, entry.hero || hero) : [];
   const selectedGame = entry ? resolveSupportedHeroGame(entry.game) : undefined;
   const evidence = entry && selectedGame ? summarizeHeroEvidence(selectedGame, entry.sources) : undefined;
-  const section = (title: string, englishTitle: string, items: string[]) => (
-    <section className="studio-result-card panel">
+  const section = (title: string, englishTitle: string, items: string[], id?: string) => (
+    <section id={id} className="studio-result-card panel scroll-mt-24">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
       {items.length ? <ul className="space-y-2 text-sm leading-7">{items.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified information available yet." : "အတည်ပြုနိုင်သော အချက်အလက် မရှိသေးပါ။"}</p>}
     </section>
@@ -137,7 +137,7 @@ function Page() {
       </div>
 
       {entry && task.status === "success" && (
-        <section className="studio-module panel space-y-3">
+        <section id="hero-comparison" className="studio-module panel scroll-mt-24 space-y-3">
           <div>
             <h2 className="font-display text-base font-bold">{language === "en" ? "Compare Heroes" : "Hero နှစ်ယောက် နှိုင်းယှဉ်ရန်"}</h2>
             <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. Loading the second profile uses one additional AI request. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒုတိယ Hero အချက်အလက်ရယူရာမှာ AI Request တစ်ကြိမ် ထပ်သုံးပါမယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
@@ -197,8 +197,24 @@ function Page() {
       {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"} caption={language === "en" ? "Checking the game knowledge base" : "Game အချက်အလက်များကို စစ်ဆေးနေပါသည်"} /><div className="flex justify-center"><button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div></div>}
 
       {entry && task.status === "success" && (
-        <div className="space-y-4">
-          <div className="studio-result-card panel space-y-3">
+        <div className="space-y-4 scroll-smooth">
+          <nav aria-label="Hero sections" className="sticky top-2 z-30 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border bg-background/95 p-2 shadow-sm backdrop-blur">
+            {[
+              { id: "hero-overview", en: "Overview", my: "အကျဉ်း" },
+              { id: "hero-lore", en: "Lore", my: "Lore" },
+              { id: "hero-skills", en: "Skills", my: "Skill" },
+              { id: "hero-build", en: "Build", my: "Build" },
+              { id: "hero-matchups", en: "Matchups", my: "Matchup" },
+              { id: "hero-patch", en: "Patch", my: "Patch" },
+              { id: "hero-sources", en: "Sources", my: "ရင်းမြစ်" },
+              { id: "hero-comparison", en: "Compare", my: "နှိုင်းယှဉ်" },
+            ].map((item) => (
+              <a key={item.id} href={"#" + item.id} className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                {language === "en" ? item.en : item.my}
+              </a>
+            ))}
+          </nav>
+          <div id="hero-overview" className="studio-result-card panel scroll-mt-24 space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
               <div className="relative mx-auto aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50 sm:mx-0">
@@ -217,7 +233,7 @@ function Page() {
             </div>
           </div>
 
-          <section className="studio-result-card panel space-y-4">
+          <section id="hero-lore" className="studio-result-card panel scroll-mt-24 space-y-4">
             <div>
               <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><Sparkles className="h-4 w-4 text-primary" /> Lore / Background</h3>
               <p className="text-sm leading-7">{entry.lore}</p>
@@ -262,7 +278,7 @@ function Page() {
             <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These official links are checked and curated. Some games provide a direct lore page; where an exact lore URL cannot be confirmed, the link opens the official hero directory instead." : "ဒီ Official Link တွေကို စစ်ဆေးပြီး ရွေးချယ်ထားပါတယ်။ ဂိမ်းအချို့မှာ Lore တိုက်ရိုက်စာမျက်နှာ ရှိပေမယ့် URL အတိအကျ မအတည်ပြုနိုင်တဲ့အခါ Official Hero Directory ကိုသာ ဖွင့်ပေးပါတယ်။"}</p>
           </section>
 
-          <section className="panel">
+          <section id="hero-skills" className="panel scroll-mt-24">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
             <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
@@ -274,8 +290,8 @@ function Page() {
           </section>
 
           <div className="grid gap-3 md:grid-cols-2">
-            {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos)}
-            {entry.buildItems?.length ? <section className="panel">
+            {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos, "hero-combos")}
+            {entry.buildItems?.length ? <section id="hero-build" className="panel scroll-mt-24">
               <div className="mb-3">
                 <h3 className="font-display text-base font-bold">{language === "en" ? "Item Build / Equipment" : "Item Build / ပစ္စည်းတည်ဆောက်ပုံ"}</h3>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Suggested purchase order. Adjust for the current patch and match situation." : "အကြံပြု ဝယ်ယူသင့်သည့် အစီအစဉ်ဖြစ်ပြီး Patch နဲ့ ပွဲအခြေအနေအလိုက် ပြောင်းလဲနိုင်ပါတယ်။"}</p>
@@ -293,9 +309,9 @@ function Page() {
                   </div>
                 </li>)}
               </ol>
-            </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
-            {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters)}
-          <section className="panel space-y-3">
+            </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build, "hero-build")}
+            {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters, "hero-favorable-matchups")}
+          <section id="hero-matchups" className="panel scroll-mt-24 space-y-3 md:col-span-2">
             <div>
               <h3 className="font-display font-bold">{language === "en" ? "Structured Matchup Matrix" : "အသေးစိတ် Matchup Matrix"}</h3>
               <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Named matchups are shown with the evidence level of their exact retrieved source. Unverified entries are hypotheses, not confirmed counters." : "Hero အမည်ပါ Matchup တစ်ခုချင်းစီမှာ ရရှိထားသော ရင်းမြစ်အဆင့်ကို ဖော်ပြထားပါတယ်။ Unverified ဆိုပါက အတည်ပြု Counter မဟုတ်ဘဲ စစ်ဆေးရန်လိုသော ခန့်မှန်းချက်သာ ဖြစ်ပါတယ်။"}</p>
@@ -318,12 +334,12 @@ function Page() {
             ) : <p className="text-sm text-muted-foreground">{language === "en" ? "No source-supported named matchups were returned. Do not infer specific counters from this empty list." : "ရင်းမြစ်နဲ့ ထောက်ခံနိုင်သော Hero အမည်ပါ Matchup မရရှိသေးပါ။ ဒီစာရင်းဗလာဖြစ်နေခြင်းကို Counter မရှိဟု မယူဆပါနှင့်။"}</p>}
           </section>
 
-            {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats)}
-            {section("အားသာချက်များ", "Strengths", entry.strengths)}
-            {section("အားနည်းချက်များ", "Weaknesses", entry.weaknesses)}
+            {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats, "hero-threats")}
+            {section("အားသာချက်များ", "Strengths", entry.strengths, "hero-strengths")}
+            {section("အားနည်းချက်များ", "Weaknesses", entry.weaknesses, "hero-weaknesses")}
           </div>
 
-          <section className="panel space-y-3">
+          <section id="hero-patch" className="panel scroll-mt-24 space-y-3">
             <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><ShieldCheck className="h-4 w-4 text-primary" /> {language === "en" ? "Patch & Information Check" : "Patch နှင့် အချက်အလက်စစ်ဆေးမှု"}</h3>
             <p className="text-sm leading-7">{entry.patchNote}</p>
             {entry.patchHistory.length > 0 ? (
@@ -350,7 +366,7 @@ function Page() {
           </section>
 
           {evidence && (
-            <section className="panel space-y-3">
+            <section id="hero-sources" className="panel scroll-mt-24 space-y-3">
               <h3 className="mb-2 font-display font-bold">{language === "en" ? "Source Verification" : "ကိုးကားရင်းမြစ် စစ်ဆေးမှု"}</h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">

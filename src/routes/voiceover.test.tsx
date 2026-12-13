@@ -7,6 +7,9 @@ const voiceoverStorageMocks = vi.hoisted(() => ({
   loadAudio: vi.fn(),
   deleteAudio: vi.fn(),
   getWaveform: vi.fn(),
+  saveRecovery: vi.fn(),
+  loadRecovery: vi.fn(),
+  deleteRecovery: vi.fn(),
 }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 
@@ -20,6 +23,9 @@ vi.mock("@/lib/voiceover-storage", async (importOriginal) => {
     saveVoiceoverProjects: voiceoverStorageMocks.saveProjects,
     loadVoiceoverAudio: voiceoverStorageMocks.loadAudio,
     deleteVoiceoverAudio: voiceoverStorageMocks.deleteAudio,
+    saveVoiceoverRecovery: voiceoverStorageMocks.saveRecovery,
+    loadVoiceoverRecovery: voiceoverStorageMocks.loadRecovery,
+    deleteVoiceoverRecovery: voiceoverStorageMocks.deleteRecovery,
   };
 });
 
@@ -41,6 +47,8 @@ vi.mock("@/components/app/ui", () => ({
   NeonLoading: () => null,
 }));
 
+
+const recoveryData = new Map<string, Array<Blob | null>>();
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -65,6 +73,14 @@ describe("Voice Over Studio", () => {
     voiceoverStorageMocks.loadAudio.mockReset().mockResolvedValue(null);
     voiceoverStorageMocks.deleteAudio.mockReset().mockResolvedValue(undefined);
     voiceoverStorageMocks.getWaveform.mockReset().mockResolvedValue([0.4, 0.6, 0.8]);
+    recoveryData.clear();
+    voiceoverStorageMocks.saveRecovery.mockReset().mockImplementation(async (signature: string, chunks: Array<Blob | null>) => {
+      recoveryData.set(signature, chunks);
+    });
+    voiceoverStorageMocks.loadRecovery.mockReset().mockImplementation(async (signature: string) => recoveryData.get(signature) ?? null);
+    voiceoverStorageMocks.deleteRecovery.mockReset().mockImplementation(async (signature: string) => {
+      recoveryData.delete(signature);
+    });
     window.localStorage.clear();
   });
 
