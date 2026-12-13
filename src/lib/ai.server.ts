@@ -1558,12 +1558,28 @@ export const schemas = {
       buildItems: { type: "array", items: { type: "object", properties: { name: { type: "string" }, imageUrl: { type: "string" }, reason: { type: "string" } }, required: ["name", "imageUrl", "reason"], additionalProperties: false } },
       counters: strList,
       threats: strList,
+      matchupDetails: {
+        type: "array",
+        maxItems: 12,
+        items: {
+          type: "object",
+          properties: {
+            opponentHero: { type: "string" },
+            matchup: { type: "string", enum: ["favorable", "unfavorable", "skill-dependent"] },
+            phase: { type: "string", enum: ["early", "mid", "late", "all", "unknown"] },
+            reason: { type: "string" },
+            evidenceUrls: { type: "array", items: { type: "string" } },
+          },
+          required: ["opponentHero", "matchup", "phase", "reason", "evidenceUrls"],
+          additionalProperties: false,
+        },
+      },
       strengths: strList,
       weaknesses: strList,
       patchNote: { type: "string" },
       sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"], additionalProperties: false } }
     },
-    required: ["game", "hero", "heroImageUrl", "overview", "role", "difficulty", "lore", "loreDetails", "skills", "combos", "build", "buildItems", "counters", "threats", "strengths", "weaknesses", "patchNote", "sources"],
+    required: ["game", "hero", "heroImageUrl", "overview", "role", "difficulty", "lore", "loreDetails", "skills", "combos", "build", "buildItems", "counters", "threats", "matchupDetails", "strengths", "weaknesses", "patchNote", "sources"],
     additionalProperties: false
   },
 };
