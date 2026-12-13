@@ -43,5 +43,6 @@ export function sanitizeHeroBuild(items: HeroBuildItemCandidate[]): HeroBuildIte
       priority: Number.isInteger(item.priority) && item.priority >= 1 && item.priority <= 6 ? item.priority : index + 1,
       alternatives: [...new Set(item.alternatives.map((value) => value.trim()).filter(Boolean))].slice(0, 3),
     }))
-    .sort((a, b) => a.priority - b.priority);
+    .sort((a, b) => a.priority - b.priority)
+    .map((item, index) => ({ ...item, priority: index + 1 }));
 }
