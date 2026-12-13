@@ -41,6 +41,14 @@ function normalize(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+function safeMlbbImage(value: unknown): string {
+  const candidate = text(value);
+  if (candidate.startsWith("/") && !candidate.startsWith("//")) {
+    return safeUrl("https://mlbbdex.com" + candidate);
+  }
+  return safeUrl(candidate);
+}
+
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
@@ -274,7 +282,7 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
   const analysis = record(detail.analysis);
   const entry = makeBaseEntry("Mobile Legends: Bang Bang", text(detail.name) || hero.name, language);
   const images = record(detail.images);
-  entry.heroImageUrl = safeUrl(images.portrait) || safeUrl(images.icon);
+  entry.heroImageUrl = safeMlbbImage(images.portrait) || safeMlbbImage(images.icon);
   entry.overview = [text(detail.title), stringList(detail.roles).join(", "), stringList(detail.lanes).join(", ")].filter(Boolean).join(" · ") || unavailable(language);
   entry.role = [stringList(detail.roles).join(", "), stringList(detail.lanes).join(", ")].filter(Boolean).join(" · ") || unavailable(language);
   const ratings = record(detail.ratings);
