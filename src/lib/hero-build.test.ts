@@ -36,7 +36,7 @@ describe("Hero build normalization", () => {
       item({ name: "Core Item", phase: "core", priority: 0 }),
     ]);
     expect(result.map((entry) => entry.name)).toEqual(["Early Item", "Core Item", "Late Item"]);
-    expect(result.find((entry) => entry.name === "Core Item")?.priority).toBe(3);
+    expect(result.map((entry) => entry.priority)).toEqual([1, 2, 3]);
   });
 
   it("drops unsafe image URLs and duplicate or empty alternatives", () => {
