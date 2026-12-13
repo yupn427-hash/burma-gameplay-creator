@@ -38,6 +38,9 @@ describe("Voice Over Hero templates", () => {
     expect(prompt).toContain("approximately five-minute");
     expect(prompt).toContain("Never invent abilities");
     expect(prompt).toContain("Return narration only");
+    expect(prompt).toContain("NEVER translate, transliterate, respell, or replace game-specific terminology");
+    expect(prompt).toContain("Skill 1");
+    expect(prompt).toContain("Damage");
   });
 
   it("uses a newly generated hero-specific focus brief instead of the static default", () => {
