@@ -1355,12 +1355,6 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const webSearch = webSearchEnabled && options?.webSearchQuery
       ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
-    if (options?.forceWebSearch && !webSearch.prompt.includes("WEB SEARCH RESULTS")) {
-      const tavilyStatus = webSearch.prompt.match(/Tavily HTTP status: (\d+)/)?.[1];
-      throw new Error(tavilyStatus
-        ? `Hero Encyclopedia Search မအောင်မြင်ပါ (Tavily HTTP ${tavilyStatus})။`
-        : "Hero Encyclopedia အတွက် ယုံကြည်ရသော Search ရလဒ် မရရှိပါ။ Tavily Search ဝန်ဆောင်မှုကို စစ်ဆေးပါ။");
-    }
     const enrichedPrompt = webSearch.prompt ? `${prompt}\n\n${webSearch.prompt}` : prompt;
     const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(options?.runtimeEnv), name, prompt);
     const memoryEnrichedPrompt = learningMemory ? `${enrichedPrompt}\n\n${learningMemory}` : enrichedPrompt;

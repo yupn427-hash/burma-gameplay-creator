@@ -16,6 +16,7 @@ describe("Tavily research freshness", () => {
 
   it("recognizes patch-sensitive and current-information searches", () => {
     expect(isTavilyTimeSensitiveQuery("latest MLBB patch notes")).toBe(true);
+    expect(isTavilyTimeSensitiveQuery("Honor of Kings Global Angela official hero profile lore story skills abilities role gameplay items equipment counters guide")).toBe(false);
     expect(isTavilyTimeSensitiveQuery("general creator storytelling tips")).toBe(false);
   });
 });
