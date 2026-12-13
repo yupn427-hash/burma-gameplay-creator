@@ -117,7 +117,7 @@ function Page() {
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
-            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Layla, Jett, Raiden Shogun" : "ဥပမာ - Layla, Jett, Raiden Shogun"} />
+            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Pudge, Layla, Shangguan" : "ဥပမာ - Pudge, Layla, Shangguan"} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
