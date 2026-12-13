@@ -235,7 +235,7 @@ function collectCounterRows(value: unknown, heroNames: Map<string, string>): Arr
         const name = heroNames.get(slug);
         if (!name) continue;
         const advantage = Number(row.advantage);
-        const delta = Number.isFinite(advantage) ? (advantage > 1 || advantage < -1 ? advantage.toFixed(1) : (advantage * 100).toFixed(1)) : "";
+        const delta = Number.isFinite(advantage) ? advantage.toFixed(1) : "";
         result.push({
           name,
           matchup: side === "strong" ? "favorable" : "unfavorable",
@@ -345,7 +345,7 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
     source("MLBBDex Public API — Builds", MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/builds"),
     source("MLBBDex Public API — Counters", counterUrl),
   ];
-  if (dataSource?.url) entry.sources.push(source(dataSource.name || "Underlying data source", dataSource.url));
+  if (dataSource?.url) entry.sources.push(source((dataSource.name || "Underlying data source") + (dataSource.license ? " (" + dataSource.license + ")" : ""), dataSource.url));
   entry.sources.push(source("MLBBDex API documentation and license", "https://mlbbdex.com/en/api-doc"));
   return entry;
 }
