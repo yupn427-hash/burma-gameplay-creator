@@ -8,6 +8,7 @@ const OFFICIAL_HOSTS: Record<SupportedHeroGame["id"], readonly string[]> = {
   mlbb: ["mobilelegends.com", "www.mobilelegends.com", "play.mobilelegends.com"],
   hok: ["honorofkings.com", "www.honorofkings.com", "world.honorofkings.com"],
 };
+const ALL_OFFICIAL_HOSTS = new Set(Object.values(OFFICIAL_HOSTS).flat());
 
 export function classifyHeroEvidenceSource(
   game: SupportedHeroGame,
@@ -18,6 +19,7 @@ export function classifyHeroEvidenceSource(
     if (url.protocol !== "https:" || url.username || url.password || url.port) return "invalid";
     const host = url.hostname.toLowerCase();
     if (OFFICIAL_HOSTS[game.id].includes(host)) return "official";
+    if (ALL_OFFICIAL_HOSTS.has(host)) return "invalid";
     if (host === "localhost" || host.endsWith(".local") || host.endsWith(".localhost")) return "invalid";
     return "secondary";
   } catch {
