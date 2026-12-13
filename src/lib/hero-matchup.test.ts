@@ -44,11 +44,12 @@ describe("structured Hero matchup evidence", () => {
     expect(result).toHaveLength(1);
   });
 
-  it("does not accept an official domain from a different game as official evidence", () => {
+  it("rejects a publisher domain belonging to a different supported game", () => {
     const result = sanitizeHeroMatchups(requireSupportedHeroGame("MLBB"), "Layla", [
       matchup({ opponentHero: "Miya", evidenceUrls: [official.url] }),
     ], [official]);
-    expect(result[0].evidenceLevel).toBe("secondary");
+    expect(result[0].evidenceUrls).toEqual([]);
+    expect(result[0].evidenceLevel).toBe("unverified");
   });
 
   it("caps matchup output at twelve entries", () => {
