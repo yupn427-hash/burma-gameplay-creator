@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getCodeBasedHeroEntry } from "@/lib/hero-data-provider";
+import { resolveSupportedHeroGame } from "@/lib/hero-game-support";
 
 export const Route = createFileRoute("/api/hero-data")({
   server: {
@@ -18,6 +19,12 @@ export const Route = createFileRoute("/api/hero-data")({
         if (game.length > 120 || hero.length > 120) {
           return Response.json(
             { error: language === "my" ? "ရှာဖွေမှုစာသား အလွန်ရှည်နေပါတယ်။" : "Search text is too long." },
+            { status: 400, headers: { "Cache-Control": "no-store" } },
+          );
+        }
+        if (!resolveSupportedHeroGame(game)) {
+          return Response.json(
+            { error: language === "my" ? "Dota 2၊ MLBB Global နဲ့ Honor of Kings Global ကိုသာ ထောက်ပံ့ပါတယ်။" : "Only Dota 2, MLBB Global and Honor of Kings Global are supported." },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
