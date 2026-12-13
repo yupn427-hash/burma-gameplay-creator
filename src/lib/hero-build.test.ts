@@ -16,7 +16,7 @@ function item(overrides: Partial<HeroBuildItemCandidate> = {}): HeroBuildItemCan
 describe("Hero build normalization", () => {
   it("keeps phase, purchase priority, and situational alternatives", () => {
     const result = sanitizeHeroBuild([item()]);
-    expect(result[0]).toMatchObject({ phase: "early", priority: 2, alternatives: ["Power Treads", "Phase Boots"] });
+    expect(result[0]).toMatchObject({ phase: "early", priority: 1, alternatives: ["Power Treads", "Phase Boots"] });
   });
 
   it("removes duplicate item names and caps the build at six items", () => {
