@@ -22,7 +22,7 @@ function normalizedName(value: string): string {
 
 function buildLines(entry: HeroEncyclopediaEntry): string[] {
   if (entry.buildItems.length) {
-    return entry.buildItems.map((item) => item.reason ? `${item.name} — ${item.reason}` : item.name);
+    return entry.buildItems.map((item) => item.name + " [" + item.phase + ", priority " + item.priority + "] — " + item.reason + (item.alternatives.length ? "; alternatives: " + item.alternatives.join(", ") : ""));
   }
   return entry.build;
 }
@@ -52,6 +52,7 @@ export function buildHeroComparison(
     { id: "matchups", titleEn: "Structured Matchups", titleMy: "Matchup Matrix", left: left.matchupDetails.map((item) => item.opponentHero + " — " + item.matchup + " (" + item.phase + "): " + item.reason + " [" + item.evidenceLevel + "]"), right: right.matchupDetails.map((item) => item.opponentHero + " — " + item.matchup + " (" + item.phase + "): " + item.reason + " [" + item.evidenceLevel + "]") },
     { id: "strengths", titleEn: "Strengths", titleMy: "အားသာချက်များ", left: left.strengths, right: right.strengths },
     { id: "weaknesses", titleEn: "Weaknesses", titleMy: "အားနည်းချက်များ", left: left.weaknesses, right: right.weaknesses },
+    { id: "patchHistory", titleEn: "Dated Official Patch History", titleMy: "ရက်စွဲပါ Official Patch History", left: left.patchHistory.map((patch) => patch.patchVersion + " (" + patch.publishedAt + ") — " + patch.summary), right: right.patchHistory.map((patch) => patch.patchVersion + " (" + patch.publishedAt + ") — " + patch.summary) },
     { id: "sources", titleEn: "Retrieved Sources", titleMy: "ရရှိထားသော ရင်းမြစ်များ", left: left.sources.map((source) => source.title), right: right.sources.map((source) => source.title) },
   ];
 
