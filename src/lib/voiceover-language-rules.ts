@@ -4,4 +4,4 @@ export const BURMESE_GAMING_TERMINOLOGY_RULES = [
   "Keep common gaming terms in English exactly as written, including Skill 1, Skill 2, Skill 3, Ultimate/Ult, Damage, DEF, ATK, HP, MP, Cooldown, Range, Build, Combo, Buff, Debuff, Stun, Slow, Dash, Lane, Rotation, Farm, Gank, Team Fight, Map Awareness, Objective, Rank, Meta, Pick, and Ban. Do not convert Skill 1/2/3 into Burmese words or Burmese numerals; do not translate Damage as ထိခိုက်မှု or DEF as ကာကွယ်ရေး.",
   "When a term appears in the creator brief or source script, copy it exactly. Do not expand abbreviations, guess a localized name, or invent a Burmese equivalent. If the exact name is uncertain, retain the supplied spelling and do not fabricate details.",
   "Use natural Burmese grammar around preserved English terms, for example: 'Skill 1 ကို အရင်သုံးပြီး Damage ထပ်တိုးနိုင်ပါတယ်။' Keep code-switching clear and easy for a Burmese gaming audience to understand."
-].join("\\n");
+].join("\n");
