@@ -45,7 +45,10 @@ export function sanitizeHeroMatchups(
     if (!["early", "mid", "late", "all", "unknown"].includes(candidate.phase)) continue;
 
     const evidenceUrls = [...new Set(candidate.evidenceUrls)]
-      .filter((url) => allowedSources.has(url))
+      .filter((url) => {
+        const source = allowedSources.get(url);
+        return source !== undefined && classifyHeroEvidenceSource(game, source) !== "invalid";
+      })
       .slice(0, 3);
     const levels = evidenceUrls.map((url) => classifyHeroEvidenceSource(game, allowedSources.get(url)!));
     const evidenceLevel: HeroMatchupEvidenceLevel = levels.includes("official")
