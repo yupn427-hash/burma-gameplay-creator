@@ -140,7 +140,7 @@ function Page() {
         <section className="studio-module panel space-y-3">
           <div>
             <h2 className="font-display text-base font-bold">{language === "en" ? "Compare Heroes" : "Hero နှစ်ယောက် နှိုင်းယှဉ်ရန်"}</h2>
-            <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ ရရှိထားသော Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. Loading the second profile uses one additional AI request. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒုတိယ Hero အချက်အလက်ရယူရာမှာ AI Request တစ်ကြိမ် ထပ်သုံးပါမယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
           </div>
           <label className="block space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Second hero" : "နှိုင်းယှဉ်မည့် ဒုတိယ Hero"}</span>
@@ -153,7 +153,12 @@ function Page() {
           {compareTask.status === "error" && <p role="alert" className="text-sm text-destructive">{compareTask.error}</p>}
           {compareTask.status === "loading" && <NeonLoading variant="ai" label={language === "en" ? "Loading the second hero profile..." : "ဒုတိယ Hero အချက်အလက်ကို ရယူနေသည်"} caption={language === "en" ? "Both profiles are compared locally after retrieval." : "အချက်အလက်ရပြီးနောက် ဖုန်း Browser ထဲမှာပဲ နှိုင်းယှဉ်ပါမယ်"} />}
           {compareTask.data && (() => {
-            const comparison = buildHeroComparison(entry, compareTask.data);
+            let comparison;
+            try {
+              comparison = buildHeroComparison(entry, compareTask.data);
+            } catch (error) {
+              return <p role="alert" className="text-sm text-destructive">{error instanceof Error ? error.message : (language === "en" ? "These heroes cannot be compared." : "ဒီ Hero နှစ်ယောက်ကို နှိုင်းယှဉ်၍ မရပါ။")}</p>;
+            }
             return (
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -181,7 +186,7 @@ function Page() {
                     </div>
                   </section>
                 ))}
-                <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Counts reflect how many details were returned, not hero strength. Patch-dependent builds and matchup claims still require current official verification." : "အရေအတွက်တွေက ပြန်ရလာတဲ့ အချက်အလက်အရေအတွက်သာ ဖြစ်ပြီး Hero အားသာချက်ကို မတိုင်းတာပါ။ Patch အလိုက် ပြောင်းလဲနိုင်တဲ့ Build နဲ့ Matchup အချက်တွေကို Official Source နဲ့ ထပ်စစ်ဖို့ လိုပါတယ်။"}</p>
+                <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "This is a profile comparison, not a power score or a guaranteed matchup. Patch-dependent builds and matchup claims still require current official verification." : "ဒီနှိုင်းယှဉ်မှုက Profile အချက်အလက်ကိုသာ ယှဉ်ပြတာဖြစ်ပြီး Hero အားသာချက် သို့မဟုတ် ပွဲနိုင်မည့်ရလဒ်ကို မခန့်မှန်းပါ။ Patch အလိုက် ပြောင်းလဲနိုင်တဲ့ Build နဲ့ Matchup အချက်တွေကို Official Source နဲ့ ထပ်စစ်ဖို့ လိုပါတယ်။"}</p>
               </div>
             );
           })()}
