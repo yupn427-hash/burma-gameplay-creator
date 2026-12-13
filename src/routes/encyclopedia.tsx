@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles } from "lucide-react";
 import { searchHeroEncyclopedia } from "@/lib/services";
+import { buildHeroComparison } from "@/lib/hero-comparison";
 import { findHokGlobalLoreEntry } from "@/lib/hok-global-lore-registry";
 import { SUPPORTED_HERO_GAMES, resolveSupportedHeroGame } from "@/lib/hero-game-support";
 import { summarizeHeroEvidence } from "@/lib/hero-evidence";
@@ -87,10 +88,18 @@ function Page() {
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare");
+  const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
     if (!game.trim() || !hero.trim()) return;
+    compareTask.reset();
     void task.run(game.trim(), hero.trim(), language);
+  };
+
+  const runComparison = () => {
+    if (!game.trim() || !compareHero.trim() || !task.data) return;
+    void compareTask.run(game.trim(), compareHero.trim(), language);
   };
 
   const entry = task.data;
@@ -111,7 +120,7 @@ function Page() {
         <div className="mb-1 flex items-center gap-3"><span className="studio-module-icon"><BookOpen className="h-5 w-5"/></span><div><h2 className="text-sm font-extrabold">{language === "en" ? "HERO INTELLIGENCE" : "HERO INTELLIGENCE"}</h2><p className="text-xs leading-[1.8] text-muted-foreground">{language === "en" ? "Explore verified lore, abilities and strategic details." : "Hero ရဲ့ Lore၊ Skill နဲ့ အသုံးချနည်းတွေကို တစ်နေရာတည်း လေ့လာပါ။"}</p></div></div><div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Supported game (Global edition)" : "ထောက်ပံ့ထားသော Game (Global Edition)"}</span>
-            <select className="field w-full" value={game} onChange={(e) => { setGame(e.target.value); task.reset(); }}>
+            <select className="field w-full" value={game} onChange={(e) => { setGame(e.target.value); task.reset(); compareTask.reset(); setCompareHero(""); }}>
               {SUPPORTED_HERO_GAMES.map((item) => <option key={item.id} value={item.canonicalName}>{item.canonicalName} — {item.edition}</option>)}
             </select>
           </label>
@@ -121,11 +130,63 @@ function Page() {
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
+          <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); compareTask.reset(); }} />
           <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} onCancel={task.cancel} />
         </div>
         <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Dota 2, MLBB and Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Dota 2၊ MLBB နဲ့ Honor of Kings Global သုံးမျိုးကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
       </div>
+
+      {entry && task.status === "success" && (
+        <section className="studio-module panel space-y-3">
+          <div>
+            <h2 className="font-display text-base font-bold">{language === "en" ? "Compare Heroes" : "Hero နှစ်ယောက် နှိုင်းယှဉ်ရန်"}</h2>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ ရရှိထားသော Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
+          </div>
+          <label className="block space-y-1 text-sm font-medium">
+            <span>{language === "en" ? "Second hero" : "နှိုင်းယှဉ်မည့် ဒုတိယ Hero"}</span>
+            <input className="field w-full" value={compareHero} onChange={(e) => setCompareHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runComparison(); }} placeholder={language === "en" ? "Enter another hero from the selected game" : "ရွေးထားသော Game ထဲက အခြား Hero အမည်ထည့်ပါ"} />
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="btn btn-primary" disabled={!compareHero.trim() || compareTask.status === "loading"} onClick={runComparison}>{language === "en" ? "Compare" : "နှိုင်းယှဉ်မယ်"}</button>
+            {compareTask.status === "loading" && <button type="button" className="btn btn-ghost" onClick={compareTask.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
+          </div>
+          {compareTask.status === "error" && <p role="alert" className="text-sm text-destructive">{compareTask.error}</p>}
+          {compareTask.status === "loading" && <NeonLoading variant="ai" label={language === "en" ? "Loading the second hero profile..." : "ဒုတိယ Hero အချက်အလက်ကို ရယူနေသည်"} caption={language === "en" ? "Both profiles are compared locally after retrieval." : "အချက်အလက်ရပြီးနောက် ဖုန်း Browser ထဲမှာပဲ နှိုင်းယှဉ်ပါမယ်"} />}
+          {compareTask.data && (() => {
+            const comparison = buildHeroComparison(entry, compareTask.data);
+            return (
+              <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
+                    <p className="text-xs font-semibold text-muted-foreground">{language === "en" ? "Hero A" : "Hero A"}</p>
+                    <h3 className="mt-1 font-display text-lg font-bold">{comparison.leftHero}</h3>
+                  </div>
+                  <div className="rounded-xl border border-border p-3">
+                    <p className="text-xs font-semibold text-muted-foreground">{language === "en" ? "Hero B" : "Hero B"}</p>
+                    <h3 className="mt-1 font-display text-lg font-bold">{comparison.rightHero}</h3>
+                  </div>
+                </div>
+                {comparison.rows.map((row) => (
+                  <section key={row.id} className="rounded-xl border border-border p-3">
+                    <h4 className="mb-2 text-sm font-bold">{language === "en" ? row.titleEn : row.titleMy}</h4>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="min-w-0">
+                        <p className="mb-1 text-xs font-semibold text-primary">{comparison.leftHero}</p>
+                        {row.left.length ? <ul className="space-y-1 text-sm leading-6">{row.left.map((value, index) => <li key={index} className="break-words">• {value}</li>)}</ul> : <p className="text-xs text-muted-foreground">{language === "en" ? "No profile detail returned." : "အချက်အလက် မရရှိပါ။"}</p>}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="mb-1 text-xs font-semibold text-primary">{comparison.rightHero}</p>
+                        {row.right.length ? <ul className="space-y-1 text-sm leading-6">{row.right.map((value, index) => <li key={index} className="break-words">• {value}</li>)}</ul> : <p className="text-xs text-muted-foreground">{language === "en" ? "No profile detail returned." : "အချက်အလက် မရရှိပါ။"}</p>}
+                      </div>
+                    </div>
+                  </section>
+                ))}
+                <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Counts reflect how many details were returned, not hero strength. Patch-dependent builds and matchup claims still require current official verification." : "အရေအတွက်တွေက ပြန်ရလာတဲ့ အချက်အလက်အရေအတွက်သာ ဖြစ်ပြီး Hero အားသာချက်ကို မတိုင်းတာပါ။ Patch အလိုက် ပြောင်းလဲနိုင်တဲ့ Build နဲ့ Matchup အချက်တွေကို Official Source နဲ့ ထပ်စစ်ဖို့ လိုပါတယ်။"}</p>
+              </div>
+            );
+          })()}
+        </section>
+      )}
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
       {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"} caption={language === "en" ? "Checking the game knowledge base" : "Game အချက်အလက်များကို စစ်ဆေးနေပါသည်"} /><div className="flex justify-center"><button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div></div>}
