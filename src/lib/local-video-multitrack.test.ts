@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createTextLayersFromCaptions,
   getActiveTextLayer,
   getActiveTextLayers,
   getAudioPlaybackState,
@@ -46,5 +47,43 @@ describe("local multi-track timeline", () => {
     expect(() => validateTextTimelineLayer({ ...valid, endAt: 0 })).toThrow();
     expect(() => validateTextTimelineLayer({ ...valid, fontSize: 120 })).toThrow();
     expect(() => validateTextTimelineLayer({ ...valid, color: "red" })).toThrow();
+  });
+});
+
+
+describe("createTextLayersFromCaptions", () => {
+  it("maps valid reviewed captions to timed text layers and clamps them to the timeline", () => {
+    const layers = createTextLayersFromCaptions([
+      { start: -2, end: 3, text: "  မြန်မာစာ  " },
+      { start: 8, end: 14, text: "English caption" },
+      { start: 4, end: 4, text: "Invalid range" },
+      { start: 2, end: 5, text: "   " },
+    ], 10, (index) => "caption-import-" + index);
+
+    expect(layers).toEqual([
+      {
+        id: "caption-import-0",
+        text: "မြန်မာစာ",
+        startAt: 0,
+        endAt: 3,
+        fontSize: 28,
+        color: "#ffffff",
+        position: "bottom",
+      },
+      {
+        id: "caption-import-1",
+        text: "English caption",
+        startAt: 8,
+        endAt: 10,
+        fontSize: 28,
+        color: "#ffffff",
+        position: "bottom",
+      },
+    ]);
+  });
+
+  it("returns no layers for invalid timeline duration or captions outside the timeline", () => {
+    expect(createTextLayersFromCaptions([{ start: 11, end: 12, text: "Outside" }], 10, () => "id")).toEqual([]);
+    expect(createTextLayersFromCaptions([{ start: 0, end: 1, text: "Caption" }], 0, () => "id")).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getReferencedVideoFiles, loadLocalVideoProject, saveLocalVideoProject, type LocalVideoProjectRecord } from "@/lib/local-video-project-storage";
 import { AudioLines, ArrowLeft, ArrowRight, Clapperboard, FilePlus2, Music2, Pause, Play, Scissors, Trash2, Type, Video } from "lucide-react";
-import { getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer } from "@/lib/local-video-multitrack";
+import { createTextLayersFromCaptions, getActiveTextLayers, getAudioPlaybackState, normalizeAudioSettings, validateTextTimelineLayer, type CaptionImportSegment } from "@/lib/local-video-multitrack";
 import { estimateLocalExportBytes, getExportDimensions, getMp4RecorderMimeType, validateLocalExportDuration, type LocalExportFps, type LocalExportResolution } from "@/lib/local-video-export";
 import { createLocalMp4Output, LOCAL_MP4_BUFFER_TARGET_LIMIT, LocalMp4StorageError, type LocalMp4OutputHandle } from "@/lib/local-video-webcodecs";
 import { canEncodeAudio, canEncodeVideo, CanvasSource, MediaStreamAudioTrackSource, type Output } from "mediabunny";
@@ -48,7 +48,13 @@ function formatTime(value: number) {
   return minutes + ":" + String(seconds).padStart(2, "0");
 }
 
-export function LocalVideoEditor({ en }: { en: boolean }) {
+type LocalVideoEditorProps = {
+  en: boolean;
+  captionSegments?: CaptionImportSegment[];
+  voiceoverAudio?: Blob | null;
+};
+
+export function LocalVideoEditor({ en, captionSegments = [], voiceoverAudio = null }: LocalVideoEditorProps) {
   const [clips, setClips] = useState<LocalClip[]>([]);
   const [sources, setSources] = useState<Record<string, LocalSource>>({});
   const [sourceFiles, setSourceFiles] = useState<Record<string, File>>({});
@@ -73,6 +79,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
   const [exportUrl, setExportUrl] = useState("");
   const [exportName, setExportName] = useState("edited-video.mp4");
   const [exportError, setExportError] = useState("");
+  const [voiceoverImported, setVoiceoverImported] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const exportCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -195,6 +202,8 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
 
   useEffect(() => () => { if (exportUrl) URL.revokeObjectURL(exportUrl); }, [exportUrl]);
 
+  useEffect(() => { setVoiceoverImported(false); }, [voiceoverAudio]);
+
   useEffect(() => {
     const video = videoRef.current;
     const currentClip = selectedClipRef.current;
@@ -297,6 +306,38 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
       if (shouldPlay && audio.paused) void audio.play().catch(() => setMessage(en ? "Browser blocked audio playback. Tap Play again." : "Browser က Audio Playback ကို ပိတ်ထားပါတယ်။ Play ကို ထပ်နှိပ်ပါ။"));
       if (!shouldPlay) audio.pause();
     });
+  };
+
+  const importVoiceoverTrack = () => {
+    if (!voiceoverAudio || voiceoverImported) return;
+    try {
+      const file = new File([voiceoverAudio], "voice-over.wav", { type: "audio/wav" });
+      addAudio(file);
+      setVoiceoverImported(true);
+      setMessage(en ? "Voice Over WAV added to the local audio timeline." : "Voice Over WAV ကို Local Audio Timeline ထဲ ထည့်ပြီးပါပြီ။");
+    } catch {
+      setMessage(en ? "This browser could not create a local Voice Over audio file." : "ဒီ Browser မှာ Voice Over Audio ဖိုင်ကို ပြင်ဆင်မရပါ။");
+    }
+  };
+
+  const importReviewedCaptions = () => {
+    const imported = createTextLayersFromCaptions(
+      captionSegments,
+      totalDuration,
+      (index) => "caption-import-" + makeId() + "-" + index,
+    );
+    if (!imported.length) {
+      setMessage(en ? "No valid reviewed captions fit inside the current video timeline." : "လက်ရှိ Video Timeline နဲ့ ကိုက်ညီတဲ့ Caption မရှိပါ။");
+      return;
+    }
+    setTextLayers((current) => [
+      ...current.filter((layer) => !layer.id.startsWith("caption-import-")),
+      ...imported,
+    ]);
+    setSelectedTextId(imported[0].id);
+    setMessage(en
+      ? imported.length + " reviewed captions imported. Existing manually created text layers were preserved."
+      : imported.length + " ကြောင်း Caption များကို Timeline ထဲ ထည့်ပြီးပါပြီ။ ကိုယ်တိုင်ဖန်တီးထားသော Text Layer များကို မဖျက်ထားပါ။");
   };
 
   const addTextLayer = () => {
@@ -1057,6 +1098,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
           <input className="sr-only" type="file" accept="audio/*" multiple disabled={!projectReady} onChange={(event) => { Array.from(event.target.files ?? []).forEach(addAudio); event.currentTarget.value = ""; }}/>
         </label>
       </div>
+      {voiceoverAudio && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3"><span className="text-xs text-muted-foreground">{en ? "A reviewed Voice Over WAV is available from Voice Over Studio." : "Voice Over Studio မှ WAV အသံဖိုင် ရရှိထားပါတယ်။"}</span><button type="button" onClick={importVoiceoverTrack} disabled={voiceoverImported || !projectReady} className="rounded-md border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-700 disabled:opacity-40">{voiceoverImported ? (en ? "Voice Over added" : "Voice Over ထည့်ပြီး") : (en ? "Add Voice Over to timeline" : "Voice Over ကို Timeline ထဲထည့်မည်")}</button></div>}
 
       {(!projectReady || restoreError || message || saveMessage) && <div role="status" className="rounded-lg border border-border bg-secondary/30 p-3 text-xs">{restoreError ? <div className="flex flex-wrap items-center justify-between gap-2"><span>{restoreError}</span><button type="button" onClick={() => setRestoreAttempt((attempt) => attempt + 1)} className="rounded-md border border-border px-3 py-2 font-semibold">{en ? "Retry restore" : "ပြန်ဖွင့်ရန် ထပ်ကြိုးစားမည်"}</button></div> : !projectReady ? (en ? "Restoring local project…" : "သိမ်းထားသော Project ကို ပြန်ဖွင့်နေပါသည်…") : (message || saveMessage)}</div>}
 
@@ -1124,7 +1166,7 @@ export function LocalVideoEditor({ en }: { en: boolean }) {
             <div className="flex gap-2"><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, -1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowLeft className="h-4 w-4"/>{en ? "Move left" : "ဘယ်ရွှေ့"}</button><button type="button" onClick={() => setClips((current) => moveTimelineClip(current, selectedClip.id, 1))} className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-border px-2 py-2 text-xs"><ArrowRight className="h-4 w-4"/>{en ? "Move right" : "ညာရွှေ့"}</button></div>
           </> : <p className="text-xs text-muted-foreground">{en ? "Select a clip in the timeline." : "Timeline မှ Clip ကို ရွေးပါ။"}</p>}
           <div className="border-t border-border pt-3">
-            <div className="mb-2 flex items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs font-semibold"><Type className="h-4 w-4"/>{en ? "Timed text layers" : "အချိန်သတ်မှတ် စာတန်းများ"}</label><button type="button" onClick={addTextLayer} className="rounded-md border border-border px-2 py-1 text-xs font-semibold">{en ? "Add text" : "စာတန်းထည့်"}</button></div>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-xs font-semibold"><Type className="h-4 w-4"/>{en ? "Timed text layers" : "အချိန်သတ်မှတ် စာတန်းများ"}</label><div className="flex flex-wrap gap-2">{captionSegments.length > 0 && <button type="button" onClick={importReviewedCaptions} disabled={totalDuration <= 0} className="rounded-md border border-violet-500/40 px-2 py-1 text-xs font-semibold disabled:opacity-40">{en ? "Import reviewed captions (" + captionSegments.length + ")" : "စစ်ပြီး Caption " + captionSegments.length + " ကြောင်း ထည့်မည်"}</button>}<button type="button" onClick={addTextLayer} className="rounded-md border border-border px-2 py-1 text-xs font-semibold">{en ? "Add text" : "စာတန်းထည့်"}</button></div></div>
             {selectedText ? <div className="space-y-2"><input aria-label="Text content" className="field w-full" value={selectedText.text} onChange={(event) => updateTextLayer({ text: event.target.value })}/><label className="block space-y-1 text-xs">{en ? "Start" : "စတင်ချိန်"} · {selectedText.startAt.toFixed(1)}s<input aria-label="Text start time" className="w-full accent-primary" type="range" min="0" max={Math.max(totalDuration, selectedText.endAt)} step="0.1" value={selectedText.startAt} onChange={(event) => updateTextLayer({ startAt: Number(event.target.value) })}/></label><label className="block space-y-1 text-xs">{en ? "End" : "ပြီးဆုံးချိန်"} · {selectedText.endAt.toFixed(1)}s<input aria-label="Text end time" className="w-full accent-primary" type="range" min={selectedText.startAt + 0.1} max={Math.max(totalDuration, selectedText.endAt, selectedText.startAt + 0.1)} step="0.1" value={selectedText.endAt} onChange={(event) => updateTextLayer({ endAt: Number(event.target.value) })}/></label><div className="grid grid-cols-2 gap-2"><label className="space-y-1 text-xs">{en ? "Font size" : "စာလုံးအရွယ်"}<input aria-label="Text font size" className="w-full accent-primary" type="range" min="12" max="64" value={selectedText.fontSize} onChange={(event) => updateTextLayer({ fontSize: Number(event.target.value) })}/></label><label className="space-y-1 text-xs">{en ? "Color" : "အရောင်"}<input aria-label="Text color" className="h-9 w-full" type="color" value={selectedText.color} onChange={(event) => updateTextLayer({ color: event.target.value })}/></label></div><div className="flex items-center gap-2"><select aria-label="Text position" className="field min-w-0 flex-1" value={selectedText.position} onChange={(event) => updateTextLayer({ position: event.target.value as TextLayer["position"] })}><option value="top">{en ? "Top" : "အပေါ်"}</option><option value="center">{en ? "Center" : "အလယ်"}</option><option value="bottom">{en ? "Bottom" : "အောက်"}</option></select><button type="button" onClick={() => { setTextLayers((current) => current.filter((layer) => layer.id !== selectedText.id)); setSelectedTextId(""); }} className="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive">{en ? "Delete" : "ဖျက်"}</button></div></div> : <p className="text-xs text-muted-foreground">{en ? "Add a text layer to place timed titles on the video." : "Video ပေါ်မှာ အချိန်သတ်မှတ် စာတန်းထည့်ရန် စာတန်းအသစ်ထည့်ပါ။"}</p>}
           </div>
         </div>

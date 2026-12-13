@@ -503,7 +503,7 @@ function Page() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <PageHeader title="AI Subtitle Studio" desc={en ? "Cover hardcoded subtitles, transcribe speech, translate captions, and export a subtitled video." : "Video ပေါ်မှာ ကပ်နေတဲ့ Subtitle အဟောင်းကို ဖုံးပြီး AI နဲ့ စာတန်းအသစ်ထုတ်၊ ဘာသာပြန်ကာ Video ပြန်ထုတ်ပါ။"} />
-      <LocalVideoEditor en={en}/>
+      <LocalVideoEditor en={en} captionSegments={segments} voiceoverAudio={voiceoverAudio}/>
       <section className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4, WebM or MOV · up to 1 GB · 10 minutes max" : "MP4 / WebM / MOV · 1GB အထိ · ၁၀ မိနစ်အများဆုံး"}</p></div></div>
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
