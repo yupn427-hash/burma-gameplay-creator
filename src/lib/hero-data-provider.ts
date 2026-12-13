@@ -43,7 +43,7 @@ function normalize(value: string): string {
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
-    headers: { Accept: "application/json", "User-Agent": "BurmaGameplayCreator/1.0" },
+    headers: { Accept: "application/json" },
     signal,
   });
   if (!response.ok) {
