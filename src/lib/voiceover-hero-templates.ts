@@ -1,4 +1,5 @@
 import { HOK_GLOBAL_LORE_REGISTRY } from "@/lib/hok-global-lore-registry";
+import { BURMESE_GAMING_TERMINOLOGY_RULES } from "@/lib/voiceover-language-rules";
 
 export type VoiceoverHeroTemplateId =
   | "hero-breakdown"
@@ -104,6 +105,7 @@ export function buildVoiceoverHeroPrompt(heroName: string, templateId: Voiceover
     "Accuracy: HoK Global only. Never invent abilities, stats, cooldowns, items, lanes, counters, matchups or patch/meta claims. Omit uncertain details; teach evergreen principles. No current-build claims.",
     "Quality: Hook, context, four to six distinct teaching beats, practical match decisions, smooth transitions and takeaway. No filler, repetition, fake stats, clickbait, headings, bullets or stage directions.",
     "Duration: English 700-800 words; Burmese or mixed language needs enough natural speech for about five minutes.",
-    "Use the selected language: natural Burmese, English or Burmese-English. Return narration only.",
+    "Use the selected language: natural Burmese, English or Burmese-English. " + BURMESE_GAMING_TERMINOLOGY_RULES,
+    "Return narration only.",
   ].join("\n\n");
 }
