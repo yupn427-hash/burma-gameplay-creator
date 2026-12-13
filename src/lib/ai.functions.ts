@@ -50,7 +50,12 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
 Character / Hero / Agent: ${data.hero}
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}.
 
-Create a detailed encyclopedia entry for this exact character in this exact game. This feature supports games across all genres: MOBAs, battle royale, tactical shooters, RPGs, fighting games, sports games and other games. Interpret "hero" as the named playable character, agent, operator, champion, fighter or equivalent in the named game.
+Create a detailed MOBA hero encyclopedia entry for this exact hero in the selected game and Global edition only. This feature supports exactly Dota 2, Mobile Legends: Bang Bang Global, and Honor of Kings Global. Interpret "hero" only as a playable hero in the selected game.
+
+GAME-SPECIFIC RULESET (must govern every gameplay fact and recommendation):
+${getHeroGameContext(selectedGame)}
+
+Do not describe this feature as supporting other genres or games. Never use mechanics, roles, items, abilities, objectives, lore, patch data, or regional-server details from another title.
 
 GAME-SPECIALIST EVIDENCE RULES:
 - Use the supplied WEB SEARCH RESULTS when present. Prefer official publisher/game sites, official patch notes, official character/hero pages, official esports rulebooks and official support documentation. Use community wikis only as secondary evidence.
@@ -92,7 +97,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v13:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v14:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${selectedGame.canonicalName} Global ${data.hero} official hero profile skills abilities items equipment latest official patch notes`,
       forceWebSearch: true,
