@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createTextLayersFromCaptions } from "./local-video-multitrack";
 import {
+  createTextLayersFromCaptions,
   getActiveTextLayer,
   getActiveTextLayers,
   getAudioPlaybackState,
