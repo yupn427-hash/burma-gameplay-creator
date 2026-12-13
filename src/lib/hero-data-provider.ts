@@ -172,7 +172,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
           opponentHero: name,
           matchup: "skill-dependent" as const,
           phase: "unknown" as const,
-          reason: (language === "my" ? "OpenDota Match Data: " : "OpenDota match sample: ") + rate.toFixed(1) + "% win rate across " + games + " games for the selected hero. This is observational data, not a guaranteed counter.",
+          reason: (language === "my" ? "OpenDota Match Data: " : "OpenDota match sample: ") + rate.toFixed(1) + "% win rate across " + games + " games for the selected hero. " + (language === "my" ? "ဒါဟာ မှတ်တမ်းအခြေပြု ကိန်းဂဏန်းဖြစ်ပြီး Counter အာမခံချက် မဟုတ်ပါ။" : "This is observational data, not a guaranteed counter."),
           evidenceUrls: [DOTA_API + "/heroes/" + hero.id + "/matchups"],
           evidenceLevel: "secondary" as const,
         }];
@@ -221,7 +221,7 @@ function collectBuildRows(value: unknown, path: string[] = []): Array<{ row: Jso
   return Object.entries(object).flatMap(([key, child]) => collectBuildRows(child, [...path, key]));
 }
 
-function collectCounterRows(value: unknown, heroNames: Map<string, string>): Array<{ name: string; matchup: "favorable" | "unfavorable"; reason: string }> {
+function collectCounterRows(value: unknown, heroNames: Map<string, string>, language: DataLanguage): Array<{ name: string; matchup: "favorable" | "unfavorable"; reason: string }> {
   const result: Array<{ name: string; matchup: "favorable" | "unfavorable"; reason: string }> = [];
   const visit = (node: unknown, rank: string) => {
     if (Array.isArray(node)) return;
@@ -239,7 +239,7 @@ function collectCounterRows(value: unknown, heroNames: Map<string, string>): Arr
         result.push({
           name,
           matchup: side === "strong" ? "favorable" : "unfavorable",
-          reason: (side === "strong" ? "Measured advantage" : "Measured disadvantage") + (delta ? " " + delta + " percentage points" : "") + (rank ? " (" + rank + ")" : "") + ".",
+          reason: (language === "my" ? (side === "strong" ? "တိုင်းတာထားသော အားသာချက်" : "တိုင်းတာထားသော အားနည်းချက်") : (side === "strong" ? "Measured advantage" : "Measured disadvantage")) + (delta ? " " + delta + (language === "my" ? " ရာခိုင်နှုန်းမှတ်" : " percentage points") : "") + (rank ? " (" + rank + ")" : "") + ".",
         });
       }
     }
@@ -327,7 +327,7 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
   entry.threats = stringList(analysis.weakAgainst);
   entry.combos = [];
   const namesBySlug = new Map(heroes.map((item) => [item.slug, item.name]));
-  const counterResult = collectCounterRows(unwrap(record(countersPayload) as ApiEnvelope<unknown>).data, namesBySlug);
+  const counterResult = collectCounterRows(unwrap(record(countersPayload) as ApiEnvelope<unknown>).data, namesBySlug, language);
   const counterUrl = MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/counters";
   entry.matchupDetails = counterResult.map((item) => ({
     opponentHero: item.name,
