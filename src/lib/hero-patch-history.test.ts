@@ -44,7 +44,7 @@ describe("verified Hero patch history", () => {
   });
 
   it("deduplicates identical version/date entries and sorts newest first", () => {
-    const older = { ...official, title: "Patch 7.39", publishedAt: "2026-11-01", snippet: "Patch 7.39 changes." };
+    const older = { ...official, title: "Patch 7.39", url: "https://www.dota2.com/newsentry/patch-739", publishedAt: "2026-11-01", snippet: "Patch 7.39 changes." };
     const newer = { ...official, title: "Patch 7.40", publishedAt: "2026-12-05", snippet: "Patch 7.40 changes." };
     const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [
       candidate({ patchVersion: "7.39", sourceUrl: older.url }),
