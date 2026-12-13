@@ -281,7 +281,7 @@ function Page() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Suggested purchase order. Adjust for the current patch and match situation." : "အကြံပြု ဝယ်ယူသင့်သည့် အစီအစဉ်ဖြစ်ပြီး Patch နဲ့ ပွဲအခြေအနေအလိုက် ပြောင်းလဲနိုင်ပါတယ်။"}</p>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {entry.buildItems.map((item, i)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
+                {entry.buildItems.map((item)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/50">
                     <div className="absolute inset-0 grid place-items-center text-xs font-bold text-primary">{item.priority}</div>
                     {item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}
