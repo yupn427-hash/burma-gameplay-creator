@@ -122,8 +122,8 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
   await expect(page.getByRole("heading", { name: "Pudge" }).first()).toBeVisible();
   const navigation = page.getByRole("navigation", { name: "Hero sections" });
   await expect(navigation).toBeVisible();
-  const skillsLink = navigation.getByRole("link", { name: "Skills" });
-  await expect(skillsLink).toBeVisible();
+  const skillsLink = navigation.getByRole("link").nth(2);
+  await expect(skillsLink).toHaveAttribute("href", "#hero-skills");
   await skillsLink.focus();
   await expect(skillsLink).toBeFocused();
   await skillsLink.click();
