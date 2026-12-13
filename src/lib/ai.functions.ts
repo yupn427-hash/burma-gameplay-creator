@@ -110,7 +110,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v16:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v17:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${selectedGame.canonicalName} Global ${data.hero} official hero profile lore story skills abilities role gameplay items equipment counters guide`,
       forceWebSearch: true,
