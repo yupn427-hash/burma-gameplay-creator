@@ -42,4 +42,5 @@ describe("three-game Hero Encyclopedia scope", () => {
     expect(hok).toContain("arcana");
     expect(hok).not.toContain("emblems");
     expect(hok).not.toContain("talents");
-  });});
+  });
+});
