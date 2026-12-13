@@ -56,6 +56,17 @@ describe("Voice Over TTS API", () => {
     );
   });
 
+  it("instructs Burmese script generation to preserve gaming terms and names verbatim", async () => {
+    vi.mocked(askJson).mockResolvedValueOnce({ script: "မင်္ဂလာပါ gamers။ Skill 1 ကို အသုံးပြုပြီး Damage တိုးစေပါမယ်။ " .repeat(4) } as never);
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Honor of Kings Xiao Qiao Skill 1 Damage", language: "my" }));
+    expect(response.status).toBe(200);
+    const [prompt] = vi.mocked(askJson).mock.calls[0] as unknown as [string];
+    expect(prompt).toContain("NEVER translate, transliterate, respell, or replace game-specific terminology");
+    expect(prompt).toContain("Skill 1");
+    expect(prompt).toContain("Damage");
+    expect(prompt).toContain("DEF");
+  });
+
   it("rejects short scripts before making an AI review request", async () => {
     const response = await handleVoiceoverPost(makeRequest({ action: "review-script", text: "Too short", language: "en" }));
     expect(response.status).toBe(400);
