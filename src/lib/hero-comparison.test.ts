@@ -18,6 +18,7 @@ function profile(overrides: Partial<HeroEncyclopediaEntry> = {}): HeroEncycloped
     buildItems: [{ name: "Item A", imageUrl: "", reason: "Core damage" }],
     counters: ["Low mobility heroes"],
     threats: ["Hard crowd control"],
+    matchupDetails: [],
     strengths: ["High mobility"],
     weaknesses: ["Requires execution"],
     patchNote: "Not verified",

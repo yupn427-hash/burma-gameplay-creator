@@ -87,8 +87,8 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia");
-  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare");
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v15");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v15");
   const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
@@ -294,6 +294,29 @@ function Page() {
               </ol>
             </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build)}
             {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters)}
+          <section className="panel space-y-3">
+            <div>
+              <h3 className="font-display font-bold">{language === "en" ? "Structured Matchup Matrix" : "အသေးစိတ် Matchup Matrix"}</h3>
+              <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Named matchups are shown with the evidence level of their exact retrieved source. Unverified entries are hypotheses, not confirmed counters." : "Hero အမည်ပါ Matchup တစ်ခုချင်းစီမှာ ရရှိထားသော ရင်းမြစ်အဆင့်ကို ဖော်ပြထားပါတယ်။ Unverified ဆိုပါက အတည်ပြု Counter မဟုတ်ဘဲ စစ်ဆေးရန်လိုသော ခန့်မှန်းချက်သာ ဖြစ်ပါတယ်။"}</p>
+            </div>
+            {entry.matchupDetails.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {entry.matchupDetails.map((item, index) => (
+                  <article key={item.opponentHero + item.matchup + index} className="rounded-xl border border-border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="font-semibold">{item.opponentHero}</h4>
+                      <span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{item.matchup}</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{language === "en" ? "Relevant phase" : "သက်ဆိုင်သည့် အချိန်"}: {item.phase}</p>
+                    <p className="mt-2 text-sm leading-6">{item.reason}</p>
+                    <p className="mt-2 text-xs font-semibold">{language === "en" ? "Evidence" : "ရင်းမြစ်အဆင့်"}: {item.evidenceLevel}</p>
+                    {item.evidenceUrls.length > 0 && <ul className="mt-2 space-y-1 text-xs">{item.evidenceUrls.map((url) => <li key={url}><a href={url} target="_blank" rel="noopener noreferrer" className="break-all text-primary hover:underline">{url}</a></li>)}</ul>}
+                  </article>
+                ))}
+              </div>
+            ) : <p className="text-sm text-muted-foreground">{language === "en" ? "No source-supported named matchups were returned. Do not infer specific counters from this empty list." : "ရင်းမြစ်နဲ့ ထောက်ခံနိုင်သော Hero အမည်ပါ Matchup မရရှိသေးပါ။ ဒီစာရင်းဗလာဖြစ်နေခြင်းကို Counter မရှိဟု မယူဆပါနှင့်။"}</p>}
+          </section>
+
             {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats)}
             {section("အားသာချက်များ", "Strengths", entry.strengths)}
             {section("အားနည်းချက်များ", "Weaknesses", entry.weaknesses)}

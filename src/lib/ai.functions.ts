@@ -4,6 +4,7 @@ import { z } from "zod";
 import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } from "./ai.server";
 import { hasVerifiedSpotlightIdentity } from "./hero-spotlight-verification";
 import { getHeroGameContext, requireSupportedHeroGame } from "./hero-game-support";
+import { sanitizeHeroMatchups, type HeroMatchupCandidate } from "./hero-matchup";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
@@ -43,6 +44,7 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
     skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
     combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
+    matchupDetails: HeroMatchupCandidate[];
     strengths: string[]; weaknesses: string[]; patchNote: string;
     sources: { title: string; url: string }[];
   }>(
@@ -91,13 +93,19 @@ LORE DEPTH REQUIREMENTS (HIGH PRIORITY):
 - Never invent lore to satisfy a requested length. If uncertain, state that the detail is not confirmed rather than guessing.
 
 Return useful, detailed but concise gameplay content too. Explain skills and how to use them, practical combos or play patterns, suitable build/loadout when applicable, favorable matchups and threats only when known, strengths and weaknesses. If a section cannot be reliably recalled, clearly say that rather than filling it with guesses.
+
+STRUCTURED MATCHUP MATRIX:
+- Return up to 8 named opponent heroes only when the selected game's actual roster and the matchup interaction are supported by supplied evidence or established game knowledge. Never invent a roster member.
+- For each matchup return opponentHero, matchup (favorable, unfavorable, or skill-dependent), phase (early, mid, late, all, or unknown), reason, and evidenceUrls.
+- evidenceUrls must contain only exact URLs from the supplied WEB SEARCH RESULTS that directly support this matchup. Return an empty array when no supplied source directly supports it.
+- Do not turn a general role-level observation into a named-hero counter. Use skill-dependent when execution, draft, lane, or team composition can change the outcome. Never claim a guaranteed win.
 Return the exact schema only. Every user-facing sentence must use the selected language; keep official game, character and ability names unchanged.`,
     "hero-encyclopedia",
     schemas.heroEncyclopedia,
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v14:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v15:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${selectedGame.canonicalName} Global ${data.hero} official hero profile skills abilities items equipment latest official patch notes`,
       forceWebSearch: true,
@@ -109,6 +117,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     // silently move a character into another game in the encyclopedia or Spotlight feed.
     result.game = data.game;
     result.hero = data.hero;
+    const matchupDetails = sanitizeHeroMatchups(selectedGame, data.hero, result.matchupDetails, result.sources);
 
     // askJson resolves a matching image-search candidate, preferring an official portrait
     // when available, and stores the validated image in R2 before returning it.
@@ -116,7 +125,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     if (hasVerifiedSpotlightIdentity(selectedGame.canonicalName, data.hero, result.sources)) {
       await rememberHeroForSpotlight({ game: selectedGame.canonicalName, hero: data.hero, role: result.role, overview: result.overview });
     }
-    return result;
+    return { ...result, matchupDetails };
   });
 
 export const aiIdeas = createServerFn({ method: "POST" })
