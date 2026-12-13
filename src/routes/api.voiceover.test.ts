@@ -61,7 +61,7 @@ describe("Voice Over TTS API", () => {
     const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Honor of Kings Xiao Qiao Skill 1 Damage", language: "my" }));
     expect(response.status).toBe(200);
     const [prompt] = vi.mocked(askJson).mock.calls[0] as unknown as [string];
-    expect(prompt).toContain("NEVER translate, transliterate, respell, or replace game-specific terminology");
+    expect(prompt).toContain("Preserve supplied game, hero, player, map, item, skill, ability names and proper nouns exactly");
     expect(prompt).toContain("Skill 1");
     expect(prompt).toContain("Damage");
     expect(prompt).toContain("DEF");
