@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles } from "lucide-react";
 import { searchHeroEncyclopedia } from "@/lib/services";
 import { findHokGlobalLoreEntry } from "@/lib/hok-global-lore-registry";
+import { SUPPORTED_HERO_GAMES, resolveSupportedHeroGame } from "@/lib/hero-game-support";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLanguage } from "@/components/app/ui";
@@ -80,9 +81,9 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
 
 function Page() {
   const { game: presetGame, hero: presetHero } = Route.useSearch();
-  const [game, setGame] = useState(presetGame);
+  const [game, setGame] = useState(resolveSupportedHeroGame(presetGame)?.canonicalName ?? "Honor of Kings");
   const [hero, setHero] = useState(presetHero);
-  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(presetGame || p.game); setHero(presetHero); }, [presetGame, presetHero]);
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia");
 
@@ -106,8 +107,10 @@ function Page() {
       <div className="studio-module panel space-y-4">
         <div className="mb-1 flex items-center gap-3"><span className="studio-module-icon"><BookOpen className="h-5 w-5"/></span><div><h2 className="text-sm font-extrabold">{language === "en" ? "HERO INTELLIGENCE" : "HERO INTELLIGENCE"}</h2><p className="text-xs leading-[1.8] text-muted-foreground">{language === "en" ? "Explore verified lore, abilities and strategic details." : "Hero ရဲ့ Lore၊ Skill နဲ့ အသုံးချနည်းတွေကို တစ်နေရာတည်း လေ့လာပါ။"}</p></div></div><div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">
-            <span>{language === "en" ? "Game name" : "ဂိမ်းအမည်"}</span>
-            <input className="field w-full" value={game} onChange={(e) => setGame(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Mobile Legends, PUBG, Valorant, Genshin Impact" : "ဥပမာ - Mobile Legends, PUBG, Valorant, Genshin Impact"} />
+            <span>{language === "en" ? "Supported game (Global edition)" : "ထောက်ပံ့ထားသော Game (Global Edition)"}</span>
+            <select className="field w-full" value={game} onChange={(e) => { setGame(e.target.value); task.reset(); }}>
+              {SUPPORTED_HERO_GAMES.map((item) => <option key={item.id} value={item.canonicalName}>{item.canonicalName} — {item.edition}</option>)}
+            </select>
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
@@ -118,7 +121,7 @@ function Page() {
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
           <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} onCancel={task.cancel} />
         </div>
-        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Search across many game genres. Entries are based on available knowledge; patch-dependent details are identified separately. Uncertain images are omitted rather than replaced with unrelated artwork." : "အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။"}</p>
+        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Dota 2, MLBB and Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Dota 2၊ MLBB နဲ့ Honor of Kings Global သုံးမျိုးကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
