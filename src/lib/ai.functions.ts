@@ -117,7 +117,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     // silently move a character into another game in the encyclopedia or Spotlight feed.
     result.game = data.game;
     result.hero = data.hero;
-    result.matchupDetails = sanitizeHeroMatchups(selectedGame, data.hero, result.matchupDetails, result.sources);
+    const matchupDetails = sanitizeHeroMatchups(selectedGame, data.hero, result.matchupDetails, result.sources);
 
     // askJson resolves a matching image-search candidate, preferring an official portrait
     // when available, and stores the validated image in R2 before returning it.
@@ -125,7 +125,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     if (hasVerifiedSpotlightIdentity(selectedGame.canonicalName, data.hero, result.sources)) {
       await rememberHeroForSpotlight({ game: selectedGame.canonicalName, hero: data.hero, role: result.role, overview: result.overview });
     }
-    return result;
+    return { ...result, matchupDetails };
   });
 
 export const aiIdeas = createServerFn({ method: "POST" })
