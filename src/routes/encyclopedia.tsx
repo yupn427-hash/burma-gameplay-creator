@@ -221,7 +221,7 @@ function Page() {
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
                   <BookOpen className="h-10 w-10 text-primary/80" />
                   <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>
-                  <span className="text-[11px]">{language === "en" ? "Verified portrait will appear here" : "အတည်ပြုထားသော Hero ပုံကို ဒီနေရာတွင် ပြသပါမည်"}</span>
+                  <span className="text-[11px]">{language === "en" ? "Verified portrait unavailable from this source" : "ဒီရင်းမြစ်မှ အတည်ပြုထားသော Hero ပုံ မရရှိသေးပါ"}</span>
                 </div>
                 {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="hero-face-portrait absolute inset-0 z-10 h-full w-full" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
               </div>
@@ -280,13 +280,13 @@ function Page() {
 
           <section id="hero-skills" className="panel scroll-mt-24">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
-            <div className="space-y-3">
+            {entry.skills.length ? <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl && <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
-                <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>
+                {skill.usage && <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>}
               </div>)}
-            </div>
+            </div> : <p className="text-sm leading-7 text-muted-foreground">{language === "en" ? "Structured skill data is not available from this game's current verified source." : "ဒီဂိမ်းအတွက် အတည်ပြုထားသော ရင်းမြစ်မှ Skill Data မရရှိသေးပါ။"}</p>}
           </section>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -294,7 +294,7 @@ function Page() {
             {entry.buildItems?.length ? <section id="hero-build" className="panel scroll-mt-24">
               <div className="mb-3">
                 <h3 className="font-display text-base font-bold">{language === "en" ? "Item Build / Equipment" : "Item Build / ပစ္စည်းတည်ဆောက်ပုံ"}</h3>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Observed purchase data by game phase. Check the selected game patch and match situation before using it." : "ရရှိထားသော ဝယ်ယူမှုအချက်အလက်ကို Game Phase အလိုက် ပြထားခြင်းဖြစ်သည်။ လက်ရှိ Patch နဲ့ ပွဲအခြေအနေကို ထပ်စစ်ပါ။"}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{entry.game === "Dota 2" ? (language === "en" ? "Observed purchase counts grouped by game phase, not a fixed recommended build." : "ဝယ်ယူမှုမှတ်တမ်းကို Game Phase အလိုက် ပြထားခြင်းဖြစ်ပြီး အတည်ပြုထားသော Build အစီအစဉ် မဟုတ်ပါ။") : (language === "en" ? "Measured build data from the public source. Adapt it to lane, rank and current match conditions." : "Public Data Source မှ ရရှိသော Build အချက်အလက်ဖြစ်သည်။ Lane၊ Rank နဲ့ ပွဲအခြေအနေအလိုက် ချိန်ညှိပါ။")}</p>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {entry.buildItems.map((item)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
