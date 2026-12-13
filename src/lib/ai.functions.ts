@@ -5,6 +5,8 @@ import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } f
 import { hasVerifiedSpotlightIdentity } from "./hero-spotlight-verification";
 import { getHeroGameContext, requireSupportedHeroGame } from "./hero-game-support";
 import { sanitizeHeroMatchups, type HeroMatchupCandidate } from "./hero-matchup";
+import { sanitizeHeroPatchHistory, type HeroPatchHistoryCandidate } from "./hero-patch-history";
+import { sanitizeHeroBuild, type HeroBuildItemCandidate } from "./hero-build";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
@@ -43,10 +45,11 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
     skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
-    combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
+    combos: string[]; build: string[]; buildItems: HeroBuildItemCandidate[]; counters: string[]; threats: string[];
     matchupDetails: HeroMatchupCandidate[];
     strengths: string[]; weaknesses: string[]; patchNote: string;
-    sources: { title: string; url: string }[];
+    patchHistory: HeroPatchHistoryCandidate[];
+    sources: { title: string; url: string; publishedAt?: string; snippet?: string }[];
   }>(
     `Game: ${data.game}
 Character / Hero / Agent: ${data.hero}
@@ -66,6 +69,7 @@ GAME-SPECIALIST EVIDENCE RULES:
 - Confirm that this exact character belongs to this exact game and edition. Never transfer facts, skills, equipment, lore or mechanics from another game or franchise.
 - Never invent skill names, ability effects, stats, cooldowns, lore, builds, counters, patch versions or URLs. Omit uncertain specifics or label them as unverified.
 - PatchNote must identify the latest patch only when a supplied reliable source establishes it; otherwise state that current patch details could not be verified.
+- patchHistory must contain only patch versions explicitly present in an official source title or supplied excerpt with a publication date. For each item return patchVersion and the exact matching sourceUrl. Never create or infer a publication date. Return an empty array when no dated official patch evidence exists.
 - Build and counter advice must match the game's actual genre and systems. If there is no item build, explain the equivalent loadout / equipment / perk system or say not applicable.
 - Populate sources only with exact titles and URLs present in supplied search results and actually used in the answer. Never fabricate citations or URLs.
 - Clearly distinguish verified evidence, general game knowledge, practical recommendations and patch-dependent uncertainty.
@@ -75,6 +79,7 @@ IMAGE DATA RULES:
 - For every skill imageUrl and buildItems imageUrl, use only a supplied candidate that clearly matches that exact in-game skill/item icon for this game. Otherwise return an empty string.
 - Never copy a normal webpage URL into an image field, invent or alter image URLs, or substitute unrelated artwork. Image URLs not present in the supplied candidates will be discarded.
 - For games with a shop-based item system, buildItems should contain 4-6 core items in suggested purchase order, with one short reason each. Explain situational alternatives in the reason. If the game has no item build, return an empty array and explain the equivalent loadout in build.
+- For every build item, also return phase (starting, early, core, late, situational), purchase priority from 1 to 6, and up to 3 situational alternative item names. Keep the priority consistent with purchase order; never invent item names.
 LORE DEPTH REQUIREMENTS (HIGH PRIORITY):
 - The lore section is a major part of this encyclopedia. Do not answer with only a short generic paragraph.
 - Keep lore as a concise overview, then complete every field in loreDetails with substantial, specific information when it is established in official game story.
@@ -105,7 +110,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v15:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v16:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
       webSearchQuery: `${selectedGame.canonicalName} Global ${data.hero} official hero profile skills abilities items equipment latest official patch notes`,
       forceWebSearch: true,
@@ -118,6 +123,8 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     result.game = data.game;
     result.hero = data.hero;
     const matchupDetails = sanitizeHeroMatchups(selectedGame, data.hero, result.matchupDetails, result.sources);
+    const buildItems = sanitizeHeroBuild(result.buildItems);
+    const patchHistory = sanitizeHeroPatchHistory(selectedGame, result.patchHistory, result.sources);
 
     // askJson resolves a matching image-search candidate, preferring an official portrait
     // when available, and stores the validated image in R2 before returning it.
@@ -125,7 +132,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     if (hasVerifiedSpotlightIdentity(selectedGame.canonicalName, data.hero, result.sources)) {
       await rememberHeroForSpotlight({ game: selectedGame.canonicalName, hero: data.hero, role: result.role, overview: result.overview });
     }
-    return { ...result, matchupDetails };
+    return { ...result, matchupDetails, buildItems, patchHistory };
   });
 
 export const aiIdeas = createServerFn({ method: "POST" })
