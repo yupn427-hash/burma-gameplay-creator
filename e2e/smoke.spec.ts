@@ -115,11 +115,13 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
 
   await page.addInitScript((savedEntry) => {
     sessionStorage.setItem("task:hero-encyclopedia-v16", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-compare-v16", JSON.stringify({ status: "success", data: savedEntry }));
   }, entry);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/encyclopedia?game=Dota%202&hero=Pudge", { waitUntil: "networkidle" });
 
   await expect(page.getByRole("heading", { name: "Pudge" }).first()).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText(/မတူညီသော Hero/);
   const navigation = page.getByRole("navigation", { name: "Hero sections" });
   await expect(navigation).toBeVisible();
   const skillsLink = navigation.getByRole("link").nth(2);
