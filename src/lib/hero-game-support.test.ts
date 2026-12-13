@@ -28,9 +28,19 @@ describe("three-game Hero Encyclopedia scope", () => {
     expect(context).toContain("patch identifier and publication date");
   });
 
-  it("provides different game-system guidance for each supported title", () => {
-    expect(getHeroGameContext(requireSupportedHeroGame("Dota 2"))).toContain("talents");
-    expect(getHeroGameContext(requireSupportedHeroGame("MLBB"))).toContain("battle spells");
-    expect(getHeroGameContext(requireSupportedHeroGame("HOK"))).toContain("arcana");
+  it("provides different game-system guidance without cross-game mechanics", () => {
+    const dota = getHeroGameContext(requireSupportedHeroGame("Dota 2"));
+    const mlbb = getHeroGameContext(requireSupportedHeroGame("MLBB"));
+    const hok = getHeroGameContext(requireSupportedHeroGame("HOK"));
+
+    expect(dota).toContain("talents");
+    expect(dota).not.toContain("arcana");
+    expect(dota).not.toContain("emblems");
+    expect(mlbb).toContain("battle spells");
+    expect(mlbb).toContain("emblems");
+    expect(mlbb).not.toContain("arcana");
+    expect(hok).toContain("arcana");
+    expect(hok).not.toContain("emblems");
+    expect(hok).not.toContain("talents");
   });
 });
