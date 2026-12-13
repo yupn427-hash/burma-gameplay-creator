@@ -15,13 +15,14 @@ function profile(overrides: Partial<HeroEncyclopediaEntry> = {}): HeroEncycloped
     skills: [{ name: "Skill One", type: "Active", effect: "Dash", usage: "Use to reposition", imageUrl: "" }],
     combos: ["Skill one then ultimate"],
     build: ["Magic build"],
-    buildItems: [{ name: "Item A", imageUrl: "", reason: "Core damage" }],
+    buildItems: [{ name: "Item A", imageUrl: "", reason: "Core damage", phase: "core", priority: 2, alternatives: [] }],
     counters: ["Low mobility heroes"],
     threats: ["Hard crowd control"],
     matchupDetails: [],
     strengths: ["High mobility"],
     weaknesses: ["Requires execution"],
     patchNote: "Not verified",
+    patchHistory: [],
     sources: [{ title: "Official hero page", url: "https://www.honorofkings.com/global-en/" }],
     ...overrides,
   };
@@ -36,6 +37,7 @@ describe("Hero comparison", () => {
     expect(result.rows.find((row) => row.id === "skills")?.left).toHaveLength(1);
     expect(result.rows.find((row) => row.id === "skills")?.right).toHaveLength(0);
     expect(result.rows.find((row) => row.id === "build")?.left[0]).toContain("Item A");
+    expect(result.rows.find((row) => row.id === "patchHistory")?.left).toEqual([]);
   });
 
   it("rejects cross-game comparisons", () => {

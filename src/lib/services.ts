@@ -4,6 +4,8 @@
  */
 import { requireSupportedHeroGame } from "./hero-game-support";
 import type { HeroMatchup } from "./hero-matchup";
+import type { HeroBuildItem } from "./hero-build";
+import type { HeroPatchHistoryEntry } from "./hero-patch-history";
 import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
@@ -11,10 +13,11 @@ export type HeroEncyclopediaEntry = {
   game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
   skills: { name: string; type: string; effect: string; usage: string; imageUrl: string }[];
-  combos: string[]; build: string[]; buildItems: { name: string; imageUrl: string; reason: string }[]; counters: string[]; threats: string[];
+  combos: string[]; build: string[]; buildItems: HeroBuildItem[]; counters: string[]; threats: string[];
   matchupDetails: HeroMatchup[];
   strengths: string[]; weaknesses: string[]; patchNote: string;
-  sources: { title: string; url: string }[];
+  patchHistory: HeroPatchHistoryEntry[];
+  sources: { title: string; url: string; publishedAt?: string; snippet?: string }[];
 };
 
 export type HomeGameSpotlightItem = { game: string; genre: string; hero: string; description: string; imageUrl?: string };

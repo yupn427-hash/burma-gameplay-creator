@@ -145,6 +145,18 @@ describe("retrieved-source citation grounding", () => {
     ])).toEqual([{ title: "Official patch notes", url: "https://game.example/patch" }]);
   });
 
+  it("preserves only valid publication dates and bounded retrieved excerpts", () => {
+    expect(selectTrustedWebSources([
+      { title: "Patch 7.40", url: "https://www.dota2.com/patch", publishedAt: "2026-12-05T10:00:00Z", snippet: "Patch 7.40 notes." },
+      { title: "Invalid date", url: "https://www.dota2.com/invalid", publishedAt: "2026-02-30", snippet: "No valid date." },
+      { title: "Undated source", url: "https://www.dota2.com/undated", snippet: "Stable hero reference." },
+    ])).toEqual([
+      { title: "Patch 7.40", url: "https://www.dota2.com/patch", publishedAt: "2026-12-05", snippet: "Patch 7.40 notes." },
+      { title: "Invalid date", url: "https://www.dota2.com/invalid", snippet: "No valid date." },
+      { title: "Undated source", url: "https://www.dota2.com/undated", snippet: "Stable hero reference." },
+    ]);
+  });
+
   it("returns no citations when retrieval supplied no sources", () => {
     expect(selectTrustedWebSources([])).toEqual([]);
     expect(selectTrustedWebSources(undefined)).toEqual([]);

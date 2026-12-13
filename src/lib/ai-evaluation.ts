@@ -1,5 +1,5 @@
 
-export type TrustedWebSource = { title: string; url: string };
+export type TrustedWebSource = { title: string; url: string; publishedAt?: string; snippet?: string };
 
 /** Keep citations strictly limited to HTTPS sources actually returned by retrieval. */
 export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
@@ -19,7 +19,16 @@ export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
     } catch { continue; }
     if (seen.has(url)) continue;
     seen.add(url);
-    trusted.push({ title, url });
+    const rawPublishedAt = typeof item.publishedAt === "string" ? item.publishedAt.trim() : "";
+    const datePrefix = rawPublishedAt.slice(0, 10);
+    const dateValue = new Date(datePrefix + "T00:00:00.000Z");
+    const publishedAt = /^\d{4}-\d{2}-\d{2}$/.test(datePrefix)
+      && Number.isFinite(dateValue.getTime())
+      && dateValue.toISOString().slice(0, 10) === datePrefix
+      ? datePrefix
+      : undefined;
+    const snippet = typeof item.snippet === "string" ? item.snippet.trim().slice(0, 1200) : undefined;
+    trusted.push({ title, url, ...(publishedAt ? { publishedAt } : {}), ...(snippet ? { snippet } : {}) });
     if (trusted.length === 8) break;
   }
   return trusted;

@@ -87,8 +87,8 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v15");
-  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v15");
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v16");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v16");
   const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
@@ -281,14 +281,15 @@ function Page() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Suggested purchase order. Adjust for the current patch and match situation." : "အကြံပြု ဝယ်ယူသင့်သည့် အစီအစဉ်ဖြစ်ပြီး Patch နဲ့ ပွဲအခြေအနေအလိုက် ပြောင်းလဲနိုင်ပါတယ်။"}</p>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {entry.buildItems.map((item, i)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
+                {entry.buildItems.map((item)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/50">
-                    <div className="absolute inset-0 grid place-items-center text-xs font-bold text-primary">{i + 1}</div>
+                    <div className="absolute inset-0 grid place-items-center text-xs font-bold text-primary">{item.priority}</div>
                     {item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{i + 1}</span><p className="text-sm font-semibold">{item.name}</p></div>
+                    <div className="flex flex-wrap items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{item.priority}</span><p className="text-sm font-semibold">{item.name}</p><span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{item.phase}</span></div>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p>
+                    {item.alternatives.length > 0 && <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Alternatives: " : "အစားထိုးနိုင်သည်: "}{item.alternatives.join(", ")}</p>}
                   </div>
                 </li>)}
               </ol>
@@ -325,10 +326,27 @@ function Page() {
           <section className="panel space-y-3">
             <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><ShieldCheck className="h-4 w-4 text-primary" /> {language === "en" ? "Patch & Information Check" : "Patch နှင့် အချက်အလက်စစ်ဆေးမှု"}</h3>
             <p className="text-sm leading-7">{entry.patchNote}</p>
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6">
-              <strong>{language === "en" ? "Current patch status: Not independently verified" : "လက်ရှိ Patch အခြေအနေ - သီးခြားအတည်မပြုရသေးပါ"}</strong>
-              <p>{language === "en" ? "The current response schema does not carry a dated patch-publication field. Treat exact patch numbers, balance values and meta claims as unverified until an official dated patch source is available." : "လက်ရှိ Data Schema မှာ Patch ထုတ်ပြန်ရက်ကို သီးခြားမသိမ်းထားသေးပါ။ ရက်စွဲပါ Official Patch Source မရှိမချင်း Patch နံပါတ်၊ Balance တန်ဖိုးနဲ့ Meta အဆိုတွေကို အတည်မပြုရသေးတဲ့အချက်အလက်အဖြစ်သာ ယူဆပါ။"}</p>
-            </div>
+            {entry.patchHistory.length > 0 ? (
+              <div className="space-y-2">
+                <strong className="text-sm text-emerald-600">{language === "en" ? "Dated official patch evidence found" : "ရက်စွဲပါ Official Patch Evidence ရရှိထားသည်"}</strong>
+                {entry.patchHistory.map((patch) => (
+                  <article key={patch.sourceUrl + patch.patchVersion} className="rounded-lg border border-border p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong className="text-sm">{patch.patchVersion}</strong>
+                      <time className="text-xs text-muted-foreground" dateTime={patch.publishedAt}>{patch.publishedAt}</time>
+                    </div>
+                    <p className="mt-2 text-xs leading-6 text-muted-foreground">{patch.summary}</p>
+                    <a href={patch.sourceUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-2 text-xs text-primary hover:underline">{patch.sourceTitle}<ExternalLink className="h-3 w-3" /></a>
+                  </article>
+                ))}
+                <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Only the listed version/date pairs are verified against retrieved official source metadata. This does not validate every current balance or meta claim." : "အထက်ပါ Version နဲ့ Date တွေကိုသာ ရရှိထားသော Official Source Metadata နဲ့ တိုက်စစ်ထားပါတယ်။ လက်ရှိ Balance သို့မဟုတ် Meta အဆိုအားလုံးကို အတည်ပြုထားခြင်း မဟုတ်ပါ။"}</p>
+              </div>
+            ) : (
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6">
+                <strong>{language === "en" ? "Current patch status: Not independently verified" : "လက်ရှိ Patch အခြေအနေ - သီးခြားအတည်မပြုရသေးပါ"}</strong>
+                <p>{language === "en" ? "No dated official patch source with a matching version was retrieved. Treat exact patch numbers, balance values and meta claims as unverified." : "Version နဲ့ ကိုက်ညီသော ရက်စွဲပါ Official Patch Source မရရှိသေးပါ။ Patch နံပါတ်၊ Balance တန်ဖိုးနဲ့ Meta အဆိုတွေကို အတည်မပြုရသေးသော အချက်အလက်အဖြစ်သာ ယူဆပါ။"}</p>
+              </div>
+            )}
           </section>
 
           {evidence && (

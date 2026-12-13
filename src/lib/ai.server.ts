@@ -200,7 +200,7 @@ type ProviderError = Error & { httpStatus?: number; provider?: string };
 
 const AI_REQUEST_TIMEOUT_MS = 60_000;
 
-type WebSearchSource = { title: string; url: string };
+type WebSearchSource = { title: string; url: string; publishedAt?: string; snippet?: string };
 type WebSearchImage = { url: string; description: string; sourceTitle?: string };
 type WebSearchContext = { prompt: string; sources: WebSearchSource[]; images: WebSearchImage[] };
 
@@ -232,7 +232,7 @@ async function getWebSearchContext(query: string, includeImages = false, signal?
     ? result.results.filter((item) => !item.publishedDate && !freshUrls.has(item.url))
     : [];
   const usableResults = [...freshResults, ...undatedReferenceResults];
-  const sources = usableResults.map(({ title, url }) => ({ title, url }));
+  const sources = usableResults.map((item) => ({ title: item.title, url: item.url, publishedAt: item.publishedDate ?? undefined, snippet: item.content }));
   const images: WebSearchImage[] = result.images.map((image) => ({
     url: image.url,
     description: image.description,
@@ -1555,7 +1555,23 @@ export const schemas = {
       skills: { type: "array", items: { type: "object", properties: { name: { type: "string" }, type: { type: "string" }, effect: { type: "string" }, usage: { type: "string" }, imageUrl: { type: "string" } }, required: ["name", "type", "effect", "usage", "imageUrl"], additionalProperties: false } },
       combos: strList,
       build: strList,
-      buildItems: { type: "array", items: { type: "object", properties: { name: { type: "string" }, imageUrl: { type: "string" }, reason: { type: "string" } }, required: ["name", "imageUrl", "reason"], additionalProperties: false } },
+      buildItems: {
+        type: "array",
+        maxItems: 6,
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            imageUrl: { type: "string" },
+            reason: { type: "string" },
+            phase: { type: "string", enum: ["starting", "early", "core", "late", "situational"] },
+            priority: { type: "integer", minimum: 1, maximum: 6 },
+            alternatives: strList,
+          },
+          required: ["name", "imageUrl", "reason", "phase", "priority", "alternatives"],
+          additionalProperties: false,
+        },
+      },
       counters: strList,
       threats: strList,
       matchupDetails: {
@@ -1577,9 +1593,35 @@ export const schemas = {
       strengths: strList,
       weaknesses: strList,
       patchNote: { type: "string" },
-      sources: { type: "array", items: { type: "object", properties: { title: { type: "string" }, url: { type: "string" } }, required: ["title", "url"], additionalProperties: false } }
+      patchHistory: {
+        type: "array",
+        maxItems: 8,
+        items: {
+          type: "object",
+          properties: {
+            patchVersion: { type: "string" },
+            sourceUrl: { type: "string" },
+          },
+          required: ["patchVersion", "sourceUrl"],
+          additionalProperties: false,
+        },
+      },
+      sources: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            url: { type: "string" },
+            publishedAt: { type: "string" },
+            snippet: { type: "string" },
+          },
+          required: ["title", "url"],
+          additionalProperties: false,
+        },
+      }
     },
-    required: ["game", "hero", "heroImageUrl", "overview", "role", "difficulty", "lore", "loreDetails", "skills", "combos", "build", "buildItems", "counters", "threats", "matchupDetails", "strengths", "weaknesses", "patchNote", "sources"],
+    required: ["game", "hero", "heroImageUrl", "overview", "role", "difficulty", "lore", "loreDetails", "skills", "combos", "build", "buildItems", "counters", "threats", "matchupDetails", "strengths", "weaknesses", "patchNote", "patchHistory", "sources"],
     additionalProperties: false
   },
 };
