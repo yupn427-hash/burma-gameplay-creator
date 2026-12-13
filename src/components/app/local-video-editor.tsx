@@ -202,6 +202,8 @@ export function LocalVideoEditor({ en, captionSegments = [], voiceoverAudio = nu
 
   useEffect(() => () => { if (exportUrl) URL.revokeObjectURL(exportUrl); }, [exportUrl]);
 
+  useEffect(() => { setVoiceoverImported(false); }, [voiceoverAudio]);
+
   useEffect(() => {
     const video = videoRef.current;
     const currentClip = selectedClipRef.current;
