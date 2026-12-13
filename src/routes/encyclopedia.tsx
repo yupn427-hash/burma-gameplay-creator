@@ -87,8 +87,8 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v16");
-  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v16");
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v18");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v18");
   const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
@@ -140,7 +140,7 @@ function Page() {
         <section id="hero-comparison" className="studio-module panel scroll-mt-24 space-y-3">
           <div>
             <h2 className="font-display text-base font-bold">{language === "en" ? "Compare Heroes" : "Hero နှစ်ယောက် နှိုင်းယှဉ်ရန်"}</h2>
-            <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. Loading the second profile uses one additional AI request. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒုတိယ Hero အချက်အလက်ရယူရာမှာ AI Request တစ်ကြိမ် ထပ်သုံးပါမယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
+            <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Compare two heroes from the same game using their returned profile data. Loading the second profile retrieves its game data from the configured public data source. This is not a power score or a guaranteed matchup result." : "ဂိမ်းတစ်ခုတည်းက Hero နှစ်ယောက်ရဲ့ Profile အချက်အလက်ကို ဘေးချင်းယှဉ်ကြည့်နိုင်ပါတယ်။ ဒုတိယ Hero အချက်အလက်ကို သက်ဆိုင်ရာ Game Data Source မှ ထပ်မံရယူပါမယ်။ ဒါဟာ Power Score သို့မဟုတ် ပွဲနိုင်မယ်ဆိုတဲ့ အာမခံချက် မဟုတ်ပါ။"}</p>
           </div>
           <label className="block space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Second hero" : "နှိုင်းယှဉ်မည့် ဒုတိယ Hero"}</span>
@@ -151,7 +151,7 @@ function Page() {
             {compareTask.status === "loading" && <button type="button" className="btn btn-ghost" onClick={compareTask.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
           </div>
           {compareTask.status === "error" && <p role="alert" className="text-sm text-destructive">{compareTask.error}</p>}
-          {compareTask.status === "loading" && <NeonLoading variant="ai" label={language === "en" ? "Loading the second hero profile..." : "ဒုတိယ Hero အချက်အလက်ကို ရယူနေသည်"} caption={language === "en" ? "Both profiles are compared locally after retrieval." : "အချက်အလက်ရပြီးနောက် ဖုန်း Browser ထဲမှာပဲ နှိုင်းယှဉ်ပါမယ်"} />}
+          {compareTask.status === "loading" && <NeonLoading variant="ai" label={language === "en" ? "Loading the second hero profile from its game data source..." : "ဒုတိယ Hero ရဲ့ Game Data ကို ရယူနေသည်"} caption={language === "en" ? "Both profiles are compared locally after retrieval; no AI request is used." : "အချက်အလက်ရပြီးနောက် ဖုန်း Browser ထဲမှာပဲ Code နဲ့ နှိုင်းယှဉ်ပါမယ်"} />}
           {compareTask.data && (() => {
             let comparison;
             try {
@@ -194,7 +194,7 @@ function Page() {
       )}
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
-      {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Searching and checking information..." : "ရှာဖွေပြီး အချက်အလက်များကို စစ်ဆေးနေသည်"} caption={language === "en" ? "Checking the game knowledge base" : "Game အချက်အလက်များကို စစ်ဆေးနေပါသည်"} /><div className="flex justify-center"><button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div></div>}
+      {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Retrieving and checking game data..." : "Game Data ကို ရယူပြီး စစ်ဆေးနေသည်"} caption={language === "en" ? "Using the configured public game data source" : "သက်ဆိုင်ရာ Game Data Source မှ အချက်အလက်ရယူနေပါသည်"} /><div className="flex justify-center"><button type="button" className="btn btn-ghost" onClick={task.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button></div></div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4 scroll-smooth">
@@ -221,7 +221,7 @@ function Page() {
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
                   <BookOpen className="h-10 w-10 text-primary/80" />
                   <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>
-                  <span className="text-[11px]">{language === "en" ? "Verified portrait will appear here" : "အတည်ပြုထားသော Hero ပုံကို ဒီနေရာတွင် ပြသပါမည်"}</span>
+                  <span className="text-[11px]">{language === "en" ? "Verified portrait unavailable from this source" : "ဒီရင်းမြစ်မှ အတည်ပြုထားသော Hero ပုံ မရရှိသေးပါ"}</span>
                 </div>
                 {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="hero-face-portrait absolute inset-0 z-10 h-full w-full" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
               </div>
@@ -280,13 +280,13 @@ function Page() {
 
           <section id="hero-skills" className="panel scroll-mt-24">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
-            <div className="space-y-3">
+            {entry.skills.length ? <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-3">{skill.imageUrl && <img src={skill.imageUrl} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }<h4 className="font-semibold">{skill.name}</h4></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{skill.type}</span></div>
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
-                <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>
+                {skill.usage && <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>}
               </div>)}
-            </div>
+            </div> : <p className="text-sm leading-7 text-muted-foreground">{language === "en" ? "Structured skill data is not available from this game's current verified source." : "ဒီဂိမ်းအတွက် အတည်ပြုထားသော ရင်းမြစ်မှ Skill Data မရရှိသေးပါ။"}</p>}
           </section>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -294,7 +294,7 @@ function Page() {
             {entry.buildItems?.length ? <section id="hero-build" className="panel scroll-mt-24">
               <div className="mb-3">
                 <h3 className="font-display text-base font-bold">{language === "en" ? "Item Build / Equipment" : "Item Build / ပစ္စည်းတည်ဆောက်ပုံ"}</h3>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Suggested purchase order. Adjust for the current patch and match situation." : "အကြံပြု ဝယ်ယူသင့်သည့် အစီအစဉ်ဖြစ်ပြီး Patch နဲ့ ပွဲအခြေအနေအလိုက် ပြောင်းလဲနိုင်ပါတယ်။"}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{entry.game === "Dota 2" ? (language === "en" ? "Observed purchase counts grouped by game phase, not a fixed recommended build." : "ဝယ်ယူမှုမှတ်တမ်းကို Game Phase အလိုက် ပြထားခြင်းဖြစ်ပြီး အတည်ပြုထားသော Build အစီအစဉ် မဟုတ်ပါ။") : (language === "en" ? "Measured build data from the public source. Adapt it to lane, rank and current match conditions." : "Public Data Source မှ ရရှိသော Build အချက်အလက်ဖြစ်သည်။ Lane၊ Rank နဲ့ ပွဲအခြေအနေအလိုက် ချိန်ညှိပါ။")}</p>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {entry.buildItems.map((item)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">

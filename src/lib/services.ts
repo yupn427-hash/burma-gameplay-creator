@@ -2,11 +2,10 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
-import { requireSupportedHeroGame } from "./hero-game-support";
 import type { HeroMatchup } from "./hero-matchup";
 import type { HeroBuildItem } from "./hero-build";
 import type { HeroPatchHistoryEntry } from "./hero-patch-history";
-import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
+import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export type HeroEncyclopediaEntry = {
@@ -27,10 +26,15 @@ export async function getHomeGameSpotlight(language: "my" | "en" = "my"): Promis
 }
 
 export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my", signal?: AbortSignal): Promise<HeroEncyclopediaEntry> {
-  const selectedGame = requireSupportedHeroGame(game.trim());
-  need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
-  const result = await aiHeroEncyclopedia({ data: { game: selectedGame.canonicalName, hero: hero.trim(), language }, signal });
-  return result;
+  need(game.trim(), language === "en" ? "Select a supported game." : "ထောက်ပံ့ထားသော Game ကို ရွေးပါ။");
+  need(hero.trim(), language === "en" ? "Enter a hero name." : "Hero / Character အမည် ထည့်ပါ။");
+  const params = new URLSearchParams({ game: game.trim(), hero: hero.trim(), language });
+  const response = await fetch("/api/hero-data?" + params.toString(), { method: "GET", signal, headers: { Accept: "application/json" } });
+  const payload = await response.json() as HeroEncyclopediaEntry | { error?: string };
+  if (!response.ok) {
+    throw new Error("error" in payload && payload.error ? payload.error : language === "en" ? "Hero data could not be loaded." : "Hero အချက်အလက် ရယူ၍ မရပါ။");
+  }
+  return payload as HeroEncyclopediaEntry;
 }
 
 export const integrations = { aiText: true, tiktokApi: false };

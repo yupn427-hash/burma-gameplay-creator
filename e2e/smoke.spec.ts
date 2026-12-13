@@ -114,8 +114,8 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
   };
 
   await page.addInitScript((savedEntry) => {
-    sessionStorage.setItem("task:hero-encyclopedia-v16", JSON.stringify({ status: "success", data: savedEntry }));
-    sessionStorage.setItem("task:hero-encyclopedia-compare-v16", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-v18", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-compare-v18", JSON.stringify({ status: "success", data: savedEntry }));
   }, entry);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/encyclopedia?game=Dota%202&hero=Pudge", { waitUntil: "networkidle" });
