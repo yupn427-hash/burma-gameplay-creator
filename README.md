@@ -97,3 +97,8 @@ Configure these repository Actions secrets before deploying:
 
 Run the workflow manually from the GitHub Actions tab when needed. Vercel is not
 part of this deployment workflow.
+
+
+## Hero Encyclopedia
+
+The Hero Encyclopedia is restricted to Dota 2, Mobile Legends: Bang Bang Global, and Honor of Kings Global. See the [Hero Encyclopedia user guide](docs/hero-encyclopedia-guide.md) for search, mobile navigation, comparison, matchup evidence, build ordering, patch verification and limitations.
