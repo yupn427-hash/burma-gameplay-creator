@@ -2,6 +2,7 @@
  * Service layer: AI requests use secure server functions. Account analytics that
  * require official third-party APIs remain explicitly marked as unavailable.
  */
+import { requireSupportedHeroGame } from "./hero-game-support";
 import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiHeroEncyclopedia, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
@@ -21,9 +22,9 @@ export async function getHomeGameSpotlight(language: "my" | "en" = "my"): Promis
 }
 
 export async function searchHeroEncyclopedia(game: string, hero: string, language: "my" | "en" = "my", signal?: AbortSignal): Promise<HeroEncyclopediaEntry> {
-  need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
+  const selectedGame = requireSupportedHeroGame(game.trim());
   need(hero.trim(), "Hero / Character အမည် ထည့်ပါ");
-  const result = await aiHeroEncyclopedia({ data: { game: game.trim(), hero: hero.trim(), language }, signal });
+  const result = await aiHeroEncyclopedia({ data: { game: selectedGame.canonicalName, hero: hero.trim(), language }, signal });
   return result;
 }
 

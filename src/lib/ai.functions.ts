@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { askJson, schemas, readHeroSpotlightMemory, rememberHeroForSpotlight } from "./ai.server";
 import { hasVerifiedSpotlightIdentity } from "./hero-spotlight-verification";
+import { getHeroGameContext, requireSupportedHeroGame } from "./hero-game-support";
 
 const s = (max = 2000) => z.string().trim().min(1).max(max);
 const historySchema = z.array(z.object({ question: s(4000), answer: s(6000) })).max(10).optional();
@@ -36,6 +37,7 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
     language: z.enum(["my", "en"]).default("my"),
   }).parse(d))
   .handler(async ({ data }) => {
+    const selectedGame = requireSupportedHeroGame(data.game);
     const result = await askJson<{
     game: string; hero: string; heroImageUrl: string; overview: string; role: string; difficulty: string; lore: string;
     loreDetails: { origin: string; earlyLife: string; keyEvents: string[]; relationships: string[]; motivations: string; personality: string; storyArc: string; currentStatus: string; spoilerNote: string };
@@ -90,12 +92,12 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     {
       language: data.language,
       signal: getRequest().signal,
-      cacheKey: `v12:${data.language}:${data.game.trim().toLocaleLowerCase()}:${data.hero.trim().toLocaleLowerCase()}`,
+      cacheKey: `v13:${data.language}:${selectedGame.id}:${data.hero.trim().toLocaleLowerCase()}`,
       cacheTtlSeconds: 21600,
-      webSearchQuery: `${data.game} ${data.hero} official hero character portrait artwork item build equipment icons skills latest patch guide`,
+      webSearchQuery: `${selectedGame.canonicalName} Global ${data.hero} official hero profile skills abilities items equipment latest official patch notes`,
       forceWebSearch: true,
       includeImages: true,
-      heroIdentity: { game: data.game, hero: data.hero },
+      heroIdentity: { game: selectedGame.canonicalName, hero: data.hero },
     }
     );
     // Keep the user-selected game and hero as the source of truth. Never let model-generated labels
@@ -106,8 +108,8 @@ Return the exact schema only. Every user-facing sentence must use the selected l
     // askJson resolves a matching image-search candidate, preferring an official portrait
     // when available, and stores the validated image in R2 before returning it.
     // Fail closed: require a matching first-party hero profile before adding a shared Spotlight card.
-    if (hasVerifiedSpotlightIdentity(data.game, data.hero, result.sources)) {
-      await rememberHeroForSpotlight({ game: data.game, hero: data.hero, role: result.role, overview: result.overview });
+    if (hasVerifiedSpotlightIdentity(selectedGame.canonicalName, data.hero, result.sources)) {
+      await rememberHeroForSpotlight({ game: selectedGame.canonicalName, hero: data.hero, role: result.role, overview: result.overview });
     }
     return result;
   });

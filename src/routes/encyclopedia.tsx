@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Search, BookOpen, ExternalLink, ShieldCheck, Swords, Sparkles } from "lucide-react";
 import { searchHeroEncyclopedia } from "@/lib/services";
 import { findHokGlobalLoreEntry } from "@/lib/hok-global-lore-registry";
+import { SUPPORTED_HERO_GAMES, resolveSupportedHeroGame } from "@/lib/hero-game-support";
+import { summarizeHeroEvidence } from "@/lib/hero-evidence";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLanguage } from "@/components/app/ui";
@@ -80,9 +82,9 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
 
 function Page() {
   const { game: presetGame, hero: presetHero } = Route.useSearch();
-  const [game, setGame] = useState(presetGame);
+  const [game, setGame] = useState(resolveSupportedHeroGame(presetGame)?.canonicalName ?? "Honor of Kings");
   const [hero, setHero] = useState(presetHero);
-  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(presetGame || p.game); setHero(presetHero); }, [presetGame, presetHero]);
+  useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
   const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia");
 
@@ -93,6 +95,8 @@ function Page() {
 
   const entry = task.data;
   const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game, entry.hero || hero) : [];
+  const selectedGame = entry ? resolveSupportedHeroGame(entry.game) : undefined;
+  const evidence = entry && selectedGame ? summarizeHeroEvidence(selectedGame, entry.sources) : undefined;
   const section = (title: string, englishTitle: string, items: string[]) => (
     <section className="studio-result-card panel">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
@@ -106,8 +110,10 @@ function Page() {
       <div className="studio-module panel space-y-4">
         <div className="mb-1 flex items-center gap-3"><span className="studio-module-icon"><BookOpen className="h-5 w-5"/></span><div><h2 className="text-sm font-extrabold">{language === "en" ? "HERO INTELLIGENCE" : "HERO INTELLIGENCE"}</h2><p className="text-xs leading-[1.8] text-muted-foreground">{language === "en" ? "Explore verified lore, abilities and strategic details." : "Hero ရဲ့ Lore၊ Skill နဲ့ အသုံးချနည်းတွေကို တစ်နေရာတည်း လေ့လာပါ။"}</p></div></div><div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">
-            <span>{language === "en" ? "Game name" : "ဂိမ်းအမည်"}</span>
-            <input className="field w-full" value={game} onChange={(e) => setGame(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Mobile Legends, PUBG, Valorant, Genshin Impact" : "ဥပမာ - Mobile Legends, PUBG, Valorant, Genshin Impact"} />
+            <span>{language === "en" ? "Supported game (Global edition)" : "ထောက်ပံ့ထားသော Game (Global Edition)"}</span>
+            <select className="field w-full" value={game} onChange={(e) => { setGame(e.target.value); task.reset(); }}>
+              {SUPPORTED_HERO_GAMES.map((item) => <option key={item.id} value={item.canonicalName}>{item.canonicalName} — {item.edition}</option>)}
+            </select>
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
@@ -118,7 +124,7 @@ function Page() {
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); }} />
           <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} onCancel={task.cancel} />
         </div>
-        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Search across many game genres. Entries are based on available knowledge; patch-dependent details are identified separately. Uncertain images are omitted rather than replaced with unrelated artwork." : "အမျိုးအစားစုံ ဂိမ်းများကို ရှာနိုင်သည်။ အချက်အလက်များကို ရရှိနိုင်သော ဗဟုသုတအပေါ် အခြေခံဖော်ပြပြီး Patch အလိုက် ပြောင်းလဲနိုင်သည့်အချက်များကို သီးခြားသတိပေးပါသည်။ ပုံများမရရှိပါက မသေချာသောပုံများကို အစားထိုးမဖော်ပြပါ။"}</p>
+        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Dota 2, MLBB and Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Dota 2၊ MLBB နဲ့ Honor of Kings Global သုံးမျိုးကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
       </div>
 
       {task.status === "error" && <div role="alert" className="panel border border-destructive/40 text-sm text-destructive">{task.error}</div>}
@@ -227,17 +233,38 @@ function Page() {
             {section("အားနည်းချက်များ", "Weaknesses", entry.weaknesses)}
           </div>
 
-          <section className="panel">
+          <section className="panel space-y-3">
             <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><ShieldCheck className="h-4 w-4 text-primary" /> {language === "en" ? "Patch & Information Check" : "Patch နှင့် အချက်အလက်စစ်ဆေးမှု"}</h3>
             <p className="text-sm leading-7">{entry.patchNote}</p>
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-6">
+              <strong>{language === "en" ? "Current patch status: Not independently verified" : "လက်ရှိ Patch အခြေအနေ - သီးခြားအတည်မပြုရသေးပါ"}</strong>
+              <p>{language === "en" ? "The current response schema does not carry a dated patch-publication field. Treat exact patch numbers, balance values and meta claims as unverified until an official dated patch source is available." : "လက်ရှိ Data Schema မှာ Patch ထုတ်ပြန်ရက်ကို သီးခြားမသိမ်းထားသေးပါ။ ရက်စွဲပါ Official Patch Source မရှိမချင်း Patch နံပါတ်၊ Balance တန်ဖိုးနဲ့ Meta အဆိုတွေကို အတည်မပြုရသေးတဲ့အချက်အလက်အဖြစ်သာ ယူဆပါ။"}</p>
+            </div>
           </section>
 
-
-
-          {entry.sources.length > 0 && (
-            <section className="panel">
-              <h3 className="mb-3 font-display font-bold">{language === "en" ? "Additional Sources" : "အခြားကိုးကားရင်းမြစ်များ"}</h3>
-              <ul className="space-y-2 text-sm">{entry.sources.map((source, i) => <li key={i}><a href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul>
+          {evidence && (
+            <section className="panel space-y-3">
+              <h3 className="mb-2 font-display font-bold">{language === "en" ? "Source Verification" : "ကိုးကားရင်းမြစ် စစ်ဆေးမှု"}</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+                  <p className="text-xs font-semibold">{language === "en" ? "Official publisher sources" : "Official Publisher ရင်းမြစ်"}</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">{evidence.official.length}</p>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <p className="text-xs font-semibold">{language === "en" ? "Secondary sources" : "အခြားရင်းမြစ်"}</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums">{evidence.secondary.length}</p>
+                </div>
+              </div>
+              {evidence.official.length > 0 && <div>
+                <h4 className="mb-2 text-sm font-semibold text-emerald-600">{language === "en" ? "Official" : "Official"}</h4>
+                <ul className="space-y-2 text-sm">{evidence.official.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul>
+              </div>}
+              {evidence.secondary.length > 0 && <div>
+                <h4 className="mb-2 text-sm font-semibold">{language === "en" ? "Secondary references (not publisher-verified)" : "Secondary ရင်းမြစ်များ (Publisher အတည်ပြုချက်မဟုတ်)"}</h4>
+                <ul className="space-y-2 text-sm">{evidence.secondary.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-primary hover:underline">{source.title}<ExternalLink className="h-3 w-3" /></a></li>)}</ul>
+              </div>}
+              {!evidence.official.length && <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "No publisher-hosted source was returned for this entry. Treat its factual details as unverified." : "ဒီ Entry အတွက် Publisher ရဲ့ Official Domain မှ ရင်းမြစ် မရရှိပါ။ အချက်အလက်များကို အတည်မပြုရသေးဟု သတ်မှတ်ပါ။"}</p>}
+              {evidence.invalidCount > 0 && <p className="text-xs text-destructive">{language === "en" ? "Unsafe or malformed source links were omitted." : "မလုံခြုံသော သို့မဟုတ် URL ပုံစံမမှန်သော ရင်းမြစ်လင့်ခ်များကို ဖယ်ရှားထားသည်။"}</p>}
             </section>
           )}
         </div>
