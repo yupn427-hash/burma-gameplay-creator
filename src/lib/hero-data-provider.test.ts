@@ -73,7 +73,7 @@ describe("code-based Hero Encyclopedia providers", () => {
             roles: ["Marksman"],
             lanes: ["Gold"],
             ratings: { difficulty: 2 },
-            images: { portrait: "https://mlbbdex.com/layla.webp" },
+            images: { portrait: "/visuels/heros/layla/portrait.webp" },
             skills: [{ name: "Malefic Gun", description: "A ranged basic attack passive." }],
             analysis: { strengths: ["Long range"], weaknesses: ["Low mobility"], strongAgainst: ["Miya"], weakAgainst: [] },
           },
@@ -93,6 +93,7 @@ describe("code-based Hero Encyclopedia providers", () => {
     const entry = await getCodeBasedHeroEntry("MLBB", "Layla", "en", signal);
 
     expect(entry.hero).toBe("Layla");
+    expect(entry.heroImageUrl).toBe("https://mlbbdex.com/visuels/heros/layla/portrait.webp");
     expect(entry.skills[0].name).toBe("Malefic Gun");
     expect(entry.buildItems.map((item) => item.name)).toEqual(["Swift Boots", "Berserker's Fury"]);
     expect(entry.matchupDetails[0].opponentHero).toBe("Miya");
