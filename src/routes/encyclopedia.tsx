@@ -12,7 +12,7 @@ import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLan
 
 export const Route = createFileRoute("/encyclopedia")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "", hero: typeof search.hero === "string" ? search.hero : "" }),
-  head: () => seo("Hero Encyclopedia", "ဂိမ်းအမျိုးအစားအားလုံးမှ Hero နှင့် Character များ၏ အသေးစိတ်အချက်အလက် ရှာဖွေပါ"),
+  head: () => seo("Hero Encyclopedia", "Dota 2, MLBB နှင့် Honor of Kings Global Hero များ၏ Lore၊ Skill နှင့် Gameplay အချက်အလက်များကို လေ့လာပါ"),
   component: Page,
 });
 
@@ -126,7 +126,7 @@ function Page() {
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
-            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Pudge, Layla, Shangguan" : "ဥပမာ - Pudge, Layla, Shangguan"} />
+            <input className="field w-full" value={hero} onChange={(e) => { setHero(e.target.value); task.reset(); compareTask.reset(); }} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Pudge, Layla, Shangguan" : "ဥပမာ - Pudge, Layla, Shangguan"} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -144,7 +144,7 @@ function Page() {
           </div>
           <label className="block space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Second hero" : "နှိုင်းယှဉ်မည့် ဒုတိယ Hero"}</span>
-            <input className="field w-full" value={compareHero} onChange={(e) => setCompareHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") runComparison(); }} placeholder={language === "en" ? "Enter another hero from the selected game" : "ရွေးထားသော Game ထဲက အခြား Hero အမည်ထည့်ပါ"} />
+            <input className="field w-full" value={compareHero} onChange={(e) => { setCompareHero(e.target.value); compareTask.reset(); }} onKeyDown={(e) => { if (e.key === "Enter") runComparison(); }} placeholder={language === "en" ? "Enter another hero from the selected game" : "ရွေးထားသော Game ထဲက အခြား Hero အမည်ထည့်ပါ"} />
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="btn btn-primary" disabled={!compareHero.trim() || compareTask.status === "loading"} onClick={runComparison}>{language === "en" ? "Compare" : "နှိုင်းယှဉ်မယ်"}</button>
