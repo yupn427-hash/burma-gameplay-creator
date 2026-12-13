@@ -49,6 +49,7 @@ export function buildHeroComparison(
     { id: "build", titleEn: "Build / Equipment", titleMy: "Build / ပစ္စည်းများ", left: buildLines(left), right: buildLines(right) },
     { id: "favorable", titleEn: "Favorable Matchups", titleMy: "အားသာသော Matchup များ", left: left.counters, right: right.counters },
     { id: "threats", titleEn: "Counters / Threats", titleMy: "သတိထားရမည့် Counter များ", left: left.threats, right: right.threats },
+    { id: "matchups", titleEn: "Structured Matchups", titleMy: "Matchup Matrix", left: left.matchupDetails.map((item) => item.opponentHero + " — " + item.matchup + " (" + item.phase + "): " + item.reason + " [" + item.evidenceLevel + "]"), right: right.matchupDetails.map((item) => item.opponentHero + " — " + item.matchup + " (" + item.phase + "): " + item.reason + " [" + item.evidenceLevel + "]") },
     { id: "strengths", titleEn: "Strengths", titleMy: "အားသာချက်များ", left: left.strengths, right: right.strengths },
     { id: "weaknesses", titleEn: "Weaknesses", titleMy: "အားနည်းချက်များ", left: left.weaknesses, right: right.weaknesses },
     { id: "sources", titleEn: "Retrieved Sources", titleMy: "ရရှိထားသော ရင်းမြစ်များ", left: left.sources.map((source) => source.title), right: right.sources.map((source) => source.title) },
