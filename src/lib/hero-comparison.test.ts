@@ -37,6 +37,7 @@ describe("Hero comparison", () => {
     expect(result.rows.find((row) => row.id === "skills")?.left).toHaveLength(1);
     expect(result.rows.find((row) => row.id === "skills")?.right).toHaveLength(0);
     expect(result.rows.find((row) => row.id === "build")?.left[0]).toContain("Item A");
+    expect(result.rows.find((row) => row.id === "patchHistory")?.left).toEqual([]);
   });
 
   it("rejects cross-game comparisons", () => {
