@@ -160,7 +160,8 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
         alternatives: [],
       }];
     });
-  } catch {
+  } catch (error) {
+    if (signal.aborted) throw error;
     // A profile remains useful when the optional purchase sample is unavailable.
   }
 
@@ -185,7 +186,8 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
           evidenceLevel: "secondary" as const,
         }];
       });
-  } catch {
+  } catch (error) {
+    if (signal.aborted) throw error;
     // Matchup data is optional and may be rate-limited independently.
   }
 
@@ -274,8 +276,8 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
 
   const [detailPayload, buildsPayload, countersPayload] = await Promise.all([
     fetchJson<ApiEnvelope<MlbbHero> | MlbbHero>(MLBB_API + "/heroes/" + encodeURIComponent(hero.slug), signal),
-    fetchJson<unknown>(MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/builds", signal).catch(() => null),
-    fetchJson<unknown>(MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/counters", signal).catch(() => null),
+    fetchJson<unknown>(MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/builds", signal).catch((error) => { if (signal.aborted) throw error; return null; }),
+    fetchJson<unknown>(MLBB_API + "/heroes/" + encodeURIComponent(hero.slug) + "/counters", signal).catch((error) => { if (signal.aborted) throw error; return null; }),
   ]);
   const detailResult = unwrap(detailPayload);
   const detail = record(detailResult.data) as MlbbHero;
