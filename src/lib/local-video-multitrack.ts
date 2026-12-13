@@ -96,3 +96,39 @@ export function validateTextTimelineLayer(layer: TextTimelineLayer): void {
   }
   if (!/^#[0-9a-fA-F]{6}$/.test(layer.color)) throw new Error("Text color must be a six-digit hex color.");
 }
+
+
+export type CaptionImportSegment = {
+  start: number;
+  end: number;
+  text: string;
+};
+
+export function createTextLayersFromCaptions(
+  segments: CaptionImportSegment[],
+  timelineDuration: number,
+  createId: (index: number) => string,
+): TextTimelineLayer[] {
+  if (!Number.isFinite(timelineDuration) || timelineDuration <= 0) return [];
+  return segments.flatMap((segment, index) => {
+    if (
+      !Number.isFinite(segment.start) ||
+      !Number.isFinite(segment.end) ||
+      segment.end <= segment.start ||
+      typeof segment.text !== "string" ||
+      !segment.text.trim()
+    ) return [];
+    const startAt = Math.max(0, segment.start);
+    const endAt = Math.min(timelineDuration, segment.end);
+    if (endAt <= startAt) return [];
+    return [{
+      id: createId(index),
+      text: segment.text.trim(),
+      startAt,
+      endAt,
+      fontSize: 28,
+      color: "#ffffff",
+      position: "bottom" as const,
+    }];
+  });
+}
