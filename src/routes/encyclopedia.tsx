@@ -289,7 +289,7 @@ function Page() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{item.priority}</span><p className="text-sm font-semibold">{item.name}</p><span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{item.phase}</span></div>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p>
-                    {item.alternatives.length > 0 && <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Alternatives: " : "အစားထိုးနိုင်သည်: "}{item.alternatives.join(", ")}</p>
+                    {item.alternatives.length > 0 && <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Alternatives: " : "အစားထိုးနိုင်သည်: "}{item.alternatives.join(", ")}</p>}
                   </div>
                 </li>)}
               </ol>
