@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTextLayersFromCaptions } from "./local-video-multitrack";
 import {
   getActiveTextLayer,
   getActiveTextLayers,
@@ -49,8 +50,6 @@ describe("local multi-track timeline", () => {
   });
 });
 
-
-import { createTextLayersFromCaptions } from "./local-video-multitrack";
 
 describe("createTextLayersFromCaptions", () => {
   it("maps valid reviewed captions to timed text layers and clamps them to the timeline", () => {
