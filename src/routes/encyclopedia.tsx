@@ -311,7 +311,7 @@ function Page() {
               </ol>
             </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build, "hero-build")}
             {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters, "hero-favorable-matchups")}
-          <section id="hero-matchups" className="panel scroll-mt-24 space-y-3">
+          <section id="hero-matchups" className="panel scroll-mt-24 space-y-3 md:col-span-2">
             <div>
               <h3 className="font-display font-bold">{language === "en" ? "Structured Matchup Matrix" : "အသေးစိတ် Matchup Matrix"}</h3>
               <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Named matchups are shown with the evidence level of their exact retrieved source. Unverified entries are hypotheses, not confirmed counters." : "Hero အမည်ပါ Matchup တစ်ခုချင်းစီမှာ ရရှိထားသော ရင်းမြစ်အဆင့်ကို ဖော်ပြထားပါတယ်။ Unverified ဆိုပါက အတည်ပြု Counter မဟုတ်ဘဲ စစ်ဆေးရန်လိုသော ခန့်မှန်းချက်သာ ဖြစ်ပါတယ်။"}</p>
