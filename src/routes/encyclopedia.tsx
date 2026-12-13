@@ -87,8 +87,8 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v16");
-  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v16");
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v18");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v18");
   const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
