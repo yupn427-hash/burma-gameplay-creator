@@ -341,15 +341,15 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
   const workflow = await readWorkflow();
-  const devStart = workflow.indexOf("\\n  dev:");
-  const qaStart = workflow.indexOf("\\n  qa:", devStart);
-  const recoveryStart = workflow.indexOf("\\n  recovery:");
-  const recoveryEnd = workflow.indexOf("\\n  qa:", recoveryStart);
+  const devStart = workflow.indexOf("\n  dev:");
+  const qaStart = workflow.indexOf("\n  qa:", devStart);
+  const recoveryStart = workflow.indexOf("\n  recovery:");
+  const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, qaStart);
   const recovery = workflow.slice(recoveryStart, recoveryEnd);
-  assert.match(dev, /one or more paths from plan\\.files_to_change/);
-  assert.match(dev, /unique\\.some\\(\\(file\\)=>!allowed\\.has\\(file\\)\\)/);
-  assert.match(recovery, /actual\\.some\\(\\(file\\)=>!allowed\\.includes\\(file\\)\\)/);
+  assert.match(dev, /one or more paths from plan\.files_to_change/);
+  assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
+  assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list differs from PM allowlist/);
 });
 
