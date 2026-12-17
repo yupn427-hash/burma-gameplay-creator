@@ -354,9 +354,9 @@ test("Architect verifies the actual selected source files before approving a PM 
   assert.match(architect, /const treeLines=/);
   assert.match(architect, /slice\(0,120\)/);
   assert.match(architect, /slice\(0,6000\)/);
-  assert.match(architect, /slice\(0,24\)/);
-  assert.match(architect, /slice\(0,3000\)/);
-  assert.match(architect, /slice\(0,8000\)/);
+  assert.match(architect, /slice\(0,36\)/);
+  assert.match(architect, /slice\(0,3500\)/);
+  assert.match(architect, /slice\(0,10000\)/);
 });
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
