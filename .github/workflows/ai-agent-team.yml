@@ -708,7 +708,7 @@ jobs:
             });
             result=repair.result;
             result.patch=normalizePatch(result.patch);
-            const repairedHeaders=[...result.patch.matchAll(/^diff --git a\\/(.+) b\\/(.+)$/gm)];
+            const repairedHeaders=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
             const repairedPaths=repairedHeaders.map((match)=>{if(match[1]!==match[2])throw Error("Recovery repair introduced a rename.");return match[2]});
             if(!repairedPaths.length||repairedPaths.some((file)=>!allowed.includes(file)))throw Error("Recovery repair patch is empty or outside the PM allowlist.");
             fs.writeFileSync("/tmp/recovery.patch",result.patch);
