@@ -606,3 +606,14 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
 });
+
+test("DEV emits actionable bounded model-schema diagnostics and concrete JSON examples", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readKernel();
+  assert.match(kernel, /typeof validation === "string"/);
+  assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
+  assert.match(workflow, /No-change example shape/);
+  assert.match(workflow, /Change example shape/);
+  assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+, and numbered @@ hunk headers/);
+  assert.match(workflow, /verified no-change evidence/);
+});
