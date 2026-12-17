@@ -45,8 +45,8 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.match(generation, /GROQ_API_KEY:/);
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
-  assert.match(apply, /Patch paths must match PM files_to_change exactly/);
-  assert.match(apply, /Applied file list differs from PM allowlist/);
+  assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
+  assert.match(apply, /Applied file list is empty or outside PM allowlist/);
   assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
   assert.match(apply, /protected path/);
@@ -119,7 +119,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
   assert.match(recovery, /source.length>18000/);
   assert.match(recovery, /git",\["apply","--recount","--check"/);
-  assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
+  assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
   assert.match(recovery, /force-with-lease/);
   assert.match(recovery, /Deterministic fallback refused/);
   assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
@@ -323,6 +323,62 @@ test("editable team structure is loaded by the active workflow and cannot weaken
 });
 
 
+test("PM planning uses relevant source evidence and caps plans at five unique files", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("const files = execFileSync");
+  const end = workflow.indexOf("const prompt =", start);
+  assert.ok(start >= 0 && end > start);
+  const pm = workflow.slice(start, end);
+  assert.match(pm, /const terms =/);
+  assert.match(pm, /sourceCandidates/);
+  assert.match(workflow, /RELEVANT SOURCE INDEX/);
+  assert.match(pm, /Choose 1-5 exact paths/);
+  assert.match(workflow, /files_to_change\.length>5/);
+  assert.match(workflow, /new Set\(candidate\.files_to_change\)/);
+  assert.match(workflow, /new Set\(plan\.files_to_change\)/);
+  assert.match(workflow, /No relevant source matches were found/);
+});
+
+test("Architect verifies the actual selected source files before approving a PM plan", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  architect:");
+  const end = workflow.indexOf("\n  dev:", start);
+  assert.ok(start >= 0 && end > start);
+  const architect = workflow.slice(start, end);
+  assert.match(architect, /const sourceEvidence=plan\.files_to_change\.map/);
+  assert.match(architect, /SOURCE FILE:/);
+  assert.match(architect, /actual contents/);
+  assert.match(architect, /selected file is unrelated/);
+  assert.match(architect, /sourceEvidence/);
+});
+
+test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\n  dev:");
+  const qaStart = workflow.indexOf("\n  qa:", devStart);
+  const recoveryStart = workflow.indexOf("\n  recovery:");
+  const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
+  const dev = workflow.slice(devStart, qaStart);
+  const recovery = workflow.slice(recoveryStart, recoveryEnd);
+  assert.match(dev, /one or more paths from plan\.files_to_change/);
+  assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
+  assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
+  assert.match(dev, /Applied file list is empty or outside PM allowlist/);
+});
+
+test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\n  dev:");
+  const recoveryStart = workflow.indexOf("\n  recovery:");
+  const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
+  const dev = workflow.slice(devStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, qaStart);
+  assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\)/);
+  assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
+  assert.match(dev, /Applied file list is empty or outside PM allowlist/);
+  assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
+});
+
 test("owner-created app-issue tickets automatically start the Agent Team", async () => {
   const workflow = await readWorkflow();
   assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
@@ -332,6 +388,17 @@ test("owner-created app-issue tickets automatically start the Agent Team", async
   assert.match(workflow, /github\.event\.action == 'labeled'/);
 });
 
+
+test("DEV failure evidence is persisted even when an earlier DEV step fails", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  dev:");
+  const end = workflow.indexOf("\n  peer-consultation:", start);
+  assert.ok(start >= 0 && end > start);
+  const dev = workflow.slice(start, end);
+  assert.match(dev, /Persist DEV failure evidence for peer consultation[\s\S]*?if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}/);
+  assert.match(dev, /if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}[\s\S]*?name: agent-dev-failure/);
+  assert.match(dev, /if: always\(\)[\s\S]*?name: agent-dev-summary/);
+});
 
 test("peer consultation is advisory and cannot block the bounded Recovery path", async () => {
   const workflow = await readWorkflow();
