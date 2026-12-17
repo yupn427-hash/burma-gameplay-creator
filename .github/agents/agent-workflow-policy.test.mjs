@@ -121,9 +121,9 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /git",\["apply","--recount","--check"/);
   assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
   assert.match(recovery, /force-with-lease/);
-  assert.match(recovery, /Deterministic fallback refused/);
-  assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
-  assert.match(recovery, /matching accessible-name assertions/);
+  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /preferredProvider/);
+  assert.match(recovery, /agent-recovery-diagnostics/);
 });
 
 test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {
@@ -384,6 +384,20 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty or outside PM allowlist/);
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
+});
+
+test("Recovery retries one malformed unified diff and uploads diagnostics", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
+  assert.ok(start >= 0 && end > start);
+  const recovery = workflow.slice(start, end);
+  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /git apply --recount --check/);
+  assert.match(recovery, /preferredProvider/);
+  assert.match(recovery, /agent-recovery-diagnostics/);
+  assert.ok(recovery.includes("if: always()"));
+  assert.match(recovery, /retention-days: 30/);
 });
 
 test("workflow stages do not retry Groq after the shared router already exhausted providers", async () => {
