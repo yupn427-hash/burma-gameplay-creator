@@ -391,8 +391,8 @@ test("workflow stages do not retry Groq after the shared router already exhauste
   assert.match(workflow, /callAgentPayload/);
   assert.doesNotMatch(workflow, /Gemini (?:PM|Architect|DEV|Debugger|Release) failed; Groq fallback/);
   assert.match(workflow, /Agent provider routing exhausted after configured provider attempts/);
-  assert.match(workflow, /Gemini PM returned invalid JSON\\/schema; retrying with Groq/);
-  assert.match(workflow, /Gemini Architect returned invalid JSON\\/schema; retrying with Groq/);
+  assert.match(workflow, /Gemini PM returned invalid JSON/schema; retrying with Groq/);
+  assert.match(workflow, /Gemini Architect returned invalid JSON/schema; retrying with Groq/);
 });
 
 test("owner-created app-issue tickets automatically start the Agent Team", async () => {
