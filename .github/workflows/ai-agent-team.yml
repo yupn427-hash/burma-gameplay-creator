@@ -376,7 +376,7 @@ jobs:
           git switch -C "$BRANCH"
           git config user.name "github-actions[bot]"
           if [[ "$DEV_NO_CHANGE" == "true" ]]; then
-            git push origin "$BRANCH"
+            git push --force-with-lease origin "$BRANCH"
             echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
             echo "Pushed a no-change checkpoint branch for QA and Security verification."
             exit 0
@@ -857,11 +857,12 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DEV_NO_CHANGE: ${{ needs.dev.outputs.dev_no_change }}
+          DEBUGGER_REPAIRED: ${{ needs.debugger.outputs.repaired }}
         run: |
           set -euo pipefail
           git fetch origin main
           git diff origin/main...HEAD > /tmp/security.diff
-          if [[ "${DEV_NO_CHANGE:-false}" == "true" ]]; then
+          if [[ "${DEV_NO_CHANGE:-false}" == "true" && "${DEBUGGER_REPAIRED:-false}" != "true" ]]; then
             if [[ -s /tmp/security.diff ]]; then echo "::error::No-change checkpoint unexpectedly contains a diff."; exit 1; fi
             printf '{"is_safe":true,"issues":[],"no_change":true}\n' > security.json
             echo "is_safe=true" >> "$GITHUB_OUTPUT"
