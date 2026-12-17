@@ -96,7 +96,7 @@ test("no-change outcomes reject missing, fabricated, duplicate, and out-of-allow
     /evidence contract/,
   );
   assert.throws(
-    () => validateAgentNoChangeEvidence({ ...valid, evidence: [{ ...validEvidence, quote: "not in source file" }] }, allowed, 1, readSource),
+    () => validateAgentNoChangeEvidence({ ...valid, evidence: [{ ...validEvidence, quote: "this exact quote is not present in source" }] }, allowed, 1, readSource),
     /exactly match/,
   );
   assert.throws(
