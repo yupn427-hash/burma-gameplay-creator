@@ -1,7 +1,7 @@
 import fs from "node:fs";
 
 const MODEL_CATALOG = Object.freeze({
-  gemini: Object.freeze({ model: "gemini-3.8-flash", secret: "GEMINI_API_KEY" }),
+  gemini: Object.freeze({ models: Object.freeze(["gemini-3.8-flash", "gemini-3.5-flash-lite"]), secret: "GEMINI_API_KEY" }),
   groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
 });
 
@@ -115,11 +115,12 @@ function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function getProviderCredential(provider, env) {
+function getProviderCredentials(provider, env) {
   const definition = MODEL_CATALOG[provider];
   const apiKey = env[definition.secret];
-  if (typeof apiKey !== "string" || !apiKey.trim()) return null;
-  return { provider, model: definition.model, apiKey };
+  if (typeof apiKey !== "string" || !apiKey.trim()) return [];
+  const models = definition.models || [definition.model];
+  return models.map((model) => ({ provider, model, apiKey }));
 }
 
 export function resolveAgentModelRoute(role, env = process.env) {
@@ -127,8 +128,7 @@ export function resolveAgentModelRoute(role, env = process.env) {
     throw new Error("Unknown Agent intelligence role: " + String(role));
   }
   const routes = ROLE_PROVIDER_ORDER[role]
-    .map((provider) => getProviderCredential(provider, env))
-    .filter(Boolean);
+    .flatMap((provider) => getProviderCredentials(provider, env));
   if (routes.length === 0) {
     throw new Error("No free-tier model credentials are configured for Agent role: " + role);
   }
@@ -223,10 +223,14 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
     try {
       payload = await response.json();
     } catch {
-      throw new Error(route.provider + " returned a non-JSON HTTP response (" + response.status + ").");
+      const error = new Error(route.provider + " returned a non-JSON HTTP response (" + response.status + ").");
+      error.status = response.status;
+      throw error;
     }
     if (!response.ok) {
-      throw new Error(route.provider + " request failed with HTTP " + response.status + ".");
+      const error = new Error(route.provider + " request failed with HTTP " + response.status + ".");
+      error.status = response.status;
+      throw error;
     }
     const text = extractProviderText(route.provider, payload);
     if (!text.trim()) throw new Error(route.provider + " returned an empty response.");
@@ -273,11 +277,16 @@ export async function callAgentJson({
       if (preferredIndex < 0) throw new Error("Requested Agent provider is not configured: " + preferredProvider);
       routes = [routes[preferredIndex]];
     } else if (preferredIndex >= 0) {
-      routes = [routes[preferredIndex], ...routes.filter((route) => route.provider !== preferredProvider)];
+      routes = [
+        ...routes.filter((route) => route.provider === preferredProvider),
+        ...routes.filter((route) => route.provider !== preferredProvider),
+      ];
     }
   }
   const failures = [];
+  const unavailableProviders = new Set();
   for (const route of routes) {
+    if (unavailableProviders.has(route.provider)) continue;
     try {
       const result = await requestProvider(route, {
         systemPrompt,
@@ -300,8 +309,14 @@ export async function callAgentJson({
     } catch (error) {
       failures.push({
         provider: route.provider,
+        model: route.model,
+        status: Number.isInteger(error?.status) ? error.status : null,
         message: String(error?.message || "Unknown provider failure").slice(0, 240),
       });
+      if (route.provider === "gemini" && Number.isInteger(error?.status) &&
+          ![404, 429, 500, 502, 503, 504].includes(error.status)) {
+        unavailableProviders.add("gemini");
+      }
     }
   }
   throw new Error("All configured Agent model providers failed: " +
@@ -375,7 +390,7 @@ export function createPeerConsultationRecord({
   }
   const normalized = consultations.map((item) => {
     if (!isRecord(item) || !["gemini", "groq"].includes(item.provider) ||
-        item.model !== MODEL_CATALOG[item.provider]?.model || !isRecord(item.result) ||
+        !(MODEL_CATALOG[item.provider]?.models || [MODEL_CATALOG[item.provider]?.model]).includes(item.model) || !isRecord(item.result) ||
         !Array.isArray(item.result.root_causes) ||
         !Array.isArray(item.result.recommended_actions) ||
         !Array.isArray(item.result.risks)) {

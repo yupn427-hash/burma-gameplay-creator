@@ -14,13 +14,14 @@ import {
 const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
 
-test("coding roles prioritize Gemini 3.8 Flash and retain free provider fallbacks", () => {
+test("coding roles prioritize Gemini 3.8 Flash, then free Flash-Lite, then Groq", () => {
   const routes = resolveAgentModelRoute("developer", {
     GEMINI_API_KEY: GEMINI_KEY,
     GROQ_API_KEY: GROQ_KEY,
   });
   assert.deepEqual(describeAgentModelRoute(routes), [
     { provider: "gemini", model: "gemini-3.8-flash" },
+    { provider: "gemini", model: "gemini-3.5-flash-lite" },
     { provider: "groq", model: "openai/gpt-oss-120b" },
   ]);
 });
@@ -34,6 +35,7 @@ test("QA and Security prioritize an independent Groq model", () => {
     assert.deepEqual(describeAgentModelRoute(routes), [
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "gemini", model: "gemini-3.8-flash" },
+      { provider: "gemini", model: "gemini-3.5-flash-lite" },
     ]);
   }
 });
@@ -44,7 +46,8 @@ test("secondary peer consultation prioritizes Gemini for a second independent op
     GROQ_API_KEY: GROQ_KEY,
   });
   assert.equal(routes[0].provider, "gemini");
-  assert.equal(routes[1].provider, "groq");
+  assert.equal(routes[1].provider, "gemini");
+  assert.equal(routes[2].provider, "groq");
 });
 
 test("Cloudflare is excluded from active routes until its API credential is verified", () => {
@@ -107,6 +110,88 @@ test("callAgentJson falls back from Groq to Gemini and returns provider metadata
   assert.equal(calls[1].url.includes("gemini-3.8-flash"), true);
 });
 
+test("Gemini 429 rotates to the next free Gemini model before Groq", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ ok: true }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.deepEqual(response.result, { ok: true });
+  assert.equal(response.provider, "gemini");
+  assert.equal(response.model, "gemini-3.5-flash-lite");
+  assert.equal(response.attempts, 2);
+  assert.equal(response.fallback_used, true);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /gemini-3\.8-flash/);
+  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+});
+
+test("Gemini authentication failures skip remaining Gemini models but retain Groq fallback", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(JSON.stringify({ error: { message: "invalid key" } }), {
+          status: 403, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "groq");
+  assert.deepEqual(calls.map((url) => url.includes("api.groq.com") ? "groq" : "gemini"), ["gemini", "groq"]);
+});
+
+test("all Gemini quota failures fall through to Groq without repeating a model", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ ok: true }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "groq");
+  assert.equal(response.attempts, 3);
+  assert.equal(calls.length, 3);
+  assert.match(calls[0], /gemini-3\.8-flash/);
+  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+  assert.match(calls[2], /api\.groq\.com/);
+});
+
 test("callAgentJson does not silently accept malformed or non-object model output", async () => {
   const response = async () => new Response(JSON.stringify({
     candidates: [{ content: { parts: [{ text: "[]" }] } }],
@@ -133,7 +218,7 @@ test("peer consultation records require task identity and distinct model provide
       },
       {
         provider: "gemini",
-        model: "gemini-3.8-flash",
+        model: "gemini-3.5-flash-lite",
         result: { root_causes: ["The generated hunk was malformed"], recommended_actions: ["Validate diff syntax before apply"], risks: ["Repeated patch retries"] },
       },
     ],
@@ -306,6 +391,33 @@ test("preferred provider reorders a role route without weakening its fallback ch
   assert.equal(preferred.result.ok, true);
 });
 
+
+test("preferred Gemini routing retains its full model fallback chain", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    preferredProvider: "gemini",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ ok: true }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "gemini");
+  assert.equal(response.model, "gemini-3.5-flash-lite");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+});
 
 test("schema-invalid primary model output falls back to the next independent provider", async () => {
   const providers = [];
