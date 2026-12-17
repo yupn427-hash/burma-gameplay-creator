@@ -303,7 +303,7 @@ jobs:
           const chunks=unique.map(file=>{
             if(!file.startsWith("src/")||/(^|\/)(README\.md|package(?:-lock)?\.json|bun\.lock|ci\.yml|\.env[^/]*|secrets?)(\/|$)/i.test(file)||file.startsWith(".github/workflows/"))throw Error("PM selected a prohibited path: "+file);
             if(!fs.existsSync(file))throw Error("PM selected missing file: "+file);
-            return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,(file.endsWith(".test.tsx")?5000:13000));
+            return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,Math.max(2500,Math.floor(14000/unique.length)));
           }).join("\n\n");
           if(chunks.length>18000)throw Error("DEV relevant source context exceeds the 18,000-character provider budget.");
           const tree=unique.join("\n");
@@ -501,14 +501,22 @@ jobs:
             const realPath = fs.realpathSync(absolute);
             if (!realPath.startsWith(root + path.sep)) throw new Error("Peer consultation symlink escaped the repository root.");
             const stat = fs.statSync(realPath);
-            if (!stat.isFile() || stat.size > 70000) throw new Error("Peer consultation source file is invalid or too large.");
+            if (!stat.isFile() || stat.size > 250000) throw new Error("Peer consultation source file exceeds the 250 KB safety ceiling.");
             const content = fs.readFileSync(realPath, "utf8");
-            const max = 12000;
-            const excerpt = content.length <= max
-              ? content
-              : content.slice(0, 2500) + "\n[... middle omitted for consultation only ...]\n" +
-                content.slice(Math.max(2500, Math.floor(content.length / 2) - 2500), Math.floor(content.length / 2) + 2500) +
-                "\n[... tail ...]\n" + content.slice(-2500);
+            const max = Math.max(1800, Math.floor(10000 / plan.files_to_change.length));
+            let excerpt = content;
+            if (content.length > max) {
+              const lines = content.split(/\\r?\\n/);
+              const terms = [...new Set((plan.goal + " " + plan.acceptance_criteria.join(" ") + " " + file).toLowerCase().match(/[a-z][a-z0-9_$-]{3,}/g) || [])];
+              const ranked = lines.map((line,index)=>({index,score:terms.reduce((n,term)=>n+(line.toLowerCase().includes(term)?1:0),0)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.index-b.index);
+              const selected = new Set();
+              for (const hit of ranked.slice(0, Math.max(8, Math.floor(max/180)))) for(let n=Math.max(0,hit.index-2);n<=Math.min(lines.length-1,hit.index+2);n++) selected.add(n);
+              for(let n=0;n<Math.min(18,lines.length);n++)selected.add(n);
+              const ordered=[...selected].sort((a,b)=>a-b);
+              const parts=[]; let previous=-2;
+              for(const n of ordered){if(n!==previous+1)parts.push("[... omitted ...]");parts.push((n+1)+": "+lines[n]);previous=n;}
+              excerpt=parts.join("\\n").slice(0,max);
+            }
             sourceFiles.push({ path: file, chars: content.length, excerpt });
           }
           const system = fs.readFileSync(".github/agents/prompts/peer-consultation.md", "utf8");
