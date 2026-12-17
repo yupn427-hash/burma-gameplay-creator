@@ -160,7 +160,7 @@ export function validateAgentNoChangeEvidence(result, allowedPaths, requiredEvid
         item.quote.length > 500) {
       throw new Error("Agent no-change evidence contains an invalid path or source quote.");
     }
-    const identity = item.path + "\\n" + item.quote;
+    const identity = item.path + "::" + item.quote;
     if (seen.has(identity)) throw new Error("Agent no-change evidence contains a duplicate quote.");
     seen.add(identity);
     const source = readSource(item.path);
