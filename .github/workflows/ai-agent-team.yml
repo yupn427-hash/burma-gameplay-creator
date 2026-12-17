@@ -685,6 +685,7 @@ jobs:
           if(!result||typeof result!=="object")result={};
           result.patch=normalizePatch(result.patch);
           console.log("Recovery patch metadata: "+JSON.stringify({keys:Object.keys(result),patchLength:result.patch.length,patchPrefix:result.patch.slice(0,40),summary:String(result.summary||"")}));
+          fs.writeFileSync("/tmp/recovery-result.json",JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used,patchLength:result.patch.length,summary:String(result.summary||"")},null,2));
           const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
           const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
           if(!actual.length||actual.some((file)=>!allowed.includes(file)))throw Error("Recovery diff paths must be a non-empty subset of PM allowlist.");
@@ -692,47 +693,28 @@ jobs:
           try {
             execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
           } catch(error) {
-            console.error("Recovery AI diff was rejected by Git; invoking deterministic exact-label repair:",String(error));
-            const exactLabel=taskText.match(/(?:visible\s+label|button\s+label|label)[^\n]{0,100}?(?:to\s+)?exactly\s+(?:\x60|"|'|“|‘)([^"'“”‘’\x60]+)(?:\x60|"|'|”|’)/i);
-            if(!exactLabel)throw Error("Deterministic fallback refused: Issue/plan does not specify an exact visible label.");
-            const target=exactLabel[1].trim();
-            if(!target||target.length>80||/["'\x60<>{}\r\n]/.test(target))throw Error("Deterministic fallback refused an unsafe label string.");
-            if(allowed.length!==2)throw Error("Deterministic fallback requires exactly two PM-approved files: the UI source and its matching test file.");
-            const sourceFiles=allowed.filter(p=>/\/voiceover\.tsx$/.test(p)&&!/\.test\.tsx$/.test(p));
-            const testFiles=allowed.filter(p=>/\/voiceover\.test\.tsx$/.test(p));
-            if(sourceFiles.length!==1||testFiles.length!==1)throw Error("Deterministic fallback refused unexpected source/test allowlist paths.");
-            const file=sourceFiles[0];
-            const testFile=testFiles[0];
-            const original=fs.readFileSync(file,"utf8");
-            const testOriginal=fs.readFileSync(testFile,"utf8");
-            const buttons=[...original.matchAll(/<button\b[\s\S]*?<\/button>/g)].map(match=>match[0]);
-            const candidates=[];
-            for(const button of buttons){
-              if(!/btn-primary/.test(button)||!/onClick\s*=\s*\{/.test(button))continue;
-              const labels=[...button.matchAll(/(["'])(Generate\s+[^"']+)\1/g)];
-              if(labels.length===1&&labels[0][2]!==target)candidates.push({button,oldLabel:labels[0][2],quote:labels[0][1]});
-            }
-            if(candidates.length!==1)throw Error("Deterministic fallback refused: expected one unique primary action button with a Generate label; found "+candidates.length+".");
-            const candidate=candidates[0];
-            const updatedButton=candidate.button.replace(candidate.quote+candidate.oldLabel+candidate.quote,candidate.quote+target+candidate.quote);
-            if(updatedButton===candidate.button||original.split(candidate.button).length!==2)throw Error("Deterministic fallback refused an ambiguous source replacement.");
-            const testOccurrences=testOriginal.split(candidate.oldLabel).length-1;
-            if(testOccurrences<1)throw Error("Deterministic fallback refused: matching accessible-name assertions were not found in the PM-approved test file.");
-            const updatedTest=testOriginal.replaceAll(candidate.oldLabel,target);
-            let deterministicPatch;
-            try {
-              fs.writeFileSync(file,original.replace(candidate.button,updatedButton));
-              fs.writeFileSync(testFile,updatedTest);
-              deterministicPatch=execFileSync("git",["diff","--no-ext-diff","--no-color","--",file,testFile],{encoding:"utf8"});
-            } finally {
-              fs.writeFileSync(file,original);
-              fs.writeFileSync(testFile,testOriginal);
-            }
-            if(!deterministicPatch.startsWith("diff --git "))throw Error("Deterministic fallback failed to generate a standard Git diff.");
-            result.patch=deterministicPatch;
-            result.summary="AI diff rejected; deterministic exact-label repair verified one unique primary Generate button and generated a clean Git diff.";
+            console.error("Recovery AI diff was rejected by Git:",String(error));
+            const applyError=String(error?.stderr||error?.message||error).slice(0,1600);
+            const repairPrompt=prompt+"\n\nPATCH FORMAT REPAIR REQUIRED\nThe previous patch was rejected by git apply --recount --check with this diagnostic:\n"+applyError+"\n\nPrevious invalid patch (for correction only):\n"+result.patch.slice(0,10000)+"\n\nReturn a corrected, complete, valid unified Git diff for the same approved files. Include diff --git, ---/+++, and valid @@ hunk headers. Do not add explanations or Markdown fences.";
+            const repair=await callAgentJson({
+              role:"recovery",
+              systemPrompt:system+"\nYou are correcting a malformed patch. Return only a complete git-apply-compatible unified diff in the patch field. Do not broaden scope.",
+              userPrompt:repairPrompt,
+              env:process.env,
+              preferredProvider:routed.provider==="gemini"?"groq":"gemini",
+              maxOutputTokens:4096,
+              timeoutMs:90000,
+              validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")&&typeof value.summary==="string"
+            });
+            result=repair.result;
+            result.patch=normalizePatch(result.patch);
+            const repairedHeaders=[...result.patch.matchAll(/^diff --git a\\/(.+) b\\/(.+)$/gm)];
+            const repairedPaths=repairedHeaders.map((match)=>{if(match[1]!==match[2])throw Error("Recovery repair introduced a rename.");return match[2]});
+            if(!repairedPaths.length||repairedPaths.some((file)=>!allowed.includes(file)))throw Error("Recovery repair patch is empty or outside the PM allowlist.");
             fs.writeFileSync("/tmp/recovery.patch",result.patch);
+            fs.writeFileSync("/tmp/recovery-result.json",JSON.stringify({provider:repair.provider,model:repair.model,fallback_used:repair.fallback_used,patchLength:result.patch.length,summary:String(result.summary||""),repair_attempt:true},null,2));
             execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+            console.log("Recovery patch format repair passed git apply validation.");
           }
           execFileSync("git",["apply","--recount","/tmp/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
@@ -747,6 +729,17 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT,"branch="+branch+"\n");
           console.log("Recovery Agent patch pushed: "+String(result.summary||"completed"));
           NODE
+      - name: Upload Recovery diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-recovery-diagnostics
+          path: |
+            /tmp/recovery.patch
+            /tmp/recovery-result.json
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
 
   qa:
     name: QA Agent - Vitest
