@@ -392,6 +392,33 @@ test("preferred provider reorders a role route without weakening its fallback ch
 });
 
 
+test("preferred Gemini routing retains its full model fallback chain", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    preferredProvider: "gemini",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ ok: true }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "gemini");
+  assert.equal(response.model, "gemini-3.5-flash-lite");
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+});
+
 test("schema-invalid primary model output falls back to the next independent provider", async () => {
   const providers = [];
   const response = await callAgentJson({
