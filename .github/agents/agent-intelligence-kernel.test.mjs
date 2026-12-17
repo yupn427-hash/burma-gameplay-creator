@@ -50,7 +50,7 @@ test("source context builder rejects invalid budgets and non-string inputs", () 
     /inputs are invalid/,
   );
   assert.throws(
-    () => buildAgentSourceContext("src/example.ts", "source", "task", 256),
+    () => buildAgentSourceContext("src/" + "x".repeat(300) + ".ts", "source", "task", 256),
     /header/,
   );
 });
