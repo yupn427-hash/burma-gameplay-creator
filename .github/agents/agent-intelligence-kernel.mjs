@@ -391,8 +391,14 @@ export async function callAgentJson({
         fetchImpl,
         role,
       });
-      if (validateResult && validateResult(result) !== true) {
-        throw new Error(route.provider + " response failed the Agent role schema.");
+      if (validateResult) {
+        const validation = validateResult(result);
+        if (validation !== true) {
+          const detail = typeof validation === "string" && validation.trim()
+            ? ": " + validation.trim().slice(0, 180)
+            : "";
+          throw new Error(route.provider + " response failed the Agent role schema" + detail + ".");
+        }
       }
       return Object.freeze({
         result,
