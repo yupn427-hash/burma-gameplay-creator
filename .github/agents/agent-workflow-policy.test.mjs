@@ -386,6 +386,18 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
 });
 
+test("Recovery allocates a bounded source budget across the full PM allowlist", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\\n  recovery:");
+  const end = workflow.indexOf("\\n  qa:", start);
+  assert.ok(start >= 0 && end > start);
+  const recovery = workflow.slice(start, end);
+  assert.ok(recovery.includes("const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));"));
+  assert.ok(recovery.includes("buildSourceContext(p,fs.readFileSync(p,\"utf8\"),taskText,sourceBudget)"));
+  assert.doesNotMatch(recovery, /p\\.endsWith\\("\\.test\\.tsx"\\)\\?5000:13000/);
+  assert.match(recovery, /source.length>18000/);
+});
+
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
