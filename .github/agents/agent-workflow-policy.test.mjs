@@ -360,10 +360,10 @@ test("Agent Team artifacts support safe failed-job reruns for the free-tier rese
 
 test("Agent Team publishes exact failed-job resume instructions", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  resume-guidance:");
+  const start = workflow.indexOf("\n  resume-guidance:");
   assert.ok(start >= 0, "resume guidance job is required");
   const job = workflow.slice(start);
-  assert.match(job, /needs: \\[pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release\\]/);
+  assert.ok(job.includes("needs: [pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release]"));
   assert.match(job, /Re-run failed jobs/);
   assert.match(job, /Re-run all jobs/);
   assert.match(job, /30 days/);
@@ -372,8 +372,8 @@ test("Agent Team publishes exact failed-job resume instructions", async () => {
 
 test("Debugger persists each accepted repair before requesting the next model response", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  debugger:");
-  const end = workflow.indexOf("\\n  release:", start);
+  const start = workflow.indexOf("\n  debugger:");
+  const end = workflow.indexOf("\n  release:", start);
   assert.ok(start >= 0 && end > start);
   const debuggerJob = workflow.slice(start, end);
   const apply = debuggerJob.indexOf('execFileSync("git",["apply","--recount","--check","/tmp/repair.patch"]');
