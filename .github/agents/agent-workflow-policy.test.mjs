@@ -388,8 +388,8 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
 
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  recovery:");
-  const end = workflow.indexOf("\\n  qa:", start);
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.match(recovery, /function isUnifiedDiff/);
