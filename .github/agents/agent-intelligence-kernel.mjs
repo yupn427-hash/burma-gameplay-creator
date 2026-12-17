@@ -277,7 +277,10 @@ export async function callAgentJson({
       if (preferredIndex < 0) throw new Error("Requested Agent provider is not configured: " + preferredProvider);
       routes = [routes[preferredIndex]];
     } else if (preferredIndex >= 0) {
-      routes = [routes[preferredIndex], ...routes.filter((route) => route.provider !== preferredProvider)];
+      routes = [
+        ...routes.filter((route) => route.provider === preferredProvider),
+        ...routes.filter((route) => route.provider !== preferredProvider),
+      ];
     }
   }
   const failures = [];
