@@ -400,6 +400,18 @@ test("Recovery retries one malformed unified diff and uploads diagnostics", asyn
   assert.match(recovery, /retention-days: 30/);
 });
 
+test("Architect does not block a regression plan merely because the requested test assertion is new", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\\n  architect:");
+  const end = workflow.indexOf("\\n  dev:", start);
+  assert.ok(start >= 0 && end > start);
+  const architect = workflow.slice(start, end);
+  assert.match(architect, /do NOT block merely because a requested regression assertion or test case is currently missing/);
+  assert.match(architect, /Missing requested assertions are expected/);
+  assert.match(architect, /relevant test harness/);
+  assert.match(architect, /required export\\/component\\/request path is absent/);
+});
+
 test("Architect source excerpts prioritize concrete implementation and metadata lines", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  architect:");
