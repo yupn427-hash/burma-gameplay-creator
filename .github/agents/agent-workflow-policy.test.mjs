@@ -348,16 +348,22 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
 
 function assertArtifactUploadPolicy(workflow) {
   const marker = "- uses: actions/upload-artifact@v4";
+  const markerLine = workflow.match(/^[ \t]*- uses: actions\/upload-artifact@v4$/m)?.[0];
+  assert.ok(markerLine, "at least one artifact upload step is required");
+  const stepIndent = markerLine.match(/^[ \t]*/)[0];
+  const optionIndent = stepIndent + "    ";
+  const nextStep = new RegExp("\\n" + stepIndent + "- ");
+  const overwritePattern = new RegExp("\\n" + optionIndent + "overwrite: true(?:\\r?\\n|$)");
+  const retentionPattern = new RegExp("\\n" + optionIndent + "retention-days: 30(?:\\r?\\n|$)");
   const uploads = workflow.split(marker).slice(1);
   assert.ok(uploads.length >= 7, "expected all stage checkpoint artifacts to remain available");
 
   for (const [index, upload] of uploads.entries()) {
-    // GitHub Actions steps begin at six spaces. Stop before the next step so
-    // settings from a later upload cannot make this upload pass accidentally.
-    const step = upload.split(/\n      - /, 1)[0];
-    assert.match(step, /\n        overwrite: true(?:\r?\n|$)/,
+    // Stop at the next sibling step using the upload action's actual YAML indentation.
+    const step = upload.split(nextStep, 1)[0];
+    assert.match(step, overwritePattern,
       "upload step " + (index + 1) + " must replace same-name artifacts on rerun");
-    assert.match(step, /\n        retention-days: 30(?:\r?\n|$)/,
+    assert.match(step, retentionPattern,
       "upload step " + (index + 1) + " must retain checkpoints for 30 days");
   }
 }
@@ -369,7 +375,7 @@ test("Agent Team artifacts support safe failed-job reruns for the free-tier rese
 test("artifact policy rejects a single misconfigured upload step", async () => {
   const workflow = await readWorkflow();
   const missingRetention = workflow.replace(
-    /(^      - uses: actions\/upload-artifact@v4[\s\S]*?^        )retention-days: 30/m,
+    /(^([ \t]*)- uses: actions\/upload-artifact@v4[\s\S]*?^\2    )retention-days: 30/m,
     "$1retention-days: 2",
   );
   assert.notEqual(missingRetention, workflow, "fixture must modify one upload step");
@@ -379,7 +385,7 @@ test("artifact policy rejects a single misconfigured upload step", async () => {
   );
 
   const missingOverwrite = workflow.replace(
-    /(^      - uses: actions\/upload-artifact@v4[\s\S]*?^        )overwrite: true/m,
+    /(^([ \t]*)- uses: actions\/upload-artifact@v4[\s\S]*?^\2    )overwrite: true/m,
     "$1overwrite: false",
   );
   assert.notEqual(missingOverwrite, workflow, "fixture must modify one upload step");
