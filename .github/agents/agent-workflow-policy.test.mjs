@@ -350,6 +350,13 @@ test("Architect verifies the actual selected source files before approving a PM 
   assert.match(architect, /actual contents/);
   assert.match(architect, /selected file is unrelated/);
   assert.match(architect, /sourceEvidence/);
+  assert.match(architect, /const reviewTerms=/);
+  assert.match(architect, /const treeLines=/);
+  assert.match(architect, /slice\(0,120\)/);
+  assert.match(architect, /slice\(0,6000\)/);
+  assert.match(architect, /slice\(0,24\)/);
+  assert.match(architect, /slice\(0,3000\)/);
+  assert.match(architect, /slice\(0,8000\)/);
 });
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
