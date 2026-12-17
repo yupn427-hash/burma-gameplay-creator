@@ -78,7 +78,7 @@ jobs:
                   if (matches.length < 12) matches.push({ line: index + 1, text: lines[index].slice(0, 240), hits });
                 }
               }
-              score += terms.filter((term) => file.toLowerCase().includes(term).length * 4;
+              score += terms.filter((term) => file.toLowerCase().includes(term)).length * 4;
               return score > 0 ? { file, score, matches: matches.slice(0, 8) } : null;
             })
             .filter(Boolean)
