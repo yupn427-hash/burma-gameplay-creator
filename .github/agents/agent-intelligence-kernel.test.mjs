@@ -36,8 +36,6 @@ test("QA and Security prioritize an independent Groq model", () => {
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "gemini", model: "gemini-3.8-flash" },
       { provider: "gemini", model: "gemini-3.5-flash-lite" },
-      { provider: "gemini", model: "gemini-3.5-flash-lite" },
-      { provider: "gemini", model: "gemini-3.5-flash-lite" },
     ]);
   }
 });
