@@ -45,7 +45,7 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.match(generation, /GROQ_API_KEY:/);
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
-  assert.match(apply, /Patch paths must match PM files_to_change exactly/);
+  assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
   assert.match(apply, /Applied file list differs from PM allowlist/);
   assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
@@ -119,7 +119,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
   assert.match(recovery, /source.length>18000/);
   assert.match(recovery, /git",\["apply","--recount","--check"/);
-  assert.match(recovery, /Recovery diff paths differ from PM allowlist/);
+  assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
   assert.match(recovery, /force-with-lease/);
   assert.match(recovery, /Deterministic fallback refused/);
   assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
@@ -337,6 +337,20 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
   assert.match(pm, /new Set\(candidate\.files_to_change\)/);
   assert.match(pm, /new Set\(plan\.files_to_change\)/);
   assert.match(pm, /No relevant source matches were found/);
+});
+
+test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\\n  dev:");
+  const qaStart = workflow.indexOf("\\n  qa:", devStart);
+  const recoveryStart = workflow.indexOf("\\n  recovery:");
+  const recoveryEnd = workflow.indexOf("\\n  qa:", recoveryStart);
+  const dev = workflow.slice(devStart, qaStart);
+  const recovery = workflow.slice(recoveryStart, recoveryEnd);
+  assert.match(dev, /one or more paths from plan\\.files_to_change/);
+  assert.match(dev, /unique\\.some\\(\\(file\\)=>!allowed\\.has\\(file\\)\\)/);
+  assert.match(recovery, /actual\\.some\\(\\(file\\)=>!allowed\\.includes\\(file\\)\\)/);
+  assert.match(dev, /Applied file list differs from PM allowlist/);
 });
 
 test("owner-created app-issue tickets automatically start the Agent Team", async () => {
