@@ -388,10 +388,8 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
 
 test("Recovery retries one malformed unified diff and uploads diagnostics", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("
-  recovery:");
-  const end = workflow.indexOf("
-  qa:", start);
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
