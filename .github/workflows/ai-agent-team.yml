@@ -1080,7 +1080,9 @@ jobs:
       - name: Publish resumable task checkpoint instructions
         env:
           PM_RESULT: ${{ needs.pm.result }}
+          PM_CONTINUE: ${{ needs.pm.outputs.continue }}
           ARCHITECT_RESULT: ${{ needs.architect.result }}
+          ARCHITECT_APPROVED: ${{ needs.architect.outputs.approved }}
           DEV_RESULT: ${{ needs.dev.result }}
           DEV_FAILED: ${{ needs.dev.outputs.dev_failed }}
           RECOVERY_RESULT: ${{ needs.recovery.result }}
@@ -1107,16 +1109,36 @@ jobs:
             echo "| Release | $RELEASE_RESULT |"
             echo
             if [[ "$PM_RESULT" == "failure" || "$ARCHITECT_RESULT" == "failure" || "$RECOVERY_RESULT" == "failure" || "$QA_RESULT" == "failure" || "$SECURITY_RESULT" == "failure" || "$DEBUGGER_RESULT" == "failure" || "$RELEASE_RESULT" == "failure" ]]; then
-              echo "### Resume after a provider quota or workflow failure"
+              echo "### Resume after a transient or provider-quota failure"
               echo
-              echo "Open this exact run in **Actions** and choose **Re-run jobs → Re-run failed jobs**. Do not choose **Re-run all jobs** and do not create a new Issue run for the same task."
+              echo "First inspect the failed job log. If it is a provider quota/rate-limit or temporary service failure, wait until that provider is available, then open this exact run in **Actions** and choose **Re-run jobs → Re-run failed jobs**."
               echo
-              echo "GitHub keeps successful upstream jobs completed. Their task artifacts are retained for **30 days**, so the failed stage can continue without repeating completed earlier stages."
+              echo "Do not choose **Re-run all jobs** and do not create a new Issue run for the same task. GitHub keeps successful upstream jobs completed. Their task artifacts are retained for **30 days**, so completed earlier stages are not repeated."
               echo
-              echo "The Debugger commits and pushes each validated repair attempt before requesting the next one. A later retry therefore starts from the latest persisted repair commit."
+              echo "If the failure is a real code, QA, or Security finding, fix that cause before retrying. The Debugger commits and pushes each accepted repair attempt before requesting the next model response."
+            elif [[ "$PM_CONTINUE" != "true" ]]; then
+              echo "### Task paused for clarification"
+              echo
+              echo "PM did not approve an actionable plan. Read the clarification comment on the Issue, update the task description, then start a new run."
+            elif [[ "$ARCHITECT_APPROVED" != "true" ]]; then
+              echo "### Architecture gate blocked the task"
+              echo
+              echo "Read the Architect Agent's Issue comment and resolve the stated design conflict before starting a new run."
+            elif [[ "$DEV_FAILED" == "true" && "$RECOVERY_RESULT" != "success" ]]; then
+              echo "### Development recovery is incomplete"
+              echo
+              echo "Inspect the DEV and Recovery logs. If the failure is transient or quota-related, rerun failed jobs after the provider becomes available."
+            elif [[ "$QA_PASSED" != "true" && "$DEBUGGER_REPAIRED" != "true" ]]; then
+              echo "### QA has not passed"
+              echo
+              echo "The task is not complete. Review QA evidence and Debugger results before retrying."
+            elif [[ "$SECURITY_SAFE" != "true" ]]; then
+              echo "### Security approval is missing"
+              echo
+              echo "The task is not complete. Resolve the Security findings; do not bypass the Security Gate."
             else
               echo "### Task stage checkpoint"
               echo
-              echo "All blocking stages completed or were intentionally skipped. Review the Release PR manually; this workflow does not merge or deploy."
+              echo "All blocking stages completed. Review the Release PR manually; this workflow does not merge or deploy."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
