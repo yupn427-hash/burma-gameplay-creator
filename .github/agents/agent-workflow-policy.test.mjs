@@ -121,9 +121,9 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /git",\["apply","--recount","--check"/);
   assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
   assert.match(recovery, /force-with-lease/);
-  assert.match(recovery, /Deterministic fallback refused/);
-  assert.match(recovery, /git",\["diff","--no-ext-diff","--no-color"/);
-  assert.match(recovery, /matching accessible-name assertions/);
+  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /preferredProvider/);
+  assert.match(recovery, /agent-recovery-diagnostics/);
 });
 
 test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {
