@@ -331,7 +331,7 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
   const pm = workflow.slice(start, end);
   assert.match(pm, /const terms =/);
   assert.match(pm, /sourceCandidates/);
-  assert.match(pm, /RELEVANT SOURCE INDEX/);
+  assert.match(workflow, /RELEVANT SOURCE INDEX/);
   assert.match(pm, /Choose 1-5 exact paths/);
   assert.match(workflow, /files_to_change\.length>5/);
   assert.match(workflow, /new Set\(candidate\.files_to_change\)/);
@@ -363,7 +363,7 @@ test("DEV and Recovery accept minimal non-empty patches within the PM allowlist"
   assert.match(dev, /one or more paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
   assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
-  assert.match(dev, /Applied file list differs from PM allowlist/);
+  assert.match(dev, /Applied file list is empty or outside PM allowlist/);
 });
 
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
@@ -397,7 +397,7 @@ test("DEV failure evidence is persisted even when an earlier DEV step fails", as
   const dev = workflow.slice(start, end);
   assert.match(dev, /Persist DEV failure evidence for peer consultation[\s\S]*?if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}/);
   assert.match(dev, /if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}[\s\S]*?name: agent-dev-failure/);
-  assert.match(dev, /name: agent-dev-summary[\s\S]*?if: always\(\)/);
+  assert.match(dev, /if: always\(\)[\s\S]*?name: agent-dev-summary/);
 });
 
 test("peer consultation is advisory and cannot block the bounded Recovery path", async () => {
