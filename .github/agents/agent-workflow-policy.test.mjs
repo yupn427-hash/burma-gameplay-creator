@@ -344,3 +344,79 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
   assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
   assert.match(recovery, /agent-peer-consultation/);
 });
+
+
+function assertArtifactUploadPolicy(workflow) {
+  const marker = "- uses: actions/upload-artifact@v4";
+  const markerLine = workflow.match(/^[ \t]*- uses: actions\/upload-artifact@v4$/m)?.[0];
+  assert.ok(markerLine, "at least one artifact upload step is required");
+  const stepIndent = markerLine.match(/^[ \t]*/)[0];
+  const optionIndent = stepIndent + "    ";
+  const nextStep = new RegExp("\\n" + stepIndent + "- ");
+  const overwritePattern = new RegExp("\\n" + optionIndent + "overwrite: true(?:\\r?\\n|$)");
+  const retentionPattern = new RegExp("\\n" + optionIndent + "retention-days: 30(?:\\r?\\n|$)");
+  const uploads = workflow.split(marker).slice(1);
+  assert.ok(uploads.length >= 7, "expected all stage checkpoint artifacts to remain available");
+
+  for (const [index, upload] of uploads.entries()) {
+    // Stop at the next sibling step using the upload action's actual YAML indentation.
+    const step = upload.split(nextStep, 1)[0];
+    assert.match(step, overwritePattern,
+      "upload step " + (index + 1) + " must replace same-name artifacts on rerun");
+    assert.match(step, retentionPattern,
+      "upload step " + (index + 1) + " must retain checkpoints for 30 days");
+  }
+}
+
+test("Agent Team artifacts support safe failed-job reruns for the free-tier reset window", async () => {
+  assertArtifactUploadPolicy(await readWorkflow());
+});
+
+test("artifact policy rejects a single misconfigured upload step", async () => {
+  const workflow = await readWorkflow();
+  const missingRetention = workflow.replace(
+    /(^([ \t]*)- uses: actions\/upload-artifact@v4[\s\S]*?^\2    )retention-days: 30/m,
+    "$1retention-days: 2",
+  );
+  assert.notEqual(missingRetention, workflow, "fixture must modify one upload step");
+  assert.throws(
+    () => assertArtifactUploadPolicy(missingRetention),
+    /upload step 1 must retain checkpoints for 30 days/,
+  );
+
+  const missingOverwrite = workflow.replace(
+    /(^([ \t]*)- uses: actions\/upload-artifact@v4[\s\S]*?^\2    )overwrite: true/m,
+    "$1overwrite: false",
+  );
+  assert.notEqual(missingOverwrite, workflow, "fixture must modify one upload step");
+  assert.throws(
+    () => assertArtifactUploadPolicy(missingOverwrite),
+    /upload step 1 must replace same-name artifacts on rerun/,
+  );
+});
+
+test("Agent Team publishes exact failed-job resume instructions", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  resume-guidance:");
+  assert.ok(start >= 0, "resume guidance job is required");
+  const job = workflow.slice(start);
+  assert.ok(job.includes("needs: [pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release]"));
+  assert.match(job, /Re-run failed jobs/);
+  assert.match(job, /Re-run all jobs/);
+  assert.match(job, /30 days/);
+  assert.match(job, /does not merge or deploy/);
+});
+
+test("Debugger persists each accepted repair before requesting the next model response", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  debugger:");
+  const end = workflow.indexOf("\n  release:", start);
+  assert.ok(start >= 0 && end > start);
+  const debuggerJob = workflow.slice(start, end);
+  const apply = debuggerJob.indexOf('execFileSync("git",["apply","--recount","--check","/tmp/repair.patch"]');
+  const commit = debuggerJob.indexOf('fix: checkpoint debugger attempt');
+  const push = debuggerJob.indexOf('execFileSync("git",["push","--force-with-lease","origin","HEAD"]');
+  assert.ok(apply >= 0 && commit > apply && push > commit);
+  assert.match(debuggerJob, /resume from committed repair checkpoints/);
+  assert.doesNotMatch(debuggerJob, /Debugger produced no staged changes after a reported repair/);
+});
