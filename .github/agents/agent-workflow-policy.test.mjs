@@ -614,6 +614,6 @@ test("DEV emits actionable bounded model-schema diagnostics and concrete JSON ex
   assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
   assert.match(workflow, /No-change example shape/);
   assert.match(workflow, /Change example shape/);
-  assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+, and numbered @@ hunk headers/);
+  assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+ headers, and numbered @@ hunk headers/);
   assert.match(workflow, /verified no-change evidence/);
 });
