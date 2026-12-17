@@ -659,9 +659,10 @@ jobs:
             return "===== RELEVANT WINDOWS FROM COMPLETE FILE: "+file+" ("+lines.length+" lines) =====\n"+context;
           }
           const taskText=[issue.title,issue.body,plan.goal,...(plan.acceptance_criteria||[])].join(" ");
+          const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));
           const source=allowed.map(p=>{
             if(!fs.existsSync(p))throw Error("Missing source file: "+p);
-            return buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,(p.endsWith(".test.tsx")?5000:13000));
+            return buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,sourceBudget);
           }).join("\n\n");
           if(source.length>18000)throw Error("Recovery source context exceeds 18,000 characters; refusing oversized provider request.");
 
