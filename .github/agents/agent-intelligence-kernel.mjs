@@ -144,6 +144,34 @@ export function describeAgentModelRoute(routes) {
   return routes.map(({ provider, model }) => ({ provider, model }));
 }
 
+export function validateAgentNoChangeEvidence(result, allowedPaths, requiredEvidenceCount, readSource) {
+  if (!isRecord(result) || result.no_change !== true || result.patch !== "" ||
+      !Array.isArray(allowedPaths) || allowedPaths.length < 1 ||
+      !Number.isSafeInteger(requiredEvidenceCount) || requiredEvidenceCount < 1 ||
+      typeof readSource !== "function" || !Array.isArray(result.evidence) ||
+      result.evidence.length < requiredEvidenceCount || result.evidence.length > 10) {
+    throw new Error("Agent no-change result does not satisfy its evidence contract.");
+  }
+  const allowed = new Set(allowedPaths);
+  const seen = new Set();
+  const evidence = result.evidence.map((item) => {
+    if (!isRecord(item) || typeof item.path !== "string" || !allowed.has(item.path) ||
+        typeof item.quote !== "string" || item.quote.trim().length < 20 ||
+        item.quote.length > 500) {
+      throw new Error("Agent no-change evidence contains an invalid path or source quote.");
+    }
+    const identity = item.path + "\\n" + item.quote;
+    if (seen.has(identity)) throw new Error("Agent no-change evidence contains a duplicate quote.");
+    seen.add(identity);
+    const source = readSource(item.path);
+    if (typeof source !== "string" || !source.includes(item.quote)) {
+      throw new Error("Agent no-change evidence quote does not exactly match its allowed source file: " + item.path);
+    }
+    return Object.freeze({ path: item.path, quote: item.quote });
+  });
+  return Object.freeze(evidence);
+}
+
 export function buildAgentSourceContext(file, content, taskText, budget) {
   if (typeof file !== "string" || !file.trim() ||
       typeof content !== "string" || typeof taskText !== "string" ||
