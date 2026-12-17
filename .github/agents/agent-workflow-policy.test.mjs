@@ -597,7 +597,8 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   const workflow = await readWorkflow();
   const kernel = await readKernel();
   assert.match(kernel, /export function validateAgentNoChangeEvidence/);
-  assert.match(workflow, /no_change:boolean,evidence:Array/);
+  assert.match(workflow, /no_change \(boolean\)/);
+  assert.match(workflow, /evidence \(array\)/);
   assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
@@ -605,4 +606,16 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
+});
+
+test("DEV emits actionable bounded model-schema diagnostics and concrete JSON examples", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readKernel();
+  assert.match(kernel, /typeof validation === "string"/);
+  assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
+  assert.match(workflow, /No-change example shape/);
+  assert.match(workflow, /Change example shape/);
+  assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+ headers, and numbered @@ hunk headers/);
+  assert.match(workflow, /exact source quote for every acceptance criterion/);
+  assert.match(workflow, /If uncertain, do not claim no_change/);
 });

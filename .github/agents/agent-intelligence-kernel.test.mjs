@@ -291,6 +291,37 @@ test("all Gemini quota failures fall through to Groq without repeating a model",
   assert.match(calls[2], /api\.groq\.com/);
 });
 
+test("callAgentJson preserves bounded schema failure reasons across provider fallback", async () => {
+  const calls = [];
+  await assert.rejects(
+    callAgentJson({
+      role: "developer",
+      systemPrompt: "Return JSON.",
+      userPrompt: "Return a valid patch object.",
+      env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+      fetchImpl: async (url) => {
+        calls.push(url);
+        const text = JSON.stringify({ unexpected: true });
+        if (url.includes("generativelanguage.googleapis.com")) {
+          return new Response(JSON.stringify({
+            candidates: [{ content: { parts: [{ text }] } }],
+          }), { status: 200, headers: { "content-type": "application/json" } });
+        }
+        return new Response(JSON.stringify({
+          choices: [{ message: { content: text } }],
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      },
+      validateResult: () => "patch must include numbered unified-diff hunk headers or verified no-change evidence",
+      timeoutMs: 5000,
+    }),
+    /patch must include numbered unified-diff hunk headers or verified no-change evidence/,
+  );
+  assert.equal(calls.length, 3);
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  assert.equal(calls.filter((url) => url.includes("api.groq.com")).length, 1);
+  assert.ok(calls.every((url) => !url.includes(GEMINI_KEY) && !url.includes(GROQ_KEY)));
+});
+
 test("callAgentJson does not silently accept malformed or non-object model output", async () => {
   const response = async () => new Response(JSON.stringify({
     candidates: [{ content: { parts: [{ text: "[]" }] } }],
