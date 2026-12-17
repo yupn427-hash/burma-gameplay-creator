@@ -144,6 +144,73 @@ export function describeAgentModelRoute(routes) {
   return routes.map(({ provider, model }) => ({ provider, model }));
 }
 
+export function buildAgentSourceContext(file, content, taskText, budget) {
+  if (typeof file !== "string" || !file.trim() ||
+      typeof content !== "string" || typeof taskText !== "string" ||
+      !Number.isSafeInteger(budget) || budget < 256 || budget > 100_000) {
+    throw new Error("Agent source-context inputs are invalid.");
+  }
+  const sourceLines = content.split(/\\r?\\n/);
+  const header = "===== BOUNDED SOURCE CONTEXT: " + file + " (" + sourceLines.length + " lines) =====\\n";
+  if (header.length >= budget) {
+    throw new Error("Agent source-context budget is too small for its file header.");
+  }
+  if (content.length + header.length <= budget) return header + content;
+
+  const stopWords = new Set([
+    "this", "that", "with", "from", "only", "file", "into", "then", "when",
+    "what", "where", "which", "must", "should", "have", "will", "your",
+    "task", "change", "update", "make", "exact", "visible", "label",
+  ]);
+  const terms = [...new Set((taskText + " " + file).toLowerCase()
+    .match(/[a-z][a-z0-9_$-]{3,}/g) || [])].filter((term) => !stopWords.has(term));
+  const ranked = sourceLines.map((line, index) => ({
+    index,
+    score: terms.reduce((score, term) => score + (line.toLowerCase().includes(term) ? 1 : 0), 0),
+  })).filter((item) => item.score > 0)
+    .sort((left, right) => right.score - left.score || left.index - right.index);
+
+  const maxLineLength = Math.max(32, Math.min(220, budget - header.length - 80));
+  const selected = new Map();
+  let used = header.length;
+  const addLine = (index) => {
+    if (index < 0 || index >= sourceLines.length || selected.has(index)) return false;
+    const rendered = (index + 1) + ": " + sourceLines[index].slice(0, maxLineLength);
+    if (used + rendered.length + 1 > budget) return false;
+    selected.set(index, rendered);
+    used += rendered.length + 1;
+    return true;
+  };
+
+  for (const hit of ranked) {
+    if (used >= budget - 120) break;
+    if (addLine(hit.index)) {
+      addLine(hit.index - 1);
+      addLine(hit.index + 1);
+    }
+  }
+
+  if (selected.size === 0) {
+    const fallback = [
+      ...Array.from({ length: Math.min(8, sourceLines.length) }, (_, index) => index),
+      ...Array.from({ length: Math.min(8, sourceLines.length) }, (_, index) => sourceLines.length - 1 - index),
+    ];
+    for (const index of fallback) {
+      if (used >= budget - 120) break;
+      addLine(index);
+    }
+  }
+
+  if (selected.size === 0) addLine(0);
+  const body = [...selected.entries()].sort((left, right) => left[0] - right[0])
+    .map(([, rendered]) => rendered).join("\\n");
+  const result = header + body;
+  if (result.length > budget) {
+    throw new Error("Agent source-context builder exceeded its hard character budget.");
+  }
+  return result;
+}
+
 function extractProviderText(provider, payload) {
   if (provider === "gemini") {
     return payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("") || "";
