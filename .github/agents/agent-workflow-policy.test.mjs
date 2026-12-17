@@ -386,6 +386,20 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
 });
 
+test("DEV and Peer Consultation bound source context across large allowlists", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\\n  dev:");
+  const peerStart = workflow.indexOf("\\n  peer-consultation:", devStart);
+  const recoveryStart = workflow.indexOf("\\n  recovery:", peerStart);
+  assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
+  const dev = workflow.slice(devStart, peerStart);
+  const peer = workflow.slice(peerStart, recoveryStart);
+  assert.ok(dev.includes("Math.max(2500,Math.floor(14000/unique.length))"));
+  assert.ok(peer.includes("stat.size > 250000"));
+  assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
+  assert.ok(peer.includes("const ranked = lines.map"));
+});
+
 test("Recovery allocates a bounded source budget across the full PM allowlist", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
