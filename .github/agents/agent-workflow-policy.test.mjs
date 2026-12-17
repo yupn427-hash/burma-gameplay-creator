@@ -346,16 +346,47 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
 });
 
 
-test("Agent Team artifacts support safe failed-job reruns for the free-tier reset window", async () => {
-  const workflow = await readWorkflow();
+function assertArtifactUploadPolicy(workflow) {
   const marker = "- uses: actions/upload-artifact@v4";
   const uploads = workflow.split(marker).slice(1);
   assert.ok(uploads.length >= 7, "expected all stage checkpoint artifacts to remain available");
-  for (const upload of uploads) {
-    const step = upload.split(/\\n      - (?:uses:|name:)/, 1)[0];
-    assert.match(step, /overwrite: true/, "reruns must replace same-name artifacts");
-    assert.match(step, /retention-days: 30/, "stage checkpoints must survive provider quota waits");
+
+  for (const [index, upload] of uploads.entries()) {
+    // GitHub Actions steps begin at six spaces. Stop before the next step so
+    // settings from a later upload cannot make this upload pass accidentally.
+    const step = upload.split(/\n      - /, 1)[0];
+    assert.match(step, /\n        overwrite: true(?:\r?\n|$)/,
+      "upload step " + (index + 1) + " must replace same-name artifacts on rerun");
+    assert.match(step, /\n        retention-days: 30(?:\r?\n|$)/,
+      "upload step " + (index + 1) + " must retain checkpoints for 30 days");
   }
+}
+
+test("Agent Team artifacts support safe failed-job reruns for the free-tier reset window", async () => {
+  assertArtifactUploadPolicy(await readWorkflow());
+});
+
+test("artifact policy rejects a single misconfigured upload step", async () => {
+  const workflow = await readWorkflow();
+  const missingRetention = workflow.replace(
+    /(^      - uses: actions\/upload-artifact@v4[\s\S]*?^        )retention-days: 30/m,
+    "$1retention-days: 2",
+  );
+  assert.notEqual(missingRetention, workflow, "fixture must modify one upload step");
+  assert.throws(
+    () => assertArtifactUploadPolicy(missingRetention),
+    /upload step 1 must retain checkpoints for 30 days/,
+  );
+
+  const missingOverwrite = workflow.replace(
+    /(^      - uses: actions\/upload-artifact@v4[\s\S]*?^        )overwrite: true/m,
+    "$1overwrite: false",
+  );
+  assert.notEqual(missingOverwrite, workflow, "fixture must modify one upload step");
+  assert.throws(
+    () => assertArtifactUploadPolicy(missingOverwrite),
+    /upload step 1 must replace same-name artifacts on rerun/,
+  );
 });
 
 test("Agent Team publishes exact failed-job resume instructions", async () => {
