@@ -182,7 +182,8 @@ jobs:
           import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
           import { execFileSync } from "node:child_process";
           const plan=JSON.parse(fs.readFileSync("plan.json","utf8"));
-          const tree=fs.readFileSync("/tmp/tree.txt","utf8");
+          const treeLines=fs.readFileSync("/tmp/tree.txt","utf8").split(/\r?\n/).filter(Boolean);
+          const tree=[...new Set([...plan.files_to_change,...treeLines.filter((file)=>file.startsWith("src/")).slice(0,120)])].join("\n").slice(0,6000);
           const reviewText=JSON.stringify({goal:plan.goal,acceptance_criteria:plan.acceptance_criteria}).toLowerCase();
           const reviewTerms=[...new Set((reviewText.match(/[a-z][a-z0-9_-]{2,}/g)||[]).filter((term)=>!["the","and","for","with","from","that","this","only","must","should","would","could","into","then","when","what","where","which","have","has","are","was","were","not","never","does","ensure","verify","test","tests","current","existing","change","changes","modify","files","file","agent","team","issue","task","scope","goal","objective","acceptance","criteria"].includes(term)))].slice(0,40);
           const sourceEvidence=plan.files_to_change.map((file)=>{
