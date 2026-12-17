@@ -131,8 +131,8 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /function buildSourceContext\(file,content,taskText,budget\)/);
   assert.match(workflow, /RELEVANT WINDOWS FROM COMPLETE FILE/);
   assert.match(workflow, /source.length>18000/);
-  assert.match(workflow, /file\.endsWith\("\.test\.tsx"\)\?5000:13000/);
-  assert.match(workflow, /p\.endsWith\("\.test\.tsx"\)\?5000:11000/);
+  assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
+  assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
   assert.match(workflow, /maxOutputTokens:1024/);
@@ -388,9 +388,9 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
 
 test("DEV and Peer Consultation bound source context across large allowlists", async () => {
   const workflow = await readWorkflow();
-  const devStart = workflow.indexOf("\\n  dev:");
-  const peerStart = workflow.indexOf("\\n  peer-consultation:", devStart);
-  const recoveryStart = workflow.indexOf("\\n  recovery:", peerStart);
+  const devStart = workflow.indexOf("\n  dev:");
+  const peerStart = workflow.indexOf("\n  peer-consultation:", devStart);
+  const recoveryStart = workflow.indexOf("\n  recovery:", peerStart);
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
