@@ -386,6 +386,22 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
 });
 
+test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  recovery:");
+  const end = workflow.indexOf("\n  qa:", start);
+  assert.ok(start >= 0 && end > start);
+  const recovery = workflow.slice(start, end);
+  assert.match(recovery, /function isUnifiedDiff/);
+  assert.ok(recovery.includes("diff --git a/"));
+  assert.ok(recovery.includes("@@ -"));
+  assert.match(recovery, /isUnifiedDiff\(result\.patch\)/);
+  assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery.patch"));
+  assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery-result.json"));
+  assert.match(recovery, /agent-recovery-diagnostics/);
+  assert.match(recovery, /retention-days: 30/);
+});
+
 test("Recovery retries one malformed unified diff and uploads diagnostics", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");

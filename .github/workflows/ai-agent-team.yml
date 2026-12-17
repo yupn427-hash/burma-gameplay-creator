@@ -684,16 +684,26 @@ jobs:
             if(!patch.startsWith("diff --git "))patch=patch.replace(/^--- a\/(.+)\r?\n\+\+\+ b\/(.+)$/gm,(match,a,b)=>a===b?"diff --git a/"+a+" b/"+b+"\n"+match:match);
             return patch;
           }
+          function isUnifiedDiff(value){
+            if(typeof value!=="string"||!value.startsWith("diff --git "))return false;
+            const lines=value.split(/\r?\n/);
+            return lines.some((line)=>/^diff --git a\/.+ b\/.+$/.test(line)) &&
+              lines.some((line)=>/^--- a\/.+$/.test(line)) &&
+              lines.some((line)=>/^\+\+\+ b\/.+$/.test(line)) &&
+              lines.some((line)=>/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/.test(line));
+          }
+          fs.mkdirSync(".agent-recovery-diagnostics",{recursive:true});
           if(!result||typeof result!=="object")result={};
           result.patch=normalizePatch(result.patch);
           console.log("Recovery patch metadata: "+JSON.stringify({keys:Object.keys(result),patchLength:result.patch.length,patchPrefix:result.patch.slice(0,40),summary:String(result.summary||"")}));
-          fs.writeFileSync("/tmp/recovery-result.json",JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used,patchLength:result.patch.length,summary:String(result.summary||"")},null,2));
+          fs.writeFileSync(".agent-recovery-diagnostics/recovery-result.json",JSON.stringify({provider:routed.provider,model:routed.model,fallback_used:routed.fallback_used,patchLength:result.patch.length,summary:String(result.summary||"")},null,2));
           const headers=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
           const actual=headers.map(m=>{if(m[1]!==m[2])throw Error("Renames are prohibited.");return m[2]}).sort();
           if(!actual.length||actual.some((file)=>!allowed.includes(file)))throw Error("Recovery diff paths must be a non-empty subset of PM allowlist.");
-          fs.writeFileSync("/tmp/recovery.patch",result.patch);
+          fs.writeFileSync(".agent-recovery-diagnostics/recovery.patch",result.patch);
           try {
-            execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+            if(!isUnifiedDiff(result.patch))throw Error("Recovery output is not a complete unified diff (missing diff headers or hunk header).");
+            execFileSync("git",["apply","--recount","--check",".agent-recovery-diagnostics/recovery.patch"],{stdio:"inherit"});
           } catch(error) {
             console.error("Recovery AI diff was rejected by Git:",String(error));
             const applyError=String(error?.stderr||error?.message||error).slice(0,1600);
@@ -706,19 +716,19 @@ jobs:
               preferredProvider:routed.provider==="gemini"?"groq":"gemini",
               maxOutputTokens:4096,
               timeoutMs:90000,
-              validateResult:(value)=>typeof value.patch==="string"&&value.patch.startsWith("diff --git ")&&typeof value.summary==="string"
+              validateResult:(value)=>isUnifiedDiff(value.patch)&&typeof value.summary==="string"
             });
             result=repair.result;
             result.patch=normalizePatch(result.patch);
             const repairedHeaders=[...result.patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
             const repairedPaths=repairedHeaders.map((match)=>{if(match[1]!==match[2])throw Error("Recovery repair introduced a rename.");return match[2]});
             if(!repairedPaths.length||repairedPaths.some((file)=>!allowed.includes(file)))throw Error("Recovery repair patch is empty or outside the PM allowlist.");
-            fs.writeFileSync("/tmp/recovery.patch",result.patch);
-            fs.writeFileSync("/tmp/recovery-result.json",JSON.stringify({provider:repair.provider,model:repair.model,fallback_used:repair.fallback_used,patchLength:result.patch.length,summary:String(result.summary||""),repair_attempt:true},null,2));
-            execFileSync("git",["apply","--recount","--check","/tmp/recovery.patch"],{stdio:"inherit"});
+            fs.writeFileSync(".agent-recovery-diagnostics/recovery.patch",result.patch);
+            fs.writeFileSync(".agent-recovery-diagnostics/recovery-result.json",JSON.stringify({provider:repair.provider,model:repair.model,fallback_used:repair.fallback_used,patchLength:result.patch.length,summary:String(result.summary||""),repair_attempt:true},null,2));
+            execFileSync("git",["apply","--recount","--check",".agent-recovery-diagnostics/recovery.patch"],{stdio:"inherit"});
             console.log("Recovery patch format repair passed git apply validation.");
           }
-          execFileSync("git",["apply","--recount","/tmp/recovery.patch"],{stdio:"inherit"});
+          execFileSync("git",["apply","--recount",".agent-recovery-diagnostics/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).trim().split("\n").filter(Boolean).sort();
           if(!changed.length||changed.some((file)=>!allowed.includes(file)))throw Error("Applied Recovery patch is empty or outside PM allowlist.");
@@ -737,8 +747,8 @@ jobs:
         with:
           name: agent-recovery-diagnostics
           path: |
-            /tmp/recovery.patch
-            /tmp/recovery-result.json
+            .agent-recovery-diagnostics/recovery.patch
+            .agent-recovery-diagnostics/recovery-result.json
           if-no-files-found: warn
           overwrite: true
           retention-days: 30
