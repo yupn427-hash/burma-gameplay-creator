@@ -597,7 +597,7 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   const workflow = await readWorkflow();
   const kernel = await readKernel();
   assert.match(kernel, /export function validateAgentNoChangeEvidence/);
-  assert.match(workflow, /no_change:boolean,evidence:Array/);
+  assert.match(workflow, /no_change \\(boolean\\), evidence \\(array\\)/);
   assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
