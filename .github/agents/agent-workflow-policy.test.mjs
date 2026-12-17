@@ -344,3 +344,42 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
   assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
   assert.match(recovery, /agent-peer-consultation/);
 });
+
+
+test("Agent Team artifacts support safe failed-job reruns for the free-tier reset window", async () => {
+  const workflow = await readWorkflow();
+  const marker = "- uses: actions/upload-artifact@v4";
+  const uploads = workflow.split(marker).slice(1);
+  assert.ok(uploads.length >= 7, "expected all stage checkpoint artifacts to remain available");
+  for (const upload of uploads) {
+    const step = upload.split(/\\n      - (?:uses:|name:)/, 1)[0];
+    assert.match(step, /overwrite: true/, "reruns must replace same-name artifacts");
+    assert.match(step, /retention-days: 30/, "stage checkpoints must survive provider quota waits");
+  }
+});
+
+test("Agent Team publishes exact failed-job resume instructions", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\\n  resume-guidance:");
+  assert.ok(start >= 0, "resume guidance job is required");
+  const job = workflow.slice(start);
+  assert.match(job, /needs: \\[pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release\\]/);
+  assert.match(job, /Re-run failed jobs/);
+  assert.match(job, /Re-run all jobs/);
+  assert.match(job, /30 days/);
+  assert.match(job, /does not merge or deploy/);
+});
+
+test("Debugger persists each accepted repair before requesting the next model response", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\\n  debugger:");
+  const end = workflow.indexOf("\\n  release:", start);
+  assert.ok(start >= 0 && end > start);
+  const debuggerJob = workflow.slice(start, end);
+  const apply = debuggerJob.indexOf('execFileSync("git",["apply","--recount","--check","/tmp/repair.patch"]');
+  const commit = debuggerJob.indexOf('fix: checkpoint debugger attempt');
+  const push = debuggerJob.indexOf('execFileSync("git",["push","--force-with-lease","origin","HEAD"]');
+  assert.ok(apply >= 0 && commit > apply && push > commit);
+  assert.match(debuggerJob, /resume from committed repair checkpoints/);
+  assert.doesNotMatch(debuggerJob, /Debugger produced no staged changes after a reported repair/);
+});
