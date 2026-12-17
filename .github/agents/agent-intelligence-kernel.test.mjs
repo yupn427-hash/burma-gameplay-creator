@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   callAgentJson,
+  buildAgentSourceContext,
   AGENT_TEAM_STRUCTURE,
   callAgentPayload,
   createPeerConsultationRecord,
@@ -13,6 +14,46 @@ import {
 
 const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
+
+test("source context builder always respects the hard per-file budget while retaining relevant lines", () => {
+  const lines = Array.from({ length: 240 }, (_, index) =>
+    "const unrelatedValue" + index + " = \"" + "x".repeat(180) + "\";");
+  lines[173] = "const selectedStyle = \"friendly conversational creator\";";
+  const source = lines.join("\n");
+  const context = buildAgentSourceContext(
+    "src/routes/voiceover.tsx",
+    source,
+    "friendly conversational creator speaking style transcript text",
+    2500,
+  );
+  assert.ok(context.length <= 2500);
+  assert.match(context, /BOUNDED SOURCE CONTEXT/);
+  assert.match(context, /174: const selectedStyle/);
+  assert.match(context, /240 lines/);
+});
+
+test("source context builder truncates very long lines and handles unmatched task terms", () => {
+  const source = "x".repeat(12000);
+  const context = buildAgentSourceContext(
+    "src/routes/api.voiceover.ts",
+    source,
+    "terms absent from source",
+    300,
+  );
+  assert.ok(context.length <= 300);
+  assert.match(context, /1: x+/);
+});
+
+test("source context builder rejects invalid budgets and non-string inputs", () => {
+  assert.throws(
+    () => buildAgentSourceContext("src/example.ts", "source", "task", 255),
+    /inputs are invalid/,
+  );
+  assert.throws(
+    () => buildAgentSourceContext("src/example.ts", "source", "task", 256),
+    /header/,
+  );
+});
 
 test("coding roles prioritize Gemini 3.8 Flash, then free Flash-Lite, then Groq", () => {
   const routes = resolveAgentModelRoute("developer", {
