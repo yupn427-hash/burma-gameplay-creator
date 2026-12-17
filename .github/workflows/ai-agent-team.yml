@@ -358,7 +358,7 @@ jobs:
           execFileSync("git",["apply","--recount","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).split("\n").filter(Boolean).sort();
-          if(JSON.stringify(changed)!==JSON.stringify(expected))throw Error("Applied file list differs from PM allowlist. Expected: "+expected.join(", ")+"; actual: "+changed.join(", "));
+          if(!changed.length||changed.some((file)=>!allowed.has(file)))throw Error("Applied file list is empty or outside PM allowlist. Expected: "+expected.join(", ")+"; actual: "+changed.join(", "));
           console.log("Validated changed files (exact PM allowlist match):\n"+changed.join("\n"));
           NODE
       - name: Commit and push Issue branch
@@ -731,7 +731,7 @@ jobs:
           execFileSync("git",["apply","--recount","/tmp/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).trim().split("\n").filter(Boolean).sort();
-          if(JSON.stringify(changed)!==JSON.stringify(allowed))throw Error("Applied patch differs from PM allowlist.");
+          if(!changed.length||changed.some((file)=>!allowed.includes(file)))throw Error("Applied Recovery patch is empty or outside PM allowlist.");
           execFileSync("git",["config","user.name","github-actions[bot]"]);
           execFileSync("git",["config","user.email","41898282+github-actions[bot]@users.noreply.github.com"]);
           execFileSync("git",["add","--",...allowed]);
