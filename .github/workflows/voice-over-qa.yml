@@ -1,0 +1,96 @@
+name: Voice Over QA Guard
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "src/routes/voiceover.tsx"
+      - "src/routes/voiceover.test.tsx"
+      - "src/routes/api.voiceover.ts"
+      - "src/routes/api.voiceover.test.ts"
+      - "src/lib/voiceover-*.ts"
+      - ".github/workflows/voice-over-qa.yml"
+      - "package.json"
+      - "bun.lock"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-over-qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice-over-qa:
+    name: Voice Over regression and quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Test Voice Over UI and generation flows
+        id: ui-tests
+        run: bunx vitest run src/routes/voiceover.test.tsx
+
+      - name: Test Gemini TTS API contract and error handling
+        id: api-tests
+        run: bunx vitest run src/routes/api.voiceover.test.ts
+
+      - name: Test WAV chunking and merge integrity
+        id: audio-tests
+        run: bunx vitest run src/lib/voiceover-chunking.test.ts
+
+      - name: Lint Voice Over implementation
+        id: lint
+        run: >-
+          bunx eslint
+          src/routes/voiceover.tsx
+          src/routes/api.voiceover.ts
+          src/lib/voiceover-audio.ts
+          src/lib/voiceover-chunking.ts
+          src/lib/voiceover-audio-editor.ts
+          src/lib/voiceover-hero-templates.ts
+          --rule 'prettier/prettier: off'
+
+      - name: Publish QA report
+        if: always()
+        env:
+          UI_TESTS: ${{ steps.ui-tests.outcome }}
+          API_TESTS: ${{ steps.api-tests.outcome }}
+          AUDIO_TESTS: ${{ steps.audio-tests.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+        run: |
+          {
+            echo "## Voice Over QA Guard"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| UI generation, cancellation, resume and regression tests | ${UI_TESTS} |"
+            echo "| Gemini TTS API contract, quota and error handling | ${API_TESTS} |"
+            echo "| WAV chunking and merge integrity | ${AUDIO_TESTS} |"
+            echo "| Voice Over source lint | ${LINT} |"
+            echo ""
+            echo "This workflow uses mocked Gemini responses. It does not consume Gemini API quota and does not claim to verify real-world Burmese pronunciation."
+            echo ""
+            if [[ "${UI_TESTS}" == "success" && "${API_TESTS}" == "success" && "${AUDIO_TESTS}" == "success" && "${LINT}" == "success" ]]; then
+              echo "**Overall: PASS**"
+            else
+              echo "**Overall: FAIL — inspect the failed check logs above.**"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
