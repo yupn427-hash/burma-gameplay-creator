@@ -368,13 +368,13 @@ test("DEV and Recovery accept minimal non-empty patches within the PM allowlist"
 
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
   const workflow = await readWorkflow();
-  const devStart = workflow.indexOf("\\n  dev:");
-  const recoveryStart = workflow.indexOf("\\n  recovery:");
-  const qaStart = workflow.indexOf("\\n  qa:", recoveryStart);
+  const devStart = workflow.indexOf("\n  dev:");
+  const recoveryStart = workflow.indexOf("\n  recovery:");
+  const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
-  assert.match(dev, /changed\\.some\\(\\(file\\)=>!allowed\\.has\\(file\\)\\)/);
-  assert.match(recovery, /changed\\.some\\(\\(file\\)=>!allowed\\.includes\\(file\\)\\)/);
+  assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\)/);
+  assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty or outside PM allowlist/);
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
 });
