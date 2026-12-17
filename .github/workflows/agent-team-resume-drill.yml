@@ -4,13 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       confirm_drill:
-        description: "Choose yes to run the no-API checkpoint and resume test."
+        description: "Enable the no-API checkpoint and resume test."
         required: true
-        type: choice
-        options:
-          - no
-          - yes
-        default: no
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +19,7 @@ concurrency:
 jobs:
   checkpoint:
     name: Create a durable same-run checkpoint
-    if: ${{ inputs.confirm_drill == 'yes' }}
+    if: ${{ inputs.confirm_drill }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -59,7 +56,7 @@ jobs:
   resume-probe:
     name: Verify checkpoint survives a failed-job rerun
     needs: checkpoint
-    if: ${{ inputs.confirm_drill == 'yes' }}
+    if: ${{ inputs.confirm_drill }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
