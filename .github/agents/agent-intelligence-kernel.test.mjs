@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   callAgentJson,
   buildAgentSourceContext,
+  validateAgentNoChangeEvidence,
   AGENT_TEAM_STRUCTURE,
   callAgentPayload,
   createPeerConsultationRecord,
@@ -52,6 +53,63 @@ test("source context builder rejects invalid budgets and non-string inputs", () 
   assert.throws(
     () => buildAgentSourceContext("src/" + "x".repeat(300) + ".ts", "source", "task", 256),
     /header/,
+  );
+});
+
+test("no-change outcomes require exact quotes from allowed source files for every acceptance criterion", () => {
+  const source = "expect(requestBody.contents[0].parts[0].text).toBe(script);\nexpect(requestBody.contents[0].parts[0].speechMetadata.style).toEqual({ style });";
+  const result = {
+    no_change: true,
+    patch: "",
+    evidence: [
+      {
+        path: "src/routes/api.voiceover.test.ts",
+        quote: "expect(requestBody.contents[0].parts[0].text).toBe(script);",
+      },
+      {
+        path: "src/routes/api.voiceover.test.ts",
+        quote: "expect(requestBody.contents[0].parts[0].speechMetadata.style).toEqual({ style });",
+      },
+    ],
+  };
+  const evidence = validateAgentNoChangeEvidence(
+    result,
+    ["src/routes/api.voiceover.test.ts"],
+    2,
+    (file) => file === "src/routes/api.voiceover.test.ts" ? source : "",
+  );
+  assert.equal(evidence.length, 2);
+  assert.equal(evidence[0].path, "src/routes/api.voiceover.test.ts");
+});
+
+test("no-change outcomes reject missing, fabricated, duplicate, and out-of-allowlist evidence", () => {
+  const allowed = ["src/routes/api.voiceover.test.ts"];
+  const source = "expect(requestBody.contents[0].parts[0].text).toBe(script);";
+  const readSource = () => source;
+  const validEvidence = {
+    path: allowed[0],
+    quote: "expect(requestBody.contents[0].parts[0].text).toBe(script);",
+  };
+  const valid = { no_change: true, patch: "", evidence: [validEvidence] };
+  assert.throws(
+    () => validateAgentNoChangeEvidence({ ...valid, evidence: [] }, allowed, 1, readSource),
+    /evidence contract/,
+  );
+  assert.throws(
+    () => validateAgentNoChangeEvidence({ ...valid, evidence: [{ ...validEvidence, quote: "not in source file" }] }, allowed, 1, readSource),
+    /exactly match/,
+  );
+  assert.throws(
+    () => validateAgentNoChangeEvidence({ ...valid, evidence: [{ ...validEvidence, path: "src/other.ts" }] }, allowed, 1, readSource),
+    /invalid path/,
+  );
+  assert.throws(
+    () => validateAgentNoChangeEvidence({ ...valid, evidence: [validEvidence, validEvidence] }, allowed, 2, readSource),
+    /duplicate quote/,
+  );
+  assert.throws(
+    () => validateAgentNoChangeEvidence({ ...valid, patch: "diff --git ..." }, allowed, 1, readSource),
+    /evidence contract/,
   );
 });
 
