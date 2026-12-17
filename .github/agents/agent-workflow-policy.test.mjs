@@ -374,7 +374,7 @@ test("DEV and Recovery accept minimal non-empty patches within the PM allowlist"
   const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, qaStart);
   const recovery = workflow.slice(recoveryStart, recoveryEnd);
-  assert.match(dev, /one or more paths from plan\.files_to_change/);
+  assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
   assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty or outside PM allowlist/);
