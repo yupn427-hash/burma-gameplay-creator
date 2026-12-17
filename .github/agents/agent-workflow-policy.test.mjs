@@ -389,6 +389,17 @@ test("owner-created app-issue tickets automatically start the Agent Team", async
 });
 
 
+test("DEV failure evidence is persisted even when an earlier DEV step fails", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\\n  dev:");
+  const end = workflow.indexOf("\\n  peer-consultation:", start);
+  assert.ok(start >= 0 && end > start);
+  const dev = workflow.slice(start, end);
+  assert.match(dev, /Persist DEV failure evidence for peer consultation[\\s\\S]*?if: \\$\\{\\{ always\\(\\) && steps\\.outcome\\.outputs\\.dev_failed == 'true' \\}\\}/);
+  assert.match(dev, /name: agent-dev-failure[\\s\\S]*?if: \\$\\{\\{ always\\(\\) && steps\\.outcome\\.outputs\\.dev_failed == 'true' \\}\\}/);
+  assert.match(dev, /name: agent-dev-summary[\\s\\S]*?if: always\\(\\)/);
+});
+
 test("peer consultation is advisory and cannot block the bounded Recovery path", async () => {
   const workflow = await readWorkflow();
   const peerStart = workflow.indexOf("  peer-consultation:");
