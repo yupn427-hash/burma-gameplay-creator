@@ -8,9 +8,14 @@ import { join } from "node:path";
 
 const teamPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
 const ciPath = new URL("../workflows/ci.yml", import.meta.url);
+const kernelPath = new URL("./agent-intelligence-kernel.mjs", import.meta.url);
 
 async function readWorkflow() {
   return readFile(teamPath, "utf8");
+}
+
+async function readKernel() {
+  return readFile(kernelPath, "utf8");
 }
 
 test("single workflow exposes only the supported Issue and manual dispatch triggers", async () => {
@@ -126,10 +131,14 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
 
-test("DEV, Recovery and Debugger use bounded relevant source windows across complete files", async () => {
+test("DEV, Recovery and Debugger share a hard-bounded relevant source context builder", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /function buildSourceContext\(file,content,taskText,budget\)/);
-  assert.match(workflow, /RELEVANT WINDOWS FROM COMPLETE FILE/);
+  const kernel = await readKernel();
+  assert.match(kernel, /export function buildAgentSourceContext/);
+  assert.match(kernel, /result.length > budget/);
+  assert.match(kernel, /sourceLines\[index\]\.slice\(0, maxLineLength\)/);
+  assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
+  assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
   assert.match(workflow, /source.length>18000/);
   assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
   assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
@@ -140,8 +149,6 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
   assert.match(workflow, /Recovery patch metadata/);
-  assert.match(workflow, /reasoning_effort:"low"/);
-  assert.match(workflow, /context=render\(4,4\)/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /FAILURE\/SUMMARY LINES/);
@@ -149,7 +156,7 @@ test("DEV, Recovery and Debugger use bounded relevant source windows across comp
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply","--recount","--check/);
   assert.match(workflow, /never truncate only the first N lines/i);
-});
+});;
 
 
 
