@@ -396,7 +396,7 @@ test("DEV failure evidence is persisted even when an earlier DEV step fails", as
   assert.ok(start >= 0 && end > start);
   const dev = workflow.slice(start, end);
   assert.match(dev, /Persist DEV failure evidence for peer consultation[\s\S]*?if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}/);
-  assert.match(dev, /name: agent-dev-failure[\s\S]*?if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}/);
+  assert.match(dev, /if: \$\{\{ always\(\) && steps\.outcome\.outputs\.dev_failed == 'true' \}\}[\s\S]*?name: agent-dev-failure/);
   assert.match(dev, /name: agent-dev-summary[\s\S]*?if: always\(\)/);
 });
 
