@@ -136,27 +136,27 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   const kernel = await readKernel();
   assert.match(kernel, /export function buildAgentSourceContext/);
   assert.match(kernel, /result.length > budget/);
-  assert.match(kernel, /sourceLines\\[index\\]\\.slice\\(0, maxLineLength\\)/);
-  assert.equal([...workflow.matchAll(/return buildAgentSourceContext\\(file,content,taskText,budget\\)/g)].length, 3);
-  assert.equal([...workflow.matchAll(/import \\{ buildAgentSourceContext,/g)].length, 3);
+  assert.match(kernel, /sourceLines\[index\]\.slice\(0, maxLineLength\)/);
+  assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
+  assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
   assert.match(workflow, /source.length>18000/);
-  assert.match(workflow, /Math\\.max\\(2500,Math\\.floor\\(14000\\/unique\\.length\\)\\)/);
-  assert.match(workflow, /Math\\.floor\\(10000 \\/ plan\\.files_to_change\\.length\\)/);
+  assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
+  assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
   assert.match(workflow, /maxOutputTokens:1024/);
   assert.match(workflow, /reasoning_effort:"low"/);
-  assert.match(workflow, /function normalizePatch\\(value\\)/);
+  assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
   assert.match(workflow, /Recovery patch metadata/);
-  assert.match(workflow, /callAgentPayload\\(\\{role:"debugger"/);
-  assert.match(workflow, /callAgentJson\\(\\{/);
-  assert.match(workflow, /FAILURE\\/SUMMARY LINES/);
+  assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
+  assert.match(workflow, /callAgentJson\(\{/);
+  assert.match(workflow, /FAILURE\/SUMMARY LINES/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply","--recount","--check/);
   assert.match(workflow, /never truncate only the first N lines/i);
-});
+});;
 
 
 
