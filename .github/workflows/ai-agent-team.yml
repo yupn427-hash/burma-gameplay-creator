@@ -188,7 +188,7 @@ jobs:
             const stat=fs.statSync(file);
             if(!stat.isFile()||stat.size>120000)throw new Error("Architect source evidence is missing or exceeds the safe context limit: "+file);
             const lines=fs.readFileSync(file,"utf8").split(/\r?\n/);
-            const priorityPattern=/(speechMetadata|deliveryStyle|buildGeminiTtsRequest|handleVoiceoverPost|friendly conversational creator|style\\s*[:=]|["']style["']|\\.style\\b)/i;
+            const priorityPattern=/(speechMetadata|deliveryStyle|buildGeminiTtsRequest|handleVoiceoverPost|friendly conversational creator|style\s*[:=]|["']style["']|\.style\b)/i;
             const candidates=lines.map((text,index)=>{
               const lower=text.toLowerCase();
               const hits=reviewTerms.filter((term)=>lower.includes(term));
