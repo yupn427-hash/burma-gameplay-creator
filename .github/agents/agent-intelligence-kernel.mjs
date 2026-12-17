@@ -150,8 +150,8 @@ export function buildAgentSourceContext(file, content, taskText, budget) {
       !Number.isSafeInteger(budget) || budget < 256 || budget > 100_000) {
     throw new Error("Agent source-context inputs are invalid.");
   }
-  const sourceLines = content.split(/\\r?\\n/);
-  const header = "===== BOUNDED SOURCE CONTEXT: " + file + " (" + sourceLines.length + " lines) =====\\n";
+  const sourceLines = content.split(/\r?\n/);
+  const header = "===== BOUNDED SOURCE CONTEXT: " + file + " (" + sourceLines.length + " lines) =====\n";
   if (header.length >= budget) {
     throw new Error("Agent source-context budget is too small for its file header.");
   }
@@ -203,7 +203,7 @@ export function buildAgentSourceContext(file, content, taskText, budget) {
 
   if (selected.size === 0) addLine(0);
   const body = [...selected.entries()].sort((left, right) => left[0] - right[0])
-    .map(([, rendered]) => rendered).join("\\n");
+    .map(([, rendered]) => rendered).join("\n");
   const result = header + body;
   if (result.length > budget) {
     throw new Error("Agent source-context builder exceeded its hard character budget.");
