@@ -323,6 +323,22 @@ test("editable team structure is loaded by the active workflow and cannot weaken
 });
 
 
+test("PM planning uses relevant source evidence and caps plans at five unique files", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("const files = execFileSync");
+  const end = workflow.indexOf("const prompt =", start);
+  assert.ok(start >= 0 && end > start);
+  const pm = workflow.slice(start, end);
+  assert.match(pm, /const terms =/);
+  assert.match(pm, /sourceCandidates/);
+  assert.match(pm, /RELEVANT SOURCE INDEX/);
+  assert.match(pm, /Choose 1-5 exact paths/);
+  assert.match(pm, /files_to_change\.length>5/);
+  assert.match(pm, /new Set\(candidate\.files_to_change\)/);
+  assert.match(pm, /new Set\(plan\.files_to_change\)/);
+  assert.match(pm, /No relevant source matches were found/);
+});
+
 test("owner-created app-issue tickets automatically start the Agent Team", async () => {
   const workflow = await readWorkflow();
   assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
