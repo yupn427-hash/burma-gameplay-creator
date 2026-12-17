@@ -333,9 +333,9 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
   assert.match(pm, /sourceCandidates/);
   assert.match(pm, /RELEVANT SOURCE INDEX/);
   assert.match(pm, /Choose 1-5 exact paths/);
-  assert.match(pm, /files_to_change\.length>5/);
-  assert.match(pm, /new Set\(candidate\.files_to_change\)/);
-  assert.match(pm, /new Set\(plan\.files_to_change\)/);
+  assert.match(workflow, /files_to_change\.length>5/);
+  assert.match(workflow, /new Set\(candidate\.files_to_change\)/);
+  assert.match(workflow, /new Set\(plan\.files_to_change\)/);
   assert.match(pm, /No relevant source matches were found/);
 });
 
