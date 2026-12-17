@@ -5,12 +5,14 @@ import { readFile } from "node:fs/promises";
 const workflowPath = new URL("../workflows/agent-team-resume-drill.yml", import.meta.url);
 const guidancePath = new URL("./RESUMABLE_EXECUTION.md", import.meta.url);
 
-test("resume drill is manual, opt-in, isolated and requires no provider secrets", async () => {
+test("resume drill is manual, boolean opt-in, isolated and requires no provider secrets", async () => {
   const workflow = await readFile(workflowPath, "utf8");
   assert.match(workflow, /^on:\n  workflow_dispatch:/m);
   assert.match(workflow, /confirm_drill:/);
-  assert.match(workflow, /default: no/);
-  assert.match(workflow, /inputs\.confirm_drill == 'yes'/);
+  assert.match(workflow, /type: boolean/);
+  assert.match(workflow, /default: false/);
+  assert.match(workflow, /if: \$\{\{ inputs\.confirm_drill \}\}/);
+  assert.doesNotMatch(workflow, /type: choice|options:\s*\n\s*- no|inputs\.confirm_drill ==/);
   assert.doesNotMatch(workflow, /GEMINI_API_KEY|GROQ_API_KEY|secrets\./);
   assert.doesNotMatch(workflow, /wrangler deploy|bun run deploy|gh pr merge/);
 });
@@ -42,4 +44,5 @@ test("resume drill documentation explains the exact Android rerun procedure and 
   assert.match(guidance, /Re-run all jobs/);
   assert.match(guidance, /does not call Gemini or Groq/);
   assert.match(guidance, /does not prove that a real provider quota response is handled/);
+  assert.match(guidance, /boolean.*true|enable.*toggle/i);
 });
