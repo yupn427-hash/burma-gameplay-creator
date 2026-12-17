@@ -341,11 +341,11 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
 
 test("Architect verifies the actual selected source files before approving a PM plan", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  architect:");
-  const end = workflow.indexOf("\\n  dev:", start);
+  const start = workflow.indexOf("\n  architect:");
+  const end = workflow.indexOf("\n  dev:", start);
   assert.ok(start >= 0 && end > start);
   const architect = workflow.slice(start, end);
-  assert.match(architect, /const sourceEvidence=plan\\.files_to_change\\.map/);
+  assert.match(architect, /const sourceEvidence=plan\.files_to_change\.map/);
   assert.match(architect, /SOURCE FILE:/);
   assert.match(architect, /actual contents/);
   assert.match(architect, /selected file is unrelated/);
