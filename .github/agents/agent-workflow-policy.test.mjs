@@ -396,7 +396,7 @@ test("Recovery retries one malformed unified diff and uploads diagnostics", asyn
   assert.match(recovery, /git apply --recount --check/);
   assert.match(recovery, /preferredProvider/);
   assert.match(recovery, /agent-recovery-diagnostics/);
-  assert.match(recovery, /if: always()/);
+  assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
 });
 
