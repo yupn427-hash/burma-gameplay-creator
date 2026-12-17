@@ -376,6 +376,7 @@ jobs:
           git switch -C "$BRANCH"
           git config user.name "github-actions[bot]"
           if [[ "$DEV_NO_CHANGE" == "true" ]]; then
+            git fetch origin "$BRANCH" || true
             git push --force-with-lease origin "$BRANCH"
             echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
             echo "Pushed a no-change checkpoint branch for QA and Security verification."
