@@ -402,16 +402,16 @@ test("Recovery retries one malformed unified diff and uploads diagnostics", asyn
 
 test("Architect source excerpts prioritize concrete implementation and metadata lines", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  architect:");
-  const end = workflow.indexOf("\\n  dev:", start);
+  const start = workflow.indexOf("\n  architect:");
+  const end = workflow.indexOf("\n  dev:", start);
   assert.ok(start >= 0 && end > start);
   const architect = workflow.slice(start, end);
   assert.match(architect, /priorityPattern/);
   assert.match(architect, /speechMetadata/);
   assert.match(architect, /deliveryStyle/);
-  assert.match(architect, /slice\\(0,36\\)/);
-  assert.match(architect, /slice\\(0,3500\\)/);
-  assert.match(architect, /slice\\(0,10000\\)/);
+  assert.match(architect, /slice\(0,36\)/);
+  assert.match(architect, /slice\(0,3500\)/);
+  assert.match(architect, /slice\(0,10000\)/);
 });
 
 test("workflow stages do not retry Groq after the shared router already exhausted providers", async () => {
