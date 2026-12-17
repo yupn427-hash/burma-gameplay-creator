@@ -28,3 +28,18 @@ On Android, these are the same steps in Chrome or the GitHub mobile web view; th
 - Peer Consultation is advisory and may be skipped or unavailable without blocking the bounded Recovery path.
 - Provider limits remain authoritative. This design does not increase quotas, bypass rate limits, switch to paid plans, or guarantee immediate completion.
 - A task is not complete until the required QA and Security gates pass and a Release PR is available. The workflow does not auto-merge or deploy.
+
+## Safe resume drill before testing real provider quotas
+
+Run the dedicated **Agent Team Resume Drill** workflow before spending any Gemini or Groq quota:
+
+1. Open the repository's **Actions** tab on GitHub (Chrome on Android is supported).
+2. Select **Agent Team Resume Drill**, then choose **Run workflow**.
+3. Leave the branch as `main`, select `yes` for `confirm_drill`, and start the workflow.
+4. The `Create a durable same-run checkpoint` job should pass. The second job intentionally fails once with `SIMULATED_PROVIDER_QUOTA_EXHAUSTED`. This is expected and does not call Gemini or Groq.
+5. Open that run, choose **Re-run jobs** → **Re-run failed jobs**. Do not choose **Re-run all jobs**.
+6. The rerun should pass with `RESUME_DRILL_PASSED`. The evidence must show the original checkpoint was created on attempt 1 and reused on attempt 2.
+
+The drill is manual, opt-in, uses no provider secrets, makes no repository changes, and does not deploy. Choosing the default `no` skips the drill jobs.
+
+**Test boundary:** this drill proves GitHub Actions can preserve a completed upstream artifact and resume a failed downstream job in the same workflow run. It does not prove that a real provider quota response is handled by every Agent Team stage. After this drill passes, a separate low-risk Agent Team Issue is still required to verify the actual AI workflow's provider fallback and resume behavior. Do not deliberately exhaust a provider quota; wait for a naturally occurring quota/rate-limit response or use a controlled provider test double if one is added later.
