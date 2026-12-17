@@ -1,0 +1,101 @@
+name: Agent Team Resume Drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_drill:
+        description: "Choose yes to run the no-API checkpoint and resume test."
+        required: true
+        type: choice
+        options:
+          - no
+          - yes
+        default: no
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-team-resume-drill-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  checkpoint:
+    name: Create a durable same-run checkpoint
+    if: ${{ inputs.confirm_drill == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create checkpoint evidence
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const checkpoint = {
+            marker: "agent-team-resume-drill-v1",
+            run_id: process.env.RUN_ID,
+            created_on_attempt: Number(process.env.RUN_ATTEMPT),
+            purpose: "Verify same-run GitHub Actions artifact recovery without provider API calls."
+          };
+          if (!checkpoint.run_id || !Number.isSafeInteger(checkpoint.created_on_attempt)) {
+            throw new Error("Invalid GitHub run metadata; refusing to create checkpoint.");
+          }
+          fs.writeFileSync("resume-checkpoint.json", JSON.stringify(checkpoint, null, 2) + "\n");
+          console.log("Checkpoint created for run " + checkpoint.run_id + " on attempt " + checkpoint.created_on_attempt + ".");
+          NODE
+
+      - name: Upload checkpoint artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-team-resume-drill-checkpoint
+          path: resume-checkpoint.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  resume-probe:
+    name: Verify checkpoint survives a failed-job rerun
+    needs: checkpoint
+    if: ${{ inputs.confirm_drill == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download checkpoint from the completed upstream job
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-team-resume-drill-checkpoint
+          path: checkpoint
+
+      - name: Validate original checkpoint and rerun attempt
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const checkpoint = JSON.parse(fs.readFileSync("checkpoint/resume-checkpoint.json", "utf8"));
+          if (checkpoint.marker !== "agent-team-resume-drill-v1") throw new Error("Checkpoint marker mismatch.");
+          if (checkpoint.run_id !== process.env.RUN_ID) throw new Error("Checkpoint belongs to a different workflow run.");
+          if (checkpoint.created_on_attempt !== 1) {
+            throw new Error("Upstream checkpoint was recreated; use Re-run failed jobs, not Re-run all jobs.");
+          }
+          const attempt = Number(process.env.RUN_ATTEMPT);
+          if (!Number.isSafeInteger(attempt) || attempt < 1) throw new Error("Invalid workflow run attempt.");
+          console.log("Checkpoint validated. Original artifact is available on workflow attempt " + attempt + ".");
+          NODE
+
+      - name: Simulate a one-time provider quota failure
+        if: ${{ github.run_attempt == 1 }}
+        run: |
+          echo "::error::SIMULATED_PROVIDER_QUOTA_EXHAUSTED: intentional first-attempt failure for the resume drill."
+          echo "The checkpoint job has already completed. Re-run only this failed job."
+          exit 75
+
+      - name: Confirm successful resume from the saved checkpoint
+        if: ${{ github.run_attempt > 1 }}
+        run: |
+          echo "RESUME_DRILL_PASSED: the failed job resumed using the original upstream checkpoint."
