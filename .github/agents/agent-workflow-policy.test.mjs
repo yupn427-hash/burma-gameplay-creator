@@ -354,9 +354,9 @@ test("Architect verifies the actual selected source files before approving a PM 
   assert.match(architect, /const treeLines=/);
   assert.match(architect, /slice\(0,120\)/);
   assert.match(architect, /slice\(0,6000\)/);
-  assert.match(architect, /slice\(0,24\)/);
-  assert.match(architect, /slice\(0,3000\)/);
-  assert.match(architect, /slice\(0,8000\)/);
+  assert.match(architect, /slice\(0,36\)/);
+  assert.match(architect, /slice\(0,3500\)/);
+  assert.match(architect, /slice\(0,10000\)/);
 });
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
@@ -398,6 +398,20 @@ test("Recovery retries one malformed unified diff and uploads diagnostics", asyn
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
+});
+
+test("Architect source excerpts prioritize concrete implementation and metadata lines", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  architect:");
+  const end = workflow.indexOf("\n  dev:", start);
+  assert.ok(start >= 0 && end > start);
+  const architect = workflow.slice(start, end);
+  assert.match(architect, /priorityPattern/);
+  assert.match(architect, /speechMetadata/);
+  assert.match(architect, /deliveryStyle/);
+  assert.match(architect, /slice\(0,36\)/);
+  assert.match(architect, /slice\(0,3500\)/);
+  assert.match(architect, /slice\(0,10000\)/);
 });
 
 test("workflow stages do not retry Groq after the shared router already exhausted providers", async () => {
