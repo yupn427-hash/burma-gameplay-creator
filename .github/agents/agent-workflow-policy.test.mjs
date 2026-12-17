@@ -374,7 +374,7 @@ test("DEV and Recovery accept minimal non-empty patches within the PM allowlist"
   const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, qaStart);
   const recovery = workflow.slice(recoveryStart, recoveryEnd);
-  assert.match(dev, /one or more paths from plan\.files_to_change/);
+  assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
   assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty or outside PM allowlist/);
@@ -591,4 +591,18 @@ test("Debugger persists each accepted repair before requesting the next model re
   assert.ok(apply >= 0 && commit > apply && push > commit);
   assert.match(debuggerJob, /resume from committed repair checkpoints/);
   assert.doesNotMatch(debuggerJob, /Debugger produced no staged changes after a reported repair/);
+});
+
+test("Agent Team verifies no-change outcomes, runs QA and Security, and skips empty release PRs", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readKernel();
+  assert.match(kernel, /export function validateAgentNoChangeEvidence/);
+  assert.match(workflow, /no_change:boolean,evidence:Array/);
+  assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
+  assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
+  assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
+  assert.match(workflow, /Security Gate verified an empty no-change checkpoint/);
+  assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
+  assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
+  assert.match(workflow, /DEV_NO_CHANGE/);
 });
