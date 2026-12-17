@@ -336,7 +336,7 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
   assert.match(workflow, /files_to_change\.length>5/);
   assert.match(workflow, /new Set\(candidate\.files_to_change\)/);
   assert.match(workflow, /new Set\(plan\.files_to_change\)/);
-  assert.match(pm, /No relevant source matches were found/);
+  assert.match(workflow, /No relevant source matches were found/);
 });
 
 test("Architect verifies the actual selected source files before approving a PM plan", async () => {
