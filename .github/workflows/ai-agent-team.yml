@@ -543,8 +543,15 @@ jobs:
           execFileSync("git",["apply","--recount","--check","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["apply","--recount","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
-          const changed=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean).sort();
-          if(!changed.length||changed.some((file)=>!allowed.has(file)))throw Error("Applied file list is empty or outside PM allowlist. Expected: "+expected.join(", ")+"; actual: "+changed.join(", "));
+          const trackedChanged=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
+          const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
+          const trackedPaths=new Set(execFileSync("git",["ls-files","-z"],{encoding:"utf8"}).split("\0").filter(Boolean));
+          const ignoredUntracked=execFileSync("git",["ls-files","--others","--ignored","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
+          const ignoredPatchPaths=ignoredUntracked.filter((file)=>unique.includes(file)&&!trackedPaths.has(file));
+          if(ignoredPatchPaths.length)throw Error("Patch created ignored files that cannot be safely staged: "+ignoredPatchPaths.join(", "));
+          const changed=[...new Set([...trackedChanged,...untracked])].sort();
+          const declared=new Set(unique);
+          if(!changed.length||changed.length!==declared.size||changed.some((file)=>!allowed.has(file)||!declared.has(file)))throw Error("Applied file list is empty, differs from declared patch paths, or is outside PM allowlist. Expected allowlist: "+expected.join(", ")+"; declared: "+unique.join(", ")+"; actual: "+changed.join(", "));
           const literalPathspecs=changed.map((file)=>":(literal)"+file);
           fs.writeFileSync("/tmp/dev-changed-files.nul",literalPathspecs.join("\0")+"\0");
           console.log("Validated changed files (exact PM allowlist match):\n"+changed.join("\n"));
