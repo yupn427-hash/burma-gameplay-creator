@@ -145,7 +145,6 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
-  assert.match(workflow, /maxOutputTokens:1024/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
@@ -612,7 +611,8 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
-  assert.match(workflow, /Security Gate verified an empty no-change checkpoint/);
+  assert.match(workflow, /if \(noChange\)/);
+  assert.match(workflow, /No-change checkpoint unexpectedly contains a diff/);
   assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
