@@ -6,9 +6,12 @@ import path from "node:path";
 export const QWEN_CODE_PACKAGE = "@qwen-code/qwen-code@0.30.6";
 export const DEFAULT_QWEN_MODEL = "gemini-3.8-flash";
 
-export function buildQwenCodeArgs(prompt, model = DEFAULT_QWEN_MODEL) {
+export function buildQwenCodeArgs({ prompt, systemPrompt, model = DEFAULT_QWEN_MODEL } = {}) {
   if (typeof prompt !== "string" || !prompt.trim()) {
     throw new Error("Qwen Code prompt must be a non-empty string.");
+  }
+  if (typeof systemPrompt !== "string" || !systemPrompt.trim()) {
+    throw new Error("Qwen Code system prompt must be a non-empty string.");
   }
   if (typeof model !== "string" || !/^[a-zA-Z0-9._-]{1,100}$/.test(model)) {
     throw new Error("Qwen Code model identifier is invalid.");
@@ -16,6 +19,8 @@ export function buildQwenCodeArgs(prompt, model = DEFAULT_QWEN_MODEL) {
   return [
     "--yes",
     QWEN_CODE_PACKAGE,
+    "--append-system-prompt",
+    systemPrompt,
     "--prompt",
     prompt,
     "--auth-type",
@@ -64,6 +69,7 @@ export function extractQwenCodeResult(stdout) {
 
 export function runQwenCode({
   prompt,
+  systemPrompt,
   model = DEFAULT_QWEN_MODEL,
   env = process.env,
   execFileSyncImpl = execFileSync,
@@ -84,7 +90,7 @@ export function runQwenCode({
   };
 
   try {
-    const stdout = execFileSyncImpl("npx", buildQwenCodeArgs(prompt, model), {
+    const stdout = execFileSyncImpl("npx", buildQwenCodeArgs({ prompt, systemPrompt, model }), {
       cwd: process.cwd(),
       env: isolatedEnv,
       encoding: "utf8",
