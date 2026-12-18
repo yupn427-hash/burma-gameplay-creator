@@ -24,7 +24,7 @@ const PROTECTED_SEGMENTS = new Set([
 ]);
 
 const SUPPORTED_TEXT_EXTENSIONS = new Set([
-  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".md", ".css",
+  ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json", ".md", ".css",
   ".yml", ".yaml", ".html", ".svg", ".xml", ".txt", ".sh",
 ]);
 
