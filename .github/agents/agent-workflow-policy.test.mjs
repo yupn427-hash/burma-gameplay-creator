@@ -366,6 +366,15 @@ test("Architect verifies the actual selected source files before approving a PM 
   assert.match(architect, /slice\(0,10000\)/);
 });
 
+test("Gemini fallback catalog stays free-tier and centrally routed", async () => {
+  const workflow = await readWorkflow();
+  const kernel = await readKernel();
+  assert.match(kernel, /models: Object\.freeze\(\["gemini-3\.8-flash", "gemini-3\.5-flash-lite", "gemini-3\.1-flash-lite"\]\)/);
+  assert.match(kernel, /secret: "GEMINI_API_KEY"/);
+  assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
+  assert.doesNotMatch(workflow, /gemini-3\.1-flash-lite/);
+});
+
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
   const workflow = await readWorkflow();
   const devStart = workflow.indexOf("\n  dev:");
