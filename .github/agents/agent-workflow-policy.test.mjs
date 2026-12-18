@@ -18,12 +18,18 @@ async function readKernel() {
   return readFile(kernelPath, "utf8");
 }
 
-test("single workflow exposes only the supported Issue and manual dispatch triggers", async () => {
+test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /^on:\n  issues:\n    types: \[opened, labeled\]\n  workflow_dispatch:/m);
+  assert.match(workflow, /^on:\n  schedule:\n    - cron: "47 0 \\* \\* \\*"\n  issues:\n    types: \\[opened, labeled\\]\n  workflow_dispatch:/m);
   assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
   assert.match(workflow, /^      issue_number:/m);
+  assert.match(workflow, /required: false/);
+  assert.ok(workflow.includes("group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}"));
+  assert.match(workflow, /^  prepare:/m);
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs prepare"));
+  assert.ok(workflow.includes("validateQueueIssueHandoff"));
   assert.match(workflow, /^  pm:/m);
+  assert.ok(workflow.includes("needs: [prepare]"));
   assert.match(workflow, /^  architect:/m);
   assert.match(workflow, /^  dev:/m);
   assert.match(workflow, /^  recovery:/m);
@@ -31,10 +37,12 @@ test("single workflow exposes only the supported Issue and manual dispatch trigg
   assert.match(workflow, /^  security-gate:/m);
   assert.match(workflow, /^  debugger:/m);
   assert.match(workflow, /^  release:/m);
+  assert.match(workflow, /^  queue-finalize:/m);
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs finalize"));
   assert.doesNotMatch(workflow, /^  workflow_call:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /autonomous-agent-queue\.yml|self-driving-roadmap-orchestrator\.yml/);
 });
-
 test("DEV keeps AI credentials out of patch application and GitHub credentials out of both", async () => {
   const workflow = await readWorkflow();
   const generationStart = workflow.indexOf("      - name: DEV Agent - request patch from Gemini or Groq (API credentials only)");
