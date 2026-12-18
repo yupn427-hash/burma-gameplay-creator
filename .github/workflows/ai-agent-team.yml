@@ -270,6 +270,9 @@ jobs:
         id: plan
         with:
           name: agent-plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-specialists
       - name: Set up Bun
         id: bun
         uses: oven-sh/setup-bun@v2
