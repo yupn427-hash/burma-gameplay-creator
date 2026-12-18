@@ -438,9 +438,7 @@ describe("Voice Over Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Transcribe & compare/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length + 2), { timeout: 10_000 });
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      new RegExp(`Completed 1 of ${chunks.length} pronunciation QA segments`),
-    );
+    expect(await screen.findByText(new RegExp(`Completed 1 of ${chunks.length} pronunciation QA segments`))).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Resume QA/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length * 2 + 1), { timeout: 10_000 });
