@@ -144,8 +144,8 @@ export function validateQueueIssueHandoff({
       issue.html_url !== expectedUrl) {
     throw new Error("Queue handoff issue is not the expected open issue in this repository.");
   }
-  const allowedAuthors = new Set([BOT_LOGIN, String(ownerLogin || "").trim()].filter(Boolean));
-  if (!allowedAuthors.has(issue.user?.login)) {
+  const allowedAuthors = new Set([BOT_LOGIN, String(ownerLogin || "").trim().toLowerCase()].filter(Boolean));
+  if (!allowedAuthors.has(String(issue.user?.login || "").toLowerCase())) {
     throw new Error("Queue handoff issue was not created by the repository owner or GitHub Actions bot.");
   }
 
