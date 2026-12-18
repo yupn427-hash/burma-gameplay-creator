@@ -671,7 +671,10 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /if \(noChange\)/);
   assert.match(workflow, /No-change checkpoint unexpectedly contains a diff/);
-  assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
+  assert.match(workflow, /git ls-remote --exit-code --heads origin "\$BRANCH"/);
+  assert.match(workflow, /git fetch origin "refs\/heads\/\$BRANCH:refs\/remotes\/origin\/\$BRANCH"/);
+  assert.match(workflow, /git push origin "\$BRANCH"/);
+  assert.match(workflow, /git push --force origin "\$BRANCH"/);
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
 });
