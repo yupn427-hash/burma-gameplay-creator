@@ -64,6 +64,7 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.ok(push.indexOf("gh auth setup-git") >= 0);
   assert.ok(push.indexOf("gh auth setup-git") < push.indexOf('if [[ "$DEV_NO_CHANGE"'));
   assert.ok(push.includes("git add --all --pathspec-from-file=/tmp/dev-changed-files.nul --pathspec-file-nul"));
+  assert.ok(push.includes('git fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"'));
   assert.ok(!push.includes("git add -- src"));
   assert.ok(push.includes("No-change branch already exists with different content; refusing to overwrite it"));
 });
