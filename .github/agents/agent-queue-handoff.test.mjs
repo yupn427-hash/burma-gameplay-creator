@@ -5,6 +5,7 @@ import {
   buildQueueIssueBody,
   buildQueueIssueTitle,
   validateQueueIssueHandoff,
+  validateQueueIssueIdentity,
 } from "./agent-queue-handoff.mjs";
 
 const task = () => ({
@@ -50,6 +51,29 @@ function fixture() {
   }];
   return { currentTask, issue, comments, queue: { schema_version: 1, tasks: [currentTask] } };
 }
+
+test("validates issue ownership and task content before the dispatcher posts an attempt comment", () => {
+  const data = fixture();
+  const result = validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: data.issue,
+    repository: "acme/repo",
+    issueNumber: 42,
+  });
+  assert.deepEqual(result, {
+    valid: true,
+    repository: "acme/repo",
+    issue_number: 42,
+    issue_url: "https://github.com/acme/repo/issues/42",
+    task_id: "queue-task-alpha",
+  });
+  assert.throws(() => validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: { ...data.issue, user: { login: "untrusted-user", type: "User" } },
+    repository: "acme/repo",
+    issueNumber: 42,
+  }), /not created by/);
+});
 
 test("builds a bounded owner-review task issue and verifies the exact queue handoff", () => {
   const data = fixture();
