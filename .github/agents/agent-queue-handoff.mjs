@@ -30,8 +30,10 @@ function validateTask(task) {
     throw new Error("Queue task title is invalid.");
   }
   if (typeof task.description !== "string" || !task.description.trim() ||
-      task.description.includes(TASK_MARKER)) {
-    throw new Error("Queue task description is invalid.");
+      task.description.includes(TASK_MARKER) ||
+      task.description.includes("<!-- queue-task-id:") ||
+      task.description.includes("<!-- agent-queue-attempt-v1:")) {
+    throw new Error("Queue task description is invalid or contains reserved handoff markers.");
   }
   if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 ||
       task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) {
@@ -40,8 +42,12 @@ function validateTask(task) {
   if (task.risk !== undefined && typeof task.risk !== "string") {
     throw new Error("Queue task risk must be a string when present.");
   }
-  if (task.checkpoint !== undefined && typeof task.checkpoint !== "string") {
-    throw new Error("Queue task checkpoint must be a string when present.");
+  if (task.checkpoint !== undefined &&
+      (typeof task.checkpoint !== "string" ||
+       task.checkpoint.includes(TASK_MARKER) ||
+       task.checkpoint.includes("<!-- queue-task-id:") ||
+       task.checkpoint.includes("<!-- agent-queue-attempt-v1:"))) {
+    throw new Error("Queue task checkpoint must be a string without reserved handoff markers.");
   }
   if (task.dependencies !== undefined &&
       (!Array.isArray(task.dependencies) || task.dependencies.some((item) => typeof item !== "string"))) {
