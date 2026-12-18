@@ -111,7 +111,7 @@ export function scanSourceFiles(files) {
   const findings = [];
   for (const file of files) {
     if (!sourceExtension(file.path)) continue;
-    const patterns = executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : SECRET_PATTERNS;
+    const patterns = workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file.path) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
     const lines = file.content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
