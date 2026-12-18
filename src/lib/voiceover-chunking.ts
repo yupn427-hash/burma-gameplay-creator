@@ -125,6 +125,22 @@ export function splitVoiceoverText(
   return bounded;
 }
 
+/** Return a deliberate, punctuation-aware pause after a completed TTS segment. */
+/** Add documented Gemini TTS pause markers only between spoken clauses; keep source text unchanged. */
+export function addVoiceoverPauseMarkers(text: string): string {
+  return text
+    .replace(/([.!?။])(\s+)(?=\S)/gu, "$1<long pause>$2")
+    .replace(/([၊,;:])(\s+)(?=\S)/gu, "$1<short pause>$2");
+}
+
+export function getVoiceoverPauseAfterMs(text: string): number {
+  const ending = Array.from(text.trimEnd()).at(-1);
+  if (!ending) return 0;
+  if (/[.!?။]/u.test(ending)) return 260;
+  if (/[၊,;:]/u.test(ending)) return 150;
+  return 0;
+}
+
 type PcmWavFormat = {
   channels: number;
   sampleRate: number;
@@ -231,9 +247,15 @@ function createWavHeader(format: PcmWavFormat, dataBytes: number): ArrayBuffer {
 }
 
 /** Merge completed PCM16 WAV chunks without decoding/re-encoding their samples. */
-export async function mergeVoiceoverWavSegments(segments: Blob[], maxBytes = 24_000_000): Promise<Blob> {
+export async function mergeVoiceoverWavSegments(segments: Blob[], maxBytes = 24_000_000, pauseAfterMs: number[] = []): Promise<Blob> {
   if (segments.length === 0) throw new Error("There are no completed WAV segments to merge.");
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 44) throw new Error("The merged WAV size limit is invalid.");
+  if (pauseAfterMs.length !== 0 && pauseAfterMs.length !== segments.length) {
+    throw new Error("Pause timing must provide one value per WAV segment.");
+  }
+  if (pauseAfterMs.some((duration) => !Number.isInteger(duration) || duration < 0 || duration > 1_000)) {
+    throw new Error("WAV segment pauses must be whole milliseconds between 0 and 1,000.");
+  }
   const parsed: ParsedWav[] = [];
   for (const segment of segments) parsed.push(await parsePcmWav(segment));
 
@@ -247,13 +269,25 @@ export async function mergeVoiceoverWavSegments(segments: Blob[], maxBytes = 24_
     }
   }
 
-  const dataBytes = parsed.reduce((total, item) => total + item.data.byteLength, 0);
+  const parts: BlobPart[] = [];
+  let dataBytes = 0;
+  parsed.forEach((item, index) => {
+    parts.push(item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength) as ArrayBuffer);
+    dataBytes += item.data.byteLength;
+
+    if (index < parsed.length - 1) {
+      const pauseMs = pauseAfterMs[index] ?? 0;
+      const pauseFrames = Math.round(reference.sampleRate * pauseMs / 1_000);
+      const pauseBytes = pauseFrames * reference.blockAlign;
+      if (pauseBytes > 0) {
+        parts.push(new Uint8Array(pauseBytes));
+        dataBytes += pauseBytes;
+      }
+    }
+  });
   if (dataBytes + 44 > maxBytes) {
     throw new Error("The merged WAV exceeds the 24 MB browser audio limit. Download the completed segments separately.");
   }
   if (dataBytes % reference.blockAlign !== 0) throw new Error("The merged WAV contains an incomplete PCM sample frame.");
-  return new Blob([
-    createWavHeader(reference, dataBytes),
-    ...parsed.map((item) => item.data.buffer.slice(item.data.byteOffset, item.data.byteOffset + item.data.byteLength) as ArrayBuffer),
-  ], { type: "audio/wav" });
+  return new Blob([createWavHeader(reference, dataBytes), ...parts], { type: "audio/wav" });
 }

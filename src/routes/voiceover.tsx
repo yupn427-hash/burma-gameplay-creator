@@ -6,7 +6,7 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
-import { locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
+import { addVoiceoverPauseMarkers, getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
@@ -871,7 +871,7 @@ export function Page() {
         }
       });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify(["inline-pause-markers-v1", requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const chunks = splitVoiceoverText(spokenScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
       generatedChunkCount = chunks.length;
@@ -926,7 +926,7 @@ export function Page() {
           : deliveryStyle;
         const segment = await callAudioWithRetry({
           action: "speak",
-          text: chunk.text,
+          text: addVoiceoverPauseMarkers(chunk.text),
           language,
           voice,
           style: chunkDeliveryStyle,
@@ -953,7 +953,7 @@ export function Page() {
         return { text: chunk.text, blob: segment };
       });
       const completedSegments = qaSegments.map((segment) => segment.blob);
-      const blob = await mergeVoiceoverWavSegments(completedSegments);
+      const blob = await mergeVoiceoverWavSegments(completedSegments, 24_000_000, chunks.map((chunk) => getVoiceoverPauseAfterMs(chunk.text)));
       await deleteVoiceoverRecovery(signature).catch(() => {
         toast.info(en ? "Audio is ready, but temporary recovery data could not be cleared." : "အသံဖိုင်ရပါပြီ။ ယာယီ Recovery Data ကို ဖျက်၍မရပါ။");
       });
@@ -986,7 +986,7 @@ export function Page() {
         error instanceof Error ? error.message : String(error),
       );
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify(["inline-pause-markers-v1", requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
