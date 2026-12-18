@@ -334,6 +334,40 @@ describe("Voice Over Studio", () => {
   });
 
 
+  it("keeps the Friendly creator label out of spoken text and sends its style separately", async () => {
+    const script = "The exact words that the creator wants the narrator to speak.";
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:friendly-creator-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: script } });
+    fireEvent.change(screen.getByLabelText(/Speaking style/i), {
+      target: { value: "friendly conversational creator" },
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    expect(request).toMatchObject({
+      action: "speak",
+      text: script,
+      style: "friendly conversational creator",
+    });
+    expect(request.text).not.toContain("Friendly creator");
+    expect(request.text).not.toContain("friendly conversational creator");
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalled());
+    expect(toastMocks.error).not.toHaveBeenCalled();
+  });
+
   it("shows the server request ID when voice generation fails", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
       error: "Temporary Gemini TTS failure",
