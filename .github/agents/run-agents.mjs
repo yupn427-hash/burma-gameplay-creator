@@ -919,7 +919,7 @@ if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "o
 }
 } catch (error) {
   let safeMessage = String(error?.message || "Unknown agent failure");
-  for (const secretName of ["GEMINI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN"]) { const secret = process.env[secretName]; if (secret) safeMessage = safeMessage.replaceAll(secret, "[REDACTED]"); }
+  for (const secretName of ["GEMINI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_AI_API_TOKEN", "CLOUDFLARE_API_TOKEN"]) { const secret = process.env[secretName]; if (secret) safeMessage = safeMessage.replaceAll(secret, "[REDACTED]"); }
   safeMessage = safeMessage.slice(0, 1000);
   const failure = classifyGeminiFailure({
     status: error?.providerStatus || 0,
