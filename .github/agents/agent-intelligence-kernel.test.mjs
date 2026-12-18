@@ -128,30 +128,36 @@ test("coding roles try free Gemini Flash models before Groq", () => {
   ]);
 });
 
-test("QA and Security prioritize an independent Groq model", () => {
+test("QA and Security prioritize independent Groq, retain Gemini and use Cloudflare last", () => {
   for (const role of ["qa", "security", "peer_consultation"]) {
     const routes = resolveAgentModelRoute(role, {
       GEMINI_API_KEY: GEMINI_KEY,
       GROQ_API_KEY: GROQ_KEY,
+      CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+      CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
     });
     assert.deepEqual(describeAgentModelRoute(routes), [
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "gemini", model: "gemini-3.8-flash" },
       { provider: "gemini", model: "gemini-3.5-flash-lite" },
       { provider: "gemini", model: "gemini-3.1-flash-lite" },
+      { provider: "cloudflare", model: "@cf/zai-org/glm-4.7-flash" },
     ]);
   }
 });
 
-test("secondary peer consultation prioritizes Gemini for a second independent opinion", () => {
+test("secondary peer consultation prioritizes Gemini, Groq second and Cloudflare last", () => {
   const routes = resolveAgentModelRoute("peer_consultation_secondary", {
     GEMINI_API_KEY: GEMINI_KEY,
     GROQ_API_KEY: GROQ_KEY,
+    CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+    CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
   });
   assert.equal(routes[0].provider, "gemini");
   assert.equal(routes[1].provider, "gemini");
   assert.equal(routes[2].provider, "gemini");
   assert.equal(routes[3].provider, "groq");
+  assert.equal(routes[4].provider, "cloudflare");
 });
 
 test("Cloudflare is omitted without its dedicated AI token and valid account ID", () => {
