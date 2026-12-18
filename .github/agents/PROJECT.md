@@ -41,3 +41,16 @@ Never invent a route, component, service, database table, column, environment va
 - QA, Reviewer and Security gates pass.
 - The PR is available for owner review; merge and deployment are reported separately.
 - Any unverified behavior, external dependency, operational limitation or follow-up is stated plainly.
+
+
+## Phase 2 operating model
+
+The Agent Team is a general-purpose repository engineering organization. Its safe working scope is centralized in agent-file-policy.mjs and shared by PM, Architect, DEV, Peer, Recovery, Security, Debugger and candidate review.
+
+Allowed text roots are src/, docs/, scripts/, e2e/, public/, tests/, test/, assets/, tools/ and .github/agents/. Workflow files, deployment and Cloudflare configuration, package manifests and lockfiles, environment files, secrets, authentication, Supabase/database/migrations, generated route trees and binary assets remain protected. Protected changes require a separate owner-reviewed workflow.
+
+Owner-created Issues may contain one validated AGENT_TASK_CONTRACT block. A valid contract lets PM build the plan without Gemini/Groq and lets Architect perform deterministic tracked-file, path, relative-import and test/source evidence checks without a model call. Invalid contracts fail closed. Issues without a contract retain the optional provider-assisted planning path.
+
+The deterministic specialist router reads the validated plan and specialist registry, selects relevant domain specialists from task terms and file paths, and records evidence and confidence. Its output is advisory and is supplied to Architect, DEV, Peer, Recovery, Debugger and Release. Specialist advice cannot expand the approved file list or override QA/Security.
+
+Gemini/Groq remain optional workers for unstructured planning, architecture reasoning, code generation and repair. They do not control provenance, file scope, QA verdicts, Security verdicts or release eligibility. Provider outages must not stop deterministic repository audits, candidate QA/Security, or maintenance work.
