@@ -55,6 +55,17 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
   assert.match(apply, /protected path/);
+  assert.match(apply, /dev-changed-files\\.nul/);
+  assert.match(apply, /diff","--name-only","-z/);
+
+  const pushEnd = workflow.indexOf("\\n  qa:", pushStart);
+  assert.ok(pushEnd > pushStart);
+  const push = workflow.slice(pushStart, pushEnd);
+  assert.ok(push.indexOf("gh auth setup-git") >= 0);
+  assert.ok(push.indexOf("gh auth setup-git") < push.indexOf('if [[ "$DEV_NO_CHANGE"'));
+  assert.match(push, /git add --all --pathspec-from-file=\\/tmp\\/dev-changed-files\\.nul --pathspec-file-nul/);
+  assert.doesNotMatch(push, /git add -- src/);
+  assert.match(push, /No-change branch already exists with different content; refusing to overwrite it/);
 });
 
 test("DEV does not run route generation, build, or deployment commands", async () => {
