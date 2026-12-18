@@ -46,17 +46,11 @@ export function resolveAgentProviderForRole(role, env = process.env) {
 export function resolveAgentFallbackForRole(role, env = process.env) {
   const canonicalRole = canonicalAgentRole(role);
   const primary = configuredProviderForRole(canonicalRole, env);
-  const configured = String(env.AGENT_PROVIDER_FALLBACKS || "groq,cloudflare")
-    .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
-  for (const provider of configured) {
-    if (provider === primary) continue;
-    try {
-      return resolveAgentProvider({ ...env, AGENT_PROVIDER: provider });
-    } catch {
-      // Optional providers without valid credentials are skipped without logging secrets.
-    }
-  }
-  return null;
+  // fetchAgentModel currently implements only the Gemini -> Groq fallback
+  // contract. Do not advertise a fallback route the runtime cannot execute.
+  if (primary !== "gemini") return null;
+  if (typeof env.GROQ_API_KEY !== "string" || !env.GROQ_API_KEY.trim()) return null;
+  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "groq" });
 }
 
 export function createProviderUsageTracker() {

@@ -95,6 +95,6 @@ test("QA and Security aliases honor independent provider overrides", () => {
 
 test("fallback selection skips primary provider and follows configured order", () => {
   assert.equal(resolveAgentFallbackForRole("chief", { AGENT_PROVIDER: "gemini", GROQ_API_KEY: "groq-test" }).provider, "groq");
-  assert.equal(resolveAgentFallbackForRole("chief", { AGENT_PROVIDER: "groq", GROQ_API_KEY: "groq-test", CLOUDFLARE_AI_API_TOKEN: "cf-test", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }).provider, "cloudflare");
+  assert.equal(resolveAgentFallbackForRole("chief", { AGENT_PROVIDER: "groq", GROQ_API_KEY: "groq-test", CLOUDFLARE_AI_API_TOKEN: "cf-test", CLOUDFLARE_ACCOUNT_ID: "a".repeat(32) }), null);
   assert.equal(resolveAgentFallbackForRole("qa", {}), null);
 });
