@@ -64,6 +64,7 @@ export function validateDeterministicArchitecture(plan, trackedFiles, readFile) 
       continue;
     }
     evidence.push({ path: file, bytes: Buffer.byteLength(source, "utf8") });
+    if (!/\.(?:[cm]?[jt]sx?)$/i.test(file)) continue;
     IMPORT_PATTERN.lastIndex = 0;
     for (const match of source.matchAll(IMPORT_PATTERN)) {
       const specifier = match[1] || match[2] || match[3] || match[4];
