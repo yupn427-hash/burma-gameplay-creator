@@ -45,13 +45,13 @@ export function resolveAgentProviderForRole(role, env = process.env) {
   const canonicalRole = canonicalAgentRole(role);
   return resolveAgentProvider({
     ...env,
-    AGENT_PROVIDER: configuredProviderForRole(canonicalRole, env),
+    AGENT_PROVIDER: configuredProviderForRole(role, env),
   });
 }
 
 export function resolveAgentFallbackForRole(role, env = process.env) {
   const canonicalRole = canonicalAgentRole(role);
-  const primary = configuredProviderForRole(canonicalRole, env);
+  const primary = configuredProviderForRole(role, env);
   // fetchAgentModel currently implements only the Gemini -> Groq fallback
   // contract. Do not advertise a fallback route the runtime cannot execute.
   if (primary !== "gemini") return null;
