@@ -67,7 +67,7 @@ jobs:
           const stopWords = new Set(["the","and","for","with","from","that","this","only","must","should","would","could","into","then","when","what","where","which","have","has","are","was","were","not","never","does","ensure","verify","test","tests","current","existing","change","changes","modify","files","file","agent","team","issue","task","scope","goal","objective","acceptance","criteria"]);
           const terms = [...new Set((taskText.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g) || []).filter((term) => !stopWords.has(term)))].slice(0, 40);
           const sourceCandidates = files
-            .filter((file) => /\.(?:[cm]?[jt]sx?|json|md|css|ya?ml)$/i.test(file))
+            .filter((file) => /\.(?:[cm]?[jt]sx?|json|md|css|ya?ml|html|svg|xml|txt|sh)$/i.test(file))
             .map((file) => {
               let source;
               try {
