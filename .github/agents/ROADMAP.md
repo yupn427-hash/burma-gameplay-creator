@@ -31,7 +31,8 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [x] Require explicit acceptance criteria and verifiable definition-of-done checks for goal-plan v2 and newly Chief-approved queue tasks (PR #155/#163/#164).
 
 ## Stage 3 — Resumable execution
-- [ ] Scheduled runner selects the next ready task and resumes from persisted checkpoint.
+- [x] Implement single-workflow scheduled queue dispatch, same-run task/context handoff and post-run checkpoint reconciliation.
+- [ ] Verify a live scheduled/manual queue run end-to-end: checkpoint restore, atomic claim, exact-run artifact verification, task execution, final reconciliation and subsequent resume.
 - [x] Bound work by maximum tasks, model calls, output tokens, wall time and concurrency per run: one task per dispatch, at most 7 model calls, 34,500 reserved output tokens and 18 minutes (PR #165).
 - [x] On daily quota exhaustion, save state and retry on the next scheduled opportunity without consuming an implementation attempt (PR #95).
 - [x] On monthly quota exhaustion, persist a blocked-until/retry condition and wait for provider quota restoration without paid fallback (PR #95).
