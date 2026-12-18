@@ -160,10 +160,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
+          QUEUE_MODE: ${{ needs.prepare.outputs.queue_mode }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/issue.json
+          if [[ "$QUEUE_MODE" == "true" ]]; then
+            test -s /tmp/agent-queue-issue.json
+            cp /tmp/agent-queue-issue.json /tmp/issue.json
+          else
+            gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/issue.json
+          fi
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
