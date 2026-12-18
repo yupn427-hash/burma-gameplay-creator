@@ -57,15 +57,27 @@ function queueWith(status = "in_progress") {
 const comments = [{ id: 900, created_at: "2026-12-02T00:00:00.000Z", user: bot, body: "The isolated Agent Team opened a validated pull request: https://github.com/acme/repo/pull/99" }];
 
 const releaseProviders = {
-  getWorkflowRuns: async (sha, event) => event === "pull_request"
-    ? [
-      { id: 11, run_number: 11, name: "CI", head_sha: sha, event, status: "completed", conclusion: "success" },
-      { id: 12, run_number: 12, name: "Browser E2E", head_sha: sha, event, status: "completed", conclusion: "success" },
-    ]
-    : [
-      { id: 21, run_number: 21, name: "CI", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
-      { id: 22, run_number: 22, name: "Build and deploy to Cloudflare Workers", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
-    ],
+  getWorkflowRuns: async (sha, event) => {
+    if (event === "pull_request") {
+      return [
+        { id: 11, run_number: 11, name: "CI", head_sha: sha, event, status: "completed", conclusion: "success" },
+        { id: 12, run_number: 12, name: "Browser E2E", head_sha: sha, event, status: "completed", conclusion: "success" },
+      ];
+    }
+    if (event === "push") {
+      return [
+        { id: 21, run_number: 21, name: "CI", head_sha: sha, head_branch: "main", event, status: "completed", conclusion: "success" },
+      ];
+    }
+    if (event === "workflow_dispatch") {
+      return [
+        { id: 22, run_number: 22, name: "Build and deploy to Cloudflare Workers",
+          path: ".github/workflows/deploy-cloudflare.yml", head_sha: sha, head_branch: "main",
+          event, status: "completed", conclusion: "success" },
+      ];
+    }
+    return [];
+  },
   getPullRequestFiles: async () => ["src/lib/example.ts"],
   getDeploymentWorkflowSteps: async (runId) => ({
     run_id: runId,
