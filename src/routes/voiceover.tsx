@@ -887,9 +887,8 @@ export function Page() {
         Date.now() - generationStartedAt,
         error instanceof Error ? error.message : String(error),
       );
-      const requestedScript = script.trim();
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
@@ -1303,7 +1302,7 @@ export function Page() {
           <span className="block text-[11px] text-muted-foreground">{en ? "One rule per line: original text => spoken form. Applied to TTS only; your visible script stays unchanged. Saved in this browser and reused across projects." : "တစ်ကြောင်းလျှင် စည်းမျဉ်းတစ်ခု — မူရင်းစာသား => ဖတ်စေလိုသောပုံစံ။ TTS အသံထုတ်ရာမှာသာ ပြောင်းပြီး မူရင်း Script ကို မပြောင်းပါ။ ဒီ Browser ထဲမှာ သိမ်းပြီး Project အားလုံးမှာ ပြန်သုံးနိုင်ပါတယ်။"}</span>
           {pronunciationDictionary.errors.length > 0
             ? <ul role="alert" className="list-disc pl-5 text-xs text-destructive">{pronunciationDictionary.errors.map((error) => <li key={error}>{error}</li>)}</ul>
-            : <p role="status" className="text-xs text-muted-foreground">{en ? `${pronunciationDictionary.entries.length} rule(s) saved · ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} substitution(s) match this script.` : `စည်းမျဉ်း ${pronunciationDictionary.entries.length} ခု သိမ်းထားသည် · ဒီ Script ထဲတွင် အစားထိုးမည့်နေရာ ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} ခု တွေ့သည်။`}</p>}
+            : <p role="status" className="text-xs text-muted-foreground">{en ? `${pronunciationDictionary.entries.length} rule(s) configured · ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} substitution(s) match this script.` : `စည်းမျဉ်း ${pronunciationDictionary.entries.length} ခု သိမ်းထားသည် · ဒီ Script ထဲတွင် အစားထိုးမည့်နေရာ ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} ခု တွေ့သည်။`}</p>}
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
