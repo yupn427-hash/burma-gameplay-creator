@@ -87,6 +87,7 @@ test("restores an interrupted task and resumes the same task from its durable ch
   assert.deepEqual(restored, {
     commentId: 9001,
     queueTasks: 1,
+    addedSeedTasks: 0,
     migrated: true,
   });
 
