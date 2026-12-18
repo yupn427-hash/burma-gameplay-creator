@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   buildCandidateSecurityVerdict,
+  parseCandidateReviewRequest,
   validateCandidateReview,
 } from "./candidate-review-policy.mjs";
 
@@ -201,4 +202,94 @@ test("rejects a PM plan without a bounded goal and acceptance criteria", () => {
   });
   assert.equal(result.valid, false);
   assert.ok(result.issues.some((issueText) => issueText.includes("PM plan")));
+});
+
+test("parses an owner-created issue as a candidate review dispatch without a manual workflow click", () => {
+  const result = parseCandidateReviewRequest({
+    actor: owner,
+    repositoryOwner: owner,
+    requestIssue: {
+      state: "open",
+      title: "agent-candidate-review-503-20261218",
+      user: { login: owner },
+      body: [
+        "TASK_ISSUE_NUMBER=503",
+        "CANDIDATE_BRANCH=test/voiceover-regression",
+        "EXPECTED_HEAD_SHA=" + "b".repeat(40),
+        "SOURCE_RUN_ID=12345",
+      ].join("\n"),
+    },
+  });
+  assert.deepEqual(result, {
+    issueNumber: 503,
+    candidateBranch: "test/voiceover-regression",
+    expectedHeadSha: "b".repeat(40),
+    sourceRunId: 12345,
+  });
+});
+
+test("rejects non-owner, closed, wrong-prefix and pull-request candidate review requests", () => {
+  const base = {
+    state: "open",
+    title: "agent-candidate-review-503",
+    user: { login: owner },
+    body: "TASK_ISSUE_NUMBER=503\nCANDIDATE_BRANCH=test/voiceover-regression\nEXPECTED_HEAD_SHA=" + "b".repeat(40) + "\nSOURCE_RUN_ID=12345",
+  };
+  for (const requestIssue of [
+    { ...base, state: "closed" },
+    { ...base, pull_request: { url: "https://example.invalid" } },
+    { ...base, title: "unrelated-task" },
+    { ...base, user: { login: "someone-else" } },
+  ]) {
+    assert.throws(() => parseCandidateReviewRequest({
+      actor: owner,
+      repositoryOwner: owner,
+      requestIssue,
+    }), /Candidate review requests must be open owner-created Issues/);
+  }
+  assert.throws(() => parseCandidateReviewRequest({
+    actor: "untrusted",
+    repositoryOwner: owner,
+    requestIssue: base,
+  }), /Candidate review requests must be open owner-created Issues/);
+});
+
+test("rejects missing, duplicate and malformed candidate review request fields", () => {
+  const base = {
+    state: "open",
+    title: "agent-candidate-review-503",
+    user: { login: owner },
+  };
+  assert.throws(() => parseCandidateReviewRequest({
+    actor: owner,
+    repositoryOwner: owner,
+    requestIssue: { ...base, body: "TASK_ISSUE_NUMBER=503" },
+  }), /missing CANDIDATE_BRANCH/);
+  assert.throws(() => parseCandidateReviewRequest({
+    actor: owner,
+    repositoryOwner: owner,
+    requestIssue: {
+      ...base,
+      body: [
+        "TASK_ISSUE_NUMBER=503",
+        "CANDIDATE_BRANCH=test/voiceover-regression",
+        "EXPECTED_HEAD_SHA=" + "b".repeat(40),
+        "SOURCE_RUN_ID=12345",
+        "SOURCE_RUN_ID=67890",
+      ].join("\n"),
+    },
+  }), /duplicate SOURCE_RUN_ID/);
+  assert.throws(() => parseCandidateReviewRequest({
+    actor: owner,
+    repositoryOwner: owner,
+    requestIssue: {
+      ...base,
+      body: [
+        "TASK_ISSUE_NUMBER=503",
+        "CANDIDATE_BRANCH=refs/heads/main",
+        "EXPECTED_HEAD_SHA=invalid",
+        "SOURCE_RUN_ID=12345",
+      ].join("\n"),
+    },
+  }), /invalid task, branch, SHA or source-run/);
 });
