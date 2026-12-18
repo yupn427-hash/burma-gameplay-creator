@@ -90,3 +90,20 @@ test("rejects non-contract plans", () => {
   assert.equal(result.breaks_architecture, true);
   assert.match(result.reason, /requires a validated owner-explicit task contract/);
 });
+
+
+test("does not parse code examples embedded in Markdown as repository imports", () => {
+  const docsPlan = {
+    planning_mode: "owner-explicit-contract",
+    files_to_change: ["docs/architecture.md"],
+    review_files: ["docs/architecture.md"],
+    architecture_rationale: "This task updates only the architecture document and its verified text references.",
+    risk: "low",
+  };
+  const result = validateDeterministicArchitecture(
+    docsPlan,
+    ["docs/architecture.md"],
+    () => 'Example only: import { Missing } from "./not-a-real-module";',
+  );
+  assert.equal(result.breaks_architecture, false, result.reason);
+});
