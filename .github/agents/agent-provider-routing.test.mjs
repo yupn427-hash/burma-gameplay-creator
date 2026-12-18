@@ -19,7 +19,7 @@ test("core Agent routes enforce Gemini and reject non-Gemini defaults or overrid
   assert.equal(resolveAgentProviderForRole("chief", env).provider, "gemini");
   assert.equal(resolveAgentProviderForRole("independent_reviewer", env).provider, "gemini");
   assert.equal(resolveAgentProviderForRole("developer", env).provider, "gemini");
-  assert.throws(() => resolveAgentProviderForRole("chief", { ...env, AGENT_PROVIDER: "groq" }), /Gemini-only/);
+  assert.throws(() => resolveAgentProviderForRole("chief", { ...env, AGENT_PROVIDER_CHIEF: "inherit", AGENT_PROVIDER: "groq" }), /Gemini-only/);
   assert.throws(() => resolveAgentProviderForRole("independent_reviewer", {
     ...env, AGENT_PROVIDER_INDEPENDENT_REVIEWER: "cloudflare",
   }), /Gemini-only/);
