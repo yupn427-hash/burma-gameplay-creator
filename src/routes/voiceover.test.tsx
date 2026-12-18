@@ -365,7 +365,7 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     fireEvent.change(screen.getByLabelText(/Reusable pronunciation dictionary/i), {
-      target: { value: "Shangguan => ရှန်ကွမ်\\nXiao Qiao => ရှောင်ချောင်" },
+      target: { value: "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Preview pronunciation rules/i }));
 
