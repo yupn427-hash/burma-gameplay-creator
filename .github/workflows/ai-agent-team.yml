@@ -440,7 +440,7 @@ jobs:
           gh auth setup-git
           if [[ "$DEV_NO_CHANGE" == "true" ]]; then
             if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-              git fetch origin "$BRANCH"
+              git fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
               if [[ "$(git rev-parse "$BRANCH")" != "$(git rev-parse "origin/$BRANCH")" ]]; then
                 echo "::error::No-change branch already exists with different content; refusing to overwrite it."
                 exit 1
