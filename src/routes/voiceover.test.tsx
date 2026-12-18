@@ -380,7 +380,9 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: script } });
-    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length), { timeout: 10_000 });
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
 
@@ -432,7 +434,9 @@ describe("Voice Over Studio", () => {
     render(<Page />);
 
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: script } });
-    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length), { timeout: 10_000 });
     expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
 
