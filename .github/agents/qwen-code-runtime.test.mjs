@@ -8,17 +8,24 @@ import {
 } from "./qwen-code-runtime.mjs";
 
 test("Qwen Code invocation is pinned, Gemini-authenticated and cannot execute tools", () => {
-  const args = buildQwenCodeArgs("Return a JSON patch.", "gemini-3.8-flash");
+  const args = buildQwenCodeArgs({
+    prompt: "Return a JSON patch.",
+    systemPrompt: "You are a strict patch generator.",
+    model: "gemini-3.8-flash",
+  });
   assert.equal(args[0], "--yes");
   assert.equal(args[1], QWEN_CODE_PACKAGE);
+  assert.ok(args.includes("--append-system-prompt"));
+  assert.equal(args[args.indexOf("--append-system-prompt") + 1], "You are a strict patch generator.");
   assert.ok(args.includes("--auth-type"));
   assert.equal(args[args.indexOf("--auth-type") + 1], "gemini");
   assert.equal(args[args.indexOf("--model") + 1], "gemini-3.8-flash");
   assert.equal(args[args.indexOf("--max-tool-calls") + 1], "0");
   assert.ok(args.includes("--safe-mode"));
   assert.ok(args.includes("--approval-mode"));
-  assert.throws(() => buildQwenCodeArgs(" "), /non-empty/);
-  assert.throws(() => buildQwenCodeArgs("prompt", "../invalid"), /identifier is invalid/);
+  assert.throws(() => buildQwenCodeArgs({ prompt: " ", systemPrompt: "system" }), /non-empty/);
+  assert.throws(() => buildQwenCodeArgs({ prompt: "prompt", systemPrompt: " " }), /system prompt/);
+  assert.throws(() => buildQwenCodeArgs({ prompt: "prompt", systemPrompt: "system", model: "../invalid" }), /identifier is invalid/);
 });
 
 test("Qwen Code output parser extracts only a final result string", () => {
@@ -40,6 +47,7 @@ test("Qwen Code runtime passes only the Gemini credential and isolated process s
   let invocation;
   const result = runQwenCode({
     prompt: "Produce a complete patch.",
+    systemPrompt: "You are a strict patch generator.",
     env: {
       PATH: "/usr/bin",
       GEMINI_API_KEY: "gemini-test-secret",
@@ -66,6 +74,7 @@ test("Qwen Code runtime fails closed when no Gemini free-tier credential is conf
   let invoked = false;
   assert.throws(() => runQwenCode({
     prompt: "Do not run",
+    systemPrompt: "Do not run tools.",
     env: { PATH: "/usr/bin" },
     execFileSyncImpl() {
       invoked = true;
