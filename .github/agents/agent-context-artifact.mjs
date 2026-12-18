@@ -176,22 +176,18 @@ export function validateDispatcherRun(run, expectedRunId, expectedRepository) {
     throw new Error("Dispatcher workflow run ID does not match the requested artifact source.");
   }
   const expectedOwner = String(expectedRepository || "").split("/")[0].toLowerCase();
-  const isQueueDispatcher =
-    run.name === "Autonomous Agent Queue Dispatcher" &&
-    run.path === ".github/workflows/autonomous-agent-queue.yml" &&
-    ["schedule", "workflow_dispatch"].includes(run.event);
-  const isOwnerOrchestrator =
-    run.name === "Self-Driving Roadmap Orchestrator" &&
-    run.path === ".github/workflows/self-driving-roadmap-orchestrator.yml" &&
-    ["push", "schedule", "workflow_dispatch"].includes(run.event) &&
+  const isOwnerAiAgentTeamQueueRun =
+    run.name === "AI Agent Team" &&
+    run.path === ".github/workflows/ai-agent-team.yml" &&
+    ["schedule", "workflow_dispatch"].includes(run.event) &&
     typeof run.actor?.login === "string" &&
     run.actor.login.toLowerCase() === expectedOwner;
-  if ((!isQueueDispatcher && !isOwnerOrchestrator) ||
+  if (!isOwnerAiAgentTeamQueueRun ||
       run.head_branch !== "main" ||
       !["in_progress", "completed"].includes(run.status) ||
       !/^[a-f0-9]{40}$/i.test(run.head_sha || "") ||
       run.repository?.full_name !== expectedRepository) {
-    throw new Error("Artifact source is not a trusted main-branch queue dispatcher or owner-authorized orchestrator run.");
+    throw new Error("Artifact source is not an owner-authorized main-branch AI Agent Team queue run.");
   }
   return {
     run_id: run.id,
