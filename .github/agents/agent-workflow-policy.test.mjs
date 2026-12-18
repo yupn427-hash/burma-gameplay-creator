@@ -151,7 +151,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /Recovery patch metadata/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
-  assert.match(workflow, /FAILURE\/SUMMARY LINES/);
+  assert.match(workflow, /const diagnostics = lines\.filter/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply","--recount","--check/);
