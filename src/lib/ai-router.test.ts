@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { askJson } from "./ai.server";
 import { resolveAiModelRoute } from "./ai-router";
 import { evaluateAiOutput, selectTrustedWebSources, validateJsonSchema } from "./ai-evaluation";
 
@@ -160,5 +161,44 @@ describe("retrieved-source citation grounding", () => {
   it("returns no citations when retrieval supplied no sources", () => {
     expect(selectTrustedWebSources([])).toEqual([]);
     expect(selectTrustedWebSources(undefined)).toEqual([]);
+  });
+});
+
+
+describe("AI provider error reporting", () => {
+  it("preserves safe Gemini 5xx details instead of replacing them with a generic message", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 503,
+        status: "UNAVAILABLE",
+        message: "The service is temporarily unavailable due to a backend outage.",
+      },
+    }), { status: 503, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      await expect(askJson(
+        "Generate a short gaming narration script.",
+        "voiceover-script",
+        {
+          type: "object",
+          properties: { script: { type: "string" } },
+          required: ["script"],
+          additionalProperties: false,
+        },
+        {
+          runtimeEnv: {
+            GEMINI_API_KEY: "test-gemini-key",
+            GEMINI_MODEL_CREATIVE: "gemini-test-model",
+          },
+          onlyProvider: "gemini",
+          skipAppRateLimits: true,
+        },
+      )).rejects.toThrow(/HTTP 503.*UNAVAILABLE.*backend outage/i);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

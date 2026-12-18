@@ -1523,17 +1523,23 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     if (status === 524) {
       throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
     }
-    if (status === 500 || status === 502 || status === 503 || status === 504) {
-      throw new Error("AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
-    }
-    if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
-
     const rawMessage = typeof err?.message === "string" ? err.message : "";
     const safeMessage = rawMessage
       .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
       .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[hidden]")
+      .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[hidden API key]")
       .replace(/https?:\/\/[^\s]+/g, "[upstream URL]")
-      .slice(0, 220);
+      .replace(/[\r\n\t]+/g, " ")
+      .slice(0, 500);
+
+    if (status === 500 || status === 502 || status === 503 || status === 504) {
+      throw new Error(
+        safeMessage
+          ? `AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည် (HTTP ${status})။ အသေးစိတ်: ${safeMessage}`
+          : `AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည် (HTTP ${status})။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။`,
+      );
+    }
+    if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
 
     throw new Error(status
       ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ ${safeMessage || "Provider error"}`
