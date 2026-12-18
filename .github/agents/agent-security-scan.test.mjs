@@ -147,7 +147,7 @@ test("scans approved HTML, SVG and XML files for active content and external ent
   assert.ok(report.findings.some((item) => item.vulnerability === "Inline script element in static markup"));
   assert.ok(report.findings.some((item) => item.vulnerability === "Inline HTML or SVG event handler"));
   assert.ok(report.findings.some((item) => item.vulnerability === "SVG foreignObject element"));
-  assert.ok(report.findings.some((item) => item.vulnerability === "JavaScript URL in HTML or SVG"));
+  assert.ok(report.findings.some((item) => item.vulnerability === "JavaScript URL in executable or static content"));
   assert.ok(report.findings.some((item) => item.vulnerability === "External XML entity declaration"));
 });
 
@@ -182,4 +182,18 @@ test("does not treat Markdown examples or binary assets as executable source", (
   ].join("\n"));
   assert.equal(report.gate, "PASS");
   assert.deepEqual(report.findings, []);
+});
+
+
+test("scans JSON and CSS configuration for JavaScript URL payloads", () => {
+  const report = scanAddedLines([
+    "+++ b/public/manifest.json",
+    "@@ -0,0 +1 @@",
+    "+" + '"redirect":"java' + 'script:alert(1)"',
+    "+++ b/public/styles.css",
+    "@@ -0,0 +1 @@",
+    "+" + 'body{background-image:url("java' + 'script:alert(1)")}',
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.filter((item) => item.vulnerability === "JavaScript URL in executable or static content").length, 2);
 });
