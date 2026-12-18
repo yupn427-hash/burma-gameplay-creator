@@ -679,4 +679,9 @@ test("deterministic specialist routing is published and supplied to execution ro
   assert.ok((workflow.match(/name: agent-specialists/g) || []).length >= 7);
   const router = await readFile(new URL("./specialist-router.mjs", import.meta.url), "utf8");
   assert.match(router, /provider_required: false/);
+  const releaseStart = workflow.indexOf("\n  release:");
+  const release = workflow.slice(releaseStart);
+  assert.match(release, /name: agent-architecture/);
+  assert.match(release, /architecture\.requires_owner_review/);
+  assert.match(release, /Owner review required/);
 });
