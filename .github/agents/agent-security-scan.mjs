@@ -48,7 +48,7 @@ const WORKFLOW_PATTERNS = [
 ];
 
 function executableSource(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|html|svg)$/i.test(path);
+  return /\.(?:[cm]?js|tsx?|jsx?|html|svg|xml)$/i.test(path);
 }
 
 const SHELL_PATTERNS = [
