@@ -60,9 +60,9 @@ jobs:
           GH_OWNER: ${{ github.repository_owner }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
-          INPUT_CANDIDATE_BRANCH: ${{ steps.resolve.outputs.candidate_branch }}
-          INPUT_EXPECTED_HEAD_SHA: ${{ steps.resolve.outputs.expected_head_sha }}
-          INPUT_SOURCE_RUN_ID: ${{ steps.resolve.outputs.source_run_id }}
+          INPUT_CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
+          INPUT_EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          INPUT_SOURCE_RUN_ID: ${{ inputs.source_run_id }}
           REQUEST_ISSUE_NUMBER: ${{ github.event.issue.number }}
           REQUEST_ISSUE_TITLE: ${{ github.event.issue.title }}
           REQUEST_ISSUE_STATE: ${{ github.event.issue.state }}
@@ -128,9 +128,9 @@ jobs:
           GH_ACTOR: ${{ github.actor }}
           GH_OWNER: ${{ github.repository_owner }}
           ISSUE_NUMBER: ${{ steps.resolve.outputs.task_issue_number }}
-          CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
-          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          CANDIDATE_BRANCH: ${{ steps.resolve.outputs.candidate_branch }}
+          EXPECTED_HEAD_SHA: ${{ steps.resolve.outputs.expected_head_sha }}
+          SOURCE_RUN_ID: ${{ steps.resolve.outputs.source_run_id }}
         run: |
           set -euo pipefail
           git check-ref-format --branch "$CANDIDATE_BRANCH"
