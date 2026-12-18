@@ -71,7 +71,7 @@ jobs:
           const patch = fs.readFileSync(".maintenance-report/queue-reconciliation.patch", "utf8");
           const report = fs.readFileSync(".maintenance-report/discovery-report.md", "utf8");
           const changedPaths = execFileSync("git", ["diff", "--name-only", "--", ".github/agents/tasks.json", ".github/agents/state.json"], { encoding: "utf8" })
-            .split(/\\r?\\n/).filter(Boolean);
+            .split(/\r?\n/).filter(Boolean);
           const sha256 = (value) => createHash("sha256").update(value).digest("hex");
           if (evidence.schema_version !== 1 || !evidence.workflow_history || !evidence.dependency_scan) {
             throw new Error("Maintenance evidence schema validation failed.");
@@ -100,7 +100,7 @@ jobs:
             queue_patch_sha256: sha256(patch),
             report_sha256: sha256(report),
           };
-          fs.writeFileSync(".maintenance-report/manifest.json", JSON.stringify(manifest, null, 2) + "\\n");
+          fs.writeFileSync(".maintenance-report/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
           console.log("PROVIDER_FREE_MAINTENANCE_VALIDATED " + JSON.stringify({
             base_sha: manifest.base_sha,
             workflow_run_id: manifest.workflow_run_id,
