@@ -126,6 +126,13 @@ export function splitVoiceoverText(
 }
 
 /** Return a deliberate, punctuation-aware pause after a completed TTS segment. */
+/** Add documented Gemini TTS pause markers only between spoken clauses; keep source text unchanged. */
+export function addVoiceoverPauseMarkers(text: string): string {
+  return text
+    .replace(/([.!?။])(\s+)(?=\S)/gu, "$1<long pause>$2")
+    .replace(/([၊,;:])(\s+)(?=\S)/gu, "$1<short pause>$2");
+}
+
 export function getVoiceoverPauseAfterMs(text: string): number {
   const ending = Array.from(text.trimEnd()).at(-1);
   if (!ending) return 0;
