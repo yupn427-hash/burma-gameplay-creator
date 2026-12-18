@@ -571,13 +571,16 @@ test("workflow stages do not retry Groq after the shared router already exhauste
   assert.ok(workflow.includes("Gemini Architect returned invalid JSON/schema; retrying with Groq"));
 });
 
-test("owner-created app-issue tickets automatically start the Agent Team", async () => {
+test("owner-created app-issue tickets and explicit owner labels start the Agent Team", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
-  assert.match(workflow, /github\.event\.action == 'opened'/);
-  assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'app-issue-'\)/);
-  assert.match(workflow, /github\.actor == github\.repository_owner/);
-  assert.match(workflow, /github\.event\.action == 'labeled'/);
+  const dispatcher = await readFile(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  assert.match(workflow, /issues:\\s*\\n\\s*types:\\s*\\[opened, labeled\\]/);
+  assert.match(workflow, /github\\.actor == github\\.repository_owner/);
+  assert.match(dispatcher, /eventName === "issues"/);
+  assert.match(dispatcher, /action === "opened"/);
+  assert.match(dispatcher, /issue\\.title\\.startsWith\\("app-issue-"\\)/);
+  assert.match(dispatcher, /action === "labeled"/);
+  assert.match(dispatcher, /"agent:run", "agent-task"/);
 });
 
 
@@ -599,7 +602,7 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
   const peer = workflow.slice(peerStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, workflow.indexOf("  qa:", recoveryStart));
   assert.match(peer, /continue-on-error:\s*true/);
-  assert.match(recovery, /needs:\s*\[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /needs:\s*\[prepare, pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
   assert.match(recovery, /agent-peer-consultation/);
 });
