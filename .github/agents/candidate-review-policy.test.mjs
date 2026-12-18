@@ -177,6 +177,10 @@ test("candidate review workflow is owner-only and runs QA and Security without p
   assert.match(security, /candidate\.candidate_sha !== expectedCandidateSha/);
   assert.doesNotMatch(security, /ref:\s*\$\{\{\s*needs\.prepare\.outputs\.commit_sha\s*\}\}/);
   assert.doesNotMatch(workflow, /GEMINI_API_KEY|GROQ_API_KEY|wrangler deploy|gh pr merge|gh pr create/);
+  const reportStart = workflow.indexOf("\\n  report:");
+  const report = workflow.slice(reportStart);
+  assert.match(report, /body="\\$\\(cat <<EOF/);
+  assert.doesNotMatch(report, /Candidate commit: `\\$CANDIDATE_SHA`/);
 });
 
 test("candidate security verdict cannot be manufactured from a failed provenance check", () => {
