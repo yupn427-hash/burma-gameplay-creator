@@ -12,6 +12,7 @@ const voiceoverStorageMocks = vi.hoisted(() => ({
   deleteRecovery: vi.fn(),
 }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
+import { VOICEOVER_PRONUNCIATION_DICTIONARY_KEY } from "@/lib/voiceover-pronunciation";
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
@@ -296,6 +297,58 @@ describe("Voice Over Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: /Short pause/i }));
 
     await waitFor(() => expect(editor.value).toBe("Hello <short pause> world"));
+  });
+
+  it("applies reusable pronunciation rules to TTS while preserving the visible source script", async () => {
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:pronunciation-dictionary-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    const sourceScript = "Shangguan and Xiao Qiao use Skill 1.";
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: sourceScript },
+    });
+    fireEvent.change(screen.getByLabelText(/Reusable pronunciation dictionary/i), {
+      target: { value: "Shangguan => ရှန်ကွမ်\\nXiao Qiao => ရှောင်ချောင်" },
+    });
+
+    await waitFor(() => {
+      expect(window.localStorage.getItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY))
+        .toContain("Shangguan => ရှန်ကွမ်");
+    });
+    const generateButton = screen.getByRole("button", { name: /Generate voice-over/i });
+    await waitFor(() => expect(generateButton).not.toBeDisabled());
+    fireEvent.click(generateButton);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    expect(request.text).toBe("ရှန်ကွမ် and ရှောင်ချောင် use Skill 1.");
+    expect(screen.getByLabelText(/Voice-over script/i)).toHaveValue(sourceScript);
+    expect(toastMocks.error).not.toHaveBeenCalled();
+  });
+
+  it("blocks TTS when a pronunciation dictionary line is malformed", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
+      target: { value: "Shangguan uses Skill 1." },
+    });
+    fireEvent.change(screen.getByLabelText(/Reusable pronunciation dictionary/i), {
+      target: { value: "Shangguan has no spoken form" },
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/use "original => spoken form"/i);
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
