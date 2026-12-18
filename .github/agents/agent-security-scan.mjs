@@ -29,7 +29,7 @@ const DANGEROUS_PATTERNS = [
 ];
 
 function sourceExtension(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md|ya?ml|html|svg|xml|txt|sh)$/i.test(path);
+  return /\.(?:[cm]?[jt]sx?|[cm]?js|json|css|md|ya?ml|html|svg|xml|txt|sh)$/i.test(path);
 }
 
 function workflowSource(path) {
@@ -48,7 +48,7 @@ const WORKFLOW_PATTERNS = [
 ];
 
 function executableSource(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|html|svg|xml)$/i.test(path);
+  return /\.(?:[cm]?[jt]sx?|[cm]?js|html|svg|xml)$/i.test(path);
 }
 
 const SHELL_PATTERNS = [
