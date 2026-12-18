@@ -15,9 +15,9 @@ export function resolveAgentProvider(env = process.env) {
     return Object.freeze({ provider, model: GROQ_FREE_MODEL, apiKey });
   }
   if (provider === "cloudflare") {
-    const apiKey = env.CLOUDFLARE_API_TOKEN;
+    const apiKey = env.CLOUDFLARE_AI_API_TOKEN;
     const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing CLOUDFLARE_API_TOKEN repository secret.");
+    if (typeof apiKey !== "string" || !apiKey) throw new Error("Missing CLOUDFLARE_AI_API_TOKEN repository secret.");
     if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) {
       throw new Error("CLOUDFLARE_ACCOUNT_ID repository variable must be a 32-character hexadecimal account ID.");
     }

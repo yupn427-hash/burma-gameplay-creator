@@ -338,7 +338,7 @@ function extractGeminiText(payload) {
 
 function safeErrorMessage(error, env) {
   let message = String(error?.message || "Unknown App Audit error");
-  for (const name of ["GEMINI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN"]) {
+  for (const name of ["GEMINI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_AI_API_TOKEN", "CLOUDFLARE_API_TOKEN"]) {
     const secret = env?.[name];
     if (typeof secret === "string" && secret) message = message.replaceAll(secret, "[REDACTED]");
   }

@@ -11,7 +11,7 @@ const PROVIDERS = {
     ],
   },
   cloudflare: {
-    credential: () => process.env.CLOUDFLARE_API_TOKEN,
+    credential: () => process.env.CLOUDFLARE_AI_API_TOKEN,
     endpoint: () => {
       const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
       if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("CLOUDFLARE_ACCOUNT_ID is missing or invalid.");

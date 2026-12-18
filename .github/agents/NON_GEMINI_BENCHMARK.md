@@ -14,7 +14,7 @@ The model catalog and provider Free Tier availability can change. Check the prov
 ## Required existing GitHub configuration
 
 - Groq: `GROQ_API_KEY` repository secret.
-- Cloudflare: `CLOUDFLARE_API_TOKEN` repository secret and `CLOUDFLARE_ACCOUNT_ID` repository variable.
+- Cloudflare: `CLOUDFLARE_AI_API_TOKEN` repository secret and `CLOUDFLARE_ACCOUNT_ID` repository variable.
 
 The benchmark step receives only the selected providers' credentials. It never receives `GEMINI_API_KEY` and contains no Gemini endpoint or fallback path. Credentials are not written to logs or artifacts.
 
