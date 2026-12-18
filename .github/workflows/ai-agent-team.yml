@@ -420,8 +420,10 @@ jobs:
           execFileSync("git",["apply","--recount","--check","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["apply","--recount","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
-          const changed=execFileSync("git",["diff","--name-only"],{encoding:"utf8"}).split("\n").filter(Boolean).sort();
+          const changed=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean).sort();
           if(!changed.length||changed.some((file)=>!allowed.has(file)))throw Error("Applied file list is empty or outside PM allowlist. Expected: "+expected.join(", ")+"; actual: "+changed.join(", "));
+          const literalPathspecs=changed.map((file)=>":(literal)"+file);
+          fs.writeFileSync("/tmp/dev-changed-files.nul",literalPathspecs.join("\0")+"\0");
           console.log("Validated changed files (exact PM allowlist match):\n"+changed.join("\n"));
           NODE
       - name: Commit and push Issue branch
@@ -435,17 +437,28 @@ jobs:
           BRANCH="agent/app-issue-$ISSUE_NUMBER"
           git switch -C "$BRANCH"
           git config user.name "github-actions[bot]"
+          gh auth setup-git
           if [[ "$DEV_NO_CHANGE" == "true" ]]; then
-            git fetch origin "$BRANCH" || true
-            git push --force-with-lease origin "$BRANCH"
+            if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+              git fetch origin "$BRANCH"
+              if [[ "$(git rev-parse "$BRANCH")" != "$(git rev-parse "origin/$BRANCH")" ]]; then
+                echo "::error::No-change branch already exists with different content; refusing to overwrite it."
+                exit 1
+              fi
+            else
+              git push origin "$BRANCH"
+            fi
             echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
-            echo "Pushed a no-change checkpoint branch for QA and Security verification."
+            echo "Prepared a no-change checkpoint branch for QA and Security verification."
             exit 0
           fi
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          gh auth setup-git
-          git add -- src
-          if git diff --cached --quiet; then echo "::error::DEV produced no changes."; exit 1; fi
+          if [[ ! -s /tmp/dev-changed-files.nul ]]; then
+            echo "::error::DEV did not provide a validated changed-file manifest."
+            exit 1
+          fi
+          git add --all --pathspec-from-file=/tmp/dev-changed-files.nul --pathspec-file-nul
+          if git diff --cached --quiet; then echo "::error::DEV produced no staged changes."; exit 1; fi
           git commit -m "fix: implement issue #$ISSUE_NUMBER"
           git push --force origin "$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
