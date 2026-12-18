@@ -410,6 +410,8 @@ test("scheduled provider-free maintenance remains read-only and independent of m
   assert.match(workflow, /reconcile-agent-queue\.mjs/);
   assert.match(workflow, /queue-reconciliation\.patch/);
   assert.match(workflow, /queue-proposal/);
+  assert.match(workflow, /manifest\.json/);
+  assert.match(workflow, /GITHUB_SHA/);
   assert.match(workflow, /discovery-report\.mjs/);
   assert.match(workflow, /issues:\s*read/);
   assert.match(workflow, /pull-requests:\s*read/);
