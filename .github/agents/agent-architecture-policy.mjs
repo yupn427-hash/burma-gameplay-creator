@@ -82,7 +82,7 @@ export function validateDeterministicArchitecture(plan, trackedFiles, readFile) 
     issues.push("Test-only changes must include at least one production implementation file in review_files.");
   }
   const codeChanges = changedFiles.some((file) =>
-    /\.(?:[cm]?[jt]sx?|html|svg|sh)$/i.test(file) && !isTestPath(file),
+    /\.(?:[cm]?[jt]sx?|mjs|cjs|json|css|ya?ml|html|svg|xml|sh)$/i.test(file) && !isTestPath(file),
   );
   const hasTestEvidence = reviewFiles.some(isTestPath);
   if (codeChanges && !hasTestEvidence && plan.risk === "low") {
