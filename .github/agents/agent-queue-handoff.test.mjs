@@ -142,6 +142,34 @@ test("accepts legacy human-readable issue titles when the canonical task body re
   }), /does not match the claimed task/);
 });
 
+test("accepts a legacy goal issue whose task marker is authoritative without rewriting its original goal text", () => {
+  const data = fixture();
+  const legacyGoalIssue = {
+    ...data.issue,
+    title: "[Agent Queue] Deliver remaining roadmap outcomes",
+    body: [
+      "<!-- ai-agent-task -->",
+      "<!-- queue-task-id: queue-task-alpha -->",
+      "# Owner-authorized roadmap goal",
+      "Continue the existing roadmap using the approved task pipeline.",
+      "Preserve owner review and do not deploy.",
+    ].join("\n"),
+  };
+  const result = validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: legacyGoalIssue,
+    repository: "acme/repo",
+    issueNumber: 42,
+  });
+  assert.equal(result.valid, true);
+  assert.throws(() => validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: { ...legacyGoalIssue, body: legacyGoalIssue.body.replace("queue-task-alpha", "different-task") },
+    repository: "acme/repo",
+    issueNumber: 42,
+  }), /does not match the claimed task/);
+});
+
 test("rejects closed issues, pull requests, untrusted authors and issue-content drift", () => {
   const data = fixture();
   const base = {
