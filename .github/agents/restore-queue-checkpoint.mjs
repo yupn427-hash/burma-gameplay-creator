@@ -175,10 +175,6 @@ function timestampValue(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function laterTimestamp(left, right) {
-  return Math.max(timestampValue(left), timestampValue(right));
-}
-
 function cloneOptional(value) {
   return value === undefined ? undefined : structuredClone(value);
 }
@@ -224,7 +220,7 @@ const TASK_RUNTIME_FIELDS = [
   "release_evidence",
 ];
 
-function mergeTask(seedTask, checkpointTask, seedQueueAt, checkpointQueueAt) {
+function mergeTask(seedTask, checkpointTask) {
   const seedAt = timestampValue(seedTask.updated_at);
   const checkpointAt = timestampValue(checkpointTask.updated_at);
   const runtimeSource = seedAt > checkpointAt ? seedTask : checkpointTask;
@@ -319,7 +315,7 @@ export function mergeQueueCheckpointWithSeed(checkpoint, seedQueue, seedState, {
   const mergedTasks = checkpointQueue.tasks.map((checkpointTask) => {
     const seedTask = seedTasks.get(checkpointTask.id);
     return seedTask
-      ? mergeTask(seedTask, checkpointTask, seedQueueAt, checkpointQueueAt)
+      ? mergeTask(seedTask, checkpointTask)
       : structuredClone(checkpointTask);
   });
   const includedIds = new Set(mergedTasks.map((task) => task.id));
