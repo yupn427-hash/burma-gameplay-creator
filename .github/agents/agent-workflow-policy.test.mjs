@@ -591,6 +591,8 @@ test("owner-created app-issue tickets and explicit owner labels start the Agent 
   assert.ok(dispatcher.includes('issue.title.startsWith("app-issue-")'));
   assert.ok(dispatcher.includes('action === "labeled"'));
   assert.ok(dispatcher.includes('"agent:run", "agent-task"'));
+  assert.ok(dispatcher.includes('getIssue(mode.issueNumber, context.repository)'));
+  assert.ok(dispatcher.includes("isQueueTaskIssue(issue)"));
 });
 
 
