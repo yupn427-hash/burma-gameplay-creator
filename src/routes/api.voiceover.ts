@@ -525,12 +525,24 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
             errorName: error instanceof Error ? error.name : "UnknownError",
           });
           const rateLimited = /AI အသုံးပြုမှု|quota|ကန့်သတ်ချက် ပြည့်/.test(message);
-          const unavailable = /Provider ချိတ်ဆက်ရန်|Secret နှင့် Model|လုံခြုံရေးစနစ်/.test(message);
+          const billingLimit = /quota သို့မဟုတ် billing limit/i.test(message);
+          const configurationFailure = /Provider ချိတ်ဆက်ခွင့်|Provider ချိတ်ဆက်ရန်|သတ်မှတ်ထားသော AI model ကို မတွေ့|API Secret၊ Binding နှင့် Model|Server Configuration|GEMINI_API_KEY/i.test(message);
+          const invalidProviderRequest = /request သို့မဟုတ် JSON Schema/i.test(message);
+          const providerUnavailable = /AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာ/i.test(message);
           const timedOut = /အချိန်ကြာနေပါသည်|timed out/i.test(message);
-          return fail(
-            rateLimited ? message : timedOut ? "AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။" : "လုပ်ဆောင်၍ မရပါ။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။",
-            rateLimited ? 429 : timedOut ? 504 : unavailable ? 503 : 500,
-          );
+          const actionableProviderError = rateLimited || billingLimit || configurationFailure || invalidProviderRequest || providerUnavailable;
+          const responseMessage = actionableProviderError
+            ? message
+            : timedOut
+              ? "AI တုံ့ပြန်ရန် အချိန်ကြာနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။"
+              : "လုပ်ဆောင်၍ မရပါ။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။";
+          const responseStatus = rateLimited ? 429
+            : billingLimit ? 402
+              : configurationFailure ? 503
+                : invalidProviderRequest ? 502
+                  : providerUnavailable ? 503
+                    : timedOut ? 504 : 500;
+          return fail(responseMessage, responseStatus);
         }
 }
 
