@@ -153,7 +153,7 @@ test("accepts a legacy goal issue whose task marker is authoritative without rew
       "# Owner-authorized roadmap goal",
       "Continue the existing roadmap using the approved task pipeline.",
       "Preserve owner review and do not deploy.",
-    ].join("\\n"),
+    ].join("\n"),
   };
   const result = validateQueueIssueIdentity({
     task: data.currentTask,
