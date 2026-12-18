@@ -32,7 +32,7 @@ concurrency:
 jobs:
   prepare:
     name: Verify candidate provenance and PM scope
-    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.action == 'opened' && startsWith(github.event.issue.title, 'agent-candidate-review-'))) }}
+    if: ${{ github.actor == github.repository_owner && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.action == 'opened' && startsWith(github.event.issue.title, 'agent-candidate-review-'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -49,7 +49,7 @@ jobs:
       - name: Check out trusted main policy
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -251,7 +251,7 @@ jobs:
       - name: Check out the exact candidate commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.prepare.outputs.commit_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
       - name: Download immutable candidate diff and provenance
@@ -261,6 +261,8 @@ jobs:
           path: /tmp/candidate-context
       - name: Run deterministic security policy without AI providers
         id: scan
+        env:
+          EXPECTED_CANDIDATE_SHA: ${{ needs.prepare.outputs.commit_sha }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -271,9 +273,11 @@ jobs:
           const diff = fs.readFileSync("/tmp/candidate-context/candidate.diff", "utf8");
           const scan = scanAddedLines(diff);
           const verdict = buildCandidateSecurityVerdict({ validation: candidate, scan });
-          const actualHead = (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-          if (actualHead !== candidate.candidate_sha) throw new Error("Security checkout SHA differs from the validated candidate SHA.");
-          verdict.commit_sha = actualHead;
+          const expectedCandidateSha = String(process.env.EXPECTED_CANDIDATE_SHA || "").toLowerCase();
+          if (!/^[a-f0-9]{40}$/.test(expectedCandidateSha) || candidate.candidate_sha !== expectedCandidateSha) {
+            throw new Error("Security artifact SHA differs from the exact candidate commit validated during preflight.");
+          }
+          verdict.commit_sha = expectedCandidateSha;
           fs.writeFileSync("candidate-security-verdict.json", JSON.stringify(verdict, null, 2) + "\n");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "is_safe=" + String(verdict.is_safe) + "\n");
           console.log(JSON.stringify({ verdict: verdict.verdict, commit_sha: verdict.commit_sha, findings: verdict.findings.length }));
