@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   buildCandidateSecurityVerdict,
   validateCandidateReview,
@@ -141,4 +142,32 @@ test("security verdict is tied to the exact candidate SHA and fails closed", () 
 test("rejects malformed policy input", () => {
   assert.throws(() => validateCandidateReview(null), /must be an object/);
   assert.throws(() => buildCandidateSecurityVerdict({ validation: {}, scan: {} }), /requires validated candidate metadata/);
+});
+
+test("candidate review workflow is owner-only and runs QA and Security without provider credentials", async () => {
+  const workflow = await readFile(new URL("../workflows/agent-candidate-review.yml", import.meta.url), "utf8");
+  assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.match(workflow, /github\.actor == github\.repository_owner/);
+  for (const input of ["issue_number", "candidate_branch", "expected_head_sha", "source_run_id"]) {
+    assert.match(workflow, new RegExp("^      " + input + ":", "m"));
+  }
+  assert.match(workflow, /actions\/download-artifact@v4/);
+  assert.match(workflow, /name: agent-plan/);
+  assert.match(workflow, /git merge-base --is-ancestor/);
+  assert.match(workflow, /needs: prepare/);
+  assert.match(workflow, /name: Independent QA - full Vitest suite/);
+  assert.match(workflow, /name: Independent Security - deterministic scan/);
+  assert.match(workflow, /scanAddedLines/);
+  assert.doesNotMatch(workflow, /GEMINI_API_KEY|GROQ_API_KEY|wrangler deploy|gh pr merge|gh pr create/);
+});
+
+test("candidate security verdict cannot be manufactured from a failed provenance check", () => {
+  const invalid = validateCandidateReview({ ...validInput(), actor: "untrusted" });
+  const verdict = buildCandidateSecurityVerdict({
+    validation: invalid,
+    scan: { gate: "PASS", findings: [] },
+  });
+  assert.equal(verdict.is_safe, false);
+  assert.equal(verdict.verdict, "BLOCK");
+  assert.equal(verdict.commit_sha, "b".repeat(40));
 });
