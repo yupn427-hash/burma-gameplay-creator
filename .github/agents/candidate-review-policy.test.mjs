@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildCandidateSecurityVerdict,
+  validateCandidateReview,
+} from "./candidate-review-policy.mjs";
+
+const owner = "octocat";
+const repository = "octocat/game";
+const issue = { number: 503, state: "open", user: { login: owner } };
+const sourceRun = {
+  id: 12345,
+  repository: { full_name: repository },
+  path: ".github/workflows/ai-agent-team.yml",
+  head_branch: "main",
+  head_sha: "a".repeat(40),
+  actor: { login: owner },
+  status: "completed",
+  conclusion: "failure",
+};
+const pmJob = { name: "PM Agent - Issue analysis and plan", conclusion: "success" };
+const plan = {
+  continue: true,
+  files_to_change: [
+    "src/routes/voiceover.tsx",
+    "src/routes/api.voiceover.ts",
+    "src/routes/voiceover.test.tsx",
+    "src/routes/api.voiceover.test.ts",
+  ],
+};
+const validInput = () => ({
+  actor: owner,
+  repositoryOwner: owner,
+  repository,
+  issueNumber: 503,
+  issue,
+  sourceRunId: 12345,
+  sourceRun,
+  pmJob,
+  plan,
+  candidateBranch: "test/voiceover-regression",
+  expectedHeadSha: "b".repeat(40),
+  actualHeadSha: "b".repeat(40),
+  changedFiles: ["src/routes/voiceover.test.tsx", "src/routes/api.voiceover.test.ts"],
+});
+
+test("accepts a verified owner candidate even when the source run's DEV workflow failed", () => {
+  const result = validateCandidateReview(validInput());
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.changed_files, validInput().changedFiles);
+  assert.equal(result.base_sha, "a".repeat(40));
+});
+
+test("rejects non-owner dispatches", () => {
+  const result = validateCandidateReview({ ...validInput(), actor: "contributor" });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issueText) => issueText.includes("Only the repository owner")));
+});
+
+test("rejects unsafe Git branch names", () => {
+  for (const candidateBranch of ["../main", "refs/heads/main", "bad branch", "x..y", "-main"]) {
+    const result = validateCandidateReview({ ...validInput(), candidateBranch });
+    assert.equal(result.valid, false, candidateBranch);
+  }
+});
+
+test("rejects a candidate whose branch moved after owner approval", () => {
+  const result = validateCandidateReview({ ...validInput(), actualHeadSha: "c".repeat(40) });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issueText) => issueText.includes("expected commit SHA")));
+});
+
+test("rejects a source run from another repository or workflow", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    sourceRun: { ...sourceRun, repository: { full_name: "attacker/other" } },
+  });
+  assert.equal(result.valid, false);
+});
+
+test("rejects source runs without a successful PM plan job", () => {
+  const result = validateCandidateReview({ ...validInput(), pmJob: { ...pmJob, conclusion: "failure" } });
+  assert.equal(result.valid, false);
+});
+
+test("rejects closed issues, pull requests, and issues not authored by the owner", () => {
+  for (const badIssue of [
+    { ...issue, state: "closed" },
+    { ...issue, pull_request: { url: "https://example.invalid" } },
+    { ...issue, user: { login: "someone-else" } },
+  ]) {
+    const result = validateCandidateReview({ ...validInput(), issue: badIssue });
+    assert.equal(result.valid, false);
+  }
+});
+
+test("rejects PM plans that include protected or non-source paths", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    plan: { continue: true, files_to_change: ["src/integrations/supabase/client.ts"] },
+    changedFiles: ["src/integrations/supabase/client.ts"],
+  });
+  assert.equal(result.valid, false);
+});
+
+test("rejects candidate changes outside the exact PM file allowlist", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    changedFiles: ["src/routes/voiceover.test.tsx", ".github/workflows/ci.yml"],
+  });
+  assert.equal(result.valid, false);
+});
+
+test("rejects empty or duplicate candidate diffs", () => {
+  for (const changedFiles of [[], ["src/routes/voiceover.test.tsx", "src/routes/voiceover.test.tsx"]]) {
+    const result = validateCandidateReview({ ...validInput(), changedFiles });
+    assert.equal(result.valid, false);
+  }
+});
+
+test("security verdict is tied to the exact candidate SHA and fails closed", () => {
+  const validation = validateCandidateReview(validInput());
+  const safe = buildCandidateSecurityVerdict({
+    validation,
+    scan: { gate: "PASS", findings: [] },
+  });
+  assert.equal(safe.is_safe, true);
+  assert.equal(safe.commit_sha, "b".repeat(40));
+  const blocked = buildCandidateSecurityVerdict({
+    validation,
+    scan: { gate: "BLOCK", findings: [{ severity: "critical" }] },
+  });
+  assert.equal(blocked.is_safe, false);
+  const invalid = buildCandidateSecurityVerdict({
+    validation: { ...validation, valid: false, issues: ["missing evidence"] },
+    scan: { gate: "PASS", findings: [] },
+  });
+  assert.equal(invalid.is_safe, false);
+});
+
+test("rejects malformed policy input", () => {
+  assert.throws(() => validateCandidateReview(null), /must be an object/);
+  assert.throws(() => buildCandidateSecurityVerdict({ validation: {}, scan: {} }), /requires validated candidate metadata/);
+});
