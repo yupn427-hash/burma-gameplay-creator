@@ -207,7 +207,7 @@ jobs:
           const candidate = JSON.parse(fs.readFileSync("/tmp/candidate-context/candidate.json", "utf8"));
           const diff = fs.readFileSync("/tmp/candidate-context/candidate.diff", "utf8");
           const scan = scanAddedLines(diff);
-          const verdict = buildCandidateSecurityVerdict({ validation: { ...candidate, valid: true, issues: [] }, scan });
+          const verdict = buildCandidateSecurityVerdict({ validation: candidate, scan });
           const actualHead = (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
           if (actualHead !== candidate.candidate_sha) throw new Error("Security checkout SHA differs from the validated candidate SHA.");
           verdict.commit_sha = actualHead;
