@@ -21,14 +21,23 @@ const DANGEROUS_PATTERNS = [
   { severity: "high", name: "Unsafe HTML injection", pattern: /\b(?:dangerouslySetInnerHTML|innerHTML\s*=|document\.write\s*\()/ },
   { severity: "high", name: "Shell command execution", pattern: /\b(?:execSync|exec)\s*\(/ },
   { severity: "medium", name: "SQL template interpolation requires manual review", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
+  { severity: "high", name: "JavaScript URL in executable or static content", pattern: /javascript\s*:/i },
+  { severity: "high", name: "Inline HTML or SVG event handler", pattern: /\bon(?:load|error|click|mouseover|focus|blur|submit)\s*=/i },
+  { severity: "high", name: "SVG foreignObject element", pattern: /<\s*foreignObject\b/i },
+  { severity: "medium", name: "Inline script element in static markup", pattern: /<\s*script\b/i },
+  { severity: "high", name: "External XML entity declaration", pattern: /<!ENTITY\s+[^>]+(?:SYSTEM|PUBLIC)\s+["']/i },
 ];
 
 function sourceExtension(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md|ya?ml)$/i.test(path);
+  return /\.(?:[cm]?[jt]sx?|[cm]?js|json|css|md|ya?ml|html|svg|xml|txt|sh)$/i.test(path);
 }
 
 function workflowSource(path) {
-  return /\.ya?ml$/i.test(path);
+  return /^\.github\/(?:workflows|actions)\//i.test(path);
+}
+
+function shellSource(path) {
+  return /\.sh$/i.test(path);
 }
 
 const WORKFLOW_PATTERNS = [
@@ -39,8 +48,14 @@ const WORKFLOW_PATTERNS = [
 ];
 
 function executableSource(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?)$/i.test(path);
+  return /\.(?:[cm]?[jt]sx?|[cm]?js|json|css|ya?ml|html|svg|xml)$/i.test(path);
 }
+
+const SHELL_PATTERNS = [
+  { severity: "high", name: "Remote installer piped to shell", pattern: /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash)\b/i },
+  { severity: "critical", name: "Destructive root filesystem command", pattern: /\brm\s+-rf\s+\/(?:\s|$)/i },
+  { severity: "high", name: "World-writable permission assignment", pattern: /\bchmod\s+(?:-R\s+)?777\b/i },
+];
 
 export function scanAddedLines(unifiedDiff) {
   if (typeof unifiedDiff !== "string") throw new Error("Security scan input must be a unified diff string.");
@@ -61,7 +76,7 @@ export function scanAddedLines(unifiedDiff) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
         const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
-        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : SECRET_PATTERNS;
+        const patterns = workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
         for (const item of patterns) {
           if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
@@ -96,7 +111,7 @@ export function scanSourceFiles(files) {
   const findings = [];
   for (const file of files) {
     if (!sourceExtension(file.path)) continue;
-    const patterns = executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : SECRET_PATTERNS;
+    const patterns = workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file.path) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
     const lines = file.content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
@@ -123,7 +138,7 @@ export function scanSourceFiles(files) {
 }
 
 export function scanGitDiff() {
-  const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", ".github/workflows", "docs"], {
+  const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", ".github/workflows", "docs", "scripts", "e2e", "public", "tests", "test", "assets", "tools"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });

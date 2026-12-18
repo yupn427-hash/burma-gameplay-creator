@@ -109,6 +109,21 @@ test("rejects PM plans that include protected or non-source paths", () => {
   assert.equal(result.valid, false);
 });
 
+test("accepts approved docs and Agent-owned paths for general repository tasks", () => {
+  const paths = ["docs/agent-team.md", ".github/agents/agent-file-policy.test.mjs"];
+  const result = validateCandidateReview({
+    ...validInput(),
+    plan: {
+      continue: true,
+      goal: "Expand Agent Team documentation and policy tests.",
+      acceptance_criteria: ["The specialist and file policies are covered by tests."],
+      files_to_change: paths,
+    },
+    changedFiles: paths,
+  });
+  assert.equal(result.valid, true, result.issues.join("; "));
+});
+
 test("rejects candidate changes outside the exact PM file allowlist", () => {
   const result = validateCandidateReview({
     ...validInput(),

@@ -102,7 +102,7 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, dev, recovery, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
@@ -352,7 +352,7 @@ test("Architect verifies the actual selected source files before approving a PM 
   const end = workflow.indexOf("\n  dev:", start);
   assert.ok(start >= 0 && end > start);
   const architect = workflow.slice(start, end);
-  assert.match(architect, /const sourceEvidence=plan\.files_to_change\.map/);
+  assert.match(architect, /const sourceEvidence=reviewFiles\.map/);
   assert.match(architect, /SOURCE FILE:/);
   assert.match(architect, /actual contents/);
   assert.match(architect, /selected file is unrelated/);
@@ -628,4 +628,60 @@ test("DEV emits actionable bounded model-schema diagnostics and concrete JSON ex
   assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+ headers, and numbered @@ hunk headers/);
   assert.match(workflow, /exact source quote for every acceptance criterion/);
   assert.match(workflow, /If uncertain, do not claim no_change/);
+});
+
+
+test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe path policy", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const policyImport = 'import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";';
+  assert.ok(workflow.split(policyImport).length - 1 >= 6);
+  assert.match(workflow, /\.filter\(isAllowedAgentPath\)/);
+  assert.match(workflow, /treeLines\.filter\(isAllowedAgentPath\)/);
+  assert.match(workflow, /plan\.files_to_change\.some\(\(file\) => !isAllowedAgentPath\(file\)\)/);
+  assert.match(workflow, /changed\.some\(p=>!allowed\.has\(p\)\|\|!isAllowedAgentPath\(p\)\)/);
+  assert.equal(workflow.includes('.startsWith("src/")'), false);
+});
+
+
+test("PM accepts a valid owner task contract before invoking any model provider", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const pmStart = workflow.indexOf("\n  pm:");
+  const architectStart = workflow.indexOf("\n  architect:", pmStart);
+  const pm = workflow.slice(pmStart, architectStart);
+  const contract = pm.indexOf("const deterministicPlan = buildDeterministicPlan");
+  const providerRequest = pm.indexOf("async function request");
+  assert.ok(contract >= 0);
+  assert.ok(providerRequest > contract);
+  assert.match(pm, /process\.exit\(0\)/);
+  assert.match(pm, /REPOSITORY_OWNER/);
+  assert.match(pm, /github\.actor == github\.repository_owner/);
+});
+
+test("Architect uses deterministic evidence and bypasses providers for owner contracts", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const architectStart = workflow.indexOf("\n  architect:");
+  const devStart = workflow.indexOf("\n  dev:", architectStart);
+  const architect = workflow.slice(architectStart, devStart);
+  const deterministic = architect.indexOf('if (plan.planning_mode === "owner-explicit-contract")');
+  const providerRequest = architect.indexOf("async function req");
+  assert.ok(deterministic >= 0);
+  assert.ok(providerRequest > deterministic);
+  assert.match(architect, /validateDeterministicArchitecture/);
+  assert.match(architect, /reviewFiles\.map/);
+  assert.match(architect, /no model provider was called/);
+});
+
+test("deterministic specialist routing is published and supplied to execution roles", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  assert.match(workflow, /node \.github\/agents\/specialist-router\.mjs plan\.json specialist-routing\.json/);
+  assert.match(workflow, /name: agent-specialists/);
+  assert.match(workflow, /ROUTED SPECIALISTS \(advisory perspectives only\)/);
+  assert.ok((workflow.match(/name: agent-specialists/g) || []).length >= 7);
+  const router = await readFile(new URL("./specialist-router.mjs", import.meta.url), "utf8");
+  assert.match(router, /provider_required: false/);
+  const releaseStart = workflow.indexOf("\n  release:");
+  const release = workflow.slice(releaseStart);
+  assert.match(release, /name: agent-architecture/);
+  assert.match(release, /architecture\.requires_owner_review/);
+  assert.match(release, /Owner review required/);
 });
