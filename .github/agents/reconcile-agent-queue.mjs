@@ -382,15 +382,16 @@ async function reconcileTask(queue, task, { getIssueComments, getPullRequest, ge
     if (typeof prHeadSha !== "string" || !prHeadSha || typeof pr.merge_commit_sha !== "string" || !pr.merge_commit_sha) {
       throw new Error("Merged PR is missing its exact head or merge commit SHA.");
     }
-    const [prWorkflowRuns, mainWorkflowRuns, changedFiles] = await Promise.all([
+    const [prWorkflowRuns, mainWorkflowRuns, deploymentWorkflowRuns, changedFiles] = await Promise.all([
       getWorkflowRuns(prHeadSha, "pull_request"),
       getWorkflowRuns(pr.merge_commit_sha, "push"),
+      getWorkflowRuns(pr.merge_commit_sha, "workflow_dispatch"),
       getPullRequestFiles(Number(prMatch[1])),
     ]);
-    const deploymentWorkflowRuns = mainWorkflowRuns;
     const deploymentRun = deploymentWorkflowRuns
       .filter((run) => run?.name === "Build and deploy to Cloudflare Workers" &&
-        run.head_sha === pr.merge_commit_sha && run.event === "push" && run.head_branch === "main")
+        run.path === ".github/workflows/deploy-cloudflare.yml" &&
+        run.head_sha === pr.merge_commit_sha && run.event === "workflow_dispatch" && run.head_branch === "main")
       .sort((a, b) => (Date.parse(b.updated_at || b.created_at || "") || 0) - (Date.parse(a.updated_at || a.created_at || "") || 0))[0] || null;
     const deploymentWorkflowSteps = deploymentRun
       ? await getDeploymentWorkflowSteps(deploymentRun.id)

@@ -1,0 +1,128 @@
+name: Provider-free Agent Maintenance
+
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: provider-free-agent-maintenance
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Read-only repository and queue health audit
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact main revision without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+
+      - name: Collect read-only GitHub workflow and dependency evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p .maintenance-report
+          node .github/agents/collect-maintenance-evidence.mjs > .maintenance-report/maintenance-evidence.json
+
+      - name: Reconcile queue from read-only GitHub evidence in the disposable workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MAINTENANCE_EVIDENCE_PATH: .maintenance-report/maintenance-evidence.json
+        run: |
+          set -euo pipefail
+          node .github/agents/reconcile-agent-queue.mjs > .maintenance-report/queue-reconciliation.json
+          git diff --no-ext-diff -- .github/agents/tasks.json .github/agents/state.json > .maintenance-report/queue-reconciliation.patch
+          mkdir -p .maintenance-report/queue-proposal
+          cp .github/agents/tasks.json .maintenance-report/queue-proposal/tasks.json
+          cp .github/agents/state.json .maintenance-report/queue-proposal/state.json
+
+      - name: Generate deterministic queue and roadmap report
+        env:
+          MAINTENANCE_EVIDENCE_PATH: .maintenance-report/maintenance-evidence.json
+        run: |
+          set -euo pipefail
+          node .github/agents/discovery-report.mjs > .maintenance-report/discovery-report.md
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { createHash } from "node:crypto";
+          import { execFileSync } from "node:child_process";
+          const evidence = JSON.parse(fs.readFileSync(".maintenance-report/maintenance-evidence.json", "utf8"));
+          const reconciliation = JSON.parse(fs.readFileSync(".maintenance-report/queue-reconciliation.json", "utf8"));
+          const patch = fs.readFileSync(".maintenance-report/queue-reconciliation.patch", "utf8");
+          const report = fs.readFileSync(".maintenance-report/discovery-report.md", "utf8");
+          const changedPaths = execFileSync("git", ["diff", "--name-only", "--", ".github/agents/tasks.json", ".github/agents/state.json"], { encoding: "utf8" })
+            .split(/\r?\n/).filter(Boolean);
+          const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+          if (evidence.schema_version !== 1 || !evidence.workflow_history || !evidence.dependency_scan) {
+            throw new Error("Maintenance evidence schema validation failed.");
+          }
+          if (!Number.isSafeInteger(reconciliation.reconciled) || !Number.isSafeInteger(reconciliation.warnings)) {
+            throw new Error("Queue reconciliation summary schema validation failed.");
+          }
+          if (!report.startsWith("## Autonomous queue discovery") || !report.includes("## External maintenance evidence")) {
+            throw new Error("Maintenance report is incomplete.");
+          }
+          if (!/^[a-f0-9]{40}$/i.test(process.env.GITHUB_SHA || "") ||
+              !Number.isSafeInteger(Number(process.env.GITHUB_RUN_ID)) ||
+              !Number.isSafeInteger(Number(process.env.GITHUB_RUN_ATTEMPT))) {
+            throw new Error("Maintenance run provenance is incomplete.");
+          }
+          const manifest = {
+            schema_version: 1,
+            repository: process.env.GITHUB_REPOSITORY,
+            base_sha: process.env.GITHUB_SHA,
+            workflow_run_id: Number(process.env.GITHUB_RUN_ID),
+            workflow_run_attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+            generated_at: new Date().toISOString(),
+            changed_queue_paths: changedPaths,
+            reconciliation,
+            evidence_sha256: sha256(fs.readFileSync(".maintenance-report/maintenance-evidence.json")),
+            queue_patch_sha256: sha256(patch),
+            report_sha256: sha256(report),
+          };
+          fs.writeFileSync(".maintenance-report/manifest.json", JSON.stringify(manifest, null, 2) + "\n");
+          console.log("PROVIDER_FREE_MAINTENANCE_VALIDATED " + JSON.stringify({
+            base_sha: manifest.base_sha,
+            workflow_run_id: manifest.workflow_run_id,
+            workflow_history_available: evidence.workflow_history.available,
+            dependency_scan_status: evidence.dependency_scan.status,
+            queue_changes: reconciliation.reconciled,
+            queue_warnings: reconciliation.warnings,
+            changed_queue_paths: changedPaths.length,
+            queue_patch_bytes: Buffer.byteLength(patch, "utf8"),
+            report_bytes: Buffer.byteLength(report, "utf8")
+          }));
+          NODE
+          cat .maintenance-report/discovery-report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Queue reconciliation proposal" >> "$GITHUB_STEP_SUMMARY"
+          cat .maintenance-report/queue-reconciliation.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload maintenance evidence and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-free-agent-maintenance-${{ github.run_id }}
+          path: .maintenance-report/
+          if-no-files-found: warn
+          retention-days: 30
