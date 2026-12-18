@@ -79,7 +79,7 @@ jobs:
             --volume "$GITHUB_WORKSPACE:/workspace" \
             --workdir /workspace \
             agent-team-tests \
-            sh -lc 'node --test .github/agents/*.test.mjs'
+            sh -c 'node --test .github/agents/*.test.mjs'
 
       - name: Run tests
         run: bun run test
