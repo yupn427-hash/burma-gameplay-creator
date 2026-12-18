@@ -8,6 +8,8 @@ on:
 permissions:
   actions: read
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
   group: provider-free-agent-maintenance
@@ -41,6 +43,19 @@ jobs:
           mkdir -p .maintenance-report
           node .github/agents/collect-maintenance-evidence.mjs > .maintenance-report/maintenance-evidence.json
 
+      - name: Reconcile queue from read-only GitHub evidence in the disposable workspace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MAINTENANCE_EVIDENCE_PATH: .maintenance-report/maintenance-evidence.json
+        run: |
+          set -euo pipefail
+          node .github/agents/reconcile-agent-queue.mjs > .maintenance-report/queue-reconciliation.json
+          git diff --no-ext-diff -- .github/agents/tasks.json .github/agents/state.json > .maintenance-report/queue-reconciliation.patch
+          mkdir -p .maintenance-report/queue-proposal
+          cp .github/agents/tasks.json .maintenance-report/queue-proposal/tasks.json
+          cp .github/agents/state.json .maintenance-report/queue-proposal/state.json
+
       - name: Generate deterministic queue and roadmap report
         env:
           MAINTENANCE_EVIDENCE_PATH: .maintenance-report/maintenance-evidence.json
@@ -50,9 +65,14 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const evidence = JSON.parse(fs.readFileSync(".maintenance-report/maintenance-evidence.json", "utf8"));
+          const reconciliation = JSON.parse(fs.readFileSync(".maintenance-report/queue-reconciliation.json", "utf8"));
+          const patch = fs.readFileSync(".maintenance-report/queue-reconciliation.patch", "utf8");
           const report = fs.readFileSync(".maintenance-report/discovery-report.md", "utf8");
           if (evidence.schema_version !== 1 || !evidence.workflow_history || !evidence.dependency_scan) {
             throw new Error("Maintenance evidence schema validation failed.");
+          }
+          if (!Number.isSafeInteger(reconciliation.reconciled) || !Number.isSafeInteger(reconciliation.warnings)) {
+            throw new Error("Queue reconciliation summary schema validation failed.");
           }
           if (!report.startsWith("## Autonomous queue discovery") || !report.includes("## External maintenance evidence")) {
             throw new Error("Maintenance report is incomplete.");
@@ -61,10 +81,16 @@ jobs:
             generated_at: evidence.generated_at,
             workflow_history_available: evidence.workflow_history.available,
             dependency_scan_status: evidence.dependency_scan.status,
+            queue_changes: reconciliation.reconciled,
+            queue_warnings: reconciliation.warnings,
+            queue_patch_bytes: Buffer.byteLength(patch, "utf8"),
             report_bytes: Buffer.byteLength(report, "utf8")
           }));
           NODE
           cat .maintenance-report/discovery-report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Queue reconciliation proposal" >> "$GITHUB_STEP_SUMMARY"
+          cat .maintenance-report/queue-reconciliation.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload maintenance evidence and report
         if: always()
