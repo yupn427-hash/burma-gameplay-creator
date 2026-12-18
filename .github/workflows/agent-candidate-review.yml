@@ -59,7 +59,7 @@ jobs:
           GH_ACTOR: ${{ github.actor }}
           GH_OWNER: ${{ github.repository_owner }}
           EVENT_NAME: ${{ github.event_name }}
-          INPUT_ISSUE_NUMBER: ${{ steps.resolve.outputs.task_issue_number }}
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           INPUT_CANDIDATE_BRANCH: ${{ steps.resolve.outputs.candidate_branch }}
           INPUT_EXPECTED_HEAD_SHA: ${{ steps.resolve.outputs.expected_head_sha }}
           INPUT_SOURCE_RUN_ID: ${{ steps.resolve.outputs.source_run_id }}
@@ -127,7 +127,7 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
           GH_ACTOR: ${{ github.actor }}
           GH_OWNER: ${{ github.repository_owner }}
-          ISSUE_NUMBER: ${{ needs.prepare.outputs.task_issue_number }}
+          ISSUE_NUMBER: ${{ steps.resolve.outputs.task_issue_number }}
           CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
@@ -313,7 +313,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          REQUEST_ISSUE_NUMBER: ${{ needs.prepare.outputs.request_issue_number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.task_issue_number }}
           CANDIDATE_SHA: ${{ needs.prepare.outputs.commit_sha }}
           QA_RESULT: ${{ needs.qa.result }}
           QA_PASSED: ${{ needs.qa.outputs.passed }}
@@ -333,7 +334,9 @@ jobs:
           - Security: `$verdict`
 
           This review runs without Gemini/Groq credentials. It does not merge, deploy, or change the candidate branch. Security PASS is limited to the deterministic policy and is not a complete penetration test or human code review."
-          gh issue comment "$ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "$body"
+          if [[ -n "$ISSUE_NUMBER" ]]; then
+            gh issue comment "$ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "$body"
+          fi
           if [[ -n "$REQUEST_ISSUE_NUMBER" && "$REQUEST_ISSUE_NUMBER" != "$ISSUE_NUMBER" ]]; then
             gh issue comment "$REQUEST_ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "Candidate review completed for task Issue #$ISSUE_NUMBER. See the task Issue for the full evidence and verdict."
           fi
