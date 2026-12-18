@@ -60,7 +60,7 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_EVENT_PATH: ${{ github.event_path }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
-          HAS_MODEL_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' || secrets.GROQ_API_KEY != '' || secrets.CLOUDFLARE_AI_API_TOKEN != '' }}
+          HAS_MODEL_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' || secrets.GROQ_API_KEY != '' || (secrets.CLOUDFLARE_AI_API_TOKEN != '' && vars.CLOUDFLARE_ACCOUNT_ID != '') }}
         run: node .github/agents/agent-queue-dispatcher.mjs prepare
       - name: Upload verified queue context
         if: steps.dispatch.outputs.claimed == 'true'
