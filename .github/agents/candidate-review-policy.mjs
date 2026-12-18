@@ -11,17 +11,17 @@ function validBranchName(value) {
     !value.endsWith(".") &&
     !value.includes("..") &&
     !value.includes("@{") &&
-    !Array.from(value).some((character) => INVALID_BRANCH_CHARACTERS.has(character) || /\\s/.test(character)) &&
+    !Array.from(value).some((character) => INVALID_BRANCH_CHARACTERS.has(character) || /\s/.test(character)) &&
     !value.split("/").some((part) => !part || part.startsWith(".") || part.endsWith(".lock"));
 }
 
 function validSourcePath(value) {
-  if (typeof value !== "string" || !value.startsWith("src/") || value.includes("\\\\")) return false;
+  if (typeof value !== "string" || !value.startsWith("src/") || value.includes("\\")) return false;
   const segments = value.split("/");
   if (segments.some((segment) => !segment || segment === "." || segment === "..")) return false;
   if (segments.some((segment) => ["auth", "database", "supabase", "secret", "secrets"].includes(segment.toLowerCase()))) return false;
-  if (/routeTree\\.gen|\\.env|\\.(?:pem|key)$/i.test(value)) return false;
-  return /\\.(?:[cm]?[jt]sx?)$/i.test(value);
+  if (/routeTree\.gen|\.env|\.(?:pem|key)$/i.test(value)) return false;
+  return /\.(?:[cm]?[jt]sx?)$/i.test(value);
 }
 
 export function validateCandidateReview(input) {
