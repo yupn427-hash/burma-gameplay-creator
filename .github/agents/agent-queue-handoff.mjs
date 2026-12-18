@@ -140,7 +140,7 @@ export function validateQueueIssueIdentity({ task, issue, repository, issueNumbe
   const body = typeof issue.body === "string" ? issue.body : "";
   const taskMarker = "<!-- queue-task-id: " + task.id + " -->";
   const isLegacyGoalIssue = typeof issue.title === "string" &&
-    /^\\[Agent Queue\\]\\s*/i.test(issue.title);
+    /^\[Agent Queue\]\s*/i.test(issue.title);
   const taskContentMatches = isLegacyGoalIssue ||
     (body.includes(task.description) &&
      task.acceptance_criteria.every((criterion) => body.includes(criterion)));
