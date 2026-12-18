@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
+import { getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
 
 async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
@@ -74,6 +74,33 @@ describe("voice-over TTS chunking", () => {
 });
 
 describe("browser-side PCM WAV merge", () => {
+  it("chooses natural pause lengths from Burmese and English punctuation", () => {
+    expect(getVoiceoverPauseAfterMs("အရေးကြီးပါတယ်။")).toBe(260);
+    expect(getVoiceoverPauseAfterMs("Are you ready?")).toBe(260);
+    expect(getVoiceoverPauseAfterMs("ဒီနေရာမှာ၊")).toBe(150);
+    expect(getVoiceoverPauseAfterMs("For example,")).toBe(150);
+    expect(getVoiceoverPauseAfterMs("unfinished sentence")).toBe(0);
+    expect(getVoiceoverPauseAfterMs("   ")).toBe(0);
+  });
+
+  it("inserts silence after punctuation boundaries without changing the source segments", async () => {
+    const first = makeWav(1);
+    const second = makeWav(1);
+    const merged = await mergeVoiceoverWavSegments([first, second], 24_000_000, [250, 0]);
+    const dataBytes = new DataView(await readBlobArrayBuffer(merged)).getUint32(40, true);
+    expect(dataBytes).toBe(2 * 24_000 * 2 + 6_000 * 2);
+    expect(first.size).toBe(44 + 24_000 * 2);
+    expect(second.size).toBe(44 + 24_000 * 2);
+  });
+
+  it("rejects invalid pause timing instead of corrupting the WAV", async () => {
+    await expect(mergeVoiceoverWavSegments([makeWav(1), makeWav(1)], 24_000_000, [260]))
+      .rejects.toThrow(/one value per WAV segment/);
+    await expect(mergeVoiceoverWavSegments([makeWav(1), makeWav(1)], 24_000_000, [1_001, 0]))
+      .rejects.toThrow(/between 0 and 1,000/);
+  });
+
+
   it("merges sequential mono WAV segments into one valid WAV", async () => {
     const merged = await mergeVoiceoverWavSegments([makeWav(30), makeWav(15)]);
     expect(merged.type).toBe("audio/wav");
