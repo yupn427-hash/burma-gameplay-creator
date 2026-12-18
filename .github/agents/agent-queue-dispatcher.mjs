@@ -235,9 +235,12 @@ function findOrCreateIssue(task, repository) {
     return issue;
   }
 
-  const allIssues = ghPaginatedArray("repos/" + repository + "/issues?state=all&per_page=100");
+  const allIssues = ghPaginatedArray("repos/" + repository + "/issues?state=open&per_page=100");
+  const trustedAuthors = new Set([repository.split("/")[0], BOT_LOGIN]);
   const matches = allIssues.filter((issue) =>
     !issue.pull_request &&
+    issue.state === "open" &&
+    trustedAuthors.has(issue.user?.login) &&
     typeof issue.body === "string" &&
     issue.body.split(marker).length - 1 === 1
   );
