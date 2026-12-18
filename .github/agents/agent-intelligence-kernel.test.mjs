@@ -15,6 +15,8 @@ import {
 
 const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
+const CLOUDFLARE_AI_KEY = "cloudflare-ai-secret-test";
+const CLOUDFLARE_ACCOUNT = "a".repeat(32);
 
 test("source context builder always respects the hard per-file budget while retaining relevant lines", () => {
   const lines = Array.from({ length: 240 }, (_, index) =>
@@ -152,11 +154,21 @@ test("secondary peer consultation prioritizes Gemini for a second independent op
   assert.equal(routes[3].provider, "groq");
 });
 
-test("Cloudflare is excluded from active routes until its API credential is verified", () => {
+test("Cloudflare is omitted without its dedicated AI token and valid account ID", () => {
   assert.throws(() => resolveAgentModelRoute("release", {
-    CLOUDFLARE_API_TOKEN: "unauthorized-token",
-    CLOUDFLARE_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+    CLOUDFLARE_API_TOKEN: "deployment-token",
+    CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
   }), /No free-tier model credentials/);
+  assert.throws(() => resolveAgentModelRoute("release", {
+    CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+  }), /No free-tier model credentials/);
+  const routes = resolveAgentModelRoute("release", {
+    CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+    CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
+  });
+  assert.deepEqual(describeAgentModelRoute(routes), [
+    { provider: "cloudflare", model: "@cf/zai-org/glm-4.7-flash" },
+  ]);
 });
 
 test("unknown roles and missing provider credentials fail closed", () => {
@@ -580,6 +592,145 @@ test("schema-invalid primary model output falls back to the next independent pro
   assert.equal(response.provider, "gemini");
   assert.equal(response.fallback_used, true);
   assert.equal(response.result.summary, "valid");
+});
+
+test("Cloudflare is the final provider after Gemini model rotation and Groq fallback", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return one JSON object.",
+    userPrompt: "Return a successful result.",
+    env: {
+      GEMINI_API_KEY: GEMINI_KEY,
+      GROQ_API_KEY: GROQ_KEY,
+      CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+      CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
+    },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) });
+      if (url.includes("generativelanguage.googleapis.com")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("api.groq.com")) {
+        return new Response(JSON.stringify({ error: { message: "rate limited" } }), {
+          status: 429, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "cloudflare");
+  assert.equal(response.model, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(response.attempts, 5);
+  assert.equal(response.fallback_used, true);
+  assert.deepEqual(calls.map(({ url }) =>
+    url.includes("generativelanguage.googleapis.com") ? "gemini" :
+      url.includes("api.groq.com") ? "groq" : "cloudflare"),
+  ["gemini", "gemini", "gemini", "groq", "cloudflare"]);
+  const cloudflare = calls.at(-1);
+  assert.equal(cloudflare.url, "https://api.cloudflare.com/client/v4/accounts/" + CLOUDFLARE_ACCOUNT + "/ai/v1/chat/completions");
+  assert.equal(cloudflare.body.model, "@cf/zai-org/glm-4.7-flash");
+  assert.deepEqual(cloudflare.body.response_format, { type: "json_object" });
+  assert.deepEqual(cloudflare.body.options, { rejectIfBusy: true });
+});
+
+test("Cloudflare uses Bearer authentication and normalizes OpenAI-compatible JSON", async () => {
+  let request;
+  const response = await callAgentJson({
+    role: "release",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return {ok:true}.",
+    env: {
+      CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+      CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
+    },
+    fetchImpl: async (url, options) => {
+      request = { url, options, body: JSON.parse(options.body) };
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ok: true }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(request.options.headers.Authorization, "Bearer " + CLOUDFLARE_AI_KEY);
+  assert.equal(request.body.messages[0].role, "system");
+  assert.equal(request.body.messages[1].role, "user");
+  assert.deepEqual(response.result, { ok: true });
+  assert.equal(response.provider, "cloudflare");
+});
+
+test("Cloudflare failures are classified and daily quota or capacity errors are never retried", async () => {
+  const cases = [
+    { status: 403, code: 5035, category: "authentication_or_permission" },
+    { status: 429, code: 3036, category: "daily_quota_exhausted" },
+    { status: 429, code: 3040, category: "capacity_unavailable" },
+    { status: 503, code: 5000, category: "provider_unavailable" },
+  ];
+  for (const item of cases) {
+    let calls = 0;
+    let failure;
+    try {
+      await callAgentJson({
+        role: "developer",
+        systemPrompt: "Return JSON.",
+        userPrompt: "Return a result.",
+        env: {
+          CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+          CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
+        },
+        fetchImpl: async () => {
+          calls++;
+          return new Response(JSON.stringify({
+            errors: [{ code: item.code, message: "mock Cloudflare error" }],
+          }), { status: item.status, headers: { "content-type": "application/json" } });
+        },
+        timeoutMs: 5000,
+      });
+    } catch (error) {
+      failure = error;
+    }
+    assert.equal(calls, 1);
+    assert.equal(failure?.failures?.[0]?.category, item.category);
+    assert.equal(failure?.failures?.[0]?.provider_code, String(item.code));
+  }
+});
+
+test("Cloudflare malformed JSON and transport timeouts are classified without credential leakage", async () => {
+  const env = {
+    CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+    CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
+  };
+  let malformed;
+  try {
+    await callAgentJson({
+      role: "developer", systemPrompt: "s", userPrompt: "u", env,
+      fetchImpl: async () => new Response(JSON.stringify({
+        choices: [{ message: { content: "{not-json" } }],
+      }), { status: 200, headers: { "content-type": "application/json" } }),
+      timeoutMs: 5000,
+    });
+  } catch (error) {
+    malformed = error;
+  }
+  assert.equal(malformed?.failures?.[0]?.category, "malformed_response");
+
+  let timeout;
+  try {
+    await callAgentJson({
+      role: "developer", systemPrompt: "s", userPrompt: "u", env,
+      fetchImpl: async () => { throw new Error("Agent model request timed out."); },
+      timeoutMs: 5000,
+    });
+  } catch (error) {
+    timeout = error;
+  }
+  assert.equal(timeout?.failures?.[0]?.category, "timeout");
+  assert.equal(String(timeout?.message).includes(CLOUDFLARE_AI_KEY), false);
 });
 
 test("callAgentJson rejects non-function role validators before making a request", async () => {
