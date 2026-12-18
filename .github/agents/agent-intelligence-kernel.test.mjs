@@ -113,7 +113,7 @@ test("no-change outcomes reject missing, fabricated, duplicate, and out-of-allow
   );
 });
 
-test("coding roles prioritize Gemini 3.8 Flash, then free Flash-Lite, then Groq", () => {
+test("coding roles try free Gemini Flash models before Groq", () => {
   const routes = resolveAgentModelRoute("developer", {
     GEMINI_API_KEY: GEMINI_KEY,
     GROQ_API_KEY: GROQ_KEY,
@@ -121,6 +121,7 @@ test("coding roles prioritize Gemini 3.8 Flash, then free Flash-Lite, then Groq"
   assert.deepEqual(describeAgentModelRoute(routes), [
     { provider: "gemini", model: "gemini-3.8-flash" },
     { provider: "gemini", model: "gemini-3.5-flash-lite" },
+    { provider: "gemini", model: "gemini-3.1-flash-lite" },
     { provider: "groq", model: "openai/gpt-oss-120b" },
   ]);
 });
@@ -135,6 +136,7 @@ test("QA and Security prioritize an independent Groq model", () => {
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "gemini", model: "gemini-3.8-flash" },
       { provider: "gemini", model: "gemini-3.5-flash-lite" },
+      { provider: "gemini", model: "gemini-3.1-flash-lite" },
     ]);
   }
 });
@@ -146,7 +148,8 @@ test("secondary peer consultation prioritizes Gemini for a second independent op
   });
   assert.equal(routes[0].provider, "gemini");
   assert.equal(routes[1].provider, "gemini");
-  assert.equal(routes[2].provider, "groq");
+  assert.equal(routes[2].provider, "gemini");
+  assert.equal(routes[3].provider, "groq");
 });
 
 test("Cloudflare is excluded from active routes until its API credential is verified", () => {
