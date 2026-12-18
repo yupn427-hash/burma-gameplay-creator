@@ -204,9 +204,14 @@ export function normalizeMaintenanceEvidence({
   });
 
   const deployments = recentRuns.filter((run) =>
-    run?.name === "Build and deploy to Cloudflare Workers" &&
-    run?.event === "push" &&
-    run?.head_branch === "main"
+    run?.event === "workflow_dispatch" &&
+    run?.head_branch === "main" &&
+    (
+      (run?.name === "Build and deploy to Cloudflare Workers" &&
+        run?.path === ".github/workflows/deploy-cloudflare.yml") ||
+      (run?.name === "GitHub Build and Cloudflare Deploy" &&
+        run?.path === ".github/workflows/github-build.yml")
+    )
   ).sort((a, b) => (validTimestamp(b.created_at) || 0) - (validTimestamp(a.created_at) || 0));
   const latestDeployment = deployments[0];
   const failedDeployment = latestDeployment && ["failure", "timed_out"].includes(latestDeployment.conclusion)
