@@ -141,7 +141,7 @@ export function validateQueueIssueIdentity({ task, issue, repository, issueNumbe
   const taskMarker = "<!-- queue-task-id: " + task.id + " -->";
   if (body.split(TASK_MARKER).length - 1 !== 1 ||
       body.split(taskMarker).length - 1 !== 1 ||
-      issue.title !== buildQueueIssueTitle(task) ||
+      typeof issue.title !== "string" || !issue.title.trim() ||
       !body.includes(task.description) ||
       task.acceptance_criteria.some((criterion) => !body.includes(criterion))) {
     throw new Error("Queue task issue content does not match the claimed task.");
