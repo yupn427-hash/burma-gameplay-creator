@@ -108,14 +108,14 @@ test("Groq stops after one retry when the rate limit persists", async () => {
 
 
 test("Cloudflare Workers AI selection requires its token and account ID and pins a Free model", () => {
-  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare" }), /CLOUDFLARE_API_TOKEN/);
-  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare", CLOUDFLARE_API_TOKEN: "test-token" }), /CLOUDFLARE_ACCOUNT_ID/);
+  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare" }), /CLOUDFLARE_AI_API_TOKEN/);
+  assert.throws(() => resolveAgentProvider({ AGENT_PROVIDER: "cloudflare", CLOUDFLARE_AI_API_TOKEN: "test-token" }), /CLOUDFLARE_ACCOUNT_ID/);
   assert.throws(() => resolveAgentProvider({
-    AGENT_PROVIDER: "cloudflare", CLOUDFLARE_API_TOKEN: "test-token", CLOUDFLARE_ACCOUNT_ID: "invalid",
+    AGENT_PROVIDER: "cloudflare", CLOUDFLARE_AI_API_TOKEN: "test-token", CLOUDFLARE_ACCOUNT_ID: "invalid",
   }), /32-character hexadecimal/);
   assert.deepEqual(resolveAgentProvider({
     AGENT_PROVIDER: "cloudflare",
-    CLOUDFLARE_API_TOKEN: "test-token",
+    CLOUDFLARE_AI_API_TOKEN: "test-token",
     CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
     CLOUDFLARE_MODEL: "@cf/paid/model",
   }), {
@@ -124,6 +124,14 @@ test("Cloudflare Workers AI selection requires its token and account ID and pins
     apiKey: "test-token",
     accountId: "a".repeat(32),
   });
+});
+
+test("Cloudflare inference never reuses the Worker deployment token", () => {
+  assert.throws(() => resolveAgentProvider({
+    AGENT_PROVIDER: "cloudflare",
+    CLOUDFLARE_API_TOKEN: "deployment-token",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  }), /CLOUDFLARE_AI_API_TOKEN/);
 });
 
 test("Cloudflare Workers AI request uses its account endpoint and normalizes OpenAI-compatible usage", async () => {
