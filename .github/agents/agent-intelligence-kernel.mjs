@@ -3,6 +3,7 @@ import fs from "node:fs";
 const MODEL_CATALOG = Object.freeze({
   gemini: Object.freeze({ models: Object.freeze(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]), secret: "GEMINI_API_KEY" }),
   groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
+  cloudflare: Object.freeze({ model: "@cf/zai-org/glm-4.7-flash", secret: "CLOUDFLARE_AI_API_TOKEN", accountIdEnv: "CLOUDFLARE_ACCOUNT_ID" }),
 });
 
 const PROFILE_PATH = new URL("./agent-intelligence-profiles.json", import.meta.url);
@@ -15,7 +16,7 @@ function validateProfiles(value) {
     "pm", "architect", "developer", "recovery", "debugger", "release",
     "evolution", "qa", "security", "peer_consultation", "peer_consultation_secondary",
   ];
-  const providers = new Set(["gemini", "groq"]);
+  const providers = new Set(["gemini", "groq", "cloudflare"]);
   if (!value || value.schema_version !== 1 ||
       !value.role_provider_order || typeof value.role_provider_order !== "object" ||
       Array.isArray(value.role_provider_order)) {
@@ -29,7 +30,8 @@ function validateProfiles(value) {
     const route = value.role_provider_order[role];
     if (!Array.isArray(route) || route.length < 1 || route.length > providers.size ||
         route.some((provider) => !providers.has(provider)) ||
-        new Set(route).size !== route.length) {
+        new Set(route).size !== route.length ||
+        (route.includes("cloudflare") && route.at(-1) !== "cloudflare")) {
       throw new Error("Agent intelligence profile has an invalid provider order for role: " + role);
     }
   }
@@ -119,6 +121,11 @@ function getProviderCredentials(provider, env) {
   const definition = MODEL_CATALOG[provider];
   const apiKey = env[definition.secret];
   if (typeof apiKey !== "string" || !apiKey.trim()) return [];
+  if (provider === "cloudflare") {
+    const accountId = env[definition.accountIdEnv];
+    if (typeof accountId !== "string" || !/^[a-f0-9]{32}$/i.test(accountId)) return [];
+    return [{ provider, model: definition.model, apiKey, accountId }];
+  }
   const models = definition.models || [definition.model];
   return models.map((model) => ({ provider, model, apiKey }));
 }
@@ -289,6 +296,23 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
             ? { maxOutputTokens } : {}),
         },
       };
+    } else if (route.provider === "cloudflare") {
+      url = "https://api.cloudflare.com/client/v4/accounts/" + route.accountId + "/ai/v1/chat/completions";
+      headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + route.apiKey,
+      };
+      body = {
+        model: route.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: 0.1,
+        response_format: { type: "json_object" },
+        max_completion_tokens: maxOutputTokens || 4096,
+        options: { rejectIfBusy: true },
+      };
     } else {
       url = "https://api.groq.com/openai/v1/chat/completions";
       headers = {
@@ -323,8 +347,13 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
       throw error;
     }
     if (!response.ok) {
+      const providerError = route.provider === "cloudflare"
+        ? payload?.errors?.[0]
+        : payload?.error;
+      const providerCode = providerError?.code ?? providerError?.status ?? providerError?.type ?? null;
       const error = new Error(route.provider + " request failed with HTTP " + response.status + ".");
       error.status = response.status;
+      if (providerCode !== null) error.providerCode = String(providerCode);
       throw error;
     }
     const text = extractProviderText(route.provider, payload);
@@ -364,7 +393,7 @@ export async function callAgentJson({
 
   let routes = resolveAgentModelRoute(role, env);
   if (preferredProvider !== undefined) {
-    if (!["gemini", "groq"].includes(preferredProvider)) {
+    if (!["gemini", "groq", "cloudflare"].includes(preferredProvider)) {
       throw new Error("Unknown preferred Agent model provider: " + String(preferredProvider));
     }
     const preferredIndex = routes.findIndex((route) => route.provider === preferredProvider);
@@ -380,6 +409,18 @@ export async function callAgentJson({
   }
   const failures = [];
   const unavailableProviders = new Set();
+  const classifyFailure = (provider, error) => {
+    const status = Number.isInteger(error?.status) ? error.status : null;
+    const code = String(error?.providerCode || "");
+    if (provider === "cloudflare" && code === "3036") return "daily_quota_exhausted";
+    if (provider === "cloudflare" && code === "3040") return "capacity_unavailable";
+    if (status === 401 || status === 403) return "authentication_or_permission";
+    if (status === 429) return provider === "cloudflare" ? "rate_limit_or_quota" : "rate_limited";
+    if (status !== null && status >= 500) return "provider_unavailable";
+    if (error?.name === "AbortError" || /timed out|timeout/i.test(String(error?.message || ""))) return "timeout";
+    if (/malformed JSON|non-JSON|empty response|non-object JSON/i.test(String(error?.message || ""))) return "malformed_response";
+    return "provider_error";
+  };
   for (const route of routes) {
     if (unavailableProviders.has(route.provider)) continue;
     try {
@@ -408,20 +449,29 @@ export async function callAgentJson({
         fallback_used: failures.length > 0,
       });
     } catch (error) {
+      const category = classifyFailure(route.provider, error);
       failures.push({
         provider: route.provider,
         model: route.model,
         status: Number.isInteger(error?.status) ? error.status : null,
+        provider_code: error?.providerCode || null,
+        category,
         message: String(error?.message || "Unknown provider failure").slice(0, 240),
       });
+      if (route.provider === "cloudflare" &&
+          (category === "daily_quota_exhausted" || category === "authentication_or_permission")) {
+        unavailableProviders.add("cloudflare");
+      }
       if (route.provider === "gemini" && Number.isInteger(error?.status) &&
           ![404, 429, 500, 502, 503, 504].includes(error.status)) {
         unavailableProviders.add("gemini");
       }
     }
   }
-  throw new Error("All configured Agent model providers failed: " +
-    failures.map((failure) => failure.provider + ": " + failure.message).join(" | "));
+  const error = new Error("All configured Agent model providers failed: " +
+    failures.map((failure) => failure.provider + " [" + failure.category + "]: " + failure.message).join(" | "));
+  error.failures = failures;
+  throw error;
 }
 
 export async function callAgentPayload({
@@ -449,6 +499,7 @@ export async function callAgentPayload({
     throw new Error("Agent provider payload is missing its system or user prompt.");
   }
   const isGroqRequest = url.includes("api.groq.com/openai/v1/chat/completions");
+  const isCloudflareRequest = url.includes("api.cloudflare.com/client/v4/accounts/") && url.includes("/ai/v1/chat/completions");
   const response = await callAgentJson({
     role,
     systemPrompt,
@@ -459,6 +510,7 @@ export async function callAgentPayload({
     maxOutputTokens: body.generationConfig?.maxOutputTokens ||
       body.max_completion_tokens || body.max_tokens || 4096,
     ...(isGroqRequest ? { preferredProvider: "groq", onlyProvider: true } : {}),
+    ...(isCloudflareRequest ? { preferredProvider: "cloudflare", onlyProvider: true } : {}),
     ...(validateResult ? { validateResult } : {}),
   });
   const serialized = JSON.stringify(response.result);
@@ -490,7 +542,7 @@ export function createPeerConsultationRecord({
     throw new Error("Peer consultation must contain one or two independent responses.");
   }
   const normalized = consultations.map((item) => {
-    if (!isRecord(item) || !["gemini", "groq"].includes(item.provider) ||
+    if (!isRecord(item) || !["gemini", "groq", "cloudflare"].includes(item.provider) ||
         !(MODEL_CATALOG[item.provider]?.models || [MODEL_CATALOG[item.provider]?.model]).includes(item.model) || !isRecord(item.result) ||
         !Array.isArray(item.result.root_causes) ||
         !Array.isArray(item.result.recommended_actions) ||
