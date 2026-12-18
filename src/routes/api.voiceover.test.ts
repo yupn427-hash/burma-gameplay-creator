@@ -170,10 +170,10 @@ describe("Voice Over TTS API", () => {
 
     const response = await handleVoiceoverPost(makeRequest({
       action: "speak",
-      text: "မင်္ဂလာပါ gamers",
-      language: "mixed",
+      text: "The exact words that the creator wants the narrator to speak.",
+      language: "en",
       voice: "Kore",
-      style: "natural Burmese narrator",
+      style: "friendly conversational creator",
     }));
 
     expect(response.status).toBe(200);
