@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
+import { isQueueTaskIssue, resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
 
 const base = {
   actor: "yupn427-hash",
@@ -82,6 +82,26 @@ test("preserves owner-created app issue and explicit agent-label triggers", () =
     mode: "direct",
     issueNumber: 521,
   });
+});
+
+test("queue task issues cannot bypass same-run context verification through direct issue triggers", () => {
+  const issue = {
+    number: 42,
+    title: "Agent Task: queue-task-alpha — Queue health",
+    body: "<!-- ai-agent-task -->\\n<!-- queue-task-id: queue-task-alpha -->\\nTask details.",
+  };
+  assert.equal(isQueueTaskIssue(issue), true);
+  const result = resolveExecutionMode({
+    ...base,
+    eventName: "issues",
+    event: {
+      action: "labeled",
+      label: { name: "agent:run" },
+      issue,
+    },
+  });
+  assert.equal(result.authorized, false);
+  assert.match(result.reason, /verified same-run queue handoff/);
 });
 
 test("fails closed for non-owner, non-main, unsupported or malformed triggers", () => {
