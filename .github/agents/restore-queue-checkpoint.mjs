@@ -170,6 +170,215 @@ export function prepareQueueCheckpoint(comments, { now = Date.now() } = {}) {
   return { queue: saved.queue, state, commentId: comment.id ?? null };
 }
 
+function timestampValue(value) {
+  const parsed = Date.parse(String(value || ""));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function laterTimestamp(left, right) {
+  return Math.max(timestampValue(left), timestampValue(right));
+}
+
+function cloneOptional(value) {
+  return value === undefined ? undefined : structuredClone(value);
+}
+
+const TASK_DEFINITION_FIELDS = [
+  "title",
+  "description",
+  "priority",
+  "dependencies",
+  "acceptance_criteria",
+  "goal_id",
+  "goal_title",
+  "goal_outcome",
+  "risk",
+  "estimated_files",
+  "definition_of_done",
+  "source_proposal_id",
+  "source_proposal_kind",
+  "source_task_id",
+  "signal_type",
+  "maintenance_signal_key",
+  "source_evidence_id",
+];
+
+const TASK_RUNTIME_FIELDS = [
+  "status",
+  "attempt_count",
+  "retry_after",
+  "checkpoint",
+  "issue_url",
+  "pr_url",
+  "commit_sha",
+  "evidence",
+  "blocked_reason",
+  "last_error",
+  "last_failure_comment_id",
+  "claimed_by",
+  "started_at",
+  "updated_at",
+  "completed_at",
+  "completion_version",
+  "release_evidence_pending",
+  "release_evidence",
+];
+
+function mergeTask(seedTask, checkpointTask, seedQueueAt, checkpointQueueAt) {
+  const seedAt = timestampValue(seedTask.updated_at || seedQueueAt);
+  const checkpointAt = timestampValue(checkpointTask.updated_at || checkpointQueueAt);
+  const runtimeSource = seedAt > checkpointAt ? seedTask : checkpointTask;
+  const merged = {
+    ...structuredClone(checkpointTask),
+    ...structuredClone(seedTask),
+  };
+
+  for (const field of TASK_DEFINITION_FIELDS) {
+    if (seedTask[field] !== undefined) merged[field] = cloneOptional(seedTask[field]);
+    else if (checkpointTask[field] !== undefined) merged[field] = cloneOptional(checkpointTask[field]);
+    else delete merged[field];
+  }
+
+  for (const field of TASK_RUNTIME_FIELDS) {
+    if (runtimeSource[field] !== undefined) merged[field] = cloneOptional(runtimeSource[field]);
+    else delete merged[field];
+  }
+
+  const createdAtValues = [seedTask.created_at, checkpointTask.created_at]
+    .map(timestampValue)
+    .filter((value) => value > 0);
+  if (createdAtValues.length > 0) {
+    merged.created_at = new Date(Math.min(...createdAtValues)).toISOString();
+  }
+  return merged;
+}
+
+function mergeProviderRecords(seedResources, checkpointResources) {
+  const seedProviders = seedResources?.providers && typeof seedResources.providers === "object"
+    ? seedResources.providers
+    : {};
+  const checkpointProviders = checkpointResources?.providers && typeof checkpointResources.providers === "object"
+    ? checkpointResources.providers
+    : {};
+  const names = new Set([...Object.keys(seedProviders), ...Object.keys(checkpointProviders)]);
+  const providers = {};
+
+  for (const name of names) {
+    const seedProvider = seedProviders[name];
+    const checkpointProvider = checkpointProviders[name];
+    if (!seedProvider) {
+      providers[name] = structuredClone(checkpointProvider);
+      continue;
+    }
+    if (!checkpointProvider) {
+      providers[name] = structuredClone(seedProvider);
+      continue;
+    }
+    const seedAt = timestampValue(seedProvider.updated_at);
+    const checkpointAt = timestampValue(checkpointProvider.updated_at);
+    const runtime = seedAt > checkpointAt ? seedProvider : checkpointProvider;
+    providers[name] = {
+      ...structuredClone(runtime),
+      provider: seedProvider.provider ?? checkpointProvider.provider,
+      model: seedProvider.model ?? checkpointProvider.model,
+      tier: seedProvider.tier ?? checkpointProvider.tier,
+      limits: cloneOptional(seedProvider.limits ?? checkpointProvider.limits),
+    };
+  }
+  return providers;
+}
+
+export function mergeQueueCheckpointWithSeed(checkpoint, seedQueue, seedState, { now = Date.now() } = {}) {
+  if (!checkpoint || typeof checkpoint !== "object" ||
+      !checkpoint.queue || typeof checkpoint.queue !== "object" ||
+      !checkpoint.state || typeof checkpoint.state !== "object") {
+    throw new Error("Queue checkpoint merge requires a validated checkpoint pair.");
+  }
+  if (!seedQueue || typeof seedQueue !== "object" || Array.isArray(seedQueue) ||
+      !seedState || typeof seedState !== "object" || Array.isArray(seedState)) {
+    throw new Error("Queue checkpoint merge requires a complete repository seed pair.");
+  }
+
+  const checkpointQueue = structuredClone(checkpoint.queue);
+  const seedQueueCopy = structuredClone(seedQueue);
+  normalizeQueueDefaults(checkpointQueue, { now });
+  normalizeLegacyCompletedTasks(checkpointQueue, { now });
+  validateTaskQueue(checkpointQueue);
+  normalizeQueueDefaults(seedQueueCopy, { now });
+  normalizeLegacyCompletedTasks(seedQueueCopy, { now });
+  validateTaskQueue(seedQueueCopy);
+
+  const checkpointState = migrateState(structuredClone(checkpoint.state), { now });
+  const seedStateCopy = migrateState(structuredClone(seedState), { now });
+  validateState(checkpointState);
+  validateState(seedStateCopy);
+
+  const checkpointQueueAt = timestampValue(checkpointQueue.updated_at);
+  const seedQueueAt = timestampValue(seedQueueCopy.updated_at);
+  const checkpointTasks = new Map(checkpointQueue.tasks.map((task) => [task.id, task]));
+  const seedTasks = new Map(seedQueueCopy.tasks.map((task) => [task.id, task]));
+  const mergedTasks = checkpointQueue.tasks.map((checkpointTask) => {
+    const seedTask = seedTasks.get(checkpointTask.id);
+    return seedTask
+      ? mergeTask(seedTask, checkpointTask, seedQueueAt, checkpointQueueAt)
+      : structuredClone(checkpointTask);
+  });
+  const includedIds = new Set(mergedTasks.map((task) => task.id));
+  let addedSeedTasks = 0;
+  for (const seedTask of seedQueueCopy.tasks) {
+    if (includedIds.has(seedTask.id)) continue;
+    mergedTasks.push(structuredClone(seedTask));
+    includedIds.add(seedTask.id);
+    addedSeedTasks += 1;
+  }
+
+  const queueBase = seedQueueAt > checkpointQueueAt ? seedQueueCopy : checkpointQueue;
+  const mergedQueue = {
+    ...structuredClone(queueBase),
+    tasks: mergedTasks,
+  };
+  const latestQueueAt = Math.max(seedQueueAt, checkpointQueueAt);
+  if (latestQueueAt > 0) mergedQueue.updated_at = new Date(latestQueueAt).toISOString();
+  normalizeQueueDefaults(mergedQueue, { now });
+  normalizeLegacyCompletedTasks(mergedQueue, { now });
+  validateTaskQueue(mergedQueue);
+
+  const checkpointStateAt = Math.max(
+    timestampValue(checkpointState.last_checkpoint?.at),
+    timestampValue(checkpointState.resources?.updated_at),
+  );
+  const seedStateAt = Math.max(
+    timestampValue(seedStateCopy.last_checkpoint?.at),
+    timestampValue(seedStateCopy.resources?.updated_at),
+  );
+  const stateBase = seedStateAt > checkpointStateAt ? seedStateCopy : checkpointState;
+  const mergedState = structuredClone(stateBase);
+  mergedState.safety = cloneOptional(seedStateCopy.safety ?? stateBase.safety);
+  mergedState.quota = {
+    ...structuredClone(stateBase.quota),
+    policy: seedStateCopy.quota?.policy ?? stateBase.quota?.policy,
+    daily_exhaustion: seedStateCopy.quota?.daily_exhaustion ?? stateBase.quota?.daily_exhaustion,
+    monthly_exhaustion: seedStateCopy.quota?.monthly_exhaustion ?? stateBase.quota?.monthly_exhaustion,
+  };
+  mergedState.resources = {
+    ...structuredClone(stateBase.resources),
+    policy: seedStateCopy.resources?.policy ?? stateBase.resources?.policy,
+    providers: mergeProviderRecords(seedStateCopy.resources, stateBase.resources),
+    updated_at: new Date(Math.max(
+      timestampValue(seedStateCopy.resources?.updated_at),
+      timestampValue(checkpointState.resources?.updated_at),
+    ) || now).toISOString(),
+  };
+  validateState(mergedState);
+
+  return {
+    queue: mergedQueue,
+    state: mergedState,
+    addedSeedTasks,
+    mergedTaskCount: mergedTasks.length,
+  };
+}
+
 export function serializeQueueCheckpoint(queue, state, { now = Date.now() } = {}) {
   if (!queue || typeof queue !== "object" || Array.isArray(queue)) {
     throw new Error("Queue checkpoint serialization requires a queue object.");
@@ -217,8 +426,34 @@ export async function restoreQueueCheckpoint(comments, { root = process.cwd(), n
   const prepared = prepareQueueCheckpoint(comments, { now });
   if (!prepared) return null;
 
-  await writeQueueStatePair(queuePath, prepared.queue, statePath, prepared.state);
-  return { commentId: prepared.commentId, queueTasks: prepared.queue.tasks.length, migrated: prepared.state.resources !== undefined };
+  let seedQueue = null;
+  let seedState = null;
+  try {
+    seedQueue = JSON.parse(await fs.readFile(queuePath, "utf8"));
+    seedState = JSON.parse(await fs.readFile(statePath, "utf8"));
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    if (seedQueue !== null || seedState !== null) {
+      throw new Error("Repository queue seed pair is incomplete; refusing partial checkpoint merge.");
+    }
+  }
+
+  const merged = seedQueue && seedState
+    ? mergeQueueCheckpointWithSeed(prepared, seedQueue, seedState, { now })
+    : {
+        queue: prepared.queue,
+        state: prepared.state,
+        addedSeedTasks: 0,
+        mergedTaskCount: prepared.queue.tasks.length,
+      };
+
+  await writeQueueStatePair(queuePath, merged.queue, statePath, merged.state);
+  return {
+    commentId: prepared.commentId,
+    queueTasks: merged.queue.tasks.length,
+    addedSeedTasks: merged.addedSeedTasks,
+    migrated: merged.state.resources !== undefined,
+  };
 }
 
 async function main() {
