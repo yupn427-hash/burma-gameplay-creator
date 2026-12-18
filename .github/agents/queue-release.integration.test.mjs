@@ -33,6 +33,9 @@ const workflowRun = (name, headSha, event, id, headBranch) => ({
   head_sha: headSha,
   event,
   head_branch: headBranch,
+  ...(name === "Build and deploy to Cloudflare Workers"
+    ? { path: ".github/workflows/deploy-cloudflare.yml" }
+    : {}),
   status: "completed",
   conclusion: "success",
   created_at: "2026-12-05T01:00:00.000Z",
@@ -65,10 +68,10 @@ function providers({ includeReleaseRuns }) {
         ];
       }
       if (event === "push" && sha === mergeSha && includeReleaseRuns) {
-        return [
-          workflowRun("CI", mergeSha, "push", 21, "main"),
-          workflowRun("Build and deploy to Cloudflare Workers", mergeSha, "push", 22, "main"),
-        ];
+        return [workflowRun("CI", mergeSha, "push", 21, "main")];
+      }
+      if (event === "workflow_dispatch" && sha === mergeSha && includeReleaseRuns) {
+        return [workflowRun("Build and deploy to Cloudflare Workers", mergeSha, "workflow_dispatch", 22, "main")];
       }
       return [];
     },
