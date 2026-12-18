@@ -24,6 +24,8 @@ const sourceRun = {
 const pmJob = { name: "PM Agent - Issue analysis and plan", conclusion: "success" };
 const plan = {
   continue: true,
+  goal: "Verify the Voice Over style is metadata only.",
+  acceptance_criteria: ["The exact script is preserved in the TTS payload."],
   files_to_change: [
     "src/routes/voiceover.tsx",
     "src/routes/api.voiceover.ts",
@@ -189,4 +191,14 @@ test("rejects a source run that was not triggered by the task Issue", () => {
     sourceRun: { ...sourceRun, event: "workflow_dispatch" },
   });
   assert.equal(result.valid, false);
+});
+
+test("rejects a PM plan without a bounded goal and acceptance criteria", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    plan: { continue: true, files_to_change: ["src/routes/voiceover.test.tsx"] },
+    changedFiles: ["src/routes/voiceover.test.tsx"],
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issueText) => issueText.includes("PM plan")));
 });
