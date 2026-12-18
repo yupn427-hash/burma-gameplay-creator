@@ -24,8 +24,19 @@ const DANGEROUS_PATTERNS = [
 ];
 
 function sourceExtension(path) {
-  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md)$/i.test(path);
+  return /\.(?:[cm]?js|tsx?|jsx?|json|css|md|ya?ml)$/i.test(path);
 }
+
+function workflowSource(path) {
+  return /\.ya?ml$/i.test(path);
+}
+
+const WORKFLOW_PATTERNS = [
+  { severity: "high", name: "Broad workflow write permissions", pattern: /^\s*permissions:\s*write-all\s*$/i },
+  { severity: "high", name: "Privileged pull_request_target trigger", pattern: /^\s*pull_request_target\s*:/i },
+  { severity: "high", name: "Unpinned remote workflow action", pattern: /^\s*uses:\s*[^/\s]+\/[^@\s]+@(?:main|master|latest)\s*$/i },
+  { severity: "high", name: "Remote shell script execution", pattern: /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash)\b/i },
+];
 
 function executableSource(path) {
   return /\.(?:[cm]?js|tsx?|jsx?)$/i.test(path);
@@ -50,7 +61,7 @@ export function scanAddedLines(unifiedDiff) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
         const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
-        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : SECRET_PATTERNS;
+        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : SECRET_PATTERNS;
         for (const item of patterns) {
           if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
@@ -85,7 +96,7 @@ export function scanSourceFiles(files) {
   const findings = [];
   for (const file of files) {
     if (!sourceExtension(file.path)) continue;
-    const patterns = executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : SECRET_PATTERNS;
+    const patterns = executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : SECRET_PATTERNS;
     const lines = file.content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
