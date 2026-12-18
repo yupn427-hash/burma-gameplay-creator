@@ -58,7 +58,7 @@ jobs:
           BENCHMARK_PROVIDERS: cloudflare
           BENCHMARK_REPORT_SUFFIX: cloudflare
           BENCHMARK_OPTIONAL_PROVIDER: "true"
-          CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
+          CLOUDFLARE_AI_API_TOKEN: "${{ secrets.CLOUDFLARE_AI_API_TOKEN }}"
           CLOUDFLARE_ACCOUNT_ID: "${{ vars.CLOUDFLARE_ACCOUNT_ID }}"
         run: node .github/agents/non-gemini-model-benchmark.mjs
 
