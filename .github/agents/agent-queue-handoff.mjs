@@ -26,7 +26,10 @@ function validateTask(task) {
     throw new Error("Queue task ID is invalid.");
   }
   if (typeof task.title !== "string" || !task.title.trim() || task.title.length > 180 ||
-      /[\r\n\u0000-\u001f]/.test(task.title)) {
+      /[\r\n\u0000-\u001f]/.test(task.title) ||
+      task.title.includes(TASK_MARKER) ||
+      task.title.includes("<!-- queue-task-id:") ||
+      task.title.includes("<!-- agent-queue-attempt-v1:")) {
     throw new Error("Queue task title is invalid.");
   }
   if (typeof task.description !== "string" || !task.description.trim() ||
@@ -36,7 +39,12 @@ function validateTask(task) {
     throw new Error("Queue task description is invalid or contains reserved handoff markers.");
   }
   if (!Array.isArray(task.acceptance_criteria) || task.acceptance_criteria.length === 0 ||
-      task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) {
+      task.acceptance_criteria.some((item) =>
+        typeof item !== "string" || !item.trim() ||
+        item.includes(TASK_MARKER) ||
+        item.includes("<!-- queue-task-id:") ||
+        item.includes("<!-- agent-queue-attempt-v1:")
+      )) {
     throw new Error("Queue task acceptance criteria are invalid.");
   }
   if (task.risk !== undefined && typeof task.risk !== "string") {
