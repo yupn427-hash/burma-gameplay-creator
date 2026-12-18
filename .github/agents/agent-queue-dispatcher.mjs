@@ -93,6 +93,11 @@ function readEvent() {
   return readJson(eventPath);
 }
 
+export function isQueueTaskIssue(issue) {
+  return typeof issue?.body === "string" &&
+    /<!-- queue-task-id: [a-z0-9][a-z0-9-]{2,63} -->/.test(issue.body);
+}
+
 export function resolveExecutionMode({
   eventName,
   actor,
@@ -109,6 +114,9 @@ export function resolveExecutionMode({
   if (eventName === "issues") {
     const action = event.action;
     const issue = event.issue || {};
+    if (isQueueTaskIssue(issue)) {
+      return { authorized: false, mode: "none", reason: "Queue-created task issues can only run through the verified same-run queue handoff." };
+    }
     const openedAppIssue = action === "opened" &&
       typeof issue.title === "string" &&
       issue.title.startsWith("app-issue-");
@@ -474,6 +482,24 @@ async function main() {
       return;
     }
     if (mode.mode === "direct") {
+      if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") {
+        const issue = getIssue(mode.issueNumber, context.repository);
+        if (issue.pull_request || issue.state !== "open" ||
+            !String(issue.title || "").trim() || !String(issue.body || "").trim() ||
+            isQueueTaskIssue(issue)) {
+          writeOutputs({
+            authorized: "false",
+            queue_mode: "false",
+            claimed: "false",
+            issue_number: "",
+            task_id: "",
+            attempt_count: "",
+            context_artifact_run_id: "",
+          });
+          writeSummary(["## Agent Team", "", "Manual direct execution was rejected: the target must be an open non-queue issue with a title and body."]);
+          return;
+        }
+      }
       writeOutputs({
         authorized: "true",
         queue_mode: "false",
