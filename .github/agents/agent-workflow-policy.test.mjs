@@ -629,3 +629,15 @@ test("DEV emits actionable bounded model-schema diagnostics and concrete JSON ex
   assert.match(workflow, /exact source quote for every acceptance criterion/);
   assert.match(workflow, /If uncertain, do not claim no_change/);
 });
+
+
+test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe path policy", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const policyImport = 'import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";';
+  assert.ok(workflow.split(policyImport).length - 1 >= 6);
+  assert.match(workflow, /\.filter\(isAllowedAgentPath\)/);
+  assert.match(workflow, /treeLines\.filter\(isAllowedAgentPath\)/);
+  assert.match(workflow, /plan\.files_to_change\.some\(\(file\) => !isAllowedAgentPath\(file\)\)/);
+  assert.match(workflow, /changed\.some\(p=>!allowed\.has\(p\)\|\|!isAllowedAgentPath\(p\)\)/);
+  assert.equal(workflow.includes('.startsWith("src/")'), false);
+});
