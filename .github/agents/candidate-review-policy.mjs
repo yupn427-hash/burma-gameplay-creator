@@ -36,7 +36,7 @@ export function parseCandidateReviewRequest({ actor, repositoryOwner, requestIss
 
   const requiredKeys = ["TASK_ISSUE_NUMBER", "CANDIDATE_BRANCH", "EXPECTED_HEAD_SHA", "SOURCE_RUN_ID"];
   const values = new Map();
-  for (const line of String(requestIssue.body || "").split(/\\r?\\n/)) {
+  for (const line of String(requestIssue.body || "").split(/\r?\n/)) {
     const match = line.match(/^([A-Z_]+)=(.*)$/);
     if (!match || !requiredKeys.includes(match[1])) continue;
     if (values.has(match[1])) throw new Error("Candidate review request contains a duplicate " + match[1] + " field.");
