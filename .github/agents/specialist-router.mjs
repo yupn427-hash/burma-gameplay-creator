@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { isAllowedAgentPath } from "./agent-file-policy.mjs";
 
 const RULES = [
@@ -160,7 +162,7 @@ export function routeSpecialistsFromFiles(planPath, outputPath = "specialist-rou
   return result;
 }
 
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], "file:").href) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [planPath = "plan.json", outputPath = "specialist-routing.json"] = process.argv.slice(2);
   const result = routeSpecialistsFromFiles(planPath, outputPath);
   console.log(JSON.stringify({
