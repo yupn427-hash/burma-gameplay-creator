@@ -102,7 +102,7 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, dev, recovery, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
@@ -352,7 +352,7 @@ test("Architect verifies the actual selected source files before approving a PM 
   const end = workflow.indexOf("\n  dev:", start);
   assert.ok(start >= 0 && end > start);
   const architect = workflow.slice(start, end);
-  assert.match(architect, /const sourceEvidence=plan\.files_to_change\.map/);
+  assert.match(architect, /const sourceEvidence=reviewFiles\.map/);
   assert.match(architect, /SOURCE FILE:/);
   assert.match(architect, /actual contents/);
   assert.match(architect, /selected file is unrelated/);
