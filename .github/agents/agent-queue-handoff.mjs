@@ -37,6 +37,16 @@ function validateTask(task) {
       task.acceptance_criteria.some((item) => typeof item !== "string" || !item.trim())) {
     throw new Error("Queue task acceptance criteria are invalid.");
   }
+  if (task.risk !== undefined && typeof task.risk !== "string") {
+    throw new Error("Queue task risk must be a string when present.");
+  }
+  if (task.checkpoint !== undefined && typeof task.checkpoint !== "string") {
+    throw new Error("Queue task checkpoint must be a string when present.");
+  }
+  if (task.dependencies !== undefined &&
+      (!Array.isArray(task.dependencies) || task.dependencies.some((item) => typeof item !== "string"))) {
+    throw new Error("Queue task dependencies must be an array of task IDs.");
+  }
   if (!Number.isSafeInteger(task.attempt_count) || task.attempt_count < 1) {
     throw new Error("Queue task attempt_count must be a positive safe integer.");
   }
