@@ -48,7 +48,7 @@ const WORKFLOW_PATTERNS = [
 ];
 
 function executableSource(path) {
-  return /\.(?:[cm]?[jt]sx?|[cm]?js|html|svg|xml)$/i.test(path);
+  return /\.(?:[cm]?[jt]sx?|[cm]?js|json|css|ya?ml|html|svg|xml)$/i.test(path);
 }
 
 const SHELL_PATTERNS = [
@@ -76,7 +76,7 @@ export function scanAddedLines(unifiedDiff) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
         const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
-        const patterns = executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
+        const patterns = workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
         for (const item of patterns) {
           if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
