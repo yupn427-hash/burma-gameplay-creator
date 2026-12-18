@@ -39,6 +39,17 @@ test("single workflow exposes owner issue, manual queue and scheduled queue exec
   assert.match(workflow, /^  release:/m);
   assert.match(workflow, /^  queue-finalize:/m);
   assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs finalize"));
+  assert.ok(workflow.includes("name: Verify owner-authorized queue context and task issue"));
+  assert.ok(workflow.includes("validateDispatcherRun"));
+  assert.ok(workflow.includes("verifyContext"));
+  assert.ok(workflow.includes("validateQueueIssueHandoff"));
+  assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY.*CLOUDFLARE_AI_API_TOKEN/);
+  const issueNumberConsumers = workflow.split(/(?=^  [a-z][a-z0-9_-]+:\\n)/m)
+    .filter((block) => block.includes("needs.prepare.outputs.issue_number"));
+  assert.ok(issueNumberConsumers.length >= 6);
+  for (const block of issueNumberConsumers) {
+    assert.match(block, /^    needs:.*\\bprepare\\b/m);
+  }
   assert.doesNotMatch(workflow, /^  workflow_call:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /autonomous-agent-queue\.yml|self-driving-roadmap-orchestrator\.yml/);
