@@ -460,7 +460,12 @@ jobs:
           git add --all --pathspec-from-file=/tmp/dev-changed-files.nul --pathspec-file-nul
           if git diff --cached --quiet; then echo "::error::DEV produced no staged changes."; exit 1; fi
           git commit -m "fix: implement issue #$ISSUE_NUMBER"
-          git push --force origin "$BRANCH"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            git push --force-with-lease="refs/heads/$BRANCH:$(git rev-parse "origin/$BRANCH")" origin "$BRANCH"
+          else
+            git push origin "$BRANCH"
+          fi
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
       - name: Record DEV outcome for Recovery
         id: outcome
