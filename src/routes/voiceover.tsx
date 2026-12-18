@@ -11,6 +11,7 @@ import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, split
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
 import { appendVoiceoverMonitorEvent, classifyVoiceoverError, parseVoiceoverMonitoring, summarizeVoiceoverMonitoring, VOICEOVER_MONITORING_KEY, type VoiceoverGenerationOutcome } from "@/lib/voiceover-monitoring";
+import { applyVoiceoverPronunciationDictionary, parseVoiceoverPronunciationDictionary, VOICEOVER_PRONUNCIATION_DICTIONARY_KEY } from "@/lib/voiceover-pronunciation";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -66,6 +67,18 @@ export function Page() {
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
   const [pronunciationGuide, setPronunciationGuide] = useState("");
+  const [pronunciationDictionaryText, setPronunciationDictionaryText] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const pronunciationDictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+  const pronunciationPreview = pronunciationDictionary.errors.length === 0
+    ? applyVoiceoverPronunciationDictionary(script, pronunciationDictionary.entries)
+    : null;
   const [paragraphDirections, setParagraphDirections] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
@@ -150,6 +163,17 @@ export function Page() {
   };
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
+  useEffect(() => {
+    try {
+      if (pronunciationDictionaryText.trim()) {
+        window.localStorage.setItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY, pronunciationDictionaryText);
+      } else {
+        window.localStorage.removeItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY);
+      }
+    } catch {
+      // Keep the dictionary available in this session when browser storage is unavailable.
+    }
+  }, [pronunciationDictionaryText]);
   useEffect(() => {
     let active = true;
     void loadVoiceoverProjects(window.localStorage.getItem(VOICEOVER_HISTORY_KEY))
@@ -469,12 +493,18 @@ export function Page() {
   const regenerateSelectedSentence = async () => {
     const sentence = scriptSentences[selectedSentenceIndex];
     if (!sentence || busy !== null) return;
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
+      return;
+    }
+    const spokenSentence = applyVoiceoverPronunciationDictionary(sentence, dictionary.entries).text;
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
     try {
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudioWithRetry({ action: "speak", text: sentence, language, voice, style: delivery }, controller.signal);
+      const blob = await callAudioWithRetry({ action: "speak", text: spokenSentence, language, voice, style: delivery }, controller.signal);
       const url = URL.createObjectURL(blob);
       clearSentencePreview();
       setSentencePreviewBlob(blob);
@@ -699,6 +729,13 @@ export function Page() {
 
   const generateVoice = async () => {
     if (script.trim().length < 2) return;
+    const requestedScript = script.trim();
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
+      return;
+    }
+    const spokenScript = applyVoiceoverPronunciationDictionary(requestedScript, dictionary.entries).text;
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
@@ -706,7 +743,6 @@ export function Page() {
     const generationStartedAt = Date.now();
     let generatedChunkCount = 0;
     try {
-      const requestedScript = script.trim();
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
         id: projectId,
@@ -733,8 +769,8 @@ export function Page() {
         }
       });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
-      const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
+      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const chunks = splitVoiceoverText(spokenScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
       generatedChunkCount = chunks.length;
 
@@ -769,7 +805,7 @@ export function Page() {
       for (const chunk of chunks) {
         if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
         const chunkLocation = locateVoiceoverChunkParagraph(
-          requestedScript,
+          spokenScript,
           chunk.text,
           chunkSearchOffset,
           lastParagraphIndex,
@@ -897,8 +933,11 @@ export function Page() {
         : language === "mixed"
           ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
           : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
+      const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+      if (dictionary.errors.length > 0) throw new Error(dictionary.errors[0]);
+      const spokenSample = applyVoiceoverPronunciationDictionary(sample, dictionary.entries).text;
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudioWithRetry({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const blob = await callAudioWithRetry({ action: "speak", text: spokenSample, language, voice, style: delivery }, controller.signal);
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
@@ -1243,6 +1282,21 @@ export function Page() {
         <label className="block space-y-1 text-sm font-medium">{en ? "Pronunciation guide (optional)" : "အသံထွက်လမ်းညွှန် (မဖြစ်မနေ မဟုတ်ပါ)"}
           <textarea disabled={busy !== null} className="field min-h-16 w-full" maxLength={80} value={pronunciationGuide} onChange={(event) => { setPronunciationGuide(event.target.value); clearAudio(); }} placeholder={en ? "Example: Shangguan = Shang-gwan; Xiao Qiao = Shyao Chyao" : "ဥပမာ - Shangguan နဲ့ Xiao Qiao တို့ရဲ့ အသံထွက်ကို ဘယ်လိုဖတ်ရမယ်ဆိုတာ ရေးပါ။"} />
           <span className="block text-[11px] text-muted-foreground">{pronunciationGuide.length}/80 · {en ? "Short names and pronunciation hints only." : "Hero အမည်နဲ့ အသံထွက်ညွှန်ကြားချက်တိုတို ထည့်ပါ။"}</span>
+        </label>
+        <label className="block space-y-1 text-sm font-medium">{en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
+          <textarea
+            disabled={busy !== null}
+            className="field min-h-28 w-full font-mono text-xs"
+            maxLength={4000}
+            value={pronunciationDictionaryText}
+            onChange={(event) => { setPronunciationDictionaryText(event.target.value); clearAudio(); }}
+            placeholder={en ? "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One" : "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One"}
+            aria-label={en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
+          />
+          <span className="block text-[11px] text-muted-foreground">{en ? "One rule per line: original text => spoken form. Applied to TTS only; your visible script stays unchanged. Saved in this browser and reused across projects." : "တစ်ကြောင်းလျှင် စည်းမျဉ်းတစ်ခု — မူရင်းစာသား => ဖတ်စေလိုသောပုံစံ။ TTS အသံထုတ်ရာမှာသာ ပြောင်းပြီး မူရင်း Script ကို မပြောင်းပါ။ ဒီ Browser ထဲမှာ သိမ်းပြီး Project အားလုံးမှာ ပြန်သုံးနိုင်ပါတယ်။"}</span>
+          {pronunciationDictionary.errors.length > 0
+            ? <ul role="alert" className="list-disc pl-5 text-xs text-destructive">{pronunciationDictionary.errors.map((error) => <li key={error}>{error}</li>)}</ul>
+            : <p role="status" className="text-xs text-muted-foreground">{en ? `${pronunciationDictionary.entries.length} rule(s) saved · ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} substitution(s) match this script.` : `စည်းမျဉ်း ${pronunciationDictionary.entries.length} ခု သိမ်းထားသည် · ဒီ Script ထဲတွင် အစားထိုးမည့်နေရာ ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} ခု တွေ့သည်။`}</p>}
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
