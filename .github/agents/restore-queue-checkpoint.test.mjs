@@ -12,6 +12,7 @@ import {
   recoverQueueStatePair,
   restoreQueueCheckpoint,
   selectLatestTrustedCheckpoint,
+  serializeQueueCheckpoint,
   writeQueueStatePair,
 } from "./restore-queue-checkpoint.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
@@ -81,6 +82,34 @@ test("normalizes missing retry_after fields before strict durable queue validati
   assert.equal(prepared.queue.tasks[0].retry_after, null);
   assert.equal(prepared.queue.updated_at, new Date(NOW).toISOString());
   assert.doesNotThrow(() => validateTaskQueue(prepared.queue));
+});
+
+test("serializes a bounded SHA-256-verified checkpoint that round-trips through restore", () => {
+  const originalQueue = structuredClone(queue);
+  const marker = serializeQueueCheckpoint(queue, legacyState, { now: NOW });
+  assert.match(marker, /^<!-- agent-queue-state-v2:[a-f0-9]{64}:[A-Za-z0-9+/]+={0,2} -->$/);
+  assert.ok(marker.length <= 60000);
+  assert.deepEqual(queue, originalQueue);
+
+  const prepared = prepareQueueCheckpoint([{
+    id: 99,
+    user: { login: "github-actions[bot]", type: "Bot" },
+    body: marker,
+  }], { now: NOW });
+  assert.deepEqual(prepared.queue, queue);
+  assert.equal(prepared.state.resources.policy, "free-tier-only");
+  assert.equal(prepared.state.quota.policy, "free-tier-only");
+});
+
+test("rejects invalid queue or resource state before serializing a checkpoint", () => {
+  assert.throws(
+    () => serializeQueueCheckpoint({ schema_version: 1, tasks: [{ id: "invalid" }] }, legacyState, { now: NOW }),
+    /task|queue/i,
+  );
+  assert.throws(
+    () => serializeQueueCheckpoint(queue, { schema_version: 99 }, { now: NOW }),
+    /state/i,
+  );
 });
 
 test("migrates legacy state and validates the complete checkpoint before restore", () => {
