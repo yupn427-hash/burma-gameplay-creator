@@ -119,6 +119,43 @@ export function buildQueueAttemptMarker({ taskId, attemptCount, runId } = {}) {
   return "<!-- agent-queue-attempt-v1:" + taskId + ":" + attempt + ":" + run + " -->";
 }
 
+export function validateQueueIssueIdentity({ task, issue, repository, issueNumber } = {}) {
+  const repo = repositoryName(repository);
+  const number = positiveInteger(issueNumber, "issueNumber");
+  validateTask(task);
+  const expectedUrl = "https://github.com/" + repo + "/issues/" + number;
+  if (task.issue_url !== expectedUrl) {
+    throw new Error("Queue task is not linked to the requested canonical issue.");
+  }
+  if (!issue || typeof issue !== "object" || Array.isArray(issue) ||
+      issue.pull_request || issue.number !== number || issue.state !== "open" ||
+      issue.html_url !== expectedUrl) {
+    throw new Error("Queue task issue is not the expected open issue in this repository.");
+  }
+  const allowedAuthors = new Set([BOT_LOGIN, String(repo.split("/")[0]).toLowerCase()]);
+  if (!allowedAuthors.has(String(issue.user?.login || "").toLowerCase())) {
+    throw new Error("Queue task issue was not created by the repository owner or GitHub Actions bot.");
+  }
+
+  const body = typeof issue.body === "string" ? issue.body : "";
+  const taskMarker = "<!-- queue-task-id: " + task.id + " -->";
+  if (body.split(TASK_MARKER).length - 1 !== 1 ||
+      body.split(taskMarker).length - 1 !== 1 ||
+      issue.title !== buildQueueIssueTitle(task) ||
+      !body.includes(task.description) ||
+      task.acceptance_criteria.some((criterion) => !body.includes(criterion))) {
+    throw new Error("Queue task issue content does not match the claimed task.");
+  }
+
+  return {
+    valid: true,
+    repository: repo,
+    issue_number: number,
+    issue_url: expectedUrl,
+    task_id: task.id,
+  };
+}
+
 export function validateQueueIssueHandoff({
   queue,
   issue,
@@ -142,26 +179,14 @@ export function validateQueueIssueHandoff({
   if (task.attempt_count !== attempt) throw new Error("Queue handoff attempt count does not match the claimed task.");
   if (task.claimed_by !== "github-actions:" + run) throw new Error("Queue handoff claim does not match the current workflow run.");
 
-  const expectedUrl = "https://github.com/" + repo + "/issues/" + number;
-  if (task.issue_url !== expectedUrl) throw new Error("Queue handoff task is not linked to the requested canonical issue.");
-  if (!issue || typeof issue !== "object" || Array.isArray(issue) ||
-      issue.pull_request || issue.number !== number || issue.state !== "open" ||
-      issue.html_url !== expectedUrl) {
-    throw new Error("Queue handoff issue is not the expected open issue in this repository.");
-  }
-  const allowedAuthors = new Set([BOT_LOGIN, String(ownerLogin || "").trim().toLowerCase()].filter(Boolean));
-  if (!allowedAuthors.has(String(issue.user?.login || "").toLowerCase())) {
-    throw new Error("Queue handoff issue was not created by the repository owner or GitHub Actions bot.");
-  }
-
-  const body = typeof issue.body === "string" ? issue.body : "";
-  const taskMarker = "<!-- queue-task-id: " + task.id + " -->";
-  if (body.split(TASK_MARKER).length - 1 !== 1 ||
-      body.split(taskMarker).length - 1 !== 1 ||
-      issue.title !== buildQueueIssueTitle(task) ||
-      !body.includes(task.description) ||
-      task.acceptance_criteria.some((criterion) => !body.includes(criterion))) {
-    throw new Error("Queue handoff issue content does not match the claimed task.");
+  const identity = validateQueueIssueIdentity({
+    task,
+    issue,
+    repository: repo,
+    issueNumber: number,
+  });
+  if (ownerLogin && String(ownerLogin).toLowerCase() !== repo.split("/")[0].toLowerCase()) {
+    throw new Error("Queue handoff owner identity does not match the repository owner.");
   }
 
   if (!Array.isArray(comments)) throw new Error("Queue handoff issue comments must be an array.");
@@ -177,11 +202,7 @@ export function validateQueueIssueHandoff({
   }
 
   return {
-    valid: true,
-    repository: repo,
-    issue_number: number,
-    issue_url: expectedUrl,
-    task_id: task.id,
+    ...identity,
     attempt_count: attempt,
     run_id: run,
   };
