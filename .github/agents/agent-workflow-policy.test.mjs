@@ -574,13 +574,13 @@ test("workflow stages do not retry Groq after the shared router already exhauste
 test("owner-created app-issue tickets and explicit owner labels start the Agent Team", async () => {
   const workflow = await readWorkflow();
   const dispatcher = await readFile(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
-  assert.match(workflow, /issues:\\s*\\n\\s*types:\\s*\\[opened, labeled\\]/);
-  assert.match(workflow, /github\\.actor == github\\.repository_owner/);
-  assert.match(dispatcher, /eventName === "issues"/);
-  assert.match(dispatcher, /action === "opened"/);
-  assert.match(dispatcher, /issue\\.title\\.startsWith\\("app-issue-"\\)/);
-  assert.match(dispatcher, /action === "labeled"/);
-  assert.match(dispatcher, /"agent:run", "agent-task"/);
+  assert.ok(workflow.includes("types: [opened, labeled]"));
+  assert.ok(workflow.includes("github.actor == github.repository_owner"));
+  assert.ok(dispatcher.includes('eventName === "issues"'));
+  assert.ok(dispatcher.includes('action === "opened"'));
+  assert.ok(dispatcher.includes('issue.title.startsWith("app-issue-")'));
+  assert.ok(dispatcher.includes('action === "labeled"'));
+  assert.ok(dispatcher.includes('"agent:run", "agent-task"'));
 });
 
 
