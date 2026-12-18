@@ -2,7 +2,7 @@ import path from "node:path";
 import { isAllowedAgentPath } from "./agent-file-policy.mjs";
 
 const IMPORT_PATTERN = /\bfrom\s*["'](\.{1,2}\/[^"']+)["']|\bimport\s*["'](\.{1,2}\/[^"']+)["']|\bimport\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)|\brequire\s*\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g;
-const RESOLUTION_EXTENSIONS = ["", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css", ".md", ".yml", ".yaml"];
+const RESOLUTION_EXTENSIONS = ["", ".d.ts", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json", ".css", ".html", ".svg", ".xml", ".txt", ".sh", ".md", ".yml", ".yaml"];
 const INDEX_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"];
 
 function isTestPath(file) {
