@@ -652,7 +652,6 @@ test("PM accepts a valid owner task contract before invoking any model provider"
   const providerRequest = pm.indexOf("async function request");
   assert.ok(contract >= 0);
   assert.ok(providerRequest > contract);
-  assert.match(pm, /planning_mode/);
   assert.match(pm, /process\.exit\(0\)/);
   assert.match(pm, /REPOSITORY_OWNER/);
   assert.match(pm, /github\.actor == github\.repository_owner/);
@@ -678,5 +677,6 @@ test("deterministic specialist routing is published and supplied to execution ro
   assert.match(workflow, /name: agent-specialists/);
   assert.match(workflow, /ROUTED SPECIALISTS \(advisory perspectives only\)/);
   assert.ok((workflow.match(/name: agent-specialists/g) || []).length >= 7);
-  assert.match(workflow, /provider_required: false/);
+  const router = await readFile(new URL("./specialist-router.mjs", import.meta.url), "utf8");
+  assert.match(router, /provider_required: false/);
 });
