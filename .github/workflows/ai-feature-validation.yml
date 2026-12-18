@@ -75,8 +75,11 @@ jobs:
 
       - name: Run Agent Team policy and provider tests with networking disabled
         run: |
-          docker run --rm --network none \
-            --volume "$GITHUB_WORKSPACE:/workspace" \
+          docker run --rm --network none --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" \
             --workdir /workspace \
             agent-team-tests \
             sh -c 'node --test .github/agents/*.test.mjs'
