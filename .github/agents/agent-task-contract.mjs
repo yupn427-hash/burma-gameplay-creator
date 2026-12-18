@@ -35,7 +35,7 @@ function validatePathList(paths, trackedFiles, label, max) {
 
 export function buildDeterministicPlan(issue, trackedFiles, repositoryOwner) {
   const body = String(issue?.body || "");
-  const matches = [...body.matchAll(CONTRACT_PATTERN)];
+  const matches = [...body.matchAll(new RegExp(CONTRACT_PATTERN.source, "g"))];
   if (!matches.length) return null;
   if (matches.length !== 1) throw new Error("Issue must contain exactly one AGENT_TASK_CONTRACT block.");
 
