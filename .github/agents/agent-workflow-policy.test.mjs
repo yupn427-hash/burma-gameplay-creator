@@ -407,7 +407,12 @@ test("scheduled provider-free maintenance remains read-only and independent of m
   assert.match(workflow, /permissions:\s*[\r\n]+\s*actions:\s*read[\r\n]+\s*contents:\s*read/);
   assert.match(workflow, /persist-credentials:\s*false/);
   assert.match(workflow, /collect-maintenance-evidence\.mjs/);
+  assert.match(workflow, /reconcile-agent-queue\.mjs/);
+  assert.match(workflow, /queue-reconciliation\.patch/);
+  assert.match(workflow, /queue-proposal/);
   assert.match(workflow, /discovery-report\.mjs/);
+  assert.match(workflow, /issues:\s*read/);
+  assert.match(workflow, /pull-requests:\s*read/);
   assert.match(workflow, /retention-days:\s*30/);
   assert.doesNotMatch(workflow, /secrets\.|GEMINI_API_KEY|GROQ_API_KEY|CLOUDFLARE|OPENAI_API_KEY/);
   assert.doesNotMatch(workflow, /contents:\s*write|actions:\s*write|issues:\s*write|pull-requests:\s*write/);
