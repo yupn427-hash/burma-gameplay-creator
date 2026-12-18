@@ -20,7 +20,7 @@ async function readKernel() {
 
 test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /^on:\n  schedule:\n    - cron: "47 0 \\* \\* \\*"\n  issues:\n    types: \\[opened, labeled\\]\n  workflow_dispatch:/m);
+  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "47 0 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
   assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /required: false/);
