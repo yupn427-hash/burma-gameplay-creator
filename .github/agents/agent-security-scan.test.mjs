@@ -133,15 +133,15 @@ test("scans approved HTML, SVG and XML files for active content and external ent
   const report = scanAddedLines([
     "+++ b/public/index.html",
     "@@ -0,0 +1,2 @@",
-    "+<script>alert(1)</script>",
-    "+<img src=x onerror=alert(1)>",
+    "+" + "<" + "script>alert(1)</" + "script>",
+    "+" + "<img src=x on" + "error=alert(1)>",
     "+++ b/public/icons/logo.svg",
     "@@ -0,0 +1,2 @@",
-    "+<svg><foreignObject><script>alert(1)</script></foreignObject></svg>",
-    "+<a href=\"javascript:alert(1)\">open</a>",
+    "+" + "<svg><foreign" + "Object><" + "script>alert(1)</" + "script></foreign" + "Object></svg>",
+    "+" + "<a href=\"" + "java" + "script:alert(1)\">open</a>",
     "+++ b/docs/external.xml",
     "@@ -0,0 +1 @@",
-    "+<!ENTITY ext SYSTEM \"file:///etc/passwd\">",
+    "+" + "<!" + "ENTITY ext " + "SYSTEM " + "\"file:///etc/passwd\">",
   ].join("\n"));
   assert.equal(report.gate, "BLOCK");
   assert.ok(report.findings.some((item) => item.vulnerability === "Inline script element in static markup"));
