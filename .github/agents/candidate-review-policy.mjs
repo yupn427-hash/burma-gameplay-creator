@@ -7,6 +7,7 @@ function validBranchName(value) {
     value.length <= 240 &&
     !value.startsWith("-") &&
     !value.startsWith("/") &&
+    !value.startsWith("refs/") &&
     !value.endsWith("/") &&
     !value.endsWith(".") &&
     !value.includes("..") &&
