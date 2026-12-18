@@ -28,7 +28,8 @@ function canonicalAgentRole(role) {
   return canonicalRole;
 }
 
-// Alias-specific settings take precedence over the owning core Agent's route.\nfunction configuredProviderForRole(role, env) {
+// Alias-specific settings take precedence over the owning core Agent's route.
+function configuredProviderForRole(role, env) {
   const canonicalRole = canonicalAgentRole(role);
   const keys = [...new Set([
     "AGENT_PROVIDER_" + String(role).toUpperCase(),
