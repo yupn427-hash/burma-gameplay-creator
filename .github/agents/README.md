@@ -1,10 +1,10 @@
 # AI Agent Team
 
-This repository uses an Owner-controlled Agent Team with automated execution for the trusted roadmap orchestrator. The standalone Queue Dispatcher `workflow_dispatch` remains Owner-only and prepares one task plus its context artifact; the scheduled or Owner-started Self-Driving Roadmap Orchestrator calls the dispatcher as a reusable workflow and automatically invokes AI Agent Team for a claimed task. Direct AI Agent Team `workflow_dispatch` remains Owner-only, and reusable calls are accepted only through the same-run orchestrator handoff. App Audit is a separate Manual-only, read-only workflow. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
+This repository uses an Owner-governed, general-purpose Software Engineering Agent Team. It continuously maintains project health and can plan and execute bounded work across application engineering, quality, security, operations and product maintenance. AI providers are replaceable workers for reasoning and code generation, not control-plane dependencies. The standalone Queue Dispatcher `workflow_dispatch` remains Owner-only and prepares one task plus its context artifact; the scheduled or Owner-started Self-Driving Roadmap Orchestrator calls the dispatcher as a reusable workflow and automatically invokes AI Agent Team for a claimed task. Direct AI Agent Team `workflow_dispatch` remains Owner-only, and reusable calls are accepted only through the same-run orchestrator handoff. App Audit is a separate Manual-only, read-only workflow. The Task Center setup and required server-side GitHub token are documented in [docs/agent-task-center-setup.md](../../docs/agent-task-center-setup.md).
 
 1. **Chief / Coordinator** inspects the task and repository context, defines acceptance criteria, and routes only materially relevant specialists.
 2. **Developer** proposes complete file updates on an isolated branch using the repository's current source, tests, package manifest and configuration as the implementation source of truth.
-3. **Independent Reviewer** runs separate QA and Security review tracks in parallel. QA checks every acceptance criterion and evidence; Security checks trust boundaries, secrets, permissions and data handling. Both must approve.
+3. **Independent Reviewer** runs deterministic QA and Security tracks in parallel. QA is determined by real test/build exit codes and evidence. Security is determined by exact-diff provenance, path policy and deterministic secret/dangerous-pattern scans. AI review is advisory only.
 4. **CI** runs the applicable build, type-check, lint, project tests, Agent maintenance tests and browser smoke checks. These automated checks are distinct from the review tracks.
 5. **Debugger** is invoked only for bounded, evidenced validation repairs. It uses the same strict Developer output contract and cannot expand the approved file set.
 6. After independent QA, Security and deterministic validation pass, the workflow publishes an isolated, non-draft PR. The separate PR validation workflow checks the exact tested commit and required CI/E2E checks. There is no additional GitHub Environment approval or Ready for Review transition. Only the Owner may review and merge the PR; production deployment remains a separate, explicitly authorized action.
@@ -14,7 +14,7 @@ The workflow creates a normal PR on an isolated branch only after its internal Q
 ## Validated Agent handoffs
 
 Every model-backed Agent transition uses the strict envelope in `agent-handoff.mjs`:
-`task_id`, `run_id`, `attempt`, `source_agent`, `target_agent`, and a deterministic SHA-256 idempotency key. Handoff outputs are parsed and validated against the target Agent's existing response contract before they can be consumed by the next stage. Invalid or missing output fails closed.
+`task_id`, `run_id`, `attempt`, `source_agent`, `target_agent`, and a deterministic SHA-256 idempotency key. Handoff outputs are parsed and validated against the target Agent's existing response contract before they can be consumed by the next stage. Invalid or missing model output blocks only the model-dependent task stage; deterministic QA, Security, provenance checks, queue recovery and maintenance continue independently.
 
 A single handoff is dispatched at most once per process and has a 120-second timeout. The Agent Team also reserves a deterministic task/attempt idempotency marker on the task issue before generation; the workflow concurrency group serializes identical task attempts, and a reused attempt fails closed. The durable task queue remains the retry authority and caps a task at four attempts; a handoff itself is not automatically retried. Gemini transport retries remain separately bounded by the existing Gemini request helper. Timeout abort signals are passed to the provider request.
 
@@ -27,7 +27,7 @@ APP_AUDIT_OWNER_APPROVAL=YES
 
 The first handoff is accepted only when the workflow actor matches `GITHUB_REPOSITORY_OWNER`, and the approval is bound to that task ID and exact report hash. The task enters through Chief; App Audit itself never triggers Developer. The App Audit workflow remains manual-only and read-only.
 
-Agents cannot merge or deploy. QA and Security approval remain independent required gates; missing, malformed, or negative approval evidence blocks the gate. Merge and production deployment remain Owner-controlled.
+Agents cannot merge or deploy. QA and Security approval remain independent required gates; missing, malformed, or negative deterministic evidence blocks the gate. Model-provider availability is never used as a substitute for, or prerequisite to, these checks. Merge and production deployment remain Owner-controlled.
 
 ## Pull-request validation and manual merge
 

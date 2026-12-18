@@ -776,53 +776,30 @@ jobs:
           echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
           echo "Vitest exit code: $test_status"
           exit 0
-      - name: QA Agent - analyze test evidence with isolated AI credentials
+      - name: QA Agent - derive the result from deterministic Vitest evidence
         id: qa
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           TEST_STATUS: ${{ steps.test.outputs.test_status }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { callAgentJson } from "./.github/agents/agent-intelligence-kernel.mjs";
-          const testStatus=Number(process.env.TEST_STATUS);
-          if(!Number.isInteger(testStatus))throw Error("QA test step did not provide a valid exit code.");
-          const log=fs.readFileSync("test.log","utf8");
-          const system=fs.readFileSync(".github/agents/prompts/qa.md","utf8");
-          const logLines=log.split(/\r?\n/);
-          const diagnostics=logLines.filter(line=>/not ok|FAIL|failed|error|Error:|AssertionError|# tests|# pass|# fail/i.test(line)).slice(-80);
-          let result={failed_tests:[]};
-          if(testStatus!==0){
-            const prompt="TEST EXIT CODE: "+testStatus+"\nFAILURE/SUMMARY LINES:\n"+diagnostics.join("\n")+"\n\nLAST 60 LOG LINES:\n"+logLines.slice(-60).join("\n");
-            try{
-              const response=await callAgentJson({
-                role:"qa",
-                systemPrompt:system,
-                userPrompt:prompt,
-                env:{
-                  GEMINI_API_KEY:process.env.GEMINI_API_KEY,
-                  GROQ_API_KEY:process.env.GROQ_API_KEY,
-                },
-                maxOutputTokens:1024,
-                timeoutMs:45000,
-                validateResult:(value)=>Array.isArray(value.failed_tests)&&value.failed_tests.length<=30&&value.failed_tests.every((item)=>typeof item==="string"&&item.trim()&&item.length<=300)
-              });
-              console.log("QA_MODEL_ROUTE "+JSON.stringify({provider:response.provider,model:response.model,fallback_used:response.fallback_used}));
-              if(Array.isArray(response.result.failed_tests))result=response.result;
-              else console.error("QA Agent response schema invalid; using deterministic failure lines.");
-            }catch(error){
-              console.error("All QA analysis providers failed; using deterministic test log evidence:",String(error));
-            }
-          }
-          const passed=testStatus===0;
-          const failedTests=passed?[]:(result.failed_tests.length?result.failed_tests:diagnostics);
-          const qaResult={passed,failed_tests:failedTests,log_path:"test.log",source:testStatus===0?"vitest-exit-code":"ai-or-log-fallback"};
-          fs.writeFileSync("qa.json",JSON.stringify(qaResult,null,2));
-          fs.writeFileSync("fail.json",JSON.stringify({passed,failed_tests:failedTests,last_100_lines:logLines.slice(-100),log_path:"test.log"},null,2));
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,"passed="+String(passed)+"\n");
-          console.log("QA gate result from Vitest exit code: "+String(passed));
+          const testStatus = Number(process.env.TEST_STATUS);
+          if (!Number.isInteger(testStatus)) throw new Error("QA test step did not provide a valid exit code.");
+          const log = fs.readFileSync("test.log", "utf8");
+          const lines = log.split(/\r?\n/);
+          const diagnostics = lines.filter((line) => /not ok|FAIL|failed|error|Error:|AssertionError|# tests|# pass|# fail/i.test(line)).slice(-80);
+          const passed = testStatus === 0;
+          const result = {
+            passed,
+            failed_tests: passed ? [] : (diagnostics.length ? diagnostics : lines.slice(-40)),
+            log_path: "test.log",
+            source: "vitest-exit-code-and-log"
+          };
+          fs.writeFileSync("qa.json", JSON.stringify(result, null, 2) + "\n");
+          fs.writeFileSync("fail.json", JSON.stringify({ ...result, last_100_lines: lines.slice(-100) }, null, 2) + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "passed=" + String(passed) + "\n");
+          console.log("QA gate result from Vitest exit code: " + String(passed));
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
@@ -837,11 +814,11 @@ jobs:
           retention-days: 30
 
   security-gate:
-    name: Security Gate - independent blocking review
+    name: Security Gate - deterministic independent review
     needs: [dev, recovery, debugger]
     if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && (needs.debugger.result == 'success' || needs.debugger.result == 'skipped') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
     outputs:
@@ -849,54 +826,68 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.dev.outputs.branch || needs.recovery.outputs.branch || 'main' }}
+          ref: ${{ needs.dev.outputs.branch || needs.recovery.outputs.branch }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Security Agent - scan patch and classify with mandatory AI verdict
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-plan
+      - name: Security Gate - validate exact diff scope and deterministic findings
         id: security
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DEV_NO_CHANGE: ${{ needs.dev.outputs.dev_no_change }}
           DEBUGGER_REPAIRED: ${{ needs.debugger.outputs.repaired }}
         run: |
           set -euo pipefail
           git fetch origin main
-          git diff origin/main...HEAD > /tmp/security.diff
-          if [[ "${DEV_NO_CHANGE:-false}" == "true" && "${DEBUGGER_REPAIRED:-false}" != "true" ]]; then
-            if [[ -s /tmp/security.diff ]]; then echo "::error::No-change checkpoint unexpectedly contains a diff."; exit 1; fi
-            printf '{"is_safe":true,"issues":[],"no_change":true}\n' > security.json
-            echo "is_safe=true" >> "$GITHUB_OUTPUT"
-            echo "Security Gate verified an empty no-change checkpoint; no modified code requires a model review."
-            exit 0
-          fi
-          grep -Ein '(sk-|ghp_|AKIA|password[[:space:]]*=|api_key[[:space:]]*=)' /tmp/security.diff > flagged-secrets.txt || true
-          grep -Ein '(eval[[:space:]]*\(|innerHTML|\+.*SELECT|SELECT.*\+|\+.*INSERT|INSERT.*\+)' /tmp/security.diff > flagged-dangerous.txt || true
+          git diff --unified=0 origin/main...HEAD > /tmp/security.diff
+          git diff --name-only origin/main...HEAD > /tmp/security-files.txt
           node --input-type=module <<'NODE'
           import fs from "node:fs";
-          import { callAgentJson } from "./.github/agents/agent-intelligence-kernel.mjs";
-          const flags=["flagged-secrets.txt","flagged-dangerous.txt"].map(p=>fs.readFileSync(p,"utf8")).join("\n");
-          const diff=fs.readFileSync("/tmp/security.diff","utf8").slice(0,18000);
-          const system=fs.readFileSync(".github/agents/prompts/security.md","utf8");
-          const prompt="FLAGGED LINES:\n"+(flags||"No grep matches.")+"\n\nDIFF CONTEXT:\n"+diff;
-          const response=await callAgentJson({
-            role:"security",
-            systemPrompt:system,
-            userPrompt:prompt,
-            env:{
-              GEMINI_API_KEY:process.env.GEMINI_API_KEY,
-              GROQ_API_KEY:process.env.GROQ_API_KEY,
-            },
-            maxOutputTokens:1024,
-            timeoutMs:90000,
-            validateResult:(value)=>typeof value.is_safe==="boolean"&&Array.isArray(value.issues)&&value.issues.length<=30&&value.issues.every((item)=>typeof item==="string"&&item.trim()&&item.length<=500)
-          });
-          console.log("SECURITY_MODEL_ROUTE "+JSON.stringify({provider:response.provider,model:response.model,fallback_used:response.fallback_used}));
-          const result=response.result;
-          if(typeof result.is_safe!=="boolean"||!Array.isArray(result.issues))throw Error("Security Agent response missing explicit is_safe boolean or issues array; gate fails closed.");
-          fs.writeFileSync("security.json",JSON.stringify(result,null,2));
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,"is_safe="+String(result.is_safe)+"\n");
-          if(!result.is_safe){fs.writeFileSync("security-fail.json",JSON.stringify({flagged_lines:flags,issues:result.issues},null,2));throw Error("Security Gate blocked this change: "+result.issues.join("; "));}
+          import { execFileSync } from "node:child_process";
+          import { scanAddedLines } from "./.github/agents/agent-security-scan.mjs";
+          const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+          const diff = fs.readFileSync("/tmp/security.diff", "utf8");
+          const changedFiles = fs.readFileSync("/tmp/security-files.txt", "utf8").split(/\r?\n/).filter(Boolean);
+          const allowed = new Set(plan.files_to_change || []);
+          const noChange = process.env.DEV_NO_CHANGE === "true" && process.env.DEBUGGER_REPAIRED !== "true";
+          const issues = [];
+          if (!Array.isArray(plan.files_to_change) || allowed.size < 1 || allowed.size > 5 ||
+              allowed.size !== plan.files_to_change.length ||
+              plan.files_to_change.some((file) => !file.startsWith("src/") || /(^|\/)(auth|database|supabase|secrets?)(\/|$)|routeTree\.gen|\.env/i.test(file))) {
+            issues.push("PM allowlist is missing, duplicated, oversized, or includes a protected path.");
+          }
+          if (noChange) {
+            if (changedFiles.length || diff.trim()) issues.push("No-change checkpoint unexpectedly contains a diff.");
+          } else if (!changedFiles.length || changedFiles.some((file) => !allowed.has(file))) {
+            issues.push("Candidate diff is empty or changes files outside the exact PM allowlist.");
+          }
+          const scan = scanAddedLines(diff);
+          if (scan.gate !== "PASS") issues.push("Deterministic source scan found blocking security patterns.");
+          const commitSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          const baseSha = execFileSync("git", ["merge-base", "origin/main", "HEAD"], { encoding: "utf8" }).trim();
+          const result = {
+            schema_version: 1,
+            reviewer: "deterministic-agent-security",
+            is_safe: issues.length === 0,
+            commit_sha: commitSha,
+            base_sha: baseSha,
+            changed_files: changedFiles,
+            no_change: noChange,
+            issues,
+            findings: scan.findings,
+            limitations: [
+              "This gate applies deterministic added-line secret and dangerous-pattern rules plus exact PM path-scope validation.",
+              "It is not a substitute for human review, dependency analysis, runtime penetration testing, or a complete security audit."
+            ]
+          };
+          fs.writeFileSync("security.json", JSON.stringify(result, null, 2) + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "is_safe=" + String(result.is_safe) + "\n");
+          console.log(JSON.stringify({ is_safe: result.is_safe, commit_sha: commitSha, finding_count: scan.findings.length, issue_count: issues.length }));
+          if (!result.is_safe) {
+            fs.writeFileSync("security-fail.json", JSON.stringify(result, null, 2) + "\n");
+            throw new Error("Security Gate blocked this exact commit: " + issues.join("; "));
+          }
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
@@ -905,11 +896,11 @@ jobs:
           path: |
             security.json
             security-fail.json
-            flagged-secrets.txt
-            flagged-dangerous.txt
           if-no-files-found: warn
           overwrite: true
           retention-days: 30
+
+
 
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 5 attempts)

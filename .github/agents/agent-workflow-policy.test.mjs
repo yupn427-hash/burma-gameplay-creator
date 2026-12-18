@@ -69,7 +69,7 @@ test("DEV does not run route generation, build, or deployment commands", async (
   assert.match(dev, /gh auth setup-git/);
 });
 
-test("Security Gate is a blocking independent verdict and fails closed", async () => {
+test("Security Gate is deterministic, exact-diff scoped, provider-independent and fails closed", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  security-gate:");
   const end = workflow.indexOf("\n  debugger:", start);
@@ -78,10 +78,11 @@ test("Security Gate is a blocking independent verdict and fails closed", async (
   const gate = workflow.slice(start, end);
   assert.match(gate, /needs: \[dev, recovery, debugger\]/);
   assert.match(gate, /outputs:\n      is_safe: \$\{\{ steps\.security\.outputs\.is_safe \}\}/);
-  assert.match(gate, /typeof result\.is_safe!==\"boolean\"/);
-  assert.match(gate, /Array\.isArray\(result\.issues\)/);
-  assert.match(gate, /gate fails closed/);
-  assert.match(gate, /if\(!result\.is_safe\)/);
+  assert.match(gate, /scanAddedLines/);
+  assert.match(gate, /plan\.files_to_change/);
+  assert.match(gate, /commit_sha/);
+  assert.doesNotMatch(gate, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
+  assert.match(gate, /if \(!result\.is_safe\)/);
 });
 
 test("Debugger is limited to QA failures and cannot repair Security Gate failures", async () => {
@@ -144,14 +145,13 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
   assert.match(workflow, /max_completion_tokens:2048/);
-  assert.match(workflow, /maxOutputTokens:1024/);
   assert.match(workflow, /reasoning_effort:"low"/);
   assert.match(workflow, /function normalizePatch\(value\)/);
   assert.match(workflow, /DEV patch metadata/);
   assert.match(workflow, /Recovery patch metadata/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
-  assert.match(workflow, /FAILURE\/SUMMARY LINES/);
+  assert.match(workflow, /const diagnostics = lines\.filter/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply","--recount","--check/);
@@ -174,28 +174,27 @@ test("PM and Architect retry malformed model responses with the secondary provid
 });
 
 
-test("QA Vitest process never receives AI provider credentials", async () => {
+test("QA Vitest and verdict run without AI provider credentials", async () => {
   const workflow = await readWorkflow();
   const qaStart = workflow.indexOf("\n  qa:");
   const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
-  const testStep = qa.slice(qa.indexOf("QA - install and run Vitest without AI credentials"), qa.indexOf("QA Agent - analyze test evidence"));
-  assert.ok(testStep.length > 0);
-  assert.doesNotMatch(testStep, /GEMINI_API_KEY|GROQ_API_KEY/);
+  assert.match(qa, /QA - install and run Vitest without AI credentials/);
+  assert.match(qa, /QA Agent - derive the result from deterministic Vitest evidence/);
   assert.match(qa, /TEST_STATUS: \$\{\{ steps\.test\.outputs\.test_status \}\}/);
-  assert.match(qa, /QA Agent - analyze test evidence with isolated AI credentials/);
+  assert.doesNotMatch(qa, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
 });
 
 
 
-test("QA pass/fail is determined by the real Vitest exit code, not model JSON", async () => {
+test("QA pass/fail and diagnostics are fully deterministic and use no model credentials", async () => {
   const workflow = await readWorkflow();
   const qaStart = workflow.indexOf("\n  qa:");
   const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
-  assert.match(qa, /const passed=testStatus===0/);
-  assert.match(qa, /All QA analysis providers failed; using deterministic test log evidence/);
-  assert.match(qa, /QA Agent response schema invalid; using deterministic failure lines/);
+  assert.match(qa, /const passed = testStatus === 0/);
+  assert.match(qa, /vitest-exit-code-and-log/);
+  assert.doesNotMatch(qa, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
 });
 
 
@@ -249,14 +248,15 @@ test("CI retains Agent module syntax checks, maintenance tests and isolated Chec
 });
 
 
-test("active Agent Team uses the upgraded model and independent peer consultation", async () => {
+test("active Agent Team keeps provider-backed generation separate from deterministic QA and Security", async () => {
   const workflow = await readWorkflow();
   assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
   assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
   assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
-  assert.match(workflow, /callAgentJson\(\{\s*role:"qa"/);
-  assert.match(workflow, /callAgentJson\(\{\s*role:"security"/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
+  assert.match(workflow, /scanAddedLines/);
   for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
     assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
   }
@@ -282,37 +282,37 @@ test("Agent self-evolution is measurable and cannot change its immutable safety 
 });
 
 
-test("active Agent prompts are externalized into self-evolvable, policy-guarded files", async () => {
+test("provider-backed Agent prompts are externalized while QA and Security remain deterministic", async () => {
   const workflow = await readWorkflow();
-  for (const role of ["peer-consultation", "recovery", "qa", "security"]) {
+  for (const role of ["peer-consultation", "recovery"]) {
     assert.match(workflow, new RegExp("prompts/" + role + "\\.md"));
     const prompt = await readFile(new URL("./prompts/" + role + ".md", import.meta.url), "utf8");
     assert.ok(prompt.trim().length > 100);
   }
+  assert.match(workflow, /scanAddedLines/);
+  assert.match(workflow, /vitest-exit-code-and-log/);
+  assert.doesNotMatch(workflow, /prompts\/qa\.md|prompts\/security\.md/);
   assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
   assert.match(workflow, /symlink escaped the repository root/);
 });
 
 
-test("all active Agent roles validate their response schema before provider fallback", async () => {
+test("only model-backed planning, coding and repair roles use provider response schemas", async () => {
   const workflow = await readWorkflow();
   for (const marker of [
     'role: "pm"',
     'role:"architect"',
     'role:"developer"',
     'role:"recovery"',
-    'role:"qa"',
-    'role:"security"',
     'role:"debugger"',
     'role:"release"',
   ]) {
     assert.ok(workflow.includes(marker), "Missing routed role " + marker);
   }
+  assert.doesNotMatch(workflow, /role:"qa"|role:"security"/);
   assert.match(workflow, /validatePlan\(value\);\s*return true/);
   assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
   assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
-  assert.match(workflow, /validateResult:\(value\)=>Array\.isArray\(value\.failed_tests\)/);
-  assert.match(workflow, /validateResult:\(value\)=>typeof value\.is_safe==="boolean"/);
   assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
 });
 
@@ -611,7 +611,8 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
-  assert.match(workflow, /Security Gate verified an empty no-change checkpoint/);
+  assert.match(workflow, /if \(noChange\)/);
+  assert.match(workflow, /No-change checkpoint unexpectedly contains a diff/);
   assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
