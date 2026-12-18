@@ -225,8 +225,8 @@ const TASK_RUNTIME_FIELDS = [
 ];
 
 function mergeTask(seedTask, checkpointTask, seedQueueAt, checkpointQueueAt) {
-  const seedAt = timestampValue(seedTask.updated_at || seedQueueAt);
-  const checkpointAt = timestampValue(checkpointTask.updated_at || checkpointQueueAt);
+  const seedAt = timestampValue(seedTask.updated_at);
+  const checkpointAt = timestampValue(checkpointTask.updated_at);
   const runtimeSource = seedAt > checkpointAt ? seedTask : checkpointTask;
   const merged = {
     ...structuredClone(checkpointTask),
@@ -315,7 +315,6 @@ export function mergeQueueCheckpointWithSeed(checkpoint, seedQueue, seedState, {
 
   const checkpointQueueAt = timestampValue(checkpointQueue.updated_at);
   const seedQueueAt = timestampValue(seedQueueCopy.updated_at);
-  const checkpointTasks = new Map(checkpointQueue.tasks.map((task) => [task.id, task]));
   const seedTasks = new Map(seedQueueCopy.tasks.map((task) => [task.id, task]));
   const mergedTasks = checkpointQueue.tasks.map((checkpointTask) => {
     const seedTask = seedTasks.get(checkpointTask.id);
@@ -363,7 +362,7 @@ export function mergeQueueCheckpointWithSeed(checkpoint, seedQueue, seedState, {
   mergedState.resources = {
     ...structuredClone(stateBase.resources),
     policy: seedStateCopy.resources?.policy ?? stateBase.resources?.policy,
-    providers: mergeProviderRecords(seedStateCopy.resources, stateBase.resources),
+    providers: mergeProviderRecords(seedStateCopy.resources, checkpointState.resources),
     updated_at: new Date(Math.max(
       timestampValue(seedStateCopy.resources?.updated_at),
       timestampValue(checkpointState.resources?.updated_at),
@@ -426,16 +425,20 @@ export async function restoreQueueCheckpoint(comments, { root = process.cwd(), n
   const prepared = prepareQueueCheckpoint(comments, { now });
   if (!prepared) return null;
 
-  let seedQueue = null;
-  let seedState = null;
-  try {
-    seedQueue = JSON.parse(await fs.readFile(queuePath, "utf8"));
-    seedState = JSON.parse(await fs.readFile(statePath, "utf8"));
-  } catch (error) {
-    if (error?.code !== "ENOENT") throw error;
-    if (seedQueue !== null || seedState !== null) {
-      throw new Error("Repository queue seed pair is incomplete; refusing partial checkpoint merge.");
+  const readSeedFile = async (filePath) => {
+    try {
+      return JSON.parse(await fs.readFile(filePath, "utf8"));
+    } catch (error) {
+      if (error?.code === "ENOENT") return null;
+      throw error;
     }
+  };
+  const [seedQueue, seedState] = await Promise.all([
+    readSeedFile(queuePath),
+    readSeedFile(statePath),
+  ]);
+  if ((seedQueue === null) !== (seedState === null)) {
+    throw new Error("Repository queue seed pair is incomplete; refusing partial checkpoint merge.");
   }
 
   const merged = seedQueue && seedState
