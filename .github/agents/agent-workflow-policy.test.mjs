@@ -641,3 +641,42 @@ test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe p
   assert.match(workflow, /changed\.some\(p=>!allowed\.has\(p\)\|\|!isAllowedAgentPath\(p\)\)/);
   assert.equal(workflow.includes('.startsWith("src/")'), false);
 });
+
+
+test("PM accepts a valid owner task contract before invoking any model provider", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const pmStart = workflow.indexOf("\n  pm:");
+  const architectStart = workflow.indexOf("\n  architect:", pmStart);
+  const pm = workflow.slice(pmStart, architectStart);
+  const contract = pm.indexOf("const deterministicPlan = buildDeterministicPlan");
+  const providerRequest = pm.indexOf("async function request");
+  assert.ok(contract >= 0);
+  assert.ok(providerRequest > contract);
+  assert.match(pm, /planning_mode/);
+  assert.match(pm, /process\.exit\(0\)/);
+  assert.match(pm, /REPOSITORY_OWNER/);
+  assert.match(pm, /github\.actor == github\.repository_owner/);
+});
+
+test("Architect uses deterministic evidence and bypasses providers for owner contracts", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const architectStart = workflow.indexOf("\n  architect:");
+  const devStart = workflow.indexOf("\n  dev:", architectStart);
+  const architect = workflow.slice(architectStart, devStart);
+  const deterministic = architect.indexOf('if (plan.planning_mode === "owner-explicit-contract")');
+  const providerRequest = architect.indexOf("async function req");
+  assert.ok(deterministic >= 0);
+  assert.ok(providerRequest > deterministic);
+  assert.match(architect, /validateDeterministicArchitecture/);
+  assert.match(architect, /reviewFiles\.map/);
+  assert.match(architect, /no model provider was called/);
+});
+
+test("deterministic specialist routing is published and supplied to execution roles", async () => {
+  const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  assert.match(workflow, /node \.github\/agents\/specialist-router\.mjs plan\.json specialist-routing\.json/);
+  assert.match(workflow, /name: agent-specialists/);
+  assert.match(workflow, /ROUTED SPECIALISTS \(advisory perspectives only\)/);
+  assert.ok((workflow.match(/name: agent-specialists/g) || []).length >= 7);
+  assert.match(workflow, /provider_required: false/);
+});
