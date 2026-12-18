@@ -1,4 +1,5 @@
 const SHA_PATTERN = /^[a-f0-9]{40}$/i;
+import { isAllowedAgentPath } from "./agent-file-policy.mjs";
 const INVALID_BRANCH_CHARACTERS = new Set(["~", "^", ":", "?", "*", "[", "]", "\\"]);
 
 function validBranchName(value) {
@@ -17,12 +18,7 @@ function validBranchName(value) {
 }
 
 function validSourcePath(value) {
-  if (typeof value !== "string" || !value.startsWith("src/") || value.includes("\\")) return false;
-  const segments = value.split("/");
-  if (segments.some((segment) => !segment || segment === "." || segment === "..")) return false;
-  if (segments.some((segment) => ["auth", "database", "supabase", "secret", "secrets"].includes(segment.toLowerCase()))) return false;
-  if (/routeTree\.gen|\.env|\.(?:pem|key)$/i.test(value)) return false;
-  return /\.(?:[cm]?[jt]sx?)$/i.test(value);
+  return isAllowedAgentPath(value) && /\.(?:[cm]?[jt]sx?|json|md|css|ya?ml)$/i.test(value);
 }
 
 export function parseCandidateReviewRequest({ actor, repositoryOwner, requestIssue }) {
