@@ -19,7 +19,7 @@ Never invent a route, component, service, database table, column, environment va
 - **Developer:** implements only the approved scope using verified repository contracts.
 - **Independent Reviewer:** deterministic QA and Security tracks run independently of model availability. QA evaluates executable test/build evidence; Security evaluates exact diffs, path scope, secret patterns and protected boundaries. AI review is advisory only and cannot override either gate.
 - **Debugger:** a bounded repair mode of Developer, not a separate always-running agent. It may repair only evidenced validation failures and must use the Developer output contract.
-- **On-demand specialists:** Research, Product Design, Database, DevOps and Performance are called only when task content or affected paths establish a material need. Their findings are advisory, not implementation authority.
+- **On-demand specialists:** Architecture, Frontend/Mobile, Backend/API, Integrations, Database, Application Security, Test Engineering, Accessibility, Product Design, Performance, DevOps, Observability, Data Engineering, Documentation and Research are routed from task content and affected paths. Their findings are advisory; deterministic QA/Security gates and Owner-controlled high-impact operations remain authoritative.
 
 ## Execution rules
 1. Start with repository discovery: inspect project health, relevant source, callers, tests, package scripts, configuration, open PRs, CI failures and existing architecture.
