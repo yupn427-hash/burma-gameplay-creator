@@ -151,8 +151,10 @@ test("rejects malformed policy input", () => {
 
 test("candidate review workflow is owner-only and runs QA and Security without provider credentials", async () => {
   const workflow = await readFile(new URL("../workflows/agent-candidate-review.yml", import.meta.url), "utf8");
-  assert.match(workflow, /^on:\n  workflow_dispatch:/m);
+  assert.match(workflow, /^on:\n  issues:\n    types: \[opened\]\n  workflow_dispatch:/m);
   assert.match(workflow, /github\.actor == github\.repository_owner/);
+  assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'agent-candidate-review-'\)/);
+  assert.match(workflow, /parseCandidateReviewRequest/);
   for (const input of ["issue_number", "candidate_branch", "expected_head_sha", "source_run_id"]) {
     assert.match(workflow, new RegExp("^      " + input + ":", "m"));
   }
