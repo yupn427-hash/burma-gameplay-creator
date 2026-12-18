@@ -248,7 +248,7 @@ jobs:
     outputs:
       is_safe: ${{ steps.scan.outputs.is_safe }}
     steps:
-      - name: Check out the exact candidate commit
+      - name: Check out trusted policy at the workflow commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
