@@ -331,13 +331,16 @@ jobs:
           if [[ -f /tmp/candidate-report/candidate-security-verdict.json ]]; then
             verdict="$(cat /tmp/candidate-report/candidate-security-verdict.json)"
           fi
-          body="## Independent Agent Candidate Review
+          body="$(cat <<EOF
+          ## Independent Agent Candidate Review
 
-          - Candidate commit: `$CANDIDATE_SHA`
-          - QA: `$QA_RESULT` (passed=`$QA_PASSED`)
-          - Security: `$verdict`
+          - Candidate commit: $CANDIDATE_SHA
+          - QA: $QA_RESULT (passed=$QA_PASSED)
+          - Security: $verdict
 
-          This review runs without Gemini/Groq credentials. It does not merge, deploy, or change the candidate branch. Security PASS is limited to the deterministic policy and is not a complete penetration test or human code review."
+          This review runs without Gemini/Groq credentials. It does not merge, deploy, or change the candidate branch. Security PASS is limited to the deterministic policy and is not a complete penetration test or human code review.
+          EOF
+          )"
           if [[ -n "$ISSUE_NUMBER" ]]; then
             gh issue comment "$ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "$body"
           fi
