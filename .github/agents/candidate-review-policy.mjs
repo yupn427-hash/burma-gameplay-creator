@@ -57,6 +57,8 @@ export function validateCandidateReview(input) {
       runRepository !== repository ||
       run.path !== ".github/workflows/ai-agent-team.yml" ||
       run.head_branch !== "main" ||
+      run.event !== "issues" ||
+      run.display_title !== issue?.title ||
       !SHA_PATTERN.test(String(run.head_sha || "")) ||
       String(run.actor?.login || "").toLowerCase() !== owner ||
       run.status !== "completed") {
