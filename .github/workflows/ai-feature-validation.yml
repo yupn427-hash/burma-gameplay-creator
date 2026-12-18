@@ -65,8 +65,21 @@ jobs:
             node --check "$file"
           done
 
-      - name: Run Agent Team policy and provider tests
-        run: node --test .github/agents/*.test.mjs
+      - name: Build isolated Agent Team test image
+        run: |
+          cat > "$RUNNER_TEMP/agent-tests.Dockerfile" <<'DOCKERFILE'
+          FROM node:24-bookworm-slim
+          RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+          docker build --tag agent-team-tests --file "$RUNNER_TEMP/agent-tests.Dockerfile" "$RUNNER_TEMP"
+
+      - name: Run Agent Team policy and provider tests with networking disabled
+        run: |
+          docker run --rm --network none \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace \
+            agent-team-tests \
+            node --test .github/agents/*.test.mjs
 
       - name: Run tests
         run: bun run test
