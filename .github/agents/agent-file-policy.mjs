@@ -39,6 +39,7 @@ function isProtectedSegment(segment) {
   const value = segment.toLowerCase();
   const base = value.split(".")[0];
   return PROTECTED_SEGMENTS.has(base) ||
+    /(?:^|[._-])(?:auth|supabase|database|migrations|secrets?|credentials?|private)(?:[._-]|$)/i.test(value) ||
     /^\.env(?:\.|$)/i.test(value) ||
     /^routetree\.gen(?:\.|$)/i.test(value) ||
     /^(?:deploy|deployment)(?:[-_.]|$)/i.test(value) ||
