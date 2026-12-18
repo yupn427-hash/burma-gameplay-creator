@@ -1410,3 +1410,30 @@ jobs:
               echo "All blocking stages completed. Review the Release PR manually; this workflow does not merge or deploy."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  queue-finalize:
+    name: Reconcile and persist the durable queue checkpoint
+    needs: [prepare, pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release, resume-guidance]
+    if: ${{ always() && needs.prepare.outputs.queue_mode == 'true' && needs.prepare.outputs.claimed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - name: Reconcile queue state and persist the latest checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          AGENT_TASK_ID: ${{ needs.prepare.outputs.task_id }}
+        run: node .github/agents/agent-queue-dispatcher.mjs finalize
