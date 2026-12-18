@@ -182,14 +182,18 @@ test("unknown roles and missing provider credentials fail closed", () => {
   assert.throws(() => resolveAgentModelRoute("developer", {}), /No free-tier model credentials/);
 });
 
-test("route descriptions never expose provider credentials", () => {
+test("route descriptions never expose provider credentials or account identifiers", () => {
   const routes = resolveAgentModelRoute("developer", {
     GEMINI_API_KEY: GEMINI_KEY,
     GROQ_API_KEY: GROQ_KEY,
+    CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY,
+    CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT,
   });
   const description = JSON.stringify(describeAgentModelRoute(routes));
   assert.equal(description.includes(GEMINI_KEY), false);
   assert.equal(description.includes(GROQ_KEY), false);
+  assert.equal(description.includes(CLOUDFLARE_AI_KEY), false);
+  assert.equal(description.includes(CLOUDFLARE_ACCOUNT), false);
 });
 
 test("callAgentJson falls back from Groq to Gemini and returns provider metadata", async () => {
