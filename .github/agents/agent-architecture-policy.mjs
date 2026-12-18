@@ -81,6 +81,13 @@ export function validateDeterministicArchitecture(plan, trackedFiles, readFile) 
   if (changedFiles.some(isTestPath) && !reviewFiles.some((file) => !isTestPath(file))) {
     issues.push("Test-only changes must include at least one production implementation file in review_files.");
   }
+  const codeChanges = changedFiles.some((file) =>
+    /\.(?:[cm]?[jt]sx?|html|svg|sh)$/i.test(file) && !isTestPath(file),
+  );
+  const hasTestEvidence = reviewFiles.some(isTestPath);
+  if (codeChanges && !hasTestEvidence && plan.risk === "low") {
+    issues.push("Low-risk code changes require a relevant test file in review_files or an explicit medium-risk owner review.");
+  }
   if (plan.risk === "high") {
     issues.push("High-risk tasks require a manual architecture decision and cannot use the deterministic approval fast path.");
   }
