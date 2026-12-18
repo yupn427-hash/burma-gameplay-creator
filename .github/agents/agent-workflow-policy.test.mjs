@@ -67,7 +67,7 @@ test("single workflow exposes owner issue, manual queue and scheduled queue exec
 });
 test("DEV keeps AI credentials out of patch application and GitHub credentials out of both", async () => {
   const workflow = await readWorkflow();
-  const generationStart = workflow.indexOf("      - name: DEV Agent - request patch from Gemini or Groq (API credentials only)");
+  const generationStart = workflow.indexOf("      - name: DEV Agent - Qwen Code runtime with Gemini free tier, then native provider fallback (API credentials only)");
   const applyStart = workflow.indexOf("      - name: Validate allowlist and apply patch in clean environment");
   const pushStart = workflow.indexOf("      - name: Commit and push Issue branch");
   assert.ok(generationStart >= 0);
@@ -78,6 +78,10 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   const apply = workflow.slice(applyStart, pushStart);
   assert.match(generation, /GEMINI_API_KEY:/);
   assert.match(generation, /GROQ_API_KEY:/);
+  assert.match(generation, /runQwenCode/);
+  assert.match(generation, /qwen-code-runtime\.mjs/);
+  assert.match(generation, /Qwen Code runtime failed validation or was unavailable/);
+  assert.doesNotMatch(generation, /QWEN_API_KEY/);
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
   assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
