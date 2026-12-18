@@ -141,7 +141,7 @@ jobs:
           } else {
             if(plan.continue!==true||typeof plan.goal!=="string"||!plan.goal.trim()||!Array.isArray(plan.files_to_change)||!plan.files_to_change.length||plan.files_to_change.length>5||new Set(plan.files_to_change).size!==plan.files_to_change.length||!Array.isArray(plan.acceptance_criteria)||!plan.acceptance_criteria.length||typeof plan.risk!=="string") throw new Error("PM plan violates required JSON schema.");
             const allowed=new Set(files);
-            for(const p of plan.files_to_change) if(!allowed.has(p)||p.toLowerCase().endsWith("readme.md")||p==="package-lock.json"||p.startsWith(".env")||/secret|credential|auth|supabase|database/i.test(p)) throw new Error("PM selected a protected or unknown file: "+p);
+            for(const p of plan.files_to_change) if(!allowed.has(p)||!isAllowedAgentPath(p)) throw new Error("PM selected a protected or unknown file: "+p);
             fs.writeFileSync("plan.json",JSON.stringify(plan,null,2));
             fs.appendFileSync(process.env.GITHUB_OUTPUT,"continue=true\n");
           }
