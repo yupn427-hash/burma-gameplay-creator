@@ -390,6 +390,15 @@ test("active Agent workflow exposes only the dedicated Cloudflare inference cred
   assert.deepEqual(profiles.role_provider_order.security.slice(0, 2), ["groq", "gemini"]);
 });
 
+test("live provider benchmarks are manual-only and never run as pull-request CI", async () => {
+  const benchmark = await readFile(new URL("../workflows/non-gemini-model-benchmark.yml", import.meta.url), "utf8");
+  assert.match(benchmark, /workflow_dispatch:/);
+  assert.doesNotMatch(benchmark, /^\s*pull_request:/m);
+  assert.doesNotMatch(benchmark, /github\.event_name == 'pull_request'/);
+  assert.match(benchmark, /CLOUDFLARE_AI_API_TOKEN:.*secrets\.CLOUDFLARE_AI_API_TOKEN/);
+  assert.doesNotMatch(benchmark, /CLOUDFLARE_API_TOKEN/);
+});
+
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
   const workflow = await readWorkflow();
   const devStart = workflow.indexOf("\n  dev:");
