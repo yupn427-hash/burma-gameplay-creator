@@ -128,8 +128,11 @@ export function routeSpecialists(plan, registry) {
       ...matchedPaths.map((path) => "path:" + path),
       ...matchedTerms.map((term) => "term:" + term),
     ].slice(0, 8);
+    const specialist = registry.on_demand_specialists.find((item) => item.id === rule.id);
     routed.push({
       id: rule.id,
+      trigger: specialist.trigger,
+      authority: specialist.authority,
       score,
       confidence: score >= 6 ? "high" : score >= 3 ? "medium" : "low",
       evidence,
