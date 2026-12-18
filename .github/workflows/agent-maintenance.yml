@@ -1,0 +1,76 @@
+name: Provider-free Agent Maintenance
+
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: provider-free-agent-maintenance
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Read-only repository and queue health audit
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact main revision without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+
+      - name: Collect read-only GitHub workflow and dependency evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p .maintenance-report
+          node .github/agents/collect-maintenance-evidence.mjs > .maintenance-report/maintenance-evidence.json
+
+      - name: Generate deterministic queue and roadmap report
+        env:
+          MAINTENANCE_EVIDENCE_PATH: .maintenance-report/maintenance-evidence.json
+        run: |
+          set -euo pipefail
+          node .github/agents/discovery-report.mjs > .maintenance-report/discovery-report.md
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const evidence = JSON.parse(fs.readFileSync(".maintenance-report/maintenance-evidence.json", "utf8"));
+          const report = fs.readFileSync(".maintenance-report/discovery-report.md", "utf8");
+          if (evidence.schema_version !== 1 || !evidence.workflow_history || !evidence.dependency_scan) {
+            throw new Error("Maintenance evidence schema validation failed.");
+          }
+          if (!report.startsWith("## Autonomous queue discovery") || !report.includes("## External maintenance evidence")) {
+            throw new Error("Maintenance report is incomplete.");
+          }
+          console.log("PROVIDER_FREE_MAINTENANCE_VALIDATED " + JSON.stringify({
+            generated_at: evidence.generated_at,
+            workflow_history_available: evidence.workflow_history.available,
+            dependency_scan_status: evidence.dependency_scan.status,
+            report_bytes: Buffer.byteLength(report, "utf8")
+          }));
+          NODE
+          cat .maintenance-report/discovery-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload maintenance evidence and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-free-agent-maintenance-${{ github.run_id }}
+          path: .maintenance-report/
+          if-no-files-found: warn
+          retention-days: 30
