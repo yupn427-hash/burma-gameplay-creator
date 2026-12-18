@@ -71,18 +71,18 @@ test("DEV does not run route generation, build, or deployment commands", async (
 
 test("Security Gate is deterministic, exact-diff scoped, provider-independent and fails closed", async () => {
   const workflow = await readWorkflow();
-  const start = workflow.indexOf("\\n  security-gate:");
-  const end = workflow.indexOf("\\n  debugger:", start);
+  const start = workflow.indexOf("\n  security-gate:");
+  const end = workflow.indexOf("\n  debugger:", start);
   assert.ok(start >= 0);
   assert.ok(end > start);
   const gate = workflow.slice(start, end);
-  assert.match(gate, /needs: \\[dev, recovery, debugger\\]/);
-  assert.match(gate, /outputs:\\n      is_safe: \\$\\{\\{ steps\\.security\\.outputs\\.is_safe \\}\\}/);
+  assert.match(gate, /needs: \[dev, recovery, debugger\]/);
+  assert.match(gate, /outputs:\n      is_safe: \$\{\{ steps\.security\.outputs\.is_safe \}\}/);
   assert.match(gate, /scanAddedLines/);
-  assert.match(gate, /plan\\.files_to_change/);
+  assert.match(gate, /plan\.files_to_change/);
   assert.match(gate, /commit_sha/);
   assert.doesNotMatch(gate, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
-  assert.match(gate, /if \\(!result\\.is_safe\\)/);
+  assert.match(gate, /if \(!result\.is_safe\)/);
 });
 
 test("Debugger is limited to QA failures and cannot repair Security Gate failures", async () => {
@@ -191,8 +191,8 @@ test("QA Vitest process never receives AI provider credentials", async () => {
 
 test("QA pass/fail and diagnostics are fully deterministic and use no model credentials", async () => {
   const workflow = await readWorkflow();
-  const qaStart = workflow.indexOf("\\n  qa:");
-  const securityStart = workflow.indexOf("\\n  security-gate:", qaStart);
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
   assert.match(qa, /const passed = testStatus === 0/);
   assert.match(qa, /vitest-exit-code-and-log/);
