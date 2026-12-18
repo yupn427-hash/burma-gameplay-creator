@@ -560,6 +560,14 @@ jobs:
           const changed=[...new Set([...trackedChanged,...untracked])].sort();
           const declared=new Set(unique);
           if(!changed.length||changed.length!==declared.size||changed.some((file)=>!allowed.has(file)||!declared.has(file)))throw Error("Applied file list is empty, differs from declared patch paths, or is outside PM allowlist. Expected allowlist: "+expected.join(", ")+"; declared: "+unique.join(", ")+"; actual: "+changed.join(", "));
+          const invalidFileTypes=changed.filter((file)=>{
+            try{return !fs.lstatSync(file).isFile();}
+            catch(error){
+              if(error.code==="ENOENT"&&trackedPaths.has(file))return false;
+              throw error;
+            }
+          });
+          if(invalidFileTypes.length)throw Error("Patch may only add or modify regular non-symlink files; invalid paths: "+invalidFileTypes.join(", "));
           const literalPathspecs=changed.map((file)=>":(literal)"+file);
           fs.writeFileSync("/tmp/dev-changed-files.nul",literalPathspecs.join("\0")+"\0");
           console.log("Validated changed files (exact PM allowlist match):\n"+changed.join("\n"));
