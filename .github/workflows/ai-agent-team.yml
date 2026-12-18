@@ -1089,7 +1089,7 @@ jobs:
 
   release:
     name: Release Agent - AI PR summary, human merge only
-    needs: [pm, dev, recovery, qa, security-gate, debugger]
+    needs: [pm, architect, dev, recovery, qa, security-gate, debugger]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') && (needs.dev.outputs.dev_no_change != 'true' || needs.debugger.outputs.repaired == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
