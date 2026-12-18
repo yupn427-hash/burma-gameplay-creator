@@ -13,6 +13,7 @@ const voiceoverStorageMocks = vi.hoisted(() => ({
 }));
 import { Page, estimateVoiceoverSeconds } from "./voiceover";
 import { VOICEOVER_PRONUNCIATION_DICTIONARY_KEY } from "@/lib/voiceover-pronunciation";
+import { splitVoiceoverText } from "@/lib/voiceover-chunking";
 
 vi.mock("sonner", () => ({ toast: toastMocks }));
 
@@ -350,6 +351,106 @@ describe("Voice Over Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("checks every retained TTS segment for full-length pronunciation QA", async () => {
+    const script = Array.from({ length: 18 }, (_, index) =>
+      `Part ${index + 1}: Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing.`,
+    ).join(" ");
+    const chunks = splitVoiceoverText(script, "en", 45, 60);
+    expect(chunks.length).toBeGreaterThan(1);
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const ttsResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
+    const qaResponse = { transcript: "Today we will explain gameplay decisions.", findings: [], overall: "ready", summary: "No clear mismatch in this segment." };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-full-qa-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn();
+    for (let index = 0; index < chunks.length; index += 1) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(ttsResponse), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    }
+    for (let index = 0; index < chunks.length; index += 1) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(qaResponse), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    }
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: script } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length), { timeout: 10_000 });
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Transcribe & compare/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length * 2), { timeout: 10_000 });
+
+    const qaCalls = fetchMock.mock.calls.slice(chunks.length);
+    expect(qaCalls.map((call) => JSON.parse(String((call[1] as RequestInit).body)).text))
+      .toEqual(chunks.map((chunk) => chunk.text));
+    expect(qaCalls.every((call) => JSON.parse(String((call[1] as RequestInit).body)).action === "pronunciation-qa")).toBe(true);
+    expect(await screen.findByText(new RegExp(`Checked ${chunks.length} audio segment\\(s\\)`))).toBeInTheDocument();
+    expect(toastMocks.error).not.toHaveBeenCalled();
+  }, 20_000);
+
+  it("resumes full-length pronunciation QA from the first unchecked segment after quota failure", async () => {
+    const script = Array.from({ length: 18 }, (_, index) =>
+      `Part ${index + 1}: Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing.`,
+    ).join(" ");
+    const chunks = splitVoiceoverText(script, "en", 45, 60);
+    expect(chunks.length).toBeGreaterThan(1);
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const ttsResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
+    const qaResponse = { transcript: "Today we will explain gameplay decisions.", findings: [], overall: "ready", summary: "Segment reviewed." };
+    const quotaResponse = { error: "Gemini Free Tier Quota exceeded" };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:voiceover-qa-resume-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn();
+    for (let index = 0; index < chunks.length; index += 1) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(ttsResponse), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    }
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(qaResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(quotaResponse), {
+      status: 429,
+      headers: { "Content-Type": "application/json" },
+    }));
+    for (let index = 0; index < chunks.length - 1; index += 1) {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(qaResponse), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    }
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Voice-over script/i), { target: { value: script } });
+    fireEvent.click(screen.getByRole("button", { name: /Generate voice-over/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length), { timeout: 10_000 });
+    expect(await screen.findByText(/Your audio is ready/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Transcribe & compare/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length + 2), { timeout: 10_000 });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      new RegExp(`Completed 1 of ${chunks.length} pronunciation QA segments`),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Resume QA/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(chunks.length * 2 + 1), { timeout: 10_000 });
+
+    const qaCalls = fetchMock.mock.calls.slice(chunks.length);
+    const qaTexts = qaCalls.map((call) => JSON.parse(String((call[1] as RequestInit).body)).text);
+    expect(qaTexts.filter((text) => text === chunks[0].text)).toHaveLength(1);
+    expect(qaTexts.filter((text) => text === chunks[1].text)).toHaveLength(2);
+    expect(await screen.findByText(new RegExp(`Checked ${chunks.length} audio segment\\(s\\)`))).toBeInTheDocument();
+  }, 20_000);
 
   it("sends the selected style with custom delivery direction and consumes WAV bytes", async () => {
     const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
