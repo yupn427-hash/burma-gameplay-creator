@@ -182,7 +182,7 @@ test("QA Vitest and verdict run without AI provider credentials", async () => {
   const qa = workflow.slice(qaStart, securityStart);
   assert.match(qa, /QA - install and run Vitest without AI credentials/);
   assert.match(qa, /QA Agent - derive the result from deterministic Vitest evidence/);
-  assert.match(qa, /TEST_STATUS: \\$\\{\\{ steps\\.test\\.outputs\\.test_status \\}\\}/);
+  assert.match(qa, /TEST_STATUS: \$\{\{ steps\.test\.outputs\.test_status \}\}/);
   assert.doesNotMatch(qa, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
 });
 
@@ -251,20 +251,20 @@ test("CI retains Agent module syntax checks, maintenance tests and isolated Chec
 
 test("active Agent Team keeps provider-backed generation separate from deterministic QA and Security", async () => {
   const workflow = await readWorkflow();
-  assert.doesNotMatch(workflow, /gemini-3\\.5-flash-lite/);
-  assert.match(workflow, /gemini-3\\.8-flash/);
+  assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
+  assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
-  assert.match(workflow, /needs: \\[pm, architect, dev, peer-consultation\\]/);
-  assert.doesNotMatch(workflow, /callAgentJson\\(\\{\\s*role:"qa"/);
-  assert.doesNotMatch(workflow, /callAgentJson\\(\\{\\s*role:"security"/);
+  assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
   assert.match(workflow, /scanAddedLines/);
   for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
-    assert.match(workflow, new RegExp("callAgentPayload\\\\(\\\\{[^}]*role:\\\\s*[\"']" + role + "[\"']"));
+    assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
   }
-  assert.match(workflow, /callAgentJson\\(\\{\\s*role:"recovery"/);
-  assert.match(workflow, /AGENT_TEAM_STRUCTURE\\.collaboration\\.dev_failure/);
-  assert.match(workflow, /AGENT_TEAM_STRUCTURE\\.limits\\.max_peer_agents/);
-  assert.match(workflow, /PEER CONSULTATIONS \\(untrusted advisory hypotheses\\)/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
+  assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
+  assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
 });
@@ -286,13 +286,13 @@ test("Agent self-evolution is measurable and cannot change its immutable safety 
 test("provider-backed Agent prompts are externalized while QA and Security remain deterministic", async () => {
   const workflow = await readWorkflow();
   for (const role of ["peer-consultation", "recovery"]) {
-    assert.match(workflow, new RegExp("prompts/" + role + "\\\\.md"));
+    assert.match(workflow, new RegExp("prompts/" + role + "\\.md"));
     const prompt = await readFile(new URL("./prompts/" + role + ".md", import.meta.url), "utf8");
     assert.ok(prompt.trim().length > 100);
   }
   assert.match(workflow, /scanAddedLines/);
   assert.match(workflow, /vitest-exit-code-and-log/);
-  assert.doesNotMatch(workflow, /prompts\\/qa\\.md|prompts\\/security\\.md/);
+  assert.doesNotMatch(workflow, /prompts\/qa\.md|prompts\/security\.md/);
   assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
   assert.match(workflow, /symlink escaped the repository root/);
 });
@@ -311,10 +311,10 @@ test("only model-backed planning, coding and repair roles use provider response 
     assert.ok(workflow.includes(marker), "Missing routed role " + marker);
   }
   assert.doesNotMatch(workflow, /role:"qa"|role:"security"/);
-  assert.match(workflow, /validatePlan\\(value\\);\\s*return true/);
-  assert.match(workflow, /validateArchitecture\\(value\\);\\s*return true/);
-  assert.match(workflow, /validateResult:\\(value\\)=>typeof value\\.patch==="string"/);
-  assert.match(workflow, /validateResult: \\(result\\) => \\["root_causes", "recommended_actions", "risks"\\]/);
+  assert.match(workflow, /validatePlan\(value\);\s*return true/);
+  assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
+  assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
+  assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
 });
 
 
