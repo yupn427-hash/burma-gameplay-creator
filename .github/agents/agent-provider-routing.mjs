@@ -44,10 +44,14 @@ function configuredProviderForRole(role, env) {
 
 export function resolveAgentProviderForRole(role, env = process.env) {
   const canonicalRole = canonicalAgentRole(role);
-  return resolveAgentProvider({
+  const route = resolveAgentProvider({
     ...env,
     AGENT_PROVIDER: configuredProviderForRole(role, env),
   });
+  if (canonicalRole === "app_audit" && route.provider !== "gemini") {
+    throw new Error("App Audit requires Gemini; provider fallback is disabled.");
+  }
+  return route;
 }
 
 export function resolveAgentFallbackForRole(role, env = process.env) {
