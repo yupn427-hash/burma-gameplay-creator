@@ -170,10 +170,10 @@ describe("Voice Over TTS API", () => {
 
     const response = await handleVoiceoverPost(makeRequest({
       action: "speak",
-      text: "မင်္ဂလာပါ gamers",
-      language: "mixed",
+      text: "The exact words that the creator wants the narrator to speak.",
+      language: "en",
       voice: "Kore",
-      style: "natural Burmese narrator",
+      style: "friendly conversational creator",
     }));
 
     expect(response.status).toBe(200);
@@ -183,8 +183,10 @@ describe("Voice Over TTS API", () => {
     expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent");
     expect(new Headers(init.headers).get("x-goog-api-key")).toBe("test-gemini-key");
     const requestBody = JSON.parse(String(init.body));
-    expect(requestBody.contents[0].parts[0].text).toBe("မင်္ဂလာပါ gamers");
-    expect(requestBody.contents[0].parts[0].speechMetadata).toEqual({ style: "natural Burmese narrator" });
+    expect(requestBody.contents[0].parts[0].text).toBe("The exact words that the creator wants the narrator to speak.");
+    expect(requestBody.contents[0].parts[0].speechMetadata).toEqual({ style: "friendly conversational creator" });
+    expect(requestBody.contents[0].parts[0].text).not.toContain("Friendly creator");
+    expect(requestBody.contents[0].parts[0].text).not.toContain("friendly conversational creator");
     expect(requestBody.generationConfig.responseModalities).toEqual(["AUDIO"]);
     expect(requestBody.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe("Kore");
     await expect(response.json()).resolves.toMatchObject({
