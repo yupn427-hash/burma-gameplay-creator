@@ -124,6 +124,24 @@ test("rejects a mismatched task, attempt, run, issue number or repository URL", 
   }
 });
 
+test("accepts legacy human-readable issue titles when the canonical task body remains exact", () => {
+  const data = fixture();
+  const legacyIssue = { ...data.issue, title: "[Agent Queue] Legacy task title" };
+  const result = validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: legacyIssue,
+    repository: "acme/repo",
+    issueNumber: 42,
+  });
+  assert.equal(result.valid, true);
+  assert.throws(() => validateQueueIssueIdentity({
+    task: data.currentTask,
+    issue: { ...legacyIssue, title: " " },
+    repository: "acme/repo",
+    issueNumber: 42,
+  }), /does not match the claimed task/);
+});
+
 test("rejects closed issues, pull requests, untrusted authors and issue-content drift", () => {
   const data = fixture();
   const base = {
