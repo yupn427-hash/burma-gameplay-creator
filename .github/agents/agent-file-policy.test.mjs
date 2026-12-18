@@ -17,6 +17,10 @@ test("allows safe application, test, documentation, tooling and Agent-owned path
     "public/icons/app.svg",
     "tests/agent-contract.test.mjs",
     "tools/repository-audit.mjs",
+    "scripts/setup.sh",
+    "public/index.html",
+    "public/icons/logo.svg",
+    "docs/external.xml",
     ".github/agents/agent-file-policy.mjs",
     ".github/agents/prompts/architect.md",
   ]) {
@@ -42,6 +46,7 @@ test("rejects workflows, deployment, dependencies, secrets, auth and data-layer 
     "scripts/deploy-worker.sh",
     "scripts/cloudflare-release.mjs",
     "src/routeTree.gen.ts",
+    "public/logo.png",
   ]) {
     assert.equal(isAllowedAgentPath(path), false, path);
   }
