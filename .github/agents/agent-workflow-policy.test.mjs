@@ -55,6 +55,18 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
   assert.match(apply, /protected path/);
+  assert.ok(apply.includes("dev-changed-files.nul"));
+  assert.ok(apply.includes('["diff","--name-only","-z"]'));
+
+  const pushEnd = workflow.indexOf("\n  qa:", pushStart);
+  assert.ok(pushEnd > pushStart);
+  const push = workflow.slice(pushStart, pushEnd);
+  assert.ok(push.indexOf("gh auth setup-git") >= 0);
+  assert.ok(push.indexOf("gh auth setup-git") < push.indexOf('if [[ "$DEV_NO_CHANGE"'));
+  assert.ok(push.includes("git add --all --pathspec-from-file=/tmp/dev-changed-files.nul --pathspec-file-nul"));
+  assert.ok(push.includes('git fetch origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"'));
+  assert.ok(!push.includes("git add -- src"));
+  assert.ok(push.includes("No-change branch already exists with different content; refusing to overwrite it"));
 });
 
 test("DEV does not run route generation, build, or deployment commands", async () => {
@@ -659,7 +671,12 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /if \(noChange\)/);
   assert.match(workflow, /No-change checkpoint unexpectedly contains a diff/);
-  assert.match(workflow, /git push --force-with-lease origin "\$BRANCH"/);
+  assert.match(workflow, /git ls-remote --exit-code --heads origin "\$BRANCH"/);
+  assert.match(workflow, /git fetch origin "refs\/heads\/\$BRANCH:refs\/remotes\/origin\/\$BRANCH"/);
+  assert.match(workflow, /git push origin "\$BRANCH"/);
+  assert.ok(workflow.includes('git push --force-with-lease="refs/heads/$BRANCH:$(git rev-parse "origin/$BRANCH")" origin "$BRANCH"'));
+  assert.ok(workflow.includes('git push origin "$BRANCH"'));
+  assert.ok(!workflow.includes('git push --force origin "$BRANCH"'));
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
 });
