@@ -3,47 +3,104 @@
   "core_agents": [
     {
       "id": "chief",
-      "responsibility": "Own task planning, risk classification, specialist routing, checkpoint state and escalation."
+      "responsibility": "Own project-wide prioritization, task intake, risk classification, specialist routing, durable checkpoints and escalation."
+    },
+    {
+      "id": "architect",
+      "responsibility": "Verify system boundaries, data flow, API contracts, dependencies and implementation design against repository evidence."
     },
     {
       "id": "developer",
-      "responsibility": "Implement the approved scope, run safe local preflight checks and repair only evidenced failures."
+      "responsibility": "Implement bounded changes using verified repository contracts, tests and isolated branches."
+    },
+    {
+      "id": "debugger",
+      "responsibility": "Diagnose reproducible failures and apply bounded repairs without expanding the approved scope."
     },
     {
       "id": "independent_reviewer",
-      "responsibility": "Independently review the exact diff through parallel QA and Security review tracks."
+      "responsibility": "Run provider-independent QA and Security gates against the exact candidate commit and retain auditable evidence."
+    },
+    {
+      "id": "release_coordinator",
+      "responsibility": "Prepare release evidence and verify PR/CI/deployment readiness; merge and production release remain Owner-controlled."
     }
   ],
   "on_demand_specialists": [
     {
       "id": "research",
-      "trigger": "Current external documentation, model, API, dependency or ecosystem facts materially affect the task.",
-      "authority": "Advisory evidence only."
+      "trigger": "Current external documentation, model, API, dependency, standards or ecosystem facts materially affect the task.",
+      "authority": "Advisory evidence only; cite sources and distinguish verified facts from hypotheses."
     },
     {
       "id": "product_design",
-      "trigger": "A new user-facing feature, mobile flow, accessibility, layout or interaction design is involved.",
-      "authority": "Advisory product and UX requirements; no scope expansion."
+      "trigger": "Product scope, user journey, mobile flow, information architecture, interaction or visual design is involved.",
+      "authority": "Advisory product and UX requirements; no unilateral scope expansion."
+    },
+    {
+      "id": "frontend_mobile",
+      "trigger": "React UI, responsive layout, PWA, browser behavior, Android compatibility, media controls or client state is involved.",
+      "authority": "Advisory implementation design; changes remain bounded by the approved task contract."
+    },
+    {
+      "id": "backend_api",
+      "trigger": "Server routes, API contracts, workers, queues, background jobs, authentication boundaries or external service calls are involved.",
+      "authority": "Advisory implementation and reliability analysis; cannot approve its own security-sensitive changes."
+    },
+    {
+      "id": "integrations",
+      "trigger": "GitHub, Cloudflare, TikTok, media providers, model APIs or third-party service integrations are involved.",
+      "authority": "Advisory integration contracts, limits and failure-mode analysis; never invent provider capabilities."
     },
     {
       "id": "database",
-      "trigger": "Supabase, SQL, schema, RLS, migration or data-integrity work is involved.",
-      "authority": "Read-only analysis and recommendations; specialist selection alone never triggers Owner approval. Owner approval remains mandatory before applying schema, migration or RLS changes."
+      "trigger": "Supabase, SQL, schema, RLS, migrations, indexes, transactions or data-integrity work is involved.",
+      "authority": "Read-only analysis and recommendations; Owner approval remains mandatory before applying schema, migration, RLS or destructive data changes."
     },
     {
-      "id": "devops",
-      "trigger": "Cloudflare, GitHub Actions, CI/CD, deployment or infrastructure work is involved.",
-      "authority": "Read-only analysis and recommendations; specialist selection alone never triggers Owner approval. Owner approval remains mandatory before changing workflow permissions/security policy or performing production deployment/rollback."
+      "id": "application_security",
+      "trigger": "Secrets, permissions, injection, trust boundaries, auth, authorization, privacy, dependency risk or threat modeling is involved.",
+      "authority": "Independent advisory threat analysis; deterministic Security gate remains authoritative and high-impact security changes require Owner approval."
+    },
+    {
+      "id": "test_engineering",
+      "trigger": "Regression design, test architecture, fixtures, browser automation, coverage gaps or flaky tests are involved.",
+      "authority": "Advisory test strategy; QA pass/fail is determined by executable evidence, not model output."
+    },
+    {
+      "id": "accessibility",
+      "trigger": "Keyboard navigation, screen readers, contrast, captions, semantics, reduced motion or assistive technology is involved.",
+      "authority": "Advisory WCAG-oriented review and test recommendations."
     },
     {
       "id": "performance",
-      "trigger": "Latency, throughput, memory, bundle size, FPS or resource optimization is involved.",
-      "authority": "Evidence-backed performance recommendations only."
+      "trigger": "Latency, throughput, memory, bundle size, FPS, media processing or resource optimization is involved.",
+      "authority": "Evidence-backed performance recommendations with before/after measurements where possible."
+    },
+    {
+      "id": "devops",
+      "trigger": "GitHub Actions, CI/CD, Cloudflare, environments, observability infrastructure or deployment automation is involved.",
+      "authority": "Advisory operational design; Owner approval remains mandatory before changing workflow permissions/security policy or performing production deployment/rollback."
+    },
+    {
+      "id": "observability",
+      "trigger": "Logs, metrics, traces, alerts, diagnostics, reliability SLOs or incident response are involved.",
+      "authority": "Advisory telemetry and incident-analysis recommendations; avoid collecting secrets or unnecessary personal data."
+    },
+    {
+      "id": "documentation",
+      "trigger": "User guides, API references, architecture records, runbooks, onboarding or release notes are involved.",
+      "authority": "Documentation recommendations grounded in verified implementation."
+    },
+    {
+      "id": "data_engineering",
+      "trigger": "Media metadata, analytics pipelines, event schemas, data transformations or reporting are involved.",
+      "authority": "Advisory data modeling and quality analysis; privacy and data-retention constraints remain mandatory."
     },
     {
       "id": "app_audit",
-      "trigger": "The owner requests a repository-wide application implementation and reliability audit.",
-      "authority": "Read-only advisory findings only; no code changes, QA pass/fail, PR blocking, merge, or release authority."
+      "trigger": "The Owner requests a repository-wide application implementation, security, UX or reliability audit.",
+      "authority": "Read-only advisory findings only; no code changes, QA pass/fail, PR blocking, merge or release authority."
     }
   ],
   "handoff_policy": {
