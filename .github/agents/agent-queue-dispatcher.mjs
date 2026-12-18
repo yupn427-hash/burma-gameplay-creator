@@ -10,6 +10,7 @@ import {
   buildQueueIssueBody,
   buildQueueIssueTitle,
   validateQueueIssueHandoff,
+  validateQueueIssueIdentity,
 } from "./agent-queue-handoff.mjs";
 
 const ROOT = process.cwd();
@@ -385,6 +386,12 @@ async function prepareQueueTask(context) {
     const currentQueue = readJson(QUEUE_PATH);
     const currentTask = currentQueue.tasks.find((item) => item.id === task.id);
     if (!currentTask) throw new Error("Claimed task disappeared from the queue after issue linking.");
+    validateQueueIssueIdentity({
+      task: currentTask,
+      issue,
+      repository: context.repository,
+      issueNumber: issue.number,
+    });
     const comments = ensureAttemptComment(issue.number, currentTask, context);
     validateQueueIssueHandoff({
       queue: currentQueue,
