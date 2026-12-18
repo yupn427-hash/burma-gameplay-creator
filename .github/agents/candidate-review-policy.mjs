@@ -25,6 +25,45 @@ function validSourcePath(value) {
   return /\.(?:[cm]?[jt]sx?)$/i.test(value);
 }
 
+export function parseCandidateReviewRequest({ actor, repositoryOwner, requestIssue }) {
+  const owner = String(repositoryOwner || "").toLowerCase();
+  if (!owner || String(actor || "").toLowerCase() !== owner ||
+      !requestIssue || requestIssue.state !== "open" || requestIssue.pull_request ||
+      String(requestIssue.user?.login || "").toLowerCase() !== owner ||
+      !String(requestIssue.title || "").startsWith("agent-candidate-review-")) {
+    throw new Error("Candidate review requests must be open owner-created Issues with the approved title prefix.");
+  }
+
+  const requiredKeys = ["TASK_ISSUE_NUMBER", "CANDIDATE_BRANCH", "EXPECTED_HEAD_SHA", "SOURCE_RUN_ID"];
+  const values = new Map();
+  for (const line of String(requestIssue.body || "").split(/\\r?\\n/)) {
+    const match = line.match(/^([A-Z_]+)=(.*)$/);
+    if (!match || !requiredKeys.includes(match[1])) continue;
+    if (values.has(match[1])) throw new Error("Candidate review request contains a duplicate " + match[1] + " field.");
+    values.set(match[1], match[2].trim());
+  }
+  for (const key of requiredKeys) {
+    if (!values.has(key) || !values.get(key)) throw new Error("Candidate review request is missing " + key + ".");
+  }
+
+  const issueNumber = Number(values.get("TASK_ISSUE_NUMBER"));
+  const sourceRunId = Number(values.get("SOURCE_RUN_ID"));
+  const candidateBranch = values.get("CANDIDATE_BRANCH");
+  const expectedHeadSha = values.get("EXPECTED_HEAD_SHA");
+  if (!Number.isSafeInteger(issueNumber) || issueNumber < 1 ||
+      !Number.isSafeInteger(sourceRunId) || sourceRunId < 1 ||
+      !validBranchName(candidateBranch) ||
+      !SHA_PATTERN.test(expectedHeadSha)) {
+    throw new Error("Candidate review request contains invalid task, branch, SHA or source-run values.");
+  }
+  return {
+    issueNumber,
+    candidateBranch,
+    expectedHeadSha: expectedHeadSha.toLowerCase(),
+    sourceRunId,
+  };
+}
+
 export function validateCandidateReview(input) {
   if (!input || typeof input !== "object") throw new Error("Candidate review input must be an object.");
   const issues = [];
