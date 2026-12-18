@@ -287,11 +287,12 @@ test("all Gemini quota failures fall through to Groq without repeating a model",
     timeoutMs: 5000,
   });
   assert.equal(response.provider, "groq");
-  assert.equal(response.attempts, 3);
-  assert.equal(calls.length, 3);
+  assert.equal(response.attempts, 4);
+  assert.equal(calls.length, 4);
   assert.match(calls[0], /gemini-3\.8-flash/);
   assert.match(calls[1], /gemini-3\.5-flash-lite/);
-  assert.match(calls[2], /api\.groq\.com/);
+  assert.match(calls[2], /gemini-3\.1-flash-lite/);
+  assert.match(calls[3], /api\.groq\.com/);
 });
 
 test("callAgentJson preserves bounded schema failure reasons across provider fallback", async () => {
@@ -319,8 +320,8 @@ test("callAgentJson preserves bounded schema failure reasons across provider fal
     }),
     /patch must include numbered unified-diff hunk headers or verified no-change evidence/,
   );
-  assert.equal(calls.length, 3);
-  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  assert.equal(calls.length, 4);
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 3);
   assert.equal(calls.filter((url) => url.includes("api.groq.com")).length, 1);
   assert.ok(calls.every((url) => !url.includes(GEMINI_KEY) && !url.includes(GROQ_KEY)));
 });
