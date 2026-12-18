@@ -123,7 +123,7 @@ export function scanSourceFiles(files) {
 }
 
 export function scanGitDiff() {
-  const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", ".github/workflows", "docs"], {
+  const diff = execFileSync("git", ["diff", "--unified=0", "--", "src", ".github/agents", ".github/workflows", "docs", "scripts", "e2e", "public", "tests", "test", "assets", "tools"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
