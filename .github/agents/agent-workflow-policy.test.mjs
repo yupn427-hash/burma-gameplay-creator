@@ -674,7 +674,9 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /git ls-remote --exit-code --heads origin "\$BRANCH"/);
   assert.match(workflow, /git fetch origin "refs\/heads\/\$BRANCH:refs\/remotes\/origin\/\$BRANCH"/);
   assert.match(workflow, /git push origin "\$BRANCH"/);
-  assert.match(workflow, /git push --force origin "\$BRANCH"/);
+  assert.ok(workflow.includes('git push --force-with-lease="refs/heads/$BRANCH:$(git rev-parse "origin/$BRANCH")" origin "$BRANCH"'));
+  assert.ok(workflow.includes('git push origin "$BRANCH"'));
+  assert.ok(!workflow.includes('git push --force origin "$BRANCH"'));
   assert.match(workflow, /needs\.dev\.outputs\.dev_no_change != 'true' \|\| needs\.debugger\.outputs\.repaired == 'true'/);
   assert.match(workflow, /DEV_NO_CHANGE/);
 });
