@@ -578,6 +578,7 @@ export function Page() {
       pronunciationQaCacheRef.current = cache;
     }
 
+    setPronunciationQaReport(null);
     setPronunciationQaBusy(true);
     setPronunciationQaProgress({
       completed: cache.results.filter((item) => item !== null).length,
@@ -1482,7 +1483,9 @@ export function Page() {
           <p className="text-[11px] text-muted-foreground">{generatedSpeechSegmentsForAudio
             ? (en ? "Checks each retained TTS segment against its exact spoken script. Uses one Gemini request per segment. If quota or network fails, completed checks stay in this tab and retry continues with missing segments." : "သိမ်းထားတဲ့ TTS Segment တစ်ခုချင်းစီကို သက်ဆိုင်ရာ Spoken Script နဲ့ တိတိကျကျ နှိုင်းယှဉ်စစ်ပါတယ်။ Segment တစ်ခုလျှင် Gemini Request တစ်ကြိမ် သုံးပါတယ်။ Quota သို့မဟုတ် Network ပြတ်ရင် ပြီးထားတဲ့ QA ကို ဒီ Tab ထဲမှာ ထိန်းထားပြီး မပြီးသေးတာကိုသာ ဆက်စစ်နိုင်ပါတယ်။")
             : (en ? "Checks this WAV against the pronunciation-adjusted spoken script. Uses Gemini quota. A single imported or edited WAV must be 4 MB or smaller; long generated WAVs retain their original TTS segments for full-length QA." : "ဒီ WAV ကို အသံထွက်ပြင်ဆင်ထားတဲ့ Spoken Script နဲ့ နှိုင်းယှဉ်စစ်ပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ Imported/Edited WAV တစ်ခုသည် ၄ MB အောက်ဖြစ်ရပါမည်။ ရှည်လျားတဲ့ Generated WAV တွေအတွက် မူရင်း TTS Segment တွေကို သိမ်းထားပြီး Full-length QA လုပ်နိုင်ပါတယ်။")}</p>
-          {!pronunciationQaAvailable && audioBlob && <p role="alert" className="text-xs text-amber-600">{en ? "This WAV is over 4 MB and has no retained TTS segment map. Run QA before editing or regenerate the voice-over." : "ဒီ WAV က ၄ MB ကျော်ပြီး မူရင်း TTS Segment Map မရှိပါ။ Audio မတည်းဖြတ်ခင် QA စစ်ပါ၊ သို့မဟုတ် Voice-over ကို ပြန်ထုတ်ပါ။"}</p>}
+          {!pronunciationQaAvailable && audioBlob && <p role="alert" className="text-xs text-amber-600">{generatedSpeechSegmentsForAudio
+            ? (en ? "A retained TTS segment exceeds the 4 MB per-request QA limit. Shorten or regenerate the TTS segment." : "သိမ်းထားတဲ့ TTS Segment တစ်ခုက QA Request ၄ MB ကန့်သတ်ချက်ထက် ကျော်နေပါသည်။ TTS Segment ကို တိုအောင် ပြန်ထုတ်ပါ။")
+            : (en ? "This WAV is over 4 MB and has no retained TTS segment map. Run QA before editing or regenerate the voice-over." : "ဒီ WAV က ၄ MB ကျော်ပြီး မူရင်း TTS Segment Map မရှိပါ။ Audio မတည်းဖြတ်ခင် QA စစ်ပါ၊ သို့မဟုတ် Voice-over ကို ပြန်ထုတ်ပါ။")}</p>}
           {pronunciationQaProgress && <p role="status" className="text-xs text-muted-foreground">{en ? "Completed " + pronunciationQaProgress.completed + " of " + pronunciationQaProgress.total + " pronunciation QA segments. Retry resumes only missing segments." : "Pronunciation QA အပိုင်း " + pronunciationQaProgress.completed + "/" + pronunciationQaProgress.total + " ခု ပြီးစီးပါပြီ။ ပြန်နှိပ်ပါက မပြီးသေးတာကိုသာ ဆက်စစ်ပါမည်။"}</p>}
           {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), pronunciationDictionaryText, language]) && <div aria-live="polite" className="space-y-2 text-xs">
             <p className="font-semibold">{pronunciationQaReport.report.overall.toUpperCase()} · {pronunciationQaReport.report.summary}</p>
