@@ -44,6 +44,7 @@ test("single workflow exposes owner issue, manual queue and scheduled queue exec
   assert.ok(workflow.includes("verifyContext"));
   assert.ok(workflow.includes("validateQueueIssueHandoff"));
   assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY.*CLOUDFLARE_AI_API_TOKEN/);
+  assert.ok(workflow.includes("vars.CLOUDFLARE_ACCOUNT_ID != '')"));
   const jobBlocks = [];
   let currentJob = [];
   for (const line of workflow.split("\n")) {
