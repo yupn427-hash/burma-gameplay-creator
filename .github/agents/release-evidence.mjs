@@ -2,13 +2,14 @@ const REQUIRED_PR_WORKFLOWS = ["CI", "Browser E2E"];
 const MAIN_CI_WORKFLOW = "CI";
 const DEPLOY_WORKFLOW = "Build and deploy to Cloudflare Workers";
 
-function latestRunFor(runs, { name, sha, event, branch }) {
+function latestRunFor(runs, { name, sha, event, branch, path }) {
   const matches = (Array.isArray(runs) ? runs : []).filter((run) =>
     run &&
     run.name === name &&
     run.head_sha === sha &&
     run.event === event &&
-    (branch === undefined || run.head_branch === branch)
+    (branch === undefined || run.head_branch === branch) &&
+    (path === undefined || run.path === path)
   );
   matches.sort((a, b) => {
     const timeA = Date.parse(a.updated_at || a.created_at || "") || 0;
@@ -112,8 +113,9 @@ export function evaluateReleaseEvidence({
   const deployment = latestRunFor(deploymentWorkflowRuns, {
     name: DEPLOY_WORKFLOW,
     sha: mergeSha,
-    event: "push",
+    event: "workflow_dispatch",
     branch: "main",
+    path: ".github/workflows/deploy-cloudflare.yml",
   });
   if (!successful(deployment)) {
     missing.push("Production deployment and its health gates did not pass on merge SHA " + mergeSha);
