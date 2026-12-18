@@ -81,12 +81,18 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
   assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
-  assert.match(apply, /Applied file list is empty or outside PM allowlist/);
+  assert.match(apply, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
   assert.match(apply, /git",\["apply","--recount","--check"/);
   assert.match(apply, /Renames and cross-path patches are prohibited/);
   assert.match(apply, /protected path/);
   assert.ok(apply.includes("dev-changed-files.nul"));
   assert.ok(apply.includes('["diff","--name-only","-z"]'));
+  assert.ok(apply.includes('["ls-files","--others","--exclude-standard","-z"]'));
+  assert.ok(apply.includes('["check-ignore","-q","--no-index","--",'));
+  assert.ok(apply.includes("ignoredPatchPaths"));
+  assert.ok(apply.includes("declared.size"));
+  assert.ok(apply.includes("fs.lstatSync(file).isFile()"));
+  assert.ok(apply.includes("invalidFileTypes"));
 
   const pushEnd = workflow.indexOf("\n  qa:", pushStart);
   assert.ok(pushEnd > pushStart);
@@ -474,7 +480,7 @@ test("DEV and Recovery accept minimal non-empty patches within the PM allowlist"
   assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
   assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
-  assert.match(dev, /Applied file list is empty or outside PM allowlist/);
+  assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
 });
 
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
@@ -484,9 +490,9 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
-  assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\)/);
+  assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\|\|!declared\.has\(file\)\)/);
   assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
-  assert.match(dev, /Applied file list is empty or outside PM allowlist/);
+  assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
   assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
 });
 
