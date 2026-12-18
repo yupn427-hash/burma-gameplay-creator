@@ -44,8 +44,18 @@ test("single workflow exposes owner issue, manual queue and scheduled queue exec
   assert.ok(workflow.includes("verifyContext"));
   assert.ok(workflow.includes("validateQueueIssueHandoff"));
   assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY.*CLOUDFLARE_AI_API_TOKEN/);
-  const issueNumberConsumers = workflow.split("\n  ")
-    .filter((block) => block.includes("needs.prepare.outputs.issue_number"));
+  const jobBlocks = [];
+  let currentJob = [];
+  for (const line of workflow.split("\n")) {
+    if (/^  [a-z][a-z0-9_-]+:$/.test(line)) {
+      if (currentJob.length) jobBlocks.push(currentJob.join("\n"));
+      currentJob = [line];
+    } else if (currentJob.length) {
+      currentJob.push(line);
+    }
+  }
+  if (currentJob.length) jobBlocks.push(currentJob.join("\n"));
+  const issueNumberConsumers = jobBlocks.filter((block) => block.includes("needs.prepare.outputs.issue_number"));
   assert.ok(issueNumberConsumers.length >= 6);
   for (const block of issueNumberConsumers) {
     const needsLine = block.split("\n").find((line) => line.startsWith("    needs:"));
