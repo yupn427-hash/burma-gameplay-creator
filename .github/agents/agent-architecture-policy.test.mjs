@@ -107,3 +107,21 @@ test("does not parse code examples embedded in Markdown as repository imports", 
   );
   assert.equal(result.breaks_architecture, false, result.reason);
 });
+
+
+test("requires test evidence for low-risk code changes and escalates medium-risk exceptions", () => {
+  const codeOnly = {
+    planning_mode: "owner-explicit-contract",
+    files_to_change: ["src/routes/page.tsx"],
+    review_files: ["src/routes/page.tsx"],
+    architecture_rationale: "This task changes one existing route implementation with a narrowly scoped behavioral update.",
+    risk: "low",
+  };
+  const lowRisk = validateDeterministicArchitecture(codeOnly, tracked, readFile);
+  assert.equal(lowRisk.breaks_architecture, true);
+  assert.match(lowRisk.reason, /require a relevant test file/);
+
+  const mediumRisk = validateDeterministicArchitecture({ ...codeOnly, risk: "medium" }, tracked, readFile);
+  assert.equal(mediumRisk.breaks_architecture, false, mediumRisk.reason);
+  assert.equal(mediumRisk.requires_owner_review, true);
+});
