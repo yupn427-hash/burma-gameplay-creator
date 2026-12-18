@@ -58,9 +58,16 @@ This roadmap is deliberately staged. A capability is not considered implemented 
 - [ ] Run functional, accessibility, security, performance and deployment verification.
 - [ ] Report completion with a working URL and known limitations.
 
+## Provider-independent engineering control plane
+- [ ] Deterministic QA and Security run without model credentials and are not gated on successful AI code generation.
+- [ ] Owner-supplied candidate branches can be checked against the exact original PM artifact and commit SHA after a generation failure.
+- [ ] Provider adapters remain replaceable workers; provider outages do not stop queue reconciliation, repository audits, static policy checks, CI evidence collection or candidate verification.
+- [ ] A provider-free maintenance lane can propose and complete only deterministic, policy-approved maintenance tasks; novel product code generation remains provider-assisted until a genuinely local or externally approved execution capability exists.
+- [ ] Specialist routing covers architecture, frontend/mobile, backend/API, database, security, QA, DevOps, performance, accessibility, documentation and release engineering as task evidence requires.
+
 ## Current constraints
 - GitHub Actions schedules are periodic, not always-on compute.
-- Gemini/API quotas and model availability are controlled by the provider and may change.
+- Gemini/API quotas and model availability are controlled by the provider and may change; providers are not trusted policy authorities.
 - Free-tier exhaustion can delay work; it must not erase the queue.
 - No paid API, paid plan, paid hosting or paid infrastructure may be introduced without explicit owner consent.
 - Cloudflare Workers remains the current deployment target; do not introduce Vercel.
