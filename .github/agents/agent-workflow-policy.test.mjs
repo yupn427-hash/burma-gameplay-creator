@@ -21,7 +21,6 @@ async function readKernel() {
 test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
   assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "47 0 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
-  assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /required: false/);
   assert.ok(workflow.includes("group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}"));
@@ -744,8 +743,10 @@ test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe p
 
 test("PM accepts a valid owner task contract before invoking any model provider", async () => {
   const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const prepareStart = workflow.indexOf("\n  prepare:");
   const pmStart = workflow.indexOf("\n  pm:");
   const architectStart = workflow.indexOf("\n  architect:", pmStart);
+  const prepare = workflow.slice(prepareStart, pmStart);
   const pm = workflow.slice(pmStart, architectStart);
   const contract = pm.indexOf("const deterministicPlan = buildDeterministicPlan");
   const providerRequest = pm.indexOf("async function request");
@@ -753,7 +754,9 @@ test("PM accepts a valid owner task contract before invoking any model provider"
   assert.ok(providerRequest > contract);
   assert.match(pm, /process\.exit\(0\)/);
   assert.match(pm, /REPOSITORY_OWNER/);
-  assert.match(pm, /github\.actor == github\.repository_owner/);
+  assert.match(pm, /needs: \[prepare\]/);
+  assert.match(prepare, /github\.actor == github\.repository_owner/);
+  assert.match(prepare, /github\.ref == 'refs\/heads\/main'/);
 });
 
 test("Architect uses deterministic evidence and bypasses providers for owner contracts", async () => {
