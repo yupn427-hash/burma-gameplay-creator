@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
+import { addVoiceoverPauseMarkers, getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "./voiceover-chunking";
 
 async function readBlobArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   if (typeof blob.arrayBuffer === "function") return blob.arrayBuffer();
@@ -39,6 +39,17 @@ function makeWav(seconds: number, sampleRate = 24_000, channels = 1): Blob {
 }
 
 describe("voice-over TTS chunking", () => {
+  it("adds documented pause markers between clauses without changing trailing punctuation", () => {
+    expect(addVoiceoverPauseMarkers("Ready? Next round starts now!"))
+      .toBe("Ready?<long pause> Next round starts now!");
+    expect(addVoiceoverPauseMarkers("ဒီနေရာမှာ၊ နောက်တစ်နေရာမှာ။"))
+      .toBe("ဒီနေရာမှာ၊<short pause> နောက်တစ်နေရာမှာ။");
+    expect(addVoiceoverPauseMarkers("Version 2.5 is ready."))
+      .toBe("Version 2.5 is ready.");
+    expect(addVoiceoverPauseMarkers("No trailing pause.")).toBe("No trailing pause.");
+  });
+
+
   it("maps ordered trimmed chunks to their original paragraphs, including cached chunks", () => {
     const script = "Opening paragraph explains the first point.\n\nSecond paragraph explains the next point.";
     const first = locateVoiceoverChunkParagraph(script, "Opening paragraph explains the first point.");
