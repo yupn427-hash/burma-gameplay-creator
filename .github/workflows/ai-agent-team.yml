@@ -10,7 +10,7 @@ on:
       issue_number:
         description: "Owner-approved GitHub issue number; leave blank to process the next ready queue task"
         required: false
-        type: number
+        type: string
 
 permissions:
   actions: read
