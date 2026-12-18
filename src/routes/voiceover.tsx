@@ -986,7 +986,7 @@ export function Page() {
         error instanceof Error ? error.message : String(error),
       );
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify(["inline-pause-markers-v1", requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
