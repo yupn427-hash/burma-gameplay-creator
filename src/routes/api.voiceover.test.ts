@@ -67,6 +67,33 @@ describe("Voice Over TTS API", () => {
     expect(prompt).toContain("DEF");
   });
 
+  it("returns actionable Gemini authentication errors instead of the generic script error", async () => {
+    vi.mocked(askJson).mockRejectedValueOnce(new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။"));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။",
+    });
+  });
+
+  it("returns actionable Gemini model errors instead of the generic script error", async () => {
+    vi.mocked(askJson).mockRejectedValueOnce(new Error("သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။"));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။",
+    });
+  });
+
+  it("returns actionable Gemini quota errors instead of the generic script error", async () => {
+    vi.mocked(askJson).mockRejectedValueOnce(new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။"));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    expect(response.status).toBe(429);
+    await expect(response.json()).resolves.toMatchObject({
+      error: "AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။",
+    });
+  });
+
   it("rejects short scripts before making an AI review request", async () => {
     const response = await handleVoiceoverPost(makeRequest({ action: "review-script", text: "Too short", language: "en" }));
     expect(response.status).toBe(400);
