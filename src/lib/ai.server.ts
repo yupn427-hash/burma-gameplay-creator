@@ -761,7 +761,59 @@ function providerApiKey(
 
 
 async function readProviderError(response: Response, provider: string): Promise<ProviderError> {
-  const error = new Error(`${provider} API request failed (HTTP ${response.status}).`) as ProviderError;
+  const fallback = `${provider} API request failed (HTTP ${response.status}).`;
+  let message = fallback;
+  let providerCode: string | undefined;
+  let providerStatus: string | undefined;
+
+  try {
+    const rawBody = await response.text();
+    const body = rawBody.slice(0, 16_384);
+    let parsed: unknown;
+    try { parsed = JSON.parse(body); } catch { parsed = undefined; }
+
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const root = parsed as Record<string, unknown>;
+      const errorObject = root.error && typeof root.error === "object" && !Array.isArray(root.error)
+        ? root.error as Record<string, unknown>
+        : root;
+      providerCode = typeof errorObject.code === "string" || typeof errorObject.code === "number"
+        ? String(errorObject.code).slice(0, 40)
+        : undefined;
+      providerStatus = typeof errorObject.status === "string" ? errorObject.status.slice(0, 80) : undefined;
+      const providerMessage = typeof errorObject.message === "string" ? errorObject.message : "";
+      const reasons: string[] = [];
+      if (Array.isArray(errorObject.details)) {
+        for (const detail of errorObject.details.slice(0, 5)) {
+          if (!detail || typeof detail !== "object" || Array.isArray(detail)) continue;
+          const item = detail as Record<string, unknown>;
+          if (typeof item.reason === "string") reasons.push(item.reason);
+          if (typeof item["@type"] === "string" && item["@type"].includes("ErrorInfo")
+            && item.metadata && typeof item.metadata === "object" && !Array.isArray(item.metadata)) {
+            const metadata = item.metadata as Record<string, unknown>;
+            if (typeof metadata.service === "string") reasons.push(`service=${metadata.service}`);
+            if (typeof metadata.methodName === "string") reasons.push(`method=${metadata.methodName}`);
+          }
+        }
+      }
+      const detailText = reasons.length ? ` Details: ${reasons.join(", ")}.` : "";
+      if (providerMessage) message = `${provider} API error (HTTP ${response.status}): ${providerMessage}${detailText}`;
+      else if (providerStatus || providerCode) message = `${provider} API error (HTTP ${response.status}, ${providerStatus ?? `code ${providerCode}`}).${detailText}`;
+    } else if (body.trim()) {
+      message = `${fallback} Response: ${body.slice(0, 500)}`;
+    }
+  } catch {
+    // Preserve the HTTP status even when the upstream error body cannot be read.
+  }
+
+  const safeMessage = message
+    .replace(/Bearer\s+[^\s]+/gi, "Bearer [hidden]")
+    .replace(/(api[_-]?key|token|authorization)\s*[:=]\s*[^\s,;]+/gi, "$1=[hidden]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[hidden API key]")
+    .replace(/https?:\/\/[^\s]+/g, "[upstream URL]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 700);
+  const error = new Error(safeMessage || fallback) as ProviderError;
   error.httpStatus = response.status;
   error.provider = provider;
   return error;
