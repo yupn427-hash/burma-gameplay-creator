@@ -12,6 +12,9 @@ const run = (name, sha, event, id, branch) => ({
   name,
   head_sha: sha,
   event,
+  path: name === "Build and deploy to Cloudflare Workers"
+    ? ".github/workflows/deploy-cloudflare.yml"
+    : undefined,
   status: "completed",
   conclusion: "success",
   id,
@@ -29,7 +32,7 @@ const completeEvidence = {
   ],
   mainWorkflowRuns: [run("CI", "main-merge-456", "push", 21, "main")],
   deploymentWorkflowRuns: [
-    run("Build and deploy to Cloudflare Workers", "main-merge-456", "push", 22, "main"),
+    run("Build and deploy to Cloudflare Workers", "main-merge-456", "workflow_dispatch", 22, "main"),
   ],
   deploymentWorkflowSteps: {
     run_id: 22,
@@ -96,6 +99,16 @@ test("does not accept main CI or deployment from another merge SHA or branch", (
   const result = evaluateReleaseEvidence(input);
   assert.equal(result.complete, false);
   assert.equal(result.missing.length, 2);
+});
+
+test("rejects push-triggered or lookalike workflows as production deployment evidence", () => {
+  const pushTriggered = structuredClone(completeEvidence);
+  pushTriggered.deploymentWorkflowRuns[0].event = "push";
+  assert.equal(evaluateReleaseEvidence(pushTriggered).complete, false);
+
+  const lookalike = structuredClone(completeEvidence);
+  lookalike.deploymentWorkflowRuns[0].path = ".github/workflows/other-deploy.yml";
+  assert.equal(evaluateReleaseEvidence(lookalike).complete, false);
 });
 
 test("rejects unmerged PRs and malformed changed-file evidence", () => {
