@@ -481,7 +481,7 @@ jobs:
           let usedGroq=false;
           if(process.env.GEMINI_API_KEY){
             try{
-              const qwenRaw=await runQwenCode({prompt:system+"\n\n"+prompt,model:"gemini-3.8-flash",env:process.env});
+              const qwenRaw=await runQwenCode({systemPrompt:system,prompt,model:"gemini-3.8-flash",env:process.env});
               const normalizedQwen=qwenRaw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"").trim();
               const qwenCandidate=JSON.parse(normalizedQwen);
               if(!qwenCandidate||typeof qwenCandidate!=="object"||Array.isArray(qwenCandidate)||typeof qwenCandidate.summary!=="string"||!qwenCandidate.summary.trim())throw Error("Qwen Code response violates the DEV JSON contract.");
