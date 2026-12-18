@@ -29,9 +29,15 @@ function canonicalAgentRole(role) {
 }
 
 function configuredProviderForRole(role, env) {
-  const key = "AGENT_PROVIDER_" + role.toUpperCase();
-  const value = String(env[key] ?? "").trim().toLowerCase();
-  if (value && value !== "inherit") return value;
+  const canonicalRole = canonicalAgentRole(role);
+  const keys = [...new Set([
+    "AGENT_PROVIDER_" + String(role).toUpperCase(),
+    "AGENT_PROVIDER_" + canonicalRole.toUpperCase(),
+  ])];
+  for (const key of keys) {
+    const value = String(env[key] ?? "").trim().toLowerCase();
+    if (value && value !== "inherit") return value;
+  }
   return String(env.AGENT_PROVIDER || "gemini").trim().toLowerCase();
 }
 
