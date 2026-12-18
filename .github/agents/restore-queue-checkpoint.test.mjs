@@ -104,7 +104,7 @@ test("serializes a bounded SHA-256-verified checkpoint that round-trips through 
 test("rejects invalid queue or resource state before serializing a checkpoint", () => {
   assert.throws(
     () => serializeQueueCheckpoint({ schema_version: 1, tasks: [{ id: "invalid" }] }, legacyState, { now: NOW }),
-    /task|queue/i,
+    /Invalid title/i,
   );
   assert.throws(
     () => serializeQueueCheckpoint(queue, { schema_version: 99 }, { now: NOW }),
