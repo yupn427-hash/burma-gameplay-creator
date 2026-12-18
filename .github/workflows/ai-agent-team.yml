@@ -1165,7 +1165,7 @@ jobs:
           let result;try{result=JSON.parse(raw)}catch{throw Error("Release Agent returned invalid JSON")}
           for(const key of ["title","summary","tests","learning_log"])if(typeof result[key]!=="string"||!result[key].trim())throw Error("Release Agent missing "+key);
           const ownerReviewNote=architecture.requires_owner_review?"\n\n**Owner review required:** this task was classified as medium risk by the deterministic Architect gate.":"";
-          const body="## Summary\n"+result.summary+"\n\n## Tests\n"+result.tests+"\n\n## Architecture Review\n"+architecture.reason+"\n"+ownerReviewNote+"\n\n## Learning Log\n"+result.learning_log+"\n\nCloses #"+process.env.ISSUE_NUMBER+"\n\n**Human review and merge required. This workflow does not auto-merge or deploy.**";
+          const body="## Summary\n"+result.summary+"\n\n## Tests\n"+result.tests+"\n\n## Architecture Review\n"+(architecture.reason||architecture.summary||"Architecture gate passed.")+"\n"+ownerReviewNote+"\n\n## Learning Log\n"+result.learning_log+"\n\nCloses #"+process.env.ISSUE_NUMBER+"\n\n**Human review and merge required. This workflow does not auto-merge or deploy.**";
                     const existing=execFileSync("gh",["pr","list","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--state","open","--json","number,url"],{encoding:"utf8"}).trim();
           const openPullRequests=JSON.parse(existing||"[]");
           let pr;
