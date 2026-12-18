@@ -114,6 +114,9 @@ export function resolveExecutionMode({
   if (eventName === "issues") {
     const action = event.action;
     const issue = event.issue || {};
+    if (issue.state && issue.state !== "open") {
+      return { authorized: false, mode: "none", reason: "Closed issues cannot start Agent Team execution." };
+    }
     if (isQueueTaskIssue(issue)) {
       return { authorized: false, mode: "none", reason: "Queue-created task issues can only run through the verified same-run queue handoff." };
     }
