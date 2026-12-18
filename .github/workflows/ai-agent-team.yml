@@ -546,8 +546,16 @@ jobs:
           const trackedChanged=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
           const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
           const trackedPaths=new Set(execFileSync("git",["ls-files","-z"],{encoding:"utf8"}).split("\0").filter(Boolean));
-          const ignoredUntracked=execFileSync("git",["ls-files","--others","--ignored","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
-          const ignoredPatchPaths=ignoredUntracked.filter((file)=>unique.includes(file)&&!trackedPaths.has(file));
+          const ignoredPatchPaths=unique.filter((file)=>{
+            if(trackedPaths.has(file))return false;
+            try{
+              execFileSync("git",["check-ignore","-q","--no-index","--",file],{stdio:"ignore"});
+              return true;
+            }catch(error){
+              if(error.status===1)return false;
+              throw error;
+            }
+          });
           if(ignoredPatchPaths.length)throw Error("Patch created ignored files that cannot be safely staged: "+ignoredPatchPaths.join(", "));
           const changed=[...new Set([...trackedChanged,...untracked])].sort();
           const declared=new Set(unique);
