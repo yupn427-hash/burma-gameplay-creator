@@ -39,6 +39,7 @@ Place one HTML comment block in the Issue body. Replace every example value with
 - Acceptance criteria must contain 1-20 concise, non-empty strings.
 - risk must be low, medium, or high.
 - architecture_rationale must contain 20-1000 characters.
+- Low-risk code/config changes require a relevant test file in review_files; a no-test exception must be classified medium risk and is marked for owner review.
 - High-risk tasks are blocked from deterministic Architect approval and require a manual architecture decision.
 
 ## Provider behavior
