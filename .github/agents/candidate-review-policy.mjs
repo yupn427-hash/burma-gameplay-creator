@@ -1,5 +1,6 @@
-const SHA_PATTERN = /^[a-f0-9]{40}$/i;
 import { isAllowedAgentPath } from "./agent-file-policy.mjs";
+
+const SHA_PATTERN = /^[a-f0-9]{40}$/i;
 const INVALID_BRANCH_CHARACTERS = new Set(["~", "^", ":", "?", "*", "[", "]", "\\"]);
 
 function validBranchName(value) {
