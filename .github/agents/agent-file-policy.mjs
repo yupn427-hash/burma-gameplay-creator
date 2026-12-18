@@ -23,6 +23,11 @@ const PROTECTED_SEGMENTS = new Set([
   "private",
 ]);
 
+const SUPPORTED_TEXT_EXTENSIONS = new Set([
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json", ".md", ".css",
+  ".yml", ".yaml", ".html", ".svg", ".xml", ".txt", ".sh",
+]);
+
 const PROTECTED_FILENAMES = new Set([
   "package.json",
   "package-lock.json",
@@ -55,6 +60,8 @@ export function isAllowedAgentPath(path) {
   if (segments.some(isProtectedSegment)) return false;
   const filename = segments.at(-1).toLowerCase();
   if (PROTECTED_FILENAMES.has(filename)) return false;
+  const extension = filename.includes(".") ? filename.slice(filename.lastIndexOf(".")) : "";
+  if (!SUPPORTED_TEXT_EXTENSIONS.has(extension)) return false;
   if (filename === "readme.md" && segments.length === 1) return false;
   return ALLOWED_ROOTS.some((root) => path.startsWith(root));
 }
