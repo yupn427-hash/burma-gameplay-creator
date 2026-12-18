@@ -1,6 +1,8 @@
 name: Agent Candidate Review
 
 on:
+  issues:
+    types: [opened]
   workflow_dispatch:
     inputs:
       issue_number:
@@ -24,13 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: agent-candidate-review-${{ inputs.issue_number }}-${{ inputs.expected_head_sha }}
+  group: agent-candidate-review-${{ github.event.issue.number || inputs.issue_number }}-${{ inputs.expected_head_sha || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   prepare:
     name: Verify candidate provenance and PM scope
-    if: ${{ github.actor == github.repository_owner }}
+    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.event.action == 'opened' && startsWith(github.event.issue.title, 'agent-candidate-review-'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -38,6 +40,9 @@ jobs:
       actions: read
       issues: read
     outputs:
+      task_issue_number: ${{ steps.resolve.outputs.task_issue_number }}
+      source_run_id: ${{ steps.resolve.outputs.source_run_id }}
+      request_issue_number: ${{ steps.resolve.outputs.request_issue_number }}
       commit_sha: ${{ steps.validate.outputs.commit_sha }}
       base_sha: ${{ steps.validate.outputs.base_sha }}
     steps:
@@ -48,11 +53,69 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Resolve owner-created issue request or manual dispatch inputs
+        id: resolve
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_OWNER: ${{ github.repository_owner }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_ISSUE_NUMBER: ${{ steps.resolve.outputs.task_issue_number }}
+          INPUT_CANDIDATE_BRANCH: ${{ steps.resolve.outputs.candidate_branch }}
+          INPUT_EXPECTED_HEAD_SHA: ${{ steps.resolve.outputs.expected_head_sha }}
+          INPUT_SOURCE_RUN_ID: ${{ steps.resolve.outputs.source_run_id }}
+          REQUEST_ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REQUEST_ISSUE_TITLE: ${{ github.event.issue.title }}
+          REQUEST_ISSUE_STATE: ${{ github.event.issue.state }}
+          REQUEST_ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          REQUEST_ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { parseCandidateReviewRequest } from "./.github/agents/candidate-review-policy.mjs";
+          let values;
+          let requestIssueNumber = "";
+          if (process.env.EVENT_NAME === "issues") {
+            const requestIssue = {
+              number: Number(process.env.REQUEST_ISSUE_NUMBER),
+              title: process.env.REQUEST_ISSUE_TITLE,
+              state: process.env.REQUEST_ISSUE_STATE,
+              user: { login: process.env.REQUEST_ISSUE_AUTHOR },
+              body: process.env.REQUEST_ISSUE_BODY || "",
+            };
+            values = parseCandidateReviewRequest({
+              actor: process.env.GH_ACTOR,
+              repositoryOwner: process.env.GH_OWNER,
+              requestIssue,
+            });
+            requestIssueNumber = String(requestIssue.number);
+          } else {
+            values = {
+              issueNumber: Number(process.env.INPUT_ISSUE_NUMBER),
+              candidateBranch: process.env.INPUT_CANDIDATE_BRANCH,
+              expectedHeadSha: process.env.INPUT_EXPECTED_HEAD_SHA,
+              sourceRunId: Number(process.env.INPUT_SOURCE_RUN_ID),
+            };
+          }
+          if (!Number.isSafeInteger(values.issueNumber) || values.issueNumber < 1 ||
+              !Number.isSafeInteger(values.sourceRunId) || values.sourceRunId < 1 ||
+              !values.candidateBranch || !values.expectedHeadSha) {
+            throw new Error("Candidate review inputs are incomplete or malformed.");
+          }
+          const output = [
+            "task_issue_number=" + values.issueNumber,
+            "candidate_branch=" + values.candidateBranch,
+            "expected_head_sha=" + values.expectedHeadSha,
+            "source_run_id=" + values.sourceRunId,
+            "request_issue_number=" + requestIssueNumber,
+          ].join("\n") + "\n";
+          await import("node:fs").then(({ default: fs }) => fs.appendFileSync(process.env.GITHUB_OUTPUT, output));
+          NODE
+
       - name: Download the original PM plan artifact
         uses: actions/download-artifact@v4
         with:
           name: agent-plan
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ steps.resolve.outputs.source_run_id }}
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           path: /tmp/agent-plan
@@ -64,7 +127,7 @@ jobs:
           GH_REPOSITORY: ${{ github.repository }}
           GH_ACTOR: ${{ github.actor }}
           GH_OWNER: ${{ github.repository_owner }}
-          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.task_issue_number }}
           CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
           SOURCE_RUN_ID: ${{ inputs.source_run_id }}
@@ -271,3 +334,6 @@ jobs:
 
           This review runs without Gemini/Groq credentials. It does not merge, deploy, or change the candidate branch. Security PASS is limited to the deterministic policy and is not a complete penetration test or human code review."
           gh issue comment "$ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "$body"
+          if [[ -n "$REQUEST_ISSUE_NUMBER" && "$REQUEST_ISSUE_NUMBER" != "$ISSUE_NUMBER" ]]; then
+            gh issue comment "$REQUEST_ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "Candidate review completed for task Issue #$ISSUE_NUMBER. See the task Issue for the full evidence and verdict."
+          fi
