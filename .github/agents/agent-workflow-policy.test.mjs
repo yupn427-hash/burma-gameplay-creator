@@ -87,6 +87,10 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.match(apply, /protected path/);
   assert.ok(apply.includes("dev-changed-files.nul"));
   assert.ok(apply.includes('["diff","--name-only","-z"]'));
+  assert.ok(apply.includes('["ls-files","--others","--exclude-standard","-z"]'));
+  assert.ok(apply.includes('["ls-files","--others","--ignored","--exclude-standard","-z"]'));
+  assert.ok(apply.includes("ignoredPatchPaths"));
+  assert.ok(apply.includes("declared.size"));
 
   const pushEnd = workflow.indexOf("\n  qa:", pushStart);
   assert.ok(pushEnd > pushStart);
