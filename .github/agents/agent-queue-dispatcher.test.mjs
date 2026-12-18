@@ -112,6 +112,7 @@ test("fails closed for non-owner, non-main, unsupported or malformed triggers", 
     { ...base, eventName: "workflow_dispatch", inputIssueNumber: "not-a-number" },
     { ...base, eventName: "issues", event: { action: "opened", issue: { number: 10, title: "ordinary issue" } } },
     { ...base, eventName: "issues", event: { action: "labeled", label: { name: "bug" }, issue: { number: 10 } } },
+    { ...base, eventName: "issues", event: { action: "labeled", label: { name: "agent:run" }, issue: { number: 10, state: "closed" } } },
     { ...base, eventName: "pull_request", event: {} },
   ];
   for (const input of invalid) {
