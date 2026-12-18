@@ -26,6 +26,7 @@ on:
       - "src/server.ts"
       - "src/server.test.ts"
       - ".github/workflows/**"
+      - ".github/agents/**"
       - "package.json"
       - "bun.lock"
 
@@ -57,6 +58,15 @@ jobs:
 
       - name: Run ESLint
         run: "bunx eslint . --rule 'prettier/prettier: off'"
+
+      - name: Check Agent Team module syntax
+        run: |
+          for file in .github/agents/*.mjs; do
+            node --check "$file"
+          done
+
+      - name: Run Agent Team policy and provider tests
+        run: node --test .github/agents/*.test.mjs
 
       - name: Run tests
         run: bun run test
