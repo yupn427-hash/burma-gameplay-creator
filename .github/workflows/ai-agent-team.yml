@@ -70,6 +70,7 @@ jobs:
           path: .agent-queue-context/
           if-no-files-found: error
           retention-days: 1
+          include-hidden-files: true
 
   pm:
     name: PM Agent - Issue analysis and plan
