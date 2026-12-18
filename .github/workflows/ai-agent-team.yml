@@ -288,7 +288,7 @@ jobs:
 
   architect:
     name: Architect Agent - architecture gate
-    needs: pm
+    needs: [prepare, pm]
     if: needs.pm.outputs.continue == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -402,7 +402,7 @@ jobs:
 
   dev:
     name: DEV Agent - isolated patch generation and application
-    needs: [pm, architect]
+    needs: [prepare, pm, architect]
     if: needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -651,7 +651,7 @@ jobs:
 
   peer-consultation:
     name: Peer Consultation - independent model diagnosis
-    needs: [pm, architect, dev]
+    needs: [prepare, pm, architect, dev]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -804,7 +804,7 @@ jobs:
 
   recovery:
     name: Recovery Agent - recover failed DEV with full source context
-    needs: [pm, architect, dev, peer-consultation]
+    needs: [prepare, pm, architect, dev, peer-consultation]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -1119,7 +1119,7 @@ jobs:
 
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 5 attempts)
-    needs: [dev, recovery, qa]
+    needs: [prepare, dev, recovery, qa]
     if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -1241,7 +1241,7 @@ jobs:
 
   release:
     name: Release Agent - AI PR summary, human merge only
-    needs: [pm, architect, dev, recovery, qa, security-gate, debugger]
+    needs: [prepare, pm, architect, dev, recovery, qa, security-gate, debugger]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') && (needs.dev.outputs.dev_no_change != 'true' || needs.debugger.outputs.repaired == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
