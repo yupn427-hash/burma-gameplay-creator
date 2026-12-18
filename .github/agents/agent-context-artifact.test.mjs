@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { packContext, verifyContext } from "./agent-context-artifact.mjs";
+import { packContext, validateDispatcherRun, verifyContext } from "./agent-context-artifact.mjs";
 
 function task(id, status = "in_progress") {
   return {
@@ -132,4 +132,45 @@ test("supports queue and maintenance payloads larger than the former workflow in
   assert.ok(packed.maintenance_bytes > 20 * 1024);
   const verified = await verifyContext({ inputDir: paths.outputDir, runId: "800", taskId: "transfer-task" });
   assert.equal(verified.task_id, "transfer-task");
+});
+
+const trustedQueueRun = (overrides = {}) => ({
+  id: 47612974785,
+  name: "AI Agent Team",
+  path: ".github/workflows/ai-agent-team.yml",
+  event: "schedule",
+  actor: { login: "yupn427-hash" },
+  head_branch: "main",
+  status: "in_progress",
+  head_sha: "a".repeat(40),
+  repository: { full_name: "yupn427-hash/burma-gameplay-creator" },
+  ...overrides,
+});
+
+test("accepts only the active owner-authorized AI Agent Team queue workflow as an artifact source", () => {
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    const result = validateDispatcherRun(trustedQueueRun({ event }), 47612974785, "yupn427-hash/burma-gameplay-creator");
+    assert.equal(result.workflow, "AI Agent Team");
+    assert.equal(result.branch, "main");
+  }
+});
+
+test("rejects legacy dispatcher workflows and untrusted AI Agent Team runs", () => {
+  const invalidRuns = [
+    trustedQueueRun({ name: "Autonomous Agent Queue Dispatcher", path: ".github/workflows/autonomous-agent-queue.yml" }),
+    trustedQueueRun({ name: "Self-Driving Roadmap Orchestrator", path: ".github/workflows/self-driving-roadmap-orchestrator.yml" }),
+    trustedQueueRun({ actor: { login: "another-user" } }),
+    trustedQueueRun({ path: ".github/workflows/other.yml" }),
+    trustedQueueRun({ event: "issues" }),
+    trustedQueueRun({ head_branch: "feature/agent-run" }),
+    trustedQueueRun({ status: "failure" }),
+    trustedQueueRun({ head_sha: "not-a-commit" }),
+    trustedQueueRun({ repository: { full_name: "another/repo" } }),
+  ];
+  for (const run of invalidRuns) {
+    assert.throws(
+      () => validateDispatcherRun(run, 47612974785, "yupn427-hash/burma-gameplay-creator"),
+      /owner-authorized main-branch AI Agent Team queue run/,
+    );
+  }
 });

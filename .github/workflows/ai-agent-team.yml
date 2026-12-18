@@ -1,29 +1,84 @@
 name: AI Agent Team
 
 on:
+  schedule:
+    - cron: "47 0 * * *"
   issues:
     types: [opened, labeled]
   workflow_dispatch:
     inputs:
       issue_number:
-        description: Open Issue number
-        required: true
-        type: number
+        description: "Owner-approved GitHub issue number; leave blank to process the next ready queue task"
+        required: false
+        type: string
 
 permissions:
+  actions: read
   contents: read
+  issues: read
+  pull-requests: read
 
 concurrency:
-  group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Authorize trigger and prepare the next queue task
+    if: ${{ github.actor == github.repository_owner && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      authorized: ${{ steps.dispatch.outputs.authorized }}
+      issue_number: ${{ steps.dispatch.outputs.issue_number }}
+      queue_mode: ${{ steps.dispatch.outputs.queue_mode }}
+      claimed: ${{ steps.dispatch.outputs.claimed }}
+      task_id: ${{ steps.dispatch.outputs.task_id }}
+      attempt_count: ${{ steps.dispatch.outputs.attempt_count }}
+      context_artifact_run_id: ${{ steps.dispatch.outputs.context_artifact_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - name: Authorize direct issue or claim one ready queue task
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
+          HAS_MODEL_PROVIDER: ${{ secrets.GEMINI_API_KEY != '' || secrets.GROQ_API_KEY != '' || (secrets.CLOUDFLARE_AI_API_TOKEN != '' && vars.CLOUDFLARE_ACCOUNT_ID != '') }}
+        run: node .github/agents/agent-queue-dispatcher.mjs prepare
+      - name: Upload verified queue context
+        if: steps.dispatch.outputs.claimed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-queue-context-${{ github.run_id }}
+          path: .agent-queue-context/
+          if-no-files-found: error
+          retention-days: 1
+
   pm:
     name: PM Agent - Issue analysis and plan
-    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && ((github.event.action == 'labeled' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task')) || (github.event.action == 'opened' && startsWith(github.event.issue.title, 'app-issue-'))))) }}
+    needs: [prepare]
+    if: ${{ needs.prepare.outputs.authorized == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       issues: write
     outputs:
@@ -33,6 +88,68 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - name: Download queue context artifact
+        if: needs.prepare.outputs.queue_mode == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-queue-context-${{ needs.prepare.outputs.context_artifact_run_id }}
+          path: /tmp/agent-queue-context
+      - name: Verify owner-authorized queue context and task issue
+        if: needs.prepare.outputs.queue_mode == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
+          TASK_ID: ${{ needs.prepare.outputs.task_id }}
+          ATTEMPT_COUNT: ${{ needs.prepare.outputs.attempt_count }}
+          CONTEXT_ARTIFACT_RUN_ID: ${{ needs.prepare.outputs.context_artifact_run_id }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          if [[ "$CONTEXT_ARTIFACT_RUN_ID" != "$GITHUB_RUN_ID" ]]; then
+            echo "::error::Queue context must originate from this exact AI Agent Team run."
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CONTEXT_ARTIFACT_RUN_ID" > /tmp/agent-queue-run.json
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/agent-queue-issue.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" > /tmp/agent-queue-comments.json
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { validateDispatcherRun, verifyContext } from "./.github/agents/agent-context-artifact.mjs";
+          import { validateQueueIssueHandoff } from "./.github/agents/agent-queue-handoff.mjs";
+          const repository = process.env.GITHUB_REPOSITORY;
+          const runId = Number(process.env.CONTEXT_ARTIFACT_RUN_ID);
+          const taskId = process.env.TASK_ID;
+          const issueNumber = Number(process.env.ISSUE_NUMBER);
+          const attemptCount = Number(process.env.ATTEMPT_COUNT);
+          const run = JSON.parse(fs.readFileSync("/tmp/agent-queue-run.json", "utf8"));
+          validateDispatcherRun(run, runId, repository);
+          await verifyContext({
+            inputDir: "/tmp/agent-queue-context",
+            runId,
+            taskId,
+          });
+          const queue = JSON.parse(fs.readFileSync("/tmp/agent-queue-context/queue.json", "utf8"));
+          const issue = JSON.parse(fs.readFileSync("/tmp/agent-queue-issue.json", "utf8"));
+          const commentPages = JSON.parse(fs.readFileSync("/tmp/agent-queue-comments.json", "utf8"));
+          const comments = commentPages.flat(Infinity);
+          const result = validateQueueIssueHandoff({
+            queue,
+            issue,
+            comments,
+            repository,
+            taskId,
+            issueNumber,
+            attemptCount,
+            runId,
+            ownerLogin: process.env.REPOSITORY_OWNER,
+          });
+          console.log("Verified queue handoff:", JSON.stringify(result));
+          NODE
       - name: PM Agent - create deterministic plan or use optional model assistance
         id: pm
         env:
@@ -42,11 +159,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
+          QUEUE_MODE: ${{ needs.prepare.outputs.queue_mode }}
           REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/issue.json
+          if [[ "$QUEUE_MODE" == "true" ]]; then
+            test -s /tmp/agent-queue-issue.json
+            cp /tmp/agent-queue-issue.json /tmp/issue.json
+          else
+            gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/issue.json
+          fi
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
@@ -171,7 +294,7 @@ jobs:
 
   architect:
     name: Architect Agent - architecture gate
-    needs: pm
+    needs: [prepare, pm]
     if: needs.pm.outputs.continue == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -200,7 +323,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
         run: |
           set -euo pipefail
           git ls-files > /tmp/tree.txt
@@ -285,7 +408,7 @@ jobs:
 
   dev:
     name: DEV Agent - isolated patch generation and application
-    needs: [pm, architect]
+    needs: [prepare, pm, architect]
     if: needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -429,7 +552,7 @@ jobs:
       - name: Commit and push Issue branch
         id: push
         env:
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
           DEV_NO_CHANGE: ${{ steps.apply.outputs.no_change }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -534,7 +657,7 @@ jobs:
 
   peer-consultation:
     name: Peer Consultation - independent model diagnosis
-    needs: [pm, architect, dev]
+    needs: [prepare, pm, architect, dev]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -562,7 +685,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -687,7 +810,7 @@ jobs:
 
   recovery:
     name: Recovery Agent - recover failed DEV with full source context
-    needs: [pm, architect, dev, peer-consultation]
+    needs: [prepare, pm, architect, dev, peer-consultation]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && needs.architect.outputs.approved == 'true' && needs.dev.outputs.dev_failed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -722,7 +845,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
@@ -1002,7 +1125,7 @@ jobs:
 
   debugger:
     name: Debugger Agent - evidence-based repair (maximum 5 attempts)
-    needs: [dev, recovery, qa]
+    needs: [prepare, dev, recovery, qa]
     if: ${{ always() && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.qa.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -1039,7 +1162,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
           DEV_NO_CHANGE: ${{ needs.dev.outputs.dev_no_change }}
         run: |
           set -euo pipefail
@@ -1124,7 +1247,7 @@ jobs:
 
   release:
     name: Release Agent - AI PR summary, human merge only
-    needs: [pm, architect, dev, recovery, qa, security-gate, debugger]
+    needs: [prepare, pm, architect, dev, recovery, qa, security-gate, debugger]
     if: ${{ always() && needs.pm.outputs.continue == 'true' && ((needs.dev.result == 'success' && needs.dev.outputs.dev_failed != 'true') || needs.recovery.result == 'success') && needs.security-gate.result == 'success' && needs.security-gate.outputs.is_safe == 'true' && (needs.qa.outputs.passed == 'true' || needs.debugger.outputs.repaired == 'true') && (needs.dev.outputs.dev_no_change != 'true' || needs.debugger.outputs.repaired == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1179,7 +1302,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
-          ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
           BRANCH: ${{ needs.dev.outputs.branch || needs.recovery.outputs.branch }}
         run: |
           set -euo pipefail
@@ -1293,3 +1416,30 @@ jobs:
               echo "All blocking stages completed. Review the Release PR manually; this workflow does not merge or deploy."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  queue-finalize:
+    name: Reconcile and persist the durable queue checkpoint
+    needs: [prepare, pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release, resume-guidance]
+    if: ${{ always() && needs.prepare.outputs.queue_mode == 'true' && needs.prepare.outputs.claimed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - name: Reconcile queue state and persist the latest checkpoint
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          AGENT_TASK_ID: ${{ needs.prepare.outputs.task_id }}
+        run: node .github/agents/agent-queue-dispatcher.mjs finalize

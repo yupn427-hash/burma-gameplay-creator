@@ -18,12 +18,17 @@ async function readKernel() {
   return readFile(kernelPath, "utf8");
 }
 
-test("single workflow exposes only the supported Issue and manual dispatch triggers", async () => {
+test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /^on:\n  issues:\n    types: \[opened, labeled\]\n  workflow_dispatch:/m);
-  assert.ok(workflow.includes("github.event.label.name == 'agent-task'"));
+  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "47 0 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
   assert.match(workflow, /^      issue_number:/m);
+  assert.match(workflow, /required: false/);
+  assert.ok(workflow.includes("group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}"));
+  assert.match(workflow, /^  prepare:/m);
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs prepare"));
+  assert.ok(workflow.includes("validateQueueIssueHandoff"));
   assert.match(workflow, /^  pm:/m);
+  assert.ok(workflow.includes("needs: [prepare]"));
   assert.match(workflow, /^  architect:/m);
   assert.match(workflow, /^  dev:/m);
   assert.match(workflow, /^  recovery:/m);
@@ -31,10 +36,35 @@ test("single workflow exposes only the supported Issue and manual dispatch trigg
   assert.match(workflow, /^  security-gate:/m);
   assert.match(workflow, /^  debugger:/m);
   assert.match(workflow, /^  release:/m);
+  assert.match(workflow, /^  queue-finalize:/m);
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs finalize"));
+  assert.ok(workflow.includes("name: Verify owner-authorized queue context and task issue"));
+  assert.ok(workflow.includes("validateDispatcherRun"));
+  assert.ok(workflow.includes("verifyContext"));
+  assert.ok(workflow.includes("validateQueueIssueHandoff"));
+  assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY.*CLOUDFLARE_AI_API_TOKEN/);
+  assert.ok(workflow.includes("vars.CLOUDFLARE_ACCOUNT_ID != '')"));
+  const jobBlocks = [];
+  let currentJob = [];
+  for (const line of workflow.split("\n")) {
+    if (/^  [a-z][a-z0-9_-]+:$/.test(line)) {
+      if (currentJob.length) jobBlocks.push(currentJob.join("\n"));
+      currentJob = [line];
+    } else if (currentJob.length) {
+      currentJob.push(line);
+    }
+  }
+  if (currentJob.length) jobBlocks.push(currentJob.join("\n"));
+  const issueNumberConsumers = jobBlocks.filter((block) => block.includes("needs.prepare.outputs.issue_number"));
+  assert.ok(issueNumberConsumers.length >= 6);
+  for (const block of issueNumberConsumers) {
+    const needsLine = block.split("\n").find((line) => line.startsWith("    needs:"));
+    assert.ok(needsLine && needsLine.includes("prepare"), "Every job that reads prepare outputs must depend on prepare directly.");
+  }
   assert.doesNotMatch(workflow, /^  workflow_call:/m);
   assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /autonomous-agent-queue\.yml|self-driving-roadmap-orchestrator\.yml/);
 });
-
 test("DEV keeps AI credentials out of patch application and GitHub credentials out of both", async () => {
   const workflow = await readWorkflow();
   const generationStart = workflow.indexOf("      - name: DEV Agent - request patch from Gemini or Groq (API credentials only)");
@@ -104,7 +134,7 @@ test("Debugger is limited to QA failures and cannot repair Security Gate failure
   assert.ok(start >= 0);
   assert.ok(end > start);
   const debuggerJob = workflow.slice(start, end);
-  assert.match(debuggerJob, /needs: \[dev, recovery, qa\]/);
+  assert.match(debuggerJob, /needs: \[prepare, dev, recovery, qa\]/);
   assert.match(debuggerJob, /needs\.qa\.outputs\.passed != 'true'/);
   assert.doesNotMatch(debuggerJob, /needs\.security-gate|security-fail\.json/);
 });
@@ -114,7 +144,7 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, architect, dev, recovery, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[prepare, pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
@@ -130,7 +160,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(start >= 0);
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
@@ -265,7 +295,7 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
   assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
-  assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(workflow, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
   assert.match(workflow, /scanAddedLines/);
@@ -551,13 +581,18 @@ test("workflow stages do not retry Groq after the shared router already exhauste
   assert.ok(workflow.includes("Gemini Architect returned invalid JSON/schema; retrying with Groq"));
 });
 
-test("owner-created app-issue tickets automatically start the Agent Team", async () => {
+test("owner-created app-issue tickets and explicit owner labels start the Agent Team", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /issues:\s*\n\s*types:\s*\[opened, labeled\]/);
-  assert.match(workflow, /github\.event\.action == 'opened'/);
-  assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'app-issue-'\)/);
-  assert.match(workflow, /github\.actor == github\.repository_owner/);
-  assert.match(workflow, /github\.event\.action == 'labeled'/);
+  const dispatcher = await readFile(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  assert.ok(workflow.includes("types: [opened, labeled]"));
+  assert.ok(workflow.includes("github.actor == github.repository_owner"));
+  assert.ok(dispatcher.includes('eventName === "issues"'));
+  assert.ok(dispatcher.includes('action === "opened"'));
+  assert.ok(dispatcher.includes('issue.title.startsWith("app-issue-")'));
+  assert.ok(dispatcher.includes('action === "labeled"'));
+  assert.ok(dispatcher.includes('"agent:run", "agent-task"'));
+  assert.ok(dispatcher.includes('getIssue(mode.issueNumber, context.repository)'));
+  assert.ok(dispatcher.includes("isQueueTaskIssue(issue)"));
 });
 
 
@@ -579,7 +614,7 @@ test("peer consultation is advisory and cannot block the bounded Recovery path",
   const peer = workflow.slice(peerStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, workflow.indexOf("  qa:", recoveryStart));
   assert.match(peer, /continue-on-error:\s*true/);
-  assert.match(recovery, /needs:\s*\[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /needs:\s*\[prepare, pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /if:\s*\$\{\{\s*always\(\)/);
   assert.match(recovery, /agent-peer-consultation/);
 });
@@ -708,8 +743,10 @@ test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe p
 
 test("PM accepts a valid owner task contract before invoking any model provider", async () => {
   const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+  const prepareStart = workflow.indexOf("\n  prepare:");
   const pmStart = workflow.indexOf("\n  pm:");
   const architectStart = workflow.indexOf("\n  architect:", pmStart);
+  const prepare = workflow.slice(prepareStart, pmStart);
   const pm = workflow.slice(pmStart, architectStart);
   const contract = pm.indexOf("const deterministicPlan = buildDeterministicPlan");
   const providerRequest = pm.indexOf("async function request");
@@ -717,7 +754,9 @@ test("PM accepts a valid owner task contract before invoking any model provider"
   assert.ok(providerRequest > contract);
   assert.match(pm, /process\.exit\(0\)/);
   assert.match(pm, /REPOSITORY_OWNER/);
-  assert.match(pm, /github\.actor == github\.repository_owner/);
+  assert.match(pm, /needs: \[prepare\]/);
+  assert.match(prepare, /github\.actor == github\.repository_owner/);
+  assert.match(prepare, /github\.ref == 'refs\/heads\/main'/);
 });
 
 test("Architect uses deterministic evidence and bypasses providers for owner contracts", async () => {
