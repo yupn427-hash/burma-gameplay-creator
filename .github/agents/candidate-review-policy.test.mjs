@@ -166,13 +166,16 @@ test("candidate review workflow is owner-only and runs QA and Security without p
   assert.match(workflow, /name: Independent QA - full Vitest suite/);
   assert.match(workflow, /name: Independent Security - deterministic scan/);
   assert.match(workflow, /scanAddedLines/);
-  const securityStart = workflow.indexOf("\n  security:");
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security:", qaStart);
   const reportStart = workflow.indexOf("\n  report:", securityStart);
+  const qa = workflow.slice(qaStart, securityStart);
   const security = workflow.slice(securityStart, reportStart);
+  assert.match(qa, /ref: \$\{\{ needs\.prepare\.outputs\.commit_sha \}\}/);
   assert.match(security, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(security, /EXPECTED_CANDIDATE_SHA/);
   assert.match(security, /candidate\.candidate_sha !== expectedCandidateSha/);
-  assert.doesNotMatch(security, /needs\.prepare\.outputs\.commit_sha \}\}/);
+  assert.doesNotMatch(security, /ref:\s*\$\{\{\s*needs\.prepare\.outputs\.commit_sha\s*\}\}/);
   assert.doesNotMatch(workflow, /GEMINI_API_KEY|GROQ_API_KEY|wrangler deploy|gh pr merge|gh pr create/);
 });
 
