@@ -73,7 +73,10 @@ export function validateCandidateReview(input) {
 
   const plan = input.plan;
   const allowed = plan?.files_to_change;
-  if (!plan || plan.continue !== true || !Array.isArray(allowed) ||
+  const acceptanceCriteria = plan?.acceptance_criteria;
+  if (!plan || plan.continue !== true || typeof plan.goal !== "string" || !plan.goal.trim() ||
+      !Array.isArray(acceptanceCriteria) || acceptanceCriteria.length < 1 || acceptanceCriteria.length > 20 ||
+      acceptanceCriteria.some((item) => typeof item !== "string" || !item.trim()) || !Array.isArray(allowed) ||
       allowed.length < 1 || allowed.length > 5 ||
       new Set(allowed).size !== allowed.length ||
       allowed.some((path) => !validSourcePath(path))) {
