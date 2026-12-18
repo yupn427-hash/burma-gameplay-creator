@@ -18,7 +18,10 @@ const lock = {
 };
 const now = "2026-12-05T12:00:00.000Z";
 const run = (name, id, conclusion, createdAt = "2026-12-05T10:00:00.000Z") => ({
-  id, run_number: id, name, event: "push", head_branch: "main",
+  id, run_number: id, name, event: "workflow_dispatch", head_branch: "main",
+  path: name === "GitHub Build and Cloudflare Deploy"
+    ? ".github/workflows/github-build.yml"
+    : ".github/workflows/deploy-cloudflare.yml",
   head_sha: "sha-" + id, status: "completed", conclusion, created_at: createdAt,
   html_url: "https://github.com/acme/repo/actions/runs/" + id,
 });
@@ -33,21 +36,35 @@ test("extracts unique locked npm package names and exact versions", () => {
   assert.throws(() => extractLockedNpmPackages({ lockfileVersion: 1 }), /packages object/);
 });
 
-test("reports only the latest failed production deployment in the bounded window", () => {
+test("detects only the latest successful or failed run from the real manual production deploy workflows", () => {
   const evidence = normalizeMaintenanceEvidence({
     now,
     workflowRuns: [
       run("Build and deploy to Cloudflare Workers", 1, "failure", "2026-12-04T10:00:00.000Z"),
-      run("Build and deploy to Cloudflare Workers", 2, "success", "2026-12-05T10:00:00.000Z"),
+      run("GitHub Build and Cloudflare Deploy", 2, "success", "2026-12-05T10:00:00.000Z"),
     ],
   });
+  assert.equal(evidence.workflow_history.latest_deployment.run_id, 2);
   assert.equal(evidence.workflow_history.failed_deployment, null);
+
   const failed = normalizeMaintenanceEvidence({
     now,
     workflowRuns: [run("Build and deploy to Cloudflare Workers", 3, "failure")],
   });
+  assert.equal(failed.workflow_history.latest_deployment.run_id, 3);
   assert.equal(failed.workflow_history.failed_deployment.run_id, 3);
   assert.equal(failed.workflow_history.failed_deployment.conclusion, "failure");
+});
+
+test("does not misclassify push workflows or lookalike workflow names as production deployments", () => {
+  const pushRun = { ...run("Build and deploy to Cloudflare Workers", 4, "failure"), event: "push" };
+  const lookalike = {
+    ...run("Build and deploy to Cloudflare Workers", 5, "failure"),
+    path: ".github/workflows/untrusted-deploy.yml",
+  };
+  const evidence = normalizeMaintenanceEvidence({ now, workflowRuns: [pushRun, lookalike] });
+  assert.equal(evidence.workflow_history.latest_deployment, null);
+  assert.equal(evidence.workflow_history.failed_deployment, null);
 });
 
 test("detects a flaky test only when an earlier attempt failed and the latest passed", () => {
