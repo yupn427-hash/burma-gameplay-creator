@@ -153,6 +153,7 @@ test("candidate review workflow is owner-only and runs QA and Security without p
   const workflow = await readFile(new URL("../workflows/agent-candidate-review.yml", import.meta.url), "utf8");
   assert.match(workflow, /^on:\n  issues:\n    types: \[opened\]\n  workflow_dispatch:/m);
   assert.match(workflow, /github\.actor == github\.repository_owner/);
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(workflow, /startsWith\(github\.event\.issue\.title, 'agent-candidate-review-'\)/);
   assert.match(workflow, /parseCandidateReviewRequest/);
   for (const input of ["issue_number", "candidate_branch", "expected_head_sha", "source_run_id"]) {
@@ -165,6 +166,16 @@ test("candidate review workflow is owner-only and runs QA and Security without p
   assert.match(workflow, /name: Independent QA - full Vitest suite/);
   assert.match(workflow, /name: Independent Security - deterministic scan/);
   assert.match(workflow, /scanAddedLines/);
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security:", qaStart);
+  const reportStart = workflow.indexOf("\n  report:", securityStart);
+  const qa = workflow.slice(qaStart, securityStart);
+  const security = workflow.slice(securityStart, reportStart);
+  assert.match(qa, /ref: \$\{\{ needs\.prepare\.outputs\.commit_sha \}\}/);
+  assert.match(security, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(security, /EXPECTED_CANDIDATE_SHA/);
+  assert.match(security, /candidate\.candidate_sha !== expectedCandidateSha/);
+  assert.doesNotMatch(security, /ref:\s*\$\{\{\s*needs\.prepare\.outputs\.commit_sha\s*\}\}/);
   assert.doesNotMatch(workflow, /GEMINI_API_KEY|GROQ_API_KEY|wrangler deploy|gh pr merge|gh pr create/);
 });
 
