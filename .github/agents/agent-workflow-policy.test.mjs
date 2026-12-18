@@ -91,6 +91,8 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.ok(apply.includes('["check-ignore","-q","--no-index","--"]'));
   assert.ok(apply.includes("ignoredPatchPaths"));
   assert.ok(apply.includes("declared.size"));
+  assert.ok(apply.includes("fs.lstatSync(file).isFile()"));
+  assert.ok(apply.includes("invalidFileTypes"));
 
   const pushEnd = workflow.indexOf("\n  qa:", pushStart);
   assert.ok(pushEnd > pushStart);
