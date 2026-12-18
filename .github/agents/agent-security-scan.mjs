@@ -21,7 +21,7 @@ const DANGEROUS_PATTERNS = [
   { severity: "high", name: "Unsafe HTML injection", pattern: /\b(?:dangerouslySetInnerHTML|innerHTML\s*=|document\.write\s*\()/ },
   { severity: "high", name: "Shell command execution", pattern: /\b(?:execSync|exec)\s*\(/ },
   { severity: "medium", name: "SQL template interpolation requires manual review", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
-  { severity: "high", name: "JavaScript URL in HTML or SVG", pattern: /javascript\s*:/i },
+  { severity: "high", name: "JavaScript URL in executable or static content", pattern: /javascript\s*:/i },
   { severity: "high", name: "Inline HTML or SVG event handler", pattern: /\bon(?:load|error|click|mouseover|focus|blur|submit)\s*=/i },
   { severity: "high", name: "SVG foreignObject element", pattern: /<\s*foreignObject\b/i },
   { severity: "medium", name: "Inline script element in static markup", pattern: /<\s*script\b/i },
