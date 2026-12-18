@@ -352,6 +352,33 @@ describe("Voice Over Studio", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("previews the first five pronunciation dictionary entries with the selected voice", async () => {
+    const audioWavBase64 = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
+    const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: audioWavBase64 } }] } }] };
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:pronunciation-preview-test") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(geminiResponse), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Page />);
+
+    fireEvent.change(screen.getByLabelText(/Reusable pronunciation dictionary/i), {
+      target: { value: "Shangguan => ရှန်ကွမ်\\nXiao Qiao => ရှောင်ချောင်" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Preview pronunciation rules/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const request = JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body));
+    expect(request).toMatchObject({
+      action: "speak",
+      text: "ရှန်ကွမ်. ရှောင်ချောင်",
+    });
+    expect(toastMocks.success).toHaveBeenCalledWith(expect.stringContaining("one TTS request"));
+    expect(toastMocks.error).not.toHaveBeenCalled();
+  });
+
   it("checks every retained TTS segment for full-length pronunciation QA", async () => {
     const script = Array.from({ length: 18 }, (_, index) =>
       `Part ${index + 1}: Today we will explain important gameplay decisions, map awareness, positioning, team coordination, and timing.`,
