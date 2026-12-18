@@ -81,14 +81,7 @@ const RULES = [
   },
 ];
 
-const CORE_AGENTS = [
-  "chief",
-  "architect",
-  "developer",
-  "debugger",
-  "independent_reviewer",
-  "release_coordinator",
-];
+
 
 function normalizePlan(plan) {
   if (!plan || plan.continue !== true || typeof plan.goal !== "string" ||
@@ -114,6 +107,8 @@ function matchTerms(text, terms) {
 
 export function routeSpecialists(plan, registry) {
   const normalized = normalizePlan(plan);
+  const coreAgents = (registry?.core_agents || []).map((item) => item.id);
+  if (!coreAgents.length) throw new Error("Specialist registry is missing its core agent roster.");
   const available = new Set((registry?.on_demand_specialists || []).map((item) => item.id));
   const taskText = [normalized.goal, ...normalized.acceptanceCriteria].join(" ").toLowerCase();
   const routed = [];
@@ -147,7 +142,7 @@ export function routeSpecialists(plan, registry) {
     planner: "deterministic-specialist-router",
     goal: normalized.goal,
     files_to_change: normalized.files,
-    core_agents: CORE_AGENTS,
+    core_agents: coreAgents,
     routed_specialists: routed,
     advisory_only: true,
     provider_required: false,
