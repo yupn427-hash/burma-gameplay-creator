@@ -124,7 +124,7 @@ test("Debugger is limited to QA failures and cannot repair Security Gate failure
   assert.ok(start >= 0);
   assert.ok(end > start);
   const debuggerJob = workflow.slice(start, end);
-  assert.match(debuggerJob, /needs: \[dev, recovery, qa\]/);
+  assert.match(debuggerJob, /needs: \[prepare, dev, recovery, qa\]/);
   assert.match(debuggerJob, /needs\.qa\.outputs\.passed != 'true'/);
   assert.doesNotMatch(debuggerJob, /needs\.security-gate|security-fail\.json/);
 });
@@ -134,7 +134,7 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
   const start = workflow.indexOf("\n  release:");
   assert.ok(start >= 0);
   const release = workflow.slice(start);
-  assert.match(release, /needs: \[pm, architect, dev, recovery, qa, security-gate, debugger\]/);
+  assert.match(release, /needs: \[prepare, pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
@@ -150,7 +150,7 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.ok(start >= 0);
   assert.ok(end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(recovery, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
@@ -285,7 +285,7 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.doesNotMatch(workflow, /gemini-3\.5-flash-lite/);
   assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
-  assert.match(workflow, /needs: \[pm, architect, dev, peer-consultation\]/);
+  assert.match(workflow, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
   assert.match(workflow, /scanAddedLines/);
