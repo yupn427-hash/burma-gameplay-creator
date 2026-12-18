@@ -19,7 +19,7 @@ function validBranchName(value) {
 }
 
 function validSourcePath(value) {
-  return isAllowedAgentPath(value) && /\.(?:[cm]?[jt]sx?|json|md|css|ya?ml)$/i.test(value);
+  return isAllowedAgentPath(value) && /\.(?:[cm]?[jt]sx?|json|md|css|ya?ml|html|svg|xml|txt|sh)$/i.test(value);
 }
 
 export function parseCandidateReviewRequest({ actor, repositoryOwner, requestIssue }) {
