@@ -8,7 +8,7 @@ import {
 
 const owner = "octocat";
 const repository = "octocat/game";
-const issue = { number: 503, state: "open", user: { login: owner } };
+const issue = { number: 503, title: "Voice Over regression task", state: "open", user: { login: owner } };
 const sourceRun = {
   id: 12345,
   repository: { full_name: repository },
@@ -17,6 +17,8 @@ const sourceRun = {
   head_sha: "a".repeat(40),
   actor: { login: owner },
   status: "completed",
+  event: "issues",
+  display_title: "Voice Over regression task",
   conclusion: "failure",
 };
 const pmJob = { name: "PM Agent - Issue analysis and plan", conclusion: "success" };
@@ -170,4 +172,21 @@ test("candidate security verdict cannot be manufactured from a failed provenance
   assert.equal(verdict.is_safe, false);
   assert.equal(verdict.verdict, "BLOCK");
   assert.equal(verdict.commit_sha, "b".repeat(40));
+});
+
+test("rejects a successful PM artifact from a different task Issue", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    sourceRun: { ...sourceRun, display_title: "Different task title" },
+  });
+  assert.equal(result.valid, false);
+  assert.ok(result.issues.some((issueText) => issueText.includes("source run") || issueText.includes("Source run")));
+});
+
+test("rejects a source run that was not triggered by the task Issue", () => {
+  const result = validateCandidateReview({
+    ...validInput(),
+    sourceRun: { ...sourceRun, event: "workflow_dispatch" },
+  });
+  assert.equal(result.valid, false);
 });
