@@ -1,4 +1,5 @@
 const SHA_PATTERN = /^[a-f0-9]{40}$/i;
+const INVALID_BRANCH_CHARACTERS = new Set(["~", "^", ":", "?", "*", "[", "]", "\\"]);
 
 function validBranchName(value) {
   return typeof value === "string" &&
@@ -10,7 +11,7 @@ function validBranchName(value) {
     !value.endsWith(".") &&
     !value.includes("..") &&
     !value.includes("@{") &&
-    !/[~^:?*\\[\\]\\s\\\\]/.test(value) &&
+    !Array.from(value).some((character) => INVALID_BRANCH_CHARACTERS.has(character) || /\\s/.test(character)) &&
     !value.split("/").some((part) => !part || part.startsWith(".") || part.endsWith(".lock"));
 }
 
@@ -18,8 +19,8 @@ function validSourcePath(value) {
   if (typeof value !== "string" || !value.startsWith("src/") || value.includes("\\\\")) return false;
   const segments = value.split("/");
   if (segments.some((segment) => !segment || segment === "." || segment === "..")) return false;
-  if (/(^|\\/)(auth|database|supabase|secrets?)(\\/|$)/i.test(value)) return false;
-  if (/routeTree\\.gen|(^|\\/)\\.env|\\.(?:pem|key)$/i.test(value)) return false;
+  if (segments.some((segment) => ["auth", "database", "supabase", "secret", "secrets"].includes(segment.toLowerCase()))) return false;
+  if (/routeTree\\.gen|\\.env|\\.(?:pem|key)$/i.test(value)) return false;
   return /\\.(?:[cm]?[jt]sx?)$/i.test(value);
 }
 
@@ -31,7 +32,8 @@ export function validateCandidateReview(input) {
   const repository = String(input.repository || "").toLowerCase();
 
   if (!owner || actor !== owner) issues.push("Only the repository owner may run candidate review.");
-  if (!/^[^/]+\\/[^/]+$/.test(repository) || repository.split("/")[0] !== owner) {
+  const repositoryParts = repository.split("/");
+  if (repositoryParts.length !== 2 || repositoryParts[0] !== owner || !repositoryParts[1]) {
     issues.push("Candidate review repository does not match the repository owner.");
   }
   if (!validBranchName(input.candidateBranch)) issues.push("Candidate branch name is invalid.");
@@ -84,7 +86,6 @@ export function validateCandidateReview(input) {
     issues.push("Candidate diff changes a file outside the source PM allowlist.");
   }
 
-  const baseSha = String(run?.head_sha || "").toLowerCase();
   return {
     valid: issues.length === 0,
     issues,
@@ -92,7 +93,7 @@ export function validateCandidateReview(input) {
     issue_number: Number(input.issueNumber),
     source_run_id: Number(input.sourceRunId),
     candidate_branch: String(input.candidateBranch || ""),
-    base_sha: baseSha,
+    base_sha: String(run?.head_sha || "").toLowerCase(),
     candidate_sha: String(input.actualHeadSha || "").toLowerCase(),
     allowed_files: Array.isArray(allowed) ? [...allowed] : [],
     changed_files: Array.isArray(changed) ? [...changed] : [],
