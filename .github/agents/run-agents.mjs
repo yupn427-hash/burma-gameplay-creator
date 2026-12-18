@@ -229,7 +229,7 @@ async function askAgentModel(role, prompt, context, contractRole = null, { signa
     estimated: payload?.usageMetadata?.usageEstimated === true,
   };
   if (fallbackFrom) {
-    providerUsage.record(agentKey, "gemini", { ok: false }, {});
+    providerUsage.record(agentKey, provider, { ok: false }, {});
     console.log("AGENT_PROVIDER_FALLBACK " + JSON.stringify({
       agent: agentKey, from: fallbackFrom, to: actualProvider, primary_status: primaryStatus,
     }));
@@ -401,7 +401,7 @@ if (MODE === "plan") {
     task: TASK,
     context,
     onUsage: ({ response, usage, provider: actualProvider, fallbackFrom }) => {
-      if (fallbackFrom) providerUsage.record("chief", "gemini", { ok: false }, {});
+      if (fallbackFrom) providerUsage.record("chief", goalPlannerRoute.provider, { ok: false }, {});
       providerUsage.record("chief", actualProvider || goalPlannerRoute.provider, response, usage);
     },
   });
@@ -602,7 +602,7 @@ if (MODE === "qa") {
       task: TASK,
       context,
       onUsage: ({ response, usage, provider: actualProvider, fallbackFrom }) => {
-        if (fallbackFrom) providerUsage.record("chief", "gemini", { ok: false }, {});
+        if (fallbackFrom) providerUsage.record("chief", goalPlannerRoute.provider, { ok: false }, {});
         providerUsage.record("chief", actualProvider || goalPlannerRoute.provider, response, usage);
       },
     });

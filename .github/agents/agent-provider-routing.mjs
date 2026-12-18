@@ -20,34 +20,43 @@ const ROLE_ALIASES = Object.freeze({
   product_ux: "product_design",
 });
 
-export function resolveAgentProviderForRole(role, env = process.env) {
+function canonicalAgentRole(role) {
   const canonicalRole = ROLE_ALIASES[role] || role;
   if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
     throw new Error("Unknown Agent provider route: " + String(role));
   }
-  const configuredProviders = Object.entries(env).filter(([key]) =>
-    key === "AGENT_PROVIDER" || key.startsWith("AGENT_PROVIDER_")
-  );
-  const unsupported = configuredProviders.filter(([, value]) => {
-    const normalized = String(value ?? "").trim().toLowerCase();
-    return normalized !== "" && normalized !== "inherit" && normalized !== "gemini";
+  return canonicalRole;
+}
+
+function configuredProviderForRole(role, env) {
+  const key = "AGENT_PROVIDER_" + role.toUpperCase();
+  const value = String(env[key] ?? "").trim().toLowerCase();
+  if (value && value !== "inherit") return value;
+  return String(env.AGENT_PROVIDER || "gemini").trim().toLowerCase();
+}
+
+export function resolveAgentProviderForRole(role, env = process.env) {
+  const canonicalRole = canonicalAgentRole(role);
+  return resolveAgentProvider({
+    ...env,
+    AGENT_PROVIDER: configuredProviderForRole(canonicalRole, env),
   });
-  if (unsupported.length > 0) {
-    throw new Error(
-      "Gemini-only Agent Team policy rejected non-Gemini provider configuration: " +
-      unsupported.map(([key]) => key).sort().join(", "),
-    );
-  }
-  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "gemini" });
 }
 
 export function resolveAgentFallbackForRole(role, env = process.env) {
-  const canonicalRole = ROLE_ALIASES[role] || role;
-  if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
-    throw new Error("Unknown Agent provider fallback route: " + String(role));
+  const canonicalRole = canonicalAgentRole(role);
+  const primary = configuredProviderForRole(canonicalRole, env);
+  const configured = String(env.AGENT_PROVIDER_FALLBACKS || "groq,cloudflare")
+    .split(",").map((value) => value.trim().toLowerCase()).filter(Boolean);
+  for (const provider of configured) {
+    if (provider === primary) continue;
+    try {
+      return resolveAgentProvider({ ...env, AGENT_PROVIDER: provider });
+    } catch {
+      // Optional providers without valid credentials are skipped without logging secrets.
+    }
   }
-  if (typeof env.GROQ_API_KEY !== "string" || !env.GROQ_API_KEY.trim()) return null;
-  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "groq" });
+  return null;
 }
 
 export function createProviderUsageTracker() {
