@@ -69,7 +69,7 @@ function buildMockFetchSource() {
     "const forbiddenCredentialNames = Object.keys(process.env).filter((name) => /(API_KEY|TOKEN|SECRET|PASSWORD)/i.test(name) && name !== \"GEMINI_API_KEY\");",
     "if (process.env.GEMINI_API_KEY !== sentinel) throw new Error(\"The child process did not receive the exact fake Gemini sentinel.\");",
     "if (forbiddenCredentialNames.length !== 0) throw new Error(\"Unexpected credential environment variables: \" + forbiddenCredentialNames.join(\", \"));",
-    "if (process.env.GROQ_API_KEY || process.env.CLOUDFLARE_API_TOKEN || process.env.GITHUB_TOKEN) throw new Error(\"A real provider or GitHub credential was exposed to the Harness child process.\");",
+    "if (process.env.GROQ_API_KEY || process.env.CLOUDFLARE_AI_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN || process.env.GITHUB_TOKEN) throw new Error(\"A real provider or GitHub credential was exposed to the Harness child process.\");",
     "globalThis.fetch = async (input, init = {}) => {",
     "  const requestUrl = input instanceof Request ? input.url : String(input);",
     "  const url = new URL(requestUrl);",
