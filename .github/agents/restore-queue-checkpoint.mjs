@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { gunzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 import { pathToFileURL } from "node:url";
 import { migrateState, validateState } from "./resource-ledger-state.mjs";
 import { validateTaskQueue } from "./task-queue.mjs";
@@ -168,6 +168,42 @@ export function prepareQueueCheckpoint(comments, { now = Date.now() } = {}) {
   const state = migrateState(saved.state, { now });
   validateState(state);
   return { queue: saved.queue, state, commentId: comment.id ?? null };
+}
+
+export function serializeQueueCheckpoint(queue, state, { now = Date.now() } = {}) {
+  if (!queue || typeof queue !== "object" || Array.isArray(queue)) {
+    throw new Error("Queue checkpoint serialization requires a queue object.");
+  }
+  if (!state || typeof state !== "object" || Array.isArray(state)) {
+    throw new Error("Queue checkpoint serialization requires a state object.");
+  }
+
+  const queueCopy = structuredClone(queue);
+  normalizeQueueDefaults(queueCopy, { now });
+  normalizeLegacyCompletedTasks(queueCopy, { now });
+  validateTaskQueue(queueCopy);
+  const stateCopy = migrateState(structuredClone(state), { now });
+  validateState(stateCopy);
+
+  const payload = Buffer.from(JSON.stringify({
+    schema_version: 1,
+    queue: queueCopy,
+    state: stateCopy,
+  }), "utf8");
+  if (payload.byteLength === 0 || payload.byteLength > MAX_CHECKPOINT_JSON_BYTES) {
+    throw new Error("Serialized queue checkpoint exceeds the JSON size limit.");
+  }
+
+  const compressed = gzipSync(payload, { level: 9 });
+  if (compressed.byteLength === 0 || compressed.byteLength > MAX_CHECKPOINT_COMPRESSED_BYTES) {
+    throw new Error("Serialized queue checkpoint exceeds the compressed size limit.");
+  }
+  const digest = createHash("sha256").update(compressed).digest("hex");
+  const marker = "<!-- agent-queue-state-v2:" + digest + ":" + compressed.toString("base64") + " -->";
+  if (marker.length > 60000) {
+    throw new Error("Serialized queue checkpoint exceeds the GitHub issue-comment size safety limit.");
+  }
+  return marker;
 }
 
 export async function restoreQueueCheckpoint(comments, { root = process.cwd(), now = Date.now() } = {}) {
