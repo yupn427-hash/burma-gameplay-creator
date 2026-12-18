@@ -20,7 +20,7 @@ concurrency:
 jobs:
   pm:
     name: PM Agent - Issue analysis and plan
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && github.actor == github.repository_owner && ((github.event.action == 'labeled' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task')) || (github.event.action == 'opened' && startsWith(github.event.issue.title, 'app-issue-')))) }}
+    if: ${{ github.actor == github.repository_owner && (github.event_name == 'workflow_dispatch' || (github.event_name == 'issues' && ((github.event.action == 'labeled' && (github.event.label.name == 'agent:run' || github.event.label.name == 'agent-task')) || (github.event.action == 'opened' && startsWith(github.event.issue.title, 'app-issue-'))))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -33,7 +33,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
-      - name: PM Agent - create plan.json using Gemini then Groq
+      - name: PM Agent - create deterministic plan or use optional model assistance
         id: pm
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -41,6 +41,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPOSITORY: ${{ github.repository }}
           ISSUE_NUMBER: ${{ inputs.issue_number || github.event.issue.number }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/issue.json
@@ -48,12 +49,20 @@ jobs:
           import fs from "node:fs";
           import { callAgentPayload } from "./.github/agents/agent-intelligence-kernel.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
+          import { buildDeterministicPlan } from "./.github/agents/agent-task-contract.mjs";
           import { execFileSync } from "node:child_process";
           const issue = JSON.parse(fs.readFileSync("/tmp/issue.json", "utf8"));
           if (issue.pull_request || issue.state !== "open" || !String(issue.title || "").trim() || !String(issue.body || "").trim()) throw new Error("A valid open Issue with title and body is required.");
           const files = execFileSync("git", ["ls-files"], { encoding: "utf8" }).split("\n").filter(Boolean)
             .filter(isAllowedAgentPath)
             .slice(0, 500);
+          const deterministicPlan = buildDeterministicPlan(issue, files, process.env.REPOSITORY_OWNER);
+          if (deterministicPlan) {
+            fs.writeFileSync("plan.json", JSON.stringify(deterministicPlan, null, 2));
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "continue=true\n");
+            console.log("PM accepted the owner-authored task contract; no model provider was called.");
+            process.exit(0);
+          }
           const taskText = issue.title + "\n" + issue.body;
           const stopWords = new Set(["the","and","for","with","from","that","this","only","must","should","would","could","into","then","when","what","where","which","have","has","are","was","were","not","never","does","ensure","verify","test","tests","current","existing","change","changes","modify","files","file","agent","team","issue","task","scope","goal","objective","acceptance","criteria"]);
           const terms = [...new Set((taskText.toLowerCase().match(/[a-z][a-z0-9_-]{2,}/g) || []).filter((term) => !stopWords.has(term)))].slice(0, 40);
