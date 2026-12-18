@@ -20,32 +20,46 @@ const ROLE_ALIASES = Object.freeze({
   product_ux: "product_design",
 });
 
-export function resolveAgentProviderForRole(role, env = process.env) {
+function canonicalAgentRole(role) {
   const canonicalRole = ROLE_ALIASES[role] || role;
   if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
     throw new Error("Unknown Agent provider route: " + String(role));
   }
-  const configuredProviders = Object.entries(env).filter(([key]) =>
-    key === "AGENT_PROVIDER" || key.startsWith("AGENT_PROVIDER_")
-  );
-  const unsupported = configuredProviders.filter(([, value]) => {
-    const normalized = String(value ?? "").trim().toLowerCase();
-    return normalized !== "" && normalized !== "inherit" && normalized !== "gemini";
-  });
-  if (unsupported.length > 0) {
-    throw new Error(
-      "Gemini-only Agent Team policy rejected non-Gemini provider configuration: " +
-      unsupported.map(([key]) => key).sort().join(", "),
-    );
+  return canonicalRole;
+}
+
+// Alias-specific settings take precedence over the owning core Agent's route.
+function configuredProviderForRole(role, env) {
+  const canonicalRole = canonicalAgentRole(role);
+  const keys = [...new Set([
+    "AGENT_PROVIDER_" + String(role).toUpperCase(),
+    "AGENT_PROVIDER_" + canonicalRole.toUpperCase(),
+  ])];
+  for (const key of keys) {
+    const value = String(env[key] ?? "").trim().toLowerCase();
+    if (value && value !== "inherit") return value;
   }
-  return resolveAgentProvider({ ...env, AGENT_PROVIDER: "gemini" });
+  return String(env.AGENT_PROVIDER || "gemini").trim().toLowerCase();
+}
+
+export function resolveAgentProviderForRole(role, env = process.env) {
+  const canonicalRole = canonicalAgentRole(role);
+  const route = resolveAgentProvider({
+    ...env,
+    AGENT_PROVIDER: configuredProviderForRole(role, env),
+  });
+  if (canonicalRole === "app_audit" && route.provider !== "gemini") {
+    throw new Error("App Audit requires Gemini; provider fallback is disabled.");
+  }
+  return route;
 }
 
 export function resolveAgentFallbackForRole(role, env = process.env) {
-  const canonicalRole = ROLE_ALIASES[role] || role;
-  if (!AGENT_PROVIDER_ROLES.includes(canonicalRole)) {
-    throw new Error("Unknown Agent provider fallback route: " + String(role));
-  }
+  const canonicalRole = canonicalAgentRole(role);
+  const primary = configuredProviderForRole(role, env);
+  // fetchAgentModel currently implements only the Gemini -> Groq fallback
+  // contract. Do not advertise a fallback route the runtime cannot execute.
+  if (primary !== "gemini") return null;
   if (typeof env.GROQ_API_KEY !== "string" || !env.GROQ_API_KEY.trim()) return null;
   return resolveAgentProvider({ ...env, AGENT_PROVIDER: "groq" });
 }
