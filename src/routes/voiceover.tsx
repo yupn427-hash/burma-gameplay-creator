@@ -525,6 +525,13 @@ export function Page() {
       toast.error(en ? "Pronunciation QA currently accepts WAV files up to 4 MB. Use a shorter audio clip." : "Pronunciation QA အတွက် WAV ဖိုင် ၄ MB အောက်သာ လက်ခံပါသည်။ အသံအပိုင်းတိုကို အသုံးပြုပါ။");
       return;
     }
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
+      return;
+    }
+    const spokenComparisonScript = applyVoiceoverPronunciationDictionary(script.trim(), dictionary.entries).text;
+    const qaSignature = JSON.stringify([script.trim(), pronunciationDictionaryText, language]);
     setPronunciationQaBusy(true);
     try {
       const audioBase64 = await new Promise<string>((resolve, reject) => {
@@ -539,7 +546,7 @@ export function Page() {
         reader.onabort = () => reject(new Error("WAV reading was aborted."));
         reader.readAsDataURL(audioBlob);
       });
-      const result = await callApi({ action: "pronunciation-qa", text: script.trim(), language, audioBase64 });
+      const result = await callApi({ action: "pronunciation-qa", text: spokenComparisonScript, language, audioBase64 });
       if (typeof result.transcript !== "string" || !Array.isArray(result.findings) || !result.overall || !result.summary) {
         throw new Error(en ? "Gemini returned an incomplete pronunciation report." : "Gemini မှ အသံထွက် QA ရလဒ် မပြည့်စုံပါ။");
       }
@@ -549,7 +556,7 @@ export function Page() {
         overall: result.overall,
         summary: result.summary,
       };
-      setPronunciationQaReport({ blob: audioBlob, signature: JSON.stringify([script.trim(), language]), report });
+      setPronunciationQaReport({ blob: audioBlob, signature: qaSignature, report });
       toast.success(en ? "Speech transcription and pronunciation QA completed." : "အသံမှ စာသားပြန်ဖော်ခြင်းနဲ့ အသံထွက် QA စစ်ဆေးမှု ပြီးပါပြီ။");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : (en ? "Pronunciation QA failed." : "Pronunciation QA မအောင်မြင်ပါ။"));
@@ -1368,8 +1375,8 @@ export function Page() {
             <span className="text-xs font-semibold">{en ? "Speech & Burmese pronunciation QA · Gemini 3.8 Flash" : "စကားပြောစာသားနှင့် မြန်မာအသံထွက် QA · Gemini 3.8 Flash"}</span>
             <button type="button" onClick={runPronunciationQa} disabled={pronunciationQaBusy || !audioBlob || script.trim().length < 2} className="btn btn-secondary text-xs">{pronunciationQaBusy ? (en ? "Listening and checking..." : "နားထောင်စစ်ဆေးနေသည်...") : (en ? "Transcribe & compare" : "အသံမှစာသားဖော်ပြီး နှိုင်းယှဉ်ရန်")}</button>
           </div>
-          <p className="text-[11px] text-muted-foreground">{en ? "Sends this WAV and the current script to Gemini for transcription and evidence-based comparison. Uses Gemini quota. WAV must be 4 MB or smaller; audio is not stored by this feature." : "ဒီ WAV ဖိုင်နဲ့ လက်ရှိ Script ကို Gemini ထံပို့ပြီး စာသားပြန်ဖော်ကာ သက်သေအထောက်အထားနဲ့ နှိုင်းယှဉ်စစ်ဆေးပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ WAV ၄ MB အောက်ဖြစ်ရပါမယ်။ ဒီ Feature က Audio ကို မသိမ်းပါ။"}</p>
-          {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), language]) && <div aria-live="polite" className="space-y-2 text-xs">
+          <p className="text-[11px] text-muted-foreground">{en ? "Sends this WAV and the pronunciation-adjusted spoken script to Gemini for transcription and evidence-based comparison. Uses Gemini quota. WAV must be 4 MB or smaller; audio is not stored by this feature." : "ဒီ WAV ဖိုင်နဲ့ လက်ရှိ Script ကို Gemini ထံပို့ပြီး စာသားပြန်ဖော်ကာ သက်သေအထောက်အထားနဲ့ နှိုင်းယှဉ်စစ်ဆေးပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ WAV ၄ MB အောက်ဖြစ်ရပါမယ်။ ဒီ Feature က Audio ကို မသိမ်းပါ။"}</p>
+          {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), pronunciationDictionaryText, language]) && <div aria-live="polite" className="space-y-2 text-xs">
             <p className="font-semibold">{pronunciationQaReport.report.overall.toUpperCase()} · {pronunciationQaReport.report.summary}</p>
             <div className="rounded-md bg-muted/50 p-2 whitespace-pre-wrap">{pronunciationQaReport.report.transcript}</div>
             {pronunciationQaReport.report.findings.map((finding, index) => <div key={index} className="rounded-md border border-border p-2 space-y-1">
