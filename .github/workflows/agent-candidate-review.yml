@@ -1,0 +1,273 @@
+name: Agent Candidate Review
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Owner-created task Issue number
+        required: true
+        type: number
+      candidate_branch:
+        description: Exact candidate branch to review
+        required: true
+        type: string
+      expected_head_sha:
+        description: Exact 40-character commit SHA approved for review
+        required: true
+        type: string
+      source_run_id:
+        description: Successful-PM AI Agent Team run ID that produced agent-plan
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-candidate-review-${{ inputs.issue_number }}-${{ inputs.expected_head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Verify candidate provenance and PM scope
+    if: ${{ github.actor == github.repository_owner }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    outputs:
+      commit_sha: ${{ steps.validate.outputs.commit_sha }}
+      base_sha: ${{ steps.validate.outputs.base_sha }}
+    steps:
+      - name: Check out trusted main policy
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the original PM plan artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-plan
+          run-id: ${{ inputs.source_run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: /tmp/agent-plan
+
+      - name: Validate owner, source run, branch SHA and exact PM allowlist
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GH_ACTOR: ${{ github.actor }}
+          GH_OWNER: ${{ github.repository_owner }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          CANDIDATE_BRANCH: ${{ inputs.candidate_branch }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$CANDIDATE_BRANCH"
+          gh api "repos/$GH_REPOSITORY/issues/$ISSUE_NUMBER" > /tmp/candidate-issue.json
+          gh api "repos/$GH_REPOSITORY/actions/runs/$SOURCE_RUN_ID" > /tmp/source-run.json
+          gh api "repos/$GH_REPOSITORY/actions/runs/$SOURCE_RUN_ID/jobs?per_page=100" > /tmp/source-jobs.json
+          git fetch --no-tags origin "refs/heads/$CANDIDATE_BRANCH"
+          actual_head_sha="$(git rev-parse FETCH_HEAD)"
+          if [[ "$actual_head_sha" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "::error::Candidate branch HEAD changed; expected $EXPECTED_HEAD_SHA but found $actual_head_sha."
+            exit 1
+          fi
+          source_head_sha="$(node -p "JSON.parse(require('fs').readFileSync('/tmp/source-run.json','utf8')).head_sha")"
+          git merge-base --is-ancestor "$source_head_sha" "$actual_head_sha"
+          git diff --name-only "$source_head_sha...$actual_head_sha" > /tmp/candidate-files.txt
+          git diff --unified=0 "$source_head_sha...$actual_head_sha" > /tmp/candidate.diff
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { execFileSync } from "node:child_process";
+          import { validateCandidateReview } from "./.github/agents/candidate-review-policy.mjs";
+          const run = JSON.parse(fs.readFileSync("/tmp/source-run.json", "utf8"));
+          const issue = JSON.parse(fs.readFileSync("/tmp/candidate-issue.json", "utf8"));
+          const jobs = JSON.parse(fs.readFileSync("/tmp/source-jobs.json", "utf8")).jobs || [];
+          const pmJob = jobs.find((job) => String(job.name || "").includes("PM Agent"));
+          const plan = JSON.parse(fs.readFileSync("/tmp/agent-plan/plan.json", "utf8"));
+          const changedFiles = fs.readFileSync("/tmp/candidate-files.txt", "utf8").split(/\r?\n/).filter(Boolean);
+          const result = validateCandidateReview({
+            actor: process.env.GH_ACTOR,
+            repositoryOwner: process.env.GH_OWNER,
+            repository: process.env.GH_REPOSITORY,
+            issueNumber: Number(process.env.ISSUE_NUMBER),
+            issue,
+            sourceRunId: Number(process.env.SOURCE_RUN_ID),
+            sourceRun: run,
+            pmJob,
+            plan,
+            candidateBranch: process.env.CANDIDATE_BRANCH,
+            expectedHeadSha: process.env.EXPECTED_HEAD_SHA,
+            actualHeadSha: execFileSync("git", ["rev-parse", "FETCH_HEAD"], { encoding: "utf8" }).trim(),
+            changedFiles,
+          });
+          if (!result.valid) {
+            console.error("Candidate preflight blocked: " + result.issues.join("; "));
+            process.exit(1);
+          }
+          fs.mkdirSync("/tmp/candidate-context", { recursive: true });
+          fs.copyFileSync("/tmp/agent-plan/plan.json", "/tmp/candidate-context/plan.json");
+          fs.copyFileSync("/tmp/candidate.diff", "/tmp/candidate-context/candidate.diff");
+          fs.writeFileSync("/tmp/candidate-context/candidate.json", JSON.stringify(result, null, 2) + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "commit_sha=" + result.candidate_sha + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "base_sha=" + result.base_sha + "\n");
+          console.log("Candidate provenance and PM allowlist verified for " + result.candidate_sha);
+          NODE
+
+      - name: Upload immutable candidate review context
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-review-context
+          path: /tmp/candidate-context/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  qa:
+    name: Independent QA - full Vitest suite
+    needs: prepare
+    if: ${{ needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      passed: ${{ steps.test.outputs.passed }}
+    steps:
+      - name: Check out the exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install dependencies and run all project tests
+        id: test
+        run: |
+          set -euo pipefail
+          bun install --frozen-lockfile
+          set +e
+          bun run test -- --run > /tmp/candidate-qa.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/candidate-qa.log
+          echo "passed=$([[ "$status" -eq 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Upload QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-qa-evidence
+          path: /tmp/candidate-qa.log
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
+
+  security:
+    name: Independent Security - deterministic scan
+    needs: prepare
+    if: ${{ needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      is_safe: ${{ steps.scan.outputs.is_safe }}
+    steps:
+      - name: Check out the exact candidate commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Download immutable candidate diff and provenance
+        uses: actions/download-artifact@v4
+        with:
+          name: candidate-review-context
+          path: /tmp/candidate-context
+      - name: Run deterministic security policy without AI providers
+        id: scan
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { scanAddedLines } from "./.github/agents/agent-security-scan.mjs";
+          import { buildCandidateSecurityVerdict } from "./.github/agents/candidate-review-policy.mjs";
+          const candidate = JSON.parse(fs.readFileSync("/tmp/candidate-context/candidate.json", "utf8"));
+          const diff = fs.readFileSync("/tmp/candidate-context/candidate.diff", "utf8");
+          const scan = scanAddedLines(diff);
+          const verdict = buildCandidateSecurityVerdict({ validation: { ...candidate, valid: true, issues: [] }, scan });
+          const actualHead = (await import("node:child_process")).execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          if (actualHead !== candidate.candidate_sha) throw new Error("Security checkout SHA differs from the validated candidate SHA.");
+          verdict.commit_sha = actualHead;
+          fs.writeFileSync("candidate-security-verdict.json", JSON.stringify(verdict, null, 2) + "\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "is_safe=" + String(verdict.is_safe) + "\n");
+          console.log(JSON.stringify({ verdict: verdict.verdict, commit_sha: verdict.commit_sha, findings: verdict.findings.length }));
+          if (!verdict.is_safe) {
+            console.error("Security policy blocked candidate: " + JSON.stringify(verdict.policy_issues) + " " + JSON.stringify(verdict.findings));
+            process.exit(1);
+          }
+          NODE
+      - name: Upload exact-SHA Security verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-security-verdict
+          path: candidate-security-verdict.json
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 30
+
+  report:
+    name: Publish candidate review result
+    needs: [prepare, qa, security]
+    if: ${{ always() && needs.prepare.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Download available review evidence
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: candidate-*
+          merge-multiple: true
+          path: /tmp/candidate-report
+      - name: Publish evidence summary to the task Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
+          CANDIDATE_SHA: ${{ needs.prepare.outputs.commit_sha }}
+          QA_RESULT: ${{ needs.qa.result }}
+          QA_PASSED: ${{ needs.qa.outputs.passed }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          SECURITY_SAFE: ${{ needs.security.outputs.is_safe }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/candidate-report
+          verdict="Security verdict: $SECURITY_RESULT (is_safe=$SECURITY_SAFE)"
+          if [[ -f /tmp/candidate-report/candidate-security-verdict.json ]]; then
+            verdict="$(cat /tmp/candidate-report/candidate-security-verdict.json)"
+          fi
+          body="## Independent Agent Candidate Review
+
+          - Candidate commit: `$CANDIDATE_SHA`
+          - QA: `$QA_RESULT` (passed=`$QA_PASSED`)
+          - Security: `$verdict`
+
+          This review runs without Gemini/Groq credentials. It does not merge, deploy, or change the candidate branch. Security PASS is limited to the deterministic policy and is not a complete penetration test or human code review."
+          gh issue comment "$ISSUE_NUMBER" --repo "$GH_REPOSITORY" --body "$body"
