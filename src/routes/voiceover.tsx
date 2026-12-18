@@ -11,6 +11,7 @@ import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, split
 import { analyzeVoiceoverScript, analyzeVoiceoverWavQuality, type VoiceoverAudioQuality, type VoiceoverScriptPreflight } from "@/lib/voiceover-quality";
 import { deleteVoiceoverAudio, deleteVoiceoverRecovery, loadVoiceoverAudio, loadVoiceoverProjects, loadVoiceoverRecovery, saveVoiceoverAudio, saveVoiceoverProjects, saveVoiceoverRecovery } from "@/lib/voiceover-storage";
 import { appendVoiceoverMonitorEvent, classifyVoiceoverError, parseVoiceoverMonitoring, summarizeVoiceoverMonitoring, VOICEOVER_MONITORING_KEY, type VoiceoverGenerationOutcome } from "@/lib/voiceover-monitoring";
+import { applyVoiceoverPronunciationDictionary, parseVoiceoverPronunciationDictionary, VOICEOVER_PRONUNCIATION_DICTIONARY_KEY } from "@/lib/voiceover-pronunciation";
 
 export const Route = createFileRoute("/voiceover")({
   head: () => seo("AI Voice-over Studio", "မြန်မာနှင့် English Gaming Script များကို AI အသံအဖြစ် ပြောင်းပါ"),
@@ -24,6 +25,9 @@ type ScriptQaFinding = { category: string; severity: "error" | "warning" | "sugg
 type ScriptQaReport = { findings: ScriptQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
 type PronunciationQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; heard: string; explanation: string; recommendation: string };
 type PronunciationQaReport = { transcript: string; findings: PronunciationQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
+type PronunciationQaAudioSegment = { text: string; blob: Blob };
+type GeneratedPronunciationQaSegments = { audioBlob: Blob; segments: PronunciationQaAudioSegment[] };
+type PronunciationQaCache = { audioBlob: Blob; signature: string; results: Array<PronunciationQaReport | null> };
 
 const GAMING_TEMPLATES = [
   { id: "clutch", title: "1v4 Clutch Moment", description: "အရေးကြီးအချိန်မှာ တစ်ယောက်တည်း အနိုင်ယူခြင်း", script: "ဒီအချိန်မှာ အသင်းဖော်တွေ အားလုံးကျသွားပါပြီ။ ကျန်တာက ကျွန်တော်တစ်ယောက်တည်းပါ။ ရန်သူလေးယောက်လုံးက ဝိုင်းလာပေမဲ့ အလျင်မလိုပါဘူး။ နေရာယူမှုမှန်မှန်၊ Aim တည်တည်နဲ့ တစ်ယောက်ပြီးတစ်ယောက် ရှင်းထုတ်သွားပါမယ်။ ဒီလိုအချိန်မျိုးမှာ စိတ်တည်ငြိမ်မှုက အရေးအကြီးဆုံးပါပဲ။" },
@@ -66,6 +70,18 @@ export function Page() {
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
   const [pronunciationGuide, setPronunciationGuide] = useState("");
+  const [pronunciationDictionaryText, setPronunciationDictionaryText] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.localStorage.getItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const pronunciationDictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+  const pronunciationPreview = pronunciationDictionary.errors.length === 0
+    ? applyVoiceoverPronunciationDictionary(script, pronunciationDictionary.entries)
+    : null;
   const [paragraphDirections, setParagraphDirections] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"script" | "speak" | null>(null);
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false);
@@ -79,6 +95,8 @@ export function Page() {
   const [audioQualityBusy, setAudioQualityBusy] = useState(false);
   const [pronunciationQaBusy, setPronunciationQaBusy] = useState(false);
   const [pronunciationQaReport, setPronunciationQaReport] = useState<{ blob: Blob; signature: string; report: PronunciationQaReport } | null>(null);
+  const [generatedSpeechSegments, setGeneratedSpeechSegments] = useState<GeneratedPronunciationQaSegments | null>(null);
+  const [pronunciationQaProgress, setPronunciationQaProgress] = useState<{ completed: number; total: number } | null>(null);
   const [selectedSentenceIndex, setSelectedSentenceIndex] = useState(0);
   const [sentencePreviewUrl, setSentencePreviewUrl] = useState("");
   const [sentencePreviewBlob, setSentencePreviewBlob] = useState<Blob | null>(null);
@@ -108,10 +126,20 @@ export function Page() {
   const scriptInputRef = useRef<HTMLTextAreaElement>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
   const partialChunksRef = useRef<{ signature: string; chunks: Array<Blob | null> } | null>(null);
+  const pronunciationQaCacheRef = useRef<PronunciationQaCache | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState("");
+  const generatedSpeechSegmentsForAudio = generatedSpeechSegments?.audioBlob === audioBlob
+    ? generatedSpeechSegments.segments
+    : null;
+  const pronunciationQaSegmentCount = generatedSpeechSegmentsForAudio?.length ?? 1;
+  const pronunciationQaAvailable = Boolean(audioBlob && (
+    generatedSpeechSegmentsForAudio
+      ? generatedSpeechSegmentsForAudio.length > 0 && generatedSpeechSegmentsForAudio.every((segment) => segment.blob.size <= 4_000_000)
+      : audioBlob.size <= 4_000_000
+  ));
   const estimatedSeconds = estimateVoiceoverSeconds(script, language);
   const scriptParagraphs = script.split(/\n\s*\n/).map((paragraph) => paragraph.trim()).filter(Boolean);
   const scriptSentences = (script.match(/[^။.!?\\n]+[။.!?]?/gu) ?? []).map((sentence) => sentence.trim()).filter(Boolean);
@@ -151,6 +179,17 @@ export function Page() {
 
   useEffect(() => { setLanguage(en ? "en" : "my"); }, [en]);
   useEffect(() => {
+    try {
+      if (pronunciationDictionaryText.trim()) {
+        window.localStorage.setItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY, pronunciationDictionaryText);
+      } else {
+        window.localStorage.removeItem(VOICEOVER_PRONUNCIATION_DICTIONARY_KEY);
+      }
+    } catch {
+      // Keep the dictionary available in this session when browser storage is unavailable.
+    }
+  }, [pronunciationDictionaryText]);
+  useEffect(() => {
     let active = true;
     void loadVoiceoverProjects(window.localStorage.getItem(VOICEOVER_HISTORY_KEY))
       .then((projects) => { if (active) setHistory(projects); })
@@ -189,6 +228,10 @@ export function Page() {
     setIsPlaying(false);
     setPlaybackError("");
     setAudioQualityReport(null);
+    setPronunciationQaReport(null);
+    setGeneratedSpeechSegments(null);
+    setPronunciationQaProgress(null);
+    pronunciationQaCacheRef.current = null;
     setAudioBlob(null);
     setAudioIsPreview(false);
     setWaveform([]);
@@ -469,12 +512,18 @@ export function Page() {
   const regenerateSelectedSentence = async () => {
     const sentence = scriptSentences[selectedSentenceIndex];
     if (!sentence || busy !== null) return;
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
+      return;
+    }
+    const spokenSentence = applyVoiceoverPronunciationDictionary(sentence, dictionary.entries).text;
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
     try {
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudioWithRetry({ action: "speak", text: sentence, language, voice, style: delivery }, controller.signal);
+      const blob = await callAudioWithRetry({ action: "speak", text: spokenSentence, language, voice, style: delivery }, controller.signal);
       const url = URL.createObjectURL(blob);
       clearSentencePreview();
       setSentencePreviewBlob(blob);
@@ -491,38 +540,121 @@ export function Page() {
 
   const runPronunciationQa = async () => {
     if (!audioBlob || pronunciationQaBusy) return;
-    if (audioBlob.size > 4_000_000) {
-      toast.error(en ? "Pronunciation QA currently accepts WAV files up to 4 MB. Use a shorter audio clip." : "Pronunciation QA အတွက် WAV ဖိုင် ၄ MB အောက်သာ လက်ခံပါသည်။ အသံအပိုင်းတိုကို အသုံးပြုပါ။");
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
       return;
     }
-    setPronunciationQaBusy(true);
-    try {
-      const audioBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const dataUrl = typeof reader.result === "string" ? reader.result : "";
-          const separator = dataUrl.indexOf(",");
-          if (separator < 0) reject(new Error("Could not encode the WAV file."));
-          else resolve(dataUrl.slice(separator + 1));
-        };
-        reader.onerror = () => reject(reader.error ?? new Error("Could not read the WAV file."));
-        reader.onabort = () => reject(new Error("WAV reading was aborted."));
-        reader.readAsDataURL(audioBlob);
-      });
-      const result = await callApi({ action: "pronunciation-qa", text: script.trim(), language, audioBase64 });
-      if (typeof result.transcript !== "string" || !Array.isArray(result.findings) || !result.overall || !result.summary) {
-        throw new Error(en ? "Gemini returned an incomplete pronunciation report." : "Gemini မှ အသံထွက် QA ရလဒ် မပြည့်စုံပါ။");
-      }
-      const report: PronunciationQaReport = {
-        transcript: result.transcript,
-        findings: result.findings as PronunciationQaFinding[],
-        overall: result.overall,
-        summary: result.summary,
+    const spokenComparisonScript = applyVoiceoverPronunciationDictionary(script.trim(), dictionary.entries).text;
+    const qaSignature = JSON.stringify([script.trim(), pronunciationDictionaryText, language]);
+    const retainedSegments = generatedSpeechSegmentsForAudio;
+    const segments: PronunciationQaAudioSegment[] = retainedSegments
+      ?? [{ text: spokenComparisonScript, blob: audioBlob }];
+
+    if (!retainedSegments && audioBlob.size > 4_000_000) {
+      toast.error(en
+        ? "This imported or edited WAV is over 4 MB and has no retained TTS segment map. Run pronunciation QA before editing, or regenerate the voice-over."
+        : "ဒီ Imported သို့မဟုတ် Edited WAV က ၄ MB ကျော်ပြီး မူရင်း TTS Segment Map မရှိပါ။ Audio မတည်းဖြတ်ခင် QA စစ်ပါ၊ သို့မဟုတ် Voice-over ကို ပြန်ထုတ်ပါ။");
+      return;
+    }
+    const oversizedSegment = segments.find((segment) => segment.blob.size > 4_000_000);
+    if (oversizedSegment) {
+      toast.error(en
+        ? "A speech segment exceeds the 4 MB QA request limit. Shorten the TTS segment before running QA."
+        : "Speech Segment တစ်ခုသည် QA Request ၄ MB ကန့်သတ်ချက်ထက် ကျော်နေပါသည်။ QA မလုပ်ခင် TTS အပိုင်းကို တိုအောင် ပြင်ပါ။");
+      return;
+    }
+
+    let cache = pronunciationQaCacheRef.current;
+    if (!cache
+      || cache.audioBlob !== audioBlob
+      || cache.signature !== qaSignature
+      || cache.results.length !== segments.length) {
+      cache = {
+        audioBlob,
+        signature: qaSignature,
+        results: Array.from({ length: segments.length }, () => null),
       };
-      setPronunciationQaReport({ blob: audioBlob, signature: JSON.stringify([script.trim(), language]), report });
-      toast.success(en ? "Speech transcription and pronunciation QA completed." : "အသံမှ စာသားပြန်ဖော်ခြင်းနဲ့ အသံထွက် QA စစ်ဆေးမှု ပြီးပါပြီ။");
+      pronunciationQaCacheRef.current = cache;
+    }
+
+    setPronunciationQaReport(null);
+    setPronunciationQaBusy(true);
+    setPronunciationQaProgress({
+      completed: cache.results.filter((item) => item !== null).length,
+      total: segments.length,
+    });
+    try {
+      for (let index = 0; index < segments.length; index += 1) {
+        if (cache.results[index]) continue;
+        const segment = segments[index];
+        const audioBase64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = typeof reader.result === "string" ? reader.result : "";
+            const separator = dataUrl.indexOf(",");
+            if (separator < 0) reject(new Error("Could not encode the WAV segment."));
+            else resolve(dataUrl.slice(separator + 1));
+          };
+          reader.onerror = () => reject(reader.error ?? new Error("Could not read the WAV segment."));
+          reader.onabort = () => reject(new Error("WAV segment reading was aborted."));
+          reader.readAsDataURL(segment.blob);
+        });
+        const result = await callApi({
+          action: "pronunciation-qa",
+          text: segment.text,
+          language,
+          audioBase64,
+        });
+        if (typeof result.transcript !== "string"
+          || !Array.isArray(result.findings)
+          || !["ready", "needs_review", "not_ready"].includes(String(result.overall))
+          || typeof result.summary !== "string") {
+          throw new Error(en ? "Gemini returned an incomplete pronunciation report for segment " + (index + 1) + "." : "Gemini မှ Segment " + (index + 1) + " အတွက် မပြည့်စုံသော Pronunciation QA ရလဒ် ပြန်လာပါသည်။");
+        }
+        cache.results[index] = {
+          transcript: result.transcript,
+          findings: result.findings as PronunciationQaFinding[],
+          overall: result.overall as PronunciationQaReport["overall"],
+          summary: result.summary,
+        };
+        setPronunciationQaProgress({
+          completed: cache.results.filter((item) => item !== null).length,
+          total: segments.length,
+        });
+      }
+
+      const completedReports = cache.results.filter((item): item is PronunciationQaReport => item !== null);
+      if (completedReports.length !== segments.length) {
+        throw new Error("Pronunciation QA is incomplete. Retry to continue the missing segments.");
+      }
+      const findings = completedReports.flatMap((report) => report.findings);
+      const overall: PronunciationQaReport["overall"] = findings.some((finding) => finding.severity === "error")
+        ? "not_ready"
+        : findings.some((finding) => finding.severity === "warning")
+          ? "needs_review"
+          : "ready";
+      const report: PronunciationQaReport = {
+        transcript: completedReports.map((item) => item.transcript).join(" "),
+        findings,
+        overall,
+        summary: ("Checked " + segments.length + " audio segment(s). " + completedReports.map((item) => item.summary).join(" ")).slice(0, 500),
+      };
+      setPronunciationQaReport({ blob: audioBlob, signature: qaSignature, report });
+      pronunciationQaCacheRef.current = null;
+      setPronunciationQaProgress(null);
+      toast.success(en
+        ? "Speech transcription and pronunciation QA completed across " + segments.length + " segment(s)."
+        : "အသံထွက် QA ကို Audio အပိုင်း " + segments.length + " ခုလုံးအတွက် စစ်ဆေးပြီးပါပြီ။");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : (en ? "Pronunciation QA failed." : "Pronunciation QA မအောင်မြင်ပါ။"));
+      const completed = cache.results.filter((item) => item !== null).length;
+      setPronunciationQaProgress({ completed, total: segments.length });
+      const message = error instanceof Error ? error.message : (en ? "Pronunciation QA failed." : "Pronunciation QA မအောင်မြင်ပါ။");
+      toast.error(completed > 0 && completed < segments.length
+        ? message + (en
+          ? " " + completed + "/" + segments.length + " segments completed. Retry resumes only the missing segments."
+          : " QA အပိုင်း " + completed + "/" + segments.length + " ခု ပြီးစီးပါပြီ။ ပြန်နှိပ်ပါက မပြီးသေးသောအပိုင်းများကိုသာ ဆက်စစ်ပါမည်။")
+        : message);
     } finally {
       setPronunciationQaBusy(false);
     }
@@ -699,6 +831,13 @@ export function Page() {
 
   const generateVoice = async () => {
     if (script.trim().length < 2) return;
+    const requestedScript = script.trim();
+    const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+    if (dictionary.errors.length > 0) {
+      toast.error(dictionary.errors[0]);
+      return;
+    }
+    const spokenScript = applyVoiceoverPronunciationDictionary(requestedScript, dictionary.entries).text;
     const controller = new AbortController();
     activeRequestRef.current = controller;
     setBusy("speak");
@@ -706,7 +845,6 @@ export function Page() {
     const generationStartedAt = Date.now();
     let generatedChunkCount = 0;
     try {
-      const requestedScript = script.trim();
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
         id: projectId,
@@ -733,8 +871,8 @@ export function Page() {
         }
       });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
-      const chunks = splitVoiceoverText(requestedScript, language, 45, 60);
+      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const chunks = splitVoiceoverText(spokenScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
       generatedChunkCount = chunks.length;
 
@@ -769,7 +907,7 @@ export function Page() {
       for (const chunk of chunks) {
         if (controller.signal.aborted) throw new DOMException("The request was aborted.", "AbortError");
         const chunkLocation = locateVoiceoverChunkParagraph(
-          requestedScript,
+          spokenScript,
           chunk.text,
           chunkSearchOffset,
           lastParagraphIndex,
@@ -809,10 +947,12 @@ export function Page() {
       if (script.trim() !== requestedScript) {
         throw new Error(en ? "The script changed during generation. Please generate audio again." : "အသံထုတ်နေစဉ် Script ပြောင်းသွားပါသည်။ ပြန်ထုတ်ပါ။");
       }
-      const completedSegments = cached.chunks.filter((item): item is Blob => item !== null);
-      if (completedSegments.length !== chunks.length) {
-        throw new Error("Some audio segments are still missing. Generate again to resume the remaining segments.");
-      }
+      const qaSegments: PronunciationQaAudioSegment[] = chunks.map((chunk) => {
+        const segment = cached.chunks[chunk.index];
+        if (!segment) throw new Error("A completed TTS segment is missing from the QA map.");
+        return { text: chunk.text, blob: segment };
+      });
+      const completedSegments = qaSegments.map((segment) => segment.blob);
       const blob = await mergeVoiceoverWavSegments(completedSegments);
       await deleteVoiceoverRecovery(signature).catch(() => {
         toast.info(en ? "Audio is ready, but temporary recovery data could not be cleared." : "အသံဖိုင်ရပါပြီ။ ယာယီ Recovery Data ကို ဖျက်၍မရပါ။");
@@ -820,6 +960,7 @@ export function Page() {
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
+      setGeneratedSpeechSegments({ audioBlob: blob, segments: qaSegments });
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover.wav");
       setHistory((items) => upsertVoiceoverProject(items, { ...project, updatedAt: Date.now() }));
@@ -844,9 +985,8 @@ export function Page() {
         Date.now() - generationStartedAt,
         error instanceof Error ? error.message : String(error),
       );
-      const requestedScript = script.trim();
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify([requestedScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify([requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
@@ -892,13 +1032,18 @@ export function Page() {
     try {
       setActiveProjectId(null);
       audioRestoreRef.current = null;
-      const sample = language === "en"
-        ? "Welcome back, gamers. Stay focused, watch the map, and make every move count."
-        : language === "mixed"
-          ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
-          : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
+      const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
+      if (dictionary.errors.length > 0) throw new Error(dictionary.errors[0]);
+      const sample = dictionary.entries.length > 0
+        ? dictionary.entries.slice(0, 5).map((entry) => entry.source).join(". ")
+        : language === "en"
+          ? "Welcome back, gamers. Stay focused, watch the map, and make every move count."
+          : language === "mixed"
+            ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
+            : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
+      const spokenSample = applyVoiceoverPronunciationDictionary(sample, dictionary.entries).text;
       const delivery = [style, customStyle.trim().slice(0, 70), pronunciationGuide.trim() ? `Pronunciation: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const blob = await callAudioWithRetry({ action: "speak", text: sample, language, voice, style: delivery }, controller.signal);
+      const blob = await callAudioWithRetry({ action: "speak", text: spokenSample, language, voice, style: delivery }, controller.signal);
       const url = URL.createObjectURL(blob);
       clearAudio();
       setAudioBlob(blob);
@@ -928,6 +1073,10 @@ export function Page() {
         gainDb,
       });
       const url = URL.createObjectURL(edited);
+      setGeneratedSpeechSegments(null);
+      setPronunciationQaProgress(null);
+      setPronunciationQaReport(null);
+      pronunciationQaCacheRef.current = null;
       setAudioBlob(edited);
       setAudioUrl(url);
       setFileName("burma-gameplay-voiceover-edited.wav");
@@ -957,6 +1106,10 @@ export function Page() {
     try {
       const normalized = await normalizeVoiceoverWav(audioBlob, -18, -1);
       const url = URL.createObjectURL(normalized);
+      setGeneratedSpeechSegments(null);
+      setPronunciationQaProgress(null);
+      setPronunciationQaReport(null);
+      pronunciationQaCacheRef.current = null;
       setAudioBlob(normalized);
       setAudioUrl(url);
       setAudioQualityReport(null);
@@ -1233,7 +1386,9 @@ export function Page() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={voice} onChange={(event) => { setVoice(event.target.value); clearAudio(); }}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
-          <button type="button" onClick={previewVoice} disabled={busy !== null} className="mt-2 rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">{en ? "Preview selected voice (1 TTS request)" : "ရွေးထားတဲ့အသံ စမ်းနားထောင်ရန် (TTS ၁ ကြိမ်)"}</button>
+          <button type="button" onClick={previewVoice} disabled={busy !== null} className="mt-2 rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">{pronunciationDictionary.entries.length > 0
+            ? (en ? "Preview pronunciation rules (1 TTS request · first 5)" : "အသံထွက်စည်းမျဉ်း စမ်းနားထောင်ရန် (TTS ၁ ကြိမ် · ပထမ ၅ ခု)")
+            : (en ? "Preview selected voice (1 TTS request)" : "ရွေးထားတဲ့အသံ စမ်းနားထောင်ရန် (TTS ၁ ကြိမ်)")}</button>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={style} onChange={(event) => { setStyle(event.target.value); clearAudio(); }}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option><option value="dramatic suspense gaming narrator">{en ? "Dramatic suspense" : "စိတ်လှုပ်ရှားဖွယ် ဇာတ်လမ်းဟန်"}</option><option value="confident tactical esports coach">{en ? "Confident tactical coach" : "ယုံကြည်မှုရှိတဲ့ နည်းဗျူဟာ Coach"}</option><option value="cinematic storytelling narrator">{en ? "Cinematic storytelling" : "ရုပ်ရှင်ဆန်တဲ့ ဇာတ်ကြောင်းပြောဟန်"}</option><option value="warm and expressive Burmese storyteller">{en ? "Expressive Burmese storyteller" : "မြန်မာဇာတ်ကြောင်းပြောဟန်"}</option></select></label>
         </div>
         <label className="block space-y-1 text-sm font-medium">{en ? "Custom delivery direction (optional)" : "ကိုယ်ပိုင် အသံပြောဟန်ညွှန်ကြားချက် (မဖြစ်မနေ မဟုတ်ပါ)"}
@@ -1243,6 +1398,21 @@ export function Page() {
         <label className="block space-y-1 text-sm font-medium">{en ? "Pronunciation guide (optional)" : "အသံထွက်လမ်းညွှန် (မဖြစ်မနေ မဟုတ်ပါ)"}
           <textarea disabled={busy !== null} className="field min-h-16 w-full" maxLength={80} value={pronunciationGuide} onChange={(event) => { setPronunciationGuide(event.target.value); clearAudio(); }} placeholder={en ? "Example: Shangguan = Shang-gwan; Xiao Qiao = Shyao Chyao" : "ဥပမာ - Shangguan နဲ့ Xiao Qiao တို့ရဲ့ အသံထွက်ကို ဘယ်လိုဖတ်ရမယ်ဆိုတာ ရေးပါ။"} />
           <span className="block text-[11px] text-muted-foreground">{pronunciationGuide.length}/80 · {en ? "Short names and pronunciation hints only." : "Hero အမည်နဲ့ အသံထွက်ညွှန်ကြားချက်တိုတို ထည့်ပါ။"}</span>
+        </label>
+        <label className="block space-y-1 text-sm font-medium">{en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
+          <textarea
+            disabled={busy !== null}
+            className="field min-h-28 w-full font-mono text-xs"
+            maxLength={4000}
+            value={pronunciationDictionaryText}
+            onChange={(event) => { setPronunciationDictionaryText(event.target.value); clearAudio(); }}
+            placeholder={en ? "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One" : "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One"}
+            aria-label={en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
+          />
+          <span className="block text-[11px] text-muted-foreground">{en ? "One rule per line: original text => spoken form. Applied to TTS only; your visible script stays unchanged. Saved in this browser and reused across projects." : "တစ်ကြောင်းလျှင် စည်းမျဉ်းတစ်ခု — မူရင်းစာသား => ဖတ်စေလိုသောပုံစံ။ TTS အသံထုတ်ရာမှာသာ ပြောင်းပြီး မူရင်း Script ကို မပြောင်းပါ။ ဒီ Browser ထဲမှာ သိမ်းပြီး Project အားလုံးမှာ ပြန်သုံးနိုင်ပါတယ်။ Preview ခလုတ်နှိပ်လျှင် ပထမ ၅ ခုကို အသံထုတ်စမ်းနိုင်ပါတယ်။"}</span>
+          {pronunciationDictionary.errors.length > 0
+            ? <ul role="alert" className="list-disc pl-5 text-xs text-destructive">{pronunciationDictionary.errors.map((error) => <li key={error}>{error}</li>)}</ul>
+            : <p role="status" className="text-xs text-muted-foreground">{en ? `${pronunciationDictionary.entries.length} rule(s) configured · ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} substitution(s) match this script.` : `စည်းမျဉ်း ${pronunciationDictionary.entries.length} ခု သိမ်းထားသည် · ဒီ Script ထဲတွင် အစားထိုးမည့်နေရာ ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} ခု တွေ့သည်။`}</p>}
         </label>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
@@ -1312,10 +1482,16 @@ export function Page() {
         <div className="rounded-lg border border-primary/30 p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold">{en ? "Speech & Burmese pronunciation QA · Gemini 3.8 Flash" : "စကားပြောစာသားနှင့် မြန်မာအသံထွက် QA · Gemini 3.8 Flash"}</span>
-            <button type="button" onClick={runPronunciationQa} disabled={pronunciationQaBusy || !audioBlob || script.trim().length < 2} className="btn btn-secondary text-xs">{pronunciationQaBusy ? (en ? "Listening and checking..." : "နားထောင်စစ်ဆေးနေသည်...") : (en ? "Transcribe & compare" : "အသံမှစာသားဖော်ပြီး နှိုင်းယှဉ်ရန်")}</button>
+            <button type="button" onClick={runPronunciationQa} disabled={pronunciationQaBusy || !pronunciationQaAvailable || script.trim().length < 2} className="btn btn-secondary text-xs">{pronunciationQaBusy ? (en ? "Listening and checking..." : "နားထောင်စစ်ဆေးနေသည်...") : pronunciationQaProgress && pronunciationQaProgress.completed > 0 ? (en ? "Resume QA · " + pronunciationQaProgress.completed + "/" + pronunciationQaProgress.total : "QA ဆက်စစ်ရန် · " + pronunciationQaProgress.completed + "/" + pronunciationQaProgress.total) : (en ? "Transcribe & compare · " + pronunciationQaSegmentCount + " Gemini request(s)" : "အသံမှစာသားဖော်ပြီး နှိုင်းယှဉ်ရန် · Gemini Request " + pronunciationQaSegmentCount + " ကြိမ်")}</button>
           </div>
-          <p className="text-[11px] text-muted-foreground">{en ? "Sends this WAV and the current script to Gemini for transcription and evidence-based comparison. Uses Gemini quota. WAV must be 4 MB or smaller; audio is not stored by this feature." : "ဒီ WAV ဖိုင်နဲ့ လက်ရှိ Script ကို Gemini ထံပို့ပြီး စာသားပြန်ဖော်ကာ သက်သေအထောက်အထားနဲ့ နှိုင်းယှဉ်စစ်ဆေးပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ WAV ၄ MB အောက်ဖြစ်ရပါမယ်။ ဒီ Feature က Audio ကို မသိမ်းပါ။"}</p>
-          {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), language]) && <div aria-live="polite" className="space-y-2 text-xs">
+          <p className="text-[11px] text-muted-foreground">{generatedSpeechSegmentsForAudio
+            ? (en ? "Checks each retained TTS segment against its exact spoken script. Uses one Gemini request per segment. If quota or network fails, completed checks stay in this tab and retry continues with missing segments." : "သိမ်းထားတဲ့ TTS Segment တစ်ခုချင်းစီကို သက်ဆိုင်ရာ Spoken Script နဲ့ တိတိကျကျ နှိုင်းယှဉ်စစ်ပါတယ်။ Segment တစ်ခုလျှင် Gemini Request တစ်ကြိမ် သုံးပါတယ်။ Quota သို့မဟုတ် Network ပြတ်ရင် ပြီးထားတဲ့ QA ကို ဒီ Tab ထဲမှာ ထိန်းထားပြီး မပြီးသေးတာကိုသာ ဆက်စစ်နိုင်ပါတယ်။")
+            : (en ? "Checks this WAV against the pronunciation-adjusted spoken script. Uses Gemini quota. A single imported or edited WAV must be 4 MB or smaller; long generated WAVs retain their original TTS segments for full-length QA." : "ဒီ WAV ကို အသံထွက်ပြင်ဆင်ထားတဲ့ Spoken Script နဲ့ နှိုင်းယှဉ်စစ်ပါတယ်။ Gemini Quota အသုံးပြုပါတယ်။ Imported/Edited WAV တစ်ခုသည် ၄ MB အောက်ဖြစ်ရပါမည်။ ရှည်လျားတဲ့ Generated WAV တွေအတွက် မူရင်း TTS Segment တွေကို သိမ်းထားပြီး Full-length QA လုပ်နိုင်ပါတယ်။")}</p>
+          {!pronunciationQaAvailable && audioBlob && <p role="alert" className="text-xs text-amber-600">{generatedSpeechSegmentsForAudio
+            ? (en ? "A retained TTS segment exceeds the 4 MB per-request QA limit. Shorten or regenerate the TTS segment." : "သိမ်းထားတဲ့ TTS Segment တစ်ခုက QA Request ၄ MB ကန့်သတ်ချက်ထက် ကျော်နေပါသည်။ TTS Segment ကို တိုအောင် ပြန်ထုတ်ပါ။")
+            : (en ? "This WAV is over 4 MB and has no retained TTS segment map. Run QA before editing or regenerate the voice-over." : "ဒီ WAV က ၄ MB ကျော်ပြီး မူရင်း TTS Segment Map မရှိပါ။ Audio မတည်းဖြတ်ခင် QA စစ်ပါ၊ သို့မဟုတ် Voice-over ကို ပြန်ထုတ်ပါ။")}</p>}
+          {pronunciationQaProgress && <p role="status" className="text-xs text-muted-foreground">{en ? "Completed " + pronunciationQaProgress.completed + " of " + pronunciationQaProgress.total + " pronunciation QA segments. Retry resumes only missing segments." : "Pronunciation QA အပိုင်း " + pronunciationQaProgress.completed + "/" + pronunciationQaProgress.total + " ခု ပြီးစီးပါပြီ။ ပြန်နှိပ်ပါက မပြီးသေးတာကိုသာ ဆက်စစ်ပါမည်။"}</p>}
+          {pronunciationQaReport?.blob === audioBlob && pronunciationQaReport.signature === JSON.stringify([script.trim(), pronunciationDictionaryText, language]) && <div aria-live="polite" className="space-y-2 text-xs">
             <p className="font-semibold">{pronunciationQaReport.report.overall.toUpperCase()} · {pronunciationQaReport.report.summary}</p>
             <div className="rounded-md bg-muted/50 p-2 whitespace-pre-wrap">{pronunciationQaReport.report.transcript}</div>
             {pronunciationQaReport.report.findings.map((finding, index) => <div key={index} className="rounded-md border border-border p-2 space-y-1">
