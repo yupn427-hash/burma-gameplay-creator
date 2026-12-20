@@ -11,10 +11,28 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   vite: {
+    cacheDir: "node_modules/.vite-dev",
+    optimizeDeps: {
+      include: [
+        "lucide-react",
+        "sonner",
+        "mediabunny",
+        "@supabase/supabase-js",
+        "@tanstack/react-query",
+      ],
+    },
     server: {
       host: "0.0.0.0",
       port: 3000,
       allowedHosts: true,
+      watch: {
+        ignored: [
+          "**/.output/**",
+          "**/.playwright-cli/**",
+          "**/.aistudio/**",
+          "**/node_modules/.vite/**",
+        ],
+      },
     },
   },
   tanstackStart: {

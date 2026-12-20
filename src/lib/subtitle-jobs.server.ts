@@ -64,6 +64,19 @@ type JobRow = {
 };
 type RequestWithRuntime = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
 
+function normalizeSecret(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  let value = raw.trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  value = value.replace(/^Bearer\s+/i, "").trim();
+  return value || undefined;
+}
+
 export function subtitleRuntimeEnv(request?: Request): RuntimeEnv {
   const runtime = request as RequestWithRuntime | undefined;
   const workerEnv = runtime?.runtime?.cloudflare?.env ?? {};
@@ -73,8 +86,8 @@ export function subtitleRuntimeEnv(request?: Request): RuntimeEnv {
     SUPABASE_URL: workerEnv.SUPABASE_URL ?? local.SUPABASE_URL,
     SUPABASE_SERVICE_ROLE_KEY: workerEnv.SUPABASE_SERVICE_ROLE_KEY ?? local.SUPABASE_SERVICE_ROLE_KEY,
     SUPABASE_PUBLISHABLE_KEY: workerEnv.SUPABASE_PUBLISHABLE_KEY ?? local.SUPABASE_PUBLISHABLE_KEY,
-    GROQ_API_KEY: workerEnv.GROQ_API_KEY ?? local.GROQ_API_KEY,
-    GEMINI_API_KEY: workerEnv.GEMINI_API_KEY ?? local.GEMINI_API_KEY,
+    GROQ_API_KEY: normalizeSecret(workerEnv.GROQ_API_KEY) ?? normalizeSecret(local.GROQ_API_KEY),
+    GEMINI_API_KEY: normalizeSecret(workerEnv.GEMINI_API_KEY) ?? normalizeSecret(local.GEMINI_API_KEY),
   };
 }
 
