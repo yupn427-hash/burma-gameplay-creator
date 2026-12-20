@@ -28,11 +28,15 @@ jobs:
           echo "::error::Production deployment is restricted to the main branch."
           exit 1
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -53,7 +57,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: >-
-          bunx wrangler@4 deploy
+          bunx --yes wrangler@4 deploy
           --config .output/server/wrangler.json
           --var APP_VERSION:${{ github.sha }}
           --var AI_PROVIDER:gemini

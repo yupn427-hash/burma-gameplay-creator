@@ -116,9 +116,22 @@ function RootComponent() {
     window.addEventListener("bgc:preferences-updated", syncLanguage);
 
     if ("serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.warn("PWA service worker registration failed:", error);
-      });
+      if (import.meta.env.PROD) {
+        void navigator.serviceWorker.register("/sw.js").catch((error) => {
+          console.warn("PWA service worker registration failed:", error);
+        });
+      } else {
+        void navigator.serviceWorker.getRegistrations().then((registrations) => {
+          for (const registration of registrations) {
+            void registration.unregister();
+          }
+        }).catch(() => undefined);
+        if ("caches" in window) {
+          void caches.keys().then((keys) => Promise.all(
+            keys.filter((key) => key.startsWith("bgc-static-")).map((key) => caches.delete(key)),
+          )).catch(() => undefined);
+        }
+      }
     }
 
     return () => {

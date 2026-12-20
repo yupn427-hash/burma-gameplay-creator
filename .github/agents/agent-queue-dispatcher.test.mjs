@@ -60,6 +60,34 @@ test("preserves owner-created app issue and explicit agent-label triggers", () =
     ...base,
     eventName: "issues",
     event: {
+      action: "opened",
+      issue: {
+        number: 504,
+        title: "[App Task] Improve mobile layout",
+        body: "<!-- ai-agent-task -->\n<!-- app-agent-task-user:u1 -->\n\nImprove mobile layout",
+      },
+    },
+  }), {
+    authorized: true,
+    mode: "direct",
+    issueNumber: 504,
+  });
+  assert.equal(resolveExecutionMode({
+    ...base,
+    eventName: "issues",
+    event: {
+      action: "opened",
+      issue: {
+        number: 505,
+        title: "[App Task] Unmarked issue",
+        body: "No task marker present",
+      },
+    },
+  }).authorized, false);
+  assert.deepEqual(resolveExecutionMode({
+    ...base,
+    eventName: "issues",
+    event: {
       action: "labeled",
       label: { name: "agent:run" },
       issue: { number: 528, title: "Provider fallback" },

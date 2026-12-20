@@ -620,9 +620,15 @@ async function main() {
         if (!evidence || evidence.schema_version !== 1) throw new Error("Maintenance evidence snapshot schema is invalid.");
         return evidence;
       }
+      let lockText;
+      try {
+        lockText = await fs.readFile(path.join(ROOT, "package-lock.json"), "utf8");
+      } catch {
+        lockText = await fs.readFile(path.join(ROOT, "bun.lock"), "utf8");
+      }
       return collectMaintenanceEvidenceFromGitHub({
         repository: repo,
-        lockText: await fs.readFile(path.join(ROOT, "bun.lock"), "utf8"),
+        lockText,
       });
     },
   });

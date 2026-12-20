@@ -797,3 +797,22 @@ test("deterministic specialist routing is published and supplied to execution ro
   assert.match(release, /architecture\.requires_owner_review/);
   assert.match(release, /Owner review required/);
 });
+
+test("Agent Team workflow avoids regex, schema, patch-newline and Release scan regressions", async () => {
+  const workflow = await readWorkflow();
+  const peerStart = workflow.indexOf("\n  peer-consultation:");
+  const recoveryStart = workflow.indexOf("\n  recovery:", peerStart);
+  const peer = workflow.slice(peerStart, recoveryStart);
+  assert.ok(!peer.includes("split(/\\\\r?\\\\n/)"));
+  assert.ok(!peer.includes('join("\\\\n")'));
+
+  const debuggerStart = workflow.indexOf("\n  debugger:");
+  const releaseStart = workflow.indexOf("\n  release:", debuggerStart);
+  const debuggerJob = workflow.slice(debuggerStart, releaseStart);
+  const release = workflow.slice(releaseStart);
+  assert.ok(debuggerJob.includes('typeof value.reason==="string"'));
+  assert.ok(debuggerJob.includes("previous_apply_error"));
+  assert.ok(release.includes("scanAddedLines(diff)"));
+  assert.ok(release.includes('fs.existsSync("architecture.json")'));
+  assert.doesNotMatch(workflow, /node-version:\s*24\.24\.0/);
+});

@@ -1,16 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { AudioLines, Captions, Download, FileVideo, Scissors, Square, Upload, Video } from "lucide-react";
+import { ArrowUpDown, AudioLines, Captions, Clock, Download, Eye, EyeOff, FileText, FileVideo, Pause, Play, Plus, Scissors, Sparkles, Square, Trash2, Upload, Video, Volume2 } from "lucide-react";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { loadVoiceoverAudio, loadVoiceoverProjects } from "@/lib/voiceover-storage";
 import type { VoiceoverProject } from "@/lib/voiceover-history";
-import { buildScriptCaptionSegments, getWavDurationSeconds } from "@/lib/script-captions";
+import { buildScriptCaptionSegments, getWavDurationSeconds, type ScriptCaptionLanguage } from "@/lib/script-captions";
+import { createManualSubtitleSegment, parseSubtitleFileContent } from "@/lib/subtitle-local";
 import { LocalVideoEditor } from "@/components/app/local-video-editor";
+import {
+  advanceTapSyncCue,
+  RECAP_HANDOFF_PROJECT_KEY,
+  RECAP_SUBTITLE_PRESETS,
+  splitRecapCaptionSegments,
+  type RecapSubtitlePreset,
+} from "@/lib/recap-studio";
 
 export const Route = createFileRoute("/subtitle-studio")({
-  head: () => seo("AI Subtitle Studio", "Burned-in subtitle ဖုံးကွယ်ပြီး AI subtitle အသစ်ထုတ်ပါ"),
+  head: () => seo("AI Subtitle Studio", "Burned-in subtitle ဖုံးကွယ်ပြီး AI သို့မဟုတ် AI မလိုဘဲ subtitle အသစ်ထုတ်ပါ"),
   component: Page,
 });
 
@@ -73,12 +81,25 @@ function Page() {
   const [serverJobStatus, setServerJobStatus] = useState("");
   const [processingProgress, setProcessingProgress] = useState(0);
   const [serverJobError, setServerJobError] = useState("");
+  const [manualScript, setManualScript] = useState("");
+  const [manualLanguage, setManualLanguage] = useState<ScriptCaptionLanguage>(en ? "en" : "my");
+  const [manualDuration, setManualDuration] = useState(30);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [showLiveOverlay, setShowLiveOverlay] = useState(true);
+  const [originalVideoVolume, setOriginalVideoVolume] = useState(100);
+  const [voiceoverVolume, setVoiceoverVolume] = useState(100);
+  const [voiceoverPreviewUrl, setVoiceoverPreviewUrl] = useState("");
+  const [selectedPresetId, setSelectedPresetId] = useState("classic");
+  const [tapSyncIndex, setTapSyncIndex] = useState(0);
   const uploadPauseRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const voiceoverPreviewAudioRef = useRef<HTMLAudioElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
+  const videoGainRef = useRef<GainNode | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const voiceoverSourceRef = useRef<AudioBufferSourceNode | null>(null);
   const animationRef = useRef<number>(0);
@@ -86,11 +107,73 @@ function Page() {
   useEffect(() => {
     let active = true;
     void loadVoiceoverProjects(localStorage.getItem("bgc-voiceover-projects-v1"))
-      .then((projects) => { if (active) { setVoiceoverProjects(projects); setSelectedVoiceoverId(projects[0]?.id ?? ""); } })
+      .then(async (projects) => {
+        if (!active) return;
+        setVoiceoverProjects(projects);
+        let handoffId = "";
+        try {
+          handoffId = localStorage.getItem(RECAP_HANDOFF_PROJECT_KEY) ?? "";
+        } catch {
+          handoffId = "";
+        }
+        const matched = handoffId ? projects.find((item) => item.id === handoffId) : undefined;
+        const initialId = matched?.id ?? projects[0]?.id ?? "";
+        setSelectedVoiceoverId(initialId);
+
+        if (matched) {
+          try {
+            localStorage.removeItem(RECAP_HANDOFF_PROJECT_KEY);
+          } catch {
+            // Ignore storage removal errors.
+          }
+          const audio = await loadVoiceoverAudio(matched.id).catch(() => null);
+          if (!active) return;
+          if (audio) {
+            try {
+              const duration = getWavDurationSeconds(await audio.slice(0, 44).arrayBuffer());
+              const captions = buildScriptCaptionSegments(matched.script, duration, matched.language);
+              setVoiceoverAudio(audio);
+              setOriginalVideoVolume(15);
+              if (captions.length > 0) {
+                setSegments(captions);
+                setTarget("none");
+              }
+              toast.success(en ? "Recap Voice Over loaded from studio." : "Voice Over Studio မှ အသံနဲ့ စာတန်းကို တိုက်ရိုက်ယူပြီးပါပြီ။");
+            } catch {
+              setVoiceoverAudio(audio);
+              setOriginalVideoVolume(15);
+            }
+          } else if (matched.script.trim()) {
+            setManualScript(matched.script);
+          }
+        }
+      })
       .catch(() => { if (active) toast.error(en ? "Could not read local Voice Over projects." : "Voice Over Project များကို ဖတ်မရပါ။"); });
     return () => { active = false; };
   }, [en]);
   useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
+  useEffect(() => {
+    if (!voiceoverAudio) {
+      setVoiceoverPreviewUrl("");
+      return;
+    }
+    const nextUrl = URL.createObjectURL(voiceoverAudio);
+    setVoiceoverPreviewUrl(nextUrl);
+    return () => { URL.revokeObjectURL(nextUrl); };
+  }, [voiceoverAudio]);
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = Math.min(1, Math.max(0, originalVideoVolume / 100));
+    }
+    if (videoGainRef.current) {
+      videoGainRef.current.gain.value = Math.min(1, Math.max(0, originalVideoVolume / 100));
+    }
+  }, [originalVideoVolume, videoUrl]);
+  useEffect(() => {
+    if (voiceoverPreviewAudioRef.current) {
+      voiceoverPreviewAudioRef.current.volume = Math.min(1, Math.max(0, voiceoverVolume / 100));
+    }
+  }, [voiceoverVolume, voiceoverPreviewUrl]);
   useEffect(() => { const saved = localStorage.getItem("subtitle-upload-session"); if (!saved) return; try { const session = JSON.parse(saved) as { jobId?: string }; if (session.jobId) setUploadJobId(session.jobId); } catch { localStorage.removeItem("subtitle-upload-session"); } }, []);
   useEffect(() => () => { if (renderUrl) URL.revokeObjectURL(renderUrl); }, [renderUrl]);
   useEffect(() => () => {
@@ -112,12 +195,13 @@ function Page() {
     if (renderUrl) URL.revokeObjectURL(renderUrl);
     setFile(next);
     setVideoDuration(0);
+    setVideoCurrentTime(0);
+    setVideoPlaying(false);
     const saved = localStorage.getItem("subtitle-upload-session");
     if (saved) { try { const session = JSON.parse(saved) as { jobId?: string; filename?: string; fileSize?: number; lastModified?: number }; if (session.filename === next.name && session.fileSize === next.size && session.lastModified === next.lastModified && session.jobId) setUploadJobId(session.jobId); else { setUploadJobId(null); setUploadProgress(0); } } catch { setUploadJobId(null); } }
     else { setUploadJobId(null); setUploadProgress(0); }
     setVideoUrl(URL.createObjectURL(next));
     setRenderUrl("");
-    setSegments([]);
     setProgress("");
   };
 
@@ -127,10 +211,17 @@ function Page() {
       context = new AudioContext();
       audioContextRef.current = context;
       const source = context.createMediaElementSource(video);
+      const gain = context.createGain();
+      gain.gain.value = Math.min(1, Math.max(0, originalVideoVolume / 100));
+      videoGainRef.current = gain;
       const destination = context.createMediaStreamDestination();
-      source.connect(destination);
-      source.connect(context.destination);
+      source.connect(gain);
+      gain.connect(destination);
+      gain.connect(context.destination);
       audioDestinationRef.current = destination;
+    }
+    if (videoGainRef.current) {
+      videoGainRef.current.gain.value = Math.min(1, Math.max(0, originalVideoVolume / 100));
     }
     if (context.state === "suspended") await context.resume();
     return audioDestinationRef.current!.stream;
@@ -147,10 +238,127 @@ function Page() {
       const duration = getWavDurationSeconds(await audio.slice(0, 44).arrayBuffer());
       const captions = buildScriptCaptionSegments(project.script, duration, project.language);
       if (!captions.length) throw new Error(en ? "No usable captions could be built from this script." : "ဒီ Script မှာ အသုံးပြုနိုင်တဲ့ Caption မထုတ်နိုင်ပါ။");
-      setVoiceoverAudio(audio); setSegments(captions); setTarget("none");
-      setProgress(en ? "Voice Over imported. Timing is estimated from WAV duration; review captions before export." : "Voice Over ကို ယူပြီးပါပြီ။ WAV ကြာချိန်အပေါ်မူတည်ပြီး Timing ခန့်မှန်းထားတာဖြစ်လို့ Export မလုပ်ခင် စစ်ဆေးပါ။");
+      setVoiceoverAudio(audio); setOriginalVideoVolume(15); setSegments(captions); setTapSyncIndex(0); setTarget("none");
+      setProgress(en ? "Voice Over imported. Original video audio lowered to 15% for clean recap narration." : "Voice Over ကို ယူပြီးပါပြီ။ Recap အသံရှင်းစေရန် မူရင်း Video အသံကို 15% သို့ လျှော့ထားပါတယ်။");
       toast.success(en ? "Voice Over imported without AI." : "Voice Over ကို AI မသုံးဘဲ တိုက်ရိုက်ယူပြီးပါပြီ။");
     } catch (error) { toast.error(error instanceof Error ? error.message : (en ? "Voice Over import failed." : "Voice Over ယူ၍မရပါ။")); }
+  };
+
+  const importSubtitleFile = async (nextFile: File | null) => {
+    if (!nextFile) return;
+    if (nextFile.size > 2 * 1024 * 1024) {
+      toast.error(en ? "Choose an SRT or VTT file up to 2 MB." : "2 MB အောက် SRT/VTT ဖိုင်ကို ရွေးပါ။");
+      return;
+    }
+    try {
+      const content = await nextFile.text();
+      const parsed = parseSubtitleFileContent(content);
+      if (parsed.length === 0) {
+        throw new Error(en ? "No valid SRT or VTT subtitle cues were found in this file." : "ဒီဖိုင်ထဲမှာ မှန်ကန်တဲ့ SRT/VTT စာတန်းအချက်အလက် မတွေ့ပါ။");
+      }
+      setSegments(parsed);
+      setTarget("none");
+      setProgress(en
+        ? `Imported ${parsed.length} subtitle lines from ${nextFile.name} (no AI).`
+        : `${nextFile.name} မှ စာတန်း ${parsed.length} ကြောင်း ထည့်သွင်းပြီးပါပြီ (AI မသုံးပါ)။`);
+      toast.success(en ? `Imported ${parsed.length} subtitle lines.` : `စာတန်း ${parsed.length} ကြောင်း ထည့်ပြီးပါပြီ။`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : (en ? "Could not read subtitle file." : "Subtitle ဖိုင်ကို ဖတ်၍မရပါ။"));
+    }
+  };
+
+  const buildCaptionsFromScriptLocally = () => {
+    const trimmed = manualScript.trim();
+    if (!trimmed) {
+      toast.error(en ? "Paste or write a script first." : "အရင်ဆုံး Script စာသား ထည့်ပါ။");
+      return;
+    }
+    const targetSeconds = videoDuration > 0
+      ? videoDuration
+      : Number.isFinite(manualDuration) && manualDuration > 0
+        ? manualDuration
+        : 30;
+    const built = buildScriptCaptionSegments(trimmed, targetSeconds, manualLanguage);
+    if (built.length === 0) {
+      toast.error(en ? "Could not split this script into timed captions." : "ဒီ Script ကို Subtitle အပိုင်းများအဖြစ် မခွဲနိုင်ပါ။");
+      return;
+    }
+    setSegments(built);
+    setTarget("none");
+    setProgress(en
+      ? `Built ${built.length} timed captions over ${targetSeconds.toFixed(1)}s without AI. Adjust timing below if needed.`
+      : `AI မသုံးဘဲ ${targetSeconds.toFixed(1)} စက္ကန့်အတွက် စာတန်း ${built.length} ကြောင်း ထုတ်ပြီးပါပြီ။ လိုအပ်ရင် အောက်မှာ Timing ညှိနိုင်ပါတယ်။`);
+    toast.success(en ? `Created ${built.length} captions without AI.` : `AI မသုံးဘဲ စာတန်း ${built.length} ကြောင်း ဖန်တီးပြီးပါပြီ။`);
+  };
+
+  const addManualSubtitleLine = () => {
+    const currentVideoTime = videoRef.current?.currentTime ?? 0;
+    const nextSegment = createManualSubtitleSegment(segments, currentVideoTime, videoDuration);
+    setSegments((old) => [...old, nextSegment]);
+  };
+
+  const stampVideoTime = (index: number, field: "start" | "end") => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.currentTime)) return;
+    const time = Number(video.currentTime.toFixed(1));
+    setSegments((old) => old.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      if (field === "start") {
+        return { ...item, start: time, end: Math.max(time + 0.5, item.end) };
+      }
+      return { ...item, end: Math.max(item.start, time) };
+    }));
+  };
+
+  const deleteSubtitleLine = (index: number) => {
+    setSegments((old) => old.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const sortSubtitleLines = () => {
+    setSegments((old) => [...old].sort((a, b) => a.start - b.start || a.end - b.end));
+    toast.success(en ? "Subtitles sorted by start time." : "စာတန်းများကို အချိန်အစဉ်လိုက် စီပြီးပါပြီ။");
+  };
+
+  const applyRecapPreset = (preset: RecapSubtitlePreset) => {
+    setSelectedPresetId(preset.id);
+    setSubtitleFont(preset.font);
+    setSubtitleFontSize(preset.fontSize);
+    setSubtitleColor(preset.color);
+    setSubtitleOutline(preset.outline);
+    setSubtitleOutlineWidth(preset.outlineWidth);
+    setSubtitleShadowColor(preset.shadowColor);
+    setSubtitleShadowBlur(preset.shadowBlur);
+    setSubtitleBackgroundColor(preset.backgroundColor);
+    setSubtitleBackground(preset.background);
+    setSubtitlePosition(preset.position);
+    setCoverHeight(preset.coverHeight);
+  };
+
+  const formatForRecapLines = () => {
+    if (segments.length === 0) return;
+    const formatted = splitRecapCaptionSegments(segments, 38);
+    setSegments(formatted);
+    setTapSyncIndex(0);
+    toast.success(en ? `Formatted into ${formatted.length} snappy recap lines.` : `Recap ကြည့်လို့ကောင်းအောင် စာတန်း ${formatted.length} ကြောင်းအဖြစ် ခွဲစီပြီးပါပြီ။`);
+  };
+
+  const handleTapSyncNext = () => {
+    if (!videoRef.current || segments.length === 0) return;
+    const safeIndex = Math.min(tapSyncIndex, segments.length - 1);
+    const current = videoRef.current.currentTime || 0;
+    const result = advanceTapSyncCue(segments, safeIndex, current);
+    setSegments(result.segments);
+    setTapSyncIndex(result.nextIndex);
+  };
+
+  const toggleStagePlayback = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
   };
 
   const getAccessToken = async () => {
@@ -402,6 +610,10 @@ function Page() {
   const renderVideo = async () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
+    if (!video || !videoUrl) {
+      toast.error(en ? "Choose a video in Step 01 first, or use the Multi-Track Local Video Editor above." : "Step 01 မှာ Video အရင်ရွေးပါ၊ သို့မဟုတ် အပေါ်က Multi-Track Local Video Editor ကို သုံးပါ။");
+      return;
+    }
     let audioStream = audioDestinationRef.current?.stream;
     let voiceoverSource: AudioBufferSourceNode | null = null;
     if (!audioStream && video) audioStream = await getAudioCapture(video);
@@ -414,6 +626,7 @@ function Page() {
       return;
     }
     try {
+      if (voiceoverPreviewAudioRef.current) voiceoverPreviewAudioRef.current.pause();
       if (audioContextRef.current?.state === "suspended") await audioContextRef.current.resume();
       if (voiceoverAudio) {
         const context = audioContextRef.current, destination = audioDestinationRef.current;
@@ -421,7 +634,11 @@ function Page() {
         const voiceBuffer = await context.decodeAudioData(await voiceoverAudio.arrayBuffer());
         if (voiceBuffer.duration > video.duration + 0.25) throw new Error(en ? "Voice Over is longer than the selected video. Trim the Voice Over or choose a longer video before export." : "Voice Over အသံကြာချိန်က Video ထက် ပိုရှည်နေပါတယ်။ Audio ကိုဖြတ်ပါ သို့မဟုတ် Video ပိုရှည်တာကို ရွေးပါ။");
         voiceoverSource = context.createBufferSource(); voiceoverSource.buffer = voiceBuffer;
-        voiceoverSource.connect(destination); voiceoverSourceRef.current = voiceoverSource;
+        const voiceGain = context.createGain();
+        voiceGain.gain.value = Math.min(1.5, Math.max(0, voiceoverVolume / 100));
+        voiceoverSource.connect(voiceGain);
+        voiceGain.connect(destination);
+        voiceoverSourceRef.current = voiceoverSource;
       }
       const sourceWidth = video.videoWidth || 1280;
       const sourceHeight = video.videoHeight || 720;
@@ -500,17 +717,142 @@ function Page() {
     }
   };
 
+  const activeLiveCue = segments.find((s) => videoCurrentTime >= s.start && videoCurrentTime <= s.end) ?? null;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-8">
-      <PageHeader title="AI Subtitle Studio" desc={en ? "Cover hardcoded subtitles, transcribe speech, translate captions, and export a subtitled video." : "Video ပေါ်မှာ ကပ်နေတဲ့ Subtitle အဟောင်းကို ဖုံးပြီး AI နဲ့ စာတန်းအသစ်ထုတ်၊ ဘာသာပြန်ကာ Video ပြန်ထုတ်ပါ။"} />
-      <LocalVideoEditor en={en} captionSegments={segments} voiceoverAudio={voiceoverAudio}/>
-      <section className="panel space-y-4 p-4 sm:p-6">
+    <div className="mx-auto max-w-4xl space-y-5 pb-10">
+      <PageHeader title="AI Subtitle Studio" desc={en ? "Preview recap subtitles live over your 16:9 video, mix Voice Over audio with automatic ducking, tap-to-sync timing, and export MP4." : "16:9 Video ပေါ်မှာ စာတန်းအသစ်နဲ့ စာတန်းအဟောင်းဖုံးအကွက်ကို တိုက်ရိုက်ကြည့်ရှုပြီး Voice Over အသံပေါင်းကာ Tap နှိပ် Timing ညှိ၍ MP4 ထုတ်နိုင်ပါပြီ။"} />
+
+      <nav aria-label={en ? "Subtitle Studio steps" : "Subtitle Studio အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
+        {[
+          { id: "recap-video-stage", label: en ? "1. Video & Audio" : "၁. Video နဲ့ အသံ" },
+          { id: "recap-captions-deck", label: en ? "2. Captions & Sync" : "၂. စာတန်း & Timing" },
+          { id: "recap-style-export", label: en ? "3. Style & Export" : "၃. ဒီဇိုင်း & MP4 ထုတ်ရန်" },
+          { id: "recap-multitrack", label: en ? "Multi-Track Editor" : "Multi-Track Editor" },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:border-primary"
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
+      <div id="recap-multitrack">
+        <LocalVideoEditor en={en} captionSegments={segments} voiceoverAudio={voiceoverAudio}/>
+      </div>
+
+      <section id="recap-video-stage" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4, WebM or MOV · up to 1 GB · 10 minutes max" : "MP4 / WebM / MOV · 1GB အထိ · ၁၀ မိနစ်အများဆုံး"}</p></div></div>
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
-          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "If upload is interrupted, choose the same file again to resume saved parts." : "Upload ပြတ်သွားပါက တူညီသောဖိုင်ကို ပြန်ရွေးပြီး တင်ပြီးသားအပိုင်းမှ ဆက်တင်နိုင်ပါတယ်။"}</span>
+          <Upload className="h-6 w-6 text-primary"/><span className="text-sm font-semibold">{file?.name || (en ? "Choose a video from your phone" : "ဖုန်းထဲက Video ကို ရွေးပါ")}</span><span className="text-xs text-muted-foreground">{en ? "For No-AI offline editing, picking a video here is enough—no server upload needed." : "AI မသုံးဘဲ Offline လုပ်မယ်ဆိုရင် ဒီမှာ Video ရွေးရုံနဲ့ လုံလောက်ပြီး Server Upload တင်စရာ မလိုပါ။"}</span>
           <input className="sr-only" type="file" accept="video/mp4,video/webm,video/quicktime" onChange={(event) => chooseFile(event.target.files?.[0] ?? null)}/>
         </label>
-        {videoUrl && <video ref={videoRef} src={videoUrl} controls playsInline onLoadedMetadata={() => setVideoDuration(videoRef.current?.duration ?? 0)} className="aspect-video w-full rounded-xl bg-black object-contain" />}
+        {videoUrl && (
+          <div className="space-y-2.5">
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
+              <video
+                ref={videoRef}
+                src={videoUrl}
+                controls
+                playsInline
+                onLoadedMetadata={() => {
+                  const dur = videoRef.current?.duration ?? 0;
+                  setVideoDuration(dur);
+                  if (dur > 0) setManualDuration(Math.max(1, Math.round(dur)));
+                  if (videoRef.current) videoRef.current.volume = Math.min(1, Math.max(0, originalVideoVolume / 100));
+                }}
+                onTimeUpdate={() => {
+                  const time = videoRef.current?.currentTime ?? 0;
+                  setVideoCurrentTime(time);
+                }}
+                onPlay={() => {
+                  setVideoPlaying(true);
+                  if (busy !== "render" && voiceoverPreviewAudioRef.current) {
+                    voiceoverPreviewAudioRef.current.currentTime = videoRef.current?.currentTime ?? 0;
+                    void voiceoverPreviewAudioRef.current.play().catch(() => undefined);
+                  }
+                }}
+                onPause={() => {
+                  setVideoPlaying(false);
+                  voiceoverPreviewAudioRef.current?.pause();
+                }}
+                onSeeked={() => {
+                  const time = videoRef.current?.currentTime ?? 0;
+                  setVideoCurrentTime(time);
+                  if (voiceoverPreviewAudioRef.current && busy !== "render") {
+                    voiceoverPreviewAudioRef.current.currentTime = time;
+                  }
+                }}
+                className="aspect-video w-full bg-black object-contain"
+              />
+              {showLiveOverlay && (
+                <div className="pointer-events-none absolute inset-0">
+                  {coverHeight > 0 && (
+                    <div
+                      className="absolute inset-x-0 bottom-0"
+                      style={{ height: `${coverHeight}%`, backgroundColor: "#080808" }}
+                    />
+                  )}
+                  {activeLiveCue && (
+                    <div
+                      className={`absolute inset-x-4 flex justify-center text-center ${
+                        subtitlePosition === "upper"
+                          ? "top-4"
+                          : subtitlePosition === "middle"
+                            ? "top-1/2 -translate-y-1/2"
+                            : "bottom-3"
+                      }`}
+                    >
+                      <span
+                        className="max-w-full rounded px-3 py-1 font-bold leading-snug"
+                        style={{
+                          color: subtitleColor,
+                          fontFamily: subtitleFont,
+                          fontSize: `${Math.max(14, Math.min(28, Math.round(subtitleFontSize * 0.52)))}px`,
+                          WebkitTextStroke: `${Math.max(0, subtitleOutlineWidth / 3)}px ${subtitleOutline}`,
+                          textShadow: `0 0 ${subtitleShadowBlur}px ${subtitleShadowColor}`,
+                          backgroundColor: hexToRgba(subtitleBackgroundColor, subtitleBackground / 100),
+                        }}
+                      >
+                        {activeLiveCue.text}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {voiceoverPreviewUrl && (
+              <audio ref={voiceoverPreviewAudioRef} src={voiceoverPreviewUrl} preload="auto" className="hidden" />
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleStagePlayback}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-semibold hover:border-primary"
+                >
+                  {videoPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  {videoPlaying ? (en ? "Pause" : "ခဏရပ်") : (en ? "Play preview" : "စမ်းကြည့်ရန်")}
+                </button>
+                <span className="tabular-nums text-muted-foreground">
+                  {formatSrtTime(videoCurrentTime).slice(3, 8)} / {formatSrtTime(videoDuration).slice(3, 8)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLiveOverlay((show) => !show)}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 font-semibold hover:border-primary"
+              >
+                {showLiveOverlay ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {showLiveOverlay ? (en ? "Live overlay ON" : "Live စာတန်း ON") : (en ? "Live overlay OFF" : "Live စာတန်း OFF")}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="space-y-3 rounded-xl border border-border p-3">
           <div className="flex items-center justify-between text-xs"><span className="font-semibold">{en ? "Resumable upload" : "ပြန်ဆက်တင်နိုင်သော Upload"}</span><span className="tabular-nums">{uploadProgress}%</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary transition-all" style={{ width: uploadProgress + "%" }}/></div>
@@ -540,22 +882,144 @@ function Page() {
           <button type="button" onClick={() => void importVoiceoverProject()} disabled={!selectedVoiceoverId || busy !== null} className="esports-action rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50">{en ? "Import WAV + Auto Caption" : "WAV + Auto Caption ယူမည်"}</button>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "Caption timing is estimated from the script and actual WAV duration. No Gemini, Groq or speech recognition is called." : "Script နဲ့ WAV ကြာချိန်ကို အခြေခံပြီး Caption Timing ခန့်မှန်းပါတယ်။ Gemini၊ Groq နဲ့ Speech Recognition API မသုံးပါ။"}</p>
-        {voiceoverAudio && <p className="text-xs text-emerald-600">{en ? "Voice Over audio will be mixed into the exported video." : "Video Export လုပ်တဲ့အခါ Voice Over အသံကို Video ထဲ ထည့်ပေးပါမယ်။"}</p>}
+        <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-3 sm:grid-cols-2">
+          <label className="space-y-1 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5"><Volume2 className="h-3.5 w-3.5 text-muted-foreground" />{en ? "Original video sound" : "မူရင်း Video အသံ"} · {originalVideoVolume}%</span>
+            <input type="range" min={0} max={100} step={5} value={originalVideoVolume} onChange={(event) => setOriginalVideoVolume(Number(event.target.value))} className="w-full accent-primary" />
+          </label>
+          <label className="space-y-1 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5"><AudioLines className="h-3.5 w-3.5 text-primary" />{en ? "Voice Over sound" : "Voice Over အသံ"} · {voiceoverVolume}%</span>
+            <input type="range" min={0} max={150} step={5} value={voiceoverVolume} onChange={(event) => setVoiceoverVolume(Number(event.target.value))} disabled={!voiceoverAudio} className="w-full accent-primary disabled:opacity-40" />
+          </label>
+        </div>
+        {voiceoverAudio && <p className="text-xs text-emerald-600">{en ? "Voice Over audio is synced with preview playback and mixed into MP4 export." : "Voice Over အသံကို Preview မှာ တိုက်ရိုက်နားထောင်နိုင်ပြီး Video Export ထဲလည်း ပေါင်းထည့်ပေးပါမယ်။"}</p>}
+      </section>
+
+      <section id="recap-captions-deck" className="panel space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><FileText className="h-5 w-5" /></span>
+            <div>
+              <h2 className="font-bold">{en ? "No-AI Subtitles · Offline Tools" : "AI မလို Subtitle Tool များ · Offline"}</h2>
+              <p className="text-xs text-muted-foreground">{en ? "Import .srt / .vtt files, turn a pasted script into timed captions, or write subtitles line by line with zero API keys." : "SRT/VTT ဖိုင်တင်ခြင်း၊ Script စာသားမှ Subtitle Timing ထုတ်ခြင်း၊ သို့မဟုတ် ကိုယ်တိုင်တစ်ကြောင်းချင်း ရေးထည့်ခြင်းကို API Key မလိုဘဲ အသုံးပြုပါ။"}</p>
+            </div>
+          </div>
+          <span className="text-[11px] font-medium text-emerald-600">{en ? "100% Browser Local" : "AI / Server မလိုပါ"}</span>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <label className="esports-action inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold">
+            <Upload className="h-4 w-4" />{en ? "Import .SRT / .VTT file" : ".SRT / .VTT ဖိုင်တင်ရန်"}
+            <input type="file" accept=".srt,.vtt,text/vtt,text/plain" className="sr-only" onChange={(event) => { void importSubtitleFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
+          </label>
+          <button type="button" onClick={addManualSubtitleLine} className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-2 text-xs font-semibold hover:border-primary">
+            <Plus className="h-4 w-4" />{en ? "Add subtitle line manually" : "စာတန်းတစ်ကြောင်း ကိုယ်တိုင်ထည့်ရန်"}
+          </button>
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-border bg-background/40 p-3">
+          <div className="text-xs font-semibold">{en ? "Build timed captions from script (No AI)" : "Script စာသားမှ Subtitle Timing ထုတ်ရန် (AI မလို)"}</div>
+          <textarea
+            value={manualScript}
+            onChange={(event) => setManualScript(event.target.value)}
+            rows={4}
+            className="field w-full resize-y text-sm"
+            placeholder={en ? "Paste Burmese or English dialogue/narration here. Each sentence will be distributed across the video duration..." : "မြန်မာ သို့မဟုတ် English စာသား ထည့်ပါ။ စာကြောင်းတစ်ခုချင်းစီကို Video ကြာချိန်အတွင်း အလိုအလျောက် Timing ခွဲပေးပါမယ်..."}
+          />
+          <div className="grid gap-2 sm:grid-cols-[1fr_150px_auto] sm:items-end">
+            <label className="space-y-1 text-xs">{en ? "Caption language" : "စာတန်း ဘာသာစကား"}
+              <select className="field w-full text-xs" value={manualLanguage} onChange={(event) => setManualLanguage(event.target.value as ScriptCaptionLanguage)}>
+                <option value="my">မြန်မာ</option>
+                <option value="en">English</option>
+                <option value="mixed">မြန်မာ + English</option>
+              </select>
+            </label>
+            <label className="space-y-1 text-xs">{videoDuration > 0 ? (en ? `Video (${videoDuration.toFixed(1)}s)` : `Video (${videoDuration.toFixed(1)}s)`) : (en ? "Duration (sec)" : "ကြာချိန် (စက္ကန့်)")}
+              <input
+                type="number"
+                min={1}
+                max={3600}
+                step={1}
+                disabled={videoDuration > 0}
+                value={videoDuration > 0 ? Math.round(videoDuration) : manualDuration}
+                onChange={(event) => setManualDuration(Math.max(1, Number(event.target.value) || 30))}
+                className="field w-full text-xs"
+              />
+            </label>
+            <button type="button" onClick={buildCaptionsFromScriptLocally} disabled={!manualScript.trim()} className="esports-action rounded-lg px-4 py-2 text-xs font-bold disabled:opacity-50">
+              {en ? "Generate captions (No AI)" : "Subtitle Timing ထုတ်မည်"}
+            </button>
+          </div>
+        </div>
       </section>
 
       {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Captions className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Review subtitles" : "၀၂ · Subtitle စစ်ဆေးပါ"}</h2><p className="text-xs text-muted-foreground">{segments.length} {en ? "timed captions" : "ကြောင်း ရှိပါတယ်"}</p></div></div><button type="button" onClick={downloadSrt} className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold"><Download className="h-4 w-4"/>SRT</button></div>
-        <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border p-3">{segments.map((s, i) => <div key={i} className="grid grid-cols-[88px_1fr] gap-3 border-b border-border/60 pb-2 text-sm last:border-0"><span className="font-mono text-[11px] text-muted-foreground">{formatSrtTime(s.start).slice(3, 8)}</span><div className="min-w-0 space-y-2"><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-muted-foreground">Start (sec)<input aria-label={`Caption ${i + 1} start time`} type="number" min="0" step="0.1" value={s.start} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, start: Number.isFinite(value) ? Math.max(0, value) : 0 } : item)); }} className="field mt-1 w-full text-xs"/></label><label className="text-[10px] text-muted-foreground">End (sec)<input aria-label={`Caption ${i + 1} end time`} type="number" min="0" step="0.1" value={s.end} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, end: Number.isFinite(value) ? Math.max(item.start, value) : item.start } : item)); }} className="field mt-1 w-full text-xs"/></label></div><textarea aria-label={`Caption ${i + 1} text`} value={s.text} onChange={(event) => setSegments((old) => old.map((item, index) => index === i ? { ...item, text: event.target.value } : item))} rows={2} className="field w-full resize-y text-sm"/></div></div>)}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Captions className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Review subtitles" : "၀၂ · Subtitle စစ်ဆေးပါ"}</h2><p className="text-xs text-muted-foreground">{segments.length} {en ? "timed captions" : "ကြောင်း ရှိပါတယ်"}</p></div></div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={formatForRecapLines} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10"><Sparkles className="h-3.5 w-3.5"/>{en ? "Format Recap Lines" : "Recap စာကြောင်းခွဲ"}</button>
+            <button type="button" onClick={addManualSubtitleLine} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary"><Plus className="h-3.5 w-3.5"/>{en ? "Add line" : "အသစ်ထည့်"}</button>
+            <button type="button" onClick={sortSubtitleLines} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary"><ArrowUpDown className="h-3.5 w-3.5"/>{en ? "Sort" : "အချိန်စီ"}</button>
+            <button type="button" onClick={downloadSrt} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-primary"><Download className="h-4 w-4"/>SRT</button>
+          </div>
+        </div>
+        {videoUrl && segments.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-[11px] font-semibold text-primary">
+                {en ? `1-Tap Timing · Cue ${Math.min(tapSyncIndex, segments.length - 1) + 1} of ${segments.length}` : `၁ ချက်နှိပ် Timing ညှိရန် · စာတန်း ${Math.min(tapSyncIndex, segments.length - 1) + 1}/${segments.length}`}
+              </div>
+              <p className="truncate text-xs text-foreground">
+                {segments[Math.min(tapSyncIndex, segments.length - 1)]?.text || (en ? "(empty cue)" : "(စာသားမရှိသေး)")}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleStagePlayback}
+                className="min-h-11 rounded-lg border border-border bg-background px-3 py-2 text-xs font-semibold"
+              >
+                {videoPlaying ? (en ? "Pause" : "ခဏရပ်") : (en ? "Play" : "ဖွင့်")}
+              </button>
+              <button
+                type="button"
+                onClick={handleTapSyncNext}
+                className="btn btn-primary min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-xs font-bold"
+              >
+                {en ? "Mark Next Line Here (Tap)" : "ဒီနေရာမှာ နောက်စာကြောင်းပြမည် (Tap)"}
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="max-h-80 space-y-2 overflow-y-auto rounded-xl border border-border p-3">{segments.map((s, i) => <div key={i} className={`grid grid-cols-[88px_1fr] gap-3 border-b border-border/60 pb-2 text-sm last:border-0 ${tapSyncIndex === i && videoUrl ? "rounded-lg bg-primary/5 p-2" : ""}`}><div className="space-y-1"><span className="block font-mono text-[11px] tabular-nums text-muted-foreground">{formatSrtTime(s.start).slice(3, 8)}</span><button type="button" onClick={() => deleteSubtitleLine(i)} aria-label={en ? `Delete caption ${i + 1}` : `စာတန်း ${i + 1} ဖျက်ရန်`} className="inline-flex items-center gap-1 text-[11px] text-destructive hover:underline"><Trash2 className="h-3 w-3" />{en ? "Delete" : "ဖျက်"}</button></div><div className="min-w-0 space-y-2"><div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-muted-foreground">Start (sec)<input aria-label={`Caption ${i + 1} start time`} type="number" min="0" step="0.1" value={s.start} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, start: Number.isFinite(value) ? Math.max(0, value) : 0 } : item)); }} className="field mt-1 w-full text-xs"/></label><label className="text-[10px] text-muted-foreground">End (sec)<input aria-label={`Caption ${i + 1} end time`} type="number" min="0" step="0.1" value={s.end} onChange={(event) => { const value = Number(event.target.value); setSegments((old) => old.map((item, index) => index === i ? { ...item, end: Number.isFinite(value) ? Math.max(item.start, value) : item.start } : item)); }} className="field mt-1 w-full text-xs"/></label></div>{videoUrl && <div className="flex flex-wrap gap-2"><button type="button" onClick={() => stampVideoTime(i, "start")} className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-primary hover:text-foreground"><Clock className="h-3 w-3" />{en ? "Set start = video time" : "Start = လက်ရှိ Video အချိန်"}</button><button type="button" onClick={() => stampVideoTime(i, "end")} className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 text-[10px] text-muted-foreground hover:border-primary hover:text-foreground"><Clock className="h-3 w-3" />{en ? "Set end = video time" : "End = လက်ရှိ Video အချိန်"}</button></div>}<textarea aria-label={`Caption ${i + 1} text`} value={s.text} onChange={(event) => setSegments((old) => old.map((item, index) => index === i ? { ...item, text: event.target.value } : item))} rows={2} className="field w-full resize-y text-sm"/></div></div>)}</div>
       </section>}
 
-      {segments.length > 0 && <section className="panel space-y-4 p-4 sm:p-6">
+      {segments.length > 0 && <section id="recap-style-export" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><Scissors className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "03 · Cover old subtitles & export" : "၀၃ · Subtitle အဟောင်းဖုံးပြီး Video ထုတ်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "A solid band covers the old burned-in text. New translated captions appear over it." : "အောက်ခြေက အနက်ရောင်အကွက်နဲ့ စာတန်းအဟောင်းကို ဖုံးပြီး စာတန်းအသစ် ပြပေးပါမယ်။"}</p></div></div>
         <label className="block space-y-2 text-sm">{en ? "Old subtitle cover height" : "စာတန်းအဟောင်းဖုံးမယ့် အမြင့်"} · {coverHeight}%
-          <input className="w-full accent-primary" type="range" min="10" max="35" step="1" value={coverHeight} onChange={(event) => setCoverHeight(Number(event.target.value))}/>
+          <input className="w-full accent-primary" type="range" min="0" max="35" step="1" value={coverHeight} onChange={(event) => setCoverHeight(Number(event.target.value))}/>
         </label>
-        <p className="text-xs text-muted-foreground">{en ? "This covers the bottom strip; increase the height if the original subtitles sit higher. It does not reconstruct the hidden background pixels." : "အောက်ခြေက စာတန်းအဟောင်းနေရာကို ဖုံးပေးတာပါ။ မူရင်းစာတန်းက ပိုမြင့်နေရင် အမြင့်တိုးပါ။ စာတန်းအောက်က နောက်ခံပုံရိပ်ကို မူလအတိုင်း ပြန်ဖန်တီးတာ မဟုတ်ပါ။"}</p>
+        <p className="text-xs text-muted-foreground">{en ? "This covers the bottom strip; increase the height if the original subtitles sit higher (set 0% to hide). It does not reconstruct hidden background pixels." : "အောက်ခြေက စာတန်းအဟောင်းနေရာကို ဖုံးပေးတာပါ။ မူရင်းစာတန်းက ပိုမြင့်နေရင် အမြင့်တိုးပါ (မဖုံးချင်ရင် 0% ထားပါ)။"}</p>
         <div className="space-y-3 rounded-xl border border-border p-3">
-          <p className="text-sm font-semibold">{en ? "Subtitle appearance" : "Subtitle ပုံစံပြင်ဆင်ရန်"}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold">{en ? "Popular Recap Subtitle Presets" : "လူကြိုက်များတဲ့ Recap စာတန်းပုံစံများ"}</p>
+            <span className="text-[11px] text-muted-foreground">{en ? "1-tap apply" : "၁ ချက်တည်း ရွေးရန်"}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {RECAP_SUBTITLE_PRESETS.map((preset) => {
+              const active = selectedPresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyRecapPreset(preset)}
+                  className={`min-h-10 rounded-lg border px-3 py-2 text-xs font-semibold transition ${active ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/60"}`}
+                >
+                  {en ? preset.labelEn : preset.labelMy}
+                </button>
+              );
+            })}
+          </div>
           <div className="flex min-h-24 items-center justify-center rounded-lg border border-border p-4" style={{ backgroundColor: "#242424" }}><span className="max-w-full rounded px-3 py-2 text-center font-bold" style={{ color: subtitleColor, fontFamily: subtitleFont, fontSize: Math.min(28, subtitleFontSize), WebkitTextStroke: `${Math.max(0, subtitleOutlineWidth / 2)}px ${subtitleOutline}`, textShadow: `0 0 ${subtitleShadowBlur}px ${subtitleShadowColor}`, backgroundColor: hexToRgba(subtitleBackgroundColor, subtitleBackground / 100) }}>{en ? "Subtitle preview · Sample text" : "စာတန်းပုံစံ နမူနာ · မြန်မာစာတန်း"}</span></div>
           <div className="grid grid-cols-2 gap-3">
             <label className="col-span-2 space-y-1 text-xs">{en ? "Font family" : "စာလုံးပုံစံ"}<select className="field w-full" value={subtitleFont} onChange={(event) => setSubtitleFont(event.target.value as SubtitleFont)}><option value="Arial">Arial</option><option value="system-ui">System</option><option value="sans-serif">Sans Serif</option><option value="Georgia">Georgia</option><option value="serif">Serif</option></select></label>
@@ -569,11 +1033,6 @@ function Page() {
             <label className="space-y-1 text-xs">{en ? "Background color" : "စာတန်းနောက်ခံအရောင်"}<input className="mt-1 h-9 w-full" type="color" value={subtitleBackgroundColor} onChange={(event) => setSubtitleBackgroundColor(event.target.value)}/></label>
           </div>
           <label className="block space-y-1 text-xs">{en ? "Subtitle position" : "စာတန်းနေရာ"}<select className="field w-full" value={subtitlePosition} onChange={(event) => setSubtitlePosition(event.target.value as "upper" | "middle" | "lower")}><option value="upper">{en ? "Upper" : "အပေါ်ပိုင်း"}</option><option value="middle">{en ? "Middle" : "အလယ်"}</option><option value="lower">{en ? "Lower" : "အောက်ပိုင်း"}</option></select></label>
-          <div className="flex flex-wrap gap-2 pt-2">
-            <button type="button" onClick={() => { setSubtitleFont("Arial"); setSubtitleFontSize(36); setSubtitleColor("#ffffff"); setSubtitleOutline("#000000"); setSubtitleOutlineWidth(4); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(4); setSubtitleBackgroundColor("#000000"); setSubtitleBackground(55); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Classic preset" : "Classic ပုံစံ"}</button>
-            <button type="button" onClick={() => { setSubtitleFont("Georgia"); setSubtitleFontSize(42); setSubtitleColor("#ffe082"); setSubtitleOutline("#241700"); setSubtitleOutlineWidth(5); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(8); setSubtitleBackgroundColor("#171717"); setSubtitleBackground(35); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Cinematic preset" : "Cinematic ပုံစံ"}</button>
-            <button type="button" onClick={() => { setSubtitleFont("system-ui"); setSubtitleFontSize(34); setSubtitleColor("#ffffff"); setSubtitleOutline("#000000"); setSubtitleOutlineWidth(3); setSubtitleShadowColor("#000000"); setSubtitleShadowBlur(2); setSubtitleBackgroundColor("#000000"); setSubtitleBackground(0); setSubtitlePosition("lower"); }} className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">{en ? "Clean preset" : "Clean ပုံစံ"}</button>
-          </div>
         </div>
         <div className="space-y-3 rounded-xl border border-border p-3">
           <p className="text-sm font-semibold">{en ? "MP4 export settings" : "MP4 Export အပြင်အဆင်"}</p>
@@ -585,7 +1044,8 @@ function Page() {
           <p className="text-xs text-muted-foreground">{en ? "Output is MP4/H.264 only when this browser supports MediaRecorder MP4. Audio is included in the MP4 recording; browser encoding may re-encode it." : "ဒီ Browser က MediaRecorder MP4 ကို ထောက်ပံ့မှသာ MP4/H.264 ထုတ်ပေးနိုင်ပါတယ်။ အသံကို MP4 ထဲထည့်ပေးမယ်၊ Browser က အသံကို ပြန်လည် Encode လုပ်နိုင်ပါတယ်။"}</p>
           <p className="text-xs text-muted-foreground">{en ? "Estimated output size: " + (videoDuration ? (((exportBitrate + 0.192) * videoDuration) / 8).toFixed(1) + " MB (approx.)" : "available after video loads") : "ခန့်မှန်းဖိုင်အရွယ်အစား: " + (videoDuration ? (((exportBitrate + 0.192) * videoDuration) / 8).toFixed(1) + " MB ခန့်" : "Video ဖတ်ပြီးမှ ပြပါမယ်")}</p>
         </div>
-        <button type="button" onClick={() => void renderVideo()} disabled={busy !== null} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><Video className="h-4 w-4"/>{en ? "Render subtitled video" : "Subtitle ပါတဲ့ Video ထုတ်မယ်"}</button>
+        {!videoUrl && <p className="text-xs text-amber-600">{en ? "Select a video in Step 01 before rendering here, or use the Multi-Track Local Video Editor above." : "ဒီနေရာမှာ Render လုပ်ရန် Step 01 မှာ Video အရင်ရွေးပါ၊ သို့မဟုတ် အပေါ်က Multi-Track Local Video Editor ကို သုံးပါ။"}</p>}
+        <button type="button" onClick={() => void renderVideo()} disabled={busy !== null || !videoUrl} className="esports-action inline-flex items-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-50"><Video className="h-4 w-4"/>{en ? "Render subtitled video" : "Subtitle ပါတဲ့ Video ထုတ်မယ်"}</button>
         <canvas ref={canvasRef} className="hidden"/>
         {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">MP4 / H.264 · {exportResolution === "original" ? "Original (max 1080p)" : exportResolution + "p"} · {exportFps === "original" ? "max 60 FPS" : exportFps + " FPS"} · {exportBitrate} Mbps</p></div>}
       </section>}

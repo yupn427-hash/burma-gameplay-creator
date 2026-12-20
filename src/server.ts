@@ -43,6 +43,10 @@ async function resolveWorkerEnv(rawEnv: unknown): Promise<ManualAuditEnv> {
     return rawEnv as ManualAuditEnv;
   }
 
+  if (typeof process !== "undefined" && Boolean(process.versions?.node)) {
+    return process.env as unknown as ManualAuditEnv;
+  }
+
   try {
     const runtime = await import("cloudflare:workers");
     return runtime.env as ManualAuditEnv;
