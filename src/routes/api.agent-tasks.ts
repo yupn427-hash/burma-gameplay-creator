@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateSubtitleUser, subtitleRuntimeEnv } from "@/lib/subtitle-jobs.server";
 import type { QueueOverview, QueueTaskSummary } from "@/lib/agent-team-local";
+import bundledTasksJson from "../../.github/agents/tasks.json";
+import bundledStateJson from "../../.github/agents/state.json";
 
 const REPOSITORY = "yupn427-hash/burma-gameplay-creator";
 const TASK_MARKER = "<!-- ai-agent-task -->";
@@ -53,54 +55,69 @@ function readToken(request: Request): string | undefined {
   return env.GITHUB_AGENT_TOKEN ?? (typeof process !== "undefined" ? process.env["GITHUB_AGENT_TOKEN"] : undefined);
 }
 
+function buildQueueOverview(parsedQueue: RawQueueFile, parsedState: RawStateFile): QueueOverview {
+  const rawTasks = Array.isArray(parsedQueue.tasks) ? parsedQueue.tasks : [];
+
+  const tasks: QueueTaskSummary[] = rawTasks
+    .filter((item) => typeof item?.id === "string" && typeof item?.title === "string")
+    .map((item) => ({
+      id: String(item.id),
+      title: String(item.title),
+      status: typeof item.status === "string" ? item.status : "queued",
+      priority: typeof item.priority === "number" ? item.priority : 0,
+      dependencies: Array.isArray(item.dependencies)
+        ? item.dependencies.filter((dep): dep is string => typeof dep === "string")
+        : [],
+      checkpoint: typeof item.checkpoint === "string" ? item.checkpoint : "",
+      updatedAt: typeof item.updated_at === "string"
+        ? item.updated_at
+        : (typeof item.completed_at === "string" ? item.completed_at : null),
+    }))
+    .sort((a, b) => {
+      const order = (status: string) =>
+        status === "in_progress" ? 0 : status === "queued" ? 1 : status === "blocked" ? 2 : 3;
+      return order(a.status) - order(b.status) || b.priority - a.priority;
+    });
+
+  return {
+    totalTasks: tasks.length,
+    completedTasks: tasks.filter((item) => item.status === "completed").length,
+    queuedTasks: tasks.filter((item) => item.status === "queued").length,
+    inProgressTasks: tasks.filter((item) => item.status === "in_progress").length,
+    blockedTasks: tasks.filter((item) => item.status === "blocked").length,
+    currentStage: typeof parsedState.current_stage === "number" ? parsedState.current_stage : null,
+    activeTask: typeof parsedState.active_task === "string" ? parsedState.active_task : null,
+    lastCheckpointAt: typeof parsedState.last_checkpoint?.at === "string" ? parsedState.last_checkpoint.at : null,
+    lastCheckpointSummary: typeof parsedState.last_checkpoint?.summary === "string"
+      ? parsedState.last_checkpoint.summary
+      : null,
+    tasks,
+  };
+}
+
 export async function readRepoQueueOverview(): Promise<QueueOverview | null> {
+  if (typeof process !== "undefined" && Boolean(process.versions?.node)) {
+    try {
+      const fs = await import("node:fs/promises");
+      const path = await import("node:path");
+      const agentsDir = path.join(process.cwd(), ".github", "agents");
+      const [queueRaw, stateRaw] = await Promise.all([
+        fs.readFile(path.join(agentsDir, "tasks.json"), "utf8"),
+        fs.readFile(path.join(agentsDir, "state.json"), "utf8").catch(() => "{}"),
+      ]);
+      return buildQueueOverview(
+        JSON.parse(queueRaw) as RawQueueFile,
+        JSON.parse(stateRaw) as RawStateFile,
+      );
+    } catch {
+      // Fall back to bundled JSON snapshot if filesystem access is unavailable.
+    }
+  }
   try {
-    const fs = await import("node:fs/promises");
-    const path = await import("node:path");
-    const agentsDir = path.join(process.cwd(), ".github", "agents");
-    const [queueRaw, stateRaw] = await Promise.all([
-      fs.readFile(path.join(agentsDir, "tasks.json"), "utf8"),
-      fs.readFile(path.join(agentsDir, "state.json"), "utf8").catch(() => "{}"),
-    ]);
-    const parsedQueue = JSON.parse(queueRaw) as RawQueueFile;
-    const parsedState = JSON.parse(stateRaw) as RawStateFile;
-    const rawTasks = Array.isArray(parsedQueue.tasks) ? parsedQueue.tasks : [];
-
-    const tasks: QueueTaskSummary[] = rawTasks
-      .filter((item) => typeof item?.id === "string" && typeof item?.title === "string")
-      .map((item) => ({
-        id: String(item.id),
-        title: String(item.title),
-        status: typeof item.status === "string" ? item.status : "queued",
-        priority: typeof item.priority === "number" ? item.priority : 0,
-        dependencies: Array.isArray(item.dependencies)
-          ? item.dependencies.filter((dep): dep is string => typeof dep === "string")
-          : [],
-        checkpoint: typeof item.checkpoint === "string" ? item.checkpoint : "",
-        updatedAt: typeof item.updated_at === "string"
-          ? item.updated_at
-          : (typeof item.completed_at === "string" ? item.completed_at : null),
-      }))
-      .sort((a, b) => {
-        const order = (status: string) =>
-          status === "in_progress" ? 0 : status === "queued" ? 1 : status === "blocked" ? 2 : 3;
-        return order(a.status) - order(b.status) || b.priority - a.priority;
-      });
-
-    return {
-      totalTasks: tasks.length,
-      completedTasks: tasks.filter((item) => item.status === "completed").length,
-      queuedTasks: tasks.filter((item) => item.status === "queued").length,
-      inProgressTasks: tasks.filter((item) => item.status === "in_progress").length,
-      blockedTasks: tasks.filter((item) => item.status === "blocked").length,
-      currentStage: typeof parsedState.current_stage === "number" ? parsedState.current_stage : null,
-      activeTask: typeof parsedState.active_task === "string" ? parsedState.active_task : null,
-      lastCheckpointAt: typeof parsedState.last_checkpoint?.at === "string" ? parsedState.last_checkpoint.at : null,
-      lastCheckpointSummary: typeof parsedState.last_checkpoint?.summary === "string"
-        ? parsedState.last_checkpoint.summary
-        : null,
-      tasks,
-    };
+    return buildQueueOverview(
+      bundledTasksJson as unknown as RawQueueFile,
+      bundledStateJson as unknown as RawStateFile,
+    );
   } catch {
     return null;
   }
@@ -171,6 +188,70 @@ export function extractIssueRunMetadata(issue: GitHubIssue, comments: GitHubComm
     ?? (issue.body ?? "").match(/https:\/\/github\.com\/[^\s)]+\/pull\/\d+/)?.[0]
     ?? null;
   return { latestBody, runId, taskId, attemptCount, prUrl };
+}
+
+export function summarizeIssueTaskStatus(
+  issue: Pick<GitHubIssue, "state">,
+  comments: GitHubComment[],
+  prState: { merged: boolean; state: string | null },
+  prUrl: string | null,
+) {
+  const reversedBodies = [...comments].reverse().map((comment) => comment.body ?? "");
+  const latestBody = comments.at(-1)?.body ?? "";
+  const failure = latestBody.includes("Agent task failure checkpoint");
+  const clarification = latestBody.includes("PM Agent needs clarification");
+  const blockedByArchitect = latestBody.includes("Architect Agent BLOCKED")
+    || latestBody.includes("Deterministic Architect BLOCKED");
+  const autoMergedDeployed = reversedBodies.some((body) =>
+    body.includes("Auto-merged PR") && body.includes("triggered Build and deploy to Cloudflare Workers"));
+  const autoMergedDeployFailed = reversedBodies.some((body) =>
+    body.includes("Auto-merged PR") && body.includes("triggering deploy-cloudflare.yml failed"));
+  const autoMergeWaiting = latestBody.includes("Auto-merge enabled / awaiting");
+  const autoMergePaused = latestBody.includes("Guarded auto-merge paused");
+  const autoMergeProceeding = latestBody.includes("proceeding to guarded auto-merge and Cloudflare deployment verification");
+
+  const status = autoMergedDeployed
+    ? "Auto-Merge ပြီး Cloudflare Deploy တင်နေသည်"
+    : autoMergedDeployFailed
+      ? "Auto-Merge ပြီး (Cloudflare Deploy ပြန်စစ်ရန် လို)"
+      : prState.merged
+        ? "ပြင်ဆင်မှု Merge ပြီးစီး"
+        : issue.state === "closed"
+          ? "Task ပိတ်ထားသည်"
+          : autoMergePaused
+            ? "PR Check မအောင်မြင်သဖြင့် Auto-Merge ရပ်ထားသည်"
+            : autoMergeWaiting
+              ? "Auto-Merge စောင့်ဆိုင်းနေသည်"
+              : autoMergeProceeding
+                ? "PR ဖွင့်ပြီး Auto-Merge & Deploy ဆက်လုပ်နေသည်"
+                : prUrl && prState.state === "open"
+                  ? "ပြင်ဆင်ချက် PR ဖွင့်ပြီး စစ်ဆေးရန် အသင့်"
+                  : blockedByArchitect
+                    ? "Architect Gate မှ ပြန်လည်စစ်ဆေးရန် ရပ်ထားသည်"
+                    : clarification
+                      ? "PM Agent မှ အသေးစိတ် ထပ်မေးထားသည်"
+                      : failure
+                        ? "Quota သို့မဟုတ် Error ကြောင့် ခေတ္တရပ်နား"
+                        : "Task လက်ခံပြီး Agent Team လုပ်ဆောင်မှုကို စောင့်ကြည့်နေသည်";
+
+  const detail = failure
+    ? (latestBody.match(/Detail:\s*(.+)/)?.[1] ?? "Agent workflow မှ အမှားမှတ်တမ်း ရရှိထားပါသည်။").slice(0, 240)
+    : autoMergedDeployed
+      ? "Low-risk PR ကို Auto-Merge လုပ်ပြီး Cloudflare Workers Deployment စတင်ထားပါသည်။"
+      : autoMergedDeployFailed
+        ? "PR ကို Merge လုပ်ပြီးသော်လည်း Cloudflare Deploy workflow ကို ကိုယ်တိုင်ပြန်စစ်ရန် လိုအပ်ပါသည်။"
+        : autoMergePaused
+          ? "PR Check တစ်ခုခု မအောင်မြင်သေးသဖြင့် Auto-Merge ကို ခေတ္တရပ်ထားပါသည်။"
+          : autoMergeProceeding
+            ? "QA နှင့် Security Gate အောင်မြင်ပြီး PR ဖွင့်ထားကာ Auto-Merge & Cloudflare Deploy ဆက်လုပ်နေပါသည်။"
+            : prUrl
+              ? "Agent Team က ပြင်ဆင်ချက် PR ဖွင့်ထားပါသည်။"
+              : latestBody.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim().slice(0, 240);
+
+  return {
+    status,
+    detail: detail || "Task ကို Agent Team သို့ ပို့ထားပါသည်။",
+  };
 }
 
 async function runWorkspaceAutonomousTask(task: string) {
@@ -308,11 +389,7 @@ export const Route = createFileRoute("/api/agent-tasks")({
           const reports = await Promise.all(ownTasks.map(async (issue) => {
             const comments = await github<GitHubComment[]>(token, "/issues/" + issue.number + "/comments?per_page=30");
             const latest = comments.at(-1);
-            const { latestBody, runId, taskId, attemptCount, prUrl } = extractIssueRunMetadata(issue, comments);
-            const failure = latestBody.includes("Agent task failure checkpoint");
-            const clarification = latestBody.includes("PM Agent needs clarification");
-            const blockedByArchitect = latestBody.includes("Architect Agent BLOCKED")
-              || latestBody.includes("Deterministic Architect BLOCKED");
+            const { runId, taskId, attemptCount, prUrl } = extractIssueRunMetadata(issue, comments);
             let merged = false;
             let prState: string | null = null;
             if (prUrl) {
@@ -325,24 +402,12 @@ export const Route = createFileRoute("/api/agent-tasks")({
                 } catch { /* The report remains useful if PR metadata is temporarily unavailable. */ }
               }
             }
-            const status = issue.state === "closed"
-              ? "Task ပိတ်ထားသည်"
-              : merged
-                ? "ပြင်ဆင်မှု Merge ပြီးစီး"
-                : prUrl && prState === "open"
-                  ? "ပြင်ဆင်ချက် PR ဖွင့်ပြီး စစ်ဆေးရန် အသင့်"
-                  : blockedByArchitect
-                    ? "Architect Gate မှ ပြန်လည်စစ်ဆေးရန် ရပ်ထားသည်"
-                    : clarification
-                      ? "PM Agent မှ အသေးစိတ် ထပ်မေးထားသည်"
-                      : failure
-                        ? "Quota သို့မဟုတ် Error ကြောင့် ခေတ္တရပ်နား"
-                        : "Task လက်ခံပြီး Agent Team လုပ်ဆောင်မှုကို စောင့်ကြည့်နေသည်";
-            const detail = failure
-              ? (latestBody.match(/Detail:\s*(.+)/)?.[1] ?? "Agent workflow မှ အမှားမှတ်တမ်း ရရှိထားပါသည်။").slice(0, 240)
-              : prUrl
-                ? "Agent Team က ပြင်ဆင်ချက် PR ဖွင့်ထားပါသည်။"
-                : latestBody.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ").trim().slice(0, 240);
+            const { status, detail } = summarizeIssueTaskStatus(
+              issue,
+              comments,
+              { merged, state: prState },
+              prUrl,
+            );
             return {
               number: issue.number,
               title: issue.title,

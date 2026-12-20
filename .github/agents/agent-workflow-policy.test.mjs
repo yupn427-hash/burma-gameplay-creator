@@ -20,7 +20,7 @@ async function readKernel() {
 
 test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
-  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "47 0 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
+  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "0 */6 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /required: false/);
   assert.ok(workflow.includes("group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}"));
@@ -152,14 +152,31 @@ test("Debugger is limited to QA failures and cannot repair Security Gate failure
 test("Release requires QA success or a repair and an explicit safe Security Gate verdict", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  release:");
-  assert.ok(start >= 0);
-  const release = workflow.slice(start);
+  const end = workflow.indexOf("\n  auto-merge:", start);
+  assert.ok(start >= 0 && end > start);
+  const release = workflow.slice(start, end);
   assert.match(release, /needs: \[prepare, pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.result == 'success'/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
   assert.match(release, /needs\.debugger\.outputs\.repaired == 'true'/);
   assert.doesNotMatch(release, /gh pr merge|gh pr ready|wrangler deploy|bun run deploy/);
+});
+
+test("Guarded auto-merge and Cloudflare deploy run only for low-risk QA+Security verified PRs", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /discoverWorkspaceContext/);
+  const start = workflow.indexOf("\n  auto-merge:");
+  const end = workflow.indexOf("\n  resume-guidance:", start);
+  assert.ok(start >= 0 && end > start);
+  const autoMerge = workflow.slice(start, end);
+  assert.match(autoMerge, /needs\.release\.outputs\.auto_merge_eligible == 'true'/);
+  assert.match(autoMerge, /needs\.security-gate\.result == 'success'/);
+  assert.match(autoMerge, /needs\.security-gate\.outputs\.is_safe == 'true'/);
+  assert.match(autoMerge, /isAllowedAgentPath/);
+  assert.match(autoMerge, /isReadOnlyProtectedSubtitlePath/);
+  assert.match(autoMerge, /"pr",\s*"merge"/);
+  assert.match(autoMerge, /deploy-cloudflare\.yml/);
 });
 
 
@@ -684,11 +701,11 @@ test("Agent Team publishes exact failed-job resume instructions", async () => {
   const start = workflow.indexOf("\n  resume-guidance:");
   assert.ok(start >= 0, "resume guidance job is required");
   const job = workflow.slice(start);
-  assert.ok(job.includes("needs: [pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release]"));
+  assert.ok(job.includes("needs: [pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release, auto-merge]"));
   assert.match(job, /Re-run failed jobs/);
   assert.match(job, /Re-run all jobs/);
   assert.match(job, /30 days/);
-  assert.match(job, /does not merge or deploy/);
+  assert.match(job, /protected paths never auto-merge/);
 });
 
 test("Debugger persists each accepted repair before requesting the next model response", async () => {
