@@ -457,7 +457,7 @@ jobs:
       - name: Install project dependencies
         id: install
         run: npm ci --ignore-scripts
-      - name: DEV Agent - Qwen Code runtime with Gemini free tier, then native provider fallback (API credentials only)
+      - name: DEV Agent - Native provider runtime (API credentials only)
         id: generate
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -469,7 +469,6 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import { buildAgentSourceContext, callAgentPayload, validateAgentNoChangeEvidence } from "./.github/agents/agent-intelligence-kernel.mjs";
-          import { runQwenCode } from "./.github/agents/qwen-code-runtime.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
           import {execFileSync} from "node:child_process";
           const plan=JSON.parse(fs.readFileSync("plan.json","utf8"));
@@ -501,30 +500,8 @@ jobs:
           async function req(url,h,b){const routed=await callAgentPayload({role:"developer",url,body:b,env:process.env,validateResult:(value)=>{if(!value||typeof value!=="object"||Array.isArray(value))return "response must be a JSON object";if(typeof value.summary!=="string"||!value.summary.trim())return "summary must be a non-empty string";if(value.no_change===true){try{validateAgentNoChangeEvidence(value,unique,plan.acceptance_criteria.length,(file)=>fs.readFileSync(file,"utf8"));return true;}catch(error){return String(error?.message||"no-change evidence is invalid");}}const normalized=normalizePatch(value.patch);if(!isUnifiedDiff(normalized))return "patch must contain diff --git, matching ---/+++ headers, and numbered @@ hunk headers; use no_change=true only with exact evidence for every criterion";value.patch=normalized;return true;}});process.env.AGENT_LAST_PROVIDER=routed.__provider;return routed}
           let raw="";
           let usedGroq=false;
-          if(process.env.GEMINI_API_KEY){
-            try{
-              const qwenRaw=await runQwenCode({systemPrompt:system,prompt,model:"gemini-3.8-flash",env:process.env});
-              const normalizedQwen=qwenRaw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"").trim();
-              const qwenCandidate=JSON.parse(normalizedQwen);
-              if(!qwenCandidate||typeof qwenCandidate!=="object"||Array.isArray(qwenCandidate)||typeof qwenCandidate.summary!=="string"||!qwenCandidate.summary.trim())throw Error("Qwen Code response violates the DEV JSON contract.");
-              qwenCandidate.patch=normalizePatch(qwenCandidate.patch);
-              if(qwenCandidate.no_change===true){
-                validateAgentNoChangeEvidence(qwenCandidate,unique,plan.acceptance_criteria.length,(file)=>fs.readFileSync(file,"utf8"));
-              }else if(qwenCandidate.no_change===false&&!isUnifiedDiff(qwenCandidate.patch)){
-                throw Error("Qwen Code did not return a valid unified patch.");
-              }else if(qwenCandidate.no_change!==true&&qwenCandidate.no_change!==false){
-                throw Error("Qwen Code response must declare no_change as a boolean.");
-              }
-              raw=JSON.stringify(qwenCandidate);
-              console.log("Qwen Code DEV runtime returned a contract-valid result using the existing Gemini API credential.");
-            }catch(error){
-              console.error("Qwen Code runtime failed validation or was unavailable; falling back to the native provider route:",String(error));
-            }
-          }
-          if(!raw){
-            try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});usedGroq=j.__provider!=="gemini";raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
-            catch(e){console.error("Agent provider routing exhausted after configured provider attempts:",String(e));throw e;}
-          }
+          try{const j=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});usedGroq=j.__provider!=="gemini";raw=j.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("")||""}
+          catch(e){console.error("Agent provider routing exhausted after configured provider attempts:",String(e));throw e;}
           let result;try{result=JSON.parse(raw)}catch(error){console.error("DEV response JSON invalid:",String(error));result={};}
           if(!result||typeof result!=="object")result={};
           result.patch=normalizePatch(result.patch);
