@@ -50,6 +50,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Authorize direct issue or claim one ready queue task
         id: dispatch
         env:
@@ -91,6 +95,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Download queue context artifact
         if: needs.prepare.outputs.queue_mode == 'true'
         uses: actions/download-artifact@v4
@@ -1041,13 +1049,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: QA - install and run Vitest without AI credentials
         id: test
         run: |
           set +e
           bun install --frozen-lockfile --ignore-scripts > install.log 2>&1
           install_status=$?
-          if [ "$install_status" -eq 0 ]; then bun run test -- --run > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
+          if [ "$install_status" -eq 0 ]; then bun run test > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
           echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
           echo "Vitest exit code: $test_status"
           exit 0
@@ -1201,6 +1213,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - uses: actions/download-artifact@v4
         with:
           name: agent-plan
@@ -1350,6 +1366,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Re-run final QA and secret/injection scan before PR creation
         run: |
           set -euo pipefail
@@ -1511,6 +1531,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
       - name: Reconcile queue state and persist the latest checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
