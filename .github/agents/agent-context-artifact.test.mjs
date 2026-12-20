@@ -28,7 +28,9 @@ async function fixture(t, options = {}) {
   const maintenancePath = path.join(root, "maintenance.json");
   const outputDir = path.join(root, "artifact");
   await fs.writeFile(queuePath, JSON.stringify({ schema_version: 1, tasks: [task("transfer-task", options.status || "in_progress")] }));
-  await fs.writeFile(maintenancePath, JSON.stringify({ schema_version: 1, workflows: [] }));
+  if (options.maintenanceMissing !== true) {
+    await fs.writeFile(maintenancePath, JSON.stringify({ schema_version: 1, workflows: [] }));
+  }
   return { root, queuePath, maintenancePath, outputDir };
 }
 
@@ -38,6 +40,20 @@ test("packs and verifies a claimed queue task with integrity metadata", async (t
   assert.equal(packed.task_id, "transfer-task");
   const verified = await verifyContext({ inputDir: paths.outputDir, runId: "47612974785", taskId: "transfer-task" });
   assert.equal(verified.dispatcher_run_id, 47612974785);
+});
+
+test("continues with a warning when maintenance evidence is missing", async (t) => {
+  const paths = await fixture(t, { maintenanceMissing: true });
+  const packed = await packContext({ ...paths, runId: "47612974786", taskId: "transfer-task" });
+  assert.match(packed.maintenance_warning, /file is missing/);
+  const fallback = JSON.parse(await fs.readFile(path.join(paths.outputDir, "maintenance-evidence.json"), "utf8"));
+  assert.equal(fallback.schema_version, 1);
+  assert.equal(fallback.unavailable, true);
+  assert.equal(fallback.workflow_history.available, false);
+  assert.equal(fallback.dependency_scan.status, "unavailable");
+  assert.match(fallback.warning, /continuing without maintenance signals/);
+  const verified = await verifyContext({ inputDir: paths.outputDir, runId: "47612974786", taskId: "transfer-task" });
+  assert.equal(verified.task_id, "transfer-task");
 });
 
 test("rejects an artifact from another dispatcher run or task", async (t) => {

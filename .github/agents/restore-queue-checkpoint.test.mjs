@@ -8,6 +8,7 @@ import path from "node:path";
 import {
   normalizeLegacyCompletedTasks,
   normalizeQueueDefaults,
+  mergeQueueCheckpointWithSeed,
   prepareQueueCheckpoint,
   recoverQueueStatePair,
   restoreQueueCheckpoint,
@@ -154,6 +155,58 @@ const verifiedReleaseEvidence = () => ({
     worker_health: { number: 8, conclusion: "success" },
     homepage_smoke: { number: 9, conclusion: "success" },
   },
+});
+
+test("checkpoint merge preserves verified completion over a newer stale queued copy", () => {
+  const completed = {
+    ...legacyCompletedTask(),
+    updated_at: "2026-12-02T00:00:00.000Z",
+    completion_version: 2,
+    release_evidence: verifiedReleaseEvidence(),
+  };
+  const staleQueued = {
+    ...completed,
+    status: "queued",
+    updated_at: "2026-12-04T00:00:00.000Z",
+  };
+  const dependent = {
+    id: "dependent-release-task",
+    title: "Dependent release task",
+    description: "Must become eligible after its prerequisite is verified complete.",
+    status: "queued",
+    priority: 50,
+    dependencies: ["legacy-release-task"],
+    attempt_count: 0,
+    created_at: "2026-12-02T00:00:00.000Z",
+    retry_after: null,
+    checkpoint: "Waiting for the prerequisite.",
+    acceptance_criteria: ["The prerequisite is complete."],
+  };
+  const makeQueue = (prerequisite) => ({
+    schema_version: 1,
+    updated_at: "2026-12-04T00:00:00.000Z",
+    tasks: [prerequisite, structuredClone(dependent)],
+  });
+  const checkpointState = structuredClone(legacyState);
+
+  for (const [checkpointTask, seedTask] of [
+    [completed, staleQueued],
+    [staleQueued, completed],
+  ]) {
+    const merged = mergeQueueCheckpointWithSeed(
+      { queue: makeQueue(checkpointTask), state: structuredClone(checkpointState) },
+      makeQueue(seedTask),
+      structuredClone(legacyState),
+      { now: NOW },
+    );
+    const prerequisite = merged.queue.tasks.find((task) => task.id === "legacy-release-task");
+    const child = merged.queue.tasks.find((task) => task.id === "dependent-release-task");
+    assert.equal(prerequisite.status, "completed");
+    assert.equal(child.status, "queued");
+    assert.ok(child.dependencies.every((id) =>
+      merged.queue.tasks.find((task) => task.id === id)?.status === "completed"
+    ));
+  }
 });
 
 test("downgrades legacy completed issue-backed tasks without verified release evidence", () => {

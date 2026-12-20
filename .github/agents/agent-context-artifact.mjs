@@ -48,6 +48,48 @@ async function readBounded(filePath, maximumBytes, label) {
   return bytes;
 }
 
+async function readMaintenanceEvidence(filePath) {
+  try {
+    return {
+      bytes: await readBounded(filePath, MAX_MAINTENANCE_BYTES, "Maintenance evidence"),
+      warning: null,
+    };
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+    const warning = "Maintenance evidence file is missing; continuing without maintenance signals.";
+    console.warn("AGENT_CONTEXT_MAINTENANCE_WARNING " + warning);
+    return {
+      bytes: Buffer.from(JSON.stringify({
+        schema_version: 1,
+        generated_at: new Date().toISOString(),
+        unavailable: true,
+        warning,
+        workflow_history: {
+          available: false,
+          error: warning,
+          attempt_history_available: false,
+          attempt_history_truncated: false,
+          history_truncated: false,
+          recent_run_count: 0,
+          latest_deployment: null,
+          failed_deployment: null,
+          flaky_tests: [],
+        },
+        dependency_scan: {
+          status: "unavailable",
+          scanned_packages: 0,
+          advisory_count: 0,
+          advisories: [],
+          truncated: false,
+          failed_details: 0,
+          error: warning,
+        },
+      }) + "\n", "utf8"),
+      warning,
+    };
+  }
+}
+
 function validateTask(queue, taskId) {
   validateTaskQueue(queue);
   const task = queue.tasks.find((entry) => entry.id === taskId);
@@ -65,10 +107,11 @@ export async function packContext({ queuePath, maintenancePath, outputDir, runId
     throw new Error("Task ID is invalid.");
   }
 
-  const [queueBytes, maintenanceBytes] = await Promise.all([
+  const [queueBytes, maintenanceResult] = await Promise.all([
     readBounded(queuePath, MAX_QUEUE_BYTES, "Queue snapshot"),
-    readBounded(maintenancePath, MAX_MAINTENANCE_BYTES, "Maintenance evidence"),
+    readMaintenanceEvidence(maintenancePath),
   ]);
+  const maintenanceBytes = maintenanceResult.bytes;
   let queue;
   let maintenance;
   try {
@@ -105,7 +148,13 @@ export async function packContext({ queuePath, maintenancePath, outputDir, runId
   };
   const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8");
   await fs.writeFile(path.join(outputDir, FILES.manifest), manifestBytes, { mode: 0o600 });
-  return { dispatcher_run_id: Number(runId), task_id: taskId, queue_bytes: normalizedQueue.byteLength, maintenance_bytes: normalizedMaintenance.byteLength };
+  return {
+    dispatcher_run_id: Number(runId),
+    task_id: taskId,
+    queue_bytes: normalizedQueue.byteLength,
+    maintenance_bytes: normalizedMaintenance.byteLength,
+    maintenance_warning: maintenanceResult.warning,
+  };
 }
 
 export async function verifyContext({ inputDir, runId, taskId }) {

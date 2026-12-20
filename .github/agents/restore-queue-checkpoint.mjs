@@ -220,10 +220,19 @@ const TASK_RUNTIME_FIELDS = [
   "release_evidence",
 ];
 
+function isVerifiedCompletedTask(task) {
+  return task?.status === "completed" &&
+    (!task.issue_url || task.completion_version === 2 || task.completion_version === 3);
+}
+
 function mergeTask(seedTask, checkpointTask) {
   const seedAt = timestampValue(seedTask.updated_at);
   const checkpointAt = timestampValue(checkpointTask.updated_at);
-  const runtimeSource = seedAt > checkpointAt ? seedTask : checkpointTask;
+  const seedCompleted = isVerifiedCompletedTask(seedTask);
+  const checkpointCompleted = isVerifiedCompletedTask(checkpointTask);
+  const runtimeSource = seedCompleted !== checkpointCompleted
+    ? (seedCompleted ? seedTask : checkpointTask)
+    : seedAt > checkpointAt ? seedTask : checkpointTask;
   const merged = {
     ...structuredClone(checkpointTask),
     ...structuredClone(seedTask),
