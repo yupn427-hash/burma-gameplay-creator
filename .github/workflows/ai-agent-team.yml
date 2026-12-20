@@ -439,10 +439,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - name: Install project dependencies
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest      - name: Install project dependencies
         id: install
-        run: npm ci --ignore-scripts
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: DEV Agent - Qwen Code runtime with Gemini free tier, then native provider fallback (API credentials only)
         id: generate
         env:
@@ -1038,14 +1041,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: QA - install and run Vitest without AI credentials
         id: test
         run: |
           set +e
-          npm ci --ignore-scripts > install.log 2>&1
+          bun install --frozen-lockfile --ignore-scripts > install.log 2>&1
           install_status=$?
-          if [ "$install_status" -eq 0 ]; then npm run test -- --run > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
+          if [ "$install_status" -eq 0 ]; then bun run test -- --run > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
           echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
           echo "Vitest exit code: $test_status"
           exit 0
@@ -1199,7 +1201,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - uses: actions/download-artifact@v4
         with:
           name: agent-plan
@@ -1223,7 +1224,7 @@ jobs:
           DEV_NO_CHANGE: ${{ needs.dev.outputs.dev_no_change }}
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts
           mkdir -p /tmp/qa-evidence
           cp /tmp/qa-evidence/test.log ./test.log 2>/dev/null || printf 'QA evidence unavailable\n' > test.log
           cp /tmp/qa-evidence/fail.json ./fail.json 2>/dev/null || printf '{"failed_tests":["QA evidence unavailable"]}' > fail.json
@@ -1349,12 +1350,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Re-run final QA and secret/injection scan before PR creation
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts
-          npm run test > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
+          bun install --frozen-lockfile --ignore-scripts
+          bun run test > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
           git diff origin/main...HEAD --unified=0 > /tmp/release-security.diff
           node --input-type=module <<'NODE'
           import fs from "node:fs";
