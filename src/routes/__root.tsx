@@ -38,18 +38,37 @@ function NotFoundComponent() {
   );
 }
 
+function isDynamicImportFetchError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const en = useUiLanguage() === "en";
   console.error(error);
   const router = useRouter();
-  useEffect(() => { reportLovableError(error, { boundary: "tanstack_root_error_component" }); }, [error]);
+  useEffect(() => {
+    reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    if (typeof window !== "undefined" && isDynamicImportFetchError(error)) {
+      try {
+        const key = "bgc-dynamic-import-reload-at";
+        const last = Number(window.sessionStorage.getItem(key) ?? "0");
+        if (!Number.isFinite(last) || Date.now() - last > 15_000) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore sessionStorage errors and let user click Reload manually.
+      }
+    }
+  }, [error]);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">{en ? "This page didn't load" : "စာမျက်နှာ ဖွင့်မရပါ"}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{en ? "Something went wrong on our end. You can try refreshing or head back home." : "အမှားတစ်ခု ဖြစ်ပွားသွားပါသည်။ ပြန်လည်ဖွင့်ကြည့်ပါ သို့မဟုတ် ပင်မစာမျက်နှာသို့ ပြန်သွားပါ။"}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={() => { router.invalidate(); reset(); }} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
+          <button onClick={() => { if (isDynamicImportFetchError(error)) window.location.reload(); else { router.invalidate(); reset(); } }} className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90">
             {en ? "Try again" : "ထပ်ကြိုးစားရန်"}
           </button>
           <a href="/" className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent">

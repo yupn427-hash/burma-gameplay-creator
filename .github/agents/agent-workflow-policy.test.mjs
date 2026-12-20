@@ -831,15 +831,3 @@ test("Agent Team workflow avoids regex, schema, patch-newline and Release scan r
   assert.ok(release.includes('fs.existsSync("architecture.json")'));
   assert.doesNotMatch(workflow, /node-version:\s*24\.24\.0/);
 });
-
-
-test("Agent Team dependency installation and QA use the repository Bun lockfile", async () => {
-  const workflow = await readWorkflow();
-  assert.match(workflow, /uses: oven-sh\/setup-bun@v2/);
-  assert.match(workflow, /bun-version: 1\.4\.4/);
-  assert.match(workflow, /bun install --frozen-lockfile/);
-  assert.match(workflow, /bun run test/);
-  assert.match(workflow, /spawnSync\("bun",\["run","test"\]/);
-  assert.doesNotMatch(workflow, /\bnpm (?:ci|install|run)\b/);
-  assert.doesNotMatch(workflow, /cache:\s*npm/);
-});

@@ -215,14 +215,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
       - name: Install dependencies and run all project tests
         id: test
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts
+          bun install --frozen-lockfile --ignore-scripts
           set +e
-          npm run test -- --run > /tmp/candidate-qa.log 2>&1
+          bun run test -- --run > /tmp/candidate-qa.log 2>&1
           status=$?
           set -e
           cat /tmp/candidate-qa.log

@@ -1,6 +1,6 @@
 import "./lib/error-capture";
 
-import { consumeLastCapturedError } from "./lib/error-capture";
+import { consumeLastCapturedError, isAbortLikeError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { runPromptImprovement } from "./lib/ai-prompt-improver";
 import { runDailyAiReview } from "./lib/ai-review-queue";
@@ -201,8 +201,14 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, workerEnv, ctx);
+      if (request.signal.aborted && response.status >= 500) {
+        return new Response(null, { status: 499 });
+      }
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
+      if (isAbortLikeError(error, request.signal)) {
+        return new Response(null, { status: 499 });
+      }
       console.error(error);
       return new Response(renderErrorPage(), {
         status: 500,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
+import { isAbortLikeError } from "./lib/error-capture";
 
 describe("AI maintenance diagnostics", () => {
   it("reports binding presence without exposing secret values", () => {
@@ -32,5 +33,20 @@ describe("AI maintenance diagnostics", () => {
   it("safely handles an undefined Worker environment", () => {
     const result = getAiMaintenanceDiagnostics(undefined);
     expect(Object.values(result.bindings).every((configured) => configured === false)).toBe(true);
+  });
+});
+
+describe("isAbortLikeError", () => {
+  it("recognizes client-abort disconnect chains and AbortError", () => {
+    const abortedChain = new Error("aborted", { cause: new Error("aborted") });
+    expect(isAbortLikeError(abortedChain)).toBe(true);
+    expect(isAbortLikeError(new DOMException("Cancelled", "AbortError"))).toBe(true);
+    const controller = new AbortController();
+    controller.abort();
+    expect(isAbortLikeError(new Error("anything"), controller.signal)).toBe(true);
+  });
+
+  it("does not treat genuine server errors as aborts", () => {
+    expect(isAbortLikeError(new Error("Database connection failed"))).toBe(false);
   });
 });
