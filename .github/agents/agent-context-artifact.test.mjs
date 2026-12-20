@@ -49,6 +49,8 @@ test("continues with a warning when maintenance evidence is missing", async (t) 
   const fallback = JSON.parse(await fs.readFile(path.join(paths.outputDir, "maintenance-evidence.json"), "utf8"));
   assert.equal(fallback.schema_version, 1);
   assert.equal(fallback.unavailable, true);
+  assert.equal(fallback.workflow_history.available, false);
+  assert.equal(fallback.dependency_scan.status, "unavailable");
   assert.match(fallback.warning, /continuing without maintenance signals/);
   const verified = await verifyContext({ inputDir: paths.outputDir, runId: "47612974786", taskId: "transfer-task" });
   assert.equal(verified.task_id, "transfer-task");
