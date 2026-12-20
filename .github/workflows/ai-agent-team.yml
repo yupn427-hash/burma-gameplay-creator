@@ -50,10 +50,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - name: Authorize direct issue or claim one ready queue task
         id: dispatch
         env:
@@ -95,10 +91,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - name: Download queue context artifact
         if: needs.prepare.outputs.queue_mode == 'true'
         uses: actions/download-artifact@v4
@@ -451,7 +443,8 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest      - name: Install project dependencies
+          bun-version: latest
+      - name: Install project dependencies
         id: install
         run: bun install --frozen-lockfile --ignore-scripts
       - name: DEV Agent - Qwen Code runtime with Gemini free tier, then native provider fallback (API credentials only)
@@ -1531,10 +1524,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - name: Reconcile queue state and persist the latest checkpoint
         env:
           GH_TOKEN: ${{ github.token }}
