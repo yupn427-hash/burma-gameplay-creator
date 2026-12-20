@@ -42,11 +42,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+          cache: npm
 
       - name: Validate workflow YAML and structure
         run: |
@@ -63,19 +59,19 @@ jobs:
           RUBY
 
       - name: Install locked dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       - name: Production build
-        run: bun run build
+        run: npm run build
 
       - name: TypeScript check
-        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+        run: npx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
 
       - name: ESLint
-        run: "bunx eslint . --rule 'prettier/prettier: off'"
+        run: "npx eslint . --rule 'prettier/prettier: off'"
 
       - name: Project tests
-        run: bun run test
+        run: npm run test
 
       - name: Agent module syntax checks
         run: |

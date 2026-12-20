@@ -6,6 +6,7 @@ const PROTECTED_CONTEXT_PATHS = new Set([
 const ROOT_CONTEXT = new Set([
   "README.md",
   "package.json",
+  "package-lock.json",
   "tsconfig.json",
   "wrangler.toml",
   "wrangler.jsonc",

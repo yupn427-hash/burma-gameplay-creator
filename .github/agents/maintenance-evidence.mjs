@@ -23,14 +23,28 @@ export function extractLockedNpmPackages(lockText) {
   try {
     lock = typeof lockText === "string" ? JSON.parse(lockText) : lockText;
   } catch {
-    throw new Error("Bun lockfile is not valid JSON.");
+    throw new Error("Lockfile is not valid JSON.");
   }
   if (!isRecord(lock) || !isRecord(lock.packages)) {
-    throw new Error("Bun lockfile does not contain the expected packages object.");
+    throw new Error("Lockfile does not contain the expected packages object.");
   }
   const unique = new Map();
   for (const [key, entry] of Object.entries(lock.packages)) {
-    const identity = parsePackageIdentity(Array.isArray(entry) && typeof entry[0] === "string" ? entry[0] : key);
+    let identity = null;
+    if (Array.isArray(entry) && typeof entry[0] === "string") {
+      identity = parsePackageIdentity(entry[0]);
+    } else if (isRecord(entry) && typeof entry.version === "string" && entry.link !== true) {
+      const markerIndex = key.lastIndexOf("node_modules/");
+      if (markerIndex >= 0) {
+        const pkgName = key.slice(markerIndex + "node_modules/".length).trim();
+        const pkgVersion = entry.version.trim();
+        if (pkgName && pkgVersion && !pkgName.startsWith("file:") && !pkgVersion.startsWith("workspace:")) {
+          identity = { name: pkgName, version: pkgVersion };
+        }
+      }
+    } else {
+      identity = parsePackageIdentity(key);
+    }
     if (!identity) continue;
     unique.set(identity.name + "@" + identity.version, identity);
   }

@@ -17,21 +17,22 @@ jobs:
     steps:
       - name: Check out isolated review branch
         uses: actions/checkout@v4
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: "22"
+          cache: npm
       - name: Install locked dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci
       - name: Build Cloudflare Worker artifact (no deploy)
-        run: bun run build
+        run: npm run build
       - name: Type-check
-        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+        run: npx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
       - name: Lint
         run: |
-          bunx eslint . --rule 'prettier/prettier: off'
+          npx eslint . --rule 'prettier/prettier: off'
       - name: Run application tests
-        run: bun run test
+        run: npm run test
       - name: Check all Agent Team JavaScript modules
         run: |
           set -euo pipefail

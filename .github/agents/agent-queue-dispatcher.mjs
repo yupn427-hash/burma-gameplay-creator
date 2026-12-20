@@ -123,7 +123,12 @@ export function resolveExecutionMode({
     }
     const openedAppIssue = action === "opened" &&
       typeof issue.title === "string" &&
-      issue.title.startsWith("app-issue-");
+      (
+        issue.title.startsWith("app-issue-") ||
+        (issue.title.startsWith("[App Task] ") &&
+          typeof issue.body === "string" &&
+          issue.body.includes("<!-- ai-agent-task -->"))
+      );
     const ownerLabeledIssue = action === "labeled" &&
       ["agent:run", "agent-task"].includes(event.label?.name);
     const issueNumber = Number(issue.number);

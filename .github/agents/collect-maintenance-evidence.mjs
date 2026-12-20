@@ -34,7 +34,7 @@ export async function collectMaintenanceEvidenceFromGitHub({
     throw new Error("A valid GITHUB_REPOSITORY owner/name is required.");
   }
   if (typeof lockText !== "string" || !lockText.trim()) {
-    throw new Error("The exact Bun lockfile contents are required.");
+    throw new Error("The exact lockfile contents are required.");
   }
 
   let workflowRuns = [];
@@ -113,10 +113,21 @@ export async function collectMaintenanceEvidenceFromGitHub({
   });
 }
 
+async function readRepoLockfile() {
+  for (const candidate of ["package-lock.json", "bun.lock"]) {
+    try {
+      return await fs.readFile(candidate, "utf8");
+    } catch {
+      // Try next supported lockfile format.
+    }
+  }
+  throw new Error("Neither package-lock.json nor bun.lock was found.");
+}
+
 async function main() {
   if (!process.env.GH_TOKEN) throw new Error("GH_TOKEN is required for read-only workflow history collection.");
   const repository = process.env.GITHUB_REPOSITORY || "";
-  const lockText = await fs.readFile("bun.lock", "utf8");
+  const lockText = await readRepoLockfile();
   const evidence = await collectMaintenanceEvidenceFromGitHub({ repository, lockText });
   const serialized = JSON.stringify(evidence);
   if (Buffer.byteLength(serialized, "utf8") > 1024 * 1024) {

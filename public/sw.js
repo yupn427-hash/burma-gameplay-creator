@@ -1,5 +1,20 @@
-const CACHE_NAME = "bgc-static-v2";
+const CACHE_NAME = "bgc-static-v3";
 const OFFLINE_URL = "/offline.html";
+
+function isDevOrDynamicModulePath(url) {
+  return (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_serverFn/") ||
+    url.pathname.startsWith("/node_modules/") ||
+    url.pathname.startsWith("/src/") ||
+    url.pathname.startsWith("/@") ||
+    url.searchParams.has("v") ||
+    url.searchParams.has("t") ||
+    url.searchParams.has("import") ||
+    url.searchParams.has("url") ||
+    url.searchParams.has("raw")
+  );
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -32,21 +47,44 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache only versioned/static assets. Never cache API, auth, AI, or user data.
-  if (!url.pathname.startsWith("/api/") && /\.(?:css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|svg|ico)$/i.test(url.pathname)) {
+  // Never intercept API, auth, server functions, or Vite dev/module requests.
+  if (isDevOrDynamicModulePath(url)) return;
+
+  const isStaticExt = /\.(?:css|js|mjs|woff2?|ttf|otf|png|jpe?g|webp|svg|ico)$/i.test(url.pathname);
+  if (!isStaticExt) return;
+
+  const isImmutableAsset = url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/");
+  if (isImmutableAsset) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const network = fetch(request).then((response) => {
-          if (response.ok && response.type === "basic") {
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok && response.status === 200 && response.type === "basic") {
             const copy = response.clone();
             void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           }
           return response;
         });
-        return cached || network.catch(() => Response.error());
       })
     );
+    return;
   }
+
+  // Network-first for non-hashed static assets so updates never get stuck.
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.ok && response.status === 200 && response.type === "basic") {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(request);
+        return cached || Response.error();
+      })
+  );
 });
 
 self.addEventListener("push", (event) => {

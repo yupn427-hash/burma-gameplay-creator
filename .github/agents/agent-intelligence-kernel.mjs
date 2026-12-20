@@ -290,7 +290,7 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
           temperature: 0.1,
           responseMimeType: "application/json",
           thinkingConfig: {
-            thinkingLevel: ["developer", "recovery", "debugger", "security"].includes(role) ? "HIGH" : "MEDIUM",
+            thinkingLevel: ["developer", "recovery", "debugger", "security"].includes(role) ? "MEDIUM" : "LOW",
           },
           ...(Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0
             ? { maxOutputTokens } : {}),
@@ -328,7 +328,9 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         temperature: 0.1,
         response_format: { type: "json_object" },
         reasoning_effort: "low",
-        max_completion_tokens: maxOutputTokens || 4096,
+        max_completion_tokens: ["developer", "recovery", "debugger"].includes(role)
+          ? Math.max(maxOutputTokens || 4096, 4096)
+          : (maxOutputTokens || 4096),
       };
     }
 
@@ -463,7 +465,7 @@ export async function callAgentJson({
         unavailableProviders.add("cloudflare");
       }
       if (route.provider === "gemini" && Number.isInteger(error?.status) &&
-          ![404, 429, 500, 502, 503, 504].includes(error.status)) {
+          ![400, 404, 429, 500, 502, 503, 504].includes(error.status)) {
         unavailableProviders.add("gemini");
       }
     }

@@ -32,6 +32,21 @@ test("extracts unique locked npm package names and exact versions", () => {
     { name: "nested", version: "1.0.0" },
     { name: "react", version: "19.2.0" },
   ]);
+  const npmLock = {
+    lockfileVersion: 3,
+    packages: {
+      "": { name: "app", version: "1.0.0" },
+      "node_modules/@scope/pkg": { version: "2.1.0" },
+      "node_modules/react": { version: "19.2.0" },
+      "node_modules/react/node_modules/nested": { version: "1.0.0" },
+      "node_modules/workspace-link": { version: "0.0.1", link: true },
+    },
+  };
+  assert.deepEqual(extractLockedNpmPackages(npmLock), [
+    { name: "@scope/pkg", version: "2.1.0" },
+    { name: "nested", version: "1.0.0" },
+    { name: "react", version: "19.2.0" },
+  ]);
   assert.throws(() => extractLockedNpmPackages("{bad json"), /not valid JSON/);
   assert.throws(() => extractLockedNpmPackages({ lockfileVersion: 1 }), /packages object/);
 });

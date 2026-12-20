@@ -107,7 +107,7 @@ if (QUEUE_TASK && RAW_TASK.trim() !== QUEUE_TASK.description.trim()) throw new E
 const ROOT = process.cwd();
 
 async function readProjectContext() {
-  const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js", "bunfig.toml"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const tracked = execFileSync("git", ["ls-files", "src", ".github/agents", ".github/workflows", "README.md", "package.json", "package-lock.json", "tsconfig.json", "wrangler.toml", "wrangler.jsonc", "vite.config.ts", "vite.config.js"], { encoding: "utf8" }).split("\n").filter(Boolean);
   // Exact paths named in the task are the most reliable signal of required context.
   // Prioritize these files and fail closed rather than silently supplying a truncated file.
   const preferredFiles = selectRequiredTaskContextFiles(TASK, tracked);

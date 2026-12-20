@@ -288,6 +288,31 @@ test("Gemini authentication failures skip remaining Gemini models but retain Gro
   assert.deepEqual(calls.map((url) => url.includes("api.groq.com") ? "groq" : "gemini"), ["gemini", "groq"]);
 });
 
+test("Gemini model-specific HTTP 400 rotates to the next free Gemini model", async () => {
+  const calls = [];
+  const response = await callAgentJson({
+    role: "developer",
+    systemPrompt: "Return JSON.",
+    userPrompt: "Return a successful result.",
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ error: { message: "unsupported config" } }), {
+          status: 400, headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ ok: true }) }] } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.provider, "gemini");
+  assert.equal(response.model, "gemini-3.5-flash-lite");
+  assert.equal(calls.length, 2);
+});
+
 test("all Gemini quota failures fall through to Groq without repeating a model", async () => {
   const calls = [];
   const response = await callAgentJson({

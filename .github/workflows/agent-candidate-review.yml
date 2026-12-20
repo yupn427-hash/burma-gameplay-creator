@@ -211,17 +211,18 @@ jobs:
           ref: ${{ needs.prepare.outputs.commit_sha }}
           fetch-depth: 1
           persist-credentials: false
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: 22
+          cache: npm
       - name: Install dependencies and run all project tests
         id: test
         run: |
           set -euo pipefail
-          bun install --frozen-lockfile
+          npm ci --ignore-scripts
           set +e
-          bun run test -- --run > /tmp/candidate-qa.log 2>&1
+          npm run test -- --run > /tmp/candidate-qa.log 2>&1
           status=$?
           set -e
           cat /tmp/candidate-qa.log

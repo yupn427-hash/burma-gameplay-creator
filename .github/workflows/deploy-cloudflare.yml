@@ -28,32 +28,33 @@ jobs:
           echo "::error::Production deployment is restricted to the main branch."
           exit 1
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: "22"
+          cache: npm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       - name: Build Cloudflare Worker
-        run: bun run build
+        run: npm run build
 
       - name: Type-check the application
-        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+        run: npx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
 
       - name: Run ESLint across the application
-        run: "bunx eslint . --rule 'prettier/prettier: off'"
+        run: "npx eslint . --rule 'prettier/prettier: off'"
 
       - name: Run full application test suite
-        run: bun run test
+        run: npm run test
 
       - name: Deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: >-
-          bunx wrangler@4 deploy
+          npx --yes wrangler@4 deploy
           --config .output/server/wrangler.json
           --var APP_VERSION:${{ github.sha }}
           --var AI_PROVIDER:gemini

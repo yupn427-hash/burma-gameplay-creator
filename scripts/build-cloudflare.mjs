@@ -12,7 +12,7 @@ await Promise.all([
 
 console.log("Cleared cached Cloudflare/Vite build artifacts; building from current source.");
 
-const build = spawnSync("bun", ["x", "vite", "build"], {
+const build = spawnSync("npx", ["vite", "build"], {
   stdio: "inherit",
   shell: process.platform === "win32",
 });

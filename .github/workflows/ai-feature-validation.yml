@@ -28,7 +28,7 @@ on:
       - ".github/workflows/**"
       - ".github/agents/**"
       - "package.json"
-      - "bun.lock"
+      - "package-lock.json"
 
 permissions:
   contents: read
@@ -42,22 +42,23 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: "22"
+          cache: npm
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       - name: Build Cloudflare Worker
-        run: bun run build
+        run: npm run build
 
       - name: Type-check the application
-        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+        run: npx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
 
       - name: Run ESLint
-        run: "bunx eslint . --rule 'prettier/prettier: off'"
+        run: "npx eslint . --rule 'prettier/prettier: off'"
 
       - name: Check Agent Team module syntax
         run: |
@@ -68,7 +69,7 @@ jobs:
       - name: Build isolated Agent Team test image
         run: |
           cat > "$RUNNER_TEMP/agent-tests.Dockerfile" <<'DOCKERFILE'
-          FROM node:24.24.0-bookworm-slim
+          FROM node:22-bookworm-slim
           RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
           DOCKERFILE
           docker build --tag agent-team-tests --file "$RUNNER_TEMP/agent-tests.Dockerfile" "$RUNNER_TEMP"
@@ -85,4 +86,4 @@ jobs:
             sh -c 'node --test .github/agents/*.test.mjs'
 
       - name: Run tests
-        run: bun run test
+        run: npm run test

@@ -32,7 +32,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 24.24.0
+          node-version: 22
 
       - name: Collect read-only GitHub workflow and dependency evidence
         env:

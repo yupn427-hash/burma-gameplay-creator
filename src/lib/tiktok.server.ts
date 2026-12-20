@@ -39,10 +39,19 @@ type NitroCloudflareRequest = Request & {
 
 export function tiktokEnv(request: Request): TikTokEnv {
   // Nitro exposes Cloudflare bindings on the incoming request runtime.
-  // This avoids importing the Workers-only "cloudflare:workers" module into Vite's SSR bundle.
+  // Fall back to process.env when running in Node.js dev/preview environments.
   const env = (request as NitroCloudflareRequest).runtime?.cloudflare?.env;
-  if (!env) throw new Error("Cloudflare runtime bindings မရရှိပါ။ Worker deployment ကိုစစ်ဆေးပါ။");
-  return env;
+  if (env) return env;
+  const localEnv = typeof process !== "undefined" ? process.env : {};
+  return {
+    TIKTOK_CLIENT_KEY: localEnv["TIKTOK_CLIENT_KEY"],
+    TIKTOK_CLIENT_SECRET: localEnv["TIKTOK_CLIENT_SECRET"],
+    TIKTOK_REDIRECT_URI: localEnv["TIKTOK_REDIRECT_URI"],
+    TIKTOK_SANDBOX_CLIENT_KEY: localEnv["TIKTOK_SANDBOX_CLIENT_KEY"],
+    TIKTOK_SANDBOX_CLIENT_SECRET: localEnv["TIKTOK_SANDBOX_CLIENT_SECRET"],
+    TIKTOK_SANDBOX_REDIRECT_URI: localEnv["TIKTOK_SANDBOX_REDIRECT_URI"],
+    TIKTOK_VIDEO_LIST_ENABLED: localEnv["TIKTOK_VIDEO_LIST_ENABLED"],
+  };
 }
 
 export function getTikTokCredentials(env: TikTokEnv, mode: TikTokMode = "production") {
