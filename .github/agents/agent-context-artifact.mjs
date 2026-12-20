@@ -61,8 +61,29 @@ async function readMaintenanceEvidence(filePath) {
     return {
       bytes: Buffer.from(JSON.stringify({
         schema_version: 1,
+        generated_at: new Date().toISOString(),
         unavailable: true,
         warning,
+        workflow_history: {
+          available: false,
+          error: warning,
+          attempt_history_available: false,
+          attempt_history_truncated: false,
+          history_truncated: false,
+          recent_run_count: 0,
+          latest_deployment: null,
+          failed_deployment: null,
+          flaky_tests: [],
+        },
+        dependency_scan: {
+          status: "unavailable",
+          scanned_packages: 0,
+          advisory_count: 0,
+          advisories: [],
+          truncated: false,
+          failed_details: 0,
+          error: warning,
+        },
       }) + "\n", "utf8"),
       warning,
     };
