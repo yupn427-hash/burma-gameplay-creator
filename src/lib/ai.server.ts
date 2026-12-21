@@ -61,6 +61,19 @@ type RuntimeRequest = Request & {
   };
 };
 
+function normalizeEnvSecret(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  let value = raw.trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  value = value.replace(/^Bearer\s+/i, "").trim();
+  return value || undefined;
+}
+
 function getAiRuntimeEnv(override?: Partial<AiRuntimeEnv>): AiRuntimeEnv {
   // Cloudflare bindings are attached to the active Nitro request. Prefer these
   // over process.env so deployed Workers can read dashboard Secrets reliably.
@@ -82,9 +95,9 @@ function getAiRuntimeEnv(override?: Partial<AiRuntimeEnv>): AiRuntimeEnv {
     AI_PROVIDER_REASONING: runtimeEnv?.AI_PROVIDER_REASONING ?? localEnv.AI_PROVIDER_REASONING,
     AI_PROVIDER_CREATIVE: runtimeEnv?.AI_PROVIDER_CREATIVE ?? localEnv.AI_PROVIDER_CREATIVE,
     AI_FALLBACK_PROVIDERS: runtimeEnv?.AI_FALLBACK_PROVIDERS ?? localEnv.AI_FALLBACK_PROVIDERS,
-    GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
-    OPENAI_API_KEY: runtimeEnv?.OPENAI_API_KEY ?? localEnv.OPENAI_API_KEY,
-    OPENROUTER_API_KEY: runtimeEnv?.OPENROUTER_API_KEY ?? localEnv.OPENROUTER_API_KEY,
+    GEMINI_API_KEY: normalizeEnvSecret(runtimeEnv?.GEMINI_API_KEY) ?? normalizeEnvSecret(localEnv.GEMINI_API_KEY),
+    OPENAI_API_KEY: normalizeEnvSecret(runtimeEnv?.OPENAI_API_KEY) ?? normalizeEnvSecret(localEnv.OPENAI_API_KEY),
+    OPENROUTER_API_KEY: normalizeEnvSecret(runtimeEnv?.OPENROUTER_API_KEY) ?? normalizeEnvSecret(localEnv.OPENROUTER_API_KEY),
     GEMINI_MODEL: runtimeEnv?.GEMINI_MODEL ?? localEnv.GEMINI_MODEL,
     GEMINI_MODEL_FAST: runtimeEnv?.GEMINI_MODEL_FAST ?? localEnv.GEMINI_MODEL_FAST,
     GEMINI_MODEL_REASONING: runtimeEnv?.GEMINI_MODEL_REASONING ?? localEnv.GEMINI_MODEL_REASONING,

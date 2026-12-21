@@ -1,5 +1,6 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
+import { isAbortLikeError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { supabase } from "./integrations/supabase/client";
 
@@ -10,10 +11,13 @@ const attachSupabaseAuth = createMiddleware({ type: "function" }).client(async (
   return next(token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
 });
 
-const errorMiddleware = createMiddleware().server(async ({ next }) => {
+const errorMiddleware = createMiddleware().server(async ({ next, request }) => {
   try {
     return await next();
   } catch (error) {
+    if (isAbortLikeError(error, request.signal)) {
+      return new Response(null, { status: 499 });
+    }
     if (error != null && typeof error === "object" && "statusCode" in error) {
       throw error;
     }

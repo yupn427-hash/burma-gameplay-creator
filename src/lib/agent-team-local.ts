@@ -85,38 +85,38 @@ const WORKSPACE_RULES: WorkspaceRule[] = [
     areaEn: "Voice Over Studio",
     areaMy: "Voice-over Studio",
     files: ["src/routes/voiceover.tsx", "src/lib/voiceover-local-audio.ts"],
-    keywords: /\b(voice|voiceover|tts|audio|mic|microphone|wav|speech|narrat)/i,
+    keywords: /\b(voice|voiceover|tts|audio|mic|microphone|wav|speech|narrat)|အသံ|ဗွိုက်|မိုက်/i,
   },
   {
     areaEn: "Subtitle Studio (Read-Only Protected)",
     areaMy: "Subtitle Studio (Read-Only ကာကွယ်ထား)",
     files: ["src/routes/subtitle-studio.tsx", "src/lib/subtitle-local.ts"],
-    keywords: /\b(subtitle|captions?|srt|vtt|transcript|video|cover|16:9)/i,
+    keywords: /\b(subtitle|captions?|srt|vtt|transcript|video|cover|16:9)|စာတန်း|ဗီဒီယို/i,
     readOnlyProtected: true,
   },
   {
     areaEn: "Gaming Creator Studio",
     areaMy: "Creator Studio (Ideas & Scripts)",
     files: ["src/routes/ideas.tsx", "src/lib/services.ts"],
-    keywords: /\b(idea|script|hashtag|hook|caption|creator studio|content)/i,
+    keywords: /\b(idea|script|hashtag|hook|caption|creator studio|content)|အကြံဉာဏ်|ဇာတ်ညွှန်း/i,
   },
   {
     areaEn: "Hero Encyclopedia",
     areaMy: "Hero Encyclopedia",
     files: ["src/routes/encyclopedia.tsx", "src/routes/api.hero-data.ts"],
-    keywords: /\b(hero|heroes|encyclopedia|lore|character|mlbb|dota|lol|aov)/i,
+    keywords: /\b(hero|heroes|encyclopedia|lore|character|mlbb|dota|lol|aov)|ဟီးရိုး/i,
   },
   {
     areaEn: "AI Learning Memory",
     areaMy: "AI Learning Memory",
     files: ["src/routes/ai-learning-memory.tsx"],
-    keywords: /\b(memory|learning|embedding|semantic)/i,
+    keywords: /\b(memory|learning|embedding|semantic)|မှတ်ဉာဏ်/i,
   },
   {
     areaEn: "Dashboard & Agent Team",
     areaMy: "Dashboard နှင့် Agent Team",
     files: ["src/routes/index.tsx", "src/routes/api.agent-tasks.ts"],
-    keywords: /\b(home|dashboard|agent|queue|task center|workflow|mobile|ui|layout|accessibility)/i,
+    keywords: /\b(home|dashboard|agent|queue|task center|workflow|mobile|ui|layout|accessibility)|ပင်မ|စာမျက်နှာ|ဒီဇိုင်း|ဖုန်း|ခလုတ်|အေဂျင့်/i,
   },
 ];
 
@@ -367,10 +367,16 @@ export function buildGitHubNewIssueUrl(plan: LocalAgentPlanReport): string {
   const title = `[App Task] ${plan.title}`.slice(0, 120);
   const body = [
     "<!-- ai-agent-task -->",
-    plan.taskText.slice(0, 1200),
+    "### Goal",
+    plan.taskText.slice(0, 900),
+    "",
+    "### Acceptance Criteria",
+    ...plan.acceptanceCriteria.slice(0, 4).map((item) => `- ${item.slice(0, 180)}`),
     "",
     "### Target Files",
-    ...plan.targetFiles.map((file) => `- ${file}`),
+    ...plan.targetFiles.slice(0, 5).map((file) => `- ${file}`),
+    "",
+    `Risk scope: ${plan.risk}${plan.readOnlyProtected ? " (read-only protected)" : ""}`,
   ].join("\n");
   const params = new URLSearchParams({ title, body });
   return `${GITHUB_REPO_URL}/issues/new?${params.toString()}`;
@@ -397,8 +403,8 @@ export function evaluateAgentReadiness(queue: QueueOverview | null): AgentReadin
       labelEn: "Cloudflare /health Gate",
       labelMy: "Cloudflare /health စစ်ဆေးမှု",
       status: "ready",
-      detailEn: "Exact SHA & HTML smoke checks wired to npm ci workflow",
-      detailMy: "SHA version နှင့် HTML smoke check များ npm workflow ဖြင့် ချိတ်ဆက်ပြီး",
+      detailEn: "Exact SHA & HTML smoke checks wired to Bun CI workflow",
+      detailMy: "SHA version နှင့် HTML smoke check များ Bun workflow ဖြင့် ချိတ်ဆက်ပြီး",
     },
     {
       id: "live-proof",

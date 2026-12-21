@@ -19,7 +19,7 @@ vi.mock("@/components/app/ui", () => ({
   NeonLoading: ({ label }: { label?: string }) => <div>{label || "Loading..."}</div>,
 }));
 
-import { extractIssueRunMetadata, readRepoQueueOverview } from "./api.agent-tasks";
+import { extractIssueRunMetadata, readRepoQueueOverview, summarizeIssueTaskStatus } from "./api.agent-tasks";
 import { AgentTaskCenter } from "./index";
 
 describe("api.agent-tasks helpers", () => {
@@ -62,6 +62,34 @@ describe("api.agent-tasks helpers", () => {
     expect(meta.taskId).toBe("app-issue-512");
     expect(meta.attemptCount).toBe(2);
     expect(meta.prUrl).toBe("https://github.com/yupn427-hash/burma-gameplay-creator/pull/599");
+  });
+
+  it("summarizes guarded auto-merge and Cloudflare deploy states from PR and issue comments", () => {
+    const deployedSummary = summarizeIssueTaskStatus(
+      { state: "closed" },
+      [
+        {
+          created_at: "2026-12-10T00:25:00Z",
+          body: "Auto-merged PR #599 (https://github.com/yupn427-hash/burma-gameplay-creator/pull/599) into main and triggered Build and deploy to Cloudflare Workers.",
+        },
+      ],
+      { merged: true, state: "closed" },
+      "https://github.com/yupn427-hash/burma-gameplay-creator/pull/599",
+    );
+    expect(deployedSummary.status).toContain("Auto-Merge ပြီး Cloudflare Deploy");
+
+    const pausedSummary = summarizeIssueTaskStatus(
+      { state: "open" },
+      [
+        {
+          created_at: "2026-12-10T00:25:00Z",
+          body: "Guarded auto-merge paused because one or more PR status checks failed. PR: https://github.com/yupn427-hash/burma-gameplay-creator/pull/600",
+        },
+      ],
+      { merged: false, state: "open" },
+      "https://github.com/yupn427-hash/burma-gameplay-creator/pull/600",
+    );
+    expect(pausedSummary.status).toContain("Auto-Merge ရပ်ထား");
   });
 });
 
