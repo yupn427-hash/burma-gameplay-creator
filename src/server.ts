@@ -26,6 +26,10 @@ type ManualAuditEnv = {
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   GEMINI_API_KEY?: string;
+  GEMINI_API_KEY_BACKUP?: string;
+  GEMINI_MODEL_FAST?: string;
+  GEMINI_MODEL?: string;
+  AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   TAVILY_API_KEY?: string;
   BRAVE_SEARCH_API_KEY?: string;
   GROQ_API_KEY?: string;
