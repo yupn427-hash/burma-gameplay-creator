@@ -49,33 +49,6 @@ function isErrorLike(value: unknown): value is Error {
   return value instanceof Error;
 }
 
-export function isAbortLikeError(error: unknown, signal?: AbortSignal | null): boolean {
-  if (signal?.aborted) return true;
-  let current: unknown = error;
-  for (let depth = 0; depth < CAUSE_DEPTH_LIMIT && current != null; depth++) {
-    if (typeof current === "object") {
-      const candidate = current as { name?: unknown; message?: unknown; code?: unknown; cause?: unknown };
-      const name = typeof candidate.name === "string" ? candidate.name : "";
-      const code = typeof candidate.code === "string" ? candidate.code : "";
-      const message = typeof candidate.message === "string" ? candidate.message.trim() : "";
-      if (
-        name === "AbortError" ||
-        code === "ECONNRESET" ||
-        code === "ERR_STREAM_PREMATURE_CLOSE" ||
-        code === "ABORT_ERR" ||
-        /^aborted$/i.test(message) ||
-        message === "The operation was aborted."
-      ) {
-        return true;
-      }
-      current = candidate.cause;
-      continue;
-    }
-    break;
-  }
-  return false;
-}
-
 // Wrap console.error so errors logged by any layer — including h3's internal
 // unhandled-error logging, which this file cannot hook directly — are both
 // recorded for consumeLastCapturedError and expanded before serialization.
@@ -83,7 +56,7 @@ const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   const expanded = args.map((arg) => {
     if (!isErrorLike(arg)) return arg;
-    if (!isAbortLikeError(arg)) record(arg);
+    record(arg);
     return describeError(arg);
   });
   originalConsoleError(...expanded);
