@@ -185,8 +185,8 @@ export function AgentTaskCenter() {
       setMessage(
         execution?.ranOnServer
           ? (en
-              ? `Local Agent Plan created and scanned ${execution.auditedRoutes} routes (${execution.matchedFiles.length} matching file(s), ${execution.findingsCount} audit note(s)). Tap "Run on GitHub" to execute PR + guarded auto-merge & deploy.`
-              : `စစ်ဆေးပြီးပါပြီ — Route ${execution.auditedRoutes} ခု စစ်ဆေးပြီး သက်ဆိုင်ရာ ဖိုင် ${execution.matchedFiles.length} ခု တွေ့ရှိပါတယ်။ "GitHub မှာ Run မည်" ကိုနှိပ်လျှင် Low-risk Task များကို Auto-Merge & Cloudflare Deploy အထိ အလိုအလျောက် ဆက်လုပ်ပေးပါမယ်။`)
+              ? `Local Agent Plan created and scanned ${execution.auditedRoutes} routes (${execution.matchedFiles.length} matching file(s), ${execution.findingsCount} audit note(s)). Tap "Run on GitHub" to open a PR.`
+              : `စစ်ဆေးပြီးပါပြီ — Route ${execution.auditedRoutes} ခု စစ်ဆေးပြီး သက်ဆိုင်ရာ ဖိုင် ${execution.matchedFiles.length} ခု တွေ့ရှိပါတယ်။ Code တကယ်ပြင်ရန် "GitHub မှာ Run မည်" ကို နှိပ်ပါ (သို့မဟုတ် ဒီ Chat ထဲမှာ ပြင်ခိုင်းနိုင်ပါတယ်)။`)
           : (en
               ? "Local Agent Plan created (PM, Architect, QA & Security checks ready)."
               : "Local Agent Plan ဖန်တီးပြီးပါပြီ (PM, Architect, QA နှင့် Security Gate စစ်ဆေးချက် အသင့်ဖြစ်ပါပြီ)။"),
@@ -282,7 +282,7 @@ export function AgentTaskCenter() {
         <div>
           <div className="esports-kicker">TASK COMMAND & REPORTS</div>
           <h2 id="agent-task-center-heading" className="mt-1 text-lg font-extrabold text-foreground sm:text-xl">{en ? "Give your Agent Team a task" : "Agent Team ကို Task ပေးရန်"}</h2>
-          <p className="mt-1 text-xs leading-6 text-muted-foreground">{en ? "Describe one goal. Build an instant local plan anytime, or run end-to-end on GitHub Actions where low-risk QA+Security PRs auto-merge and trigger Cloudflare deployment." : "လိုချင်တဲ့ရလဒ်ကို တစ်ကြောင်းရေးပို့လိုက်ရုံပါ။ Local Plan ကို ချက်ချင်းစစ်နိုင်သလို GitHub Actions မှာ QA+Security အောင်ပြီးသား Low-risk Task များကို Auto-Merge နှင့် Cloudflare Deploy အထိ အလိုအလျောက် ဆက်လုပ်ပေးပါမည်။"}</p>
+          <p className="mt-1 text-xs leading-6 text-muted-foreground">{en ? "Write the outcome you want. Build an instant local Agent Team plan anytime, or sync directly with GitHub Actions when connected." : "လိုချင်တဲ့ရလဒ်ကို စာနဲ့ရေးပို့ပါ။ GitHub Token မရှိလည်း Local Workspace Mode ဖြင့် PM/Architect/QA/Security Plan ကို ချက်ချင်းထုတ်နိုင်ပါတယ်။"}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-semibold">
             <span className={"rounded-full border px-2.5 py-0.5 " + (canSendToGitHub ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300" : "border-primary/25 bg-primary/10 text-primary")}>
               {canSendToGitHub
@@ -695,8 +695,8 @@ function Home() {
               <h2 id="agent-team-heading" className="mt-1 text-lg font-extrabold text-foreground sm:text-xl">{en ? "AI Agent Team" : "AI Agent Team စီမံခန့်ခွဲမှု"}</h2>
               <p className="mt-1 max-w-2xl text-xs leading-6 text-muted-foreground">{en ? "Open the agent workflow, launch a task, and review the project queue and checkpoints from one place." : "Agent တွေကို Run လုပ်ရန်၊ Task အသစ်စတင်ရန်နဲ့ လုပ်ဆောင်မှုအခြေအနေ၊ Queue၊ Checkpoint များကို တစ်နေရာတည်းက ဝင်ကြည့်ပါ။"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-primary"><Workflow className="h-3 w-3" /> {en ? "Every 6h & on-demand" : "၆ နာရီတစ်ကြိမ်နှင့် လိုအပ်သလို Run နိုင်သည်"}</span>
-                <span className="rounded-full border border-border bg-background/40 px-2.5 py-1">{en ? "Local Plan + Auto-Merge Pipeline" : "Local Plan နှင့် Auto-Merge Pipeline"}</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-primary"><Workflow className="h-3 w-3" /> {en ? "Daily schedule & on-demand" : "နေ့စဉ်နှင့် လိုအပ်သလို Run နိုင်သည်"}</span>
+                <span className="rounded-full border border-border bg-background/40 px-2.5 py-1">{en ? "Local Plan + GitHub Actions" : "Local Plan နှင့် GitHub Actions"}</span>
               </div>
             </div>
           </div>
