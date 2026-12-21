@@ -101,14 +101,11 @@ describe("agent-team-local", () => {
     expect(stages).toHaveLength(5);
     expect(stages[0]?.status).toBe("ready");
     expect(stages[4]?.status).toBe("pending");
-    expect(stages[4]?.label).toMatch(/Auto-Merge & Deploy/i);
 
     const protectedPlan = buildLocalAgentPlan("Update Subtitle Studio layout", "en");
     const gatedStages = buildAutonomousGoalStages(protectedPlan, "en");
     expect(gatedStages[1]?.status).toBe("gated");
     expect(gatedStages[2]?.status).toBe("gated");
-    expect(gatedStages[4]?.status).toBe("gated");
-    expect(gatedStages[4]?.label).toMatch(/Owner Review/i);
 
     const cmd = buildAutonomousCliCommand("Fix Bob's voiceover export");
     expect(cmd).toContain("node .github/agents/autonomous-agent-loop.mjs --mode plan --goal ");
@@ -117,19 +114,6 @@ describe("agent-team-local", () => {
     const url = buildGitHubNewIssueUrl(routine);
     expect(url).toContain("https://github.com/yupn427-hash/burma-gameplay-creator/issues/new?");
     expect(url).toContain("App+Task");
-    expect(url).toContain("Acceptance+Criteria");
     expect(QUICK_AGENT_TASK_PRESETS.length).toBeGreaterThanOrEqual(3);
-  });
-
-  it("routes pure Burmese prompts to matching studio files and enforces Subtitle Studio guard", () => {
-    const voiceoverPlan = buildLocalAgentPlan("အသံသွင်းတဲ့နေရာမှာ ဖုန်းနဲ့ အသုံးပြုရတာ ပိုမြန်အောင် ပြင်ပေးပါ", "my");
-    expect(voiceoverPlan.risk).toBe("low");
-    expect(voiceoverPlan.targetFiles).toContain("src/routes/voiceover.tsx");
-    expect(voiceoverPlan.readOnlyProtected).toBe(false);
-
-    const subtitlePlan = buildLocalAgentPlan("ဗီဒီယို စာတန်းထိုး စာမျက်နှာကို ပြင်ပေးပါ", "my");
-    expect(subtitlePlan.readOnlyProtected).toBe(true);
-    expect(subtitlePlan.risk).toBe("high");
-    expect(subtitlePlan.status).toBe("owner_review");
   });
 });

@@ -273,7 +273,6 @@ export function buildAutonomousGoalStages(
   lang: "my" | "en" = "my",
 ): AutonomousGoalStage[] {
   const gated = Boolean(plan.readOnlyProtected) || plan.risk === "high";
-  const canAutoMerge = plan.risk === "low" && !plan.readOnlyProtected;
   const done = plan.status === "completed";
 
   return [
@@ -316,17 +315,11 @@ export function buildAutonomousGoalStages(
     {
       step: 5,
       id: "release",
-      label: canAutoMerge
-        ? (lang === "en" ? "Auto-Merge & Deploy" : "Auto-Merge & Deploy")
-        : (lang === "en" ? "Owner Review & Deploy" : "Owner Review & Deploy"),
-      status: done ? "ready" : gated ? "gated" : "pending",
-      detail: canAutoMerge
-        ? (lang === "en"
-            ? "Auto-merge verified PR + Cloudflare deploy"
-            : "QA+Security အောင်လျှင် Auto-Merge & Cloudflare Deploy")
-        : (lang === "en"
-            ? "Owner approval required before merge + deploy"
-            : "Merge & Deploy မတိုင်မီ Owner Review လိုအပ်"),
+      label: lang === "en" ? "Release Gate" : "Release စစ်ဆေးမှု",
+      status: "pending",
+      detail: lang === "en"
+        ? "PR review + exact SHA /health"
+        : "PR review + Cloudflare /health အတည်ပြု",
     },
   ];
 }
@@ -407,11 +400,11 @@ export function evaluateAgentReadiness(queue: QueueOverview | null): AgentReadin
     },
     {
       id: "release-health",
-      labelEn: "Auto-Merge & Cloudflare Gate",
-      labelMy: "Auto-Merge & Cloudflare စစ်ဆေးမှု",
+      labelEn: "Cloudflare /health Gate",
+      labelMy: "Cloudflare /health စစ်ဆေးမှု",
       status: "ready",
-      detailEn: "Low-risk QA+Security PRs auto-merge and dispatch Cloudflare deploy + /health",
-      detailMy: "Low-risk QA+Security အောင်ပြီး PR များ Auto-Merge နှင့် Cloudflare Deploy + /health ချိတ်ဆက်ပြီး",
+      detailEn: "Exact SHA & HTML smoke checks wired to Bun CI workflow",
+      detailMy: "SHA version နှင့် HTML smoke check များ Bun workflow ဖြင့် ချိတ်ဆက်ပြီး",
     },
     {
       id: "live-proof",
