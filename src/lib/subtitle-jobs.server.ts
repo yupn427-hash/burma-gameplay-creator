@@ -269,7 +269,8 @@ async function transcribeWithCloudflareAi(base64Audio: string, env: RuntimeEnv):
 export async function transcribeSubtitleAudio(audioBytes: ArrayBuffer, mimeType: string, env: RuntimeEnv): Promise<SubtitleTranscriptionResult> {
   if (audioBytes.byteLength < 1024 || audioBytes.byteLength > MAX_AUDIO_BYTES) throw new Error("Audio ဖိုင်အရွယ်အစား မမှန်ကန်ပါ။");
   const bytes = new Uint8Array(audioBytes);
-  const base64Audio = encodeAudioBase64(bytes);
+  let base64Audio: string | undefined;
+  const getBase64Audio = () => base64Audio ??= encodeAudioBase64(bytes);
   const safeMimeType = mimeType.startsWith("audio/") ? mimeType : "audio/webm";
   const extension = safeMimeType === "audio/mp4" ? "m4a" : safeMimeType === "audio/ogg" ? "ogg" : safeMimeType === "audio/mpeg" ? "mp3" : "webm";
   const groqKey = normalizeSecret(env.GROQ_API_KEY);
@@ -301,14 +302,14 @@ export async function transcribeSubtitleAudio(audioBytes: ArrayBuffer, mimeType:
   let geminiError: Error | null = null;
   if (hasGemini) {
     try {
-      return await transcribeWithGemini(base64Audio, safeMimeType, env);
+      return await transcribeWithGemini(getBase64Audio(), safeMimeType, env);
     } catch (error) {
       geminiError = error instanceof Error ? error : new Error("Gemini transcription မအောင်မြင်ပါ။");
     }
   }
   if (env.AI) {
     try {
-      return await transcribeWithCloudflareAi(base64Audio, env);
+      return await transcribeWithCloudflareAi(getBase64Audio(), env);
     } catch (error) {
       if (!geminiError && !groqError) geminiError = error instanceof Error ? error : new Error("Cloudflare Workers AI transcription မအောင်မြင်ပါ။");
     }
