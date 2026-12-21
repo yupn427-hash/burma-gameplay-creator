@@ -12,8 +12,9 @@ await Promise.all([
 
 console.log("Cleared cached Cloudflare/Vite build artifacts; building from current source.");
 
-const build = spawnSync(process.execPath, ["./node_modules/vite/bin/vite.js", "build"], {
+const build = spawnSync("npx", ["vite", "build"], {
   stdio: "inherit",
+  shell: process.platform === "win32",
 });
 
 if (build.error) throw build.error;
