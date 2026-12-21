@@ -277,7 +277,7 @@ export async function transcribeSubtitleAudio(audioBytes: ArrayBuffer, mimeType:
   if (groqKey) {
     try {
       const form = new FormData();
-      form.append("file", new File([bytes], "video-audio." + extension, { type: safeMimeType }));
+      form.append("file", new File([audioBytes], "video-audio." + extension, { type: safeMimeType }));
       form.append("model", "whisper-large-v3-turbo");
       form.append("response_format", "verbose_json");
       form.append("timestamp_granularities[]", "segment");
