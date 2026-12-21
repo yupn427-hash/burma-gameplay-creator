@@ -20,6 +20,10 @@ jobs:
     outputs:
       quota_ledger_changed: ${{ steps.detect-quota-ledger.outputs.changed }}
     steps:
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - name: Check out source
         uses: actions/checkout@v4
         with:
@@ -42,10 +46,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
-
       - name: Validate workflow YAML and structure
         run: |
           ruby <<'RUBY'
@@ -64,16 +64,16 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Production build
-        run: bun run build
+        run: npm run build
 
       - name: TypeScript check
-        run: bunx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
+        run: npx tsc --noEmit --strict false --strictNullChecks true --noUncheckedIndexedAccess false --noPropertyAccessFromIndexSignature false --exactOptionalPropertyTypes false --noImplicitOverride false --noImplicitReturns false
 
       - name: ESLint
-        run: "bunx eslint . --rule 'prettier/prettier: off'"
+        run: "npx eslint . --rule 'prettier/prettier: off'"
 
       - name: Project tests
-        run: bun run test
+        run: npm run test
 
       - name: Agent module syntax checks
         run: |

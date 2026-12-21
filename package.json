@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "vite dev --host 0.0.0.0 --port 3000",
     "generate:routes": "node scripts/generate-route-tree.mjs",
-    "build": "node scripts/generate-route-tree.mjs && node scripts/build-cloudflare.mjs",
+    "build": "npm run generate:routes && node scripts/build-cloudflare.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "test": "node scripts/generate-route-tree.mjs && vitest run",
+    "test": "npm run generate:routes && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },

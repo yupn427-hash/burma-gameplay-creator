@@ -205,6 +205,10 @@ jobs:
     outputs:
       passed: ${{ steps.test.outputs.passed }}
     steps:
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
       - name: Check out the exact candidate commit
         uses: actions/checkout@v4
         with:
@@ -215,15 +219,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
       - name: Install dependencies and run all project tests
         id: test
         run: |
           set -euo pipefail
           bun install --frozen-lockfile --ignore-scripts
           set +e
-          bun run test -- --run > /tmp/candidate-qa.log 2>&1
+          npm run test -- --run > /tmp/candidate-qa.log 2>&1
           status=$?
           set -e
           cat /tmp/candidate-qa.log
