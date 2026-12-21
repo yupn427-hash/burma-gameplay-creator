@@ -9,24 +9,11 @@ type RuntimeEnv = {
 };
 type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
 
-function normalizeApiKey(raw: unknown): string | undefined {
-  if (typeof raw !== "string") return undefined;
-  let value = raw.trim();
-  if (
-    (value.startsWith('"') && value.endsWith('"')) ||
-    (value.startsWith("'") && value.endsWith("'"))
-  ) {
-    value = value.slice(1, -1).trim();
-  }
-  value = value.replace(/^Bearer\s+/i, "").trim();
-  return value || undefined;
-}
-
 function getRuntimeEnv(request: Request): RuntimeEnv {
   const runtimeEnv = (request as RuntimeRequest).runtime?.cloudflare?.env;
   const localEnv = typeof process !== "undefined" ? process.env : {};
   return {
-    GEMINI_API_KEY: normalizeApiKey(runtimeEnv?.GEMINI_API_KEY) ?? normalizeApiKey(localEnv.GEMINI_API_KEY),
+    GEMINI_API_KEY: runtimeEnv?.GEMINI_API_KEY ?? localEnv.GEMINI_API_KEY,
     TIKTOK_SESSIONS: runtimeEnv?.TIKTOK_SESSIONS,
   };
 }
