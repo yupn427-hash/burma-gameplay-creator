@@ -20,7 +20,7 @@ async function readKernel() {
 
 test("single workflow exposes owner issue, manual queue and scheduled queue execution", async () => {
   const workflow = await readWorkflow();
-  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "47 0 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
+  assert.ok(workflow.includes('on:\n  schedule:\n    - cron: "0 */6 * * *"\n  issues:\n    types: [opened, labeled]\n  workflow_dispatch:'));
   assert.match(workflow, /^      issue_number:/m);
   assert.match(workflow, /required: false/);
   assert.ok(workflow.includes("group: ai-agent-team-${{ github.event.issue.number || inputs.issue_number || 'queue' }}"));
