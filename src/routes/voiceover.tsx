@@ -1638,7 +1638,7 @@ export function Page() {
 
       <details className="rounded-xl border border-border bg-card/60 p-3">
         <summary className="cursor-pointer text-sm font-semibold">{en ? "Optional: Teleprompter and microphone recording" : "ရွေးချယ်အသုံးပြုရန် · Teleprompter နှင့် Mic အသံသွင်းရန်"}</summary>
-        <section id="recap-teleprompter" className="panel mt-3 space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6"> className="panel space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
+        <section id="recap-teleprompter" className="panel mt-3 space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><Mic className="h-5 w-5" /></span>
