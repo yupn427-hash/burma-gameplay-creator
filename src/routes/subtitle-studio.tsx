@@ -723,12 +723,10 @@ function Page() {
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
       <PageHeader title="AI Subtitle Studio" desc={en ? "Preview recap subtitles live over your 16:9 video, mix Voice Over audio with automatic ducking, tap-to-sync timing, and export MP4." : "16:9 Video ပေါ်မှာ စာတန်းအသစ်နဲ့ စာတန်းအဟောင်းဖုံးအကွက်ကို တိုက်ရိုက်ကြည့်ရှုပြီး Voice Over အသံပေါင်းကာ Tap နှိပ် Timing ညှိ၍ MP4 ထုတ်နိုင်ပါပြီ။"} />
 
-      <nav aria-label={en ? "Subtitle Studio steps" : "Subtitle Studio အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={en ? "Video editing workflow" : "Video တည်းဖြတ်မှု အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
         {[
-          { id: "recap-video-stage", label: en ? "1. Video & Audio" : "၁. Video နဲ့ အသံ" },
-          { id: "recap-captions-deck", label: en ? "2. Captions & Sync" : "၂. စာတန်း & Timing" },
-          { id: "recap-style-export", label: en ? "3. Style & Export" : "၃. ဒီဇိုင်း & MP4 ထုတ်ရန်" },
-          { id: "recap-multitrack", label: en ? "Multi-Track Editor" : "Multi-Track Editor" },
+          { id: "recap-multitrack", label: en ? "1. Edit video" : "၁. Video တည်းဖြတ်ရန်" },
+          { id: "recap-caption-tools", label: en ? "2. Captions and imports" : "၂. Subtitle နှင့် Import" },
         ].map((item) => (
           <button
             key={item.id}
@@ -741,10 +739,13 @@ function Page() {
         ))}
       </nav>
 
-      <div id="recap-multitrack">
+      <div id="recap-multitrack" className="scroll-mt-4">
         <LocalVideoEditor en={en} captionSegments={segments} voiceoverAudio={voiceoverAudio}/>
       </div>
 
+      <details id="recap-caption-tools" className="rounded-xl border border-border bg-card/60 p-3">
+        <summary className="cursor-pointer text-sm font-semibold">{en ? "Caption tools · AI transcription, SRT/VTT and script timing" : "စာတန်း Tools · AI Transcription၊ SRT/VTT နှင့် Script Timing"}</summary>
+        <div className="mt-3 space-y-5">
       <section id="recap-video-stage" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><FileVideo className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · Upload video" : "၀၁ · Video တင်ပါ"}</h2><p className="text-xs text-muted-foreground">{en ? "MP4, WebM or MOV · up to 1 GB · 10 minutes max" : "MP4 / WebM / MOV · 1GB အထိ · ၁၀ မိနစ်အများဆုံး"}</p></div></div>
         <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-secondary/30 p-5 text-center hover:border-primary/50">
@@ -1049,6 +1050,8 @@ function Page() {
         <canvas ref={canvasRef} className="hidden"/>
         {renderUrl && <div className="space-y-3"><video src={renderUrl} controls playsInline className="aspect-video w-full rounded-xl bg-black object-contain"/><a href={renderUrl} download={renderName} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4"/>{en ? "Download subtitled video" : "Subtitle ပါတဲ့ Video Download"}</a><p className="text-xs text-muted-foreground">MP4 / H.264 · {exportResolution === "original" ? "Original (max 1080p)" : exportResolution + "p"} · {exportFps === "original" ? "max 60 FPS" : exportFps + " FPS"} · {exportBitrate} Mbps</p></div>}
       </section>}
+        </div>
+      </details>
       <section className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-xs leading-6 text-muted-foreground">
         <p className="font-semibold text-foreground">{en ? "Important for free processing" : "Free Plan အသုံးပြုရာတွင် သတိပြုရန်"}</p>
         <p>{en ? "Audio is captured while the video plays once, so a 10-minute video takes about 10 minutes to transcribe. Groq Free Tier currently limits direct audio uploads to 25 MB. Export also runs in real time in your browser. MP4 is available only when the browser exposes MediaRecorder MP4/H.264 support; the screen must stay awake and this page open. The old subtitle is covered by a solid strip; true AI background inpainting is not included because a reliable free 10-minute video inpainting API is not available." : "Video ကို တစ်ကြိမ်ဖွင့်ပြီး အသံဖမ်းတာကြောင့် ၁၀ မိနစ် Video ဆို ၁၀ မိနစ်ခန့် ကြာနိုင်ပါတယ်။ Groq Free Tier အသံ Upload က 25 MB အထိပါ။ Video Export ကို Browser ထဲမှာ အချိန်နဲ့အမျှ လုပ်ဆောင်ပါတယ်။ MP4/H.264 ကို Browser က ထောက်ပံ့မှသာ ထုတ်နိုင်ပြီး Screen မပိတ်ဘဲ ဒီစာမျက်နှာကို ဖွင့်ထားပါ။ စာတန်းအဟောင်းကို အကွက်နဲ့ ဖုံးပေးတာဖြစ်ပြီး AI နဲ့ နောက်ခံပုံရိပ်ကို ပြန်ဖော်ထုတ်ခြင်း မပါဝင်သေးပါ။"}</p>
