@@ -1521,12 +1521,11 @@ export function Page() {
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
       <PageHeader title="AI Voice-over Studio" desc={en ? "Build Movie, Anime, and Gaming Recaps with a 4-beat storyboard, live teleprompter, microphone recorder, and AI or offline narration." : "Movie၊ Anime နဲ့ Gaming Recap ဗီဒီယိုတွေအတွက် ၄ ပိုင်းဇာတ်ညွှန်း၊ စာတန်းလိုက်ဖတ် Teleprompter၊ မိုက်ကရိုဖုန်းအသံသွင်းခြင်းနှင့် AI/Offline အသံထုတ်ခြင်းကို တစ်နေရာတည်းမှာ လွယ်ကူစွာ လုပ်နိုင်ပါသည်။"} />
 
-      <nav aria-label={en ? "Recap Studio workflow sections" : "Recap Studio အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={en ? "Voice-over steps" : "Voice Over အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
         {[
-          { id: "recap-story-deck", label: en ? "1. Recap Beats" : "၁. Recap ဇာတ်ညွှန်း" },
-          { id: "recap-teleprompter", label: en ? "2. Teleprompter & Mic" : "၂. Teleprompter နဲ့ မိုက်" },
-          { id: "recap-voice-deck", label: en ? "3. Voice & AI" : "၃. အသံထုတ်ရန်" },
-          { id: "recap-tools-deck", label: en ? "4. Projects & QA" : "၄. သိမ်းထားသည် & စစ်ဆေးမှု" },
+          { id: "recap-script-writer", label: en ? "1. Write script" : "၁. Script ရေးရန်" },
+          { id: "recap-voice-deck", label: en ? "2. Generate voice" : "၂. အသံထုတ်ရန်" },
+          { id: "recap-tools-deck", label: en ? "3. Saved projects" : "၃. သိမ်းထားသော Project" },
         ].map((item) => (
           <button
             key={item.id}
@@ -1539,7 +1538,9 @@ export function Page() {
         ))}
       </nav>
 
-      <section id="recap-story-deck" className="panel space-y-4 border border-primary/25 p-4 sm:p-6">
+      <details className="rounded-xl border border-border bg-card/60 p-3">
+        <summary className="cursor-pointer text-sm font-semibold">{en ? "Optional: Recap storyboard builder" : "ရွေးချယ်အသုံးပြုရန် · Recap ဇာတ်ညွှန်းတည်ဆောက်ရန်"}</summary>
+        <section id="recap-story-deck" className="panel mt-3 space-y-4 border border-primary/25 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Film className="h-5 w-5" /></span>
@@ -1632,9 +1633,12 @@ export function Page() {
             ))}
           </div>
         )}
-      </section>
+        </section>
+      </details>
 
-      <section id="recap-teleprompter" className="panel space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
+      <details className="rounded-xl border border-border bg-card/60 p-3">
+        <summary className="cursor-pointer text-sm font-semibold">{en ? "Optional: Teleprompter and microphone recording" : "ရွေးချယ်အသုံးပြုရန် · Teleprompter နှင့် Mic အသံသွင်းရန်"}</summary>
+        <section id="recap-teleprompter" className="panel mt-3 space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6"> className="panel space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><Mic className="h-5 w-5" /></span>
@@ -1759,6 +1763,68 @@ export function Page() {
             )}
           </div>
           <p className="text-[11px] text-muted-foreground">{en ? "Plays via your device's built-in TTS for rehearsal only (browsers do not export SpeechSynthesis to a WAV file). Use Record or Import Audio above to build a downloadable WAV for Subtitle Studio." : "စက်တွင်း Built-in TTS ဖြင့် အစမ်းနားထောင်ရန်သာ ဖြစ်ပါသည် (Browser က SpeechSynthesis ကို WAV အဖြစ် မထုတ်ပေးပါ)။ Subtitle Studio သို့ပို့ရန် WAV ဖိုင်လိုပါက အပေါ်မှ မိုက်ကရိုဖုန်းအသံသွင်းခြင်း သို့မဟုတ် Audio ဖိုင်တင်ခြင်းကို သုံးပါ။"}</p>
+        </div>
+        </section>
+      </details>
+
+      <section id="recap-script-writer" className="panel space-y-4 p-4 sm:p-6">
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · AI script writer & templates" : "၀၁ · AI Script ရေးသူနှင့် Template များ"}</h2><p className="text-xs text-muted-foreground">{en ? "Generate a script from a prompt or start with Gaming & Hero templates." : "Prompt မှ AI ဖြင့် Script ရေးခိုင်းပါ သို့မဟုတ် Gaming / Hero Template များကို သုံးပါ။"}</p></div></div>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplateId(null); }} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/></label>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
+          <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long" | "five-minute")}>
+            <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
+            <option value="standard">{en ? "Standard · 60–90 seconds" : "ပုံမှန် · ၁–၁.၅ မိနစ်"}</option>
+            <option value="long">{en ? "Long · 2–3 minutes" : "အရှည် · ၂–၃ မိနစ်"}</option>
+            <option value="five-minute">{en ? "Creator · 4–5 minutes" : "Creator အရှည် · ၄–၅ မိနစ်"}</option>
+          </select>
+        </label>
+        <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
+        {busy === "script" && <NeonLoading variant="ai" label={en ? "Writing your script..." : "Script ရေးသားနေပါသည်..."} caption={en ? "AI is shaping your gaming story" : "AI က Gaming ဇာတ်လမ်းကို ဖန်တီးနေပါသည်"} /> }
+        {busy === "script" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
+
+        <div className="space-y-3 border-t border-border pt-4">
+          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {GAMING_TEMPLATES.map((template) => {
+              const selected = selectedTemplateId === template.id;
+              return (
+                <button key={template.id} type="button" onClick={() => selectTemplate(template)} disabled={busy !== null}
+                  aria-pressed={selected}
+                  className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
+                    selected
+                      ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm"
+                      : "border-border hover:border-primary/70 hover:bg-primary/5"
+                  }`}>
+                  <span className="block text-sm font-semibold">{template.title}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
+                  {selected && (
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                      {en ? "Selected" : "ရွေးထားသည်"}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-3 border-t border-border pt-4">
+          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
+          <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
+            <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { if (selectedTemplateId?.startsWith("hero:")) setPrompt(""); setSelectedHeroName(event.target.value); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+            <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
+          </label>
+          {heroTemplates.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">
+            {heroTemplates.map((template) => {
+              const selected = selectedTemplateId === `hero:${template.id}`;
+              return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
+                <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
+                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
+              </button>;
+            })}
+          </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
         </div>
       </section>
 
@@ -1885,66 +1951,7 @@ export function Page() {
         <div className="flex flex-wrap gap-2"><a href={audioUrl} download={fileName} className="btn btn-primary inline-flex min-h-11 items-center gap-2"><Download className="h-4 w-4"/>{en ? "Download WAV" : "WAV သိမ်းရန်"}</a><button type="button" onClick={clearAudio} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><Volume2 className="h-4 w-4"/>{en ? "Clear audio" : "အသံဖိုင်ဖယ်ရှားရန်"}</button></div>
       </section>}
 
-      <section className="panel space-y-4 p-4 sm:p-6">
-        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · AI script writer & templates" : "၀၁ · AI Script ရေးသူနှင့် Template များ"}</h2><p className="text-xs text-muted-foreground">{en ? "Generate a script from a prompt or start with Gaming & Hero templates." : "Prompt မှ AI ဖြင့် Script ရေးခိုင်းပါ သို့မဟုတ် Gaming / Hero Template များကို သုံးပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplateId(null); }} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/></label>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
-          <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long" | "five-minute")}>
-            <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
-            <option value="standard">{en ? "Standard · 60–90 seconds" : "ပုံမှန် · ၁–၁.၅ မိနစ်"}</option>
-            <option value="long">{en ? "Long · 2–3 minutes" : "အရှည် · ၂–၃ မိနစ်"}</option>
-            <option value="five-minute">{en ? "Creator · 4–5 minutes" : "Creator အရှည် · ၄–၅ မိနစ်"}</option>
-          </select>
-        </label>
-        <button type="button" disabled={busy!==null || prompt.trim().length<5} onClick={generateScript} className="btn btn-secondary inline-flex items-center gap-2"><Sparkles className="h-4 w-4"/>{busy==="script" ? (en?"Writing...":"ရေးသားနေသည်...") : (en?"Generate script from prompt":"Prompt မှ Script ရေးပေးရန်")}</button>
-        {busy === "script" && <NeonLoading variant="ai" label={en ? "Writing your script..." : "Script ရေးသားနေပါသည်..."} caption={en ? "AI is shaping your gaming story" : "AI က Gaming ဇာတ်လမ်းကို ဖန်တီးနေပါသည်"} /> }
-        {busy === "script" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
 
-        <div className="space-y-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {GAMING_TEMPLATES.map((template) => {
-              const selected = selectedTemplateId === template.id;
-              return (
-                <button key={template.id} type="button" onClick={() => selectTemplate(template)} disabled={busy !== null}
-                  aria-pressed={selected}
-                  className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
-                    selected
-                      ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm"
-                      : "border-border hover:border-primary/70 hover:bg-primary/5"
-                  }`}>
-                  <span className="block text-sm font-semibold">{template.title}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
-                  {selected && (
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                      {en ? "Selected" : "ရွေးထားသည်"}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
-          <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
-            <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { if (selectedTemplateId?.startsWith("hero:")) setPrompt(""); setSelectedHeroName(event.target.value); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
-            <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
-          </label>
-          {heroTemplates.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">
-            {heroTemplates.map((template) => {
-              const selected = selectedTemplateId === `hero:${template.id}`;
-              return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
-                <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
-                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
-              </button>;
-            })}
-          </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
-        </div>
-      </section>
 
       <section id="recap-tools-deck" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center justify-between gap-2">
@@ -1962,6 +1969,8 @@ export function Page() {
           </div>)}
         </div>}
 
+        <details className="rounded-xl border border-border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">{en ? "Advanced tools · pronunciation, QA and diagnostics" : "အဆင့်မြင့် Tools · အသံထွက်၊ QA နှင့် Error စစ်ဆေးမှု"}</summary>
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex items-center gap-2 font-semibold text-sm"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure, pronunciation & QA tools" : "Script ခွဲစီခြင်း၊ အသံထွက်နှင့် QA စစ်ဆေးမှု"}</div>
           <label className="block space-y-1 text-sm font-medium">{en ? "Pronunciation guide (optional)" : "အသံထွက်လမ်းညွှန် (မဖြစ်မနေ မဟုတ်ပါ)"}
@@ -2135,6 +2144,7 @@ export function Page() {
             </div>
           </div>}
         </div>
+        </details>
       </section>
     </div>
   );
