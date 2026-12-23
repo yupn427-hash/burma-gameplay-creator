@@ -13,7 +13,7 @@ const plan = {
 };
 const original = {
   "src/feature.ts": "export function feature() { return helper(); }",
-  "src/feature.test.ts": 'test("Feature returns the expected value", () => { assert.equal(feature(), 1); });',
+  "src/feature.test.ts": 'test("Feature returns the expected value", () => { assert.equal(feature(), 1); });\ntest("Shared helper handles empty input", () => { assert.equal(helper(""), ""); });',
   "src/shared.ts": "export function helper(value = 1) { return value; }",
 };
 const evidence = {
@@ -48,7 +48,7 @@ const evidence = {
         criterion: "Shared helper handles empty input",
         test_path: "src/feature.test.ts",
         test_name: "Shared helper handles empty input",
-        test_quote: 'test("Feature returns the expected value", () => { assert.equal(feature(), 1); });',
+        test_quote: 'test("Shared helper handles empty input", () => { assert.equal(helper(""), ""); });',
       }],
     },
   ],
