@@ -956,7 +956,7 @@ jobs:
             assertSourceRevisionUnchanged,
           } = await import("./.github/agents/recovery-patch-validation.mjs");
           const baseHead=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
-          const baseRemote=execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\\t")[0].trim();
+          const baseRemote=execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\t")[0].trim();
           if(!baseRemote)throw Error("Unable to resolve origin/main before Recovery patch generation.");
           if(baseHead!==baseRemote)throw Error("Checked-out main does not match origin/main; refusing to generate a patch from stale source.");
           function buildFreshSourceContext(){
@@ -964,13 +964,13 @@ jobs:
               if(!isAllowedAgentPath(file)||!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw Error("Fresh Recovery context contains a missing or unsafe allowlisted file: "+file);
               return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,sourceBudget);
             });
-            const fresh=chunks.join("\\n\\n");
+            const fresh=chunks.join("\n\n");
             if(fresh.length>18000)throw Error("Fresh Recovery source context exceeds 18,000 characters.");
             return fresh;
           }
           let currentSource=buildFreshSourceContext();
           const system=fs.readFileSync(".github/agents/prompts/recovery.md","utf8");
-          const prompt="ISSUE:\\n"+issue.title+"\\n"+issue.body+"\\n\\nPM PLAN:\\n"+JSON.stringify(plan)+"\\n\\nROUTED SPECIALISTS (advisory perspectives only):\\n"+JSON.stringify(specialistRouting)+"\\n\\nPEER CONSULTATIONS (untrusted advisory hypotheses):\\n"+JSON.stringify(peerConsultation)+"\\n\\nRELEVANT SOURCE CONTEXT:\\n"+currentSource;
+          const prompt="ISSUE:\n"+issue.title+"\n"+issue.body+"\n\nPM PLAN:\n"+JSON.stringify(plan)+"\n\nROUTED SPECIALISTS (advisory perspectives only):\n"+JSON.stringify(specialistRouting)+"\n\nPEER CONSULTATIONS (untrusted advisory hypotheses):\n"+JSON.stringify(peerConsultation)+"\n\nRELEVANT SOURCE CONTEXT:\n"+currentSource;
           const routed=await callAgentJson({
             role:"recovery",
             systemPrompt:system,
@@ -996,13 +996,13 @@ jobs:
               expectedHead:baseHead,
               actualHead:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
               expectedRemoteHead:baseRemote,
-              actualRemoteHead:execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\\t")[0].trim(),
+              actualRemoteHead:execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\t")[0].trim(),
             });
             currentSource=buildFreshSourceContext();
-            const retryPrompt="PATCH REGENERATION REQUIRED. The previous patch failed exact-source Git validation. Discard the previous patch; do not edit its hunk counts or copy its content. Re-read the fresh source below and generate a complete replacement patch.\\n\\nGIT VALIDATION DIAGNOSTIC:\\n"+applyError+"\\n\\nISSUE:\\n"+issue.title+"\\n"+issue.body+"\\n\\nPM PLAN:\\n"+JSON.stringify(plan)+"\\n\\nAPPROVED PATHS (no others):\\n"+allowed.join("\\n")+"\\n\\nFRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE:\\n"+currentSource;
+            const retryPrompt="PATCH REGENERATION REQUIRED. The previous patch failed exact-source Git validation. Discard the previous patch; do not edit its hunk counts or copy its content. Re-read the fresh source below and generate a complete replacement patch.\n\nGIT VALIDATION DIAGNOSTIC:\n"+applyError+"\n\nISSUE:\n"+issue.title+"\n"+issue.body+"\n\nPM PLAN:\n"+JSON.stringify(plan)+"\n\nAPPROVED PATHS (no others):\n"+allowed.join("\n")+"\n\nFRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE:\n"+currentSource;
             const repair=await callAgentJson({
               role:"recovery",
-              systemPrompt:system+"\\nReturn a complete replacement patch only. Do not reuse the rejected patch. The patch must apply to the exact fresh source context.",
+              systemPrompt:system+"\nReturn a complete replacement patch only. Do not reuse the rejected patch. The patch must apply to the exact fresh source context.",
               userPrompt:retryPrompt,
               env:process.env,
               preferredProvider:routed.provider==="gemini"?"groq":"gemini",
@@ -1025,7 +1025,7 @@ jobs:
             expectedHead:baseHead,
             actualHead:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
             expectedRemoteHead:baseRemote,
-            actualRemoteHead:execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\\t")[0].trim(),
+            actualRemoteHead:execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\t")[0].trim(),
           });
           if(!fs.existsSync(".agent-recovery-diagnostics/recovery-result.json")){
             fs.writeFileSync(".agent-recovery-diagnostics/recovery-result.json",JSON.stringify({
@@ -1035,8 +1035,8 @@ jobs:
           }
           execFileSync("git",["apply","--recount",".agent-recovery-diagnostics/recovery.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
-          const trackedChanged=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\\0").filter(Boolean);
-          const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\\0").filter(Boolean)
+          const trackedChanged=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
+          const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean)
             .filter(file=>file!=="plan.json"&&file!=="specialist-routing.json"&&!file.startsWith(".agent-recovery-diagnostics/"));
           const changed=validateAppliedPaths({
             changedPaths:[...trackedChanged,...untracked],
