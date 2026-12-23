@@ -428,7 +428,7 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         ],
         temperature: 0.1,
         response_format: { type: "json_object" },
-        max_completion_tokens: maxOutputTokens || 4096,
+        ...(Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0 ? { max_completion_tokens: maxOutputTokens } : {}),
         options: { rejectIfBusy: true },
       };
     } else {
@@ -446,9 +446,11 @@ async function requestProvider(route, { systemPrompt, userPrompt, maxOutputToken
         temperature: 0.1,
         response_format: { type: "json_object" },
         reasoning_effort: "low",
-        max_completion_tokens: ["developer", "recovery", "debugger"].includes(role)
-          ? Math.max(maxOutputTokens || 4096, 4096)
-          : (maxOutputTokens || 4096),
+        ...(Number.isSafeInteger(maxOutputTokens) && maxOutputTokens > 0
+          ? { max_completion_tokens: ["developer", "recovery", "debugger"].includes(role)
+            ? Math.max(maxOutputTokens, 4096)
+            : maxOutputTokens }
+          : {}),
       };
     }
 
@@ -490,7 +492,7 @@ export async function callAgentJson({
   userPrompt,
   env = process.env,
   fetchImpl = fetch,
-  maxOutputTokens = 4096,
+  maxOutputTokens,
   timeoutMs = 90_000,
   preferredProvider,
   onlyProvider = false,
@@ -504,7 +506,7 @@ export async function callAgentJson({
   if (validateResult !== undefined && typeof validateResult !== "function") {
     throw new Error("Agent validateResult must be a function when provided.");
   }
-  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 128 || maxOutputTokens > 32768) {
+  if (maxOutputTokens !== undefined && (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 128 || maxOutputTokens > 32768)) {
     throw new Error("Agent maxOutputTokens must be between 128 and 32768.");
   }
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 120_000) {
@@ -627,8 +629,9 @@ export async function callAgentPayload({
     env,
     fetchImpl,
     timeoutMs,
-    maxOutputTokens: body.generationConfig?.maxOutputTokens ||
-      body.max_completion_tokens || body.max_tokens || 4096,
+    ...((body.generationConfig?.maxOutputTokens || body.max_completion_tokens || body.max_tokens)
+      ? { maxOutputTokens: body.generationConfig?.maxOutputTokens || body.max_completion_tokens || body.max_tokens }
+      : {}),
     ...(isGroqRequest ? { preferredProvider: "groq", onlyProvider: true } : {}),
     ...(isCloudflareRequest ? { preferredProvider: "cloudflare", onlyProvider: true } : {}),
     ...(validateResult ? { validateResult } : {}),
