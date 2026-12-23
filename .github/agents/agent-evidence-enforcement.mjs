@@ -1,0 +1,188 @@
+import { isAllowedAgentPath } from "./agent-file-policy.mjs";
+
+function nonEmpty(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function uniqueStrings(values) {
+  return Array.isArray(values) &&
+    values.every(nonEmpty) &&
+    new Set(values.map((value) => value.trim())).size === values.length;
+}
+
+function isTestPath(file) {
+  return /(?:\.test\.|\.spec\.)/i.test(file) || /^(?:e2e|tests?|test)\//i.test(file);
+}
+
+function assertPlan(plan) {
+  if (!plan || !Array.isArray(plan.files_to_change) || plan.files_to_change.length < 1 ||
+      plan.files_to_change.length > 5 || !uniqueStrings(plan.files_to_change) ||
+      !Array.isArray(plan.review_files) || plan.review_files.length < 1 ||
+      plan.review_files.length > 12 || !uniqueStrings(plan.review_files) ||
+      !Array.isArray(plan.acceptance_criteria) || plan.acceptance_criteria.length < 1 ||
+      plan.acceptance_criteria.length > 20 || !uniqueStrings(plan.acceptance_criteria)) {
+    throw new Error("Evidence enforcement requires a complete plan with unique change paths, review paths and acceptance criteria.");
+  }
+  for (const file of [...plan.files_to_change, ...plan.review_files]) {
+    if (!isAllowedAgentPath(file)) throw new Error("Evidence plan contains a protected or unsupported path: " + file);
+  }
+  if (plan.files_to_change.some((file) => !plan.review_files.includes(file))) {
+    throw new Error("Every implementation path must also be included in review_files.");
+  }
+}
+
+function assertEvidenceShape(plan, evidence) {
+  assertPlan(plan);
+  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence) ||
+      evidence.schema_version !== 1 || !Array.isArray(evidence.file_audits) ||
+      evidence.file_audits.length !== plan.review_files.length) {
+    throw new Error("Developer evidence must contain one file audit for every planned review file.");
+  }
+
+  const auditPaths = evidence.file_audits.map((audit) => audit?.path);
+  if (!uniqueStrings(auditPaths) ||
+      plan.review_files.some((file) => !auditPaths.includes(file)) ||
+      auditPaths.some((file) => !plan.review_files.includes(file))) {
+    throw new Error("Developer evidence file audits must exactly match the immutable review_files list.");
+  }
+
+  const coveredCriteria = [];
+  for (const audit of evidence.file_audits) {
+    if (!["changed", "unchanged"].includes(audit.disposition) ||
+        !nonEmpty(audit.rationale) || !nonEmpty(audit.source_quote) ||
+        !Array.isArray(audit.criterion_checks)) {
+      throw new Error("Each file audit requires a disposition, rationale, exact source quote and criterion_checks array: " + audit.path);
+    }
+    if (audit.criterion_checks.length > plan.acceptance_criteria.length) {
+      throw new Error("File audit contains too many criterion checks: " + audit.path);
+    }
+    for (const check of audit.criterion_checks) {
+      if (!check || !plan.acceptance_criteria.includes(check.criterion) ||
+          !nonEmpty(check.test_path) || !isTestPath(check.test_path) ||
+          !plan.review_files.includes(check.test_path) ||
+          !nonEmpty(check.test_name) || !nonEmpty(check.test_quote)) {
+        throw new Error("Criterion evidence must map to an exact planned test path, test name and source quote: " + audit.path);
+      }
+      coveredCriteria.push(check.criterion);
+    }
+  }
+
+  const duplicates = coveredCriteria.filter((criterion, index) => coveredCriteria.indexOf(criterion) !== index);
+  if (duplicates.length) {
+    throw new Error("Each acceptance criterion must have exactly one authoritative test mapping: " + [...new Set(duplicates)].join("; "));
+  }
+  const missing = plan.acceptance_criteria.filter((criterion) => !coveredCriteria.includes(criterion));
+  if (missing.length) {
+    throw new Error("Developer evidence does not map every acceptance criterion to a test: " + missing.join("; "));
+  }
+}
+
+export function validateDeveloperEvidence({ plan, evidence, changedFiles, readOriginalFile } = {}) {
+  assertEvidenceShape(plan, evidence);
+  if (!Array.isArray(changedFiles) || changedFiles.some((file) => typeof file !== "string") ||
+      typeof readOriginalFile !== "function") {
+    throw new Error("Developer evidence validation requires changedFiles and an original-source reader.");
+  }
+  const changed = [...new Set(changedFiles)].sort();
+  if (changed.length !== changedFiles.length ||
+      changed.some((file) => !plan.files_to_change.includes(file))) {
+    throw new Error("Actual DEV changes must be a unique subset of the exact PM files_to_change allowlist.");
+  }
+
+  for (const audit of evidence.file_audits) {
+    const expectedDisposition = changed.includes(audit.path) ? "changed" : "unchanged";
+    if (audit.disposition !== expectedDisposition) {
+      throw new Error("DEV file disposition does not match the actual patch for " + audit.path + ".");
+    }
+    const original = readOriginalFile(audit.path);
+    if (typeof original !== "string" || !original.includes(audit.source_quote)) {
+      throw new Error("DEV audit quote is not present verbatim in the original source file: " + audit.path);
+    }
+    for (const check of audit.criterion_checks) {
+      const testSource = readOriginalFile(check.test_path);
+      if (typeof testSource !== "string" || !testSource.includes(check.test_quote)) {
+        throw new Error("DEV test quote is not present verbatim in the original test file: " + check.test_path);
+      }
+    }
+  }
+
+  return {
+    schema_version: 1,
+    task_issue_number: Number(plan.task_issue_number || 0) || null,
+    base_sha: nonEmpty(evidence.base_sha) ? evidence.base_sha : null,
+    changed_files: changed,
+    reviewed_files: [...plan.review_files],
+    acceptance_criteria: [...plan.acceptance_criteria],
+    criterion_test_mappings: evidence.file_audits.flatMap((audit) =>
+      audit.criterion_checks.map((check) => ({
+        criterion: check.criterion,
+        test_path: check.test_path,
+        test_name: check.test_name,
+        test_quote: check.test_quote,
+      }))
+    ),
+    file_audits: evidence.file_audits.map((audit) => ({
+      path: audit.path,
+      disposition: audit.disposition,
+      rationale: audit.rationale.trim(),
+      source_quote: audit.source_quote,
+      criterion_checks: audit.criterion_checks,
+    })),
+  };
+}
+
+export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog, readFile } = {}) {
+  const blockers = [];
+  try {
+    assertEvidenceShape(plan, evidence);
+  } catch (error) {
+    return { passed: false, total: Array.isArray(plan?.acceptance_criteria) ? plan.acceptance_criteria.length : 0, verifiedCount: 0, blockers: [String(error?.message || error)], items: [] };
+  }
+  if (!Number.isInteger(Number(testStatus))) blockers.push("The final test process did not provide a valid exit code.");
+  else if (Number(testStatus) !== 0) blockers.push("The final test suite failed with exit code " + String(testStatus) + ".");
+  if (typeof testLog !== "string" || !testLog.trim()) blockers.push("The final verbose test log is missing.");
+  if (typeof readFile !== "function") blockers.push("The final source reader is unavailable.");
+
+  const mappingByCriterion = new Map();
+  for (const audit of evidence.file_audits) {
+    for (const check of audit.criterion_checks) mappingByCriterion.set(check.criterion, { ...check, auditPath: audit.path });
+  }
+
+  const items = plan.acceptance_criteria.map((criterion) => {
+    const check = mappingByCriterion.get(criterion);
+    if (!check) return { criterion, status: "untested", reason: "No test mapping was supplied." };
+    let sourceValid = false;
+    try {
+      const source = readFile(check.test_path);
+      sourceValid = typeof source === "string" && source.includes(check.test_quote);
+    } catch {
+      sourceValid = false;
+    }
+    const testAppeared = typeof testLog === "string" && testLog.includes(check.test_name);
+    const passed = Number(testStatus) === 0 && sourceValid && testAppeared;
+    return {
+      criterion,
+      status: passed ? "passed" : "not_verified",
+      test_path: check.test_path,
+      test_name: check.test_name,
+      source_quote_verified: sourceValid,
+      test_observed_in_verbose_log: testAppeared,
+      reason: passed ? "Mapped test source quote exists and the named test appears in the successful verbose test log." :
+        (!sourceValid ? "Mapped test source quote is missing from the checked-out test file." :
+          (!testAppeared ? "Mapped test name was not observed in the final verbose test log." : "The final test suite did not pass.")),
+    };
+  });
+
+  const verifiedCount = items.filter((item) => item.status === "passed").length;
+  const passed = blockers.length === 0 && verifiedCount === plan.acceptance_criteria.length;
+  if (verifiedCount !== plan.acceptance_criteria.length) {
+    blockers.push("Acceptance evidence is incomplete: " + verifiedCount + "/" + plan.acceptance_criteria.length + " criteria verified.");
+  }
+  return {
+    passed,
+    total: plan.acceptance_criteria.length,
+    verifiedCount,
+    blockers,
+    items,
+  };
+}
