@@ -205,47 +205,60 @@ export function buildAgentSourceContext(file, content, taskText, budget) {
   })).filter((item) => item.score > 0)
     .sort((left, right) => right.score - left.score || left.index - right.index);
 
-  const maxLineLength = Math.max(32, Math.min(220, budget - header.length - 80));
-  const selected = new Map();
+  const selected = [];
   let used = header.length;
-  const addLine = (index) => {
-    if (index < 0 || index >= sourceLines.length || selected.has(index)) return false;
-    const rendered = (index + 1) + ": " + sourceLines[index].slice(0, maxLineLength);
-    if (used + rendered.length + 1 > budget) return false;
-    selected.set(index, rendered);
-    used += rendered.length + 1;
-    return true;
+  const renderWindow = (start, end) => {
+    const marker = "===== EXACT SOURCE LINES " + (start + 1) + "-" + (end + 1) + " (marker is not source code) =====\n";
+    return marker + sourceLines.slice(start, end + 1).join("\n");
   };
+  const overlaps = (start, end) => selected.some((window) =>
+    start <= window.end + 1 && end >= window.start - 1
+  );
 
   for (const hit of ranked) {
-    if (used >= budget - 120) break;
-    if (addLine(hit.index)) {
-      addLine(hit.index - 1);
-      addLine(hit.index + 1);
+    if (selected.some((window) => hit.index >= window.start && hit.index <= window.end)) continue;
+    let accepted = false;
+    for (let radius = 6; radius >= 0; radius -= 1) {
+      const start = Math.max(0, hit.index - radius);
+      const end = Math.min(sourceLines.length - 1, hit.index + radius);
+      if (overlaps(start, end)) continue;
+      const rendered = renderWindow(start, end);
+      const separatorLength = selected.length ? 2 : 0;
+      if (used + separatorLength + rendered.length + 1 > budget) continue;
+      selected.push({ start, end, rendered });
+      used += separatorLength + rendered.length + 1;
+      accepted = true;
+      break;
     }
+    if (!accepted && used >= budget - 120) break;
   }
 
-  if (selected.size === 0) {
-    const fallback = [
-      ...Array.from({ length: Math.min(8, sourceLines.length) }, (_, index) => index),
-      ...Array.from({ length: Math.min(8, sourceLines.length) }, (_, index) => sourceLines.length - 1 - index),
+  if (selected.length === 0) {
+    const fallbackCandidates = [
+      { start: 0, end: Math.min(7, sourceLines.length - 1) },
+      { start: Math.max(0, sourceLines.length - 8), end: sourceLines.length - 1 },
     ];
-    for (const index of fallback) {
-      if (used >= budget - 120) break;
-      addLine(index);
+    for (const candidate of fallbackCandidates) {
+      if (overlaps(candidate.start, candidate.end)) continue;
+      const rendered = renderWindow(candidate.start, candidate.end);
+      const separatorLength = selected.length ? 2 : 0;
+      if (used + separatorLength + rendered.length + 1 <= budget) {
+        selected.push({ ...candidate, rendered });
+        used += separatorLength + rendered.length + 1;
+      }
     }
   }
 
-  if (selected.size === 0) addLine(0);
-  const body = [...selected.entries()].sort((left, right) => left[0] - right[0])
-    .map(([, rendered]) => rendered).join("\n");
-  const result = header + body;
+  if (selected.length === 0) {
+    throw new Error("Agent source-context budget cannot fit one complete exact source line; refusing to truncate code.");
+  }
+  selected.sort((left, right) => left.start - right.start);
+  const result = header + selected.map((window) => window.rendered).join("\n\n") + "\n";
   if (result.length > budget) {
     throw new Error("Agent source-context builder exceeded its hard character budget.");
   }
   return result;
 }
-
 function extractProviderText(provider, payload) {
   if (provider === "gemini") {
     return payload?.candidates?.[0]?.content?.parts?.map((part) => part?.text || "").join("") || "";

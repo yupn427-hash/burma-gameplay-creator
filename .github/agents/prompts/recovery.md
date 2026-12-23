@@ -13,3 +13,5 @@ Rules:
 - A non-empty patch is mandatory when acceptance criteria are not already met. A summary without a patch is invalid.
 - Do not claim a patch is valid until it is compatible with `git apply --recount --check`.
 - If evidence is insufficient to make a safe repair, return an empty patch and explain the blocker in `summary`; do not invent code.
+
+Source-context markers are metadata, not source code. Every line inside an exact source window is complete and verbatim. Use original file line numbers in unified-diff hunk headers; never copy window markers into a patch.
