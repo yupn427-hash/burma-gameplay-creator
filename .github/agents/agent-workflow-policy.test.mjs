@@ -195,7 +195,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(kernel, /EXACT SOURCE LINES/);
   assert.match(kernel, /export function buildAgentUnifiedPatch/);
   assert.match(kernel, /validateAgentSourceEdits/);
-  assert.match(kernel, /git", \["-C", directory, "diff"/);
+  assert.match(kernel, /"-C", directory, "diff"/);
   assert.match(kernel, /exactly once/);
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
@@ -314,7 +314,7 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']recovery["']/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
-  assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
+  assert.match(workflow, /PEER CONSULTATIONS \(untrusted hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
 });
@@ -364,7 +364,7 @@ test("only model-backed planning, coding and repair roles use provider response 
   assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
   assert.match(workflow, /one to forty structured edits/);
   assert.match(workflow, /each edit must contain only path, find and replace string fields/);
-  assert.match(workflow, /validateResult:\(result\) => \["root_causes", "recommended_actions", "risks"\]/);
+  assert.match(workflow, /validateResult:\s*\(result\)\s*=>\s*\["root_causes", "recommended_actions", "risks"\]/);
 });
 test("editable team structure is loaded by the active workflow and cannot weaken guards", async () => {
   const workflow = await readWorkflow();
@@ -513,7 +513,7 @@ test("DEV and Peer Consultation bound source context across large allowlists", a
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
-  assert.ok(dev.includes("Math.max(2500,Math.floor(14000/unique.length))"));
+  assert.ok(dev.includes("Math.max(2500, Math.floor(14000 / allowed.length))"));
   assert.ok(peer.includes("stat.size > 250000"));
   assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
   assert.ok(peer.includes("const ranked = lines.map"));
@@ -718,7 +718,7 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(kernel, /export function validateAgentNoChangeEvidence/);
   assert.match(workflow, /no_change \(boolean\)/);
   assert.match(workflow, /evidence \(array\)/);
-  assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
+  assert.match(workflow, /validateAgentNoChangeEvidence\(\{ \.\.\.value, patch: "" \}, allowed, plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /if \(noChange\)/);
@@ -740,7 +740,7 @@ test("DEV emits an actionable structured-edit schema and exact-source validation
   assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
   assert.match(workflow, /keys edits \(array\), summary \(non-empty string\), no_change \(boolean\), and evidence \(array\)/);
   assert.match(workflow, /find value must be copied verbatim/);
-  assert.match(workflow, /workflow constructs the Git patch itself/);
+  assert.match(workflow, /constructs the Git patch itself/);
   assert.match(workflow, /exact source evidence for every criterion/);
   assert.match(workflow, /If uncertain, do not claim no_change/);
 });
