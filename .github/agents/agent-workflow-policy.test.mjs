@@ -206,7 +206,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
-  assert.match(workflow, /apply", "--recount", "--check/);
+  assert.match(workflow, /apply", "--check", "--recount/);
   assert.match(workflow, /Never truncate source lines/);
 });
 test("PM and Architect retry malformed model responses with the secondary provider", async () => {
