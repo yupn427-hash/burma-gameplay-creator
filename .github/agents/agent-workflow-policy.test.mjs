@@ -42,8 +42,8 @@ test("single workflow exposes owner issue, manual queue and scheduled queue exec
   assert.ok(workflow.includes("validateDispatcherRun"));
   assert.ok(workflow.includes("verifyContext"));
   assert.ok(workflow.includes("validateQueueIssueHandoff"));
-  assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY.*CLOUDFLARE_AI_API_TOKEN/);
-  assert.ok(workflow.includes("vars.CLOUDFLARE_ACCOUNT_ID != '')"));
+  assert.match(workflow, /HAS_MODEL_PROVIDER:.*GEMINI_API_KEY.*GROQ_API_KEY/);
+  assert.doesNotMatch(workflow, /CLOUDFLARE_AI_API_TOKEN|CLOUDFLARE_ACCOUNT_ID/);
   const jobBlocks = [];
   let currentJob = [];
   for (const line of workflow.split("\n")) {
@@ -323,8 +323,8 @@ test("Agent self-evolution is measurable and cannot change its immutable safety 
   const workflow = await readWorkflow();
   const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
   const profiles = JSON.parse(await readFile(new URL("./agent-intelligence-profiles.json", import.meta.url), "utf8"));
-  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini", "cloudflare"]);
-  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq", "cloudflare"]);
+  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini"]);
+  assert.deepEqual(profiles.role_provider_order.developer, ["gemini", "groq"]);
   assert.match(kernel, /minimum_score_gain: 2/);
   assert.match(kernel, /\.github\/workflows\//);
   assert.match(kernel, /agent-workflow-policy\.test\.mjs/);
@@ -425,19 +425,18 @@ test("Gemini fallback catalog stays free-tier and centrally routed", async () =>
   assert.doesNotMatch(workflow, /gemini-3\.1-flash-lite/);
 });
 
-test("active Agent workflow exposes only the dedicated Cloudflare inference credentials", async () => {
+test("active Agent Team workflow routes only through Gemini and Groq", async () => {
   const workflow = await readWorkflow();
   const providerSteps = workflow.split("GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}").length - 1;
   assert.equal(providerSteps, 7);
-  assert.equal(workflow.split("CLOUDFLARE_AI_API_TOKEN: ${{ secrets.CLOUDFLARE_AI_API_TOKEN }}").length - 1, 7);
-  assert.equal(workflow.split("CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}").length - 1, 7);
-  assert.doesNotMatch(workflow, /CLOUDFLARE_API_TOKEN/);
+  assert.doesNotMatch(workflow, /CLOUDFLARE_AI_API_TOKEN|CLOUDFLARE_ACCOUNT_ID/);
   const profiles = JSON.parse(await readFile(new URL("./agent-intelligence-profiles.json", import.meta.url), "utf8"));
   for (const [role, providers] of Object.entries(profiles.role_provider_order)) {
-    assert.equal(providers.at(-1), "cloudflare", role + " must keep Cloudflare as its final fallback");
+    assert.ok(providers.length >= 1 && providers.length <= 2, role + " must have a bounded Gemini/Groq route");
+    assert.ok(providers.every((provider) => ["gemini", "groq"].includes(provider)), role + " must exclude Cloudflare inference");
   }
-  assert.deepEqual(profiles.role_provider_order.qa.slice(0, 2), ["groq", "gemini"]);
-  assert.deepEqual(profiles.role_provider_order.security.slice(0, 2), ["groq", "gemini"]);
+  assert.deepEqual(profiles.role_provider_order.qa, ["groq", "gemini"]);
+  assert.deepEqual(profiles.role_provider_order.security, ["groq", "gemini"]);
 });
 
 test("live provider benchmarks are manual-only and never run as pull-request CI", async () => {
