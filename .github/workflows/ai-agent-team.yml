@@ -1283,6 +1283,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.dev.outputs.branch || needs.recovery.outputs.branch || 'main' }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-plan
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-dev-evidence
+          path: /tmp/dev-evidence
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1292,7 +1299,7 @@ jobs:
           set +e
           bun install --frozen-lockfile --ignore-scripts > install.log 2>&1
           install_status=$?
-          if [ "$install_status" -eq 0 ]; then bun run test -- --run > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
+          if [ "$install_status" -eq 0 ]; then bun run test -- --run --reporter=verbose > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
           echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
           echo "Vitest exit code: $test_status"
           exit 0
@@ -1304,22 +1311,33 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import fs from "node:fs";
+          import { evaluateAcceptanceEvidence } from "./.github/agents/agent-evidence-enforcement.mjs";
           const testStatus = Number(process.env.TEST_STATUS);
           if (!Number.isInteger(testStatus)) throw new Error("QA test step did not provide a valid exit code.");
           const log = fs.readFileSync("test.log", "utf8");
           const lines = log.split(/\r?\n/);
+          const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+          const evidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+          const acceptance = evaluateAcceptanceEvidence({
+            plan,
+            evidence,
+            testStatus,
+            testLog: log,
+            readFile: (file) => fs.readFileSync(file, "utf8")
+          });
           const diagnostics = lines.filter((line) => /not ok|FAIL|failed|error|Error:|AssertionError|# tests|# pass|# fail/i.test(line)).slice(-80);
-          const passed = testStatus === 0;
+          const passed = testStatus === 0 && acceptance.passed;
           const result = {
             passed,
-            failed_tests: passed ? [] : (diagnostics.length ? diagnostics : lines.slice(-40)),
+            failed_tests: passed ? [] : [...(diagnostics.length ? diagnostics : lines.slice(-40)), ...acceptance.blockers],
+            acceptance_matrix: acceptance,
             log_path: "test.log",
-            source: "vitest-exit-code-and-log"
+            source: "verbose-vitest-and-criteria-evidence"
           };
           fs.writeFileSync("qa.json", JSON.stringify(result, null, 2) + "\n");
           fs.writeFileSync("fail.json", JSON.stringify({ ...result, last_100_lines: lines.slice(-100) }, null, 2) + "\n");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "passed=" + String(passed) + "\n");
-          console.log("QA gate result from Vitest exit code: " + String(passed));
+          console.log("QA gate result from tests and acceptance evidence: " + String(passed) + " (" + acceptance.verifiedCount + "/" + acceptance.total + " criteria verified)");
           NODE
       - uses: actions/upload-artifact@v4
         if: always()
