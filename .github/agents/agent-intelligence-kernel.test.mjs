@@ -92,8 +92,8 @@ test("structured edits generate a Git patch that passes check, applies cleanly, 
   const directory = fs.mkdtempSync(join(tmpdir(), "agent-patch-integration-"));
   const allowed = ["src/agent-state.mjs", "src/agent-meta.mjs"];
   const originals = new Map([
-    [allowed[0], "export const status = \"pending\";\\nexport const attempts = 1;\\n"],
-    [allowed[1], "export const owner = \"agent\";\\nexport const enabled = false;\\n"],
+    [allowed[0], 'export const status = "pending";\nexport const attempts = 1;\n'],
+    [allowed[1], 'export const owner = "agent";\nexport const enabled = false;\n'],
   ]);
   const readSource = (file) => originals.get(file);
   try {
@@ -117,21 +117,21 @@ test("structured edits generate a Git patch that passes check, applies cleanly, 
       { path: allowed[1], find: "export const enabled = false;", replace: "export const enabled = true;" },
     ], allowed, readSource);
     assert.deepEqual(built.paths, allowed);
-    assert.match(built.patch, /^diff --git a\\/src\\/agent-state\\.mjs b\\/src\\/agent-state\\.mjs/m);
-    assert.match(built.patch, /^@@ -\\d+(?:,\\d+)? \\+\\d+(?:,\\d+)? @@/m);
+    assert.match(built.patch, /^diff --git a\/src\/agent-state\.mjs b\/src\/agent-state\.mjs/m);
+    assert.match(built.patch, /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m);
     assert.match(built.patch, /-export const attempts = 1;/);
-    assert.match(built.patch, /\\+export const attempts = 2;/);
+    assert.match(built.patch, /\+export const attempts = 2;/);
 
     const patchPath = join(directory, "generated.patch");
     fs.writeFileSync(patchPath, built.patch, "utf8");
     execFileSync("git", ["-C", directory, "apply", "--check", "--recount", patchPath]);
     execFileSync("git", ["-C", directory, "apply", "--recount", patchPath]);
     assert.equal(fs.readFileSync(join(directory, allowed[0]), "utf8"),
-      "export const status = \"pending\";\\nexport const attempts = 2;\\n");
+      'export const status = "pending";\nexport const attempts = 2;\n');
     assert.equal(fs.readFileSync(join(directory, allowed[1]), "utf8"),
-      "export const owner = \"agent\";\\nexport const enabled = true;\\n");
+      'export const owner = "agent";\nexport const enabled = true;\n');
     assert.deepEqual(
-      execFileSync("git", ["-C", directory, "diff", "--name-only"], { encoding: "utf8" }).trim().split("\\n").sort(),
+      execFileSync("git", ["-C", directory, "diff", "--name-only"], { encoding: "utf8" }).trim().split("\n").sort(),
       allowed.slice().sort(),
     );
     execFileSync("git", ["-C", directory, "diff", "--check"]);
