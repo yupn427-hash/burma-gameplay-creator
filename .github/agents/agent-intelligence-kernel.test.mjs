@@ -116,7 +116,7 @@ test("structured edits generate a Git patch that passes check, applies cleanly, 
       { path: allowed[0], find: "export const attempts = 1;", replace: "export const attempts = 2;" },
       { path: allowed[1], find: "export const enabled = false;", replace: "export const enabled = true;" },
     ], allowed, readSource);
-    assert.deepEqual(built.paths, allowed);
+    assert.deepEqual(built.paths, allowed.slice().sort());
     assert.match(built.patch, /^diff --git a\/src\/agent-state\.mjs b\/src\/agent-state\.mjs/m);
     assert.match(built.patch, /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m);
     assert.match(built.patch, /-export const attempts = 1;/);
