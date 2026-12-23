@@ -22,7 +22,6 @@ const DANGEROUS_PATTERNS = [
   { severity: "high", name: "Shell command execution", pattern: /\b(?:execSync|exec)\s*\(/ },
   { severity: "medium", name: "SQL template interpolation requires manual review", pattern: /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[^;\n]*\$\{/i },
   { severity: "high", name: "JavaScript URL in executable or static content", pattern: /javascript\s*:/i },
-  { severity: "high", name: "Inline HTML or SVG event handler", pattern: /\bon(?:load|error|click|mouseover|focus|blur|submit)\s*=/i },
   { severity: "high", name: "SVG foreignObject element", pattern: /<\s*foreignObject\b/i },
   { severity: "medium", name: "Inline script element in static markup", pattern: /<\s*script\b/i },
   { severity: "high", name: "External XML entity declaration", pattern: /<!ENTITY\s+[^>]+(?:SYSTEM|PUBLIC)\s+["']/i },
@@ -51,6 +50,22 @@ function executableSource(path) {
   return /\.(?:[cm]?[jt]sx?|[cm]?js|json|css|ya?ml|html|svg|xml)$/i.test(path);
 }
 
+function inlineEventHandlerRule(path) {
+  const markup = /\.(?:html|svg|xml)$/i.test(path);
+  const jsx = /\.(?:jsx|tsx)$/i.test(path);
+  if (!markup && !jsx) return null;
+  return {
+    severity: "high",
+    name: "Inline HTML or SVG event handler",
+    // HTML/SVG/XML attributes are case-insensitive. In JSX, only lowercase
+    // DOM-style attributes are suspicious; React camelCase handlers such as
+    // onClick={handler} are normal framework props and must not block CI.
+    pattern: markup
+      ? /\bon(?:load|error|click|mouseover|focus|blur|submit)\s*=/i
+      : /\bon(?:load|error|click|mouseover|focus|blur|submit)\s*=/,
+  };
+}
+
 const SHELL_PATTERNS = [
   { severity: "high", name: "Remote installer piped to shell", pattern: /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash)\b/i },
   { severity: "critical", name: "Destructive root filesystem command", pattern: /\brm\s+-rf\s+\/(?:\s|$)/i },
@@ -76,7 +91,9 @@ export function scanAddedLines(unifiedDiff) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
         const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
-        const patterns = workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
+        const inlineEventRule = inlineEventHandlerRule(file);
+        const basePatterns = workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
+        const patterns = inlineEventRule ? [...basePatterns, inlineEventRule] : basePatterns;
         for (const item of patterns) {
           if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
           if (item.pattern.test(added)) {
@@ -111,7 +128,9 @@ export function scanSourceFiles(files) {
   const findings = [];
   for (const file of files) {
     if (!sourceExtension(file.path)) continue;
-    const patterns = workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file.path) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
+    const inlineEventRule = inlineEventHandlerRule(file.path);
+    const basePatterns = workflowSource(file.path) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file.path) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file.path) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
+    const patterns = inlineEventRule ? [...basePatterns, inlineEventRule] : basePatterns;
     const lines = file.content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];

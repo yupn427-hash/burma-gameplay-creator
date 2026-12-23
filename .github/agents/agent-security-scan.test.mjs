@@ -209,3 +209,48 @@ test("scanSourceFiles applies static markup and shell policies consistently", as
   assert.ok(report.findings.some((item) => item.vulnerability === "Inline script element in static markup"));
   assert.ok(report.findings.some((item) => item.vulnerability === "Remote installer piped to shell"));
 });
+
+
+test("does not block standard React JSX event-handler props", () => {
+  const report = scanAddedLines([
+    "+++ b/src/routes/example.tsx",
+    "@@ -0,0 +1,2 @@",
+    "+<button onClick={handleClick} onFocus={handleFocus}>Run</button>",
+    "+<RunButton onClick={generate} onCancel={task.cancel} />",
+  ].join("\n"));
+  assert.equal(report.gate, "PASS");
+  assert.deepEqual(report.findings, []);
+});
+
+test("continues blocking lowercase inline event attributes in JSX and HTML/SVG/XML", () => {
+  const report = scanAddedLines([
+    "+++ b/src/routes/example.tsx",
+    "@@ -0,0 +1 @@",
+    "+<img src=x onerror=alert(1) />",
+    "+++ b/public/index.html",
+    "@@ -0,0 +1 @@",
+    "+<img src=x onerror=alert(1)>",
+    "+++ b/public/icon.svg",
+    "@@ -0,0 +1 @@",
+    "+<svg onload=alert(1) />",
+    "+++ b/docs/external.xml",
+    "@@ -0,0 +1 @@",
+    "+<node onclick='alert(1)' />",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.filter((item) => item.vulnerability === "Inline HTML or SVG event handler").length, 4);
+});
+
+test("source-file scan distinguishes React JSX props from lowercase inline event attributes", async () => {
+  const { scanSourceFiles } = await import("./agent-security-scan.mjs");
+  const safe = scanSourceFiles([
+    { path: "src/routes/safe.tsx", content: "<button onClick={handleClick} />" },
+  ]);
+  assert.equal(safe.gate, "PASS");
+  const unsafe = scanSourceFiles([
+    { path: "src/routes/unsafe.tsx", content: "<img onerror=alert(1) />" },
+    { path: "public/index.html", content: "<img onerror=alert(1)>" },
+  ]);
+  assert.equal(unsafe.gate, "BLOCK");
+  assert.equal(unsafe.findings.filter((item) => item.vulnerability === "Inline HTML or SVG event handler").length, 2);
+});
