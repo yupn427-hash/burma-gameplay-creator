@@ -1355,7 +1355,8 @@ jobs:
           fs.writeFileSync("node-test-results.json", JSON.stringify(results, null, 2) + "\n");
           if (failed) fs.writeFileSync("node-test-failed", "true\n");
           NODE
-            if [ -f node-test-failed ]; then test_status=1; fi
+            node_status=$?
+            if [ "$node_status" -ne 0 ] || [ -f node-test-failed ]; then test_status=1; fi
           else
             test_status=$install_status
             cp install.log test.log
