@@ -81,7 +81,7 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.doesNotMatch(generation, /runQwenCode/);
   assert.doesNotMatch(generation, /qwen-code-runtime/);
   assert.doesNotMatch(generation, /Qwen Code/);
-  assert.match(generation, /generativelanguage/);
+  assert.match(generation, /callAgentJson/);
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
   assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
@@ -207,7 +207,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply", "--recount", "--check/);
-  assert.match(kernel, /Never truncate source lines/);
+  assert.match(workflow, /Never truncate source lines/);
 });
 test("PM and Architect retry malformed model responses with the secondary provider", async () => {
   const workflow = await readWorkflow();
