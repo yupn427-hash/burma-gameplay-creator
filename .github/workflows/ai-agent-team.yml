@@ -468,6 +468,9 @@ jobs:
           function buildSourceContext(file,content,taskText,budget) {
             return buildAgentSourceContext(file,content,taskText,budget);
           }
+          const checkedOutHead=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+          const sourceRemoteHead=execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).trim().split(/\s+/)[0];
+          if(!sourceRemoteHead||sourceRemoteHead!==checkedOutHead)throw Error("Checked-out main does not match origin/main before model generation; refusing stale source context.");
           const taskText=[plan.goal,...plan.acceptance_criteria].join(" ");
           const chunks=unique.map(file=>{
             if(!isAllowedAgentPath(file))throw Error("PM selected a prohibited path: "+file);
@@ -511,7 +514,7 @@ jobs:
           if(result.no_change!==true){
             const baseHead=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
             const remoteHead=()=>execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).trim().split(/\s+/)[0];
-            const baseRemote=remoteHead();
+            const baseRemote=sourceRemoteHead;
             const validateAndCheck=patch=>{
               const headers=[...patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
               if(!headers.length)throw Error("Patch has no standard diff file headers.");
