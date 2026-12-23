@@ -31,6 +31,8 @@ test("rejects renames, duplicates, protected paths, traversal and missing hunk h
   assert.throws(() => validateUnifiedPatch(patch + patch, [".github/agents/sample.mjs"]), /duplicate/);
   assert.throws(() => validateUnifiedPatch(patch.replace("b/.github/agents/sample.mjs", "b/.github/agents/other.mjs"), [".github/agents/sample.mjs"]), /Renames/);
   assert.throws(() => validateUnifiedPatch(patch, [".github/workflows/ai-agent-team.yml"]), /allowlist/);
+  const traversalPatch = patch.replaceAll(".github/agents/sample.mjs", "../escape.mjs");
+  assert.throws(() => validateUnifiedPatch(traversalPatch, ["../escape.mjs"]), /protected or outside/);
   assert.throws(() => validateUnifiedPatch(patch.replace("@@ -1,1 +1,1 @@", "@@ malformed @@"), [".github/agents/sample.mjs"]), /hunk/);
 });
 
