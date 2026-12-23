@@ -11,7 +11,7 @@ The workflow supports four owner-governed entry paths:
 - **Issue opened:** the repository Owner opens an issue whose title starts with `app-issue-`.
 - **Issue labeled:** the repository Owner adds `agent:run` or `agent-task` to an issue.
 - **Direct manual run:** the Owner starts **Actions → AI Agent Team → Run workflow** and supplies an issue number.
-- **Queue run:** the Owner starts the same workflow and leaves `issue_number` blank, or the daily schedule starts it automatically at **00:47 UTC**.
+- **Queue run:** the Owner starts the same workflow and leaves `issue_number` blank, or the schedule starts it every six hours at 00:00, 06:00, 12:00 and 18:00 UTC.
 
 The queue path performs the following operations in order:
 
@@ -66,7 +66,7 @@ Specialist routing is deterministic and advisory. Specialist advice cannot expan
 
 **Process the next ready queue task:** open the same workflow, leave `issue_number` blank, and run it. The scheduled queue path uses the same entry point.
 
-**Inspect progress:** review the AI Agent Team run summary, its task-context artifact, the linked task issue, pull request checks and the latest checkpoint comment on issue #78.
+**Inspect progress:** review the AI Agent Team run summary, its task-context artifact, the linked task issue, pull request checks and the latest checkpoint comment on issue #78. Provider diagnostics are emitted as role, selected provider/model, attempt count and fallback failure categories; API keys, prompts and raw provider responses are not included in those diagnostics.
 
 The scheduled queue implementation is covered by offline policy and handoff tests. Do not describe the system as fully autonomous until a live scheduled/manual run demonstrates checkpoint restoration, task claim, same-run artifact verification, execution, final reconciliation and subsequent resume.
 

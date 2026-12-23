@@ -534,12 +534,25 @@ export async function callAgentJson({
           throw new Error(route.provider + " response failed the Agent role schema" + detail + ".");
         }
       }
+      const fallbackChain = Object.freeze(failures.map(({ provider, model, status, category }) =>
+        Object.freeze({ provider, model, status, category })
+      ));
+      const routeDiagnostics = Object.freeze({
+        role,
+        provider: route.provider,
+        model: route.model,
+        attempts: failures.length + 1,
+        fallback_used: failures.length > 0,
+        fallback_chain: fallbackChain,
+      });
+      console.log("[agent-provider-route] " + JSON.stringify(routeDiagnostics));
       return Object.freeze({
         result,
         provider: route.provider,
         model: route.model,
         attempts: failures.length + 1,
         fallback_used: failures.length > 0,
+        fallback_chain: fallbackChain,
       });
     } catch (error) {
       const category = classifyFailure(route.provider, error);
@@ -610,7 +623,9 @@ export async function callAgentPayload({
     choices: [{ message: { content: serialized } }],
     __provider: response.provider,
     __model: response.model,
+    __attempts: response.attempts,
     __fallback_used: response.fallback_used,
+    __fallback_chain: response.fallback_chain,
   });
 }
 

@@ -861,3 +861,11 @@ test("queue prepare recovers stale tasks before claim and reports dependency dia
   assert.ok(dispatcher.includes('candidate.id + " (" + candidate.status + ")'));
   assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs prepare"));
 });
+
+test("scheduled queue documentation matches the six-hour UTC workflow schedule", async () => {
+  const workflow = await readWorkflow();
+  const documentation = await readFile(new URL("./README.md", import.meta.url), "utf8");
+  assert.ok(workflow.includes('cron: "0 */6 * * *"'));
+  assert.match(documentation, /every six hours at 00:00, 06:00, 12:00 and 18:00 UTC/);
+  assert.doesNotMatch(documentation, /00:47 UTC/);
+});
