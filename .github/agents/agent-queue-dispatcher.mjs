@@ -495,7 +495,7 @@ async function finalizeQueue(context) {
     ["QA", process.env.AGENT_STAGE_QA],
     ["Security", process.env.AGENT_STAGE_SECURITY],
     ["Debugger", process.env.AGENT_STAGE_DEBUGGER],
-    ["Release / PR", process.env.AGENT_STAGE_RELEASE],
+    ["Release job", process.env.AGENT_STAGE_RELEASE],
     ["Resume guidance", process.env.AGENT_STAGE_RESUME],
   ];
   writeSummary([
