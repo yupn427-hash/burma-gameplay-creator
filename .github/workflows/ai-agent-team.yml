@@ -529,7 +529,7 @@ jobs:
             if (value.no_change === true) {
               if (!Array.isArray(value.edits) || value.edits.length !== 0) return "no-change response must have an empty edits array";
               try {
-                validateAgentNoChangeEvidence(value, allowed, plan.acceptance_criteria.length, (file) => sources.get(file));
+                validateAgentNoChangeEvidence({ ...value, patch: "" }, allowed, plan.acceptance_criteria.length, (file) => sources.get(file));
                 return true;
               } catch (error) {
                 return String(error?.message || "no-change evidence is invalid");
@@ -567,7 +567,7 @@ jobs:
           function createAndCheckPatch(candidate) {
             if (candidate.no_change === true) {
               const evidence = validateAgentNoChangeEvidence(
-                candidate, allowed, plan.acceptance_criteria.length, (file) => sources.get(file)
+                { ...candidate, patch: "" }, allowed, plan.acceptance_criteria.length, (file) => sources.get(file)
               );
               return { noChange: true, evidence };
             }
