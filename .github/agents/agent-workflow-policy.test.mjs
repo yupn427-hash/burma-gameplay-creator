@@ -882,8 +882,8 @@ test("scheduled queue documentation matches the six-hour UTC workflow schedule",
 
 test("QA rejects missing, blank and malformed TEST_STATUS before numeric conversion", async () => {
   const workflow = await readWorkflow();
-  const qaStart = workflow.indexOf("\\n  qa:");
-  const securityStart = workflow.indexOf("\\n  security-gate:", qaStart);
+  const qaStart = workflow.indexOf("\n  qa:");
+  const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
   assert.ok(qa.includes('typeof process.env.TEST_STATUS !== "string"'));
   assert.ok(qa.indexOf("typeof process.env.TEST_STATUS") < qa.indexOf("Number(process.env.TEST_STATUS)"));

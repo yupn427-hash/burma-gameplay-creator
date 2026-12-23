@@ -171,12 +171,13 @@ test("uses exact file and test title for Node test-runner evidence", () => {
     source_quote: 'test("Feature returns the expected value")',
     criterion_checks: [],
   });
-  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = 'test("Feature returns the expected value")';
+  const nodeTestSource = 'test("Feature returns the expected value", () => { assert.equal(feature(), 1); });';
+  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = nodeTestSource;
   const result = evaluateAcceptanceEvidence({
     plan: nodePlan, evidence: nodeEvidenceDoc, testStatus: 0,
     testLog: "Node tests completed", testResults: nodeEvidence,
     readFile: (file) => file === ".github/agents/example.test.mjs"
-      ? 'test("Feature returns the expected value")'
+      ? nodeTestSource
       : original[file],
   });
   assert.equal(result.items[0].status, "passed");
