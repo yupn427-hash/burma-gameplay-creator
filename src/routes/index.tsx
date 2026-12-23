@@ -648,14 +648,14 @@ function Home() {
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
               MY GAMING AI AGENT <span className="text-white/40">/</span> CREATOR COMMAND CENTER
             </div>
-            <h1 className="max-w-2xl font-display text-[2.15rem] font-black leading-[.98] tracking-[-.045em] text-white sm:text-5xl lg:text-6xl">
+            <h1 className="max-w-2xl font-display text-[2rem] font-black leading-[1.1] tracking-[-.04em] text-white sm:text-5xl lg:text-6xl sm:leading-[.98]">
               PLAY WITH<br /><span className="text-primary [text-shadow:0_0_34px_rgba(163,230,53,.2)]">PURPOSE.</span><br />CREATE WITH AI.
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200/85 sm:text-base">
               {en ? "Your all-in-one gaming creator workspace. Plan smarter, create faster, and turn gameplay into content worth sharing." : "Gaming Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ AI Tools တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။ Idea ရှာဖွေခြင်းကနေ Content ဖန်တီးခြင်း၊ တိုးတက်မှုစီမံခြင်းအထိ ပိုမိုစနစ်ကျစွာ လုပ်ဆောင်လိုက်ပါ။"}
             </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Link to="/ideas" search={{ game: "" }} className="esports-action group inline-flex items-center gap-2 px-5 py-3.5 text-sm font-extrabold shadow-lg shadow-primary/15">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/ideas" search={{ game: "" }} className="esports-action group inline-flex w-full items-center justify-center gap-2 px-5 py-4 text-sm font-extrabold shadow-lg shadow-primary/15 sm:w-auto">
                 <Sparkles className="h-4 w-4" /> {en ? "Create with AI" : "AI နဲ့ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
             </div>
