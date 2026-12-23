@@ -360,7 +360,7 @@ export function buildCompleteAgentSourceContext(file, content) {
   if (typeof file !== "string" || !file.trim() || typeof content !== "string") {
     throw new Error("Complete agent source-context inputs are invalid.");
   }
-  const lineCount = content.split(/\\r?\\n/).length;
+  const lineCount = content.split(/\r?\n/).length;
   return "===== COMPLETE SOURCE FILE: " + file + " (" + lineCount + " lines) =====\\n" + content;
 }
 
