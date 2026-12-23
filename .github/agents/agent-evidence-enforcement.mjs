@@ -60,7 +60,7 @@ function assertEvidenceShape(plan, evidence) {
       if (!check || !plan.acceptance_criteria.includes(check.criterion) ||
           !nonEmpty(check.test_path) || !isTestPath(check.test_path) ||
           !plan.review_files.includes(check.test_path) ||
-          !nonEmpty(check.test_name) || !nonEmpty(check.test_quote)) {
+          !nonEmpty(check.test_name) || !nonEmpty(check.test_quote) || !check.test_quote.includes(check.test_name)) {
         throw new Error("Criterion evidence must map to an exact planned test path, test name and source quote: " + audit.path);
       }
       coveredCriteria.push(check.criterion);
