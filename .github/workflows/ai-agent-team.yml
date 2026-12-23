@@ -1373,6 +1373,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: agent-specialists
+      - uses: actions/download-artifact@v4
+        with:
+          name: agent-dev-evidence
+          path: /tmp/dev-evidence
       - name: Security Gate - validate exact diff scope and deterministic findings
         id: security
         env:
@@ -1387,6 +1391,7 @@ jobs:
           import fs from "node:fs";
           import { execFileSync } from "node:child_process";
           import { scanAddedLines } from "./.github/agents/agent-security-scan.mjs";
+          import { validateDeveloperEvidence } from "./.github/agents/agent-evidence-enforcement.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
           const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
           const diff = fs.readFileSync("/tmp/security.diff", "utf8");
@@ -1408,6 +1413,18 @@ jobs:
           if (scan.gate !== "PASS") issues.push("Deterministic source scan found blocking security patterns.");
           const commitSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
           const baseSha = execFileSync("git", ["merge-base", "origin/main", "HEAD"], { encoding: "utf8" }).trim();
+          try {
+            const devEvidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+            if (devEvidence.base_sha !== baseSha) throw new Error("DEV evidence base SHA does not match the candidate branch merge base.");
+            validateDeveloperEvidence({
+              plan,
+              evidence: devEvidence,
+              changedFiles: devEvidence.changed_files,
+              readOriginalFile: (file) => execFileSync("git", ["show", baseSha + ":" + file], { encoding: "utf8" })
+            });
+          } catch (error) {
+            issues.push("Independent Security Gate rejected incomplete or unverifiable DEV evidence: " + String(error?.message || error));
+          }
           const result = {
             schema_version: 1,
             reviewer: "deterministic-agent-security",
