@@ -29,12 +29,12 @@ const CLOUDFLARE_ACCOUNT = "a".repeat(32);
 test("complete source context preserves every source character without an artificial budget", () => {
   const source = Array.from({ length: 320 }, (_, index) =>
     "export const sourceLine" + index + " = \"" + "x".repeat(120) + "\";",
-  ).join("\\n");
+  ).join("\n");
   const context = buildCompleteAgentSourceContext("src/large-agent.mjs", source);
   assert.ok(context.length > 17000);
-  assert.match(context, /^===== COMPLETE SOURCE FILE: src\\/large-agent\\.mjs \\(320 lines\\) =====\\n/);
+  assert.ok(context.startsWith("===== COMPLETE SOURCE FILE: src/large-agent.mjs (320 lines) =====\n"));
   assert.ok(context.endsWith(source));
-  assert.equal(context.slice(context.indexOf("\\n") + 1), source);
+  assert.equal(context.slice(context.indexOf("\n") + 1), source);
 });
 
 test("source context builder preserves complete verbatim source lines in contiguous windows", () => {
