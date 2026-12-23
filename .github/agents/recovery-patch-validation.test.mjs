@@ -28,7 +28,7 @@ test("validates complete unified diff metadata and exact allowlist", () => {
 });
 
 test("rejects renames, duplicates, protected paths, traversal and missing hunk headers", () => {
-  assert.throws(() => validateUnifiedPatch(patch.replaceAll(".github/agents/sample.mjs", ".github/agents/other.mjs"), [".github/agents/other.mjs"]), /headers|hunk/);
+  assert.throws(() => validateUnifiedPatch(patch.replace("b/.github/agents/sample.mjs", "b/.github/agents/other.mjs"), [".github/agents/other.mjs"]), /headers|hunk/);
   assert.throws(() => validateUnifiedPatch(patch.replace("b/.github/agents/sample.mjs", "b/.github/agents/other.mjs"), [".github/agents/sample.mjs"]), /Renames/);
   assert.throws(() => validateUnifiedPatch(patch, [".github/workflows/ai-agent-team.yml"]), /allowlist/);
   assert.throws(() => validateUnifiedPatch(patch.replace("@@ -1,1 +1,1 @@", "@@ malformed @@"), [".github/agents/sample.mjs"]), /hunk/);
