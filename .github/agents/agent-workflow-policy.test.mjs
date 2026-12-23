@@ -176,7 +176,8 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
   assert.match(recovery, /EXACT SOURCE CONTEXT/);
-  assert.match(recovery, /fresh\.length > 18000/);
+  assert.match(recovery, /buildCompleteAgentSourceContext\(file, current\)/);
+  assert.doesNotMatch(recovery, /fresh\.length > 18000/);
   assert.match(recovery, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
   assert.match(recovery, /git", \["apply", "--check", "--recount"/);
   assert.match(recovery, /validateUnifiedPatch\(built\.patch, allowed\)/);
