@@ -322,14 +322,12 @@ export function AgentTaskCenter() {
         <textarea id="agent-task-input" value={taskText} onChange={(event) => setTaskText(event.target.value)} maxLength={4000} rows={3}
           placeholder={en ? "Example: Improve Voice-over Studio mobile audio export and accessibility." : "ဥပမာ - Voice-over Studio ကို ဖုန်းမှာ သုံးရပိုကောင်းအောင် ပြင်ပေးပါ။"}
           className="field min-h-24 w-full resize-y rounded-xl p-3 text-sm leading-6" disabled={sending} />
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[11px] text-muted-foreground">{en ? "Do not include passwords, API keys or private credentials." : "Password နဲ့ API Key လျှို့ဝှက်စာသားတွေ မထည့်ပါနဲ့။"} · {taskText.length}/4000</p>
           <div className="flex flex-wrap items-center gap-2">
-            {canSendToGitHub && (
-              <button type="button" onClick={() => void runLocalTask()} disabled={sending || taskText.trim().length < 5} className="esports-outline inline-flex min-h-11 items-center justify-center gap-2 px-4 py-3 text-xs font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50">
-                <ShieldCheck className="h-4 w-4 text-primary" /> {en ? "Local Plan" : "Plan အရင်ကြည့်မည်"}
-              </button>
-            )}
+            <button type="button" onClick={() => void runLocalTask()} disabled={sending || taskText.trim().length < 5} className="esports-outline inline-flex min-h-11 items-center justify-center gap-2 px-4 py-3 text-xs font-bold text-foreground disabled:cursor-not-allowed disabled:opacity-50">
+              <ShieldCheck className="h-4 w-4 text-primary" /> {en ? "Local Plan" : "Plan အရင်ကြည့်မည်"}
+            </button>
             <button type="submit" disabled={sending || taskText.trim().length < 5} className="esports-action inline-flex min-h-11 items-center justify-center gap-2 px-5 py-3 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-50">
               <Bot className="h-4 w-4" /> {sending
                 ? (en ? "Sending..." : "ပို့နေသည်...")
