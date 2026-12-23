@@ -10,8 +10,10 @@ const resumeDrillPath = new URL("../workflows/agent-team-resume-drill.yml", impo
 function jobBlock(workflow, name) {
   const start = workflow.indexOf("\n  " + name + ":");
   assert.ok(start >= 0, "Missing workflow job: " + name);
-  const next = workflow.indexOf("\n  ", start + 4);
-  return workflow.slice(start, next < 0 ? workflow.length : next);
+  const nextPattern = /\n  [a-z][a-z0-9_-]*:\n/g;
+  nextPattern.lastIndex = start + 1;
+  const next = nextPattern.exec(workflow);
+  return workflow.slice(start, next ? next.index : workflow.length);
 }
 
 test("live queue execution remains connected from claim through QA, Security, Release and reconciliation", async () => {
