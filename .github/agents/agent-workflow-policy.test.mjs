@@ -476,16 +476,18 @@ test("scheduled provider-free maintenance remains read-only and independent of m
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const devStart = workflow.indexOf("\n  dev:");
-  const qaStart = workflow.indexOf("\n  qa:", devStart);
   const recoveryStart = workflow.indexOf("\n  recovery:");
-  const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
-  const dev = workflow.slice(devStart, qaStart);
-  const recovery = workflow.slice(recoveryStart, recoveryEnd);
+  const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
+  const dev = workflow.slice(devStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, qaStart);
   assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
-  assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
+  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(recovery, /validateAppliedPaths/);
+  assert.match(helper, /new Set\(paths\)\.size !== paths\.length/);
 });
 
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
@@ -496,9 +498,12 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
   assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\|\|!declared\.has\(file\)\)/);
-  assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
-  assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
+  assert.match(recovery, /changedPaths:\[\.\.\.trackedChanged,\.\.\.untracked\]/);
+  assert.match(recovery, /patchPaths:patchInfo\.paths/);
+  assert.match(recovery, /allowedPaths:allowed/);
+  assert.match(recovery, /invalidFileTypes/);
+  assert.match(recovery, /git",\["add","--",\.\.\.changed\]/);
 });
 
 test("DEV and Peer Consultation bound source context across large allowlists", async () => {
@@ -522,39 +527,41 @@ test("Recovery allocates a bounded source budget across the full PM allowlist", 
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.ok(recovery.includes("const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));"));
-  assert.ok(recovery.includes("buildSourceContext(p,fs.readFileSync(p,\"utf8\"),taskText,sourceBudget)"));
+  assert.ok(recovery.includes("buildSourceContext(file,fs.readFileSync(file,\"utf8\"),taskText,sourceBudget)"));
   assert.doesNotMatch(recovery, /p\.endsWith\("\.test\.tsx"\)\?5000:13000/);
-  assert.match(recovery, /source.length>18000/);
+  assert.match(recovery, /fresh\.length>18000/);
+  assert.match(recovery, /currentSource=buildFreshSourceContext\(\)/);
 });
 
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /function isUnifiedDiff/);
-  assert.ok(recovery.includes("diff --git a/"));
-  assert.ok(recovery.includes("@@ -"));
-  assert.match(recovery, /isUnifiedDiff\(result\.patch\)/);
+  assert.match(recovery, /validateUnifiedPatch/);
+  assert.match(helper, /diff --git/);
+  assert.match(helper, /@@/);
   assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery.patch"));
   assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery-result.json"));
+  assert.ok(recovery.includes(".agent-recovery-diagnostics/applied-files.json"));
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.match(recovery, /retention-days: 30/);
 });
 
-test("Recovery retries one malformed unified diff and uploads diagnostics", async () => {
+test("Recovery rebuilds source context and retries one rejected patch before failing closed", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.match(recovery, /PATCH REGENERATION REQUIRED/);
-  assert.match(recovery, /git",\\["apply","--check","--recount"/);
+  assert.match(recovery, /git",\["apply","--check","--recount"/);
   assert.match(recovery, /preferredProvider/);
   assert.match(recovery, /buildFreshSourceContext/);
   assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
-  assert.doesNotMatch(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /assertSourceRevisionUnchanged/);
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
