@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import {
   callAgentJson,
   buildAgentSourceContext,
+  validateAgentSourceEdits,
+  applyAgentSourceEdits,
+  buildAgentUnifiedPatch,
   validateAgentNoChangeEvidence,
   AGENT_TEAM_STRUCTURE,
   callAgentPayload,
@@ -58,6 +61,44 @@ test("source context builder rejects invalid budgets and non-string inputs", () 
     () => buildAgentSourceContext("src/" + "x".repeat(300) + ".ts", "source", "task", 256),
     /header/,
   );
+});
+
+
+test("structured source edits require exact unique source matches and an approved path", () => {
+  const source = "const greeting = \"hello world\";\nconst count = 1;\n";
+  const allowed = ["src/example.mjs"];
+  const readSource = (file) => file === allowed[0] ? source : "";
+  const edits = [{ path: allowed[0], find: "const count = 1;", replace: "const count = 2;" }];
+  assert.deepEqual(validateAgentSourceEdits(edits, allowed, readSource), edits);
+  assert.equal(applyAgentSourceEdits(edits, allowed, readSource).get(allowed[0]),
+    "const greeting = \"hello world\";\nconst count = 2;\n");
+  assert.throws(() => validateAgentSourceEdits([
+    { path: allowed[0], find: "const greeting", replace: "const welcome" },
+  ], allowed, readSource), /at least 8|exact source match/);
+  assert.throws(() => validateAgentSourceEdits([
+    { path: "src/other.mjs", find: "const count = 1;", replace: "const count = 2;" },
+  ], allowed, readSource), /invalid path/);
+  assert.throws(() => validateAgentSourceEdits([
+    { path: allowed[0], find: "const count = 1;", replace: "const count = 2;" },
+    { path: allowed[0], find: "const count = 1;", replace: "const count = 3;" },
+  ], allowed, readSource), /duplicate exact-match/);
+});
+
+test("structured source edits reject ambiguous matches and build a deterministic applicable Git patch", () => {
+  const source = "export const status = \"pending\";\nexport const attempts = 1;\n";
+  const allowed = ["src/agent-state.mjs"];
+  const readSource = () => source;
+  assert.throws(() => validateAgentSourceEdits([
+    { path: allowed[0], find: "export const", replace: "export let" },
+  ], allowed, readSource), /exactly once/);
+  const built = buildAgentUnifiedPatch([
+    { path: allowed[0], find: "export const attempts = 1;", replace: "export const attempts = 2;" },
+  ], allowed, readSource);
+  assert.deepEqual(built.paths, allowed);
+  assert.match(built.patch, /^diff --git a\/src\/agent-state\.mjs b\/src\/agent-state\.mjs/m);
+  assert.match(built.patch, /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m);
+  assert.match(built.patch, /-export const attempts = 1;/);
+  assert.match(built.patch, /\+export const attempts = 2;/);
 });
 
 test("no-change outcomes require exact quotes from allowed source files for every acceptance criterion", () => {
