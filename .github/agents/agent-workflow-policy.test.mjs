@@ -529,7 +529,7 @@ test("Recovery allocates a bounded source budget across the full PM allowlist", 
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.ok(recovery.includes("const sourceBudget = Math.max(2500, Math.floor(14000 / allowed.length));"));
-  assert.ok(recovery.includes("buildAgentSourceContext(file, sources.get(file), taskText, sourceBudget)"));
+  assert.ok(recovery.includes("buildAgentSourceContext(file, current, taskText, perFileBudget)"));
   assert.match(recovery, /fresh\.length > 18000/);
   assert.match(recovery, /buildFreshSourceContext\(\)/);
 });
