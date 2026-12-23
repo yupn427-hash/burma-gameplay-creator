@@ -1,0 +1,63 @@
+name: Gemini vs Groq Coding Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_benchmark:
+        description: "Run matched provider requests against isolated coding fixtures."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gemini-groq-coding-benchmark
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Compare Gemini and Groq on identical coding tasks
+    if: ${{ inputs.confirm_benchmark }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Check out benchmark source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify both provider credentials are configured
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$GEMINI_API_KEY" || { echo "::error::GEMINI_API_KEY is not configured."; exit 1; }
+          test -n "$GROQ_API_KEY" || { echo "::error::GROQ_API_KEY is not configured."; exit 1; }
+
+      - name: Run matched coding benchmark
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BENCHMARK_OUTPUT: /tmp/gemini-groq-coding-benchmark.json
+        run: node .github/agents/gemini-groq-coding-benchmark.mjs
+
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gemini-groq-coding-benchmark-${{ github.run_id }}
+          path: |
+            /tmp/gemini-groq-coding-benchmark.json
+            /tmp/gemini-groq-coding-benchmark.md
+          if-no-files-found: warn
+          retention-days: 30

@@ -163,8 +163,9 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
 });
 
 
-test("Recovery Agent runs after DEV failure with full source and exact PM allowlist", async () => {
+test("Recovery Agent runs after DEV failure with rebuilt source and exact PM allowlist", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0);
@@ -174,13 +175,15 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
-  assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
-  assert.match(recovery, /source.length>18000/);
-  assert.match(recovery, /git",\["apply","--recount","--check"/);
-  assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
+  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
+  assert.match(recovery, /fresh\.length>18000/);
+  assert.match(recovery, /git",\["apply","--check","--recount"/);
+  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(recovery, /validateAppliedPaths/);
   assert.match(recovery, /force-with-lease/);
-  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
   assert.match(recovery, /preferredProvider/);
+  assert.match(helper, /exact PM allowlist/);
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
 
@@ -193,7 +196,8 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.doesNotMatch(kernel, /sourceLines\[index\]\.slice/);
   assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
   assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
-  assert.match(workflow, /source.length>18000/);
+  assert.match(workflow, /fresh.length>18000/);
+  assert.match(workflow, /refreshedChunks.length>18000/);
   assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
   assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
@@ -476,16 +480,18 @@ test("scheduled provider-free maintenance remains read-only and independent of m
 
 test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const devStart = workflow.indexOf("\n  dev:");
-  const qaStart = workflow.indexOf("\n  qa:", devStart);
   const recoveryStart = workflow.indexOf("\n  recovery:");
-  const recoveryEnd = workflow.indexOf("\n  qa:", recoveryStart);
-  const dev = workflow.slice(devStart, qaStart);
-  const recovery = workflow.slice(recoveryStart, recoveryEnd);
+  const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
+  const dev = workflow.slice(devStart, recoveryStart);
+  const recovery = workflow.slice(recoveryStart, qaStart);
   assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
   assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
-  assert.match(recovery, /actual\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
+  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(recovery, /validateAppliedPaths/);
+  assert.match(helper, /new Set\(paths\)\.size !== paths\.length/);
 });
 
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
@@ -496,9 +502,12 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
   assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\|\|!declared\.has\(file\)\)/);
-  assert.match(recovery, /changed\.some\(\(file\)=>!allowed\.includes\(file\)\)/);
   assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
-  assert.match(recovery, /Applied Recovery patch is empty or outside PM allowlist/);
+  assert.match(recovery, /changedPaths:\[\.\.\.trackedChanged,\.\.\.untracked\]/);
+  assert.match(recovery, /patchPaths:patchInfo\.paths/);
+  assert.match(recovery, /allowedPaths:allowed/);
+  assert.match(recovery, /invalidFileTypes/);
+  assert.match(recovery, /git",\["add","--",\.\.\.changed\]/);
 });
 
 test("DEV and Peer Consultation bound source context across large allowlists", async () => {
@@ -522,36 +531,41 @@ test("Recovery allocates a bounded source budget across the full PM allowlist", 
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
   assert.ok(recovery.includes("const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));"));
-  assert.ok(recovery.includes("buildSourceContext(p,fs.readFileSync(p,\"utf8\"),taskText,sourceBudget)"));
+  assert.ok(recovery.includes("buildSourceContext(file,fs.readFileSync(file,\"utf8\"),taskText,sourceBudget)"));
   assert.doesNotMatch(recovery, /p\.endsWith\("\.test\.tsx"\)\?5000:13000/);
-  assert.match(recovery, /source.length>18000/);
+  assert.match(recovery, /fresh\.length>18000/);
+  assert.match(recovery, /currentSource=buildFreshSourceContext\(\)/);
 });
 
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /function isUnifiedDiff/);
-  assert.ok(recovery.includes("diff --git a/"));
-  assert.ok(recovery.includes("@@ -"));
-  assert.match(recovery, /isUnifiedDiff\(result\.patch\)/);
+  assert.match(recovery, /validateUnifiedPatch/);
+  assert.match(helper, /diff --git/);
+  assert.match(helper, /@@/);
   assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery.patch"));
   assert.ok(recovery.includes(".agent-recovery-diagnostics/recovery-result.json"));
+  assert.ok(recovery.includes(".agent-recovery-diagnostics/applied-files.json"));
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.match(recovery, /retention-days: 30/);
 });
 
-test("Recovery retries one malformed unified diff and uploads diagnostics", async () => {
+test("Recovery rebuilds source context and retries one rejected patch before failing closed", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
-  assert.match(recovery, /git apply --recount --check/);
+  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
+  assert.match(recovery, /git",\["apply","--check","--recount"/);
   assert.match(recovery, /preferredProvider/);
+  assert.match(recovery, /buildFreshSourceContext/);
+  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
+  assert.match(recovery, /assertSourceRevisionUnchanged/);
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
@@ -816,4 +830,41 @@ test("Agent Team workflow avoids regex, schema, patch-newline and Release scan r
   assert.ok(release.includes("scanAddedLines(diff)"));
   assert.ok(release.includes('fs.existsSync("architecture.json")'));
   assert.doesNotMatch(workflow, /node-version:\s*24\.24\.0/);
+});
+
+
+
+test("DEV excludes only downloaded control artifacts from untracked source changes", async () => {
+  const workflow = await readWorkflow();
+  const applyStart = workflow.indexOf("name: Validate allowlist and apply patch in clean environment");
+  const commitStart = workflow.indexOf("name: Commit and push Issue branch", applyStart);
+  assert.ok(applyStart >= 0 && commitStart > applyStart);
+  const apply = workflow.slice(applyStart, commitStart);
+  assert.ok(apply.includes('const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);'));
+  assert.ok(apply.includes('.filter((file)=>Boolean(file)&&!generatedControlFiles.has(file))'));
+  assert.ok(apply.includes('const changed=[...new Set([...trackedChanged,...untracked])].sort()'));
+});
+
+test("queue context artifact upload explicitly includes hidden files", async () => {
+  const workflow = await readWorkflow();
+  const uploadStart = workflow.indexOf("name: Upload verified queue context");
+  assert.ok(uploadStart >= 0);
+  const upload = workflow.slice(uploadStart, uploadStart + 900);
+  assert.ok(upload.includes("path: .agent-queue-context/"));
+  assert.ok(upload.includes("include-hidden-files: true"));
+});
+
+
+test("queue prepare recovers stale tasks before claim and reports dependency diagnostics when no task is ready", async () => {
+  const workflow = await readWorkflow();
+  const dispatcher = await readFile(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  const prepareStart = dispatcher.indexOf("async function prepareQueueTask(context)");
+  const claimStart = dispatcher.indexOf('runNode("task-queue.mjs", ["claim"])', prepareStart);
+  const recoveryStart = dispatcher.indexOf('runNode("task-queue.mjs", ["recover-stale"])', prepareStart);
+  const diagnosticStart = dispatcher.indexOf('runNode("task-queue.mjs", ["diagnose"])', prepareStart);
+  assert.ok(prepareStart >= 0 && recoveryStart > prepareStart && claimStart > recoveryStart);
+  assert.ok(diagnosticStart > claimStart);
+  assert.ok(dispatcher.includes('diagnostics.summary'));
+  assert.ok(dispatcher.includes('candidate.id + " (" + candidate.status + ")'));
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs prepare"));
 });

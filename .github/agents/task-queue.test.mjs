@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { validateTaskQueue } from "./task-queue.mjs";
+import { buildQueueDiagnostics, validateTaskQueue } from "./task-queue.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./task-queue.mjs", import.meta.url));
 const baseTask = (id, extra = {}) => ({
@@ -299,6 +299,7 @@ test("recovers stale in-progress tasks with exponential backoff and does not rec
   assert.equal(result.status, 0, result.stderr);
   const task = (await readQueue(root)).tasks[0];
   assert.equal(task.status, "retry_wait");
+  assert.equal(task.claimed_by, undefined);
   assert.ok(Date.parse(task.retry_after) > Date.now());
   assert.match(task.last_error, /Recovered stale/);
   assert.match(task.checkpoint, /^initial/);
@@ -614,4 +615,76 @@ test("blocks failed-run recovery when the bounded attempt budget is exhausted", 
   assert.equal(task.retry_after, null);
   assert.equal(task.claimed_by, undefined);
   assert.match(task.blocked_reason, /Maximum automatic attempts reached/);
+});
+
+
+test("stale recovery is a no-op for fresh and terminal tasks", async (t) => {
+  const recent = new Date().toISOString();
+  const root = await fixture([
+    baseTask("fresh-running", { status: "in_progress", attempt_count: 1, updated_at: recent, claimed_by: "github-actions:100" }),
+    baseTask("cancelled-task", { status: "cancelled", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" }),
+    baseTask("blocked-task", { status: "blocked", attempt_count: 4, updated_at: "2000-01-01T00:00:00.000Z" }),
+    baseTask("validation-task", { status: "awaiting_validation", attempt_count: 1, updated_at: "2000-01-01T00:00:00.000Z" }),
+  ]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout.trim()), { recovered: 0, task_ids: [] });
+  const queue = await readQueue(root);
+  assert.equal(queue.tasks.find((task) => task.id === "fresh-running").status, "in_progress");
+  assert.equal(queue.tasks.find((task) => task.id === "fresh-running").claimed_by, "github-actions:100");
+  assert.equal(queue.tasks.find((task) => task.id === "cancelled-task").status, "cancelled");
+  assert.equal(queue.tasks.find((task) => task.id === "blocked-task").status, "blocked");
+  assert.equal(queue.tasks.find((task) => task.id === "validation-task").status, "awaiting_validation");
+});
+
+test("queue diagnostics explain dependency statuses without mutating the queue", () => {
+  const queue = {
+    schema_version: 1,
+    tasks: [
+      baseTask("parent-wait", { status: "blocked" }),
+      baseTask("parent-cancel", { status: "cancelled" }),
+      baseTask("child-queued", { dependencies: ["parent-wait", "parent-cancel"] }),
+      baseTask("retry-later", { status: "retry_wait", retry_after: "2099-01-01T00:00:00.000Z" }),
+      baseTask("ready-task"),
+    ],
+  };
+  const diagnostics = buildQueueDiagnostics(queue, Date.parse("2026-12-23T00:00:00.000Z"));
+  assert.equal(diagnostics.ready_count, 1);
+  assert.equal(diagnostics.candidate_count, 3);
+  const child = diagnostics.candidates.find((candidate) => candidate.id === "child-queued");
+  assert.deepEqual(child.reasons, [{
+    type: "dependencies",
+    tasks: [
+      { id: "parent-wait", status: "blocked" },
+      { id: "parent-cancel", status: "cancelled" },
+    ],
+  }]);
+  const retry = diagnostics.candidates.find((candidate) => candidate.id === "retry-later");
+  assert.equal(retry.reasons[0].type, "retry_window");
+  assert.equal(queue.tasks.find((task) => task.id === "parent-cancel").status, "cancelled");
+});
+
+
+test("stale recovery blocks rather than retries a task that already has implementation evidence", async (t) => {
+  const root = await fixture([baseTask("stale-with-pr", {
+    status: "in_progress",
+    attempt_count: 1,
+    updated_at: "2000-01-01T00:00:00.000Z",
+    claimed_by: "github-actions:54321",
+    pr_url: "https://github.com/acme/repo/pull/42",
+    commit_sha: "abc123",
+    checkpoint: "implementation checkpoint",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.equal(task.pr_url, "https://github.com/acme/repo/pull/42");
+  assert.equal(task.commit_sha, "abc123");
+  assert.equal(task.claimed_by, undefined);
+  assert.match(task.blocked_reason, /owner validation is required/);
+  assert.match(task.checkpoint, /automatic retry was withheld/);
 });

@@ -335,6 +335,14 @@ async function prepareQueueTask(context) {
   await restoreQueue(context);
   await collectAndReconcile(context);
 
+  const recoveryOutput = runNode("task-queue.mjs", ["recover-stale"]);
+  let recovery;
+  try {
+    recovery = JSON.parse(recoveryOutput);
+  } catch {
+    throw new Error("Stale task recovery command returned invalid JSON.");
+  }
+
   if (process.env.HAS_MODEL_PROVIDER !== "true") {
     persistCheckpoint(context, { reason: "no configured model provider; no task was claimed" });
     writeOutputs({
@@ -350,6 +358,7 @@ async function prepareQueueTask(context) {
       "## Agent Team queue",
       "",
       "No task was claimed because no supported model provider secret is configured.",
+      "Stale task recovery: " + recovery.recovered + " task(s).",
       "Queue state was reconciled and checkpointed without consuming an attempt.",
     ]);
     return;
@@ -363,7 +372,14 @@ async function prepareQueueTask(context) {
     throw new Error("Task queue claim command returned invalid JSON.");
   }
   if (claim.claimed !== true || !claim.task) {
-    persistCheckpoint(context, { reason: "no ready task was available" });
+    const diagnosticOutput = runNode("task-queue.mjs", ["diagnose"]);
+    let diagnostics;
+    try {
+      diagnostics = JSON.parse(diagnosticOutput);
+    } catch {
+      throw new Error("Queue dependency diagnostics command returned invalid JSON.");
+    }
+    persistCheckpoint(context, { reason: "no ready task was available; " + diagnostics.summary });
     writeOutputs({
       authorized: "false",
       queue_mode: "true",
@@ -377,6 +393,14 @@ async function prepareQueueTask(context) {
       "## Agent Team queue",
       "",
       "No task is currently ready. No provider call or task attempt was consumed.",
+      "Stale task recovery: " + recovery.recovered + " task(s).",
+      diagnostics.summary,
+      ...diagnostics.candidates.slice(0, 20).map((candidate) => {
+        const reasons = candidate.reasons.map((reason) => reason.type === "dependencies"
+          ? "dependencies " + reason.tasks.map((task) => task.id + "=" + task.status).join(", ")
+          : "retry after " + reason.retry_after).join("; ");
+        return "- " + candidate.id + " (" + candidate.status + "): " + (candidate.ready ? "ready" : reasons);
+      }),
     ]);
     return;
   }
@@ -461,11 +485,33 @@ async function finalizeQueue(context) {
     taskId,
     reason: "post-execution reconciliation; final run status is reconciled on the next scheduled cycle",
   });
+  const stages = [
+    ["Queue claim", process.env.AGENT_STAGE_PREPARE],
+    ["PM planning", process.env.AGENT_STAGE_PM],
+    ["Architecture", process.env.AGENT_STAGE_ARCHITECT],
+    ["DEV implementation", process.env.AGENT_STAGE_DEV],
+    ["Peer consultation", process.env.AGENT_STAGE_PEER],
+    ["Recovery", process.env.AGENT_STAGE_RECOVERY],
+    ["QA", process.env.AGENT_STAGE_QA],
+    ["Security", process.env.AGENT_STAGE_SECURITY],
+    ["Debugger", process.env.AGENT_STAGE_DEBUGGER],
+    ["Release job", process.env.AGENT_STAGE_RELEASE],
+    ["Resume guidance", process.env.AGENT_STAGE_RESUME],
+  ];
   writeSummary([
     "## Agent Team queue reconciliation",
     "",
     "- Reconciled task: " + (taskId || "none"),
     "- Workflow run: " + context.runId,
+    "",
+    "### End-to-end stage evidence",
+    ...stages.map(([name, result]) => "- " + name + ": " + (result || "unknown")),
+    "- QA verdict: " + (process.env.AGENT_QA_PASSED || "unknown"),
+    "- Security verdict: " + (process.env.AGENT_SECURITY_SAFE || "unknown"),
+    "- Release job result: " + (process.env.AGENT_RELEASE_PR_RESULT || "unknown"),
+    "- Created/reused PR: " + (process.env.AGENT_RELEASE_PR_URL || "not created"),
+    "",
+    "- Queue reconciliation: completed; durable checkpoint persisted after stage collection.",
     "- Completion remains evidence-based; merge and deployment remain owner-controlled.",
   ]);
 }
