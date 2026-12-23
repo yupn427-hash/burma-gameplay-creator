@@ -1330,7 +1330,36 @@ jobs:
           set +e
           bun install --frozen-lockfile --ignore-scripts > install.log 2>&1
           install_status=$?
-          if [ "$install_status" -eq 0 ]; then bun run test -- --run --reporter=verbose > test.log 2>&1; test_status=$?; else test_status=$install_status; cp install.log test.log; fi
+          if [ "$install_status" -eq 0 ]; then
+            bun run test -- --run --reporter=json --outputFile=vitest-results.json > test.log 2>&1
+            test_status=$?
+            node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { spawnSync } from "node:child_process";
+          const evidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+          const paths = [...new Set(evidence.file_audits.flatMap((audit) => audit.criterion_checks.map((check) => check.test_path)).filter((path) => path.endsWith(".mjs")))];
+          const results = {};
+          let failed = false;
+          for (const path of paths) {
+            if (path.startsWith("/") || path.split("/").includes("..")) throw new Error("Unsafe mapped Node test path: " + path);
+            const run = spawnSync(process.execPath, ["--test", "--test-reporter=json", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+            let parsed;
+            try { parsed = JSON.parse(run.stdout); }
+            catch { parsed = null; }
+            results[path] = parsed;
+            if (run.status !== 0 || !parsed || parsed.success !== true) {
+              failed = true;
+              fs.appendFileSync("test.log", "\nNode test failed or returned malformed JSON for " + path + "\n" + String(run.stderr || run.stdout || ""));
+            }
+          }
+          fs.writeFileSync("node-test-results.json", JSON.stringify(results, null, 2) + "\n");
+          if (failed) fs.writeFileSync("node-test-failed", "true\n");
+          NODE
+            if [ -f node-test-failed ]; then test_status=1; fi
+          else
+            test_status=$install_status
+            cp install.log test.log
+          fi
           echo "test_status=$test_status" >> "$GITHUB_OUTPUT"
           echo "Vitest exit code: $test_status"
           exit 0
@@ -1349,11 +1378,16 @@ jobs:
           const lines = log.split(/\r?\n/);
           const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
           const evidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+          let vitest = null;
+          let node = {};
+          try { vitest = JSON.parse(fs.readFileSync("vitest-results.json", "utf8")); } catch {}
+          try { node = JSON.parse(fs.readFileSync("node-test-results.json", "utf8")); } catch {}
           const acceptance = evaluateAcceptanceEvidence({
             plan,
             evidence,
             testStatus,
             testLog: log,
+            testResults: { vitest, node },
             readFile: (file) => fs.readFileSync(file, "utf8")
           });
           const diagnostics = lines.filter((line) => /not ok|FAIL|failed|error|Error:|AssertionError|# tests|# pass|# fail/i.test(line)).slice(-80);
@@ -1363,7 +1397,7 @@ jobs:
             failed_tests: passed ? [] : [...(diagnostics.length ? diagnostics : lines.slice(-40)), ...acceptance.blockers],
             acceptance_matrix: acceptance,
             log_path: "test.log",
-            source: "verbose-vitest-and-criteria-evidence"
+            source: "structured-vitest-node-and-criteria-evidence"
           };
           fs.writeFileSync("qa.json", JSON.stringify(result, null, 2) + "\n");
           fs.writeFileSync("fail.json", JSON.stringify({ ...result, last_100_lines: lines.slice(-100) }, null, 2) + "\n");
@@ -1376,6 +1410,8 @@ jobs:
           name: agent-qa-evidence
           path: |
             test.log
+            vitest-results.json
+            node-test-results.json
             fail.json
             qa.json
           if-no-files-found: warn
@@ -1683,7 +1719,23 @@ jobs:
         run: |
           set -euo pipefail
           bun install --frozen-lockfile --ignore-scripts
-          bun run test -- --run --reporter=verbose > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
+          bun run test -- --run --reporter=json --outputFile=/tmp/release-vitest-results.json > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import { spawnSync } from "node:child_process";
+          const evidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+          const paths = [...new Set(evidence.file_audits.flatMap((audit) => audit.criterion_checks.map((check) => check.test_path)).filter((path) => path.endsWith(".mjs")))];
+          const results = {};
+          for (const path of paths) {
+            if (path.startsWith("/") || path.split("/").includes("..")) throw new Error("Unsafe mapped Node test path: " + path);
+            const run = spawnSync(process.execPath, ["--test", "--test-reporter=json", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+            let parsed;
+            try { parsed = JSON.parse(run.stdout); } catch { parsed = null; }
+            results[path] = parsed;
+            if (run.status !== 0 || !parsed || parsed.success !== true) throw new Error("Mapped Node test failed or returned malformed JSON: " + path + "\n" + String(run.stderr || run.stdout || ""));
+          }
+          fs.writeFileSync("/tmp/release-node-test-results.json", JSON.stringify(results, null, 2) + "\n");
+          NODE
           git diff origin/main...HEAD --unified=0 > /tmp/release-security.diff
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -1696,6 +1748,10 @@ jobs:
             evidence: devEvidence,
             testStatus: 0,
             testLog: fs.readFileSync("/tmp/release-test.log", "utf8"),
+            testResults: {
+              vitest: JSON.parse(fs.readFileSync("/tmp/release-vitest-results.json", "utf8")),
+              node: JSON.parse(fs.readFileSync("/tmp/release-node-test-results.json", "utf8"))
+            },
             readFile: (file) => fs.readFileSync(file, "utf8")
           });
           if (!acceptance.passed) {
