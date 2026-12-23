@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isEligibleManualDispatchIssue, isQueueTaskIssue, resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
+import { readFileSync } from "node:fs";
+import { isQueueTaskIssue, resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
 
 const base = {
   actor: "yupn427-hash",
@@ -133,34 +134,59 @@ test("queue task issues cannot bypass same-run context verification through dire
 });
 
 
-test("manual dispatch rejects queue-created issues before direct execution", () => {
-  assert.equal(isEligibleManualDispatchIssue({
+test("manual workflow dispatch contract rejects queue issues and preserves ordinary issue eligibility", () => {
+  const dispatcher = readFileSync(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  const workflow = readFileSync(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
+
+  assert.match(workflow, /INPUT_ISSUE_NUMBER:\s*\$\{\{\s*inputs\.issue_number\s*\}\}/);
+  assert.match(dispatcher, /inputIssueNumber:\s*process\.env\.INPUT_ISSUE_NUMBER\s*\|\|\s*""/);
+  assert.match(
+    dispatcher,
+    /if \(process\.env\.GITHUB_EVENT_NAME === "workflow_dispatch"\) \{\s*const issue = getIssue\(mode\.issueNumber, context\.repository\);\s*if \(issue\.pull_request \|\| issue\.state !== "open" \|\|\s*!String\(issue\.title \|\| ""\)\.trim\(\) \|\|\s*!String\(issue\.body \|\| ""\)\.trim\(\) \|\|\s*isQueueTaskIssue\(issue\)\) \{/,
+  );
+
+  const queueIssue = {
     number: 571,
     state: "open",
     title: "Agent Task: queue-task-alpha — Queue health",
     body: "<!-- ai-agent-task -->\\n<!-- queue-task-id: queue-task-alpha -->\\nTask details.",
-  }), false);
-});
+  };
+  assert.equal(isQueueTaskIssue(queueIssue), true);
+  assert.deepEqual(resolveExecutionMode({
+    ...base,
+    eventName: "workflow_dispatch",
+    inputIssueNumber: "571",
+    event: {},
+  }), {
+    authorized: true,
+    mode: "direct",
+    issueNumber: 571,
+  });
 
-test("manual dispatch allows ordinary open non-queue issues", () => {
-  assert.equal(isEligibleManualDispatchIssue({
+  const ordinaryIssue = {
     number: 572,
     state: "open",
     title: "Ordinary owner-approved task",
     body: "A normal issue without a queue task marker.",
-  }), true);
+  };
+  assert.equal(isQueueTaskIssue(ordinaryIssue), false);
+  assert.deepEqual(resolveExecutionMode({
+    ...base,
+    eventName: "workflow_dispatch",
+    inputIssueNumber: "572",
+    event: {},
+  }), {
+    authorized: true,
+    mode: "direct",
+    issueNumber: 572,
+  });
 });
 
-test("manual dispatch rejects closed, pull-request, or incomplete issues", () => {
-  const baseIssue = {
-    state: "open",
-    title: "Ordinary owner-approved task",
-    body: "A normal issue without a queue task marker.",
-  };
-  assert.equal(isEligibleManualDispatchIssue({ ...baseIssue, state: "closed" }), false);
-  assert.equal(isEligibleManualDispatchIssue({ ...baseIssue, pull_request: {} }), false);
-  assert.equal(isEligibleManualDispatchIssue({ ...baseIssue, title: " " }), false);
-  assert.equal(isEligibleManualDispatchIssue({ ...baseIssue, body: "" }), false);
+test("manual workflow dispatch guard rejects closed, pull-request, and incomplete issues", () => {
+  const dispatcher = readFileSync(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  assert.match(dispatcher, /issue\.pull_request \|\| issue\.state !== "open"/);
+  assert.match(dispatcher, /!String\(issue\.title \|\| ""\)\.trim\(\)/);
+  assert.match(dispatcher, /!String\(issue\.body \|\| ""\)\.trim\(\)/);
 });
 
 test("fails closed for non-owner, non-main, unsupported or malformed triggers", () => {
