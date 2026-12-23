@@ -462,6 +462,7 @@ jobs:
             buildAgentSourceContext,
             buildAgentUnifiedPatch,
             callAgentJson,
+            resolveAgentModelRoute,
             validateAgentNoChangeEvidence
           } from "./.github/agents/agent-intelligence-kernel.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
@@ -558,6 +559,12 @@ jobs:
               validateResult: validateResponse
             });
           }
+          function chooseAlternateProvider(role, currentProvider) {
+            const alternate = resolveAgentModelRoute(role, process.env)
+              .find((route) => route.provider !== currentProvider);
+            if (!alternate) throw new Error("No independent alternate provider is configured for the bounded " + role + " regeneration.");
+            return alternate.provider;
+          }
           function assertSourceUnchanged() {
             const currentHead = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
             if (currentHead !== baseHead || remoteHead() !== baseRemote) {
@@ -600,7 +607,7 @@ jobs:
               "APPROVED FILES:\n" + allowed.join("\n"),
               "FRESH SOURCE CONTEXT:\n" + freshContext
             ].join("\n\n");
-            const alternateProvider = routed.provider === "gemini" ? "groq" : "gemini";
+            const alternateProvider = chooseAlternateProvider("developer", routed.provider);
             const repair = await requestEdits(retryPrompt, alternateProvider);
             result = repair.result;
             routed = repair;
@@ -1000,7 +1007,8 @@ jobs:
           import {
             buildAgentSourceContext,
             buildAgentUnifiedPatch,
-            callAgentJson
+            callAgentJson,
+            resolveAgentModelRoute
           } from "./.github/agents/agent-intelligence-kernel.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
           import { execFileSync } from "node:child_process";
@@ -1098,6 +1106,12 @@ jobs:
               validateResult: validateResponse
             });
           }
+          function chooseAlternateProvider(role, currentProvider) {
+            const alternate = resolveAgentModelRoute(role, process.env)
+              .find((route) => route.provider !== currentProvider);
+            if (!alternate) throw new Error("No independent alternate provider is configured for the bounded " + role + " regeneration.");
+            return alternate.provider;
+          }
           function assertSourceUnchanged() {
             assertSourceRevisionUnchanged({
               expectedHead: baseHead,
@@ -1135,7 +1149,7 @@ jobs:
               "APPROVED FILES:\n" + allowed.join("\n"),
               "FRESH SOURCE CONTEXT:\n" + freshContext
             ].join("\n\n");
-            const alternateProvider = routed.provider === "gemini" ? "groq" : "gemini";
+            const alternateProvider = chooseAlternateProvider("recovery", routed.provider);
             const repair = await requestEdits(retryPrompt, alternateProvider);
             result = repair.result;
             routed = repair;
