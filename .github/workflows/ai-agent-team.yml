@@ -456,6 +456,7 @@ jobs:
           import fs from "node:fs";
           import {
             buildCompleteAgentSourceContext,
+            applyAgentSourceEdits,
             buildAgentUnifiedPatch,
             callAgentJson,
             resolveAgentModelRoute,
@@ -555,7 +556,12 @@ jobs:
             }
             try {
               const proposedChanged = value.no_change ? [] : [...new Set(value.edits.map((edit) => edit.path))];
-              validateDeveloperEvidence({ plan, evidence: value.evidence, changedFiles: proposedChanged, readOriginalFile: (file) => sources.get(file) });
+              const candidateSources = value.no_change ? new Map() : applyAgentSourceEdits(value.edits, allowed, (file) => sources.get(file));
+              validateDeveloperEvidence({
+                plan, evidence: value.evidence, changedFiles: proposedChanged,
+                readOriginalFile: (file) => sources.get(file),
+                readCandidateFile: (file) => candidateSources.get(file) ?? sources.get(file)
+              });
               return true;
             } catch (error) {
               return String(error?.message || "developer evidence failed deterministic validation");
@@ -625,11 +631,13 @@ jobs:
             console.log("DEV structured-edit retry passed exact-source Git preflight.");
           }
 
+          const candidateSources = patchInfo.noChange ? new Map() : applyAgentSourceEdits(result.edits, allowed, (file) => sources.get(file));
           const validatedEvidence = validateDeveloperEvidence({
             plan,
             evidence: result.evidence,
             changedFiles: patchInfo.paths || [],
-            readOriginalFile: (file) => sources.get(file)
+            readOriginalFile: (file) => sources.get(file),
+            readCandidateFile: (file) => candidateSources.get(file) ?? sources.get(file)
           });
           fs.writeFileSync("/tmp/dev-evidence.json", JSON.stringify({ ...validatedEvidence, base_sha: baseHead }, null, 2) + "\n");
           if (patchInfo.noChange) {
@@ -1022,6 +1030,7 @@ jobs:
           import fs from "node:fs";
           import {
             buildCompleteAgentSourceContext,
+            applyAgentSourceEdits,
             buildAgentUnifiedPatch,
             callAgentJson,
             resolveAgentModelRoute
@@ -1131,11 +1140,13 @@ jobs:
               return "each Recovery edit must contain only path, find and replace string fields";
             }
             try {
+              const candidateSources = applyAgentSourceEdits(value.edits, allowed, (file) => sources.get(file));
               validateDeveloperEvidence({
                 plan,
                 evidence: value.evidence,
                 changedFiles: [...new Set(value.edits.map((edit) => edit.path))],
-                readOriginalFile: (file) => sources.get(file)
+                readOriginalFile: (file) => sources.get(file),
+                readCandidateFile: (file) => candidateSources.get(file) ?? sources.get(file)
               });
               return true;
             } catch (error) {
@@ -1212,11 +1223,13 @@ jobs:
             }, null, 2));
             console.log("Recovery structured-edit retry passed exact-source Git preflight.");
           }
+          const candidateSources = applyAgentSourceEdits(result.edits, allowed, (file) => sources.get(file));
           const validatedEvidence = validateDeveloperEvidence({
             plan,
             evidence: result.evidence,
             changedFiles: patchInfo.paths,
-            readOriginalFile: (file) => sources.get(file)
+            readOriginalFile: (file) => sources.get(file),
+            readCandidateFile: (file) => candidateSources.get(file) ?? sources.get(file)
           });
           fs.writeFileSync("/tmp/dev-evidence.json", JSON.stringify({ ...validatedEvidence, base_sha: baseHead }, null, 2) + "\n");
           console.log("Recovery structured patch metadata: " + JSON.stringify({
@@ -1385,8 +1398,11 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import { evaluateAcceptanceEvidence } from "./.github/agents/agent-evidence-enforcement.mjs";
+          if (typeof process.env.TEST_STATUS !== "string" ||
+              !/^(?:0|[1-9]\d*)$/.test(process.env.TEST_STATUS)) {
+            throw new Error("QA test step did not provide a non-empty, non-negative integer exit code.");
+          }
           const testStatus = Number(process.env.TEST_STATUS);
-          if (!Number.isInteger(testStatus)) throw new Error("QA test step did not provide a valid exit code.");
           const log = fs.readFileSync("test.log", "utf8");
           const lines = log.split(/\r?\n/);
           const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
@@ -1505,7 +1521,8 @@ jobs:
               plan,
               evidence: devEvidence,
               changedFiles: devEvidence.changed_files,
-              readOriginalFile: (file) => execFileSync("git", ["show", baseSha + ":" + file], { encoding: "utf8" })
+              readOriginalFile: (file) => execFileSync("git", ["show", baseSha + ":" + file], { encoding: "utf8" }),
+              readCandidateFile: (file) => fs.readFileSync(file, "utf8")
             });
           } catch (error) {
             issues.push("Independent Security Gate rejected incomplete or unverifiable DEV evidence: " + String(error?.message || error));
