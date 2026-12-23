@@ -99,6 +99,12 @@ export function isQueueTaskIssue(issue) {
     /<!-- queue-task-id: [a-z0-9][a-z0-9-]{2,63} -->/.test(issue.body);
 }
 
+export function isEligibleManualDispatchIssue(issue) {
+  return !(issue?.pull_request || issue?.state !== "open" ||
+    !String(issue?.title || "").trim() || !String(issue?.body || "").trim() ||
+    isQueueTaskIssue(issue));
+}
+
 export function resolveExecutionMode({
   eventName,
   actor,
@@ -545,9 +551,7 @@ async function main() {
     if (mode.mode === "direct") {
       if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") {
         const issue = getIssue(mode.issueNumber, context.repository);
-        if (issue.pull_request || issue.state !== "open" ||
-            !String(issue.title || "").trim() || !String(issue.body || "").trim() ||
-            isQueueTaskIssue(issue)) {
+        if (!isEligibleManualDispatchIssue(issue)) {
           writeOutputs({
             authorized: "false",
             queue_mode: "false",
