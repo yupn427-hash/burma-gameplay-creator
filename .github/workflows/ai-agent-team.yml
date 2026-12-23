@@ -1447,6 +1447,11 @@ jobs:
           try {
             const devEvidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
             if (devEvidence.base_sha !== baseSha) throw new Error("DEV evidence base SHA does not match the candidate branch merge base.");
+            const evidenceChanged = [...new Set(devEvidence.changed_files || [])].sort();
+            const actualChanged = [...new Set(changedFiles)].sort();
+            if (JSON.stringify(evidenceChanged) !== JSON.stringify(actualChanged)) {
+              throw new Error("Candidate diff paths do not exactly match the files audited by DEV/Recovery.");
+            }
             validateDeveloperEvidence({
               plan,
               evidence: devEvidence,
