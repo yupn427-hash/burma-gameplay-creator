@@ -1399,6 +1399,8 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
+    outputs:
+      pr_url: ${{ steps.publish.outputs.pr_url }}
     steps:
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -1443,6 +1445,7 @@ jobs:
           console.log("Final added-line security scan passed.");
           NODE
       - name: Release Agent - generate PR summary with AI and open PR
+        id: publish
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -1486,6 +1489,7 @@ jobs:
           }else{
             pr=execFileSync("gh",["pr","create","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--title",result.title,"--body",body],{encoding:"utf8"}).trim();
           }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,"pr_url="+pr+"\\n");
           const comment="Agent Team completed its run.\n\nPR: "+pr+"\n\nTest result: "+result.tests+"\n\nLearning Log for the next Issue:\n"+result.learning_log+"\n\nHuman review and merge required. No production deployment was performed.";
           execFileSync("gh",["issue","comment",process.env.ISSUE_NUMBER,"--repo",process.env.GH_REPOSITORY,"--body",comment],{stdio:"inherit"});
           NODE
@@ -1605,4 +1609,5 @@ jobs:
           AGENT_QA_PASSED: ${{ needs.qa.outputs.passed }}
           AGENT_SECURITY_SAFE: ${{ needs.security-gate.outputs.is_safe }}
           AGENT_RELEASE_PR_RESULT: ${{ needs.release.result }}
+          AGENT_RELEASE_PR_URL: ${{ needs.release.outputs.pr_url }}
         run: node .github/agents/agent-queue-dispatcher.mjs finalize
