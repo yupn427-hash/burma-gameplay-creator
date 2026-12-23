@@ -190,8 +190,11 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
   } catch (error) {
     return { passed: false, total: Array.isArray(plan?.acceptance_criteria) ? plan.acceptance_criteria.length : 0, verifiedCount: 0, blockers: [String(error?.message || error)], items: [] };
   }
-  if (!Number.isInteger(Number(testStatus))) blockers.push("The final test process did not provide a valid exit code.");
-  else if (Number(testStatus) !== 0) blockers.push("The final test suite failed with exit code " + String(testStatus) + ".");
+  const validTestStatus = (typeof testStatus === "number" && Number.isInteger(testStatus)) ||
+    (typeof testStatus === "string" && testStatus.trim().length > 0 && Number.isInteger(Number(testStatus)));
+  const exitCode = validTestStatus ? Number(testStatus) : Number.NaN;
+  if (!validTestStatus) blockers.push("The final test process did not provide a valid exit code.");
+  else if (exitCode !== 0) blockers.push("The final test suite failed with exit code " + String(testStatus) + ".");
   if (typeof testLog !== "string" || !testLog.trim()) blockers.push("The final test log is missing.");
   if (!testResults || typeof testResults !== "object" || !testResults.vitest || typeof testResults.vitest !== "object" ||
       !Array.isArray(testResults.vitest.testResults) || !testResults.node || typeof testResults.node !== "object") {
@@ -217,7 +220,7 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
     const observed = testResults && typeof testResults === "object"
       ? findMappedTestResult(check, testResults)
       : { status: "missing", reason: "Structured test results are unavailable." };
-    const passed = Number(testStatus) === 0 && sourceValid && observed.status === "passed";
+    const passed = exitCode === 0 && sourceValid && observed.status === "passed";
     return {
       criterion,
       status: passed ? "passed" : "not_verified",
