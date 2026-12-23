@@ -254,3 +254,80 @@ test("source-file scan distinguishes React JSX props from lowercase inline event
   assert.equal(unsafe.gate, "BLOCK");
   assert.equal(unsafe.findings.filter((item) => item.vulnerability === "Inline HTML or SVG event handler").length, 2);
 });
+
+test("blocks additional dangerous execution paths and flags interpolated SQL for review", () => {
+  const report = scanAddedLines([
+    "+++ b/src/unsafe.ts",
+    "@@ -0,0 +1,4 @@",
+    "+const factory = new Function('return input');",
+    "+document.write(untrustedMarkup);",
+    "+execSync(command);",
+    "+const query = `SELECT * FROM users WHERE id = ${userId}`;",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.deepEqual(
+    report.findings.map((finding) => finding.vulnerability),
+    [
+      "Dynamic Function constructor",
+      "Unsafe HTML injection",
+      "Shell command execution",
+      "SQL template interpolation requires manual review",
+    ],
+  );
+  assert.equal(report.findings[3].severity, "medium");
+});
+
+test("detects AWS and generic credential literals without exposing their values", () => {
+  const awsKey = "AKIA" + "A".repeat(16);
+  const password = "not-a-real-password-literal-123";
+  const report = scanAddedLines([
+    "+++ b/src/config.ts",
+    "@@ -0,0 +1,2 @@",
+    "+const accessKey = \"" + awsKey + "\";",
+    "+const password = \"" + password + "\";",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 2);
+  assert.ok(report.findings.every((finding) => finding.severity === "critical" || finding.severity === "high"));
+  assert.ok(report.findings.every((finding) => !finding.evidence.includes(awsKey) && !finding.evidence.includes(password)));
+});
+
+test("reports exact added-line locations and redacts matched secret content", () => {
+  const token = "ghp_" + "Z".repeat(30);
+  const report = scanAddedLines([
+    "+++ b/src/credentials.ts",
+    "@@ -10,0 +11,2 @@",
+    "+export const token = \"" + token + "\";",
+    "+export const ready = true;",
+  ].join("\n"));
+  assert.equal(report.gate, "BLOCK");
+  assert.equal(report.findings.length, 1);
+  assert.equal(report.findings[0].file, "src/credentials.ts");
+  assert.equal(report.findings[0].line, 11);
+  assert.equal(report.findings[0].vulnerability, "GitHub token literal");
+  assert.equal(report.findings[0].evidence.includes(token), false);
+});
+
+test("detects generic credential assignments in both diff and full-source scans", async () => {
+  const password = "not-a-real-password-literal-123";
+  const diff = scanAddedLines([
+    "+++ b/src/config.ts",
+    "@@ -0,0 +1,1 @@",
+    "+const password = \"" + password + "\";",
+  ].join("\n"));
+  assert.equal(diff.gate, "BLOCK");
+  assert.equal(diff.findings.length, 1);
+  assert.equal(diff.findings[0].vulnerability, "Credential assigned as a literal");
+  assert.equal(diff.findings[0].severity, "high");
+  assert.equal(diff.findings[0].evidence.includes(password), false);
+
+  const { scanSourceFiles } = await import("./agent-security-scan.mjs");
+  const source = scanSourceFiles([{
+    path: "src/config.ts",
+    content: "const password = \"" + password + "\";",
+  }]);
+  assert.equal(source.gate, "BLOCK");
+  assert.equal(source.findings.length, 1);
+  assert.equal(source.findings[0].vulnerability, "Credential assigned as a literal");
+  assert.equal(source.findings[0].evidence.includes(password), false);
+});
