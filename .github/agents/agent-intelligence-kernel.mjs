@@ -507,7 +507,6 @@ export async function callAgentJson({
   const unavailableProviders = new Set();
   const classifyFailure = (provider, error) => {
     const status = Number.isInteger(error?.status) ? error.status : null;
-    const code = String(error?.providerCode || "");
     if (status === 401 || status === 403) return "authentication_or_permission";
     if (status === 429) return "rate_limited";
     if (status !== null && status >= 500) return "provider_unavailable";
