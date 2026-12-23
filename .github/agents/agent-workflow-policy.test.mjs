@@ -819,23 +819,23 @@ test("Agent Team workflow avoids regex, schema, patch-newline and Release scan r
 });
 
 
+
 test("DEV excludes only downloaded control artifacts from untracked source changes", async () => {
   const workflow = await readWorkflow();
-  const devStart = workflow.indexOf("\n  dev:");
-  const qaStart = workflow.indexOf("\n  qa:", devStart);
-  assert.ok(devStart >= 0 && qaStart > devStart);
-  const dev = workflow.slice(devStart, qaStart);
-  assert.ok(dev.includes('const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);'));
-  assert.ok(dev.includes('.filter((file)=>Boolean(file)&&!generatedControlFiles.has(file))'));
-  assert.ok(dev.includes('const changed=[...new Set([...trackedChanged,...untracked])].sort()'));
+  const applyStart = workflow.indexOf("name: Validate allowlist and apply patch in clean environment");
+  const commitStart = workflow.indexOf("name: Commit and push Issue branch", applyStart);
+  assert.ok(applyStart >= 0 && commitStart > applyStart);
+  const apply = workflow.slice(applyStart, commitStart);
+  assert.ok(apply.includes('const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);'));
+  assert.ok(apply.includes('.filter((file)=>Boolean(file)&&!generatedControlFiles.has(file))'));
+  assert.ok(apply.includes('const changed=[...new Set([...trackedChanged,...untracked])].sort()'));
 });
 
 test("queue context artifact upload explicitly includes hidden files", async () => {
   const workflow = await readWorkflow();
   const uploadStart = workflow.indexOf("name: Upload verified queue context");
-  const pmStart = workflow.indexOf("\n  pm:", uploadStart);
-  assert.ok(uploadStart >= 0 && pmStart > uploadStart);
-  const upload = workflow.slice(uploadStart, pmStart);
+  assert.ok(uploadStart >= 0);
+  const upload = workflow.slice(uploadStart, uploadStart + 900);
   assert.ok(upload.includes("path: .agent-queue-context/"));
   assert.ok(upload.includes("include-hidden-files: true"));
 });
