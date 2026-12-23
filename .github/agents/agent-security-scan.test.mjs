@@ -217,7 +217,7 @@ test("does not block standard React JSX event-handler props", () => {
     "@@ -0,0 +1,2 @@",
     "+<button onClick={handleClick} onFocus={handleFocus}>Run</button>",
     "+<RunButton onClick={generate} onCancel={task.cancel} />",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(report.gate, "PASS");
   assert.deepEqual(report.findings, []);
 });
@@ -236,7 +236,7 @@ test("continues blocking lowercase inline event attributes in JSX and HTML/SVG/X
     "+++ b/docs/external.xml",
     "@@ -0,0 +1 @@",
     "+<node onclick='alert(1)' />",
-  ].join("\\n"));
+  ].join("\n"));
   assert.equal(report.gate, "BLOCK");
   assert.equal(report.findings.filter((item) => item.vulnerability === "Inline HTML or SVG event handler").length, 4);
 });
