@@ -74,7 +74,7 @@ test("structured source edits require exact unique source matches and an approve
     "const greeting = \"hello world\";\nconst count = 2;\n");
   assert.throws(() => validateAgentSourceEdits([
     { path: allowed[0], find: "const ", replace: "let " },
-  ], allowed, readSource), /at least 8|exact source match/);
+  ], allowed, readSource), /invalid path, exact-match string/);
   assert.throws(() => validateAgentSourceEdits([
     { path: "src/other.mjs", find: "const count = 1;", replace: "const count = 2;" },
   ], allowed, readSource), /invalid path/);
