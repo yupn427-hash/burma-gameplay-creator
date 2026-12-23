@@ -89,13 +89,56 @@ function isTestDeclarationCall(node) {
   if (ts.isIdentifier(expression)) return expression.text === 'test' || expression.text === 'it';
   return ts.isPropertyAccessExpression(expression) && (expression.name.text === 'test' || expression.name.text === 'it');
 }
+function hasRuntimeSubject(expression) {
+  let found = false;
+  function visit(node) {
+    if (found) return;
+    if (ts.isIdentifier(node) && !["undefined", "NaN", "Infinity"].includes(node.text)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(expression);
+  return found;
+}
+
+function isMeaningfulAssertionCall(node) {
+  if (!ts.isCallExpression(node)) return false;
+  const root = rootIdentifier(node.expression);
+  if (root === "expect" && ts.isPropertyAccessExpression(node.expression) &&
+      /^to[A-Z]/.test(node.expression.name.text)) {
+    let receiver = node.expression.expression;
+    while (ts.isPropertyAccessExpression(receiver) &&
+        ["not", "resolves", "rejects"].includes(receiver.name.text)) {
+      receiver = receiver.expression;
+    }
+    return ts.isCallExpression(receiver) && rootIdentifier(receiver.expression) === "expect" &&
+      receiver.arguments.length > 0 && hasRuntimeSubject(receiver.arguments[0]);
+  }
+  if (root === "assert" && node.arguments.length > 0) {
+    const method = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : "";
+    const methods = new Set([
+      "ok", "equal", "strictEqual", "deepEqual", "deepStrictEqual",
+      "notEqual", "notStrictEqual", "notDeepEqual", "notDeepStrictEqual",
+      "match", "doesNotMatch", "throws", "rejects", "doesNotThrow", "ifError"
+    ]);
+    return (methods.has(method) || ts.isIdentifier(node.expression)) &&
+      hasRuntimeSubject(node.arguments[0]);
+  }
+  return false;
+}
+
 function callbackHasAssertion(callback) {
   if (!callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))) return false;
   let found = false;
   function visit(node) {
     if (found) return;
     if (node !== callback.body && (ts.isFunctionLike(node) || ts.isArrowFunction(node))) return;
-    if (ts.isCallExpression(node)) { const root = rootIdentifier(node.expression); if (root === 'assert' || root === 'expect') { found = true; return; } }
+    if (isMeaningfulAssertionCall(node)) {
+      found = true;
+      return;
+    }
     ts.forEachChild(node, visit);
   }
   visit(callback.body);

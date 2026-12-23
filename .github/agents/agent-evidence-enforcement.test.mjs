@@ -248,3 +248,16 @@ test("recognizes direct Vitest expect assertions and rejects assertions outside 
   assert.doesNotThrow(() => validateDeveloperEvidence({ plan: smallPlan, evidence: makeEvidence(good), changedFiles: ["src/feature.test.ts"], readOriginalFile: (file) => original[file], readCandidateFile: () => good }));
   assert.throws(() => validateDeveloperEvidence({ plan: smallPlan, evidence: makeEvidence(bad), changedFiles: ["src/feature.test.ts"], readOriginalFile: (file) => original[file], readCandidateFile: () => bad }), /executable inline assert\/expect assertion/);
 });
+
+test("rejects assertions that only compare hard-coded constants", () => {
+  const constantAssert = 'test("checks value", () => { assert.equal(1, 1); });';
+  const constantExpect = 'test("checks value", () => { expect(true).toBe(true); });';
+  const smallPlan = { files_to_change: ["src/feature.test.ts"], review_files: ["src/feature.test.ts"], acceptance_criteria: ["checks value"] };
+  const makeEvidence = (source) => ({ schema_version: 1, file_audits: [{ path: "src/feature.test.ts", disposition: "changed", rationale: "Mapped test verifies behavior.", source_quote: original["src/feature.test.ts"].slice(0, 20), criterion_checks: [{ criterion: "checks value", test_path: "src/feature.test.ts", test_name: "checks value", test_quote: source }] }] });
+  for (const source of [constantAssert, constantExpect]) {
+    assert.throws(() => validateDeveloperEvidence({
+      plan: smallPlan, evidence: makeEvidence(source), changedFiles: ["src/feature.test.ts"],
+      readOriginalFile: (file) => original[file], readCandidateFile: () => source,
+    }), /executable inline assert\/expect assertion/);
+  }
+});
