@@ -81,7 +81,7 @@ test("DEV keeps AI credentials out of patch application and GitHub credentials o
   assert.doesNotMatch(generation, /runQwenCode/);
   assert.doesNotMatch(generation, /qwen-code-runtime/);
   assert.doesNotMatch(generation, /Qwen Code/);
-  assert.match(generation, /generativelanguage/);
+  assert.match(generation, /callAgentJson/);
   assert.doesNotMatch(generation, /GH_TOKEN:/);
   assert.doesNotMatch(apply, /GEMINI_API_KEY|GROQ_API_KEY|GH_TOKEN/);
   assert.match(apply, /Patch paths must be a non-empty subset of PM files_to_change/);
@@ -175,48 +175,41 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
-  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
-  assert.match(recovery, /fresh\.length>18000/);
-  assert.match(recovery, /git",\["apply","--check","--recount"/);
-  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(recovery, /EXACT SOURCE CONTEXT/);
+  assert.match(recovery, /buildCompleteAgentSourceContext\(file, current\)/);
+  assert.doesNotMatch(recovery, /fresh\.length > 18000/);
+  assert.match(recovery, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
+  assert.match(recovery, /git", \["apply", "--check", "--recount"/);
+  assert.match(recovery, /validateUnifiedPatch\(built\.patch, allowed\)/);
   assert.match(recovery, /validateAppliedPaths/);
   assert.match(recovery, /force-with-lease/);
-  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
+  assert.match(recovery, /STRUCTURED EDIT REGENERATION REQUIRED/);
   assert.match(recovery, /preferredProvider/);
   assert.match(helper, /exact PM allowlist/);
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
-
-test("DEV, Recovery and Debugger share a hard-bounded relevant source context builder", async () => {
+test("DEV and Recovery provide complete source files while Debugger retains its separate context builder", async () => {
   const workflow = await readWorkflow();
   const kernel = await readKernel();
   assert.match(kernel, /export function buildAgentSourceContext/);
-  assert.match(kernel, /result.length > budget/);
+  assert.match(kernel, /export function buildCompleteAgentSourceContext/);
+  assert.match(kernel, /result\.length > budget/);
   assert.match(kernel, /EXACT SOURCE LINES/);
-  assert.doesNotMatch(kernel, /sourceLines\[index\]\.slice/);
-  assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
-  assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
-  assert.match(workflow, /fresh.length>18000/);
-  assert.match(workflow, /refreshedChunks.length>18000/);
-  assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
-  assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
-  assert.match(workflow, /code.length>16000/);
-  assert.match(workflow, /max_completion_tokens:2048/);
-  assert.match(workflow, /reasoning_effort:"low"/);
-  assert.match(workflow, /function normalizePatch\(value\)/);
-  assert.match(workflow, /DEV patch metadata/);
-  assert.match(workflow, /Recovery patch metadata/);
+  assert.match(kernel, /export function buildAgentUnifiedPatch/);
+  assert.match(kernel, /validateAgentSourceEdits/);
+  assert.match(kernel, /"-C", directory, "diff"/);
+  assert.match(kernel, /exactly once/);
+  assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
+  assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
+  assert.doesNotMatch(workflow, /context\.length > 18000|fresh\.length > 18000|Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
+  assert.doesNotMatch(workflow, /maxOutputTokens|max_completion_tokens|max_tokens/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
-  assert.match(workflow, /const diagnostics = lines\.filter/);
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
-  assert.match(workflow, /apply","--recount","--check/);
-  assert.match(workflow, /Never truncate source lines/i);
-});;
-
-
-
+  assert.match(workflow, /apply", "--check", "--recount/);
+  assert.match(workflow, /Never truncate source lines/);
+});
 test("PM and Architect retry malformed model responses with the secondary provider", async () => {
   const workflow = await readWorkflow();
   const pmStart = workflow.indexOf("\n  pm:");
@@ -311,20 +304,21 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
   assert.match(workflow, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
-  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
-  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']qa["']/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']security["']/);
   assert.match(workflow, /scanAddedLines/);
-  for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
-    assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
-  }
-  assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']pm["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']architect["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']debugger["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']release["']/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']developer["']/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']recovery["']/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
-  assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
+  assert.match(workflow, /PEER CONSULTATIONS \(untrusted hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
 });
-
 test("Agent self-evolution is measurable and cannot change its immutable safety boundary", async () => {
   const workflow = await readWorkflow();
   const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
@@ -359,8 +353,8 @@ test("only model-backed planning, coding and repair roles use provider response 
   for (const marker of [
     'role: "pm"',
     'role:"architect"',
-    'role:"developer"',
-    'role:"recovery"',
+    'role: "developer"',
+    'role: "recovery"',
     'role:"debugger"',
     'role:"release"',
   ]) {
@@ -369,11 +363,10 @@ test("only model-backed planning, coding and repair roles use provider response 
   assert.doesNotMatch(workflow, /role:"qa"|role:"security"/);
   assert.match(workflow, /validatePlan\(value\);\s*return true/);
   assert.match(workflow, /validateArchitecture\(value\);\s*return true/);
-  assert.match(workflow, /validateResult:\(value\)=>typeof value\.patch==="string"/);
-  assert.match(workflow, /validateResult: \(result\) => \["root_causes", "recommended_actions", "risks"\]/);
+  assert.match(workflow, /one to forty structured edits/);
+  assert.match(workflow, /each edit must contain only path, find and replace string fields/);
+  assert.match(workflow, /validateResult:\s*\(result\)\s*=>\s*\["root_causes", "recommended_actions", "risks"\]/);
 });
-
-
 test("editable team structure is loaded by the active workflow and cannot weaken guards", async () => {
   const workflow = await readWorkflow();
   const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
@@ -478,22 +471,26 @@ test("scheduled provider-free maintenance remains read-only and independent of m
   assert.doesNotMatch(workflow, /wrangler\s+deploy|deploy-cloudflare|github-build\.yml/);
 });
 
-test("DEV and Recovery accept minimal non-empty patches within the PM allowlist", async () => {
+test("DEV and Recovery accept minimal non-empty structured edits within the PM allowlist", async () => {
   const workflow = await readWorkflow();
-  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
+  const kernel = await readKernel();
   const devStart = workflow.indexOf("\n  dev:");
   const recoveryStart = workflow.indexOf("\n  recovery:");
   const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
-  assert.match(dev, /A patch must modify only paths from plan\.files_to_change/);
-  assert.match(dev, /unique\.some\(\(file\)=>!allowed\.has\(file\)\)/);
-  assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
-  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(dev, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
+  assert.match(dev, /one to forty structured edits/);
+  assert.match(dev, /exact-source validation/);
+  assert.match(recovery, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
+  assert.match(recovery, /validateUnifiedPatch\(built\.patch, allowed\)/);
   assert.match(recovery, /validateAppliedPaths/);
-  assert.match(helper, /new Set\(paths\)\.size !== paths\.length/);
+  assert.match(dev, /chooseAlternateProvider\("developer", routed\.provider\)/);
+  assert.match(recovery, /chooseAlternateProvider\("recovery", routed\.provider\)/);
+  assert.match(dev, /No independent alternate provider is configured/);
+  assert.match(kernel, /exactly once/);
+  assert.match(kernel, /Deterministic Git patch paths do not match/);
 });
-
 test("DEV and Recovery validate applied changed files as non-empty allowlist subsets", async () => {
   const workflow = await readWorkflow();
   const devStart = workflow.indexOf("\n  dev:");
@@ -501,15 +498,17 @@ test("DEV and Recovery validate applied changed files as non-empty allowlist sub
   const qaStart = workflow.indexOf("\n  qa:", recoveryStart);
   const dev = workflow.slice(devStart, recoveryStart);
   const recovery = workflow.slice(recoveryStart, qaStart);
-  assert.match(dev, /changed\.some\(\(file\)=>!allowed\.has\(file\)\|\|!declared\.has\(file\)\)/);
-  assert.match(dev, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
-  assert.match(recovery, /changedPaths:\[\.\.\.trackedChanged,\.\.\.untracked\]/);
-  assert.match(recovery, /patchPaths:patchInfo\.paths/);
-  assert.match(recovery, /allowedPaths:allowed/);
+  const applyStart = workflow.indexOf("      - name: Validate allowlist and apply patch in clean environment", devStart);
+  const pushStart = workflow.indexOf("      - name: Commit and push Issue branch", applyStart);
+  const apply = workflow.slice(applyStart, pushStart);
+  assert.match(dev, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
+  assert.match(apply, /Applied file list is empty, differs from declared patch paths, or is outside PM allowlist/);
+  assert.match(recovery, /changedPaths: \[\.\.\.trackedChanged, \.\.\.untracked\]/);
+  assert.match(recovery, /patchPaths: patchInfo\.paths/);
+  assert.match(recovery, /allowedPaths: allowed/);
   assert.match(recovery, /invalidFileTypes/);
-  assert.match(recovery, /git",\["add","--",\.\.\.changed\]/);
+  assert.match(recovery, /git", \["add", "--", \.\.\.changed\]/);
 });
-
 test("DEV and Peer Consultation bound source context across large allowlists", async () => {
   const workflow = await readWorkflow();
   const devStart = workflow.indexOf("\n  dev:");
@@ -518,25 +517,23 @@ test("DEV and Peer Consultation bound source context across large allowlists", a
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
-  assert.ok(dev.includes("Math.max(2500,Math.floor(14000/unique.length))"));
+  assert.ok(dev.includes("buildCompleteAgentSourceContext(file, current)"));
+  assert.doesNotMatch(dev, /sourceBudget|perFileBudget|18000/);
   assert.ok(peer.includes("stat.size > 250000"));
   assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
   assert.ok(peer.includes("const ranked = lines.map"));
 });
 
-test("Recovery allocates a bounded source budget across the full PM allowlist", async () => {
+test("Recovery supplies complete source files across the PM allowlist without an artificial context cap", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.ok(recovery.includes("const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));"));
-  assert.ok(recovery.includes("buildSourceContext(file,fs.readFileSync(file,\"utf8\"),taskText,sourceBudget)"));
-  assert.doesNotMatch(recovery, /p\.endsWith\("\.test\.tsx"\)\?5000:13000/);
-  assert.match(recovery, /fresh\.length>18000/);
-  assert.match(recovery, /currentSource=buildFreshSourceContext\(\)/);
+  assert.ok(recovery.includes("buildCompleteAgentSourceContext(file, current)"));
+  assert.doesNotMatch(recovery, /sourceBudget|perFileBudget|fresh\.length > 18000/);
+  assert.match(recovery, /buildFreshSourceContext\(\)/);
 });
-
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
   const workflow = await readWorkflow();
   const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
@@ -554,23 +551,22 @@ test("Recovery validates unified diff headers and stores diagnostics in the work
   assert.match(recovery, /retention-days: 30/);
 });
 
-test("Recovery rebuilds source context and retries one rejected patch before failing closed", async () => {
+test("Recovery rebuilds source context and retries one rejected structured edit before failing closed", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
-  assert.match(recovery, /git",\["apply","--check","--recount"/);
+  assert.match(recovery, /STRUCTURED EDIT REGENERATION REQUIRED/);
+  assert.match(recovery, /git", \["apply", "--check", "--recount"/);
   assert.match(recovery, /preferredProvider/);
   assert.match(recovery, /buildFreshSourceContext/);
-  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
+  assert.match(recovery, /FRESH SOURCE CONTEXT/);
   assert.match(recovery, /assertSourceRevisionUnchanged/);
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
 });
-
 test("Architect does not block a regression plan merely because the requested test assertion is new", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  architect:");
@@ -726,7 +722,7 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(kernel, /export function validateAgentNoChangeEvidence/);
   assert.match(workflow, /no_change \(boolean\)/);
   assert.match(workflow, /evidence \(array\)/);
-  assert.match(workflow, /validateAgentNoChangeEvidence\(result,unique,plan\.acceptance_criteria\.length/);
+  assert.match(workflow, /validateAgentNoChangeEvidence\(\{ \.\.\.value, patch: "" \}, allowed, plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /if \(noChange\)/);
@@ -741,19 +737,17 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /DEV_NO_CHANGE/);
 });
 
-test("DEV emits actionable bounded model-schema diagnostics and concrete JSON examples", async () => {
+test("DEV emits an actionable structured-edit schema and exact-source validation contract", async () => {
   const workflow = await readWorkflow();
   const kernel = await readKernel();
   assert.match(kernel, /typeof validation === "string"/);
   assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
-  assert.match(workflow, /No-change example shape/);
-  assert.match(workflow, /Change example shape/);
-  assert.match(workflow, /patch must contain diff --git, matching ---\/\+\+\+ headers, and numbered @@ hunk headers/);
-  assert.match(workflow, /exact source quote for every acceptance criterion/);
+  assert.match(workflow, /keys edits \(array\), summary \(non-empty string\), no_change \(boolean\), and evidence \(array\)/);
+  assert.match(workflow, /find value must be copied verbatim/);
+  assert.match(workflow, /constructs the Git patch itself/);
+  assert.match(workflow, /exact source evidence for every criterion/);
   assert.match(workflow, /If uncertain, do not claim no_change/);
 });
-
-
 test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe path policy", async () => {
   const workflow = await readFile(new URL("../workflows/ai-agent-team.yml", import.meta.url), "utf8");
   const policyImport = 'import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";';

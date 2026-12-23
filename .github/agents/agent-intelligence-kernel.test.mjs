@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   callAgentJson,
   buildAgentSourceContext,
+  buildCompleteAgentSourceContext,
+  validateAgentSourceEdits,
+  applyAgentSourceEdits,
+  buildAgentUnifiedPatch,
   validateAgentNoChangeEvidence,
   AGENT_TEAM_STRUCTURE,
   callAgentPayload,
@@ -17,6 +25,58 @@ const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
 const CLOUDFLARE_AI_KEY = "cloudflare-ai-secret-test";
 const CLOUDFLARE_ACCOUNT = "a".repeat(32);
+
+test("complete source context preserves every source character without an artificial budget", () => {
+  const source = Array.from({ length: 320 }, (_, index) =>
+    "export const sourceLine" + index + " = \"" + "x".repeat(120) + "\";",
+  ).join("\n");
+  const context = buildCompleteAgentSourceContext("src/large-agent.mjs", source);
+  assert.ok(context.length > 17000);
+  assert.ok(context.startsWith("===== COMPLETE SOURCE FILE: src/large-agent.mjs (320 lines) =====\n"));
+  assert.ok(context.endsWith(source));
+  assert.equal(context.slice(context.indexOf("\n") + 1), source);
+});
+
+test("model providers receive no artificial output-token cap when the agent does not set one", async () => {
+  const cases = [
+    {
+      provider: "gemini",
+      env: { GEMINI_API_KEY: GEMINI_KEY },
+      inspect: (request) => assert.equal(request.generationConfig.maxOutputTokens, undefined),
+      response: { candidates: [{ content: { parts: [{ text: "{\"ok\":true}" }] } }] },
+    },
+    {
+      provider: "groq",
+      env: { GROQ_API_KEY: GROQ_KEY },
+      inspect: (request) => assert.equal(request.max_completion_tokens, undefined),
+      response: { choices: [{ message: { content: "{\"ok\":true}" } }] },
+    },
+    {
+      provider: "cloudflare",
+      env: { CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT },
+      inspect: (request) => assert.equal(request.max_completion_tokens, undefined),
+      response: { choices: [{ message: { content: "{\"ok\":true}" } }] },
+    },
+  ];
+  for (const item of cases) {
+    const result = await callAgentJson({
+      role: "developer",
+      systemPrompt: "Return a JSON object.",
+      userPrompt: "Return ok true.",
+      env: item.env,
+      timeoutMs: 5000,
+      fetchImpl: async (_url, options) => {
+        const request = JSON.parse(options.body);
+        item.inspect(request);
+        return new Response(JSON.stringify(item.response), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+    assert.deepEqual(result.result, { ok: true }, item.provider);
+  }
+});
 
 test("source context builder preserves complete verbatim source lines in contiguous windows", () => {
   const lines = Array.from({ length: 240 }, (_, index) =>
@@ -58,6 +118,79 @@ test("source context builder rejects invalid budgets and non-string inputs", () 
     () => buildAgentSourceContext("src/" + "x".repeat(300) + ".ts", "source", "task", 256),
     /header/,
   );
+});
+
+
+test("structured source edits require exact unique source matches and an approved path", () => {
+  const source = "const greeting = \"hello world\";\nconst count = 1;\n";
+  const allowed = ["src/example.mjs"];
+  const readSource = (file) => file === allowed[0] ? source : "";
+  const edits = [{ path: allowed[0], find: "const count = 1;", replace: "const count = 2;" }];
+  assert.deepEqual(validateAgentSourceEdits(edits, allowed, readSource), edits);
+  assert.equal(applyAgentSourceEdits(edits, allowed, readSource).get(allowed[0]),
+    "const greeting = \"hello world\";\nconst count = 2;\n");
+  assert.throws(() => validateAgentSourceEdits([
+    { path: allowed[0], find: "const ", replace: "let " },
+  ], allowed, readSource), /invalid path, exact-match string/);
+  assert.throws(() => validateAgentSourceEdits([
+    { path: "src/other.mjs", find: "const count = 1;", replace: "const count = 2;" },
+  ], allowed, readSource), /invalid path/);
+  assert.throws(() => validateAgentSourceEdits([
+    { path: allowed[0], find: "const count = 1;", replace: "const count = 2;" },
+    { path: allowed[0], find: "const count = 1;", replace: "const count = 3;" },
+  ], allowed, readSource), /duplicate exact-match/);
+});
+
+test("structured edits generate a Git patch that passes check, applies cleanly, and preserves exact output", () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), "agent-patch-integration-"));
+  const allowed = ["src/agent-state.mjs", "src/agent-meta.mjs"];
+  const originals = new Map([
+    [allowed[0], 'export const status = "pending";\nexport const attempts = 1;\n'],
+    [allowed[1], 'export const owner = "agent";\nexport const enabled = false;\n'],
+  ]);
+  const readSource = (file) => originals.get(file);
+  try {
+    execFileSync("git", ["init", "--quiet", directory]);
+    execFileSync("git", ["-C", directory, "config", "user.name", "Agent Patch Integration Test"]);
+    execFileSync("git", ["-C", directory, "config", "user.email", "agent-patch-test@localhost"]);
+    for (const file of allowed) {
+      const target = join(directory, file);
+      fs.mkdirSync(join(directory, "src"), { recursive: true });
+      fs.writeFileSync(target, originals.get(file), "utf8");
+    }
+    execFileSync("git", ["-C", directory, "add", "--", ...allowed]);
+    execFileSync("git", ["-C", directory, "commit", "--quiet", "-m", "Fixture baseline"]);
+
+    assert.throws(() => validateAgentSourceEdits([
+      { path: allowed[0], find: "export const", replace: "export let" },
+    ], allowed, readSource), /exactly once/);
+
+    const built = buildAgentUnifiedPatch([
+      { path: allowed[0], find: "export const attempts = 1;", replace: "export const attempts = 2;" },
+      { path: allowed[1], find: "export const enabled = false;", replace: "export const enabled = true;" },
+    ], allowed, readSource);
+    assert.deepEqual(built.paths, allowed.slice().sort());
+    assert.match(built.patch, /^diff --git a\/src\/agent-state\.mjs b\/src\/agent-state\.mjs/m);
+    assert.match(built.patch, /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m);
+    assert.match(built.patch, /-export const attempts = 1;/);
+    assert.match(built.patch, /\+export const attempts = 2;/);
+
+    const patchPath = join(directory, "generated.patch");
+    fs.writeFileSync(patchPath, built.patch, "utf8");
+    execFileSync("git", ["-C", directory, "apply", "--check", "--recount", patchPath]);
+    execFileSync("git", ["-C", directory, "apply", "--recount", patchPath]);
+    assert.equal(fs.readFileSync(join(directory, allowed[0]), "utf8"),
+      'export const status = "pending";\nexport const attempts = 2;\n');
+    assert.equal(fs.readFileSync(join(directory, allowed[1]), "utf8"),
+      'export const owner = "agent";\nexport const enabled = true;\n');
+    assert.deepEqual(
+      execFileSync("git", ["-C", directory, "diff", "--name-only"], { encoding: "utf8" }).trim().split("\n").sort(),
+      allowed.slice().sort(),
+    );
+    execFileSync("git", ["-C", directory, "diff", "--check"]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("no-change outcomes require exact quotes from allowed source files for every acceptance criterion", () => {

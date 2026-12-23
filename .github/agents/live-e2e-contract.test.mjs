@@ -32,7 +32,7 @@ test("live queue execution remains connected from claim through QA, Security, Re
   const recovery = jobBlock(workflow, "recovery");
   assert.match(recovery, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
   assert.match(recovery, /buildFreshSourceContext/);
-  assert.match(recovery, /git",\["apply","--check","--recount"/);
+  assert.match(recovery, /git", \["apply", "--check", "--recount"/);
   assert.match(recovery, /validateAppliedPaths/);
   const qa = jobBlock(workflow, "qa");
   assert.match(qa, /needs: \[dev, recovery\]/);
