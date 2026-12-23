@@ -189,7 +189,8 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   const kernel = await readKernel();
   assert.match(kernel, /export function buildAgentSourceContext/);
   assert.match(kernel, /result.length > budget/);
-  assert.match(kernel, /sourceLines\[index\]\.slice\(0, maxLineLength\)/);
+  assert.match(kernel, /EXACT SOURCE LINES/);
+  assert.doesNotMatch(kernel, /sourceLines\[index\]\.slice/);
   assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
   assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
   assert.match(workflow, /source.length>18000/);
@@ -207,7 +208,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(workflow, /maximum 5 attempts/);
   assert.match(workflow, /Debugger patch violates PM allowlist/);
   assert.match(workflow, /apply","--recount","--check/);
-  assert.match(workflow, /never truncate only the first N lines/i);
+  assert.match(workflow, /Never truncate source lines/i);
 });;
 
 
