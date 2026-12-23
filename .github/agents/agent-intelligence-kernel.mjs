@@ -361,7 +361,7 @@ export function buildCompleteAgentSourceContext(file, content) {
     throw new Error("Complete agent source-context inputs are invalid.");
   }
   const lineCount = content.split(/\r?\n/).length;
-  return "===== COMPLETE SOURCE FILE: " + file + " (" + lineCount + " lines) =====\\n" + content;
+  return "===== COMPLETE SOURCE FILE: " + file + " (" + lineCount + " lines) =====\n" + content;
 }
 
 function extractProviderText(provider, payload) {
