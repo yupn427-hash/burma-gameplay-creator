@@ -1026,7 +1026,7 @@ jobs:
             model:routed.model,
             patchLength:patchInfo.patch.length,
             paths:patchInfo.paths,
-            regeneratedAfterFreshContext:fs.readFileSync(".agent-recovery-diagnostics/recovery-result.json","utf8").includes('"fresh_context_retry": true'),
+            regeneratedAfterFreshContext:fs.existsSync(".agent-recovery-diagnostics/recovery-result.json"),
           }));
           assertSourceRevisionUnchanged({
             expectedHead:baseHead,
