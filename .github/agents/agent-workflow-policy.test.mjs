@@ -163,8 +163,9 @@ test("Release requires QA success or a repair and an explicit safe Security Gate
 });
 
 
-test("Recovery Agent runs after DEV failure with full source and exact PM allowlist", async () => {
+test("Recovery Agent runs after DEV failure with rebuilt source and exact PM allowlist", async () => {
   const workflow = await readWorkflow();
+  const helper = await readFile(new URL("./recovery-patch-validation.mjs", import.meta.url), "utf8");
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0);
@@ -174,13 +175,15 @@ test("Recovery Agent runs after DEV failure with full source and exact PM allowl
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
-  assert.match(recovery, /RELEVANT SOURCE CONTEXT/);
-  assert.match(recovery, /source.length>18000/);
-  assert.match(recovery, /git",\["apply","--recount","--check"/);
-  assert.match(recovery, /Recovery diff paths must be a non-empty subset of PM allowlist/);
+  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
+  assert.match(recovery, /fresh\.length>18000/);
+  assert.match(recovery, /git",\["apply","--check","--recount"/);
+  assert.match(recovery, /validateUnifiedPatch\(result\.patch,allowed\)/);
+  assert.match(recovery, /validateAppliedPaths/);
   assert.match(recovery, /force-with-lease/);
-  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
+  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
   assert.match(recovery, /preferredProvider/);
+  assert.match(helper, /exact PM allowlist/);
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
 
@@ -193,7 +196,8 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.doesNotMatch(kernel, /sourceLines\[index\]\.slice/);
   assert.equal([...workflow.matchAll(/return buildAgentSourceContext\(file,content,taskText,budget\)/g)].length, 3);
   assert.equal([...workflow.matchAll(/import \{ buildAgentSourceContext,/g)].length, 3);
-  assert.match(workflow, /source.length>18000/);
+  assert.match(workflow, /fresh.length>18000/);
+  assert.match(workflow, /refreshedChunks.length>18000/);
   assert.match(workflow, /Math\.max\(2500,Math\.floor\(14000\/unique\.length\)\)/);
   assert.match(workflow, /Math\.floor\(10000 \/ plan\.files_to_change\.length\)/);
   assert.match(workflow, /code.length>16000/);
