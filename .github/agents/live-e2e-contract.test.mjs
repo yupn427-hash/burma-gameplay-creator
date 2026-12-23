@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const workflowPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
 const releaseTestPath = new URL("./queue-release.integration.test.mjs", import.meta.url);
 const resumeTestPath = new URL("./queue-resume.integration.test.mjs", import.meta.url);
 const resumeDrillPath = new URL("../workflows/agent-team-resume-drill.yml", import.meta.url);
+const benchmarkPath = new URL("./gemini-groq-coding-benchmark.mjs", import.meta.url);
+const benchmarkWorkflowPath = new URL("../workflows/gemini-groq-coding-benchmark.yml", import.meta.url);
 
 function jobBlock(workflow, name) {
   const start = workflow.indexOf("\n  " + name + ":");
@@ -56,4 +60,22 @@ test("the artifact-only resume drill is not represented as proof of live provide
   const drill = await readFile(resumeDrillPath, "utf8");
   assert.match(drill, /SIMULATED_PROVIDER_QUOTA_EXHAUSTED/);
   assert.doesNotMatch(drill, /GEMINI_API_KEY|GROQ_API_KEY|secrets\./);
+});
+
+test("Gemini vs Groq benchmark uses both providers, identical task fixtures and reports required metrics", async () => {
+  const script = await readFile(benchmarkPath, "utf8");
+  const workflow = await readFile(benchmarkWorkflowPath, "utf8");
+  const syntax = spawnSync(process.execPath, ["--check", fileURLToPath(benchmarkPath)], { encoding: "utf8" });
+  assert.equal(syntax.status, 0, syntax.stderr || syntax.stdout);
+  assert.match(script, /\["gemini", "groq"\]/);
+  assert.match(script, /normalize-tags/);
+  assert.match(script, /parse-positive-integer/);
+  assert.match(script, /summarize-scores/);
+  assert.match(script, /patch_apply_success_rate/);
+  assert.match(script, /test_pass_rate/);
+  assert.match(script, /retry_rate/);
+  assert.match(workflow, /GEMINI_API_KEY/);
+  assert.match(workflow, /GROQ_API_KEY/);
+  assert.match(workflow, /confirm_benchmark/);
+  assert.match(workflow, /gemini-groq-coding-benchmark\.mjs/);
 });
