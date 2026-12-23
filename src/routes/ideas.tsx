@@ -153,11 +153,10 @@ function Page() {
             {[{value:"competitive" as const,label:en?"Hype":"တက်ကြွ",icon:Zap},{value:"funny" as const,label:en?"Funny":"ဟာသ",icon:Laugh},{value:"professional" as const,label:en?"Pro":"ကျွမ်းကျင်",icon:ShieldCheck},{value:"friendly" as const,label:en?"Friendly":"ဖော်ရွေ",icon:Users}].map((item)=>{const Icon=item.icon;const selected=tone===item.value;return <button key={item.value} type="button" aria-pressed={selected} onClick={()=>setTone(item.value)} className={`studio-pill ${selected?"is-selected":""}`}><Icon className="h-4 w-4"/><span className="text-xs font-bold">{item.label}</span></button>})}
           </div></fieldset>
         </div>
-        <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-2xl text-xs leading-[1.8] text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
-          <div className="studio-generate-wrap"><RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} /></div>
+        <div className="flex flex-col gap-4 border-t border-white/10 pt-4">
+          <p className="text-xs leading-[1.8] text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
+          <div className="studio-generate-wrap w-full sm:w-auto"><RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
       </section>
 
       <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
