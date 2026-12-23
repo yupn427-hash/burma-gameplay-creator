@@ -495,12 +495,33 @@ jobs:
           }
           const taskText = [plan.goal, ...plan.acceptance_criteria].join(" ");
           const sourceBudget = Math.max(2500, Math.floor(14000 / allowed.length));
-          function buildFreshSourceContext() {
-            const chunks = allowed.map((file) =>
-              buildAgentSourceContext(file, sources.get(file), taskText, sourceBudget)
-            );
+          function buildFreshSourceContext(candidateEdits = []) {
+            assertSourceUnchanged();
+            const candidatePaths = [...new Set(candidateEdits
+              .map((edit) => edit?.path)
+              .filter((file) => typeof file === "string" && allowed.includes(file)))];
+            const targetPaths = candidatePaths.length ? candidatePaths : allowed;
+            const chunks = [];
+            const perFileBudget = Math.floor(17000 / targetPaths.length);
+            for (const file of targetPaths) {
+              const stat = fs.lstatSync(file);
+              if (!stat.isFile() || stat.isSymbolicLink()) {
+                throw new Error("DEV retry source is no longer a regular file: " + file);
+              }
+              const current = fs.readFileSync(file, "utf8");
+              if (current !== sources.get(file)) {
+                throw new Error("DEV retry source content changed after the checked-out revision was captured: " + file);
+              }
+              sources.set(file, current);
+              chunks.push(buildAgentSourceContext(file, current, taskText, perFileBudget));
+            }
             const context = chunks.join("\n\n");
-            if (context.length > 18000) throw new Error("DEV source context exceeds the 18,000-character provider budget.");
+            if (context.length > 18000) throw new Error("DEV retry source context exceeds the 18,000-character provider budget.");
+            console.log("DEV retry source context refreshed from disk: " + JSON.stringify({
+              paths: targetPaths,
+              context_characters: context.length,
+              full_file_context: targetPaths.every((file) => sources.get(file).length <= perFileBudget - 120)
+            }));
             return context;
           }
           const sourceContext = buildFreshSourceContext();
@@ -598,7 +619,7 @@ jobs:
             const diagnostic = String(firstError?.stderr || firstError?.message || firstError).slice(0, 2000);
             console.error("DEV structured edit failed exact-source validation; one alternate-provider regeneration will run:", diagnostic);
             assertSourceUnchanged();
-            const freshContext = buildFreshSourceContext();
+            const freshContext = buildFreshSourceContext(result.edits);
             const retryPrompt = [
               "STRUCTURED EDIT REGENERATION REQUIRED. The previous structured edit did not pass exact-source validation.",
               "Discard every previous edit. Do not return a Git diff. Re-read only the fresh source context and return new exact path/find/replace edits.",
@@ -1054,12 +1075,33 @@ jobs:
           }
           const taskText = [issue.title, issue.body, plan.goal, ...(plan.acceptance_criteria || [])].join(" ");
           const sourceBudget = Math.max(2500, Math.floor(14000 / allowed.length));
-          function buildFreshSourceContext() {
-            const chunks = allowed.map((file) =>
-              buildAgentSourceContext(file, sources.get(file), taskText, sourceBudget)
-            );
+          function buildFreshSourceContext(candidateEdits = []) {
+            assertSourceUnchanged();
+            const candidatePaths = [...new Set(candidateEdits
+              .map((edit) => edit?.path)
+              .filter((file) => typeof file === "string" && allowed.includes(file)))];
+            const targetPaths = candidatePaths.length ? candidatePaths : allowed;
+            const chunks = [];
+            const perFileBudget = Math.floor(17000 / targetPaths.length);
+            for (const file of targetPaths) {
+              const stat = fs.lstatSync(file);
+              if (!stat.isFile() || stat.isSymbolicLink()) {
+                throw new Error("Recovery retry source is no longer a regular file: " + file);
+              }
+              const current = fs.readFileSync(file, "utf8");
+              if (current !== sources.get(file)) {
+                throw new Error("Recovery retry source content changed after the checked-out revision was captured: " + file);
+              }
+              sources.set(file, current);
+              chunks.push(buildAgentSourceContext(file, current, taskText, perFileBudget));
+            }
             const fresh = chunks.join("\n\n");
-            if (fresh.length > 18000) throw new Error("Fresh Recovery source context exceeds 18,000 characters.");
+            if (fresh.length > 18000) throw new Error("Fresh Recovery retry source context exceeds 18,000 characters.");
+            console.log("Recovery retry source context refreshed from disk: " + JSON.stringify({
+              paths: targetPaths,
+              context_characters: fresh.length,
+              full_file_context: targetPaths.every((file) => sources.get(file).length <= perFileBudget - 120)
+            }));
             return fresh;
           }
           const sourceContext = buildFreshSourceContext();
@@ -1139,7 +1181,7 @@ jobs:
             const diagnostic = String(firstError?.stderr || firstError?.message || firstError).slice(0, 1800);
             console.error("Recovery structured edit failed exact-source validation; one alternate-provider regeneration will run:", diagnostic);
             assertSourceUnchanged();
-            const freshContext = buildFreshSourceContext();
+            const freshContext = buildFreshSourceContext(result.edits);
             const retryPrompt = [
               "STRUCTURED EDIT REGENERATION REQUIRED. The previous edit failed exact-source validation.",
               "Discard all previous edits. Do not return a Git diff. Re-read the fresh source and return a complete replacement edits array.",
