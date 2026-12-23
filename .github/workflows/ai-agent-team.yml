@@ -544,10 +544,10 @@ jobs:
               return "response must contain summary, no_change, edits and structured file_audits evidence";
             }
             if (value.no_change === true && (!Array.isArray(value.edits) || value.edits.length !== 0)) return "no-change response must have an empty edits array";
-            if (!Array.isArray(value.edits) || value.edits.length < 1 || value.edits.length > 40) {
+            if (value.no_change !== true && (!Array.isArray(value.edits) || value.edits.length < 1 || value.edits.length > 40)) {
               return "change response must contain one to forty structured edits";
             }
-            if (value.edits.some((edit) => !edit || typeof edit !== "object" ||
+            if (value.no_change !== true && value.edits.some((edit) => !edit || typeof edit !== "object" ||
                 Object.keys(edit).some((key) => !["path", "find", "replace"].includes(key)) ||
                 typeof edit.path !== "string" || typeof edit.find !== "string" ||
                 typeof edit.replace !== "string")) {
