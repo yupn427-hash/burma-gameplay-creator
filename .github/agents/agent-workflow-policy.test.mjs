@@ -727,7 +727,9 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   assert.match(workflow, /evidence \(object\)/);
   assert.match(workflow, /file_audits/);
   assert.match(workflow, /validateDeveloperEvidence/);
-  assert.match(workflow, /validateAgentNoChangeEvidence\(\{ \.\.\.value, patch: "" \}, allowed, plan\.acceptance_criteria\.length/);
+  assert.match(workflow, /validateAgentNoChangeEvidence/);
+  assert.match(workflow, /No-change result is missing validated DEV evidence/);
+  assert.match(workflow, /DEV accepted evidence-backed no-change result/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /if \(noChange\)/);
@@ -751,7 +753,8 @@ test("DEV emits an actionable structured-edit schema and exact-source validation
   assert.match(workflow, /evidence must be \{schema_version:1,file_audits:\[\.\.\.\]\}/);
   assert.match(workflow, /find value must be copied verbatim/);
   assert.match(workflow, /constructs the Git patch itself/);
-  assert.match(workflow, /exact source evidence for every criterion/);
+  assert.match(workflow, /Every acceptance criterion must appear exactly once across criterion_checks/);
+  assert.match(workflow, /test_quote \(an exact verbatim quote from that test file\)/);
   assert.match(workflow, /If uncertain, do not claim no_change/);
 });
 test("PM, Architect, DEV, Peer, Security and Debugger share the repo-wide safe path policy", async () => {
