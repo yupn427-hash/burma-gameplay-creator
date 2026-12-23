@@ -190,7 +190,8 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
 test("DEV and Recovery provide complete source files while Debugger retains its separate context builder", async () => {
   const workflow = await readWorkflow();
   const kernel = await readKernel();
-  assert.match(kernel, /export function buildAgentSourceContext/);\n  assert.match(kernel, /export function buildCompleteAgentSourceContext/);
+  assert.match(kernel, /export function buildAgentSourceContext/);
+  assert.match(kernel, /export function buildCompleteAgentSourceContext/);
   assert.match(kernel, /result\.length > budget/);
   assert.match(kernel, /EXACT SOURCE LINES/);
   assert.match(kernel, /export function buildAgentUnifiedPatch/);
@@ -199,9 +200,7 @@ test("DEV and Recovery provide complete source files while Debugger retains its 
   assert.match(kernel, /exactly once/);
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
-  assert.match(workflow, /context\.length > 18000/);
-  assert.match(workflow, /fresh\.length > 18000/);
-  assert.match(workflow, /Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
+  assert.doesNotMatch(workflow, /context\.length > 18000|fresh\.length > 18000|Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /maximum 5 attempts/);
@@ -528,9 +527,8 @@ test("Recovery supplies complete source files across the PM allowlist without an
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.ok(recovery.includes("const sourceBudget = Math.max(2500, Math.floor(14000 / allowed.length));"));
-  assert.ok(recovery.includes("buildAgentSourceContext(file, current, taskText, perFileBudget)"));
-  assert.match(recovery, /fresh\.length > 18000/);
+  assert.ok(recovery.includes("buildCompleteAgentSourceContext(file, current)"));
+  assert.doesNotMatch(recovery, /sourceBudget|perFileBudget|fresh\.length > 18000/);
   assert.match(recovery, /buildFreshSourceContext\(\)/);
 });
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
