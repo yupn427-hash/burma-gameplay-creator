@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-02T10:06:00.000Z",
+  "updated_at": "2026-12-23T13:00:00.000Z",
   "tasks": [
     {
       "id": "add-scheduled-queue-runner",
@@ -534,6 +534,31 @@
       "estimated_files": 1,
       "evidence": "PR #173 merged at f0c485f973aac3616708e5f66c4a9c4802506101 (refreshed equivalent of approved PR #170). Exact-head CI run 46857319331, YAML validation 46857319373, AI feature validation 46857319325 and UI/Cloudflare preview validation 46857319548 all passed.",
       "completed_at": "2026-12-02T10:06:00.000Z"
+    },
+    {
+      "id": "test-manual-dispatch-queue-issue-guard",
+      "title": "Add regression coverage for blocking direct manual execution of queue-created task issues",
+      "description": "Add a focused Agent Team contract regression test proving that manual workflow_dispatch targeting a queue-created task issue is rejected before direct execution, while an ordinary open issue remains eligible. Preserve the existing implementation and workflow behavior; change tests only. This task is intended to exercise the production queue claim, same-run handoff, QA, Security, PR publication and reconciliation pipeline without touching application features or production deployment.",
+      "status": "queued",
+      "priority": 110,
+      "dependencies": [],
+      "attempt_count": 0,
+      "created_at": "2026-12-23T13:00:00.000Z",
+      "retry_after": null,
+      "checkpoint": "New isolated production live-test task. Awaiting one owner-approved queue claim.",
+      "estimated_files": 1,
+      "risk": "low",
+      "acceptance_criteria": [
+        "The Agent Team contract suite explicitly verifies that manual workflow_dispatch rejects a queue-created task issue before direct execution.",
+        "The test also verifies that a normal open non-queue issue remains eligible for owner-authorized direct execution.",
+        "The focused contract test and complete Agent Team validation suite pass."
+      ],
+      "definition_of_done": [
+        "Only a relevant Agent Team test file is changed.",
+        "The regression test passes on the exact candidate commit.",
+        "Independent QA and Security gates pass and a reviewable PR is published.",
+        "Queue reconciliation records the exact PR and test evidence without deployment."
+      ]
     }
   ]
 }
