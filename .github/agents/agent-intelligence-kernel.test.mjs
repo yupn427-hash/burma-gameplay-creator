@@ -344,9 +344,57 @@ test("callAgentJson falls back from Groq to Gemini and returns provider metadata
   assert.equal(response.model, "gemini-3.8-flash");
   assert.equal(response.attempts, 2);
   assert.equal(response.fallback_used, true);
+  assert.deepEqual(response.fallback_chain, [{
+    provider: "groq",
+    model: "openai/gpt-oss-120b",
+    status: 429,
+    category: "rate_limited",
+  }]);
+  assert.equal(JSON.stringify(response.fallback_chain).includes(GROQ_KEY), false);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].url.includes("api.groq.com"), true);
   assert.equal(calls[1].url.includes("gemini-3.8-flash"), true);
+});
+
+test("legacy Agent payloads preserve safe provider route diagnostics", async () => {
+  const response = await callAgentPayload({
+    role: "developer",
+    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+    body: {
+      systemInstruction: { parts: [{ text: "Return JSON." }] },
+      contents: [{ role: "user", parts: [{ text: "Return {ok:true}." }] }],
+    },
+    env: { GEMINI_API_KEY: GEMINI_KEY, GROQ_API_KEY: GROQ_KEY },
+    fetchImpl: async (url) => {
+      if (url.includes("gemini-3.8-flash")) {
+        return new Response(JSON.stringify({ error: { message: "quota exhausted" } }), {
+          status: 429,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{
+          finishReason: "STOP",
+          content: { parts: [{ text: JSON.stringify({ ok: true }) }] },
+        }],
+      }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    timeoutMs: 5000,
+  });
+  assert.equal(response.__provider, "gemini");
+  assert.equal(response.__model, "gemini-3.5-flash-lite");
+  assert.equal(response.__attempts, 2);
+  assert.equal(response.__fallback_used, true);
+  assert.deepEqual(response.__fallback_chain, [{
+    provider: "gemini",
+    model: "gemini-3.8-flash",
+    status: 429,
+    category: "rate_limited",
+  }]);
+  assert.equal(JSON.stringify(response.__fallback_chain).includes(GEMINI_KEY), false);
 });
 
 test("Gemini 429 rotates to the next free Gemini model before Groq", async () => {
