@@ -821,8 +821,8 @@ test("Agent Team workflow avoids regex, schema, patch-newline and Release scan r
 
 test("DEV excludes only downloaded control artifacts from untracked source changes", async () => {
   const workflow = await readWorkflow();
-  const devStart = workflow.indexOf("\\n  dev:");
-  const qaStart = workflow.indexOf("\\n  qa:", devStart);
+  const devStart = workflow.indexOf("\n  dev:");
+  const qaStart = workflow.indexOf("\n  qa:", devStart);
   assert.ok(devStart >= 0 && qaStart > devStart);
   const dev = workflow.slice(devStart, qaStart);
   assert.ok(dev.includes('const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);'));
@@ -833,7 +833,7 @@ test("DEV excludes only downloaded control artifacts from untracked source chang
 test("queue context artifact upload explicitly includes hidden files", async () => {
   const workflow = await readWorkflow();
   const uploadStart = workflow.indexOf("name: Upload verified queue context");
-  const pmStart = workflow.indexOf("\\n  pm:", uploadStart);
+  const pmStart = workflow.indexOf("\n  pm:", uploadStart);
   assert.ok(uploadStart >= 0 && pmStart > uploadStart);
   const upload = workflow.slice(uploadStart, pmStart);
   assert.ok(upload.includes("path: .agent-queue-context/"));
