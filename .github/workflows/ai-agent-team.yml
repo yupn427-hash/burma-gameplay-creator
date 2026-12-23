@@ -1591,4 +1591,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           AGENT_TASK_ID: ${{ needs.prepare.outputs.task_id }}
+          AGENT_STAGE_PREPARE: ${{ needs.prepare.result }}
+          AGENT_STAGE_PM: ${{ needs.pm.result }}
+          AGENT_STAGE_ARCHITECT: ${{ needs.architect.result }}
+          AGENT_STAGE_DEV: ${{ needs.dev.result }}
+          AGENT_STAGE_PEER: ${{ needs.peer-consultation.result }}
+          AGENT_STAGE_RECOVERY: ${{ needs.recovery.result }}
+          AGENT_STAGE_QA: ${{ needs.qa.result }}
+          AGENT_STAGE_SECURITY: ${{ needs.security-gate.result }}
+          AGENT_STAGE_DEBUGGER: ${{ needs.debugger.result }}
+          AGENT_STAGE_RELEASE: ${{ needs.release.result }}
+          AGENT_STAGE_RESUME: ${{ needs.resume-guidance.result }}
+          AGENT_QA_PASSED: ${{ needs.qa.outputs.passed }}
+          AGENT_SECURITY_SAFE: ${{ needs.security-gate.outputs.is_safe }}
+          AGENT_RELEASE_PR_RESULT: ${{ needs.release.result }}
         run: node .github/agents/agent-queue-dispatcher.mjs finalize
