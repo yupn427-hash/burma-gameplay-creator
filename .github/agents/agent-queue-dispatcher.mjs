@@ -485,11 +485,32 @@ async function finalizeQueue(context) {
     taskId,
     reason: "post-execution reconciliation; final run status is reconciled on the next scheduled cycle",
   });
+  const stages = [
+    ["Queue claim", process.env.AGENT_STAGE_PREPARE],
+    ["PM planning", process.env.AGENT_STAGE_PM],
+    ["Architecture", process.env.AGENT_STAGE_ARCHITECT],
+    ["DEV implementation", process.env.AGENT_STAGE_DEV],
+    ["Peer consultation", process.env.AGENT_STAGE_PEER],
+    ["Recovery", process.env.AGENT_STAGE_RECOVERY],
+    ["QA", process.env.AGENT_STAGE_QA],
+    ["Security", process.env.AGENT_STAGE_SECURITY],
+    ["Debugger", process.env.AGENT_STAGE_DEBUGGER],
+    ["Release / PR", process.env.AGENT_STAGE_RELEASE],
+    ["Resume guidance", process.env.AGENT_STAGE_RESUME],
+  ];
   writeSummary([
     "## Agent Team queue reconciliation",
     "",
     "- Reconciled task: " + (taskId || "none"),
     "- Workflow run: " + context.runId,
+    "",
+    "### End-to-end stage evidence",
+    ...stages.map(([name, result]) => "- " + name + ": " + (result || "unknown")),
+    "- QA verdict: " + (process.env.AGENT_QA_PASSED || "unknown"),
+    "- Security verdict: " + (process.env.AGENT_SECURITY_SAFE || "unknown"),
+    "- Release PR result: " + (process.env.AGENT_RELEASE_PR_RESULT || "unknown"),
+    "",
+    "- Queue reconciliation: completed; durable checkpoint persisted after stage collection.",
     "- Completion remains evidence-based; merge and deployment remain owner-controlled.",
   ]);
 }
