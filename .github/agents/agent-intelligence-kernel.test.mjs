@@ -7,6 +7,7 @@ import { join } from "node:path";
 import {
   callAgentJson,
   buildAgentSourceContext,
+  buildCompleteAgentSourceContext,
   validateAgentSourceEdits,
   applyAgentSourceEdits,
   buildAgentUnifiedPatch,
@@ -24,6 +25,17 @@ const GEMINI_KEY = "gemini-secret-test";
 const GROQ_KEY = "groq-secret-test";
 const CLOUDFLARE_AI_KEY = "cloudflare-ai-secret-test";
 const CLOUDFLARE_ACCOUNT = "a".repeat(32);
+
+test("complete source context preserves every source character without an artificial budget", () => {
+  const source = Array.from({ length: 320 }, (_, index) =>
+    "export const sourceLine" + index + " = \"" + "x".repeat(120) + "\";",
+  ).join("\\n");
+  const context = buildCompleteAgentSourceContext("src/large-agent.mjs", source);
+  assert.ok(context.length > 17000);
+  assert.match(context, /^===== COMPLETE SOURCE FILE: src\\/large-agent\\.mjs \\(320 lines\\) =====\\n/);
+  assert.ok(context.endsWith(source));
+  assert.equal(context.slice(context.indexOf("\\n") + 1), source);
+});
 
 test("source context builder preserves complete verbatim source lines in contiguous windows", () => {
   const lines = Array.from({ length: 240 }, (_, index) =>
