@@ -160,7 +160,7 @@ test("uses exact file and test title for Node test-runner evidence", () => {
   };
   const nodeEvidenceDoc = structuredClone(evidence);
   nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_path = ".github/agents/example.test.mjs";
-  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = "test(\\"Feature returns the expected value\\")";
+  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = 'test("Feature returns the expected value")';
   const result = evaluateAcceptanceEvidence({
     plan: nodePlan, evidence: nodeEvidenceDoc, testStatus: 0,
     testLog: "Node tests completed", testResults: nodeEvidence,
