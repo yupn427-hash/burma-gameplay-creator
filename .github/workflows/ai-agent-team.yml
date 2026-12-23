@@ -510,10 +510,10 @@ jobs:
           if(result.no_change!==true&&!isUnifiedDiff(result.patch))throw Error("DEV returned no valid unified patch after provider fallback: "+String(result.summary||""));
           if(result.no_change!==true){
             const baseHead=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
-            const remoteHead=()=>execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).trim().split(/\\s+/)[0];
+            const remoteHead=()=>execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).trim().split(/\s+/)[0];
             const baseRemote=remoteHead();
             const validateAndCheck=patch=>{
-              const headers=[...patch.matchAll(/^diff --git a\\/(.+) b\\/(.+)$/gm)];
+              const headers=[...patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
               if(!headers.length)throw Error("Patch has no standard diff file headers.");
               const paths=headers.map(match=>{
                 if(match[1]!==match[2])throw Error("Renames and cross-path patches are prohibited.");
@@ -535,9 +535,9 @@ jobs:
               const refreshedChunks=unique.map(file=>{
                 if(!isAllowedAgentPath(file)||!fs.existsSync(file))throw Error("Fresh retry context contains an invalid or missing allowlisted file: "+file);
                 return buildSourceContext(file,fs.readFileSync(file,"utf8"),taskText,Math.max(2500,Math.floor(14000/unique.length)));
-              }).join("\\n\\n");
+              }).join("\n\n");
               if(refreshedChunks.length>18000)throw Error("Fresh DEV retry context exceeds the 18,000-character provider budget.");
-              const retryPrompt="PATCH REGENERATION REQUIRED. The previous patch failed git apply --recount --check against the exact checked-out source. Ignore the previous patch completely. Re-read and use ONLY the fresh source context below. Fix the actual source mismatch; do not merely adjust hunk line numbers. Return a complete replacement JSON response under the original contract.\\n\\nGIT DIAGNOSTIC:\\n"+diagnostic+"\\n\\nPLAN:\\n"+JSON.stringify(plan)+"\\n\\nROUTED SPECIALISTS (advisory only):\\n"+JSON.stringify(specialistRouting)+"\\n\\nALLOWLISTED PATHS:\\n"+tree+"\\n\\nFRESH SOURCE CONTEXT (rebuilt from current working tree):\\n"+refreshedChunks;
+              const retryPrompt="PATCH REGENERATION REQUIRED. The previous patch failed git apply --recount --check against the exact checked-out source. Ignore the previous patch completely. Re-read and use ONLY the fresh source context below. Fix the actual source mismatch; do not merely adjust hunk line numbers. Return a complete replacement JSON response under the original contract.\n\nGIT DIAGNOSTIC:\n"+diagnostic+"\n\nPLAN:\n"+JSON.stringify(plan)+"\n\nROUTED SPECIALISTS (advisory only):\n"+JSON.stringify(specialistRouting)+"\n\nALLOWLISTED PATHS:\n"+tree+"\n\nFRESH SOURCE CONTEXT (rebuilt from current working tree):\n"+refreshedChunks;
               const retry=await req("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{"content-type":"application/json","x-goog-api-key":process.env.GEMINI_API_KEY||""},{systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:retryPrompt}]}],generationConfig:{temperature:0.1,responseMimeType:"application/json",maxOutputTokens:4096}});
               const retryRaw=retry.candidates?.[0]?.content?.parts?.map(part=>part.text||"").join("")||"";
               let retryResult;
