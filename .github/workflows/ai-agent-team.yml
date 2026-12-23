@@ -1043,6 +1043,11 @@ jobs:
             patchPaths:patchInfo.paths,
             allowedPaths:allowed,
           });
+          const invalidFileTypes=changed.filter(file=>{
+            const stat=fs.lstatSync(file);
+            return !stat.isFile()||stat.isSymbolicLink();
+          });
+          if(invalidFileTypes.length)throw Error("Recovery patch may only add or modify regular files: "+invalidFileTypes.join(", "));
           fs.writeFileSync(".agent-recovery-diagnostics/applied-files.json",JSON.stringify({
             base_sha:baseHead,
             remote_main_sha:baseRemote,
@@ -1052,7 +1057,13 @@ jobs:
           },null,2));
           execFileSync("git",["config","user.name","github-actions[bot]"]);
           execFileSync("git",["config","user.email","41898282+github-actions[bot]@users.noreply.github.com"]);
-          execFileSync("git",["add","--",...allowed]);
+          assertSourceRevisionUnchanged({
+            expectedHead:baseHead,
+            actualHead:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
+            expectedRemoteHead:baseRemote,
+            actualRemoteHead:execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\t")[0].trim(),
+          });
+          execFileSync("git",["add","--",...changed]);
           execFileSync("git",["commit","-m","fix: recovery agent implementation for issue #"+process.env.ISSUE_NUMBER],{stdio:"inherit"});
           execFileSync("gh",["auth","setup-git"]);
           if(remote){
