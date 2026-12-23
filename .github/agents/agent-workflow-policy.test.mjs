@@ -484,6 +484,9 @@ test("DEV and Recovery accept minimal non-empty structured edits within the PM a
   assert.match(recovery, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
   assert.match(recovery, /validateUnifiedPatch\(built\.patch, allowed\)/);
   assert.match(recovery, /validateAppliedPaths/);
+  assert.match(dev, /chooseAlternateProvider\("developer", routed\.provider\)/);
+  assert.match(recovery, /chooseAlternateProvider\("recovery", routed\.provider\)/);
+  assert.match(dev, /No independent alternate provider is configured/);
   assert.match(kernel, /exactly once/);
   assert.match(kernel, /Deterministic Git patch paths do not match/);
 });
