@@ -1026,6 +1026,7 @@ jobs:
             callAgentJson,
             resolveAgentModelRoute
           } from "./.github/agents/agent-intelligence-kernel.mjs";
+          import { validateDeveloperEvidence } from "./.github/agents/agent-evidence-enforcement.mjs";
           import { isAllowedAgentPath } from "./.github/agents/agent-file-policy.mjs";
           import { execFileSync } from "node:child_process";
 
@@ -1036,8 +1037,11 @@ jobs:
             ? JSON.parse(fs.readFileSync(peerPath, "utf8"))
             : { available: false, consultations: [] };
           const allowed = [...new Set(plan.files_to_change || [])].sort();
-          if (!allowed.length || allowed.length !== (plan.files_to_change || []).length) {
-            throw new Error("Recovery rejected an empty or duplicate PM allowlist.");
+          const reviewFiles = [...new Set(plan.review_files || [])];
+          if (!allowed.length || allowed.length !== (plan.files_to_change || []).length ||
+              !reviewFiles.length || reviewFiles.length !== (plan.review_files || []).length ||
+              allowed.some((file) => !reviewFiles.includes(file))) {
+            throw new Error("Recovery rejected an empty, duplicate or incomplete PM review scope.");
           }
           const branch = "agent/app-issue-" + process.env.ISSUE_NUMBER;
           try { execFileSync("git", ["fetch", "origin", branch], { stdio: "ignore" }); }
@@ -1054,7 +1058,7 @@ jobs:
           } = await import("./.github/agents/recovery-patch-validation.mjs");
 
           const sources = new Map();
-          for (const file of allowed) {
+          for (const file of reviewFiles) {
             if (!isAllowedAgentPath(file)) throw new Error("Recovery rejected protected or unsupported path: " + file);
             const stat = fs.lstatSync(file);
             if (!stat.isFile() || stat.isSymbolicLink()) {
@@ -1073,7 +1077,7 @@ jobs:
             const candidatePaths = [...new Set(candidateEdits
               .map((edit) => edit?.path)
               .filter((file) => typeof file === "string" && allowed.includes(file)))];
-            const targetPaths = candidatePaths.length ? candidatePaths : allowed;
+            const targetPaths = reviewFiles;
             const chunks = [];
             for (const file of targetPaths) {
               const stat = fs.lstatSync(file);
@@ -1098,7 +1102,7 @@ jobs:
           const sourceContext = buildFreshSourceContext();
           const system = [
             fs.readFileSync(".github/agents/prompts/recovery.md", "utf8"),
-            "Return exactly one JSON object with edits (array) and summary (non-empty string).",
+            "Return exactly one JSON object with edits (array), summary (non-empty string), and evidence (object). evidence must be {schema_version:1,file_audits:[...]}. Provide exactly one file_audits entry for every review_files path. Each entry contains path, disposition (changed or unchanged), rationale, source_quote (an exact verbatim quote from that original file), and criterion_checks. Every acceptance criterion must appear exactly once across criterion_checks. Each criterion check contains criterion (exact criterion text), test_path (a planned review_files test file), test_name (exact test title), and test_quote (an exact verbatim quote from that test file).",
             "Each edit must contain exactly path, find, and replace string properties.",
             "The find value must be copied verbatim from the exact source context, be at least 8 characters, and occur exactly once in the complete original file.",
             "Do not return a Git diff, hunk header, line number, or markdown fence. The workflow constructs the patch from the checked-out source.",
@@ -1116,8 +1120,9 @@ jobs:
           function validateResponse(value) {
             if (!value || typeof value !== "object" || Array.isArray(value) ||
                 typeof value.summary !== "string" || !value.summary.trim() ||
-                !Array.isArray(value.edits) || value.edits.length < 1 || value.edits.length > 40) {
-              return "Recovery response must contain a non-empty summary and one to forty structured edits";
+                !Array.isArray(value.edits) || value.edits.length < 1 || value.edits.length > 40 ||
+                !value.evidence || typeof value.evidence !== "object" || Array.isArray(value.evidence)) {
+              return "Recovery response must contain summary, structured edits and file audit evidence";
             }
             if (value.edits.some((edit) => !edit || typeof edit !== "object" ||
                 Object.keys(edit).some((key) => !["path", "find", "replace"].includes(key)) ||
@@ -1125,7 +1130,17 @@ jobs:
                 typeof edit.replace !== "string")) {
               return "each Recovery edit must contain only path, find and replace string fields";
             }
-            return true;
+            try {
+              validateDeveloperEvidence({
+                plan,
+                evidence: value.evidence,
+                changedFiles: [...new Set(value.edits.map((edit) => edit.path))],
+                readOriginalFile: (file) => sources.get(file)
+              });
+              return true;
+            } catch (error) {
+              return String(error?.message || "Recovery evidence failed deterministic validation");
+            }
           }
           async function requestEdits(userPrompt, preferredProvider) {
             return callAgentJson({
@@ -1197,6 +1212,13 @@ jobs:
             }, null, 2));
             console.log("Recovery structured-edit retry passed exact-source Git preflight.");
           }
+          const validatedEvidence = validateDeveloperEvidence({
+            plan,
+            evidence: result.evidence,
+            changedFiles: patchInfo.paths,
+            readOriginalFile: (file) => sources.get(file)
+          });
+          fs.writeFileSync("/tmp/dev-evidence.json", JSON.stringify({ ...validatedEvidence, base_sha: baseHead }, null, 2) + "\n");
           console.log("Recovery structured patch metadata: " + JSON.stringify({
             provider: routed.provider,
             model: routed.model,
@@ -1252,6 +1274,15 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "branch=" + branch + "\n");
           console.log("Recovery Agent structured patch pushed: " + String(result.summary));
           NODE
+      - name: Upload Recovery DEV evidence
+        if: ${{ always() && steps.recover.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-dev-evidence
+          path: /tmp/dev-evidence.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
       - name: Upload Recovery diagnostics
         if: always()
         uses: actions/upload-artifact@v4
