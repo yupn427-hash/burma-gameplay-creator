@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const workflowPath = new URL("../workflows/ai-agent-team.yml", import.meta.url);
+const dispatcherPath = new URL("./agent-queue-dispatcher.mjs", import.meta.url);
 const releaseTestPath = new URL("./queue-release.integration.test.mjs", import.meta.url);
 const resumeTestPath = new URL("./queue-resume.integration.test.mjs", import.meta.url);
 const resumeDrillPath = new URL("../workflows/agent-team-resume-drill.yml", import.meta.url);
@@ -22,6 +23,7 @@ function jobBlock(workflow, name) {
 
 test("live queue execution remains connected from claim through QA, Security, Release and reconciliation", async () => {
   const workflow = await readFile(workflowPath, "utf8");
+  const dispatcher = await readFile(dispatcherPath, "utf8");
   assert.match(workflow, /node \.github\/agents\/agent-queue-dispatcher\.mjs prepare/);
   const prepare = jobBlock(workflow, "prepare");
   assert.match(prepare, /claimed:.*steps\.dispatch\.outputs\.claimed/);
@@ -43,6 +45,11 @@ test("live queue execution remains connected from claim through QA, Security, Re
   const finalize = jobBlock(workflow, "queue-finalize");
   assert.match(finalize, /needs: \[prepare, pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release, resume-guidance\]/);
   assert.match(finalize, /node \.github\/agents\/agent-queue-dispatcher\.mjs finalize/);
+  for (const stage of ["PREPARE", "PM", "ARCHITECT", "DEV", "PEER", "RECOVERY", "QA", "SECURITY", "DEBUGGER", "RELEASE", "RESUME"]) {
+    assert.ok(finalize.includes("AGENT_STAGE_" + stage + ":"));
+  }
+  assert.match(dispatcher, /End-to-end stage evidence/);
+  assert.match(dispatcher, /Queue reconciliation: completed/);
 });
 
 test("release and resume integration suites verify exact-SHA reconciliation and same-task checkpoint resume", async () => {
