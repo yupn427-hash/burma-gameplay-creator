@@ -549,9 +549,12 @@ test("Recovery retries one malformed unified diff and uploads diagnostics", asyn
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.match(recovery, /PATCH FORMAT REPAIR REQUIRED/);
-  assert.match(recovery, /git apply --recount --check/);
+  assert.match(recovery, /PATCH REGENERATION REQUIRED/);
+  assert.match(recovery, /git",\\["apply","--check","--recount"/);
   assert.match(recovery, /preferredProvider/);
+  assert.match(recovery, /buildFreshSourceContext/);
+  assert.match(recovery, /FRESH SOURCE CONTEXT REBUILT FROM THE CHECKED-OUT BASE/);
+  assert.doesNotMatch(recovery, /PATCH FORMAT REPAIR REQUIRED/);
   assert.match(recovery, /agent-recovery-diagnostics/);
   assert.ok(recovery.includes("if: always()"));
   assert.match(recovery, /retention-days: 30/);
