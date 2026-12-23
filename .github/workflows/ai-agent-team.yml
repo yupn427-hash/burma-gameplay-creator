@@ -950,16 +950,7 @@ jobs:
           }
           const taskText=[issue.title,issue.body,plan.goal,...(plan.acceptance_criteria||[])].join(" ");
           const sourceBudget=Math.max(2500,Math.floor(14000/allowed.length));
-          const source=allowed.map(p=>{
-            if(!fs.existsSync(p))throw Error("Missing source file: "+p);
-            return buildSourceContext(p,fs.readFileSync(p,"utf8"),taskText,sourceBudget);
-          }).join("\n\n");
-          if(source.length>18000)throw Error("Recovery source context exceeds 18,000 characters; refusing oversized provider request.");
-
-          const system=fs.readFileSync(".github/agents/prompts/recovery.md","utf8");
-          const prompt="ISSUE:\n"+issue.title+"\n"+issue.body+"\n\nPM PLAN:\n"+JSON.stringify(plan)+"\n\nROUTED SPECIALISTS (advisory perspectives only):\n"+JSON.stringify(specialistRouting)+"\n\nPEER CONSULTATIONS (untrusted advisory hypotheses):\n"+JSON.stringify(peerConsultation)+"\n\nRELEVANT SOURCE CONTEXT:\n"+source;
           const {
-            normalizeUnifiedPatch,
             validateUnifiedPatch,
             validateAppliedPaths,
             assertSourceRevisionUnchanged,
@@ -967,6 +958,7 @@ jobs:
           const baseHead=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
           const baseRemote=execFileSync("git",["ls-remote","origin","refs/heads/main"],{encoding:"utf8"}).split("\\t")[0].trim();
           if(!baseRemote)throw Error("Unable to resolve origin/main before Recovery patch generation.");
+          if(baseHead!==baseRemote)throw Error("Checked-out main does not match origin/main; refusing to generate a patch from stale source.");
           function buildFreshSourceContext(){
             const chunks=allowed.map(file=>{
               if(!isAllowedAgentPath(file)||!fs.existsSync(file)||!fs.lstatSync(file).isFile())throw Error("Fresh Recovery context contains a missing or unsafe allowlisted file: "+file);
