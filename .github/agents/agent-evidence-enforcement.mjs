@@ -131,7 +131,59 @@ export function validateDeveloperEvidence({ plan, evidence, changedFiles, readOr
   };
 }
 
-export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog, readFile } = {}) {
+
+function normalizeTestPath(value) {
+  return typeof value === "string" ? value.replace(/\\/g, "/").replace(/^\.\//, "") : "";
+}
+
+function flattenNodeTestResults(nodes, output = []) {
+  if (!Array.isArray(nodes)) return output;
+  for (const node of nodes) {
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "test") output.push(node);
+    flattenNodeTestResults(node.children, output);
+  }
+  return output;
+}
+
+function findMappedTestResult(check, testResults) {
+  const testPath = normalizeTestPath(check.test_path);
+  if (testPath.endsWith(".mjs")) {
+    const nodeResult = testResults?.node?.[testPath];
+    if (!nodeResult || typeof nodeResult !== "object" || !Array.isArray(nodeResult.tests)) {
+      return { status: "missing", reason: "Structured Node test result is missing for the mapped test file." };
+    }
+    const matches = flattenNodeTestResults(nodeResult.tests).filter((item) => item.name === check.test_name);
+    if (matches.length !== 1) {
+      return { status: "ambiguous", reason: matches.length ? "Mapped Node test name is ambiguous in its test file." : "Mapped Node test name was not found in the structured Node test result." };
+    }
+    return {
+      status: matches[0].status,
+      reason: matches[0].status === "passed" ? "Exact mapped Node test reported passed." : "Exact mapped Node test status is " + String(matches[0].status || "unknown") + ".",
+    };
+  }
+
+  const suites = testResults?.vitest?.testResults;
+  if (!Array.isArray(suites)) {
+    return { status: "missing", reason: "Structured Vitest JSON results are missing or malformed." };
+  }
+  const matchingSuites = suites.filter((suite) => {
+    const suitePath = normalizeTestPath(suite?.name);
+    return suitePath === testPath || suitePath.endsWith("/" + testPath);
+  });
+  const assertions = matchingSuites.flatMap((suite) =>
+    Array.isArray(suite.assertionResults) ? suite.assertionResults : []
+  ).filter((item) => item.title === check.test_name);
+  if (assertions.length !== 1) {
+    return { status: "ambiguous", reason: assertions.length ? "Mapped Vitest test title is ambiguous in its test file." : "Mapped Vitest test title was not found in the structured result for its test file." };
+  }
+  return {
+    status: assertions[0].status,
+    reason: assertions[0].status === "passed" ? "Exact mapped Vitest test reported passed." : "Exact mapped Vitest test status is " + String(assertions[0].status || "unknown") + ".",
+  };
+}
+
+export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog, testResults, readFile } = {}) {
   const blockers = [];
   try {
     assertEvidenceShape(plan, evidence);
@@ -140,7 +192,11 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
   }
   if (!Number.isInteger(Number(testStatus))) blockers.push("The final test process did not provide a valid exit code.");
   else if (Number(testStatus) !== 0) blockers.push("The final test suite failed with exit code " + String(testStatus) + ".");
-  if (typeof testLog !== "string" || !testLog.trim()) blockers.push("The final verbose test log is missing.");
+  if (typeof testLog !== "string" || !testLog.trim()) blockers.push("The final test log is missing.");
+  if (!testResults || typeof testResults !== "object" || !testResults.vitest || typeof testResults.vitest !== "object" ||
+      !Array.isArray(testResults.vitest.testResults) || !testResults.node || typeof testResults.node !== "object") {
+    blockers.push("Structured test results for both configured test runners are required.");
+  }
   if (typeof readFile !== "function") blockers.push("The final source reader is unavailable.");
 
   const mappingByCriterion = new Map();
@@ -158,18 +214,19 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
     } catch {
       sourceValid = false;
     }
-    const testAppeared = typeof testLog === "string" && testLog.includes(check.test_name);
-    const passed = Number(testStatus) === 0 && sourceValid && testAppeared;
+    const observed = testResults && typeof testResults === "object"
+      ? findMappedTestResult(check, testResults)
+      : { status: "missing", reason: "Structured test results are unavailable." };
+    const passed = Number(testStatus) === 0 && sourceValid && observed.status === "passed";
     return {
       criterion,
       status: passed ? "passed" : "not_verified",
       test_path: check.test_path,
       test_name: check.test_name,
       source_quote_verified: sourceValid,
-      test_observed_in_verbose_log: testAppeared,
-      reason: passed ? "Mapped test source quote exists and the named test appears in the successful verbose test log." :
-        (!sourceValid ? "Mapped test source quote is missing from the checked-out test file." :
-          (!testAppeared ? "Mapped test name was not observed in the final verbose test log." : "The final test suite did not pass.")),
+      test_status: observed.status,
+      reason: passed ? "Mapped source quote exists and the exact test passed in its matching test file." :
+        (!sourceValid ? "Mapped test source quote is missing from the checked-out test file." : observed.reason),
     };
   });
 
@@ -178,11 +235,5 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
   if (verifiedCount !== plan.acceptance_criteria.length) {
     blockers.push("Acceptance evidence is incomplete: " + verifiedCount + "/" + plan.acceptance_criteria.length + " criteria verified.");
   }
-  return {
-    passed,
-    total: plan.acceptance_criteria.length,
-    verifiedCount,
-    blockers,
-    items,
-  };
+  return { passed, total: plan.acceptance_criteria.length, verifiedCount, blockers, items };
 }
