@@ -60,6 +60,7 @@ test("validates every review file and exact original-source evidence", () => {
     evidence,
     changedFiles: ["src/feature.ts", "src/feature.test.ts"],
     readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => original[file],
   });
   assert.deepEqual(result.reviewed_files, plan.review_files);
   assert.equal(result.criterion_test_mappings.length, 2);
@@ -71,6 +72,7 @@ test("rejects a silently skipped review file", () => {
     evidence: { ...evidence, file_audits: evidence.file_audits.slice(0, 2) },
     changedFiles: ["src/feature.ts", "src/feature.test.ts"],
     readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => original[file],
   }), /one file audit for every/);
 });
 
@@ -80,6 +82,7 @@ test("rejects missing criterion coverage and incorrect change disposition", () =
   assert.throws(() => validateDeveloperEvidence({
     plan, evidence: missing, changedFiles: ["src/feature.ts", "src/feature.test.ts"],
     readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => original[file],
   }), /does not map every acceptance criterion/);
 
   const wrongDisposition = structuredClone(evidence);
@@ -87,6 +90,7 @@ test("rejects missing criterion coverage and incorrect change disposition", () =
   assert.throws(() => validateDeveloperEvidence({
     plan, evidence: wrongDisposition, changedFiles: ["src/feature.ts", "src/feature.test.ts"],
     readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => original[file],
   }), /does not match the actual patch/);
 });
 
@@ -203,4 +207,43 @@ test("blocks when structured test results are absent or the overall test process
     });
     assert.equal(invalid.passed, false, "must reject invalid exit status " + String(invalidStatus));
   }
+});
+
+test("rejects mapped no-op test callbacks even when structured runner status says passed", () => {
+  const noOpSource = original["src/feature.test.ts"].replace("() => { assert.equal(feature(), 1); }", "() => {}");
+  const noOpEvidence = structuredClone(evidence);
+  noOpEvidence.file_audits[0].criterion_checks[0].test_quote = 'test("Feature returns the expected value", () => {})';
+  assert.throws(() => validateDeveloperEvidence({
+    plan, evidence: noOpEvidence, changedFiles: ["src/feature.ts", "src/feature.test.ts"],
+    readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => file === "src/feature.test.ts" ? noOpSource : original[file],
+  }), /executable inline assert\/expect assertion/);
+  const evaluated = evaluateAcceptanceEvidence({
+    plan, evidence: noOpEvidence, testStatus: 0, testLog: "Vitest completed",
+    testResults: vitestResults({ feature: "passed", shared: "passed" }),
+    readFile: (file) => file === "src/feature.test.ts" ? noOpSource : original[file],
+  });
+  assert.equal(evaluated.passed, false);
+  assert.equal(evaluated.items[0].assertion_verified, false);
+});
+
+test("validates test quotes against patched candidate source while retaining original audit quotes", () => {
+  const candidateTest = original["src/feature.test.ts"].replace("assert.equal(feature(), 1)", "assert.equal(feature(), 2)");
+  const candidateEvidence = structuredClone(evidence);
+  candidateEvidence.file_audits[0].criterion_checks[0].test_quote = 'test("Feature returns the expected value", () => { assert.equal(feature(), 2); });';
+  const result = validateDeveloperEvidence({
+    plan, evidence: candidateEvidence, changedFiles: ["src/feature.ts", "src/feature.test.ts"],
+    readOriginalFile: (file) => original[file],
+    readCandidateFile: (file) => file === "src/feature.test.ts" ? candidateTest : original[file],
+  });
+  assert.equal(result.criterion_test_mappings[0].test_quote, candidateEvidence.file_audits[0].criterion_checks[0].test_quote);
+});
+
+test("recognizes direct Vitest expect assertions and rejects assertions outside the mapped callback", () => {
+  const good = 'test("checks value", () => { expect(feature()).toBe(1); });';
+  const bad = 'const helper = () => assert.equal(1, 1); test("checks value", () => {});';
+  const smallPlan = { files_to_change: ["src/feature.test.ts"], review_files: ["src/feature.test.ts"], acceptance_criteria: ["checks value"] };
+  const makeEvidence = (quote) => ({ schema_version: 1, file_audits: [{ path: "src/feature.test.ts", disposition: "changed", rationale: "Mapped test verifies behavior.", source_quote: original["src/feature.test.ts"].slice(0, 20), criterion_checks: [{ criterion: "checks value", test_path: "src/feature.test.ts", test_name: "checks value", test_quote: quote }] }] });
+  assert.doesNotThrow(() => validateDeveloperEvidence({ plan: smallPlan, evidence: makeEvidence(good), changedFiles: ["src/feature.test.ts"], readOriginalFile: (file) => original[file], readCandidateFile: () => good }));
+  assert.throws(() => validateDeveloperEvidence({ plan: smallPlan, evidence: makeEvidence(bad), changedFiles: ["src/feature.test.ts"], readOriginalFile: (file) => original[file], readCandidateFile: () => bad }), /executable inline assert\/expect assertion/);
 });

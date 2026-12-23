@@ -879,3 +879,13 @@ test("scheduled queue documentation matches the six-hour UTC workflow schedule",
   assert.match(documentation, /every six hours at 00:00, 06:00, 12:00 and 18:00 UTC/);
   assert.doesNotMatch(documentation, /00:47 UTC/);
 });
+
+test("QA rejects missing, blank and malformed TEST_STATUS before numeric conversion", async () => {
+  const workflow = await readWorkflow();
+  const qaStart = workflow.indexOf("\\n  qa:");
+  const securityStart = workflow.indexOf("\\n  security-gate:", qaStart);
+  const qa = workflow.slice(qaStart, securityStart);
+  assert.ok(qa.includes('typeof process.env.TEST_STATUS !== "string"'));
+  assert.ok(qa.indexOf("typeof process.env.TEST_STATUS") < qa.indexOf("Number(process.env.TEST_STATUS)"));
+  assert.ok(qa.includes("non-empty, non-negative integer exit code"));
+});
