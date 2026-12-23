@@ -817,3 +817,20 @@ test("Agent Team workflow avoids regex, schema, patch-newline and Release scan r
   assert.ok(release.includes('fs.existsSync("architecture.json")'));
   assert.doesNotMatch(workflow, /node-version:\s*24\.24\.0/);
 });
+
+
+test("DEV excludes only downloaded control artifacts from untracked source changes", async () => {
+  const workflow = await readWorkflow();
+  const devStart = workflow.indexOf("\\n  dev:");
+  const qaStart = workflow.indexOf("\\n  qa:", devStart);
+  assert.ok(devStart >= 0 && qaStart > devStart);
+  const dev = workflow.slice(devStart, qaStart);
+  assert.match(dev, /const generatedControlFiles=new Set\\(\\["plan\\.json","specialist-routing\\.json"\\]\\)/);
+  assert.match(dev, /filter\\(\\(file\\)=>Boolean\\(file\\)&&!generatedControlFiles\\.has\\(file\\)\\)/);
+  assert.match(dev, /changed=\\[\\.\\.\\.new Set\\(\\[\\.\\.\\.trackedChanged,\\.\\.\\.untracked\\]\\)\\]\\.sort\\(\\)/);
+});
+
+test("queue context artifact upload explicitly includes hidden files", async () => {
+  const workflow = await readWorkflow();
+  assert.match(workflow, /name: Upload verified queue context\\s+if: steps\\.dispatch\\.outputs\\.claimed == 'true'\\s+uses: actions\\/upload-artifact@v4\\s+with:\\s+name: agent-queue-context-\\$\\{\\{ github\\.run_id \\}\\}\\s+path: \\.agent-queue-context\\/\\s+if-no-files-found: error\\s+retention-days: 1\\s+include-hidden-files: true/);
+});

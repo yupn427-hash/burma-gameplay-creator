@@ -70,6 +70,7 @@ jobs:
           path: .agent-queue-context/
           if-no-files-found: error
           retention-days: 1
+          include-hidden-files: true
 
   pm:
     name: PM Agent - Issue analysis and plan
@@ -597,7 +598,8 @@ jobs:
           execFileSync("git",["apply","--recount","/tmp/dev.patch"],{stdio:"inherit"});
           execFileSync("git",["diff","--check"],{stdio:"inherit"});
           const trackedChanged=execFileSync("git",["diff","--name-only","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
-          const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter(Boolean);
+          const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);
+          const untracked=execFileSync("git",["ls-files","--others","--exclude-standard","-z"],{encoding:"utf8"}).split("\0").filter((file)=>Boolean(file)&&!generatedControlFiles.has(file));
           const trackedPaths=new Set(execFileSync("git",["ls-files","-z"],{encoding:"utf8"}).split("\0").filter(Boolean));
           const ignoredPatchPaths=unique.filter((file)=>{
             if(trackedPaths.has(file))return false;
