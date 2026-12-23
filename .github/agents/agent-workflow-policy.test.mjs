@@ -839,3 +839,18 @@ test("queue context artifact upload explicitly includes hidden files", async () 
   assert.ok(upload.includes("path: .agent-queue-context/"));
   assert.ok(upload.includes("include-hidden-files: true"));
 });
+
+
+test("queue prepare recovers stale tasks before claim and reports dependency diagnostics when no task is ready", async () => {
+  const workflow = await readWorkflow();
+  const dispatcher = await readFile(new URL("./agent-queue-dispatcher.mjs", import.meta.url), "utf8");
+  const prepareStart = dispatcher.indexOf("async function prepareQueueTask(context)");
+  const claimStart = dispatcher.indexOf('runNode("task-queue.mjs", ["claim"])', prepareStart);
+  const recoveryStart = dispatcher.indexOf('runNode("task-queue.mjs", ["recover-stale"])', prepareStart);
+  const diagnosticStart = dispatcher.indexOf('runNode("task-queue.mjs", ["diagnose"])', prepareStart);
+  assert.ok(prepareStart >= 0 && recoveryStart > prepareStart && claimStart > recoveryStart);
+  assert.ok(diagnosticStart > claimStart);
+  assert.ok(dispatcher.includes('diagnostics.summary'));
+  assert.ok(dispatcher.includes('candidate.id + " (" + candidate.status + ")'));
+  assert.ok(workflow.includes("node .github/agents/agent-queue-dispatcher.mjs prepare"));
+});

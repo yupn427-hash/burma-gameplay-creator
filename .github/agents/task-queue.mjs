@@ -435,30 +435,84 @@ async function recoverStale() {
     const queue = await load();
     const now = Date.now();
     const cutoff = now - STALE_MINUTES * 60_000;
-    let recovered = 0;
+    const recoveredIds = [];
     for (const task of queue.tasks) {
-      if (task.status === "in_progress" && Date.parse(task.updated_at || task.started_at || 0) < cutoff) {
-        const attempts = task.attempt_count ?? 0;
-        task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
-        if (task.status === "retry_wait") {
-          const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
-          task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
-          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
-        } else {
-          task.retry_after = null;
-          task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
-          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work reached the automatic attempt limit; owner review is required.");
-        }
-        task.last_error = "Recovered stale in-progress task after runner interruption.";
-        task.updated_at = new Date(now).toISOString();
-        recovered++;
+      const lastActivity = Date.parse(task.updated_at || task.started_at || "");
+      if (task.status !== "in_progress" || !Number.isFinite(lastActivity) || lastActivity >= cutoff) continue;
+
+      const attempts = task.attempt_count ?? 0;
+      task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
+      if (task.status === "retry_wait") {
+        const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
+        task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+        task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
+      } else {
+        task.retry_after = null;
+        task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
+        task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work reached the automatic attempt limit; owner review is required.");
       }
+      task.last_error = "Recovered stale in-progress task after runner interruption.";
+      task.updated_at = new Date(now).toISOString();
+      delete task.claimed_by;
+      recoveredIds.push(task.id);
     }
-    if (recovered > 0) {
-      await savePair(queue, { active_task: null, status: "queued", checkpoint_summary: "Recovered " + recovered + " stale task(s)." });
+    if (recoveredIds.length > 0) {
+      const state = await readJson(STATE_PATH, { schema_version: 1 });
+      const activeTask = recoveredIds.includes(state.active_task) ? null : state.active_task ?? null;
+      await savePair(queue, {
+        active_task: activeTask,
+        status: activeTask ? state.status || "executing" : "queued",
+        checkpoint_summary: "Recovered " + recoveredIds.length + " stale task(s).",
+      });
     }
-    console.log(JSON.stringify({ recovered }));
+    console.log(JSON.stringify({ recovered: recoveredIds.length, task_ids: recoveredIds }));
   });
+}
+export function buildQueueDiagnostics(queue, now = Date.now()) {
+  validateTaskQueue(queue);
+  const byId = new Map(queue.tasks.map((task) => [task.id, task]));
+  const candidates = queue.tasks
+    .filter((task) => ["queued", "retry_wait"].includes(task.status))
+    .map((task) => {
+      const dependencies = task.dependencies.map((id) => {
+        const dependency = byId.get(id);
+        return { id, status: dependency.status };
+      });
+      const unfinishedDependencies = dependencies.filter((dependency) => dependency.status !== "completed");
+      const retryAt = task.retry_after ? Date.parse(task.retry_after) : null;
+      const reasons = [];
+      if (unfinishedDependencies.length) {
+        reasons.push({
+          type: "dependencies",
+          tasks: unfinishedDependencies,
+        });
+      }
+      if (retryAt !== null && retryAt > now) {
+        reasons.push({
+          type: "retry_window",
+          retry_after: task.retry_after,
+        });
+      }
+      return {
+        id: task.id,
+        status: task.status,
+        priority: task.priority,
+        dependencies,
+        reasons,
+        ready: reasons.length === 0,
+      };
+    });
+  const readyCount = candidates.filter((candidate) => candidate.ready).length;
+  return {
+    ready_count: readyCount,
+    candidate_count: candidates.length,
+    candidates,
+    summary: readyCount > 0
+      ? readyCount + " task(s) are ready."
+      : candidates.length === 0
+        ? "No queued or retry-wait tasks exist; inspect the roadmap and owner-approved task source."
+        : "No task is ready; inspect the dependency statuses and retry windows listed below.",
+  };
 }
 async function main() {
   const [command, id, ...rest] = process.argv.slice(2);
@@ -471,6 +525,7 @@ async function main() {
   if (command === "awaiting-validation") return transition(id, "awaiting_validation", { pr_url: args.pr_url, commit_sha: args.commit_sha, checkpoint: args.checkpoint });
   if (command === "retry") return transition(id, "retry_wait", { error: args.error, checkpoint: args.checkpoint });
   if (command === "recover-stale") return recoverStale();
+  if (command === "diagnose") { const queue = await load(); console.log(JSON.stringify(buildQueueDiagnostics(queue), null, 2)); return; }
   if (command === "list") { const queue = await load(); console.log(JSON.stringify(queue, null, 2)); return; }
   throw new Error("Usage: node task-queue.mjs <claim|link-issue|release-unstarted|recover-failed-run|complete|awaiting-validation|retry|recover-stale|list> [task-id] [key=value ...]");
 }

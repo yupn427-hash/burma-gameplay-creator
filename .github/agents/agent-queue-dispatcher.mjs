@@ -335,6 +335,14 @@ async function prepareQueueTask(context) {
   await restoreQueue(context);
   await collectAndReconcile(context);
 
+  const recoveryOutput = runNode("task-queue.mjs", ["recover-stale"]);
+  let recovery;
+  try {
+    recovery = JSON.parse(recoveryOutput);
+  } catch {
+    throw new Error("Stale task recovery command returned invalid JSON.");
+  }
+
   if (process.env.HAS_MODEL_PROVIDER !== "true") {
     persistCheckpoint(context, { reason: "no configured model provider; no task was claimed" });
     writeOutputs({
@@ -350,6 +358,7 @@ async function prepareQueueTask(context) {
       "## Agent Team queue",
       "",
       "No task was claimed because no supported model provider secret is configured.",
+      "Stale task recovery: " + recovery.recovered + " task(s).",
       "Queue state was reconciled and checkpointed without consuming an attempt.",
     ]);
     return;
@@ -363,7 +372,14 @@ async function prepareQueueTask(context) {
     throw new Error("Task queue claim command returned invalid JSON.");
   }
   if (claim.claimed !== true || !claim.task) {
-    persistCheckpoint(context, { reason: "no ready task was available" });
+    const diagnosticOutput = runNode("task-queue.mjs", ["diagnose"]);
+    let diagnostics;
+    try {
+      diagnostics = JSON.parse(diagnosticOutput);
+    } catch {
+      throw new Error("Queue dependency diagnostics command returned invalid JSON.");
+    }
+    persistCheckpoint(context, { reason: "no ready task was available; " + diagnostics.summary });
     writeOutputs({
       authorized: "false",
       queue_mode: "true",
@@ -377,6 +393,14 @@ async function prepareQueueTask(context) {
       "## Agent Team queue",
       "",
       "No task is currently ready. No provider call or task attempt was consumed.",
+      "Stale task recovery: " + recovery.recovered + " task(s).",
+      diagnostics.summary,
+      ...diagnostics.candidates.slice(0, 20).map((candidate) => {
+        const reasons = candidate.reasons.map((reason) => reason.type === "dependencies"
+          ? "dependencies " + reason.tasks.map((task) => task.id + "=" + task.status).join(", ")
+          : "retry after " + reason.retry_after).join("; ");
+        return "- " + candidate.id + " (" + candidate.status + "): " + (candidate.ready ? "ready" : reasons);
+      }),
     ]);
     return;
   }
