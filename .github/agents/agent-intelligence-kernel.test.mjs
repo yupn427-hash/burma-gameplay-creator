@@ -18,7 +18,7 @@ const GROQ_KEY = "groq-secret-test";
 const CLOUDFLARE_AI_KEY = "cloudflare-ai-secret-test";
 const CLOUDFLARE_ACCOUNT = "a".repeat(32);
 
-test("source context builder always respects the hard per-file budget while retaining relevant lines", () => {
+test("source context builder preserves complete verbatim source lines in contiguous windows", () => {
   const lines = Array.from({ length: 240 }, (_, index) =>
     "const unrelatedValue" + index + " = \"" + "x".repeat(180) + "\";");
   lines[173] = "const selectedStyle = \"friendly conversational creator\";";
@@ -31,20 +31,22 @@ test("source context builder always respects the hard per-file budget while reta
   );
   assert.ok(context.length <= 2500);
   assert.match(context, /BOUNDED SOURCE CONTEXT/);
-  assert.match(context, /174: const selectedStyle/);
+  assert.match(context, /EXACT SOURCE LINES/);
   assert.match(context, /240 lines/);
+  assert.ok(context.includes(lines[173]));
+  assert.ok(context.includes(lines[172]));
+  assert.doesNotMatch(context, /174: const selectedStyle/);
+  assert.doesNotMatch(context, /x{100}\.\.\./);
 });
 
-test("source context builder truncates very long lines and handles unmatched task terms", () => {
+test("source context builder refuses to truncate a source line that cannot fit", () => {
   const source = "x".repeat(12000);
-  const context = buildAgentSourceContext(
+  assert.throws(() => buildAgentSourceContext(
     "src/routes/api.voiceover.ts",
     source,
     "terms absent from source",
     300,
-  );
-  assert.ok(context.length <= 300);
-  assert.match(context, /1: x+/);
+  ), /complete exact source line/);
 });
 
 test("source context builder rejects invalid budgets and non-string inputs", () => {
