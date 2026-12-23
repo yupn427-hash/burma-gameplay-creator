@@ -90,7 +90,7 @@ export function scanAddedLines(unifiedDiff) {
     if (line.startsWith("+") && !line.startsWith("+++")) {
       const added = line.slice(1);
       if (sourceExtension(file)) {
-        const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(added));
+        const knownSecretMatch = SECRET_PATTERNS.some((item) => item.name !== "Credential assigned as a literal" && item.pattern.test(added));
         const inlineEventRule = inlineEventHandlerRule(file);
         const basePatterns = workflowSource(file) ? [...SECRET_PATTERNS, ...WORKFLOW_PATTERNS] : executableSource(file) ? [...SECRET_PATTERNS, ...DANGEROUS_PATTERNS] : shellSource(file) ? [...SECRET_PATTERNS, ...SHELL_PATTERNS] : SECRET_PATTERNS;
         const patterns = inlineEventRule ? [...basePatterns, inlineEventRule] : basePatterns;
@@ -134,7 +134,7 @@ export function scanSourceFiles(files) {
     const lines = file.content.split("\n");
     for (let index = 0; index < lines.length; index += 1) {
       const line = lines[index];
-      const knownSecretMatch = SECRET_PATTERNS.some((item) => item.pattern.test(line));
+      const knownSecretMatch = SECRET_PATTERNS.some((item) => item.name !== "Credential assigned as a literal" && item.pattern.test(line));
       for (const item of patterns) {
         if (item.name === "Credential assigned as a literal" && knownSecretMatch) continue;
         if (item.pattern.test(line)) {
