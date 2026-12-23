@@ -1071,6 +1071,7 @@ jobs:
           path: |
             .agent-recovery-diagnostics/recovery.patch
             .agent-recovery-diagnostics/recovery-result.json
+            .agent-recovery-diagnostics/applied-files.json
           if-no-files-found: warn
           overwrite: true
           retention-days: 30
