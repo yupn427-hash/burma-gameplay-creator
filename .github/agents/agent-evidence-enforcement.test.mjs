@@ -194,4 +194,13 @@ test("blocks when structured test results are absent or the overall test process
   });
   assert.equal(failed.passed, false);
   assert.equal(failed.verifiedCount, 0);
+
+  for (const invalidStatus of [null, "", undefined, "not-a-number"]) {
+    const invalid = evaluateAcceptanceEvidence({
+      plan, evidence, testStatus: invalidStatus, testLog: "Vitest completed",
+      testResults: vitestResults({ feature: "passed", shared: "passed" }),
+      readFile: (file) => original[file],
+    });
+    assert.equal(invalid.passed, false, "must reject invalid exit status " + String(invalidStatus));
+  }
 });
