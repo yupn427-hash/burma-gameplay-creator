@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isQueueTaskIssue, resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter as pathDelimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdir, readFile } from "node:fs/promises";
+import { isQueueTaskIssue, resolveExecutionMode } from "./agent-queue-dispatcher.mjs";
 
 const base = {
   actor: "yupn427-hash",
