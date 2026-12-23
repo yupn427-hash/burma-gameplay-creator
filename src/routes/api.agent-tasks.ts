@@ -346,6 +346,11 @@ export const Route = createFileRoute("/api/agent-tasks")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        const authHeader = request.headers.get("Authorization");
+        if (authHeader && !authHeader.startsWith("Bearer ")) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+        }
+
         try {
           const url = new URL(request.url);
           const queue = await readRepoQueueOverview();

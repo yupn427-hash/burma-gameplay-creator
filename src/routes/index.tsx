@@ -124,7 +124,7 @@ export function AgentTaskCenter() {
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
-      const endpoint = token ? "/api/agent-tasks" : "/api/agent-tasks?scope=queue";
+      const endpoint = "/api/agent-tasks";
       const response = await fetch(
         endpoint,
         token ? { headers: { Authorization: "Bearer " + token } } : undefined,
