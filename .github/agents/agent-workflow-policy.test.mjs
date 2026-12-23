@@ -199,7 +199,7 @@ test("DEV, Recovery and Debugger share a hard-bounded relevant source context bu
   assert.match(kernel, /exactly once/);
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
-  assert.match(workflow, /freshContext\.length > 18000/);
+  assert.match(workflow, /context\.length > 18000/);
   assert.match(workflow, /sourceContext\.length > 18000/);
   assert.match(workflow, /Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
