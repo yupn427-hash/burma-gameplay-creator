@@ -516,7 +516,8 @@ test("DEV and Peer Consultation bound source context across large allowlists", a
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
-  assert.ok(dev.includes("buildCompleteAgentSourceContext(file, current)"));\n  assert.doesNotMatch(dev, /sourceBudget|perFileBudget|18000/);
+  assert.ok(dev.includes("buildCompleteAgentSourceContext(file, current)"));
+  assert.doesNotMatch(dev, /sourceBudget|perFileBudget|18000/);
   assert.ok(peer.includes("stat.size > 250000"));
   assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
   assert.ok(peer.includes("const ranked = lines.map"));
