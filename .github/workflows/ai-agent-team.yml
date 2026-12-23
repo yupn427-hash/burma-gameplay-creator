@@ -1021,6 +1021,13 @@ jobs:
             },null,2));
             console.log("Fresh-context Recovery regeneration passed Git patch preflight.");
           }
+          console.log("Recovery patch metadata: "+JSON.stringify({
+            provider:routed.provider,
+            model:routed.model,
+            patchLength:patchInfo.patch.length,
+            paths:patchInfo.paths,
+            regeneratedAfterFreshContext:fs.readFileSync(".agent-recovery-diagnostics/recovery-result.json","utf8").includes('"fresh_context_retry": true'),
+          }));
           assertSourceRevisionUnchanged({
             expectedHead:baseHead,
             actualHead:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
