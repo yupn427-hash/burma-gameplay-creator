@@ -201,6 +201,7 @@ test("DEV and Recovery provide complete source files while Debugger retains its 
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
   assert.doesNotMatch(workflow, /context\.length > 18000|fresh\.length > 18000|Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
+  assert.doesNotMatch(workflow, /maxOutputTokens|max_completion_tokens|max_tokens/);
   assert.match(workflow, /callAgentPayload\(\{role:"debugger"/);
   assert.match(workflow, /callAgentJson\(\{/);
   assert.match(workflow, /maximum 5 attempts/);
