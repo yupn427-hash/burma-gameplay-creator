@@ -187,10 +187,10 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(helper, /exact PM allowlist/);
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
-test("DEV, Recovery and Debugger share a hard-bounded relevant source context builder", async () => {
+test("DEV and Recovery provide complete source files while Debugger retains its separate context builder", async () => {
   const workflow = await readWorkflow();
   const kernel = await readKernel();
-  assert.match(kernel, /export function buildAgentSourceContext/);
+  assert.match(kernel, /export function buildAgentSourceContext/);\n  assert.match(kernel, /export function buildCompleteAgentSourceContext/);
   assert.match(kernel, /result\.length > budget/);
   assert.match(kernel, /EXACT SOURCE LINES/);
   assert.match(kernel, /export function buildAgentUnifiedPatch/);
@@ -516,13 +516,13 @@ test("DEV and Peer Consultation bound source context across large allowlists", a
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
-  assert.ok(dev.includes("Math.max(2500, Math.floor(14000 / allowed.length))"));
+  assert.ok(dev.includes("buildCompleteAgentSourceContext(file, current)"));\n  assert.doesNotMatch(dev, /sourceBudget|perFileBudget|18000/);
   assert.ok(peer.includes("stat.size > 250000"));
   assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
   assert.ok(peer.includes("const ranked = lines.map"));
 });
 
-test("Recovery allocates a bounded source budget across the full PM allowlist", async () => {
+test("Recovery supplies complete source files across the PM allowlist without an artificial context cap", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
