@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   callAgentJson,
   buildAgentSourceContext,
@@ -84,21 +88,56 @@ test("structured source edits require exact unique source matches and an approve
   ], allowed, readSource), /duplicate exact-match/);
 });
 
-test("structured source edits reject ambiguous matches and build a deterministic applicable Git patch", () => {
-  const source = "export const status = \"pending\";\nexport const attempts = 1;\n";
-  const allowed = ["src/agent-state.mjs"];
-  const readSource = () => source;
-  assert.throws(() => validateAgentSourceEdits([
-    { path: allowed[0], find: "export const", replace: "export let" },
-  ], allowed, readSource), /exactly once/);
-  const built = buildAgentUnifiedPatch([
-    { path: allowed[0], find: "export const attempts = 1;", replace: "export const attempts = 2;" },
-  ], allowed, readSource);
-  assert.deepEqual(built.paths, allowed);
-  assert.match(built.patch, /^diff --git a\/src\/agent-state\.mjs b\/src\/agent-state\.mjs/m);
-  assert.match(built.patch, /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/m);
-  assert.match(built.patch, /-export const attempts = 1;/);
-  assert.match(built.patch, /\+export const attempts = 2;/);
+test("structured edits generate a Git patch that passes check, applies cleanly, and preserves exact output", () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), "agent-patch-integration-"));
+  const allowed = ["src/agent-state.mjs", "src/agent-meta.mjs"];
+  const originals = new Map([
+    [allowed[0], "export const status = \"pending\";\\nexport const attempts = 1;\\n"],
+    [allowed[1], "export const owner = \"agent\";\\nexport const enabled = false;\\n"],
+  ]);
+  const readSource = (file) => originals.get(file);
+  try {
+    execFileSync("git", ["init", "--quiet", directory]);
+    execFileSync("git", ["-C", directory, "config", "user.name", "Agent Patch Integration Test"]);
+    execFileSync("git", ["-C", directory, "config", "user.email", "agent-patch-test@localhost"]);
+    for (const file of allowed) {
+      const target = join(directory, file);
+      fs.mkdirSync(join(directory, "src"), { recursive: true });
+      fs.writeFileSync(target, originals.get(file), "utf8");
+    }
+    execFileSync("git", ["-C", directory, "add", "--", ...allowed]);
+    execFileSync("git", ["-C", directory, "commit", "--quiet", "-m", "Fixture baseline"]);
+
+    assert.throws(() => validateAgentSourceEdits([
+      { path: allowed[0], find: "export const", replace: "export let" },
+    ], allowed, readSource), /exactly once/);
+
+    const built = buildAgentUnifiedPatch([
+      { path: allowed[0], find: "export const attempts = 1;", replace: "export const attempts = 2;" },
+      { path: allowed[1], find: "export const enabled = false;", replace: "export const enabled = true;" },
+    ], allowed, readSource);
+    assert.deepEqual(built.paths, allowed);
+    assert.match(built.patch, /^diff --git a\\/src\\/agent-state\\.mjs b\\/src\\/agent-state\\.mjs/m);
+    assert.match(built.patch, /^@@ -\\d+(?:,\\d+)? \\+\\d+(?:,\\d+)? @@/m);
+    assert.match(built.patch, /-export const attempts = 1;/);
+    assert.match(built.patch, /\\+export const attempts = 2;/);
+
+    const patchPath = join(directory, "generated.patch");
+    fs.writeFileSync(patchPath, built.patch, "utf8");
+    execFileSync("git", ["-C", directory, "apply", "--check", "--recount", patchPath]);
+    execFileSync("git", ["-C", directory, "apply", "--recount", patchPath]);
+    assert.equal(fs.readFileSync(join(directory, allowed[0]), "utf8"),
+      "export const status = \"pending\";\\nexport const attempts = 2;\\n");
+    assert.equal(fs.readFileSync(join(directory, allowed[1]), "utf8"),
+      "export const owner = \"agent\";\\nexport const enabled = true;\\n");
+    assert.deepEqual(
+      execFileSync("git", ["-C", directory, "diff", "--name-only"], { encoding: "utf8" }).trim().split("\\n").sort(),
+      allowed.slice().sort(),
+    );
+    execFileSync("git", ["-C", directory, "diff", "--check"]);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 test("no-change outcomes require exact quotes from allowed source files for every acceptance criterion", () => {
