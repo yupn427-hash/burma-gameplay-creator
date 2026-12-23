@@ -37,6 +37,47 @@ test("complete source context preserves every source character without an artifi
   assert.equal(context.slice(context.indexOf("\n") + 1), source);
 });
 
+test("model providers receive no artificial output-token cap when the agent does not set one", async () => {
+  const cases = [
+    {
+      provider: "gemini",
+      env: { GEMINI_API_KEY: GEMINI_KEY },
+      inspect: (request) => assert.equal(request.generationConfig.maxOutputTokens, undefined),
+      response: { candidates: [{ content: { parts: [{ text: "{\"ok\":true}" }] } }] },
+    },
+    {
+      provider: "groq",
+      env: { GROQ_API_KEY: GROQ_KEY },
+      inspect: (request) => assert.equal(request.max_completion_tokens, undefined),
+      response: { choices: [{ message: { content: "{\"ok\":true}" } }] },
+    },
+    {
+      provider: "cloudflare",
+      env: { CLOUDFLARE_AI_API_TOKEN: CLOUDFLARE_AI_KEY, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT },
+      inspect: (request) => assert.equal(request.max_completion_tokens, undefined),
+      response: { choices: [{ message: { content: "{\"ok\":true}" } }] },
+    },
+  ];
+  for (const item of cases) {
+    const result = await callAgentJson({
+      role: "developer",
+      systemPrompt: "Return a JSON object.",
+      userPrompt: "Return ok true.",
+      env: item.env,
+      timeoutMs: 5000,
+      fetchImpl: async (_url, options) => {
+        const request = JSON.parse(options.body);
+        item.inspect(request);
+        return new Response(JSON.stringify(item.response), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+    assert.deepEqual(result.result, { ok: true }, item.provider);
+  }
+});
+
 test("source context builder preserves complete verbatim source lines in contiguous windows", () => {
   const lines = Array.from({ length: 240 }, (_, index) =>
     "const unrelatedValue" + index + " = \"" + "x".repeat(180) + "\";");
