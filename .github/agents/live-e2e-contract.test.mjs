@@ -42,6 +42,9 @@ test("live queue execution remains connected from claim through QA, Security, Re
   assert.match(release, /needs: \[prepare, pm, architect, dev, recovery, qa, security-gate, debugger\]/);
   assert.match(release, /needs\.security-gate\.outputs\.is_safe == 'true'/);
   assert.match(release, /needs\.qa\.outputs\.passed == 'true'/);
+  assert.match(release, /pr_url:.*steps\.publish\.outputs\.pr_url/);
+  assert.match(release, /id: publish/);
+  assert.match(release, /GITHUB_OUTPUT,"pr_url="\+pr/);
   const finalize = jobBlock(workflow, "queue-finalize");
   assert.match(finalize, /needs: \[prepare, pm, architect, dev, peer-consultation, recovery, qa, security-gate, debugger, release, resume-guidance\]/);
   assert.match(finalize, /node \.github\/agents\/agent-queue-dispatcher\.mjs finalize/);
@@ -49,6 +52,8 @@ test("live queue execution remains connected from claim through QA, Security, Re
     assert.ok(finalize.includes("AGENT_STAGE_" + stage + ":"));
   }
   assert.match(dispatcher, /End-to-end stage evidence/);
+  assert.match(finalize, /AGENT_RELEASE_PR_URL:.*needs\.release\.outputs\.pr_url/);
+  assert.match(dispatcher, /Created\/reused PR/);
   assert.match(dispatcher, /Queue reconciliation: completed/);
 });
 
