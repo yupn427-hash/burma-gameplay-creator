@@ -306,9 +306,10 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']qa["']/);
   assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']security["']/);
   assert.match(workflow, /scanAddedLines/);
-  for (const role of ["pm", "architect", "debugger", "release"]) {
-    assert.match(workflow, new RegExp("callAgentPayload\\\\(\\\\{[^}]*role:\\\\s*[\\\"']" + role + "[\\\"']"));
-  }
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']pm["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']architect["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']debugger["']/);
+  assert.match(workflow, /callAgentPayload\(\{[^}]*role:\s*["']release["']/);
   assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']developer["']/);
   assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']recovery["']/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
