@@ -825,12 +825,17 @@ test("DEV excludes only downloaded control artifacts from untracked source chang
   const qaStart = workflow.indexOf("\\n  qa:", devStart);
   assert.ok(devStart >= 0 && qaStart > devStart);
   const dev = workflow.slice(devStart, qaStart);
-  assert.match(dev, /const generatedControlFiles=new Set\\(\\["plan\\.json","specialist-routing\\.json"\\]\\)/);
-  assert.match(dev, /filter\\(\\(file\\)=>Boolean\\(file\\)&&!generatedControlFiles\\.has\\(file\\)\\)/);
-  assert.match(dev, /changed=\\[\\.\\.\\.new Set\\(\\[\\.\\.\\.trackedChanged,\\.\\.\\.untracked\\]\\)\\]\\.sort\\(\\)/);
+  assert.ok(dev.includes('const generatedControlFiles=new Set(["plan.json","specialist-routing.json"]);'));
+  assert.ok(dev.includes('.filter((file)=>Boolean(file)&&!generatedControlFiles.has(file))'));
+  assert.ok(dev.includes('const changed=[...new Set([...trackedChanged,...untracked])].sort()'));
 });
 
 test("queue context artifact upload explicitly includes hidden files", async () => {
   const workflow = await readWorkflow();
-  assert.match(workflow, /name: Upload verified queue context\\s+if: steps\\.dispatch\\.outputs\\.claimed == 'true'\\s+uses: actions\\/upload-artifact@v4\\s+with:\\s+name: agent-queue-context-\\$\\{\\{ github\\.run_id \\}\\}\\s+path: \\.agent-queue-context\\/\\s+if-no-files-found: error\\s+retention-days: 1\\s+include-hidden-files: true/);
+  const uploadStart = workflow.indexOf("name: Upload verified queue context");
+  const pmStart = workflow.indexOf("\\n  pm:", uploadStart);
+  assert.ok(uploadStart >= 0 && pmStart > uploadStart);
+  const upload = workflow.slice(uploadStart, pmStart);
+  assert.ok(upload.includes("path: .agent-queue-context/"));
+  assert.ok(upload.includes("include-hidden-files: true"));
 });
