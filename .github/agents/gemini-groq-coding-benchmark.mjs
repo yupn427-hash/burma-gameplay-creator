@@ -178,6 +178,8 @@ async function evaluateTask(provider, task, baselineDir, baselineSha) {
 
   try {
     for (let attempt = 1; attempt <= 2; attempt += 1) {
+      finalApplySuccess = false;
+      finalTestPass = false;
       const currentSource = await fs.readFile(sourcePath, "utf8");
       let generated;
       try {
