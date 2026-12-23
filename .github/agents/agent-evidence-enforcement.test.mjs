@@ -155,11 +155,18 @@ test("uses exact file and test title for Node test-runner evidence", () => {
   };
   const nodePlan = {
     ...plan,
-    files_to_change: ["src/feature.ts", ".github/agents/example.test.mjs"],
-    review_files: ["src/feature.ts", ".github/agents/example.test.mjs", "src/shared.ts"],
+    files_to_change: plan.files_to_change,
+    review_files: [...plan.review_files, ".github/agents/example.test.mjs"],
   };
   const nodeEvidenceDoc = structuredClone(evidence);
   nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_path = ".github/agents/example.test.mjs";
+  nodeEvidenceDoc.file_audits.push({
+    path: ".github/agents/example.test.mjs",
+    disposition: "unchanged",
+    rationale: "The mapped Node test file is reviewed without modification.",
+    source_quote: 'test("Feature returns the expected value")',
+    criterion_checks: [],
+  });
   nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = 'test("Feature returns the expected value")';
   const result = evaluateAcceptanceEvidence({
     plan: nodePlan, evidence: nodeEvidenceDoc, testStatus: 0,
