@@ -1489,7 +1489,7 @@ jobs:
           }else{
             pr=execFileSync("gh",["pr","create","--repo",process.env.GH_REPOSITORY,"--base","main","--head",process.env.BRANCH,"--title",result.title,"--body",body],{encoding:"utf8"}).trim();
           }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT,"pr_url="+pr+"\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,"pr_url="+pr+"\n");
           const comment="Agent Team completed its run.\n\nPR: "+pr+"\n\nTest result: "+result.tests+"\n\nLearning Log for the next Issue:\n"+result.learning_log+"\n\nHuman review and merge required. No production deployment was performed.";
           execFileSync("gh",["issue","comment",process.env.ISSUE_NUMBER,"--repo",process.env.GH_REPOSITORY,"--body",comment],{stdio:"inherit"});
           NODE
