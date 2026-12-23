@@ -889,3 +889,15 @@ test("QA rejects missing, blank and malformed TEST_STATUS before numeric convers
   assert.ok(qa.indexOf("typeof process.env.TEST_STATUS") < qa.indexOf("Number(process.env.TEST_STATUS)"));
   assert.ok(qa.includes("non-empty, non-negative integer exit code"));
 });
+
+test("Security Gate installs the locked parser dependency before importing evidence enforcement", async () => {
+  const workflow = await readWorkflow();
+  const start = workflow.indexOf("\n  security-gate:");
+  const end = workflow.indexOf("\n  debugger:", start);
+  const gate = workflow.slice(start, end);
+  const install = gate.indexOf("bun install --frozen-lockfile --ignore-scripts");
+  const evidenceImport = gate.indexOf("agent-evidence-enforcement.mjs");
+  assert.ok(install >= 0);
+  assert.ok(evidenceImport > install, "Security Gate must install TypeScript before importing the AST-backed evidence validator.");
+  assert.match(gate, /uses: oven-sh\/setup-bun@v2/);
+});

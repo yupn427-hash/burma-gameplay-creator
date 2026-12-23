@@ -1463,6 +1463,12 @@ jobs:
           ref: ${{ needs.dev.outputs.branch || needs.recovery.outputs.branch }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up Bun for deterministic evidence parser dependencies
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install locked dependencies for Security Gate evidence validation
+        run: bun install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@v4
         with:
           name: agent-plan
