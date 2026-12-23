@@ -1339,13 +1339,25 @@ jobs:
           const evidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
           const paths = [...new Set(evidence.file_audits.flatMap((audit) => audit.criterion_checks.map((check) => check.test_path)).filter((path) => path.endsWith(".mjs")))];
           const results = {};
+function parseJunit(xml) {
+  if (typeof xml !== "string" || !xml.includes("<testsuites")) return null;
+  const tests = [];
+  const decode = (value) => value.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const pattern = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;
+  for (const match of xml.matchAll(pattern)) {
+    const name = decode(match[1].match(/\bname="([^"]*)"/)?.[1] || "");
+    if (!name) continue;
+    const body = match[2] || "";
+    const status = /<(?:failure|error)\b/.test(body) ? "failed" : /<skipped\b/.test(body) ? "skipped" : "passed";
+    tests.push({ name, type: "test", status, children: [] });
+  }
+  return tests.length ? { success: !tests.some((item) => item.status === "failed"), tests } : null;
+}
           let failed = false;
           for (const path of paths) {
             if (path.startsWith("/") || path.split("/").includes("..")) throw new Error("Unsafe mapped Node test path: " + path);
-            const run = spawnSync(process.execPath, ["--test", "--test-reporter=json", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
-            let parsed;
-            try { parsed = JSON.parse(run.stdout); }
-            catch { parsed = null; }
+            const run = spawnSync(process.execPath, ["--test", "--test-reporter=junit", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+            const parsed = parseJunit(run.stdout);
             results[path] = parsed;
             if (run.status !== 0 || !parsed || parsed.success !== true) {
               failed = true;
@@ -1729,7 +1741,7 @@ jobs:
           const results = {};
           for (const path of paths) {
             if (path.startsWith("/") || path.split("/").includes("..")) throw new Error("Unsafe mapped Node test path: " + path);
-            const run = spawnSync(process.execPath, ["--test", "--test-reporter=json", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
+            const run = spawnSync(process.execPath, ["--test", "--test-reporter=junit", path], { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 });
             let parsed;
             try { parsed = JSON.parse(run.stdout); } catch { parsed = null; }
             results[path] = parsed;
