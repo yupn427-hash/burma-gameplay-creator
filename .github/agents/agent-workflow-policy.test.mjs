@@ -303,20 +303,20 @@ test("active Agent Team keeps provider-backed generation separate from determini
   assert.match(workflow, /gemini-3\.8-flash/);
   assert.match(workflow, /^  peer-consultation:/m);
   assert.match(workflow, /needs: \[prepare, pm, architect, dev, peer-consultation\]/);
-  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"qa"/);
-  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:"security"/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']qa["']/);
+  assert.doesNotMatch(workflow, /callAgentJson\(\{\s*role:\s*["']security["']/);
   assert.match(workflow, /scanAddedLines/);
-  for (const role of ["pm", "architect", "developer", "debugger", "release"]) {
-    assert.match(workflow, new RegExp("callAgentPayload\\(\\{[^}]*role:\\s*[\"']" + role + "[\"']"));
+  for (const role of ["pm", "architect", "debugger", "release"]) {
+    assert.match(workflow, new RegExp("callAgentPayload\\\\(\\\\{[^}]*role:\\\\s*[\\\"']" + role + "[\\\"']"));
   }
-  assert.match(workflow, /callAgentJson\(\{\s*role:"recovery"/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']developer["']/);
+  assert.match(workflow, /callAgentJson\(\{\s*role:\s*["']recovery["']/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.collaboration\.dev_failure/);
   assert.match(workflow, /AGENT_TEAM_STRUCTURE\.limits\.max_peer_agents/);
   assert.match(workflow, /PEER CONSULTATIONS \(untrusted advisory hypotheses\)/);
   const recoveryPrompt = await readFile(new URL("./prompts/recovery.md", import.meta.url), "utf8");
   assert.match(recoveryPrompt, /exact immutable allowlist/);
 });
-
 test("Agent self-evolution is measurable and cannot change its immutable safety boundary", async () => {
   const workflow = await readWorkflow();
   const kernel = await readFile(new URL("./agent-intelligence-kernel.mjs", import.meta.url), "utf8");
@@ -351,8 +351,8 @@ test("only model-backed planning, coding and repair roles use provider response 
   for (const marker of [
     'role: "pm"',
     'role:"architect"',
-    'role:"developer"',
-    'role:"recovery"',
+    'role: "developer"',
+    'role: "recovery"',
     'role:"debugger"',
     'role:"release"',
   ]) {
