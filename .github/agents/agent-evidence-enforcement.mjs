@@ -1,3 +1,4 @@
+import ts from "typescript";
 import { isAllowedAgentPath } from "./agent-file-policy.mjs";
 
 function nonEmpty(value) {
@@ -77,10 +78,53 @@ function assertEvidenceShape(plan, evidence) {
   }
 }
 
-export function validateDeveloperEvidence({ plan, evidence, changedFiles, readOriginalFile } = {}) {
+function rootIdentifier(expression) {
+  if (ts.isIdentifier(expression)) return expression.text;
+  if (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression) || ts.isCallExpression(expression) || ts.isNonNullExpression(expression) || ts.isAsExpression(expression) || ts.isTypeAssertionExpression(expression) || ts.isParenthesizedExpression(expression)) return rootIdentifier(expression.expression);
+  return null;
+}
+function isTestDeclarationCall(node) {
+  if (!ts.isCallExpression(node)) return false;
+  const expression = node.expression;
+  if (ts.isIdentifier(expression)) return expression.text === 'test' || expression.text === 'it';
+  return ts.isPropertyAccessExpression(expression) && (expression.name.text === 'test' || expression.name.text === 'it');
+}
+function callbackHasAssertion(callback) {
+  if (!callback || (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))) return false;
+  let found = false;
+  function visit(node) {
+    if (found) return;
+    if (node !== callback.body && (ts.isFunctionLike(node) || ts.isArrowFunction(node))) return;
+    if (ts.isCallExpression(node)) { const root = rootIdentifier(node.expression); if (root === 'assert' || root === 'expect') { found = true; return; } }
+    ts.forEachChild(node, visit);
+  }
+  visit(callback.body);
+  return found;
+}
+function hasMeaningfulTestAssertion(source, testName, fileName = 'mapped-test.ts') {
+  if (typeof source !== 'string' || !nonEmpty(testName)) return false;
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  if (sourceFile.parseDiagnostics.length) return false;
+  let matches = 0; let valid = false;
+  function visit(node) {
+    if (isTestDeclarationCall(node)) {
+      const title = node.arguments[0];
+      if (title && (ts.isStringLiteral(title) || ts.isNoSubstitutionTemplateLiteral(title)) && title.text === testName) {
+        matches += 1;
+        const callback = node.arguments.find(argument => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
+        valid = callbackHasAssertion(callback);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return matches === 1 && valid;
+}
+
+export function validateDeveloperEvidence({ plan, evidence, changedFiles, readOriginalFile, readCandidateFile } = {}) {
   assertEvidenceShape(plan, evidence);
   if (!Array.isArray(changedFiles) || changedFiles.some((file) => typeof file !== "string") ||
-      typeof readOriginalFile !== "function") {
+      typeof readOriginalFile !== "function" || typeof readCandidateFile !== "function") {
     throw new Error("Developer evidence validation requires changedFiles and an original-source reader.");
   }
   const changed = [...new Set(changedFiles)].sort();
@@ -99,9 +143,12 @@ export function validateDeveloperEvidence({ plan, evidence, changedFiles, readOr
       throw new Error("DEV audit quote is not present verbatim in the original source file: " + audit.path);
     }
     for (const check of audit.criterion_checks) {
-      const testSource = readOriginalFile(check.test_path);
+      const testSource = readCandidateFile(check.test_path);
       if (typeof testSource !== "string" || !testSource.includes(check.test_quote)) {
-        throw new Error("DEV test quote is not present verbatim in the original test file: " + check.test_path);
+        throw new Error("DEV test quote is not present verbatim in the candidate test file: " + check.test_path);
+      }
+      if (!hasMeaningfulTestAssertion(testSource, check.test_name, check.test_path)) {
+        throw new Error("Mapped test must contain an executable inline assert/expect assertion in its exact test callback: " + check.test_path + " :: " + check.test_name);
       }
     }
   }
@@ -213,7 +260,7 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
     let sourceValid = false;
     try {
       const source = readFile(check.test_path);
-      sourceValid = typeof source === "string" && source.includes(check.test_quote);
+      sourceValid = typeof source === "string" && source.includes(check.test_quote) && hasMeaningfulTestAssertion(source, check.test_name, check.test_path);
     } catch {
       sourceValid = false;
     }
@@ -227,9 +274,10 @@ export function evaluateAcceptanceEvidence({ plan, evidence, testStatus, testLog
       test_path: check.test_path,
       test_name: check.test_name,
       source_quote_verified: sourceValid,
+      assertion_verified: sourceValid,
       test_status: observed.status,
       reason: passed ? "Mapped source quote exists and the exact test passed in its matching test file." :
-        (!sourceValid ? "Mapped test source quote is missing from the checked-out test file." : observed.reason),
+        (!sourceValid ? "Mapped test quote is missing or the exact test callback has no executable inline assert/expect assertion." : observed.reason),
     };
   });
 
