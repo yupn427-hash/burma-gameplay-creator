@@ -441,15 +441,29 @@ async function recoverStale() {
       if (task.status !== "in_progress" || !Number.isFinite(lastActivity) || lastActivity >= cutoff) continue;
 
       const attempts = task.attempt_count ?? 0;
-      task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
-      if (task.status === "retry_wait") {
-        const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
-        task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
-        task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
-      } else {
+      const hasImplementationEvidence = Boolean(
+        task.pr_url || task.commit_sha || task.evidence || task.completed_at ||
+        task.release_evidence || task.no_op_evidence || task.completion_version !== undefined
+      );
+      if (hasImplementationEvidence) {
+        task.status = "blocked";
         task.retry_after = null;
-        task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
-        task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work reached the automatic attempt limit; owner review is required.");
+        task.blocked_reason = "Stale in-progress task has implementation or release evidence; owner validation is required before retry.";
+        task.checkpoint = preserveCheckpoint(
+          task.checkpoint,
+          "Recovery: stale task contains implementation evidence; automatic retry was withheld for owner validation.",
+        );
+      } else {
+        task.status = attempts >= MAX_ATTEMPTS ? "blocked" : "retry_wait";
+        if (task.status === "retry_wait") {
+          const delayHours = Math.min(24 * 7, 2 ** Math.max(1, attempts));
+          task.retry_after = new Date(now + delayHours * 3600_000).toISOString();
+          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work detected; retry is delayed by bounded exponential backoff.");
+        } else {
+          task.retry_after = null;
+          task.blocked_reason = "Maximum automatic attempts reached after repeated runner interruption.";
+          task.checkpoint = preserveCheckpoint(task.checkpoint, "Recovery: interrupted work reached the automatic attempt limit; owner review is required.");
+        }
       }
       task.last_error = "Recovered stale in-progress task after runner interruption.";
       task.updated_at = new Date(now).toISOString();

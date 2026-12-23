@@ -664,3 +664,27 @@ test("queue diagnostics explain dependency statuses without mutating the queue",
   assert.equal(retry.reasons[0].type, "retry_window");
   assert.equal(queue.tasks.find((task) => task.id === "parent-cancel").status, "cancelled");
 });
+
+
+test("stale recovery blocks rather than retries a task that already has implementation evidence", async (t) => {
+  const root = await fixture([baseTask("stale-with-pr", {
+    status: "in_progress",
+    attempt_count: 1,
+    updated_at: "2000-01-01T00:00:00.000Z",
+    claimed_by: "github-actions:54321",
+    pr_url: "https://github.com/acme/repo/pull/42",
+    commit_sha: "abc123",
+    checkpoint: "implementation checkpoint",
+  })]);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const result = run(root, "recover-stale");
+  assert.equal(result.status, 0, result.stderr);
+  const task = (await readQueue(root)).tasks[0];
+  assert.equal(task.status, "blocked");
+  assert.equal(task.retry_after, null);
+  assert.equal(task.pr_url, "https://github.com/acme/repo/pull/42");
+  assert.equal(task.commit_sha, "abc123");
+  assert.equal(task.claimed_by, undefined);
+  assert.match(task.blocked_reason, /owner validation is required/);
+  assert.match(task.checkpoint, /automatic retry was withheld/);
+});
