@@ -1,4 +1,7 @@
 import fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 const MODEL_CATALOG = Object.freeze({
   gemini: Object.freeze({ models: Object.freeze(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]), secret: "GEMINI_API_KEY" }),
@@ -149,6 +152,100 @@ export function describeAgentModelRoute(routes) {
     throw new Error("Agent model route is invalid.");
   }
   return routes.map(({ provider, model }) => ({ provider, model }));
+}
+
+
+export function validateAgentSourceEdits(edits, allowedPaths, readSource) {
+  if (!Array.isArray(allowedPaths) || allowedPaths.length < 1 ||
+      new Set(allowedPaths).size !== allowedPaths.length ||
+      typeof readSource !== "function" ||
+      !Array.isArray(edits) || edits.length < 1 || edits.length > 40) {
+    throw new Error("Agent source edits require a non-empty PM allowlist and one to forty edits.");
+  }
+  const allowed = new Set(allowedPaths);
+  const seen = new Set();
+  const working = new Map();
+  const normalized = [];
+  let totalCharacters = 0;
+  for (const edit of edits) {
+    if (!isRecord(edit) || Object.keys(edit).some((key) => !["path", "find", "replace"].includes(key)) ||
+        typeof edit.path !== "string" || !allowed.has(edit.path) ||
+        edit.path.startsWith("/") || edit.path.includes("\\") ||
+        edit.path.split("/").some((part) => part === "." || part === ".." || part === "") ||
+        typeof edit.find !== "string" || edit.find.length < 8 || edit.find.length > 6000 ||
+        typeof edit.replace !== "string" || edit.replace.length > 12000 ||
+        edit.find === edit.replace) {
+      throw new Error("Agent source edit has an invalid path, exact-match string, or replacement.");
+    }
+    const identity = edit.path + "\u0000" + edit.find;
+    if (seen.has(identity)) throw new Error("Agent source edits contain a duplicate exact-match operation.");
+    seen.add(identity);
+    totalCharacters += edit.find.length + edit.replace.length;
+    if (totalCharacters > 60000) throw new Error("Agent source edits exceed the bounded 60,000-character edit budget.");
+    if (!working.has(edit.path)) {
+      const source = readSource(edit.path);
+      if (typeof source !== "string") throw new Error("Agent source reader did not return text for " + edit.path);
+      working.set(edit.path, source);
+    }
+    const source = working.get(edit.path);
+    const first = source.indexOf(edit.find);
+    if (first < 0 || source.indexOf(edit.find, first + edit.find.length) >= 0) {
+      throw new Error("Agent exact source match must occur exactly once in " + edit.path + ".");
+    }
+    working.set(edit.path, source.slice(0, first) + edit.replace + source.slice(first + edit.find.length));
+    normalized.push(Object.freeze({ path: edit.path, find: edit.find, replace: edit.replace }));
+  }
+  return Object.freeze(normalized);
+}
+
+export function applyAgentSourceEdits(edits, allowedPaths, readSource) {
+  const normalized = validateAgentSourceEdits(edits, allowedPaths, readSource);
+  const changed = new Map();
+  for (const edit of normalized) {
+    const current = changed.has(edit.path) ? changed.get(edit.path) : readSource(edit.path);
+    const first = current.indexOf(edit.find);
+    if (first < 0 || current.indexOf(edit.find, first + edit.find.length) >= 0) {
+      throw new Error("Agent exact source match changed or became ambiguous in " + edit.path + ".");
+    }
+    changed.set(edit.path, current.slice(0, first) + edit.replace + current.slice(first + edit.find.length));
+  }
+  return changed;
+}
+
+export function buildAgentUnifiedPatch(edits, allowedPaths, readSource) {
+  const changed = applyAgentSourceEdits(edits, allowedPaths, readSource);
+  const paths = [...changed.keys()].sort();
+  const directory = fs.mkdtempSync(join(tmpdir(), "agent-source-patch-"));
+  try {
+    execFileSync("git", ["init", "--quiet", directory], { stdio: "ignore" });
+    execFileSync("git", ["-C", directory, "config", "user.name", "Agent Patch Builder"]);
+    execFileSync("git", ["-C", directory, "config", "user.email", "agent-patch-builder@localhost"]);
+    for (const file of paths) {
+      const original = readSource(file);
+      const target = join(directory, file);
+      fs.mkdirSync(dirname(target), { recursive: true });
+      fs.writeFileSync(target, original, "utf8");
+    }
+    execFileSync("git", ["-C", directory, "add", "--", ...paths], { stdio: "ignore" });
+    execFileSync("git", ["-C", directory, "commit", "--quiet", "-m", "Exact source baseline"], { stdio: "ignore" });
+    for (const [file, content] of changed) {
+      const target = join(directory, file);
+      fs.mkdirSync(dirname(target), { recursive: true });
+      fs.writeFileSync(target, content, "utf8");
+    }
+    const patch = execFileSync("git", [
+      "-C", directory, "diff", "--no-ext-diff", "--no-renames", "--no-color", "--", ...paths,
+    ], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+    if (!patch.trim()) throw new Error("Agent source edits produced no effective source changes.");
+    const headers = [...patch.matchAll(/^diff --git a\/(.+) b\/(.+)$/gm)];
+    if (headers.length !== paths.length ||
+        headers.some((match) => match[1] !== match[2] || !changed.has(match[1]))) {
+      throw new Error("Deterministic Git patch paths do not match the exact structured edit paths.");
+    }
+    return Object.freeze({ patch, paths: Object.freeze(paths) });
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 }
 
 export function validateAgentNoChangeEvidence(result, allowedPaths, requiredEvidenceCount, readSource) {
