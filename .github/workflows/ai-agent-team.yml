@@ -1635,6 +1635,11 @@ jobs:
         with:
           name: agent-qa-evidence
           path: /tmp/qa
+      - name: Download DEV evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: agent-dev-evidence
+          path: /tmp/dev-evidence
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -1642,11 +1647,26 @@ jobs:
         run: |
           set -euo pipefail
           bun install --frozen-lockfile --ignore-scripts
-          bun run test > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
+          bun run test -- --run --reporter=verbose > /tmp/release-test.log 2>&1 || { tail -n 100 /tmp/release-test.log; exit 1; }
           git diff origin/main...HEAD --unified=0 > /tmp/release-security.diff
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import { scanAddedLines } from "./.github/agents/agent-security-scan.mjs";
+          import { evaluateAcceptanceEvidence } from "./.github/agents/agent-evidence-enforcement.mjs";
+          const plan = JSON.parse(fs.readFileSync("plan.json", "utf8"));
+          const devEvidence = JSON.parse(fs.readFileSync("/tmp/dev-evidence/dev-evidence.json", "utf8"));
+          const acceptance = evaluateAcceptanceEvidence({
+            plan,
+            evidence: devEvidence,
+            testStatus: 0,
+            testLog: fs.readFileSync("/tmp/release-test.log", "utf8"),
+            readFile: (file) => fs.readFileSync(file, "utf8")
+          });
+          if (!acceptance.passed) {
+            console.error("Final acceptance evidence is incomplete:", JSON.stringify(acceptance, null, 2));
+            process.exit(1);
+          }
+          console.log("Final acceptance evidence passed: " + acceptance.verifiedCount + "/" + acceptance.total + " criteria.");
           const diff = fs.readFileSync("/tmp/release-security.diff", "utf8");
           const scan = scanAddedLines(diff);
           if (scan.gate !== "PASS") {
