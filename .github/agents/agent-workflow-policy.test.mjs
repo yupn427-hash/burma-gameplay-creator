@@ -242,8 +242,9 @@ test("QA pass/fail and diagnostics are fully deterministic and use no model cred
   const qaStart = workflow.indexOf("\n  qa:");
   const securityStart = workflow.indexOf("\n  security-gate:", qaStart);
   const qa = workflow.slice(qaStart, securityStart);
-  assert.match(qa, /const passed = testStatus === 0/);
-  assert.match(qa, /vitest-exit-code-and-log/);
+  assert.match(qa, /const acceptance = evaluateAcceptanceEvidence\(/);
+  assert.match(qa, /const passed = testStatus === 0 && acceptance\.passed/);
+  assert.match(qa, /acceptance_matrix: acceptance/);
   assert.doesNotMatch(qa, /GEMINI_API_KEY|GROQ_API_KEY|callAgentJson|callAgentPayload/);
 });
 
@@ -341,7 +342,8 @@ test("provider-backed Agent prompts are externalized while QA and Security remai
     assert.ok(prompt.trim().length > 100);
   }
   assert.match(workflow, /scanAddedLines/);
-  assert.match(workflow, /vitest-exit-code-and-log/);
+  assert.match(workflow, /evaluateAcceptanceEvidence\(/);
+  assert.match(workflow, /acceptance_matrix: acceptance/);
   assert.doesNotMatch(workflow, /prompts\/qa\.md|prompts\/security\.md/);
   assert.match(workflow, /Peer consultation rejected an unsafe PM file path/);
   assert.match(workflow, /symlink escaped the repository root/);
@@ -389,7 +391,9 @@ test("PM planning uses relevant source evidence and caps plans at five unique fi
   assert.match(pm, /const terms =/);
   assert.match(pm, /sourceCandidates/);
   assert.match(workflow, /RELEVANT SOURCE INDEX/);
-  assert.match(pm, /Choose 1-5 exact paths/);
+  assert.match(pm, /Choose 1-5 exact implementation\/test paths/);
+  assert.match(pm, /review_files/);
+  assert.match(pm, /Include relevant test files in review_files/);
   assert.match(workflow, /files_to_change\.length>5/);
   assert.match(workflow, /new Set\(candidate\.files_to_change\)/);
   assert.match(workflow, /new Set\(plan\.files_to_change\)/);
@@ -720,7 +724,9 @@ test("Agent Team verifies no-change outcomes, runs QA and Security, and skips em
   const kernel = await readKernel();
   assert.match(kernel, /export function validateAgentNoChangeEvidence/);
   assert.match(workflow, /no_change \(boolean\)/);
-  assert.match(workflow, /evidence \(array\)/);
+  assert.match(workflow, /evidence \(object\)/);
+  assert.match(workflow, /file_audits/);
+  assert.match(workflow, /validateDeveloperEvidence/);
   assert.match(workflow, /validateAgentNoChangeEvidence\(\{ \.\.\.value, patch: "" \}, allowed, plan\.acceptance_criteria\.length/);
   assert.match(workflow, /dev_no_change: \$\{\{ steps\.outcome\.outputs\.dev_no_change \}\}/);
   assert.match(workflow, /DEV_NO_CHANGE: \$\{\{ needs\.dev\.outputs\.dev_no_change \}\}/);
@@ -741,7 +747,8 @@ test("DEV emits an actionable structured-edit schema and exact-source validation
   const kernel = await readKernel();
   assert.match(kernel, /typeof validation === "string"/);
   assert.match(kernel, /validation\.trim\(\)\.slice\(0, 180\)/);
-  assert.match(workflow, /keys edits \(array\), summary \(non-empty string\), no_change \(boolean\), and evidence \(array\)/);
+  assert.match(workflow, /keys edits \(array\), summary \(non-empty string\), no_change \(boolean\), and evidence \(object\)/);
+  assert.match(workflow, /evidence must be \{schema_version:1,file_audits:\[\.\.\.\]\}/);
   assert.match(workflow, /find value must be copied verbatim/);
   assert.match(workflow, /constructs the Git patch itself/);
   assert.match(workflow, /exact source evidence for every criterion/);
