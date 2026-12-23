@@ -90,30 +90,99 @@ test("rejects missing criterion coverage and incorrect change disposition", () =
   }), /does not match the actual patch/);
 });
 
-test("passes only when every mapped test is present and appears in the successful verbose log", () => {
+
+
+function vitestResults(status) {
+  return {
+    vitest: {
+      testResults: [{
+        name: "/workspace/src/feature.test.ts",
+        assertionResults: [
+          { title: "Feature returns the expected value", status: status.feature },
+          { title: "Shared helper handles empty input", status: status.shared },
+        ],
+      }],
+    },
+    node: {},
+  };
+}
+
+test("passes only when each exact mapped Vitest test has passed status", () => {
   const result = evaluateAcceptanceEvidence({
-    plan,
-    evidence,
-    testStatus: 0,
-    testLog: "✓ Feature returns the expected value\n✓ Shared helper handles empty input",
+    plan, evidence, testStatus: 0,
+    testLog: "Vitest completed",
+    testResults: vitestResults({ feature: "passed", shared: "passed" }),
     readFile: (file) => original[file],
   });
   assert.equal(result.passed, true);
   assert.equal(result.verifiedCount, 2);
 });
 
-test("blocks missing test evidence, absent test output, and failing test runs", () => {
-  const missingLog = evaluateAcceptanceEvidence({
-    plan, evidence, testStatus: 0,
-    testLog: "✓ Feature returns the expected value",
+test("rejects skipped, pending, failed, missing and ambiguous mapped Vitest tests", () => {
+  for (const status of ["skipped", "pending", "failed", undefined]) {
+    const result = evaluateAcceptanceEvidence({
+      plan, evidence, testStatus: 0, testLog: "Vitest completed",
+      testResults: vitestResults({ feature: status, shared: "passed" }),
+      readFile: (file) => original[file],
+    });
+    assert.equal(result.passed, false, "must reject status " + String(status));
+    assert.equal(result.verifiedCount, 1);
+  }
+
+  const missing = vitestResults({ feature: "passed", shared: "passed" });
+  missing.vitest.testResults[0].assertionResults.pop();
+  const result = evaluateAcceptanceEvidence({
+    plan, evidence, testStatus: 0, testLog: "Vitest completed",
+    testResults: missing, readFile: (file) => original[file],
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.items[1].test_status, "ambiguous");
+});
+
+test("uses exact file and test title for Node test-runner evidence", () => {
+  const nodeEvidence = {
+    vitest: { testResults: [] },
+    node: {
+      ".github/agents/example.test.mjs": {
+        tests: [{
+          name: "Feature returns the expected value",
+          type: "test",
+          status: "passed",
+          children: [],
+        }],
+      },
+    },
+  };
+  const nodePlan = {
+    ...plan,
+    files_to_change: ["src/feature.ts", ".github/agents/example.test.mjs"],
+    review_files: ["src/feature.ts", ".github/agents/example.test.mjs", "src/shared.ts"],
+  };
+  const nodeEvidenceDoc = structuredClone(evidence);
+  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_path = ".github/agents/example.test.mjs";
+  nodeEvidenceDoc.file_audits[0].criterion_checks[0].test_quote = "test(\\"Feature returns the expected value\\")";
+  const result = evaluateAcceptanceEvidence({
+    plan: nodePlan, evidence: nodeEvidenceDoc, testStatus: 0,
+    testLog: "Node tests completed", testResults: nodeEvidence,
+    readFile: (file) => file === ".github/agents/example.test.mjs"
+      ? 'test("Feature returns the expected value")'
+      : original[file],
+  });
+  assert.equal(result.items[0].status, "passed");
+  assert.equal(result.items[1].status, "not_verified");
+});
+
+test("blocks when structured test results are absent or the overall test process fails", () => {
+  const absent = evaluateAcceptanceEvidence({
+    plan, evidence, testStatus: 0, testLog: "✓ Feature returns the expected value",
     readFile: (file) => original[file],
   });
-  assert.equal(missingLog.passed, false);
-  assert.equal(missingLog.verifiedCount, 1);
+  assert.equal(absent.passed, false);
+  assert.equal(absent.verifiedCount, 0);
 
   const failed = evaluateAcceptanceEvidence({
-    plan, evidence, testStatus: 1,
-    testLog: "✓ Feature returns the expected value\n✓ Shared helper handles empty input",
+    plan, evidence, testStatus: 1, testLog: "Vitest failed",
+    testResults: vitestResults({ feature: "passed", shared: "passed" }),
     readFile: (file) => original[file],
   });
   assert.equal(failed.passed, false);
