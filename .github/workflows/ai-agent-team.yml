@@ -571,7 +571,6 @@ jobs:
               userPrompt,
               env: process.env,
               ...(preferredProvider ? { preferredProvider } : {}),
-              maxOutputTokens: 4096,
               timeoutMs: 90000,
               validateResult: validateResponse
             });
