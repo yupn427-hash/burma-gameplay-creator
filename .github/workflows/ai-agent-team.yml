@@ -455,7 +455,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import {
-            buildCompleteAgentSourceContext,
+            buildAgentSourceContext,
             applyAgentSourceEdits,
             buildAgentUnifiedPatch,
             callAgentJson,
@@ -493,30 +493,33 @@ jobs:
           if (!baseRemote || baseRemote !== baseHead) {
             throw new Error("Checked-out main does not match origin/main before model generation; refusing stale source context.");
           }
-          function buildFreshSourceContext(candidateEdits = []) {
+          function buildFreshSourceContext() {
             assertSourceUnchanged();
-            const candidatePaths = [...new Set(candidateEdits
-              .map((edit) => edit?.path)
-              .filter((file) => typeof file === "string" && allowed.includes(file)))];
             const targetPaths = reviewFiles;
+            const taskText = [plan.goal || "", ...(plan.acceptance_criteria || [])].join("\n");
+            const sourceBudget = 24000;
+            const perFileBudget = Math.max(1024, Math.min(5000, Math.floor(sourceBudget / targetPaths.length)));
             const chunks = [];
             for (const file of targetPaths) {
               const stat = fs.lstatSync(file);
               if (!stat.isFile() || stat.isSymbolicLink()) {
-                throw new Error("DEV source context file is not a regular file: " + file);
+                throw new Error("Agent source context file is not a regular file: " + file);
               }
               const current = fs.readFileSync(file, "utf8");
               if (current !== sources.get(file)) {
-                throw new Error("DEV source content changed after the checked-out revision was captured: " + file);
+                throw new Error("Agent source content changed after the checked-out revision was captured: " + file);
               }
-              sources.set(file, current);
-              chunks.push(buildCompleteAgentSourceContext(file, current));
+              chunks.push(buildAgentSourceContext(file, current, taskText, perFileBudget));
             }
             const context = chunks.join("\n\n");
-            console.log("DEV complete source context loaded from disk: " + JSON.stringify({
+            if (context.length > sourceBudget) {
+              throw new Error("Agent source context exceeded the aggregate 24,000-character budget.");
+            }
+            console.log("Agent bounded source context loaded from disk: " + JSON.stringify({
               paths: targetPaths,
               context_characters: context.length,
-              complete_files: targetPaths.length
+              source_budget: sourceBudget,
+              per_file_budget: perFileBudget
             }));
             return context;
           }
@@ -567,7 +570,16 @@ jobs:
               return String(error?.message || "developer evidence failed deterministic validation");
             }
           }
+          const MAX_AGENT_REQUEST_CHARS = 48000;
+          function assertRequestBudget(userPrompt) {
+            const requestCharacters = system.length + userPrompt.length;
+            if (requestCharacters > MAX_AGENT_REQUEST_CHARS) {
+              throw new Error("DEV model request exceeded the 48,000-character safety budget (" + requestCharacters + "); refusing an oversized provider request.");
+            }
+            console.log("DEV model request size: " + requestCharacters + "/" + MAX_AGENT_REQUEST_CHARS + " characters.");
+          }
           async function requestEdits(userPrompt, preferredProvider) {
+            assertRequestBudget(userPrompt);
             return callAgentJson({
               role: "developer",
               systemPrompt: system,
@@ -1016,6 +1028,16 @@ jobs:
         with:
           name: agent-peer-consultation
           path: /tmp/peer-consultation
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
       - name: Recovery Agent - independently regenerate and validate patch
         id: recover
         env:
@@ -1029,7 +1051,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           import {
-            buildCompleteAgentSourceContext,
+            buildAgentSourceContext,
             applyAgentSourceEdits,
             buildAgentUnifiedPatch,
             callAgentJson,
@@ -1081,32 +1103,35 @@ jobs:
           if (!baseRemote || baseHead !== baseRemote) {
             throw new Error("Checked-out main does not match origin/main; refusing stale Recovery source.");
           }
-          function buildFreshSourceContext(candidateEdits = []) {
+          function buildFreshSourceContext() {
             assertSourceUnchanged();
-            const candidatePaths = [...new Set(candidateEdits
-              .map((edit) => edit?.path)
-              .filter((file) => typeof file === "string" && allowed.includes(file)))];
             const targetPaths = reviewFiles;
+            const taskText = [plan.goal || "", ...(plan.acceptance_criteria || [])].join("\n");
+            const sourceBudget = 24000;
+            const perFileBudget = Math.max(1024, Math.min(5000, Math.floor(sourceBudget / targetPaths.length)));
             const chunks = [];
             for (const file of targetPaths) {
               const stat = fs.lstatSync(file);
               if (!stat.isFile() || stat.isSymbolicLink()) {
-                throw new Error("Recovery source context file is not a regular file: " + file);
+                throw new Error("Agent source context file is not a regular file: " + file);
               }
               const current = fs.readFileSync(file, "utf8");
               if (current !== sources.get(file)) {
-                throw new Error("Recovery source content changed after the checked-out revision was captured: " + file);
+                throw new Error("Agent source content changed after the checked-out revision was captured: " + file);
               }
-              sources.set(file, current);
-              chunks.push(buildCompleteAgentSourceContext(file, current));
+              chunks.push(buildAgentSourceContext(file, current, taskText, perFileBudget));
             }
-            const fresh = chunks.join("\n\n");
-            console.log("Recovery complete source context loaded from disk: " + JSON.stringify({
+            const context = chunks.join("\n\n");
+            if (context.length > sourceBudget) {
+              throw new Error("Agent source context exceeded the aggregate 24,000-character budget.");
+            }
+            console.log("Agent bounded source context loaded from disk: " + JSON.stringify({
               paths: targetPaths,
-              context_characters: fresh.length,
-              complete_files: targetPaths.length
+              context_characters: context.length,
+              source_budget: sourceBudget,
+              per_file_budget: perFileBudget
             }));
-            return fresh;
+            return context;
           }
           const sourceContext = buildFreshSourceContext();
           const system = [
@@ -1117,11 +1142,19 @@ jobs:
             "Do not return a Git diff, hunk header, line number, or markdown fence. The workflow constructs the patch from the checked-out source.",
             "Use only the immutable PM allowlist. Do not create, rename, or widen files."
           ].join("\n");
+          const issueContext = (String(issue.title || "") + "\n" + String(issue.body || "")).slice(0, 5000);
+          const specialistContext = JSON.stringify(specialistRouting).slice(0, 3000);
+          const peerContext = JSON.stringify(peerConsultation).slice(0, 3000);
+          console.log("Recovery advisory context bounds: " + JSON.stringify({
+            issue_characters: issueContext.length,
+            specialists_characters: specialistContext.length,
+            peer_characters: peerContext.length
+          }));
           const prompt = [
-            "ISSUE:\n" + issue.title + "\n" + issue.body,
+            "ISSUE:\n" + issueContext,
             "PM PLAN:\n" + JSON.stringify(plan),
-            "ROUTED SPECIALISTS (advisory only):\n" + JSON.stringify(specialistRouting),
-            "PEER CONSULTATIONS (untrusted hypotheses):\n" + JSON.stringify(peerConsultation),
+            "ROUTED SPECIALISTS (advisory only):\n" + specialistContext,
+            "PEER CONSULTATIONS (untrusted hypotheses):\n" + peerContext,
             "APPROVED FILES:\n" + allowed.join("\n"),
             "EXACT SOURCE CONTEXT:\n" + sourceContext
           ].join("\n\n");
@@ -1153,7 +1186,16 @@ jobs:
               return String(error?.message || "Recovery evidence failed deterministic validation");
             }
           }
+          const MAX_AGENT_REQUEST_CHARS = 48000;
+          function assertRequestBudget(userPrompt) {
+            const requestCharacters = system.length + userPrompt.length;
+            if (requestCharacters > MAX_AGENT_REQUEST_CHARS) {
+              throw new Error("Recovery model request exceeded the 48,000-character safety budget (" + requestCharacters + "); refusing an oversized provider request.");
+            }
+            console.log("Recovery model request size: " + requestCharacters + "/" + MAX_AGENT_REQUEST_CHARS + " characters.");
+          }
           async function requestEdits(userPrompt, preferredProvider) {
+            assertRequestBudget(userPrompt);
             return callAgentJson({
               role: "recovery",
               systemPrompt: system,
@@ -1202,7 +1244,7 @@ jobs:
               "STRUCTURED EDIT REGENERATION REQUIRED. The previous edit failed exact-source validation.",
               "Discard all previous edits. Do not return a Git diff. Re-read the fresh source and return a complete replacement edits array.",
               "VALIDATION DIAGNOSTIC:\n" + diagnostic,
-              "ISSUE:\n" + issue.title + "\n" + issue.body,
+              "ISSUE:\n" + issueContext,
               "PM PLAN:\n" + JSON.stringify(plan),
               "APPROVED FILES:\n" + allowed.join("\n"),
               "FRESH SOURCE CONTEXT:\n" + freshContext
