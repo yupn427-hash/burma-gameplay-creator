@@ -206,6 +206,8 @@ test("DEV and Recovery use bounded exact-line source context while Debugger reta
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
   assert.equal([...workflow.matchAll(/const MAX_AGENT_REQUEST_CHARS = 48000/g)].length, 2);
   assert.equal([...workflow.matchAll(/const sourceBudget = 24000/g)].length, 2);
+  assert.equal([...workflow.matchAll(/const separatorBudget = Math\.max\(0, targetPaths\.length - 1\) \* 2/g)].length, 2);
+  assert.equal([...workflow.matchAll(/Math\.floor\(\(sourceBudget - separatorBudget\) \/ targetPaths\.length\)/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
   assert.doesNotMatch(workflow, /context\.length > 18000|fresh\.length > 18000|Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
   assert.doesNotMatch(workflow, /maxOutputTokens|max_completion_tokens|max_tokens/);
