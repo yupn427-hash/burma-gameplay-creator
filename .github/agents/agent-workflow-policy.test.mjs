@@ -175,8 +175,12 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
+  assert.match(recovery, /uses: oven-sh\/setup-bun@v2/);
+  assert.match(recovery, /bun-version: 1\.4\.4/);
+  assert.match(recovery, /bun install --frozen-lockfile --ignore-scripts/);
+  assert.ok(recovery.indexOf("bun install --frozen-lockfile --ignore-scripts") < recovery.indexOf("agent-evidence-enforcement.mjs"));
   assert.match(recovery, /EXACT SOURCE CONTEXT/);
-  assert.match(recovery, /buildCompleteAgentSourceContext\(file, current\)/);
+  assert.match(recovery, /buildAgentSourceContext\(file, current, taskText, perFileBudget\)/);
   assert.doesNotMatch(recovery, /fresh\.length > 18000/);
   assert.match(recovery, /buildAgentUnifiedPatch\(candidate\.edits, allowed/);
   assert.match(recovery, /git", \["apply", "--check", "--recount"/);
@@ -188,7 +192,7 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(helper, /exact PM allowlist/);
   assert.match(recovery, /agent-recovery-diagnostics/);
 });
-test("DEV and Recovery provide complete source files while Debugger retains its separate context builder", async () => {
+test("DEV and Recovery use bounded exact-line source context while Debugger retains its separate context builder", async () => {
   const workflow = await readWorkflow();
   const kernel = await readKernel();
   assert.match(kernel, /export function buildAgentSourceContext/);
@@ -200,6 +204,10 @@ test("DEV and Recovery provide complete source files while Debugger retains its 
   assert.match(kernel, /"-C", directory, "diff"/);
   assert.match(kernel, /exactly once/);
   assert.equal([...workflow.matchAll(/buildAgentUnifiedPatch\(candidate\.edits/g)].length, 2);
+  assert.equal([...workflow.matchAll(/const MAX_AGENT_REQUEST_CHARS = 48000/g)].length, 2);
+  assert.equal([...workflow.matchAll(/const sourceBudget = 24000/g)].length, 2);
+  assert.equal([...workflow.matchAll(/const separatorBudget = Math\.max\(0, targetPaths\.length - 1\) \* 2/g)].length, 2);
+  assert.equal([...workflow.matchAll(/Math\.floor\(\(sourceBudget - separatorBudget\) \/ targetPaths\.length\)/g)].length, 2);
   assert.equal([...workflow.matchAll(/import \{[\s\S]{0,160}buildAgentUnifiedPatch/g)].length, 2);
   assert.doesNotMatch(workflow, /context\.length > 18000|fresh\.length > 18000|Math\.max\(2500, Math\.floor\(14000 \/ allowed\.length\)\)/);
   assert.doesNotMatch(workflow, /maxOutputTokens|max_completion_tokens|max_tokens/);
@@ -520,21 +528,28 @@ test("DEV and Peer Consultation bound source context across large allowlists", a
   assert.ok(devStart >= 0 && peerStart > devStart && recoveryStart > peerStart);
   const dev = workflow.slice(devStart, peerStart);
   const peer = workflow.slice(peerStart, recoveryStart);
-  assert.ok(dev.includes("buildCompleteAgentSourceContext(file, current)"));
-  assert.doesNotMatch(dev, /sourceBudget|perFileBudget|18000/);
+  assert.ok(dev.includes("buildAgentSourceContext(file, current, taskText, perFileBudget)"));
+  assert.match(dev, /sourceBudget = 24000/);
+  assert.match(dev, /MAX_AGENT_REQUEST_CHARS = 48000/);
+  assert.match(dev, /assertRequestBudget\(userPrompt\)/);
   assert.ok(peer.includes("stat.size > 250000"));
   assert.ok(peer.includes("Math.floor(10000 / plan.files_to_change.length)"));
   assert.ok(peer.includes("const ranked = lines.map"));
 });
 
-test("Recovery supplies complete source files across the PM allowlist without an artificial context cap", async () => {
+test("Recovery bounds source context and total model request size", async () => {
   const workflow = await readWorkflow();
   const start = workflow.indexOf("\n  recovery:");
   const end = workflow.indexOf("\n  qa:", start);
   assert.ok(start >= 0 && end > start);
   const recovery = workflow.slice(start, end);
-  assert.ok(recovery.includes("buildCompleteAgentSourceContext(file, current)"));
-  assert.doesNotMatch(recovery, /sourceBudget|perFileBudget|fresh\.length > 18000/);
+  assert.ok(recovery.includes("buildAgentSourceContext(file, current, taskText, perFileBudget)"));
+  assert.match(recovery, /sourceBudget = 24000/);
+  assert.match(recovery, /MAX_AGENT_REQUEST_CHARS = 48000/);
+  assert.match(recovery, /assertRequestBudget\(userPrompt\)/);
+  assert.match(recovery, /issueContext.*slice\(0, 5000\)/);
+  assert.match(recovery, /specialistContext.*slice\(0, 3000\)/);
+  assert.match(recovery, /peerContext.*slice\(0, 3000\)/);
   assert.match(recovery, /buildFreshSourceContext\(\)/);
 });
 test("Recovery validates unified diff headers and stores diagnostics in the workspace", async () => {
