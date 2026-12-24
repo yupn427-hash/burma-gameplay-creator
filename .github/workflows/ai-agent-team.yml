@@ -498,7 +498,8 @@ jobs:
             const targetPaths = reviewFiles;
             const taskText = [plan.goal || "", ...(plan.acceptance_criteria || [])].join("\n");
             const sourceBudget = 24000;
-            const perFileBudget = Math.max(1024, Math.min(5000, Math.floor(sourceBudget / targetPaths.length)));
+            const separatorBudget = Math.max(0, targetPaths.length - 1) * 2;
+            const perFileBudget = Math.min(5000, Math.floor((sourceBudget - separatorBudget) / targetPaths.length));
             const chunks = [];
             for (const file of targetPaths) {
               const stat = fs.lstatSync(file);
@@ -1108,7 +1109,8 @@ jobs:
             const targetPaths = reviewFiles;
             const taskText = [plan.goal || "", ...(plan.acceptance_criteria || [])].join("\n");
             const sourceBudget = 24000;
-            const perFileBudget = Math.max(1024, Math.min(5000, Math.floor(sourceBudget / targetPaths.length)));
+            const separatorBudget = Math.max(0, targetPaths.length - 1) * 2;
+            const perFileBudget = Math.min(5000, Math.floor((sourceBudget - separatorBudget) / targetPaths.length));
             const chunks = [];
             for (const file of targetPaths) {
               const stat = fs.lstatSync(file);
