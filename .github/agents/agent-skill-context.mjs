@@ -21,14 +21,33 @@ const ROLE_SKILLS = Object.freeze({
 const MAX_SKILL_BYTES = 12_000;
 const MAX_CONTEXT_CHARS = 18_000;
 
+export function assertNoSymlinkPath(targetPath) {
+  const absolutePath = path.resolve(targetPath);
+  const parsedRoot = path.parse(absolutePath).root;
+  const segments = absolutePath.slice(parsedRoot.length).split(path.sep).filter(Boolean);
+  let currentPath = parsedRoot;
+
+  for (const segment of segments) {
+    currentPath = path.join(currentPath, segment);
+    const stat = fs.lstatSync(currentPath);
+    if (stat.isSymbolicLink()) {
+      throw new Error("Agent skill path must not contain symbolic links: " + currentPath);
+    }
+  }
+}
+
 function readSkill(name) {
   const relative = SKILL_FILES[name];
   if (!relative) throw new Error("Unknown agent skill: " + String(name));
+
   const file = path.join(ROOT, relative);
+  assertNoSymlinkPath(file);
+
   const stat = fs.lstatSync(file);
-  if (!stat.isFile() || stat.isSymbolicLink() || stat.size < 1 || stat.size > MAX_SKILL_BYTES) {
+  if (!stat.isFile() || stat.size < 1 || stat.size > MAX_SKILL_BYTES) {
     throw new Error("Agent skill must be a bounded regular file: " + relative);
   }
+
   const content = fs.readFileSync(file, "utf8");
   if (!content.startsWith("---\n") || !content.includes("\n# ")) {
     throw new Error("Agent skill has invalid frontmatter or missing heading: " + relative);
