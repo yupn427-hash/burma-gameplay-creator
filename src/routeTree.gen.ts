@@ -17,20 +17,16 @@ import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as EditingRouteImport } from './routes/editing'
 import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
 import { Route as GrowthRouteImport } from './routes/growth'
 import { Route as IdeasRouteImport } from './routes/ideas'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as SubtitleStudioRouteImport } from './routes/subtitle-studio'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
 import { Route as ApiHeroDataRouteImport } from './routes/api.hero-data'
-import { Route as ApiSubtitleJobsRouteImport } from './routes/api.subtitle-jobs'
-import { Route as ApiSubtitlesRouteImport } from './routes/api.subtitles'
 import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
 import { Route as ApiHeroImageKeyRouteImport } from './routes/api.hero-image.$key'
 import { Route as ApiTiktokCallbackRouteImport } from './routes/api.tiktok.callback'
@@ -77,11 +73,6 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EditingRoute = EditingRouteImport.update({
-  id: '/editing',
-  path: '/editing',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EncyclopediaRoute = EncyclopediaRouteImport.update({
   id: '/encyclopedia',
   path: '/encyclopedia',
@@ -107,11 +98,6 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SubtitleStudioRoute = SubtitleStudioRouteImport.update({
-  id: '/subtitle-studio',
-  path: '/subtitle-studio',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -135,16 +121,6 @@ const AuthenticatedSavedRoute = AuthenticatedSavedRouteImport.update({
 const ApiHeroDataRoute = ApiHeroDataRouteImport.update({
   id: '/api/hero-data',
   path: '/api/hero-data',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSubtitleJobsRoute = ApiSubtitleJobsRouteImport.update({
-  id: '/api/subtitle-jobs',
-  path: '/api/subtitle-jobs',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSubtitlesRoute = ApiSubtitlesRouteImport.update({
-  id: '/api/subtitles',
-  path: '/api/subtitles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVoiceoverRoute = ApiVoiceoverRouteImport.update({
@@ -186,20 +162,16 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
-  '/editing': typeof EditingRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/subtitle-studio': typeof SubtitleStudioRoute
   '/terms': typeof TermsRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
   '/api/hero-data': typeof ApiHeroDataRoute
-  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
-  '/api/subtitles': typeof ApiSubtitlesRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
   '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
@@ -215,20 +187,16 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
-  '/editing': typeof EditingRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/subtitle-studio': typeof SubtitleStudioRoute
   '/terms': typeof TermsRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
   '/api/hero-data': typeof ApiHeroDataRoute
-  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
-  '/api/subtitles': typeof ApiSubtitlesRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
   '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
@@ -246,20 +214,16 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
-  '/editing': typeof EditingRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
-  '/subtitle-studio': typeof SubtitleStudioRoute
   '/terms': typeof TermsRoute
   '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/saved': typeof AuthenticatedSavedRoute
   '/api/hero-data': typeof ApiHeroDataRoute
-  '/api/subtitle-jobs': typeof ApiSubtitleJobsRoute
-  '/api/subtitles': typeof ApiSubtitlesRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
   '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
@@ -277,20 +241,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/captions'
     | '/contact'
-    | '/editing'
     | '/encyclopedia'
     | '/growth'
     | '/ideas'
     | '/privacy'
     | '/settings'
-    | '/subtitle-studio'
     | '/terms'
     | '/voiceover'
     | '/account'
     | '/saved'
     | '/api/hero-data'
-    | '/api/subtitle-jobs'
-    | '/api/subtitles'
     | '/api/voiceover'
     | '/api/hero-image/$key'
     | '/api/tiktok/callback'
@@ -306,20 +266,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/captions'
     | '/contact'
-    | '/editing'
     | '/encyclopedia'
     | '/growth'
     | '/ideas'
     | '/privacy'
     | '/settings'
-    | '/subtitle-studio'
     | '/terms'
     | '/voiceover'
     | '/account'
     | '/saved'
     | '/api/hero-data'
-    | '/api/subtitle-jobs'
-    | '/api/subtitles'
     | '/api/voiceover'
     | '/api/hero-image/$key'
     | '/api/tiktok/callback'
@@ -336,20 +292,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/captions'
     | '/contact'
-    | '/editing'
     | '/encyclopedia'
     | '/growth'
     | '/ideas'
     | '/privacy'
     | '/settings'
-    | '/subtitle-studio'
     | '/terms'
     | '/voiceover'
     | '/_authenticated/account'
     | '/_authenticated/saved'
     | '/api/hero-data'
-    | '/api/subtitle-jobs'
-    | '/api/subtitles'
     | '/api/voiceover'
     | '/api/hero-image/$key'
     | '/api/tiktok/callback'
@@ -367,18 +319,14 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   CaptionsRoute: typeof CaptionsRoute
   ContactRoute: typeof ContactRoute
-  EditingRoute: typeof EditingRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
   GrowthRoute: typeof GrowthRoute
   IdeasRoute: typeof IdeasRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
-  SubtitleStudioRoute: typeof SubtitleStudioRoute
   TermsRoute: typeof TermsRoute
   VoiceoverRoute: typeof VoiceoverRoute
   ApiHeroDataRoute: typeof ApiHeroDataRoute
-  ApiSubtitleJobsRoute: typeof ApiSubtitleJobsRoute
-  ApiSubtitlesRoute: typeof ApiSubtitlesRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
   ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
   ApiTiktokCallbackRoute: typeof ApiTiktokCallbackRoute
@@ -445,13 +393,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/editing': {
-      id: '/editing'
-      path: '/editing'
-      fullPath: '/editing'
-      preLoaderRoute: typeof EditingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/encyclopedia': {
       id: '/encyclopedia'
       path: '/encyclopedia'
@@ -487,13 +428,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/subtitle-studio': {
-      id: '/subtitle-studio'
-      path: '/subtitle-studio'
-      fullPath: '/subtitle-studio'
-      preLoaderRoute: typeof SubtitleStudioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -527,20 +461,6 @@ declare module '@tanstack/react-router' {
       path: '/api/hero-data'
       fullPath: '/api/hero-data'
       preLoaderRoute: typeof ApiHeroDataRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/subtitle-jobs': {
-      id: '/api/subtitle-jobs'
-      path: '/api/subtitle-jobs'
-      fullPath: '/api/subtitle-jobs'
-      preLoaderRoute: typeof ApiSubtitleJobsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/subtitles': {
-      id: '/api/subtitles'
-      path: '/api/subtitles'
-      fullPath: '/api/subtitles'
-      preLoaderRoute: typeof ApiSubtitlesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/voiceover': {
@@ -610,18 +530,14 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   CaptionsRoute: CaptionsRoute,
   ContactRoute: ContactRoute,
-  EditingRoute: EditingRoute,
   EncyclopediaRoute: EncyclopediaRoute,
   GrowthRoute: GrowthRoute,
   IdeasRoute: IdeasRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
-  SubtitleStudioRoute: SubtitleStudioRoute,
   TermsRoute: TermsRoute,
   VoiceoverRoute: VoiceoverRoute,
   ApiHeroDataRoute: ApiHeroDataRoute,
-  ApiSubtitleJobsRoute: ApiSubtitleJobsRoute,
-  ApiSubtitlesRoute: ApiSubtitlesRoute,
   ApiVoiceoverRoute: ApiVoiceoverRoute,
   ApiHeroImageKeyRoute: ApiHeroImageKeyRoute,
   ApiTiktokCallbackRoute: ApiTiktokCallbackRoute,
