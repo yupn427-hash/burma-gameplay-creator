@@ -35,7 +35,6 @@ jobs:
 
       - name: Audit workflow security with zizmor
         uses: zizmorcore/zizmor-action@bd12b495c90993a4301c73398142281a61499af3 # v0.9.0
-        continue-on-error: true
         with:
           inputs: .github/workflows/
           advanced-security: false
