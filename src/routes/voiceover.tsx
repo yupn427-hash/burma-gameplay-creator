@@ -979,7 +979,7 @@ export function Page() {
         prompt: prompt.trim(),
         script: requestedScript,
         language,
-        voice: engine === "sagapyaw" ? "Shoon (SagaPyaw)" : voice,
+        voice,
         style,
         customStyle: customStyle.trim(),
         pronunciationGuide: pronunciationGuide.trim(),
