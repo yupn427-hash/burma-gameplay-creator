@@ -45,7 +45,7 @@ jobs:
           NODE
 
       - name: Upload checkpoint artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: agent-team-resume-drill-checkpoint
           path: resume-checkpoint.json
@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Download checkpoint from the completed upstream job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: agent-team-resume-drill-checkpoint
           path: checkpoint
