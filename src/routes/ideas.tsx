@@ -183,7 +183,6 @@ function Page() {
                   <p className="text-xs text-muted-foreground">{item.audienceFit}</p>
                   <div><p className="mb-1 text-xs font-bold text-primary">{en ? "Recording sequence" : "ရိုက်ကူးရန် အစီအစဉ်"}</p><ol className="list-decimal space-y-1 pl-5 text-sm leading-6">{item.sequence.map((step, i) => <li key={i}>{step}</li>)}</ol></div>
                   <p><strong>{en ? "Payoff:" : "အဆုံးသတ်:"}</strong> {item.payoff}</p>
-                  <p><strong>{en ? "Editing:" : "တည်းဖြတ်ရန်:"}</strong> {item.editing}</p>
                 </div>
 
                 <details className="rounded-lg border border-border p-3">
