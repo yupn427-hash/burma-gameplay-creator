@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
-  ArrowUpRight, AudioLines, BookOpen, BrainCircuit, Captions, CheckCircle2,
+  ArrowUpRight, AudioLines, BookOpen, BrainCircuit, CheckCircle2,
   Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles, Bot, Workflow, ClipboardList, ExternalLink,
   Target, WandSparkles, Zap,
 } from "lucide-react";
@@ -62,7 +62,6 @@ function CrossfadeHeroArtwork() {
 const TOOL_CARDS = [
   { to: "/ideas" as const, icon: WandSparkles, number: "01", titleMy: "Gaming Creator Studio", titleEn: "Gaming Creator Studio", descMy: "Idea၊ Script၊ Caption နဲ့ Hashtag ကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။", descEn: "Turn one gaming topic into ideas, scripts, captions, and hashtags.", iconTone: "text-lime-300" },
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
-  { to: "/subtitle-studio" as const, icon: Captions, number: "03", titleMy: "AI Subtitle Studio", titleEn: "AI Subtitle Studio", descMy: "Video ပေါ်က စာတန်းအဟောင်းဖုံးပြီး AI Subtitle အသစ်ထုတ်ပါ။", descEn: "Cover burned-in captions, translate speech, and export subtitled videos.", iconTone: "text-amber-300" },
   { to: "/encyclopedia" as const, icon: BookOpen, number: "04", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
   { to: "/ai-learning-memory" as const, icon: BrainCircuit, number: "07", titleMy: "AI Learning Memory", titleEn: "AI Learning Memory", descMy: "App ရဲ့ AI learning memory နဲ့ တိုးတက်မှုဆိုင်ရာ အချက်အလက်များကို ကြည့်ပါ။", descEn: "Review the app's AI learning memory and improvement signals.", iconTone: "text-rose-300" },
 ];
@@ -221,7 +220,7 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">5 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
         </div>
         <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
           {TOOL_CARDS.map((tool) => (
@@ -305,7 +304,7 @@ function Home() {
               <Link key={item.to} to={item.to} className="esports-outline flex min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
                 <item.icon className="h-4 w-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">{en ? ({
-                  "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia", "/editing": "Editing Assistant",
+                  "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia",
                   "/saved": "Saved Results", "/settings": "Settings",
                 } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
                 <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">{item.visits}</span>
