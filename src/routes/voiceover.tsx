@@ -6,6 +6,7 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
+import { createSagaPyawRuntime } from "@/lib/sagapyaw-tts";
 import { addVoiceoverPauseMarkers, getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
 import { decodeAudioBlobToPcm16Wav, formatScriptIntoFourSectionsLocally } from "@/lib/voiceover-local-audio";
@@ -950,8 +951,12 @@ export function Page() {
     }
   };
 
-  const generateVoice = async () => {
+  const generateVoice = async (engine: "gemini" | "sagapyaw" = "gemini") => {
     if (script.trim().length < 2) return;
+    if (engine === "sagapyaw" && (language !== "my" || /[A-Za-z]/.test(script.trim()))) {
+      toast.error(en ? "SagaPyaw Shoon currently accepts Burmese-only scripts. Use Gemini for English or mixed gaming terms." : "SagaPyaw Shoon ကို မြန်မာစာသီးသန့် Script အတွက်သာ သုံးပါ။ English သို့မဟုတ် Gaming Term ပါသော Script များအတွက် Gemini ကို သုံးပါ။");
+      return;
+    }
     const requestedScript = script.trim();
     const dictionary = parseVoiceoverPronunciationDictionary(pronunciationDictionaryText);
     if (dictionary.errors.length > 0) {
@@ -965,6 +970,7 @@ export function Page() {
     setVoicePartialMessage("");
     const generationStartedAt = Date.now();
     let generatedChunkCount = 0;
+    let sagaRuntime: Awaited<ReturnType<typeof createSagaPyawRuntime>> | null = null;
     try {
       const projectId = activeProjectId ?? `vo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const project: VoiceoverProject = {
@@ -992,10 +998,18 @@ export function Page() {
         }
       });
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify(["inline-pause-markers-v1", requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify(["inline-pause-markers-v1", engine, requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const chunks = splitVoiceoverText(spokenScript, language, 45, 60);
       if (chunks.length === 0) throw new Error("The script does not contain any text to speak.");
       generatedChunkCount = chunks.length;
+      if (engine === "sagapyaw") {
+        setVoicePartialMessage(en ? "Loading the Shoon offline model (about 181 MB, first use only)..." : "Shoon Offline Model (181 MB ခန့်) ကို ပထမဆုံးအကြိမ် Download လုပ်နေပါသည်...");
+        sagaRuntime = await createSagaPyawRuntime(controller.signal, (stage, completed, total) => {
+          setVoicePartialMessage(stage === "model"
+            ? (en ? `Preparing Shoon model files (${completed}/${total})...` : `Shoon Model ဖိုင်များ ပြင်ဆင်နေသည် (${completed}/${total})...`)
+            : (en ? "Preparing the offline Burmese voice engine..." : "Offline မြန်မာအသံ Engine ကို ပြင်ဆင်နေပါသည်..."));
+        });
+      }
 
       let cached = partialChunksRef.current;
       if (!cached || cached.signature !== signature || cached.chunks.length !== chunks.length) {
@@ -1045,13 +1059,15 @@ export function Page() {
         const chunkDeliveryStyle = paragraphDirection
           ? `${deliveryStyle.slice(0, 145)}; Paragraph direction: ${paragraphDirection.slice(0, 80)}`.slice(0, 240)
           : deliveryStyle;
-        const segment = await callAudioWithRetry({
-          action: "speak",
-          text: addVoiceoverPauseMarkers(chunk.text),
-          language,
-          voice,
-          style: chunkDeliveryStyle,
-        }, controller.signal);
+        const segment = engine === "sagapyaw"
+          ? await sagaRuntime!.synthesize(chunk.text)
+          : await callAudioWithRetry({
+            action: "speak",
+            text: addVoiceoverPauseMarkers(chunk.text),
+            language,
+            voice,
+            style: chunkDeliveryStyle,
+          }, controller.signal);
         cached.chunks[chunk.index] = segment;
         partialChunksRef.current = cached;
         await saveVoiceoverRecovery(signature, cached.chunks).catch(() => {
@@ -1107,7 +1123,7 @@ export function Page() {
         error instanceof Error ? error.message : String(error),
       );
       const deliveryStyle = [style, customStyle.trim().slice(0, 90), pronunciationGuide.trim() ? `Pronunciation guide: ${pronunciationGuide.trim().slice(0, 70)}` : ""].filter(Boolean).join("; ").slice(0, 240);
-      const signature = JSON.stringify(["inline-pause-markers-v1", requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
+      const signature = JSON.stringify(["inline-pause-markers-v1", engine, requestedScript, spokenScript, language, voice, deliveryStyle, paragraphDirections]);
       const cached = partialChunksRef.current;
       const completedSegments = cached?.signature === signature
         ? cached.chunks.filter((item): item is Blob => item !== null)
@@ -1139,6 +1155,7 @@ export function Page() {
         toast.error(error instanceof Error ? error.message : "အသံထုတ်၍ မရပါ။");
       }
     } finally {
+      await sagaRuntime?.dispose().catch(() => undefined);
       if (activeRequestRef.current === controller) activeRequestRef.current = null;
       setBusy(null);
       setVoiceProgress(null);
@@ -1878,7 +1895,8 @@ export function Page() {
         </label>
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={generateVoice} className="btn btn-primary inline-flex min-h-11 items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
+          <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={() => void generateVoice("gemini")} className="btn btn-primary inline-flex min-h-11 items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
+          <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2 || language!=="my"} onClick={() => void generateVoice("sagapyaw")} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><AudioLines className="h-4 w-4"/>{en?"Offline Burmese · Shoon":"Offline မြန်မာအသံ · Shoon"}</button>
           <button type="button" disabled={busy!==null || !historyLoaded || (script.trim().length<2 && !audioBlob)} onClick={saveProject} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
           <button type="button" disabled={busy!==null || (script.trim().length<2 && !audioBlob)} onClick={() => void sendToSubtitleStudio()} className="btn btn-secondary inline-flex min-h-11 items-center gap-2 border-primary/40 text-primary"><ArrowRight className="h-4 w-4"/>{en ? "Send to Subtitle Studio" : "Subtitle Studio မှာ Video နဲ့ ပေါင်းမည်"}</button>
         </div>
