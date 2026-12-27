@@ -225,9 +225,6 @@ export default {
       ? (controller as { scheduledTime?: number }).scheduledTime
       : undefined;
     const workerEnv = await resolveWorkerEnv(env);
-    const cronExpression = typeof controller === "object" && controller !== null && "cron" in controller
-      ? String((controller as { cron?: unknown }).cron ?? "")
-      : "";
     const runId = await startAiMaintenanceRun(workerEnv, scheduledTime);
     let criticStatus = "not_started";
     let criticAudited = 0;
