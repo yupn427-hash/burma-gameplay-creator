@@ -1,7 +1,3 @@
-import type { ScriptCaptionSegment } from "./script-captions";
-
-export const RECAP_HANDOFF_PROJECT_KEY = "bgc-recap-handoff-project-id";
-
 export type RecapBeatKey = "hook" | "setup" | "climax" | "ending";
 
 export type RecapBeats = Record<RecapBeatKey, string>;
@@ -26,23 +22,6 @@ export type RecapVoicePreset = {
   voice: string;
   style: string;
   customStyle: string;
-};
-
-export type RecapSubtitlePreset = {
-  id: string;
-  labelEn: string;
-  labelMy: string;
-  font: "Arial" | "Georgia" | "system-ui" | "sans-serif" | "serif";
-  fontSize: number;
-  color: string;
-  outline: string;
-  outlineWidth: number;
-  shadowColor: string;
-  shadowBlur: number;
-  backgroundColor: string;
-  background: number;
-  position: "upper" | "middle" | "lower";
-  coverHeight: number;
 };
 
 export const RECAP_BEAT_META: ReadonlyArray<{
@@ -250,89 +229,6 @@ export const RECAP_VOICE_PRESETS: ReadonlyArray<RecapVoicePreset> = [
   },
 ];
 
-export const RECAP_SUBTITLE_PRESETS: ReadonlyArray<RecapSubtitlePreset> = [
-  {
-    id: "recap-yellow",
-    labelEn: "Recap Yellow",
-    labelMy: "Recap အဝါ (လူကြိုက်များ)",
-    font: "Arial",
-    fontSize: 40,
-    color: "#ffe066",
-    outline: "#000000",
-    outlineWidth: 6,
-    shadowColor: "#000000",
-    shadowBlur: 6,
-    backgroundColor: "#000000",
-    background: 0,
-    position: "lower",
-    coverHeight: 22,
-  },
-  {
-    id: "cinema-box",
-    labelEn: "Cinema Box",
-    labelMy: "Cinema အမည်းကွက်",
-    font: "system-ui",
-    fontSize: 36,
-    color: "#ffffff",
-    outline: "#000000",
-    outlineWidth: 3,
-    shadowColor: "#000000",
-    shadowBlur: 4,
-    backgroundColor: "#0b0d14",
-    background: 75,
-    position: "lower",
-    coverHeight: 22,
-  },
-  {
-    id: "gaming-neon",
-    labelEn: "Gaming Neon",
-    labelMy: "Gaming Neon",
-    font: "Arial",
-    fontSize: 38,
-    color: "#67e8f9",
-    outline: "#050816",
-    outlineWidth: 5,
-    shadowColor: "#0891b2",
-    shadowBlur: 8,
-    backgroundColor: "#050816",
-    background: 35,
-    position: "lower",
-    coverHeight: 20,
-  },
-  {
-    id: "clean",
-    labelEn: "Clean Outline",
-    labelMy: "Clean ဘောင်ပါ",
-    font: "system-ui",
-    fontSize: 34,
-    color: "#ffffff",
-    outline: "#000000",
-    outlineWidth: 4,
-    shadowColor: "#000000",
-    shadowBlur: 3,
-    backgroundColor: "#000000",
-    background: 0,
-    position: "lower",
-    coverHeight: 18,
-  },
-  {
-    id: "classic",
-    labelEn: "Classic",
-    labelMy: "Classic ပုံစံ",
-    font: "Arial",
-    fontSize: 36,
-    color: "#ffffff",
-    outline: "#000000",
-    outlineWidth: 4,
-    shadowColor: "#000000",
-    shadowBlur: 4,
-    backgroundColor: "#000000",
-    background: 55,
-    position: "lower",
-    coverHeight: 20,
-  },
-];
-
 export function parseRecapBeats(script: string): RecapBeats {
   const sections = script
     .replace(/\r\n?/g, "\n")
@@ -365,95 +261,3 @@ export function estimateRecapTeleprompterSeconds(
   return Math.max(1, Math.round(baseSeconds / clampedSpeed));
 }
 
-export function advanceTapSyncCue(
-  segments: ReadonlyArray<ScriptCaptionSegment>,
-  activeIndex: number,
-  currentTimeSeconds: number,
-): { segments: ScriptCaptionSegment[]; nextIndex: number } {
-  if (segments.length === 0 || activeIndex < 0 || activeIndex >= segments.length) {
-    return { segments: [...segments], nextIndex: activeIndex };
-  }
-  const time = Number.isFinite(currentTimeSeconds)
-    ? Math.max(0, Number(currentTimeSeconds.toFixed(2)))
-    : 0;
-  const updated = segments.map((item) => ({ ...item }));
-  const current = updated[activeIndex];
-  if (!current) {
-    return { segments: updated, nextIndex: activeIndex };
-  }
-  const nextEnd = Math.max(Number((current.start + 0.25).toFixed(2)), time);
-  current.end = nextEnd;
-
-  const nextCue = updated[activeIndex + 1];
-  if (nextCue) {
-    nextCue.start = nextEnd;
-    if (nextCue.end <= nextCue.start + 0.3) {
-      nextCue.end = Number((nextCue.start + 1.5).toFixed(2));
-    }
-    return { segments: updated, nextIndex: activeIndex + 1 };
-  }
-
-  return { segments: updated, nextIndex: activeIndex };
-}
-
-function splitCaptionText(text: string, maxChars: number): string[] {
-  const clean = text.trim();
-  if (!clean) return [];
-  const words = clean.split(/\s+/u).filter(Boolean);
-  if (words.length > 1) {
-    const chunks: string[] = [];
-    let current = "";
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (Array.from(candidate).length > maxChars && current) {
-        chunks.push(current);
-        current = word;
-      } else {
-        current = candidate;
-      }
-    }
-    if (current) chunks.push(current);
-    return chunks;
-  }
-
-  const chars = Array.from(clean);
-  if (chars.length <= maxChars) return [clean];
-  const chunks: string[] = [];
-  for (let i = 0; i < chars.length; i += maxChars) {
-    chunks.push(chars.slice(i, i + maxChars).join(""));
-  }
-  return chunks;
-}
-
-export function splitRecapCaptionSegments(
-  segments: ReadonlyArray<ScriptCaptionSegment>,
-  maxCharsPerLine = 38,
-): ScriptCaptionSegment[] {
-  const limit = Math.max(16, Math.min(80, Math.round(maxCharsPerLine)));
-  const result: ScriptCaptionSegment[] = [];
-
-  for (const seg of segments) {
-    const pieces = splitCaptionText(seg.text, limit);
-    if (pieces.length <= 1) {
-      result.push({ ...seg });
-      continue;
-    }
-    const span = Math.max(0.2, seg.end - seg.start);
-    const totalLength = pieces.reduce((sum, piece) => sum + Math.max(1, Array.from(piece).length), 0);
-    let cursor = seg.start;
-    pieces.forEach((piece, index) => {
-      const weight = Math.max(1, Array.from(piece).length) / totalLength;
-      const pieceEnd = index === pieces.length - 1
-        ? seg.end
-        : Number(Math.min(seg.end, cursor + span * weight).toFixed(2));
-      result.push({
-        start: Number(cursor.toFixed(2)),
-        end: Math.max(Number((cursor + 0.1).toFixed(2)), pieceEnd),
-        text: piece,
-      });
-      cursor = pieceEnd;
-    });
-  }
-
-  return result;
-}
