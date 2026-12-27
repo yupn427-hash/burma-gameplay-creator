@@ -174,7 +174,7 @@ test("candidate review workflow is owner-only and runs QA and Security without p
   for (const input of ["issue_number", "candidate_branch", "expected_head_sha", "source_run_id"]) {
     assert.match(workflow, new RegExp("^      " + input + ":", "m"));
   }
-  assert.match(workflow, /actions\/download-artifact@v4/);
+  assert.match(workflow, /actions\/download-artifact@[0-9a-f]{40}/);
   assert.match(workflow, /name: agent-plan/);
   assert.match(workflow, /git merge-base --is-ancestor/);
   assert.match(workflow, /needs: prepare/);
