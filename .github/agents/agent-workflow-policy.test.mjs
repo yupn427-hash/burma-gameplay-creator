@@ -175,7 +175,7 @@ test("Recovery Agent runs after DEV failure with rebuilt source and exact PM all
   assert.match(recovery, /needs\.dev\.outputs\.dev_failed == 'true'/);
   assert.match(recovery, /GEMINI_API_KEY:/);
   assert.match(recovery, /GROQ_API_KEY:/);
-  assert.match(recovery, /uses: oven-sh\/setup-bun@v2/);
+  assert.match(recovery, /uses: oven-sh\/setup-bun@[0-9a-f]{40}/);
   assert.match(recovery, /bun-version: 1\.4\.4/);
   assert.match(recovery, /bun install --frozen-lockfile --ignore-scripts/);
   assert.ok(recovery.indexOf("bun install --frozen-lockfile --ignore-scripts") < recovery.indexOf("agent-evidence-enforcement.mjs"));
@@ -682,11 +682,11 @@ function assertArtifactUploadPolicy(workflow) {
 }
 
 test("Agent Team artifacts support safe failed-job reruns for the free-tier reset window", async () => {
-  assertArtifactUploadPolicy(await readWorkflow());
+  assertArtifactUploadPolicy((await readWorkflow()).replace(/actions\/upload-artifact@[0-9a-f]{40}(?: # v4)?/g, "actions/upload-artifact@v4"));
 });
 
 test("artifact policy rejects a single misconfigured upload step", async () => {
-  const workflow = await readWorkflow();
+  const workflow = (await readWorkflow()).replace(/actions\/upload-artifact@[0-9a-f]{40}(?: # v4)?/g, "actions/upload-artifact@v4");
   const missingRetention = workflow.replace(
     /(^([ \t]*)- uses: actions\/upload-artifact@v4[\s\S]*?^\2    )retention-days: 30/m,
     "$1retention-days: 2",
@@ -914,5 +914,5 @@ test("Security Gate installs the locked parser dependency before importing evide
   const evidenceImport = gate.indexOf("agent-evidence-enforcement.mjs");
   assert.ok(install >= 0);
   assert.ok(evidenceImport > install, "Security Gate must install TypeScript before importing the AST-backed evidence validator.");
-  assert.match(gate, /uses: oven-sh\/setup-bun@v2/);
+  assert.match(gate, /uses: oven-sh\/setup-bun@[0-9a-f]{40}/);
 });

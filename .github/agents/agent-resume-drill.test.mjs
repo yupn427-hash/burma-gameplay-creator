@@ -28,7 +28,7 @@ test("resume drill creates an upstream artifact before its one-time simulated qu
   assert.match(checkpoint, /overwrite: true/);
   assert.match(checkpoint, /retention-days: 30/);
   assert.match(probe, /needs: checkpoint/);
-  assert.match(probe, /actions\/download-artifact@v4/);
+  assert.match(probe, /actions\/download-artifact@[0-9a-f]{40}/);
   assert.match(probe, /checkpoint\.created_on_attempt !== 1/);
   assert.match(probe, /github\.run_attempt == 1/);
   assert.match(probe, /SIMULATED_PROVIDER_QUOTA_EXHAUSTED/);

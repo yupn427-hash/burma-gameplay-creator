@@ -41,13 +41,13 @@ jobs:
           fi
 
       - name: Check out the exact main revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -142,7 +142,7 @@ jobs:
           NODE
 
       - name: Upload the exact Broker Request Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gemini-broker-request-${{ steps.request.outputs.request_id }}
           path: ${{ runner.temp }}/gemini-broker-request/request.json
@@ -166,18 +166,18 @@ jobs:
       PAYLOAD_SHA256: ${{ needs.request.outputs.payload_sha256 }}
     steps:
       - name: Check out the exact main revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
       - name: Download the request artifact from this exact source run
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: gemini-broker-request-${{ needs.request.outputs.request_id }}
           path: ${{ runner.temp }}/gemini-broker-request
@@ -225,7 +225,7 @@ jobs:
         run: node .github/agents/gemini-broker-runtime.mjs reuse
 
       - name: Upload the deterministic response artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gemini-broker-response-${{ needs.request.outputs.source_run_id }}-${{ needs.request.outputs.request_id }}
           path: /tmp/gemini-broker-response/response.json
