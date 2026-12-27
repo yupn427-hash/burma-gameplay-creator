@@ -6,7 +6,6 @@ import { runPromptImprovement } from "./lib/ai-prompt-improver";
 import { runDailyAiReview } from "./lib/ai-review-queue";
 import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 import { finishAiMaintenanceRun, startAiMaintenanceRun } from "./lib/ai-maintenance-runs";
-import { processNextSubtitleJob } from "./lib/subtitle-jobs.server";
 import { createHealthResponse } from "./lib/health-endpoint";
 
 type ServerEntry = {
@@ -229,18 +228,6 @@ export default {
     const cronExpression = typeof controller === "object" && controller !== null && "cron" in controller
       ? String((controller as { cron?: unknown }).cron ?? "")
       : "";
-    if (cronExpression === "* * * * *") {
-      try {
-        const result = await processNextSubtitleJob(workerEnv as Parameters<typeof processNextSubtitleJob>[0]);
-        if (result.processed) console.info("Subtitle background job processed", result);
-      } catch (error) {
-        console.error("Subtitle background worker failed", {
-          errorName: error instanceof Error ? error.name : "UnknownError",
-          errorMessage: error instanceof Error ? error.message : "Non-Error rejection",
-        });
-      }
-      return;
-    }
     const runId = await startAiMaintenanceRun(workerEnv, scheduledTime);
     let criticStatus = "not_started";
     let criticAudited = 0;
