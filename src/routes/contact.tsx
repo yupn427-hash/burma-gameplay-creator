@@ -20,7 +20,7 @@ type HelpItem = {
   answerEn: string;
   steps: string[];
   stepsEn: string[];
-  route?: "/ideas" | "/encyclopedia" | "/editing" | "/settings";
+  route?: "/ideas" | "/encyclopedia" | "/settings";
   routeLabel?: string;
   routeLabelEn?: string;
 };
@@ -61,14 +61,7 @@ const faq: HelpItem[] = [
     stepsEn: ["Find the result you want to keep.", "Select its Save button.", "Check the confirmation message."],
   },
   {
-    id: "editing", category: "Editing", categoryEn: "Editing",
-    question: "ဘယ် Video Editing App တွေအတွက် အကူအညီရနိုင်လဲ။", questionEn: "Which video editing apps can the assistant help with?",
-    answer: "CapCut၊ VN၊ Premiere Pro နဲ့ DaVinci Resolve စတဲ့ App များအတွက် Editing Workflow၊ Subtitle၊ Audio နဲ့ Storytelling အကြံပြုချက်တွေ မေးနိုင်ပါတယ်။ App Version အလိုက် Menu နေရာကွာနိုင်ပါတယ်။",
-    answerEn: "You can ask for workflow, subtitle, audio, and storytelling guidance for apps such as CapCut, VN, Premiere Pro, and DaVinci Resolve. Menus vary by app version.",
-    steps: ["Editing Assistant ကိုဖွင့်ပါ။", "အသုံးပြုနေတဲ့ App နဲ့ လုပ်ချင်တဲ့အလုပ်ကို ဖော်ပြပါ။", "လိုအပ်ရင် Video အရှည်၊ ရည်ရွယ်ချက်နဲ့ လိုချင်တဲ့ပုံစံကိုပါ ထည့်မေးပါ။"],
-    stepsEn: ["Open Editing Assistant.", "Name your editing app and describe what you want to do.", "If useful, include the video length, goal, and preferred style."],
-    route: "/editing", routeLabel: "Editing Assistant ဖွင့်ရန်", routeLabelEn: "Open Editing Assistant",
-  },
+
   {
     id: "hero", category: "Creator Tools", categoryEn: "Creator Tools",
     question: "Hero Encyclopedia ကို ဘယ်လိုအသုံးပြုမလဲ။", questionEn: "How do I use Hero Encyclopedia?",
