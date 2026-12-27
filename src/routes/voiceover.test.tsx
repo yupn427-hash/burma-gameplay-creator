@@ -890,7 +890,7 @@ describe("Voice Over Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Movie Recap 4 Beats/i }));
     const mainScript = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
-    expect(mainScript.value.split(/\\n\\n/)).toHaveLength(4);
+    expect(mainScript.value.split(/\n\n/)).toHaveLength(4);
 
     const hookBox = screen.getByLabelText(/01 · Hook/i) as HTMLTextAreaElement;
     fireEvent.change(hookBox, { target: { value: "Custom recap hook line." } });
@@ -899,6 +899,6 @@ describe("Voice Over Studio", () => {
     fireEvent.click(screen.getByRole("button", { name: /Movie Recap · Calm & Deep/i }));
     expect((screen.getByLabelText(/Speaking style/i) as HTMLSelectElement).value).toBe("cinematic storytelling narrator");
     expect(fetchMock).not.toHaveBeenCalled();
-  });;
+  });
 
 });
