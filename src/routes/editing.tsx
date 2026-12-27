@@ -298,7 +298,7 @@ export function EditingAssistantPanel() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Video Editing" desc="Content Creation မှ မျှဝေထားသော Project Settings ကို အသုံးပြုပြီး Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို အသေးစိတ်စီစဉ်ပါ။" />
+      <PageHeader title="တည်းဖြတ်ရေး အကူ" desc="အသုံးပြုနေသော Editing App အတွက် Workflow၊ Timeline၊ Audio နဲ့ Storytelling အကြံပြုချက်များ ရယူပါ။" />
 
       <section className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/[.09] via-card to-card p-4 sm:p-6 space-y-3">
         <div><h2 className="font-semibold">{language === "en" ? "Editing-specific settings" : "Editing အတွက် သီးသန့် Setting များ"}</h2><p className="mt-1 text-xs text-muted-foreground">{language === "en" ? "Platform, content style and duration are shared from Content Creation. Choose only your editing app and source ratio here." : "Platform၊ Content Style နဲ့ Video ကြာချိန်ကို Content Creation မှ မျှဝေထားပါတယ်။ ဒီနေရာမှာ Editing App နဲ့ မူရင်း Video အချိုးကိုသာ ရွေးပါ။"}</p></div>

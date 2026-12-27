@@ -47,17 +47,11 @@ test("sign-in shows the app error when credentials are rejected", async ({ page 
   expect(authCalls.length).toBeGreaterThan(0);
 });
 
-test("Content Studio's editing tab responds to a real browser interaction", async ({ page }) => {
+test("Content Studio keeps content creation and no longer exposes the video editor tab", async ({ page }) => {
   await page.goto("/ideas", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Gaming Creator Studio" })).toBeVisible();
-
-  const contentTab = page.getByRole("button", { name: "Content ဖန်တီးရန်" }).first();
-  const editingTab = page.getByRole("button", { name: "Video တည်းဖြတ်ရန်" });
-
-  await expect(contentTab).toHaveAttribute("aria-pressed", "true");
-  await editingTab.click();
-  await expect(editingTab).toHaveAttribute("aria-pressed", "true");
-  await expect(contentTab).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("SMART CONTENT BRIEF")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Video တည်းဖြတ်ရန်" })).toHaveCount(0);
 });
 
 test("Hero Encyclopedia exposes only the three supported Global games on mobile", async ({ page }) => {

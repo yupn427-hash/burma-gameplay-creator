@@ -22,14 +22,14 @@ export default defineConfig({
           binding: "HERO_IMAGE_STORAGE",
           bucket_name: "burma-gameplay-creator-images",
         },
-        // Private storage for uploaded source videos and rendered subtitle exports.
+        // Private storage for app-managed video assets and TikTok uploads.
         {
           binding: "VIDEO_STORAGE",
           bucket_name: "burma-gameplay-videos",
         },
       ],
       previews: {},
-      triggers: { crons: ["17 3 * * *", "* * * * *"] },
+      triggers: { crons: ["17 3 * * *"] },
       // Persist Worker invocation logs so production errors can be diagnosed in Observability.
       observability: {
         enabled: true,

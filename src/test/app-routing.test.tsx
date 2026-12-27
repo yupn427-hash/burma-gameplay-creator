@@ -28,7 +28,6 @@ describe("App routing", () => {
     "/ideas",
     "/privacy",
     "/settings",
-    "/subtitle-studio",
     "/terms",
     "/account",
     "/saved",
