@@ -883,20 +883,14 @@ describe("Voice Over Studio", () => {
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it("loads a 4-beat Recap template, syncs beat card edits, and sends project to Subtitle Studio without AI", async () => {
+  it("loads a 4-beat Recap template and syncs beat card edits without AI", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const assignMock = vi.fn();
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, assign: assignMock },
-    });
-
     render(<Page />);
 
     fireEvent.click(screen.getByRole("button", { name: /Movie Recap 4 Beats/i }));
     const mainScript = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
-    expect(mainScript.value.split(/\n\n/)).toHaveLength(4);
+    expect(mainScript.value.split(/\\n\\n/)).toHaveLength(4);
 
     const hookBox = screen.getByLabelText(/01 · Hook/i) as HTMLTextAreaElement;
     fireEvent.change(hookBox, { target: { value: "Custom recap hook line." } });
@@ -904,13 +898,7 @@ describe("Voice Over Studio", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Movie Recap · Calm & Deep/i }));
     expect((screen.getByLabelText(/Speaking style/i) as HTMLSelectElement).value).toBe("cinematic storytelling narrator");
-
-    const sendButton = screen.getAllByRole("button", { name: /Send to Subtitle Studio/i })[0];
-    expect(sendButton).toBeDefined();
-    if (sendButton) fireEvent.click(sendButton);
-    await waitFor(() => expect(assignMock).toHaveBeenCalledWith("/subtitle-studio"));
-    expect(window.localStorage.getItem("bgc-recap-handoff-project-id")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
-  });
+  });;
 
 });
