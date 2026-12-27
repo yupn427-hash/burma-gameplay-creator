@@ -319,18 +319,14 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   CaptionsRoute: typeof CaptionsRoute
   ContactRoute: typeof ContactRoute
-  EditingRoute: typeof EditingRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
   GrowthRoute: typeof GrowthRoute
   IdeasRoute: typeof IdeasRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
-  SubtitleStudioRoute: typeof SubtitleStudioRoute
   TermsRoute: typeof TermsRoute
   VoiceoverRoute: typeof VoiceoverRoute
   ApiHeroDataRoute: typeof ApiHeroDataRoute
-  ApiSubtitleJobsRoute: typeof ApiSubtitleJobsRoute
-  ApiSubtitlesRoute: typeof ApiSubtitlesRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
   ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
   ApiTiktokCallbackRoute: typeof ApiTiktokCallbackRoute
