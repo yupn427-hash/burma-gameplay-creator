@@ -61,8 +61,6 @@ const faq: HelpItem[] = [
     stepsEn: ["Find the result you want to keep.", "Select its Save button.", "Check the confirmation message."],
   },
   {
-
-  {
     id: "hero", category: "Creator Tools", categoryEn: "Creator Tools",
     question: "Hero Encyclopedia ကို ဘယ်လိုအသုံးပြုမလဲ။", questionEn: "How do I use Hero Encyclopedia?",
     answer: "ဂိမ်းအမည်နဲ့ Hero သို့မဟုတ် Character အမည်ကို ထည့်ပြီး အချက်အလက်ရှာဖွေနိုင်ပါတယ်။ မသေချာတဲ့အချက်တွေကို AI က အတည်မပြုနိုင်ကြောင်း ဖော်ပြသင့်ပါတယ်။",
