@@ -36,10 +36,3 @@ jobs:
           bunx eslint . --rule 'prettier/prettier: off'
       - name: Run application tests
         run: bun run test
-      - name: Check all Agent Team JavaScript modules
-        run: |
-          set -euo pipefail
-          for file in .github/agents/*.mjs; do node --check "$file"; done
-      - name: Run all Agent Team offline unit tests
-        run: |
-          node --test .github/agents/*.test.mjs

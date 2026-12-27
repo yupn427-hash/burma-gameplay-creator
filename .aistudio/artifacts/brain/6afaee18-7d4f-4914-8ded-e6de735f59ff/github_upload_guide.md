@@ -15,14 +15,10 @@ AI Studio ရဲ့ အပေါ်ညာဘက် မီနူး (**⋮**) →
 - `src/routes/voiceover.test.tsx`
 - `src/routes/subtitle-studio.tsx`
 - `src/routes/subtitle-studio.test.tsx`
-- `src/routes/api.agent-tasks.ts`
-- `src/routes/api.agent-tasks.test.tsx`
 
 ### `src/lib/` ဖိုင်တွဲ
 - `src/lib/recap-studio.ts`
 - `src/lib/recap-studio.test.ts`
-- `src/lib/agent-team-local.ts`
-- `src/lib/agent-team-local.test.ts`
 - `src/lib/subtitle-local.ts`
 - `src/lib/subtitle-local.test.ts`
 - `src/lib/voiceover-local-audio.ts`
@@ -38,4 +34,3 @@ AI Studio ရဲ့ အပေါ်ညာဘက် မီနူး (**⋮**) →
 2. ဥပမာ `src/routes` ဖိုင်တွဲထဲ ဝင်ပါ → ညာဘက်အပေါ် **Add file** → **Upload files** ကို နှိပ်ပါ။
 3. AI Studio က ဒေါင်းထားတဲ့ ZIP ကို ဖြည်ပြီး `src/routes/` ထဲက ဖိုင်တွေကို ရွေးတင်ပါ → **Commit changes** နှိပ်ပါ။
 4. အလားတူ `src/lib/`, `src/`, `public/` ဖိုင်တွဲတွေထဲ တစ်ခုချင်းစီ တင်ပေးလိုက်ရင် Cloudflare က အလိုအလျောက် Build ပြီး Live တင်ပေးပါမယ်။
-5. *(ရွေးချယ်နိုင်)* Agent Team workflow အသစ်တွေပါ ထည့်ချင်ရင် `docs/agent-task-center-setup.md` နဲ့ `.github/` ဖိုင်တွဲထဲက ဖိုင်တွေကိုပါ GitHub ဝက်ဘ်ဆိုက်ကနေ တိုက်ရိုက် Upload လုပ်နိုင်ပါတယ်။
