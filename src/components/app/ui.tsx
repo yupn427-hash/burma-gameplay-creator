@@ -76,7 +76,7 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
     "Hero Encyclopedia": "Hero Encyclopedia", "TikTok Creator Hub": "TikTok Creator Hub", "Creator Control Center": "Settings",
   };
   const descriptions: Record<string, string> = {
-    "Content Creation မှ မျှဝေထားသော Project Settings ကို အသုံးပြုပြီး Timeline၊ Subtitle၊ Audio နဲ့ Export Workflow ကို အသေးစိတ်စီစဉ်ပါ။": "Use shared project settings from Content Creation to plan your timeline, subtitles, audio, and export workflow.",
+    "အသုံးပြုနေသော Editing App အတွက် Workflow၊ Timeline၊ Audio နဲ့ Storytelling အကြံပြုချက်များ ရယူပါ။": "Get practical workflow, timeline, audio, and storytelling guidance for your editing app.",
     "ဂိမ်းအကြောင်းအရာတစ်ခုကနေ Idea၊ Script၊ Caption၊ Hashtag နဲ့ Platform ပုံစံများကို တစ်နေရာတည်း ဖန်တီးပါ။": "Create ideas, scripts, captions, hashtags, and platform-specific versions from one gaming topic.",
     "ကစားနေတဲ့ ဂိမ်းအမည် ရေးပြီး ဗီဒီယို အိုင်ဒီယာ ယူပါ။": "Enter a game name to generate video ideas.",
     "ဗီဒီယိုအကြောင်း တိုတိုရေးပြီး Caption ယူပါ။": "Briefly describe your video to generate captions.",
