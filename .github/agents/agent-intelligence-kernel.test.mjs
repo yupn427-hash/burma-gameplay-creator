@@ -248,6 +248,7 @@ test("coding roles try free Gemini Flash models before Groq", () => {
     GROQ_API_KEY: GROQ_KEY,
   });
   assert.deepEqual(describeAgentModelRoute(routes), [
+    { provider: "gemini", model: "gemini-4-hydrogen" },
     { provider: "gemini", model: "gemini-3.8-flash" },
     { provider: "gemini", model: "gemini-3.5-flash-lite" },
     { provider: "gemini", model: "gemini-3.1-flash-lite" },
@@ -279,6 +280,7 @@ test("secondary peer consultation uses Gemini then Groq and ignores Cloudflare c
     CLOUDFLARE_ACCOUNT_ID: "b".repeat(32),
   });
   assert.deepEqual(describeAgentModelRoute(routes), [
+    { provider: "gemini", model: "gemini-4-hydrogen" },
     { provider: "gemini", model: "gemini-3.8-flash" },
     { provider: "gemini", model: "gemini-3.5-flash-lite" },
     { provider: "gemini", model: "gemini-3.1-flash-lite" },

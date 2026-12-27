@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 const MODEL_CATALOG = Object.freeze({
-  gemini: Object.freeze({ models: Object.freeze(["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]), secret: "GEMINI_API_KEY" }),
+  gemini: Object.freeze({ models: Object.freeze(["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]), secret: "GEMINI_API_KEY" }),
   groq: Object.freeze({ model: "openai/gpt-oss-120b", secret: "GROQ_API_KEY" }),
 });
 
