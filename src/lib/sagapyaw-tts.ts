@@ -50,11 +50,11 @@ export async function createSagaPyawRuntime(signal?: AbortSignal, onProgress?: S
   const synthUrl = `${SAGA_CDN}/dist/sagapyaw.mjs`;
   const [ortModule, synthModule] = await Promise.all([
     import(/* @vite-ignore */ ortUrl) as Promise<{ default?: unknown; env: { wasm: { numThreads: number; wasmPaths: string; proxy: boolean } } }>,
-    import(/* @vite-ignore */ synthUrl) as Promise<{ SagaSynthesizer: { create(ort: unknown, model: { encoder: Uint8Array; decoder: Uint8Array; metadata: Record<string, unknown> }): Promise<{ synthesize(text: string): Promise<Float32Array>; dispose?: () => Promise<void> | void }> }; encodeWav(samples: Float32Array, sampleRate: number): Uint8Array }>,
+    import(/* @vite-ignore */ synthUrl) as Promise<{ SagaSynthesizer: { create(ort: unknown, model: { encoder: Uint8Array; decoder: Uint8Array; metadata: Record<string, unknown> }): Promise<{ synthesizeStream(text: string, options?: { chunking?: "sentence" | "reference"; signal?: AbortSignal }): AsyncGenerator<{ samples: Float32Array }>; dispose?: () => Promise<void> | void }> }; encodeWav(samples: Float32Array, sampleRate: number): Uint8Array }>,
   ]);
   throwIfAborted(signal);
   ortModule.env.wasm.numThreads = 1;
-  ortModule.env.wasm.proxy = false;
+  ortModule.env.wasm.proxy = true;
   ortModule.env.wasm.wasmPaths = `${SAGA_CDN}/web/vendor/`;
   onProgress?.("model", 0, 3);
   const encoder = await loadModelFile("encoder.onnx", signal, onProgress, 0);
@@ -69,10 +69,21 @@ export async function createSagaPyawRuntime(signal?: AbortSignal, onProgress?: S
   return {
     async synthesize(text: string): Promise<Blob> {
       throwIfAborted(signal);
-      const samples = await synth.synthesize(text);
+      const sampleParts: Float32Array[] = [];
+      let sampleCount = 0;
+      for await (const chunk of synth.synthesizeStream(text, { chunking: "sentence", signal })) {
+        throwIfAborted(signal);
+        if (!(chunk.samples instanceof Float32Array) || chunk.samples.length === 0) continue;
+        sampleParts.push(chunk.samples);
+        sampleCount += chunk.samples.length;
+      }
       throwIfAborted(signal);
-      if (!(samples instanceof Float32Array) || samples.length === 0) {
-        throw new Error("SagaPyaw did not return audio samples.");
+      if (sampleCount === 0) throw new Error("SagaPyaw did not return audio samples.");
+      const samples = new Float32Array(sampleCount);
+      let sampleOffset = 0;
+      for (const part of sampleParts) {
+        samples.set(part, sampleOffset);
+        sampleOffset += part.length;
       }
       const wav = synthModule.encodeWav(samples, 24_000);
       const wavBuffer = new ArrayBuffer(wav.byteLength);
