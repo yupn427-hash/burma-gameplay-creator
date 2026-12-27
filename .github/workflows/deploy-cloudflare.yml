@@ -19,8 +19,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-          with:
-            persist-credentials: false
+        with:
+          persist-credentials: false
 
       - name: Reject manual production deployment from non-main refs
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' }}
