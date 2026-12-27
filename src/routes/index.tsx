@@ -178,7 +178,7 @@ function Home() {
         </div>
         <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><Target className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Editing & creator strategy" : "Editing နဲ့ Creator Strategy"}</p></div>
+          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning"}</p></div>
         </div>
         <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
