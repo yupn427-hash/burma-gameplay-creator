@@ -75,7 +75,9 @@ export async function createSagaPyawRuntime(signal?: AbortSignal, onProgress?: S
         throw new Error("SagaPyaw did not return audio samples.");
       }
       const wav = synthModule.encodeWav(samples, 24_000);
-      return new Blob([wav.slice().buffer], { type: "audio/wav" });
+      const wavBuffer = new ArrayBuffer(wav.byteLength);
+      new Uint8Array(wavBuffer).set(wav);
+      return new Blob([wavBuffer], { type: "audio/wav" });
     },
     async dispose(): Promise<void> {
       await synth.dispose?.();
