@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
-  ArrowUpRight, CheckCircle2,
+  ArrowUpRight, AudioLines, BookOpen, BrainCircuit, Captions, CheckCircle2,
   Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles, Bot, Workflow, ClipboardList, ExternalLink,
-  Target, Zap,
+  Target, WandSparkles, Zap,
 } from "lucide-react";
-import { seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({
