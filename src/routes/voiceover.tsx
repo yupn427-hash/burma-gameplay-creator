@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Check, Download, FileAudio, Film, History, Layers, Mic, Mic2, RotateCcw, Save, Sparkles, Square, Trash2, Upload, Volume2, WandSparkles, Play, Pause, Clock3, XCircle, ScanSearch, AlertTriangle, MinusCircle, ArrowRight } from "lucide-react";
+import { AudioLines, Check, Download, FileAudio, Film, History, Layers, Mic, Mic2, RotateCcw, Save, Sparkles, Square, Trash2, Upload, Volume2, WandSparkles, Play, Pause, Clock3, XCircle, ScanSearch, AlertTriangle, MinusCircle } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -19,7 +19,6 @@ import {
   parseRecapBeats,
   RECAP_BEAT_META,
   RECAP_GENRE_TEMPLATES,
-  RECAP_HANDOFF_PROJECT_KEY,
   RECAP_HOOK_STARTERS,
   RECAP_VOICE_PRESETS,
   serializeRecapBeats,
@@ -1427,48 +1426,6 @@ export function Page() {
     await startMicRecording();
   };
 
-  const sendToSubtitleStudio = async () => {
-    const cleanScript = script.trim();
-    if (!audioBlob && cleanScript.length < 2) {
-      toast.error(en ? "Add a script or record/generate voice-over first." : "အရင်ဆုံး Script သို့မဟုတ် အသံဖိုင် ဖန်တီးပါ။");
-      return;
-    }
-    const now = Date.now();
-    const projectId = activeProjectId ?? `vo-${now}-${Math.random().toString(36).slice(2, 8)}`;
-    const project: VoiceoverProject = {
-      id: projectId,
-      title: (cleanScript || fileName || "Recap Voice-over").replace(/\s+/g, " ").slice(0, 48),
-      prompt: prompt.trim(),
-      script: cleanScript,
-      language,
-      voice,
-      style,
-      customStyle: customStyle.trim(),
-      pronunciationGuide: pronunciationGuide.trim(),
-      paragraphDirections,
-      scriptLength,
-      updatedAt: now,
-    };
-    const updatedHistory = upsertVoiceoverProject(history, project);
-    setActiveProjectId(projectId);
-    setHistory(updatedHistory);
-    await saveVoiceoverProjects(updatedHistory).catch(() => {
-      try {
-        window.localStorage.setItem(VOICEOVER_HISTORY_KEY, JSON.stringify(updatedHistory));
-      } catch {
-        // Ignore storage quota fallback errors.
-      }
-    });
-    if (audioBlob && !audioIsPreview) {
-      await saveVoiceoverAudio(projectId, audioBlob).catch(() => undefined);
-    }
-    try {
-      window.localStorage.setItem(RECAP_HANDOFF_PROJECT_KEY, projectId);
-    } catch {
-      // Ignore storage fallback errors.
-    }
-    window.location.assign("/subtitle-studio");
-  };
 
   const scrollToStudioSection = (sectionId: string) => {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1779,7 +1736,7 @@ export function Page() {
               </button>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground">{en ? "Plays via your device's built-in TTS for rehearsal only (browsers do not export SpeechSynthesis to a WAV file). Use Record or Import Audio above to build a downloadable WAV for Subtitle Studio." : "စက်တွင်း Built-in TTS ဖြင့် အစမ်းနားထောင်ရန်သာ ဖြစ်ပါသည် (Browser က SpeechSynthesis ကို WAV အဖြစ် မထုတ်ပေးပါ)။ Subtitle Studio သို့ပို့ရန် WAV ဖိုင်လိုပါက အပေါ်မှ မိုက်ကရိုဖုန်းအသံသွင်းခြင်း သို့မဟုတ် Audio ဖိုင်တင်ခြင်းကို သုံးပါ။"}</p>
+          <p className="text-[11px] text-muted-foreground">{en ? "Plays via your device's built-in TTS for rehearsal only (browsers do not export SpeechSynthesis to a WAV file). Use Record or Import Audio above to create a downloadable WAV file." : "စက်တွင်း Built-in TTS ဖြင့် အစမ်းနားထောင်ရန်သာ ဖြစ်ပါသည် (Browser က SpeechSynthesis ကို WAV အဖြစ် မထုတ်ပေးပါ)။ WAV ဖိုင်လိုပါက အပေါ်မှ မိုက်ကရိုဖုန်းအသံသွင်းခြင်း သို့မဟုတ် Audio ဖိုင်တင်ခြင်းကို သုံးပါ။"}</p>
         </div>
         </section>
       </details>
@@ -1846,7 +1803,7 @@ export function Page() {
       </section>
 
       <section id="recap-voice-deck" className="panel space-y-4 p-4 sm:p-6">
-        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Full Script & Voice-over" : "၀၂ · Script အပြည့်အစုံနှင့် အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Fine-tune the full script, pick a recap voice preset, and generate audio or send straight to Subtitle Studio." : "Script ကို စိတ်ကြိုက်ပြင်ပြီး Recap အသံပုံစံရွေးကာ အသံဖိုင်ထုတ်ပါ သို့မဟုတ် Subtitle Studio သို့ ပို့ပါ။"}</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Full Script & Voice-over" : "၀၂ · Script အပြည့်အစုံနှင့် အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Fine-tune the full script, pick a recap voice preset, and generate audio." : "Script ကို စိတ်ကြိုက်ပြင်ပြီး Recap အသံပုံစံရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
         <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea ref={scriptInputRef} disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
           <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
           <span className="inline-flex items-center gap-1 tabular-nums"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
@@ -1898,7 +1855,6 @@ export function Page() {
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2} onClick={() => void generateVoice("gemini")} className="btn btn-primary inline-flex min-h-11 items-center gap-2"><AudioLines className="h-4 w-4"/>{busy==="speak" ? (en?"Generating audio...":"အသံဖန်တီးနေသည်...") : (en?"Generate voice-over":"Voice-over ထုတ်ရန်")}</button>
           <button type="button" disabled={busy!==null || !historyLoaded || script.trim().length<2 || language!=="my"} onClick={() => void generateVoice("sagapyaw")} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><AudioLines className="h-4 w-4"/>{en?"Offline Burmese · Shoon":"Offline မြန်မာအသံ · Shoon"}</button>
           <button type="button" disabled={busy!==null || !historyLoaded || (script.trim().length<2 && !audioBlob)} onClick={saveProject} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><Save className="h-4 w-4"/>{en?"Save project":"Project သိမ်းရန်"}</button>
-          <button type="button" disabled={busy!==null || (script.trim().length<2 && !audioBlob)} onClick={() => void sendToSubtitleStudio()} className="btn btn-secondary inline-flex min-h-11 items-center gap-2 border-primary/40 text-primary"><ArrowRight className="h-4 w-4"/>{en ? "Send to Subtitle Studio" : "Subtitle Studio မှာ Video နဲ့ ပေါင်းမည်"}</button>
         </div>
 
         {busy === "speak" && <NeonLoading variant="audio" label={en ? "Generating voice-over..." : "Voice-over အသံဖန်တီးနေပါသည်..."} caption={en ? "Building your narration waveform" : "Narration အသံလှိုင်းကို ပြင်ဆင်နေပါသည်"} />}
@@ -1911,9 +1867,6 @@ export function Page() {
       {audioUrl && <section className="panel space-y-3 border border-primary/40 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-bold"><FileAudio className="h-5 w-5 text-primary"/>{en ? "Your audio is ready" : "အသံဖိုင် အဆင်သင့်ဖြစ်ပါပြီ"}</div>
-          <button type="button" onClick={() => void sendToSubtitleStudio()} className="btn btn-primary inline-flex min-h-11 items-center gap-2 text-xs font-bold">
-            <ArrowRight className="h-4 w-4" />{en ? "Combine with video in Subtitle Studio" : "Subtitle Studio မှာ Video နဲ့ ပေါင်းမည်"}
-          </button>
         </div>
         <audio ref={audioRef} controls src={audioUrl} className="w-full"
           onPlay={() => setIsPlaying(true)}
