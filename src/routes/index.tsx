@@ -106,7 +106,7 @@ function Home() {
     let active = true;
     const load = async () => {
       try {
-        const discovered = await getHomeGameSpotlight(en ? "en" : "my");
+        const discovered = (await getHomeGameSpotlight(en ? "en" : "my")).filter((item) => item.imageUrl);
         if (!active) return;
         const seen = new Set(discovered.map((item) => (item.game + "|" + item.hero).toLowerCase()));
         const items = [...discovered, ...SPOTLIGHT_SEED.filter((item) => !seen.has((item.game + "|" + item.hero).toLowerCase()))];
