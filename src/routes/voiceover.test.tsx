@@ -184,10 +184,10 @@ describe("Voice Over Studio", () => {
 
   it("shows five ready-made Hero templates immediately without an AI request", async () => {
     const generatedScript = "A complete Honor of Kings hero narration with practical teaching points.";
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ script: generatedScript }), {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ script: generatedScript, hero: "Xiao Qiao", role: "Mage", skills: [], build: [], counters: [], threats: [] }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
-    }));
+    })));
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);
 
@@ -210,17 +210,19 @@ describe("Voice Over Studio", () => {
     expect(prompt).toContain("Teach practical ability usage and combo decision-making");
     expect(prompt.length).toBeLessThanOrEqual(1200);
     expect((screen.getByLabelText(/Script length/i) as HTMLSelectElement).value).toBe("five-minute");
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Selecting a template loads verified hero data for ready scripts (no AI call).
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/hero-data");
 
     fireEvent.click(screen.getByRole("button", { name: /Generate script from prompt/i }));
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({
       action: "script",
       language: "en",
       length: "five-minute",
       prompt,
     });
-    expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript);
+    await waitFor(() => expect((screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement).value).toBe(generatedScript));
   });
 
   it("uses the existing Gemini script API contract", async () => {
