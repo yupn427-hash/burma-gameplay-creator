@@ -27,7 +27,7 @@ function makeItem(index: number): ContentPackageItem {
     sequence: ["Record opening", "Show the key moment", "Explain the result"],
     payoff: "A clear practical takeaway",
     editing: "Use concise cuts and readable captions",
-    script: `HOOK: ${"မြန်မာစာ".repeat(120)} MAIN CONTENT: ${"ရှင်းပြချက်".repeat(120)} CTA: ${"ကြည့်ရှုပေးပါ".repeat(35)} ${index}`,
+    script: `HOOK: ${"မြန်မာစာ".repeat(30)} MAIN CONTENT: ${"ရှင်းပြချက်".repeat(30)} CTA: ${"ကြည့်ရှုပေးပါ".repeat(8)} ${index}`,
     caption: `Caption ${index}`,
     hashtags: Array.from({ length: 8 }, (_, tag) => `#game${index}tag${tag}`),
     cta: "Comment your experience",
