@@ -67,9 +67,24 @@ const TOOL_CARDS = [
 ];
 
 
+const SPOTLIGHT_SEED: HomeGameSpotlightItem[] = [
+  { game: "Dota 2", genre: "Disabler · Initiator", hero: "Pudge", description: "Hook နဲ့ ပွဲကို ပြောင်းလဲနိုင်တဲ့ နာမည်ကျော် Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pudge.png" },
+  { game: "Dota 2", genre: "Carry · Escape", hero: "Anti-Mage", description: "Late game မှာ အလွန်အားကောင်းတဲ့ Carry Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/antimage.png" },
+  { game: "Dota 2", genre: "Carry · Nuker", hero: "Invoker", description: "Spell ၁၀ မျိုးနဲ့ Skill အမြင့်ဆုံး Hero တစ်ယောက်။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/invoker.png" },
+  { game: "Dota 2", genre: "Carry · Pusher", hero: "Juggernaut", description: "Omnislash နဲ့ ရန်သူအဖွဲ့ကို ချေမှုန်းနိုင်တဲ့ Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png" },
+  { game: "Mobile Legends: Bang Bang", genre: "Marksman · Gold", hero: "Layla", description: "အဝေးပစ် Damage အမြင့်ဆုံး Marksman Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/layla/portrait.webp" },
+  { game: "Mobile Legends: Bang Bang", genre: "Assassin · Jungle", hero: "Gusion", description: "Dagger combo နဲ့ မြန်ဆန်တဲ့ Assassin Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/gusion/portrait.webp" },
+  { game: "Mobile Legends: Bang Bang", genre: "Assassin · Jungle", hero: "Fanny", description: "Cable နဲ့ ပျံသန်းတိုက်ခိုက်တဲ့ Skill Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/fanny/portrait.webp" },
+  { game: "Mobile Legends: Bang Bang", genre: "Marksman · Gold", hero: "Miya", description: "Invisible ဖြစ်ပြီး Damage ပေးနိုင်တဲ့ Marksman။", imageUrl: "https://mlbbdex.com/visuels/heros/miya/portrait.webp" },
+  { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Xiao Qiao", description: "Fan နဲ့ AoE Damage ပေးတဲ့ Mage Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/3USAOjE5.jpg" },
+  { game: "Honor of Kings", genre: "Fighter · Clash Lane", hero: "Arthur", description: "အစပြုသူတွေအတွက် သင့်တော်တဲ့ Fighter Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/6CCHNHXG.jpg" },
+  { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Diaochan", description: "Dance combo နဲ့ လှပစွာ တိုက်ခိုက်တဲ့ Mage။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/0d0Nx5pH.jpg" },
+  { game: "Honor of Kings", genre: "Assassin · Jungling", hero: "Li Bai", description: "Sword combo မြန်ဆန်တဲ့ Assassin Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/9fQGYlvc.jpg" },
+];
+
 function Home() {
   const en = useUiLanguage() === "en";
-  const [spotlightItems, setSpotlightItems] = useState<HomeGameSpotlightItem[]>([]);
+  const [spotlightItems, setSpotlightItems] = useState<HomeGameSpotlightItem[]>(SPOTLIGHT_SEED);
   const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
@@ -85,18 +100,22 @@ function Home() {
     setSpotlightShown(shuffled.slice(0, 4));
   };
 
+  useEffect(() => { pickSpotlight(SPOTLIGHT_SEED); }, []);
+
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const items = await getHomeGameSpotlight(en ? "en" : "my");
+        const discovered = await getHomeGameSpotlight(en ? "en" : "my");
         if (!active) return;
+        const seen = new Set(discovered.map((item) => (item.game + "|" + item.hero).toLowerCase()));
+        const items = [...discovered, ...SPOTLIGHT_SEED.filter((item) => !seen.has((item.game + "|" + item.hero).toLowerCase()))];
         setSpotlightItems(items);
         pickSpotlight(items);
       } catch {
         if (!active) return;
-        setSpotlightItems([]);
-        setSpotlightShown([]);
+        setSpotlightItems(SPOTLIGHT_SEED);
+        pickSpotlight(SPOTLIGHT_SEED);
         setSpotlightFallback(true);
       } finally {
         if (active) setSpotlightLoading(false);
@@ -171,49 +190,12 @@ function Home() {
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Lightbulb className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Create" : "ဖန်တီးပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Ideas, scripts & captions" : "Idea၊ Script၊ Caption"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><Target className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Organize" : "စနစ်တကျစီမံပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Plan, save & review" : "Plan၊ Save၊ Review"}</p></div>
-        </div>
-      </section>
-
-
       <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="esports-kicker">YOUR CREATOR TOOLKIT</div>
-            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
-          </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
-        </div>
-        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
-          {TOOL_CARDS.map((tool) => (
-            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-2 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[126px] sm:py-4">
-              <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
-                <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
-              </span>
-              <h3 className="mt-3 max-w-full text-xs font-bold leading-5 text-foreground sm:mt-4 sm:text-sm">{en ? tool.titleEn : tool.titleMy}</h3>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "AI Game Spotlight · explore heroes" : "AI Game Spotlight · Hero များကို လေ့လာရန်"}</summary><div className="space-y-4 border-t border-border/70 p-3 sm:p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="esports-kicker">AI GAME SPOTLIGHT</div>
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Games & heroes to explore" : "စူးစမ်းလေ့လာရန် Game နှင့် Hero များ"}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en ? "A rotating selection from heroes discovered and saved in your app." : "App ထဲမှာ ရှာဖွေတွေ့ရှိပြီး သိမ်းဆည်းထားတဲ့ Hero များကို အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{en ? "Random heroes from Dota 2, MLBB and Honor of Kings — refreshed automatically." : "Dota 2၊ MLBB နဲ့ Honor of Kings က Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
           <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-10 items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Refresh selection" : "အတွဲအသစ်ကြည့်မယ်"}
@@ -257,7 +239,45 @@ function Home() {
           </div>
         )}
         
-      </div></details>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Lightbulb className="h-5 w-5" /></div>
+          <div><p className="text-sm font-bold">{en ? "Create" : "ဖန်တီးပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Ideas, scripts & captions" : "Idea၊ Script၊ Caption"}</p></div>
+        </div>
+        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><Target className="h-5 w-5" /></div>
+          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning"}</p></div>
+        </div>
+        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
+          <div><p className="text-sm font-bold">{en ? "Organize" : "စနစ်တကျစီမံပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Plan, save & review" : "Plan၊ Save၊ Review"}</p></div>
+        </div>
+      </section>
+
+
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="esports-kicker">YOUR CREATOR TOOLKIT</div>
+            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
+          </div>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
+        </div>
+        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
+          {TOOL_CARDS.map((tool) => (
+            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-2 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[126px] sm:py-4">
+              <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
+                <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
+              </span>
+              <h3 className="mt-3 max-w-full text-xs font-bold leading-5 text-foreground sm:mt-4 sm:text-sm">{en ? tool.titleEn : tool.titleMy}</h3>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">CREATOR PLAYBOOK</div>
