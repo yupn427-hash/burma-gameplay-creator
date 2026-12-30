@@ -174,6 +174,7 @@ export const aiContentPackage = createServerFn({ method: "POST" })
     tone: z.enum(["funny", "competitive", "professional", "friendly"]).default("competitive"),
     language: z.enum(["my", "en"]).default("my"),
     repairNotes: z.string().trim().max(1600).optional(),
+    agentMode: z.boolean().optional(),
   }).parse(d))
   .handler(async ({ data }) => askJson<{
     items: {
@@ -272,7 +273,7 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
       required: ["items"],
       additionalProperties: false,
     },
-    { language: data.language, signal: getRequest().signal, webSearchQuery: `${data.game} ${data.topic} official game mechanics patch notes guide` }
+    { language: data.language, signal: getRequest().signal, webSearchQuery: `${data.game} ${data.topic} official game mechanics patch notes guide`, skipDailyAppLimits: data.agentMode === true }
   ));
 
 export const aiCaption = createServerFn({ method: "POST" })
