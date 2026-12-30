@@ -836,7 +836,7 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv> },
+  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onProviderRequest?: () => Promise<void> },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "cloudflare" | "openrouter"; model: string }> {
   const config = getProviderConfig(options?.runtimeEnv);
   const route = resolveAiModelRoute(name, input, config);
@@ -855,6 +855,9 @@ async function requestJson(
   for (const candidate of route.candidates.filter((item) => (!options?.onlyProvider || item.provider === options.onlyProvider) && (!options?.onlyModel || item.model === options.onlyModel))) {
     const apiKey = providerApiKey(candidate.provider, config);
     if (!apiKey) continue;
+    // Reserve and record every real provider attempt, including fallback candidates.
+    // Keep this outside the provider try/catch so quota failures cannot fall through.
+    await options?.onProviderRequest?.();
     console.info("Gemini credential attempt", { provider: candidate.provider, model: candidate.model, task: name });
     try {
       let response: Response;
@@ -1366,7 +1369,7 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" | "mixed"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; skipAppRateLimits?: boolean }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" | "mixed"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; skipAppRateLimits?: boolean; onProviderRequest?: () => Promise<void> }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptRequestAttempted = false;
   try {
@@ -1380,7 +1383,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       // Count provider errors/timeouts as prompt failures too, not only failures
       // that happen after a model response has already arrived.
       if (activePrompt) promptRequestAttempted = true;
-      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal, runtimeEnv: options?.runtimeEnv, onlyProvider: options?.onlyProvider, onlyModel: options?.onlyModel }));
+      return withAiTimeout(requestJson(input, name, schema, activePrompt?.instructions, { signal: options?.signal, runtimeEnv: options?.runtimeEnv, onlyProvider: options?.onlyProvider, onlyModel: options?.onlyModel, onProviderRequest: options?.onProviderRequest }));
     };
     const cacheRouteConfig = getProviderConfig(options?.runtimeEnv);
     const cacheRoute = resolveAiModelRoute(name, prompt, cacheRouteConfig);
