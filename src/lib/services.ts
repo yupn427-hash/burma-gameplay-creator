@@ -5,7 +5,7 @@
 import type { HeroMatchup } from "./hero-matchup";
 import type { HeroBuildItem } from "./hero-build";
 import type { HeroPatchHistoryEntry } from "./hero-patch-history";
-import { aiIdeas, aiContentPackage, aiCaption, aiEditing, aiGrowth, aiTikTok, aiTikTokConnected, aiGamingGrowthPlan, aiHomeGameSpotlight } from "./ai.functions";
+import { aiContentPackage, aiEditing, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export type HeroEncyclopediaEntry = {
@@ -37,8 +37,6 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   return payload as HeroEncyclopediaEntry;
 }
 
-export const integrations = { aiText: true, tiktokApi: false };
-
 export type ContentPlatform = "both" | "tiktok" | "facebook";
 export type ContentPackageInput = {
   game: string; topic: string; audience: string; platform: ContentPlatform;
@@ -60,70 +58,17 @@ export async function generateContentPackage(input: ContentPackageInput, signal?
   }, signal })).items;
 }
 
-export async function generateIdeas(game: string, language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
-  return aiIdeas({ data: { game, language }, signal });
-}
-
-export async function generateCaption(topic: string, tone: string, language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(topic.trim(), "ဗီဒီယို အကြောင်းအရာ ရေးပါ");
-  return aiCaption({ data: { topic, tone, language }, signal });
-}
-
 export type EditingExchange = { question: string; answer: string };
 export async function askEditing(q: string, history: EditingExchange[] = [], language: "my" | "en" = "my", signal?: AbortSignal) {
   need(q.trim(), "မေးခွန်း ရေးပါ");
   return aiEditing({ data: { q, history: history.slice(-10), language }, signal });
 }
 
-export type TikTokStats = { followers: number; avgViews: number; avgLikes: number; posts: number; avgWatch: number };
-export async function analyzeTikTok(handle: string, s: TikTokStats, language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(handle.trim(), "TikTok username သို့မဟုတ် URL ထည့်ပါ");
-  need(s.followers > 0 && s.avgViews > 0, "Followers နဲ့ ပျမ်းမျှ Views ကို ထည့်ပါ");
-  return aiTikTok({ data: { handle, ...s, language }, signal });
-}
-
-export async function growthAdvice(goal: string, language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(goal, "ပန်းတိုင် ရွေးပါ");
-  return aiGrowth({ data: { goal, language }, signal });
-}
-
-export async function generateGamingGrowthPlan(game: string, goal: string, style: "highlights" | "tutorials" | "funny" | "mixed" = "mixed", language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(game.trim(), "ဂိမ်းအမည် ထည့်ပါ");
-  need(goal.trim(), "တိုးတက်ရေး ပန်းတိုင် ရွေးပါ");
-  return await aiGamingGrowthPlan({ data: { game: game.trim(), goal: goal.trim(), style, language }, signal });
-}
-
-export const demoDashboard = {
-  stats: [
-    { label: "စုစုပေါင်း ဗီဒီယို", value: "24" },
-    { label: "Content အိုင်ဒီယာ", value: "6" },
-    { label: "ဒီအပတ် ပို့စ်", value: "5 / 7" },
-    { label: "ပျမ်းမျှ Views", value: "3.2K" },
-  ],
-  recent: [
-    { name: "pubg_ranked_0412.mp4", status: "ပြီးပါပြီ" },
-    { name: "mlbb_clutch.mp4", status: "ပြီးပါပြီ" },
-    { name: "freefire_squad.mp4", status: "စောင့်ဆိုင်းဆဲ" },
-  ],
-};
-
 async function currentUserId() {
   const { supabase } = await import("@/integrations/supabase/client");
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new Error("သိမ်းရန် အကောင့်ဝင်ပါ");
   return { supabase, uid: data.user.id };
-}
-
-/** Saves content ideas to the signed-in user's account. */
-export async function saveIdeas(game: string, ideas: string[], signal?: AbortSignal) {
-  need(ideas.length, "သိမ်းရန် အိုင်ဒီယာ မရှိပါ");
-  const { supabase, uid } = await currentUserId();
-  let query = supabase.from("content_ideas").insert(ideas.map((idea) => ({ user_id: uid, game, idea })));
-  if (signal) query = query.abortSignal(signal);
-  const { error } = await query;
-  if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
-  return ideas.length;
 }
 
 /** Stores other generated AI outputs in the existing content_ideas table. */
@@ -138,24 +83,3 @@ export async function saveGeneratedResult(source: string, title: string, content
   return true;
 }
 
-export type ConnectedTikTokAnalysis = {
-  profile: { displayName: string; avatarUrl: string | null; verified: boolean };
-  stats: { followers: number | null; following: number | null; likes: number | null; videos: number | null };
-  source: string; fetchedAt: string;
-  analysis: { overview: string; tips: string[] };
-};
-
-export async function analyzeConnectedTikTok(language: "my" | "en" = "my", signal?: AbortSignal): Promise<ConnectedTikTokAnalysis> {
-  const response = await fetch("/api/tiktok/analyzer", { cache: "no-store", signal });
-  const result = await response.json() as Omit<ConnectedTikTokAnalysis, "analysis"> & { error?: string };
-  if (!response.ok) throw new Error(result.error ?? "TikTok အချက်အလက် ရယူ၍ မရပါ။");
-  const { profile, stats } = result;
-  if (stats.followers === null || stats.following === null || stats.likes === null || stats.videos === null) {
-    throw new Error("TikTok မှ လိုအပ်သော Profile Statistics အားလုံး မရရှိပါ။");
-  }
-  const analysis = await aiTikTokConnected({ data: {
-    displayName: profile.displayName, verified: profile.verified,
-    followers: stats.followers, following: stats.following, likes: stats.likes, videos: stats.videos, language,
-  }, signal });
-  return { ...result, analysis };
-}

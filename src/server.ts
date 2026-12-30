@@ -31,9 +31,7 @@ type ManualAuditEnv = {
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
   TAVILY_API_KEY?: string;
   BRAVE_SEARCH_API_KEY?: string;
-  GROQ_API_KEY?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
-  VIDEO_STORAGE?: unknown;
 };
 
 /**

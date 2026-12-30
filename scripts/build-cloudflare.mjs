@@ -46,19 +46,16 @@ config.kv_namespaces = [
   },
 ];
 
-// Keep both private R2 buckets in the final generated config consumed by Wrangler.
+// Keep the private hero-image R2 bucket in the final generated config consumed by Wrangler.
+// The legacy VIDEO_STORAGE binding is filtered out so stale build caches cannot reattach it.
 // This explicit merge prevents build adapters from silently dropping a binding
 // declared in nitro.config.ts.
 const r2Buckets = Array.isArray(config.r2_buckets) ? config.r2_buckets : [];
 config.r2_buckets = [
-  ...r2Buckets.filter((bucket) => !["HERO_IMAGE_STORAGE", "VIDEO_STORAGE"].includes(bucket?.binding)),
+  ...r2Buckets.filter((bucket) => bucket?.binding !== "HERO_IMAGE_STORAGE" && bucket?.binding !== "VIDEO_STORAGE"),
   {
     binding: "HERO_IMAGE_STORAGE",
     bucket_name: "burma-gameplay-creator-images",
-  },
-  {
-    binding: "VIDEO_STORAGE",
-    bucket_name: "burma-gameplay-videos",
   },
 ];
 
@@ -86,7 +83,6 @@ if (!verified.kv_namespaces?.some(
 }
 for (const expected of [
   { binding: "HERO_IMAGE_STORAGE", bucket_name: "burma-gameplay-creator-images" },
-  { binding: "VIDEO_STORAGE", bucket_name: "burma-gameplay-videos" },
 ]) {
   if (!verified.r2_buckets?.some(
     (bucket) => bucket.binding === expected.binding && bucket.bucket_name === expected.bucket_name,
@@ -100,4 +96,4 @@ if (!verified.previews || typeof verified.previews !== "object") {
 if (!verified.triggers?.crons?.includes("17 3 * * *")) {
   throw new Error("Failed to configure the daily automatic AI critic and prompt improvement Cron.");
 }
-console.log("Verified Wrangler Worker name, KV and both private R2 bindings, Preview configuration, daily AI Cron.");
+console.log("Verified Wrangler Worker name, KV and private hero-image R2 binding, Preview configuration, daily AI Cron.");
