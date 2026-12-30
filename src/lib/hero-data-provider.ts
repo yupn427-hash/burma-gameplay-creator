@@ -89,12 +89,30 @@ export function clearHeroDataCacheForTests(): void {
   jsonCache.clear();
 }
 
-async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS): Promise<T> {
+export type HeroDataSnapshotStore = {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+};
+
+async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS, snapshot?: { store?: HeroDataSnapshotStore; key: string }): Promise<T> {
   const cached = jsonCache.get(url);
   if (cached && cached.expiresAt > Date.now()) return cached.value as T;
-  const value = await fetchJson<T>(url, signal);
-  jsonCache.set(url, { expiresAt: Date.now() + ttlMs, value });
-  return value;
+  try {
+    const value = await fetchJson<T>(url, signal);
+    jsonCache.set(url, { expiresAt: Date.now() + ttlMs, value });
+    if (snapshot?.store) {
+      // Last-good snapshot so an upstream outage does not empty a whole game.
+      void snapshot.store.put(snapshot.key, JSON.stringify(value), { expirationTtl: 60 * 60 * 24 * 30 }).catch(() => undefined);
+    }
+    return value;
+  } catch (error) {
+    if (signal.aborted || !snapshot?.store) throw error;
+    const raw = await snapshot.store.get(snapshot.key).catch(() => null);
+    if (!raw) throw error;
+    const value = JSON.parse(raw) as T;
+    jsonCache.set(url, { expiresAt: Date.now() + 15 * 60 * 1000, value });
+    return value;
+  }
 }
 
 async function fetchJsonWithFallback<T>(primaryUrl: string, fallbackUrl: string, signal: AbortSignal): Promise<T> {
@@ -306,8 +324,8 @@ function collectCounterRows(value: unknown, heroNames: Map<string, string>, lang
   return result.slice(0, 12);
 }
 
-async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal): Promise<HeroEncyclopediaEntry> {
-  const listPayload = await fetchJsonCached<ApiEnvelope<MlbbHero[]> | MlbbHero[]>(MLBB_API + "/heroes", signal, 60 * 60 * 1000);
+async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal, snapshotStore?: HeroDataSnapshotStore): Promise<HeroEncyclopediaEntry> {
+  const listPayload = await fetchJsonCached<ApiEnvelope<MlbbHero[]> | MlbbHero[]>(MLBB_API + "/heroes", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:mlbb-heroes:v1" });
   const list = unwrap(listPayload);
   const heroes = Array.isArray(list.data) ? list.data : [];
   const query = normalize(heroQuery);
@@ -422,11 +440,11 @@ function localizeHokList(value: string, map: Record<string, string>, language: D
   return value.split(",").map((part) => map[part.trim()] ?? part.trim()).join(", ");
 }
 
-async function hokEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal): Promise<HeroEncyclopediaEntry> {
+async function hokEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal, snapshotStore?: HeroDataSnapshotStore): Promise<HeroEncyclopediaEntry> {
   const registryEntry = findHokGlobalLoreEntry(heroQuery);
   let hero: HokHero | undefined;
   try {
-    const heroes = await fetchJsonCached<HokHero[]>(HOK_API, signal);
+    const heroes = await fetchJsonCached<HokHero[]>(HOK_API, signal, STATIC_TTL_MS, { store: snapshotStore, key: "hero-data:snapshot:hok-heroes:v1" });
     const query = normalize(heroQuery);
     hero = heroes.find((item) =>
       (registryEntry && item.tencentId === registryEntry.id) ||
@@ -555,11 +573,12 @@ export async function getCodeBasedHeroEntry(
   heroName: string,
   language: DataLanguage,
   signal: AbortSignal,
+  snapshotStore?: HeroDataSnapshotStore,
 ): Promise<HeroEncyclopediaEntry> {
   const game = requireSupportedHeroGame(gameName);
   const hero = heroName.trim();
   if (!hero) throw new Error(language === "my" ? "Hero အမည် ထည့်ပါ။" : "Enter a hero name.");
   if (game.id === "dota2") return dotaEntry(hero, language, signal);
-  if (game.id === "mlbb") return mlbbEntry(hero, language, signal);
-  return hokEntry(hero, language, signal);
+  if (game.id === "mlbb") return mlbbEntry(hero, language, signal, snapshotStore);
+  return hokEntry(hero, language, signal, snapshotStore);
 }

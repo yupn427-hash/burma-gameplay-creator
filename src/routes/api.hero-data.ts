@@ -59,7 +59,7 @@ export const Route = createFileRoute("/api/hero-data")({
           );
         }
         try {
-          const entry = await getCodeBasedHeroEntry(game, hero, language, request.signal);
+          const entry = await getCodeBasedHeroEntry(game, hero, language, request.signal, (request as RuntimeRequest).runtime?.cloudflare?.env?.TIKTOK_SESSIONS);
           return Response.json(entry, {
             headers: {
               "Cache-Control": "public, max-age=600, stale-while-revalidate=3600",
