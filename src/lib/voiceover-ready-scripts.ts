@@ -1,4 +1,4 @@
-// Ready-to-use Burmese voice-over scripts generated locally from verified
+// Ready-to-use Burmese voice-over scripts, generated locally from verified
 // hero data (no AI call, so no invented skill effects). Each of the five
 // hero templates gets three variants: short, standard and detailed.
 
