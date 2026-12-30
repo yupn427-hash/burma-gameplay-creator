@@ -1,18 +1,5 @@
-import type { ContentPackageInput, ContentPackageItem } from "@/lib/services";
-
-export type CreatorAgentProject = {
-  id: string;
-  createdAt: string;
-  input: ContentPackageInput;
-  planIdeas: string[];
-  items: ContentPackageItem[];
-  qualityScore: number;
-  qualityIssues: Array<{ packageIndex: number; field: string; message: string }>;
-  audioBlob?: Blob;
-  thumbnailBlob?: Blob;
-  voiceStatus: "generated" | "unavailable" | "skipped";
-  voiceMessage: string;
-};
+import type { CreatorAgentProject } from "@/lib/services";
+export type { CreatorAgentProject } from "@/lib/services";
 
 const DATABASE_NAME = "bgc-creator-agent";
 const DATABASE_VERSION = 1;
