@@ -539,7 +539,7 @@ function configuredRequestLimit(value: string | undefined, fallback: number): nu
  * ai_usage_admins registry. Anonymous requests have no stable user identity
  * and are left to the application's public-access controls.
  */
-async function enforceAiRequestLimits(): Promise<void> {
+async function enforceAiRequestLimits(options: { skipDailyLimits?: boolean } = {}): Promise<void> {
   const env = getAiRuntimeEnv();
 
   let request: Request;
@@ -554,7 +554,7 @@ async function enforceAiRequestLimits(): Promise<void> {
     // Public pages can call AI too; never leave anonymous traffic unmetered.
     await enforceAnonymousAiRateLimit(request, env.TIKTOK_SESSIONS, {
       minuteLimit: configuredRequestLimit(env.AI_ANON_MINUTE_LIMIT, 10),
-      dailyLimit: configuredRequestLimit(env.AI_ANON_DAILY_LIMIT, 40),
+      dailyLimit: options.skipDailyLimits ? null : configuredRequestLimit(env.AI_ANON_DAILY_LIMIT, 40),
     });
     return;
   }
@@ -590,6 +590,7 @@ async function enforceAiRequestLimits(): Promise<void> {
   }
   const admins = await adminResponse.json() as Array<{ email?: string }>;
   if (admins.some((admin) => admin.email?.toLowerCase() === email)) return;
+  if (options.skipDailyLimits) return;
 
   const now = new Date();
   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
@@ -1367,12 +1368,12 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   }
 }
 
-export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" | "mixed"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; skipAppRateLimits?: boolean }): Promise<T> {
+export async function askJson<T>(prompt: string, name: string, schema: Record<string, unknown>, options?: { webSearchQuery?: string; language?: "my" | "en" | "mixed"; forceWebSearch?: boolean; includeImages?: boolean; heroIdentity?: { game: string; hero: string }; cacheKey?: string; cacheTtlSeconds?: number; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv>; onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; skipAppRateLimits?: boolean; skipDailyAppLimits?: boolean }): Promise<T> {
   let activePrompt: ActivePrompt | undefined;
   let promptRequestAttempted = false;
   try {
     // Count every logical AI request before cache lookup so cached responses cannot bypass quotas.
-    if (!options?.skipAppRateLimits) await enforceAiRequestLimits();
+    if (!options?.skipAppRateLimits) await enforceAiRequestLimits({ skipDailyLimits: options?.skipDailyAppLimits === true });
     activePrompt = await getActiveTaskPrompt(name);
     // Bound each upstream call so slow AI responses cannot hold the Worker request
     // open long enough for Cloudflare's 524 origin timeout. The language-correction
