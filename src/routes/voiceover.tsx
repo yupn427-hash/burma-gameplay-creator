@@ -5,6 +5,8 @@ import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, 
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
+import { buildReadyScripts, type ReadyScript } from "@/lib/voiceover-ready-scripts";
+import { searchHeroEncyclopedia } from "@/lib/services";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { createSagaPyawRuntime } from "@/lib/sagapyaw-tts";
 import { addVoiceoverPauseMarkers, getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
@@ -78,6 +80,8 @@ export function Page() {
   const [script, setScript] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
   const [selectedHeroName, setSelectedHeroName] = useState("");
+  const [readyScripts, setReadyScripts] = useState<ReadyScript[]>([]);
+  const [readyScriptsLoading, setReadyScriptsLoading] = useState(false);
   const heroOptions = getVoiceoverHeroOptions();
   const heroTemplates = getVoiceoverHeroTemplates(selectedHeroName);
   const [voice, setVoice] = useState("Kore");
@@ -422,6 +426,19 @@ export function Page() {
     setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus, template.title));
     setScriptLength("five-minute");
     clearAudio();
+    setReadyScripts([]);
+    setReadyScriptsLoading(true);
+    void searchHeroEncyclopedia("Honor of Kings", selectedHeroName.trim(), "en")
+      .then((entry) => setReadyScripts(buildReadyScripts(template.id, entry)))
+      .catch(() => setReadyScripts([]))
+      .finally(() => setReadyScriptsLoading(false));
+  };
+
+  const applyReadyScript = (ready: ReadyScript) => {
+    setScript(ready.script);
+    setLanguage("my");
+    clearAudio();
+    toast.success(en ? "Ready script added below. You can edit it before generating audio." : "အသင့်သုံး Script ကို အောက်မှာ ထည့်ပေးပြီးပါပြီ။ အသံမထုတ်ခင် ပြင်လို့ရပါတယ်။");
   };
 
   const saveProject = () => {
@@ -1799,6 +1816,21 @@ export function Page() {
               </button>;
             })}
           </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
+          {readyScriptsLoading && <p className="text-xs text-muted-foreground">{en ? "Preparing 3 ready-to-use scripts…" : "အသင့်သုံး Script ၃ ခု ပြင်ဆင်နေပါတယ်…"}</p>}
+          {readyScripts.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold">{en ? "Ready-to-use scripts (no AI needed)" : "အသင့်သုံး Script ၃ ခု (AI မလို)"}</p>
+              {readyScripts.map((ready) => (
+                <div key={ready.id} className="rounded-xl border border-border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold">{en ? ready.titleEn : ready.titleMy}</span>
+                    <button type="button" disabled={busy !== null} onClick={() => applyReadyScript(ready)} className="btn btn-primary px-3 py-1.5 text-xs disabled:opacity-50">{en ? "Use this script" : "ဒီ Script သုံးမယ်"}</button>
+                  </div>
+                  <p className="mt-2 line-clamp-3 text-xs leading-6 text-muted-foreground">{ready.script}</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
