@@ -157,7 +157,7 @@ async function reviewCreatorScripts(
   const response = await fetch("/api/voiceover", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "review-script", text, language, agentMode: true }),
+    body: JSON.stringify({ action: "review-script", text, language }),
     signal,
   });
   const payload = await response.json().catch(() => ({})) as {
@@ -372,7 +372,7 @@ function CreatorAgentPage() {
       updateStep("plan", "complete", "Agent က Deliverable ၅ မျိုးနှင့် QA အဆင့်များကို စီမံပြီးပါပြီ။");
 
       updateStep("create", "running", "AI Content Engine က Game-specific Search ကို ဖွင့်ထားပါက အသုံးပြုပြီး Package ၅ ခု ဖန်တီးနေပါတယ်။");
-      let items = await generateContentPackage(input, controller.signal, undefined, true);
+      let items = await generateContentPackage(input, controller.signal);
       if (controller.signal.aborted) return;
 
       updateStep("qa", "running", "Package အားလုံးကို စစ်ဆေးနေပါတယ်။");
@@ -382,7 +382,7 @@ function CreatorAgentPage() {
           .map((issue) => `Package ${issue.packageIndex}, ${issue.field}: ${issue.message}`)
           .join("\n");
         updateStep("qa", "running", "QA တွေ့ရှိချက်များကို အသုံးပြုပြီး တစ်ကြိမ်သာ ပြန်ပြင်နေပါတယ်။");
-        items = await generateContentPackage(input, controller.signal, repairNotes, true);
+        items = await generateContentPackage(input, controller.signal, repairNotes);
         if (controller.signal.aborted) return;
         quality = reviewCreatorPackages(items, input);
       }
