@@ -259,7 +259,7 @@ async function recordCreatorAgentRequest(
   env: CreatorAgentRuntimeEnv,
   task: CreatorAgentTask,
   workerId: string,
-  requestIndex: 1 | 2,
+  requestIndex: number,
 ): Promise<void> {
   await databaseRequest(env, "creator_agent_task_usage?on_conflict=task_id,worker_id,request_index", {
     method: "POST",
@@ -296,8 +296,12 @@ function nextUtcDay(): string {
 async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask, workerId: string): Promise<CreatorAgentProject> {
   const previousTopics = await getPreviousTopics(env, task.user_id);
   const prompt = buildPrompt(task.input, previousTopics);
-  await assertUserAiBudget(env, task);
-  await recordCreatorAgentRequest(env, task, workerId, 1);
+  let providerRequestIndex = 0;
+  const onProviderRequest = async () => {
+    await assertUserAiBudget(env, task);
+    providerRequestIndex += 1;
+    await recordCreatorAgentRequest(env, task, workerId, providerRequestIndex);
+  };
   const generated = await askJson<{ planIdeas: string[]; items: ContentPackageItem[] }>(
     prompt,
     "content-package",
@@ -306,6 +310,7 @@ async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask, 
       language: task.input.language,
       runtimeEnv: env,
       skipAppRateLimits: false,
+      onProviderRequest,
     },
   );
 
@@ -319,13 +324,11 @@ async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask, 
       `Original packages: ${JSON.stringify(items)}`,
       "Fix every listed structural, duration, duplicate, and platform-adaptation issue. Do not invent game facts. Return a complete replacement JSON object with planIdeas and items.",
     ].join("\n\n");
-    await assertUserAiBudget(env, task);
-    await recordCreatorAgentRequest(env, task, workerId, 2);
     const repaired = await askJson<{ planIdeas: string[]; items: ContentPackageItem[] }>(
       repairPrompt,
       "content-package",
       packageSchema,
-      { language: task.input.language, runtimeEnv: env, skipAppRateLimits: false },
+      { language: task.input.language, runtimeEnv: env, skipAppRateLimits: false, onProviderRequest },
     );
     items = repaired.items;
     quality = reviewCreatorPackages(items, task.input);
