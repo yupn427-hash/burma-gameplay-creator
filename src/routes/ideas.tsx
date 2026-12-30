@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CalendarPlus, Check, Copy, Facebook, Save, Sparkles, Video, RefreshCw, Layers3, Timer, Zap, Laugh, ShieldCheck, Users } from "lucide-react";
+import { Check, Copy, Facebook, Save, Sparkles, Video, RefreshCw, Layers3, Timer, Zap, Laugh, ShieldCheck, Users } from "lucide-react";
 import { generateContentPackage, saveGeneratedResult, type ContentPackageItem, type ContentPlatform } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask, useCancelableAction } from "@/lib/use-task";
@@ -13,8 +13,6 @@ export const Route = createFileRoute("/ideas")({
   component: Page,
 });
 
-const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-
 function Page() {
   const { game: presetGame } = Route.useSearch();
   const [game, setGame] = useState(presetGame);
@@ -24,8 +22,6 @@ function Page() {
   const [duration, setDuration] = useState<"15" | "30" | "60" | "90">("30");
   const [tone, setTone] = useState<"funny" | "competitive" | "professional" | "friendly">("competitive");
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const [plannerDay, setPlannerDay] = useState(localDate());
-  const [plannerTime, setPlannerTime] = useState("19:00");
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const task = useTask(generateContentPackage, "task:content-package");
@@ -83,25 +79,6 @@ function Page() {
     }
   };
 
-  const addToPlanner = (item: ContentPackageItem) => {
-    try {
-      const current = JSON.parse(localStorage.getItem("planner") ?? "[]") as Array<Record<string, unknown>>;
-      const next = {
-        id: Date.now(),
-        day: plannerDay,
-        time: plannerTime,
-        title: item.title,
-        done: false,
-        platform,
-        details: `${item.caption}\n${item.hashtags.join(" ")}`,
-      };
-      localStorage.setItem("planner", JSON.stringify([...current, next]));
-      toast.success(language === "en" ? "Added to Content Planner." : "Content Planner ထဲ ထည့်ပြီးပါပြီ။");
-    } catch {
-      toast.error(language === "en" ? "Could not update the planner." : "Planner ထဲ ထည့်၍ မရပါ။");
-    }
-  };
-
   const en = language === "en";
 
   return (
@@ -154,10 +131,6 @@ function Page() {
       <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">{en ? "Your Content Packages" : "ဖန်တီးထားသော Content Package များ"}</h2><p className="text-xs text-muted-foreground">{task.data?.length ?? 0} {en ? "packages generated" : "ခု ဖန်တီးပြီးပါပြီ"}</p></div>
-          <div className="flex flex-wrap items-center gap-2">
-            <input className="field w-auto" type="date" min={localDate()} value={plannerDay} onChange={(e) => setPlannerDay(e.target.value)} aria-label={en ? "Planner date" : "တင်မည့်နေ့စွဲ"} />
-            <input className="field w-auto" type="time" value={plannerTime} onChange={(e) => setPlannerTime(e.target.value)} aria-label={en ? "Planner time" : "တင်မည့်အချိန်"} />
-          </div>
         </div>
         <div className="grid gap-4 xl:grid-cols-2">
           {task.data?.map((item, index) => {
@@ -214,7 +187,6 @@ function Page() {
                   <button type="button" className="btn btn-ghost text-xs" onClick={() => void copyText(packageText(item), en ? "Content package" : "Content Package")}><Copy className="h-4 w-4" />{en ? "Copy all" : "အားလုံးကူးရန်"}</button>
                   <button type="button" className="btn btn-ghost text-xs" disabled={savingId === id || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
                   {savingId === id && <button type="button" className="btn btn-ghost text-xs" onClick={() => { saveAction.cancel(); setSavingId(null); }}>{en ? "Cancel save" : "သိမ်းမှုရပ်ရန်"}</button>}
-                  <button type="button" className="btn btn-primary text-xs" onClick={() => addToPlanner(item)}><CalendarPlus className="h-4 w-4" />{en ? "Add to Planner" : "Planner ထဲထည့်ရန်"}</button>
                 </div>
               </article>
             );

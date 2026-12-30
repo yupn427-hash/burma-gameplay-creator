@@ -1,106 +1,77 @@
-# Burma Gameplay Creator
+# MY GAMING AI AGENT — Burma Gameplay Creator
 
-Build a web application named MY GAMING AI AGENT.
+Burmese-first web app for gaming content creators. Live at
+<https://burma-gameplay-creator.yupn427.workers.dev>.
 
-Create a professional, modern dark gaming dashboard with Burmese as the primary language.
+## Features
 
-The user is a beginner and needs a simple, easy-to-use interface.
+- **Creator Studio** (`/ideas`) — AI-generated content packages: title options,
+  thumbnail text, hook, recording sequence, full script, caption, 8 hashtags,
+  CTA, and TikTok / Facebook Reels versions. Five packages per generation,
+  in Burmese or English.
+- **Voice-over** (`/voiceover`) — turn a script into downloadable audio.
+  Burmese speech runs locally in the browser with the SagaPyaw ONNX model
+  (no API key, no quota); Gemini TTS is available as a higher-quality option.
+  Ready-to-use Burmese scripts (3 variants per template) are generated from
+  verified hero data without an AI call, and AI-written scripts are grounded
+  in the same verified facts.
+- **Hero Encyclopedia** (`/encyclopedia`) — hero data for **Dota 2**,
+  **Mobile Legends: Bang Bang**, and **Honor of Kings (Global)** only:
+  role/lane, skills, builds, counters, and stats, with a Burmese / English
+  language switch. Data comes from code-based game-data sources
+  (dotaconstants CDN + OpenDota, MLBBDex, HOKMeta/Camp HOK), cached at the
+  edge — searching heroes uses no AI quota. See
+  [docs/hero-encyclopedia-guide.md](docs/hero-encyclopedia-guide.md).
+- **Saved** (`/saved`) — content packages saved to your account.
+- **Settings** (`/settings`) — creator profile, language, appearance, and
+  TikTok account connection (send videos to TikTok drafts).
+- Home page with a rotating AI Game Spotlight of heroes from all three games.
 
-Core sections:
-
-Home Dashboard
-
-Gameplay Video Analyzer
-
-Automatic Highlight Finder
-
-Manual Highlight Timestamp Selector
-
-Final Edited Video Reviewer
-
-Gaming Content Ideas
-
-Burmese Caption and Hashtag Generator
-
-Editing Assistant
-
-TikTok Account Analyzer
-
-TikTok Growth Advisor
-
-Daily Posting Planner
-
-Settings
-
-IMPORTANT VIDEO REQUIREMENT:
-
-Use 16:9 landscape format everywhere.
-
-Keep uploaded videos and preview players at 16:9.
-
-Never automatically crop or convert videos to 9:16.
-
-Highlight recommendations must preserve the 16:9 format.
-
-FINAL VIDEO REVIEW: Allow users to upload an already-edited video and review its opening hook, pacing, cuts, transitions, effects, gameplay clarity, audio, captions, framing and likely audience-retention issues. Give an explanation and prioritized improvements, plus a publish-readiness verdict.
-
-TIKTOK ACCOUNT ANALYZER: Allow users to enter their public TikTok profile URL or username and manually enter performance statistics. Design the interface for future authorized TikTok API integration. Do not pretend live account data is available unless a real integration is configured.
-
-DESIGN:
-
-Dark gaming theme.
-
-Clean dashboard with sidebar navigation.
-
-Burmese labels and clear instructions.
-
-Responsive on mobile and desktop.
-
-Easy upload and preview experience.
-
-BUILD IN STAGES: First create the complete frontend dashboard, navigation, upload screens and sample/demo data. Make all buttons and forms clearly show their status. Do not invent working AI analysis or TikTok integrations. Prepare the architecture for secure backend integration later.
-
-Add loading, empty, success and error states for every major feature.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://burma-gameplay-creator.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/b9eb493f-8af4-5aec-84fd-68d7f130c6c8).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+Auth and data are backed by Supabase; AI features go through a server-side
+router with per-user usage limits.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requires [Bun](https://bun.sh).
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install --frozen-lockfile
+bun run dev        # http://localhost:3000
+bun run build      # production build (Cloudflare Worker output)
+bun run test       # vitest
+bun run lint       # eslint
 ```
 
-## Build and deploy with GitHub Actions
+Copy `.env.example` to `.env` and fill in values for local development.
+Never commit real secret values.
 
-Production deploys run only through the manually dispatched **Build and deploy to
-Cloudflare Workers** workflow (`deploy-cloudflare.yml`), which is restricted to
-the `main` branch and verifies Worker health after deploying. Pushes to `main`
-do not deploy automatically.
+## Deploy
 
-Configure these repository Actions secrets before deploying:
+Production runs on **Cloudflare Workers**. Merging to `main` triggers
+**Cloudflare Workers Builds**, which builds and deploys to production
+automatically. Verify after a merge:
 
-- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with permission to deploy Workers.
-- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID that owns the Worker.
+```sh
+curl https://burma-gameplay-creator.yupn427.workers.dev/health
+```
 
-Run that workflow manually from the GitHub Actions tab when needed. Vercel is not
-part of this deployment workflow.
+Database schema lives in `supabase/migrations/` (see
+`supabase/migrations/README.md` — migration timestamps must be unique).
+Apply a new migration to production before merging code that depends on it.
 
+## Environment variables
 
-## Hero Encyclopedia
+Names only — set values in Cloudflare (Worker secrets/vars) and in your
+local `.env`; see `.env.example` for the full list.
 
-The Hero Encyclopedia is restricted to Dota 2, Mobile Legends: Bang Bang Global, and Honor of Kings Global. See the [Hero Encyclopedia user guide](docs/hero-encyclopedia-guide.md) for search, mobile navigation, comparison, matchup evidence, build ordering, patch verification and limitations.
+| Group | Variables |
+| --- | --- |
+| AI providers | `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY` |
+| AI routing / models | `AI_PROVIDER`, `AI_PROVIDER_FAST`, `AI_PROVIDER_REASONING`, `AI_PROVIDER_CREATIVE`, `AI_FALLBACK_PROVIDERS`, `AI_MODEL`, `AI_MODEL_FAST`, `AI_MODEL_REASONING`, `AI_MODEL_CREATIVE`, `GEMINI_MODEL`, `GEMINI_MODEL_FAST`, `GEMINI_MODEL_REASONING`, `GEMINI_MODEL_CREATIVE`, `OPENAI_MODEL`, `OPENAI_MODEL_FAST`, `OPENAI_MODEL_REASONING`, `OPENAI_MODEL_CREATIVE`, `OPENROUTER_MODEL`, `OPENROUTER_MODEL_FAST`, `OPENROUTER_MODEL_REASONING`, `OPENROUTER_MODEL_CREATIVE`, `AI_PEER_REVIEW_ENABLED`, `GEMINI_INPUT_USD_PER_MILLION`, `GEMINI_OUTPUT_USD_PER_MILLION` |
+| Web research | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY`, `WEB_SEARCH_ENABLED` |
+| Supabase | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
+| AI limits / admin | `AI_USAGE_ADMIN_EMAILS`, `AI_DAILY_REQUEST_LIMIT`, `AI_MONTHLY_REQUEST_LIMIT`, `AI_ANON_MINUTE_LIMIT`, `AI_ANON_DAILY_LIMIT`, `AI_CRON_TEST_TOKEN` |
+| TikTok | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI`, `TIKTOK_SANDBOX_CLIENT_KEY`, `TIKTOK_SANDBOX_CLIENT_SECRET`, `TIKTOK_SANDBOX_REDIRECT_URI`, `TIKTOK_VIDEO_LIST_ENABLED` |
+
+`SUPABASE_SERVICE_ROLE_KEY`, provider API keys, and TikTok client secrets are
+server-only and must never be exposed to the browser.
