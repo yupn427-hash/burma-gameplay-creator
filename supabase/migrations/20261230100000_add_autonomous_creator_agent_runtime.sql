@@ -51,7 +51,7 @@ create table if not exists public.creator_agent_task_usage (
   task_id uuid not null references public.creator_agent_tasks(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   worker_id text not null check (char_length(worker_id) between 1 and 120),
-  request_index integer not null check (request_index in (1, 2)),
+  request_index integer not null check (request_index > 0),
   created_at timestamptz not null default now(),
   unique (task_id, worker_id, request_index)
 );
