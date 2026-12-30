@@ -6,6 +6,8 @@ import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { buildReadyScripts, type ReadyScript } from "@/lib/voiceover-ready-scripts";
+import { ReadyScriptsPanel } from "@/components/voiceover/ready-scripts-panel";
+import { buildVoiceoverBackup, parseVoiceoverBackup } from "@/lib/voiceover-backup";
 import { searchHeroEncyclopedia } from "@/lib/services";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { createSagaPyawRuntime } from "@/lib/sagapyaw-tts";
@@ -434,6 +436,23 @@ export function Page() {
       .finally(() => setReadyScriptsLoading(false));
   };
 
+  const exportVoiceoverBackup = () => {
+    const blob = new Blob([JSON.stringify(buildVoiceoverBackup(history, pronunciationDictionaryText), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "voiceover-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const importVoiceoverBackup = async (file: File | undefined) => {
+    if (!file) return;
+    const backup = parseVoiceoverBackup(await file.text());
+    if (!backup) { toast.error(en ? "That backup file is not valid." : "Backup ဖိုင် မမှန်ကန်ပါ။"); return; }
+    setHistory(backup.projects);
+    setPronunciationDictionaryText(backup.pronunciationDictionary);
+    toast.success(en ? `Imported ${backup.projects.length} projects.` : `Project ${backup.projects.length} ခု ထည့်သွင်းပြီးပါပြီ။`);
+  };
   const applyReadyScript = (ready: ReadyScript) => {
     setScript(ready.script);
     setLanguage("my");
@@ -1816,21 +1835,7 @@ export function Page() {
               </button>;
             })}
           </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
-          {readyScriptsLoading && <p className="text-xs text-muted-foreground">{en ? "Preparing 3 ready-to-use scripts…" : "အသင့်သုံး Script ၃ ခု ပြင်ဆင်နေပါတယ်…"}</p>}
-          {readyScripts.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-xs font-semibold">{en ? "Ready-to-use scripts (no AI needed)" : "အသင့်သုံး Script ၃ ခု (AI မလို)"}</p>
-              {readyScripts.map((ready) => (
-                <div key={ready.id} className="rounded-xl border border-border p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold">{en ? ready.titleEn : ready.titleMy}</span>
-                    <button type="button" disabled={busy !== null} onClick={() => applyReadyScript(ready)} className="btn btn-primary px-3 py-1.5 text-xs disabled:opacity-50">{en ? "Use this script" : "ဒီ Script သုံးမယ်"}</button>
-                  </div>
-                  <p className="mt-2 line-clamp-3 text-xs leading-6 text-muted-foreground">{ready.script}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <ReadyScriptsPanel en={en} loading={readyScriptsLoading} scripts={readyScripts} disabled={busy !== null} onApply={applyReadyScript} />
         </div>
       </section>
 
@@ -1962,6 +1967,10 @@ export function Page() {
           <span className="text-xs tabular-nums text-muted-foreground">{history.length}/100</span>
         </div>
         <p className="text-xs text-muted-foreground">{en ? "Projects and up to eight recent WAV recovery files are stored in this browser using IndexedDB (not encrypted). Clearing browser site data removes them." : "Project နဲ့ နောက်ဆုံးထုတ်ထားတဲ့ WAV Audio ၈ ဖိုင်အထိကို ဒီဖုန်း Browser IndexedDB ထဲမှာ သိမ်းထားပါတယ် (Encryption မလုပ်ထားပါ)။ Browser Site Data ဖျက်ရင် ပျောက်သွားနိုင်ပါတယ်။"}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={exportVoiceoverBackup} className="btn btn-secondary text-xs">{en ? "Download backup (JSON)" : "Backup သိမ်းရန် (JSON)"}</button>
+          <label className="btn btn-secondary cursor-pointer text-xs">{en ? "Import backup" : "Backup ပြန်ထည့်ရန်"}<input type="file" accept="application/json,.json" className="hidden" onChange={(event) => { void importVoiceoverBackup(event.target.files?.[0]); event.target.value = ""; }} /></label>
+        </div>
         {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
           {history.map((project) => <div key={project.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
             <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-w-0 flex-1 text-left">
