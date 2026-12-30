@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/admin-route-guard";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
@@ -18,6 +19,8 @@ type Memory = {
   embedding_model: string | null; embedding_updated_at: string | null; similarity?: number;
 };
 export const Route = createFileRoute("/ai-learning-memory")({
+  ssr: false,
+  beforeLoad: requireAdminRoute,
   head: () => seo("AI Learning Memory", "Manage the shared AI learning memory and semantic search."),
   component: Page,
 });

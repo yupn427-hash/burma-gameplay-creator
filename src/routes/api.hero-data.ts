@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getCodeBasedHeroEntry } from "@/lib/hero-data-provider";
 import { resolveSupportedHeroGame } from "@/lib/hero-game-support";
+import {
+  enforceHeroDataRateLimit,
+  getNegativeCachedHeroError,
+  setNegativeCachedHeroError,
+} from "@/lib/hero-data-guard";
+import type { AiRateLimitStore } from "@/lib/ai-rate-limit";
+
+type RuntimeRequest = Request & {
+  runtime?: { cloudflare?: { env?: { TIKTOK_SESSIONS?: AiRateLimitStore } } };
+};
 
 export const Route = createFileRoute("/api/hero-data")({
   server: {
@@ -28,6 +38,26 @@ export const Route = createFileRoute("/api/hero-data")({
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }
+        const negativeKey = `${game.toLowerCase()}|${hero.toLowerCase()}|${language}`;
+        const cachedError = getNegativeCachedHeroError(negativeKey);
+        if (cachedError) {
+          return Response.json(
+            { error: cachedError },
+            { status: 404, headers: { "Cache-Control": "public, max-age=60" } },
+          );
+        }
+        try {
+          await enforceHeroDataRateLimit(
+            request,
+            (request as RuntimeRequest).runtime?.cloudflare?.env?.TIKTOK_SESSIONS,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Too many requests.";
+          return Response.json(
+            { error: message },
+            { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "60" } },
+          );
+        }
         try {
           const entry = await getCodeBasedHeroEntry(game, hero, language, request.signal);
           return Response.json(entry, {
@@ -39,7 +69,16 @@ export const Route = createFileRoute("/api/hero-data")({
         } catch (error) {
           const message = error instanceof Error ? error.message : "Hero data could not be loaded.";
           const status = request.signal.aborted ? 499 : /မတွေ့ပါ|not found|registry|အမည်အပြည့်အစုံ/.test(message) ? 404 : 502;
-          return Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
+          if (status === 404) setNegativeCachedHeroError(negativeKey, message);
+          return Response.json(
+            { error: message },
+            {
+              status,
+              headers: {
+                "Cache-Control": status === 404 ? "public, max-age=60" : "no-store",
+              },
+            },
+          );
         }
       },
     },

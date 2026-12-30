@@ -14,6 +14,339 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_learning_memories: {
+        Row: {
+          confidence: number
+          created_at: string
+          embedding: string | null
+          embedding_model: string | null
+          embedding_updated_at: string | null
+          evidence_count: number
+          id: string
+          is_active: boolean
+          last_evidence_at: string
+          last_used_at: string | null
+          lesson: string
+          lesson_hash: string | null
+          source: string
+          tags: string[]
+          task: string
+          updated_at: string
+          usage_count: number
+        }
+        Insert: {
+          confidence?: number
+          created_at?: string
+          embedding?: string | null
+          embedding_model?: string | null
+          embedding_updated_at?: string | null
+          evidence_count?: number
+          id?: string
+          is_active?: boolean
+          last_evidence_at?: string
+          last_used_at?: string | null
+          lesson: string
+          lesson_hash?: string | null
+          source?: string
+          tags?: string[]
+          task: string
+          updated_at?: string
+          usage_count?: number
+        }
+        Update: {
+          confidence?: number
+          created_at?: string
+          embedding?: string | null
+          embedding_model?: string | null
+          embedding_updated_at?: string | null
+          evidence_count?: number
+          id?: string
+          is_active?: boolean
+          last_evidence_at?: string
+          last_used_at?: string | null
+          lesson?: string
+          lesson_hash?: string | null
+          source?: string
+          tags?: string[]
+          task?: string
+          updated_at?: string
+          usage_count?: number
+        }
+        Relationships: []
+      }
+      ai_maintenance_runs: {
+        Row: {
+          critic_audited: number
+          critic_batches: number
+          critic_status: string
+          duration_ms: number | null
+          finished_at: string | null
+          id: number
+          optimizer_status: string
+          optimizer_task_count: number
+          optimizer_tasks: string[]
+          scheduled_at: string | null
+          started_at: string
+          status: string
+        }
+        Insert: {
+          critic_audited?: number
+          critic_batches?: number
+          critic_status?: string
+          duration_ms?: number | null
+          finished_at?: string | null
+          id: number
+          optimizer_status?: string
+          optimizer_task_count?: number
+          optimizer_tasks?: string[]
+          scheduled_at?: string | null
+          started_at?: string
+          status: string
+        }
+        Update: {
+          critic_audited?: number
+          critic_batches?: number
+          critic_status?: string
+          duration_ms?: number | null
+          finished_at?: string | null
+          id?: number
+          optimizer_status?: string
+          optimizer_task_count?: number
+          optimizer_tasks?: string[]
+          scheduled_at?: string | null
+          started_at?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      ai_prompt_active: {
+        Row: {
+          failure_count: number
+          previous_version_id: string | null
+          task: string
+          updated_at: string
+          version_id: string
+        }
+        Insert: {
+          failure_count?: number
+          previous_version_id?: string | null
+          task: string
+          updated_at?: string
+          version_id: string
+        }
+        Update: {
+          failure_count?: number
+          previous_version_id?: string | null
+          task?: string
+          updated_at?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_prompt_active_previous_version_id_fkey"
+            columns: ["previous_version_id"]
+            isOneToOne: false
+            referencedRelation: "ai_prompt_versions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_prompt_active_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "ai_prompt_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_prompt_feedback: {
+        Row: {
+          created_at: string
+          feedback: string | null
+          id: number
+          rating: number
+          task: string
+        }
+        Insert: {
+          created_at?: string
+          feedback?: string | null
+          id: number
+          rating: number
+          task: string
+        }
+        Update: {
+          created_at?: string
+          feedback?: string | null
+          id?: number
+          rating?: number
+          task?: string
+        }
+        Relationships: []
+      }
+      ai_prompt_improvement_runs: {
+        Row: {
+          created_at: string
+          details: Json
+          id: number
+          new_version: number | null
+          old_version: number | null
+          quality_score: number | null
+          status: string
+          task: string
+        }
+        Insert: {
+          created_at?: string
+          details?: Json
+          id: number
+          new_version?: number | null
+          old_version?: number | null
+          quality_score?: number | null
+          status: string
+          task: string
+        }
+        Update: {
+          created_at?: string
+          details?: Json
+          id?: number
+          new_version?: number | null
+          old_version?: number | null
+          quality_score?: number | null
+          status?: string
+          task?: string
+        }
+        Relationships: []
+      }
+      ai_prompt_versions: {
+        Row: {
+          activated_at: string | null
+          created_at: string
+          evaluation: Json
+          id: string
+          instructions: string
+          quality_score: number
+          status: string
+          task: string
+          version: number
+        }
+        Insert: {
+          activated_at?: string | null
+          created_at?: string
+          evaluation?: Json
+          id?: string
+          instructions: string
+          quality_score: number
+          status?: string
+          task: string
+          version: number
+        }
+        Update: {
+          activated_at?: string | null
+          created_at?: string
+          evaluation?: Json
+          id?: string
+          instructions?: string
+          quality_score?: number
+          status?: string
+          task?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      ai_review_queue: {
+        Row: {
+          audit_result: Json | null
+          audited_at: string | null
+          created_at: string
+          id: number
+          review_payload: string | null
+          status: string
+          task: string
+        }
+        Insert: {
+          audit_result?: Json | null
+          audited_at?: string | null
+          created_at?: string
+          id: number
+          review_payload?: string | null
+          status?: string
+          task: string
+        }
+        Update: {
+          audit_result?: Json | null
+          audited_at?: string | null
+          created_at?: string
+          id?: number
+          review_payload?: string | null
+          status?: string
+          task?: string
+        }
+        Relationships: []
+      }
+      ai_usage_admins: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          email: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          email: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          email?: string
+        }
+        Relationships: []
+      }
+      ai_usage_events: {
+        Row: {
+          created_at: string
+          duration_ms: number
+          id: number
+          model: string
+          output_tokens: number
+          prompt_tokens: number
+          provider: string
+          status: string
+          task: string
+          thinking_tokens: number
+          total_tokens: number
+          user_email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          duration_ms?: number
+          id: number
+          model: string
+          output_tokens?: number
+          prompt_tokens?: number
+          provider?: string
+          status?: string
+          task: string
+          thinking_tokens?: number
+          total_tokens?: number
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          duration_ms?: number
+          id?: number
+          model?: string
+          output_tokens?: number
+          prompt_tokens?: number
+          provider?: string
+          status?: string
+          task?: string
+          thinking_tokens?: number
+          total_tokens?: number
+          user_email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       content_ideas: {
         Row: {
           created_at: string
@@ -52,113 +385,6 @@ export type Database = {
           },
         ]
       }
-      gameplay_analyses: {
-        Row: {
-          aspect_ratio: string
-          created_at: string
-          error: string | null
-          game: string | null
-          id: string
-          kind: string
-          result: Json | null
-          status: string
-          updated_at: string
-          user_id: string
-          video_name: string | null
-          video_path: string | null
-        }
-        Insert: {
-          aspect_ratio?: string
-          created_at?: string
-          error?: string | null
-          game?: string | null
-          id?: string
-          kind?: string
-          result?: Json | null
-          status?: string
-          updated_at?: string
-          user_id: string
-          video_name?: string | null
-          video_path?: string | null
-        }
-        Update: {
-          aspect_ratio?: string
-          created_at?: string
-          error?: string | null
-          game?: string | null
-          id?: string
-          kind?: string
-          result?: Json | null
-          status?: string
-          updated_at?: string
-          user_id?: string
-          video_name?: string | null
-          video_path?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "gameplay_analyses_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      posting_plans: {
-        Row: {
-          content_title: string | null; created_at: string | null; details: string;
-          game_name: string | null; id: string; planned_date: string;
-          planned_time: string; platform: string; reminder_minutes: number;
-          status: string | null; user_id: string;
-        }
-        Insert: {
-          content_title?: string | null; created_at?: string | null; details?: string;
-          game_name?: string | null; id?: string; planned_date: string;
-          planned_time?: string; platform?: string; reminder_minutes?: number;
-          status?: string | null; user_id: string;
-        }
-        Update: {
-          content_title?: string | null; created_at?: string | null; details?: string;
-          game_name?: string | null; id?: string; planned_date?: string;
-          planned_time?: string; platform?: string; reminder_minutes?: number;
-          status?: string | null; user_id?: string;
-        }
-        Relationships: []
-      }
-      web_push_subscriptions: {
-        Row: {
-          auth: string
-          created_at: string
-          endpoint: string
-          id: string
-          p256dh: string
-          timezone: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          auth: string
-          created_at?: string
-          endpoint: string
-          id?: string
-          p256dh: string
-          timezone?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          auth?: string
-          created_at?: string
-          endpoint?: string
-          id?: string
-          p256dh?: string
-          timezone?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -184,162 +410,15 @@ export type Database = {
           id?: string
           updated_at?: string
         }
-        Relationships: []
-      }
-      saved_highlights: {
-        Row: {
-          analysis_id: string | null
-          aspect_ratio: string
-          created_at: string
-          end_seconds: number
-          id: string
-          score: number | null
-          source: string
-          start_seconds: number
-          title: string
-          updated_at: string
-          user_id: string
-          video_path: string | null
-        }
-        Insert: {
-          analysis_id?: string | null
-          aspect_ratio?: string
-          created_at?: string
-          end_seconds: number
-          id?: string
-          score?: number | null
-          source?: string
-          start_seconds: number
-          title?: string
-          updated_at?: string
-          user_id: string
-          video_path?: string | null
-        }
-        Update: {
-          analysis_id?: string | null
-          aspect_ratio?: string
-          created_at?: string
-          end_seconds?: number
-          id?: string
-          score?: number | null
-          source?: string
-          start_seconds?: number
-          title?: string
-          updated_at?: string
-          user_id?: string
-          video_path?: string | null
-        }
         Relationships: [
           {
-            foreignKeyName: "saved_highlights_analysis_id_fkey"
-            columns: ["analysis_id"]
+            foreignKeyName: "profiles_id_fkey"
+            columns: ["id"]
             isOneToOne: false
-            referencedRelation: "gameplay_analyses"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "saved_highlights_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "users"
             referencedColumns: ["id"]
           },
         ]
-      }
-      tiktok_accounts: {
-        Row: {
-          created_at: string | null
-          id: string
-          profile_url: string | null
-          user_id: string
-          username: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          profile_url?: string | null
-          user_id: string
-          username: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          profile_url?: string | null
-          user_id?: string
-          username?: string
-        }
-        Relationships: []
-      }
-      tiktok_video_stats: {
-        Row: {
-          account_id: string | null
-          comments: number | null
-          id: string
-          likes: number | null
-          recorded_at: string | null
-          shares: number | null
-          user_id: string
-          video_url: string | null
-          views: number | null
-        }
-        Insert: {
-          account_id?: string | null
-          comments?: number | null
-          id?: string
-          likes?: number | null
-          recorded_at?: string | null
-          shares?: number | null
-          user_id: string
-          video_url?: string | null
-          views?: number | null
-        }
-        Update: {
-          account_id?: string | null
-          comments?: number | null
-          id?: string
-          likes?: number | null
-          recorded_at?: string | null
-          shares?: number | null
-          user_id?: string
-          video_url?: string | null
-          views?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "tiktok_video_stats_account_id_fkey"
-            columns: ["account_id"]
-            isOneToOne: false
-            referencedRelation: "tiktok_accounts"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      video_reviews: {
-        Row: {
-          created_at: string | null
-          id: string
-          review_result: Json | null
-          review_status: string | null
-          user_id: string
-          video_path: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          review_result?: Json | null
-          review_status?: string | null
-          user_id: string
-          video_path: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          review_result?: Json | null
-          review_status?: string | null
-          user_id?: string
-          video_path?: string
-        }
-        Relationships: []
       }
     }
     Views: {
