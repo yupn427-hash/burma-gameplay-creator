@@ -7,6 +7,7 @@ import { runDailyAiReview } from "./lib/ai-review-queue";
 import { getAiMaintenanceDiagnostics } from "./lib/ai-maintenance-diagnostics";
 import { finishAiMaintenanceRun, startAiMaintenanceRun } from "./lib/ai-maintenance-runs";
 import { createHealthResponse } from "./lib/health-endpoint";
+import { runCreatorAgentAutomation } from "./lib/creator-agent-runtime";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -275,5 +276,14 @@ export default {
       optimizerTasks,
       runId,
     });
+
+    try {
+      const creatorResult = await runCreatorAgentAutomation(workerEnv);
+      console.info("Autonomous Creator Agent scheduled execution finished", creatorResult);
+    } catch (error) {
+      console.error("Autonomous Creator Agent scheduled execution failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   },
 };

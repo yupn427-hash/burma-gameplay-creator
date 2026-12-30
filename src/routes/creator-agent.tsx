@@ -16,6 +16,11 @@ import {
   type CreatorAgentScriptReview,
 } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
+import {
+  loadCreatorAgentAutomation,
+  loadCreatorAgentTaskHistory,
+  saveCreatorAgentAutomation,
+} from "@/lib/creator-agent.functions";
 import { reviewCreatorPackages } from "@/lib/creator-agent-quality";
 import {
   deleteCreatorAgentProject,
@@ -244,6 +249,15 @@ function CreatorAgentPage() {
   const [activeProject, setActiveProject] = useState<CreatorAgentProject | null>(null);
   const [error, setError] = useState("");
   const [storageNotice, setStorageNotice] = useState("");
+  const [automationEnabled, setAutomationEnabled] = useState(false);
+  const [automationBusy, setAutomationBusy] = useState(false);
+  const [automationTasks, setAutomationTasks] = useState<Array<{
+    id: string;
+    status: "queued" | "running" | "completed" | "failed" | "cancelled";
+    error: string | null;
+    created_at: string;
+    completed_at: string | null;
+  }>>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -254,6 +268,27 @@ function CreatorAgentPage() {
 
     let cancelled = false;
     const hydrate = async () => {
+      try {
+        const [automation, taskHistory] = await Promise.all([
+          loadCreatorAgentAutomation(),
+          loadCreatorAgentTaskHistory(),
+        ]);
+        if (!cancelled) {
+          if (automation) {
+            setAutomationEnabled(automation.enabled);
+            setGame(automation.game);
+            setTopic(automation.topic);
+            setAudience(automation.audience);
+            setPlatform(automation.platform);
+            setDuration(automation.duration);
+            setTone(automation.tone);
+            setLanguage(automation.language);
+          }
+          setAutomationTasks(taskHistory);
+        }
+      } catch {
+        // Automation requires a signed-in account; local Creator Agent remains available.
+      }
       let localProjects: CreatorAgentProject[] = [];
       try {
         localProjects = await loadCreatorAgentProjects();
@@ -489,6 +524,25 @@ function CreatorAgentPage() {
 
   const stopAgent = () => abortRef.current?.abort();
 
+  const toggleAutomation = async (enabled: boolean) => {
+    setAutomationBusy(true);
+    try {
+      await saveCreatorAgentAutomation({
+        data: { enabled, game, topic, audience, platform, duration, tone, language },
+      });
+      setAutomationEnabled(enabled);
+      const history = await loadCreatorAgentTaskHistory();
+      setAutomationTasks(history);
+      toast.success(enabled
+        ? "နေ့စဉ် Autonomous Creator Agent ကို ဖွင့်ပြီးပါပြီ။"
+        : "Autonomous Creator Agent ကို ပိတ်ပြီးပါပြီ။");
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Automation setting ကို သိမ်းမရပါ။");
+    } finally {
+      setAutomationBusy(false);
+    }
+  };
+
   const copyScript = async (script: string) => {
     try {
       await navigator.clipboard.writeText(script);
@@ -579,6 +633,40 @@ function CreatorAgentPage() {
             <input type="checkbox" checked={autoVoice} onChange={(event) => setAutoVoice(event.target.checked)} disabled={running} />
             Voice Over ကို အလိုအလျောက် ထုတ်မည်
           </label>
+        </div>
+
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={automationEnabled}
+              disabled={automationBusy || running}
+              onChange={(event) => void toggleAutomation(event.target.checked)}
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold">နေ့စဉ် Autonomous Creator Agent ဖွင့်မည်</span>
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                ဖွင့်ထားလျှင် သတ်မှတ်ထားသော Creator Brief ကို အသုံးပြုပြီး Backend Scheduler က တစ်နေ့တစ်ကြိမ် Content Package ၅ ခု ဖန်တီးရန် Task တင်မည်။ Topic မဖြည့်ထားလျှင် Agent က အရင် Project များနှင့် မတူသော Content Idea ကို ရွေးမည်။ Publish ကို အလိုအလျောက် မလုပ်ပါ။
+              </span>
+            </span>
+            {automationBusy && <LoaderCircle className="h-4 w-4 animate-spin" />}
+          </label>
+          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+            မှတ်ချက် — Background အလုပ်လုပ်ရန် Cloudflare Worker တွင် Scheduled Trigger ဖွင့်ထားရမည်။ Repository ထဲမှ Trigger အချိန်ဇယားကို အတည်မပြုနိုင်သေးပါ။
+          </p>
+          {automationTasks.length > 0 && (
+            <div className="mt-3 space-y-2 border-t border-border pt-3">
+              <p className="text-xs font-semibold">နောက်ဆုံး Automation Tasks</p>
+              {automationTasks.slice(0, 3).map((task) => (
+                <div key={task.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium">{task.status.toUpperCase()}</span>
+                  <span className="text-muted-foreground">{new Date(task.created_at).toLocaleString()}</span>
+                  {task.error && <span className="w-full text-destructive">{task.error}</span>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
