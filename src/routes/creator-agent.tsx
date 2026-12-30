@@ -340,7 +340,7 @@ function CreatorAgentPage() {
       updateStep("plan", "complete", "Agent က Deliverable ၅ မျိုးနှင့် QA အဆင့်များကို စီမံပြီးပါပြီ။");
 
       updateStep("create", "running", "AI Content Engine က Game-specific Search ကို ဖွင့်ထားပါက အသုံးပြုပြီး Package ၅ ခု ဖန်တီးနေပါတယ်။");
-      let items = await generateContentPackage(input, controller.signal);
+      let items = await generateContentPackage(input, controller.signal, undefined, true);
       if (controller.signal.aborted) return;
 
       updateStep("qa", "running", "Package အားလုံးကို စစ်ဆေးနေပါတယ်။");
@@ -350,7 +350,7 @@ function CreatorAgentPage() {
           .map((issue) => `Package ${issue.packageIndex}, ${issue.field}: ${issue.message}`)
           .join("\n");
         updateStep("qa", "running", "QA တွေ့ရှိချက်များကို အသုံးပြုပြီး တစ်ကြိမ်သာ ပြန်ပြင်နေပါတယ်။");
-        items = await generateContentPackage(input, controller.signal, repairNotes);
+        items = await generateContentPackage(input, controller.signal, repairNotes, true);
         if (controller.signal.aborted) return;
         quality = reviewCreatorPackages(items, input);
       }
@@ -551,7 +551,7 @@ function CreatorAgentPage() {
         {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
         {storageNotice && <p className="rounded-lg border border-border p-3 text-xs leading-5 text-muted-foreground">{storageNotice}</p>}
         <p className="text-xs leading-5 text-muted-foreground">
-          Free-tier စည်းမျဉ်း — Agent အတွက် Project အရေအတွက် သို့မဟုတ် ၅ ခု/နေ့ စတဲ့ ထပ်တိုး App Cap မထားပါ။ AI Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။
+          Free-tier စည်းမျဉ်း — Creator Agent အတွက် App-level နေ့စဉ်/လစဉ် AI quota cap မထားပါ။ Anonymous အသုံးပြုမှုတွင် abuse ကာကွယ်ရန် ၁၀ requests/minute burst limit ကိုသာ ဆက်ထားပြီး Gemini Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။
         </p>
       </section>
 
