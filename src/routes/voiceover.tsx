@@ -434,7 +434,7 @@ export function Page() {
       .finally(() => setReadyScriptsLoading(false));
   };
 
-  const useReadyScript = (ready: ReadyScript) => {
+  const applyReadyScript = (ready: ReadyScript) => {
     setScript(ready.script);
     setLanguage("my");
     clearAudio();
@@ -1824,7 +1824,7 @@ export function Page() {
                 <div key={ready.id} className="rounded-xl border border-border p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold">{en ? ready.titleEn : ready.titleMy}</span>
-                    <button type="button" disabled={busy !== null} onClick={() => useReadyScript(ready)} className="btn btn-primary px-3 py-1.5 text-xs disabled:opacity-50">{en ? "Use this script" : "ဒီ Script သုံးမယ်"}</button>
+                    <button type="button" disabled={busy !== null} onClick={() => applyReadyScript(ready)} className="btn btn-primary px-3 py-1.5 text-xs disabled:opacity-50">{en ? "Use this script" : "ဒီ Script သုံးမယ်"}</button>
                   </div>
                   <p className="mt-2 line-clamp-3 text-xs leading-6 text-muted-foreground">{ready.script}</p>
                 </div>
