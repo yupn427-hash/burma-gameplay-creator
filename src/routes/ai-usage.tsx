@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { requireAdminRoute } from "@/lib/admin-route-guard";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
@@ -15,6 +16,8 @@ type Summary = {
 };
 type Stats = { requests:number; promptTokens:number; outputTokens:number; totalTokens:number; thinkingTokens:number };
 export const Route = createFileRoute("/ai-usage")({
+  ssr: false,
+  beforeLoad: requireAdminRoute,
   head: () => seo("AI Usage", "View personal AI usage and administrator-wide Gemini usage."),
   component: Page,
 });

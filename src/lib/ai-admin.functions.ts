@@ -56,3 +56,7 @@ export const removeAiAdmin = createServerFn({ method: "POST" }).inputValidator(x
   if (!response.ok) throw new Error("Admin Email ဖယ်ရှား၍ မရပါ။");
   return { success: true };
 });
+export const getAiAdminStatus = createServerFn({ method: "POST" }).inputValidator(x => schema.parse(x)).handler(async ({data}) => {
+  const c = await context(data.accessToken);
+  return { isAdmin: c.isAdmin };
+});

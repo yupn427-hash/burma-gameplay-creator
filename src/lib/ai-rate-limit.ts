@@ -7,6 +7,9 @@ export type AnonymousAiRateLimitOptions = {
   minuteLimit?: number;
   dailyLimit?: number | null;
   now?: number;
+  /** KV key prefix; lets non-AI endpoints keep a separate bucket. */
+  keyPrefix?: string;
+  minuteMessage?: string;
 };
 
 const MINUTE_MS = 60_000;
@@ -45,13 +48,13 @@ export async function enforceAnonymousAiRateLimit(
   const ipHash = await fingerprint(ip);
   const now = options.now ?? Date.now();
   const windows = [
-    { name: "minute", duration: MINUTE_MS, limit: minuteLimit, message: "ခဏအတွင်း AI အသုံးပြုမှုများလွန်းနေပါသည်။ တစ်မိနစ်အကြာ ပြန်ကြိုးစားပါ။" },
+    { name: "minute", duration: MINUTE_MS, limit: minuteLimit, message: options.minuteMessage ?? "ခဏအတွင်း AI အသုံးပြုမှုများလွန်းနေပါသည်။ တစ်မိနစ်အကြာ ပြန်ကြိုးစားပါ။" },
     ...(dailyLimit === null ? [] : [{ name: "day", duration: DAY_MS, limit: dailyLimit, message: "အမည်မသိအသုံးပြုသူအတွက် နေ့စဉ် AI အသုံးပြုခွင့် ပြည့်သွားပါပြီ။ နောက်နေ့မှ ပြန်ကြိုးစားပါ။" }]),
   ];
 
   for (const window of windows) {
     const windowStart = Math.floor(now / window.duration) * window.duration;
-    const key = `ai-anon:v1:${ipHash}:${window.name}:${windowStart}`;
+    const key = `${options.keyPrefix ?? "ai-anon:v1"}:${ipHash}:${window.name}:${windowStart}`;
     const rawCount = await store.get(key);
     const count = rawCount === null ? 0 : Number(rawCount);
     if (!Number.isSafeInteger(count) || count < 0) {
