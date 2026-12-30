@@ -184,7 +184,7 @@ function exportProject(project: CreatorAgentProject) {
     `CREATOR AGENT PROJECT: ${project.input.game}`,
     `Created: ${project.createdAt}`,
     `Topic: ${project.input.topic}`,
-    `Quality Score: ${project.qualityScore}/100`,
+    `Structure QA Score: ${project.qualityScore}/100`,
     "CONTENT STRATEGY",
     ...project.planIdeas.map((idea, index) => `${index + 1}. ${idea}`),
     ...project.items.flatMap((item, index) => [
@@ -359,7 +359,7 @@ function CreatorAgentPage() {
         throw new Error(`Quality Check မအောင်မြင်ပါ။ ပြန်လည်ဖန်တီးပြီးနောက်လည်း ပြဿနာရှိနေသည်: ${details}`);
       }
       updateStep("create", "complete", "Content Package ၅ ခု ဖန်တီးပြီးပါပြီ။");
-      updateStep("qa", "complete", `QA ${quality.score}/100 — မဖြစ်မနေပြင်ဆင်ရမည့် Error မရှိပါ။`);
+      updateStep("qa", "complete", `QA ${quality.score}/100 — ဖွဲ့စည်းပုံနှင့် Duration စစ်ဆေးမှု အောင်မြင်ပါသည်။`);
 
       let audioBlob: Blob | undefined;
       let voiceStatus: CreatorAgentProject["voiceStatus"] = autoVoice ? "unavailable" : "skipped";
@@ -551,7 +551,7 @@ function CreatorAgentPage() {
         {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
         {storageNotice && <p className="rounded-lg border border-border p-3 text-xs leading-5 text-muted-foreground">{storageNotice}</p>}
         <p className="text-xs leading-5 text-muted-foreground">
-          Free-tier စည်းမျဉ်း — Creator Agent အတွက် App-level နေ့စဉ်/လစဉ် AI quota cap မထားပါ။ Anonymous အသုံးပြုမှုတွင် abuse ကာကွယ်ရန် ၁၀ requests/minute burst limit ကိုသာ ဆက်ထားပြီး Gemini Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။
+          Free-tier စည်းမျဉ်း — Creator Agent အတွက် App-level နေ့စဉ်/လစဉ် AI quota cap မထားပါ။ Anonymous အသုံးပြုမှုတွင် abuse ကာကွယ်ရန် ၁၀ requests/minute burst limit ကိုသာ ဆက်ထားပြီး Gemini Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။ QA Score သည် Structure/Duration စစ်ဆေးချက်သာဖြစ်ပြီး Game Fact အားလုံးကို အပြည့်အဝ အာမခံစစ်ဆေးထားခြင်း မဟုတ်ပါ။
         </p>
       </section>
 
@@ -560,7 +560,7 @@ function CreatorAgentPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold">ဖန်တီးပြီးသော Content</h2>
-              <p className="text-xs text-muted-foreground">{activeItems.length} Packages · QA {activeProject.qualityScore}/100</p>
+              <p className="text-xs text-muted-foreground">{activeItems.length} Packages · Structure QA {activeProject.qualityScore}/100</p>
             </div>
             <button type="button" className="btn btn-outline min-h-10" onClick={() => exportProject(activeProject)}><Download className="h-4 w-4" /> Export TXT</button>
           </div>
@@ -619,7 +619,7 @@ function CreatorAgentPage() {
             <div key={project.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{project.input.game} · {project.input.topic}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{new Date(project.createdAt).toLocaleString()} · {project.items.length} packages · QA {project.qualityScore}/100</p>
+                <p className="mt-1 text-xs text-muted-foreground">{new Date(project.createdAt).toLocaleString()} · {project.items.length} packages · Structure QA {project.qualityScore}/100</p>
               </div>
               <button type="button" className="btn btn-outline min-h-9" onClick={() => setActiveProject(project)}><Save className="h-4 w-4" /> ဖွင့်ရန်</button>
               <button type="button" className="btn btn-ghost min-h-9" onClick={() => exportProject(project)}><Download className="h-4 w-4" /> Export</button>
