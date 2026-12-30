@@ -39,8 +39,25 @@ create index if not exists creator_agent_tasks_ready_idx
 create index if not exists creator_agent_tasks_user_history_idx
   on public.creator_agent_tasks (user_id, created_at desc);
 
+-- Record each background model request as it is attempted. This gives the
+-- scheduled runtime exact per-request quota accounting instead of estimating
+-- usage from task attempts or counting completed tasks as pending reservations.
+create table if not exists public.creator_agent_task_usage (
+  id uuid primary key default gen_random_uuid(),
+  task_id uuid not null references public.creator_agent_tasks(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  worker_id text not null check (char_length(worker_id) between 1 and 120),
+  request_index integer not null check (request_index in (1, 2)),
+  created_at timestamptz not null default now(),
+  unique (task_id, worker_id, request_index)
+);
+
+create index if not exists creator_agent_task_usage_user_created_idx
+  on public.creator_agent_task_usage (user_id, created_at desc);
+
 alter table public.creator_agent_settings enable row level security;
 alter table public.creator_agent_tasks enable row level security;
+alter table public.creator_agent_task_usage enable row level security;
 
 drop policy if exists "creator agent settings own select" on public.creator_agent_settings;
 create policy "creator agent settings own select"
@@ -65,10 +82,12 @@ create policy "creator agent tasks own select"
 
 revoke all on public.creator_agent_settings from anon;
 revoke all on public.creator_agent_tasks from anon, authenticated;
+revoke all on public.creator_agent_task_usage from public, anon, authenticated;
 grant select, insert, update on public.creator_agent_settings to authenticated;
 grant select on public.creator_agent_tasks to authenticated;
 grant all on public.creator_agent_settings to service_role;
 grant all on public.creator_agent_tasks to service_role;
+grant all on public.creator_agent_task_usage to service_role;
 
 drop trigger if exists creator_agent_settings_updated on public.creator_agent_settings;
 create trigger creator_agent_settings_updated
