@@ -13,6 +13,7 @@ import {
   type ContentPackageInput,
   type ContentPackageItem,
   type CreatorAgentProject,
+  type CreatorAgentScriptReview,
 } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { reviewCreatorPackages } from "@/lib/creator-agent-quality";
@@ -144,6 +145,36 @@ async function createThumbnailBlob(game: string, item: ContentPackageItem): Prom
   });
 }
 
+async function reviewCreatorScripts(
+  items: ContentPackageItem[],
+  language: ContentPackageInput["language"],
+  signal: AbortSignal,
+): Promise<CreatorAgentScriptReview> {
+  const text = items.map((item, index) => `PACKAGE ${index + 1}\n${item.script}`).join("\n\n");
+  if (text.length < 80 || text.length > 20_000) {
+    throw new Error("AI Script Review အတွက် Script စုစုပေါင်းသည် ၈၀ မှ ၂၀,၀၀၀ စာလုံးအတွင်း ရှိရပါမည်။");
+  }
+  const response = await fetch("/api/voiceover", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "review-script", text, language, agentMode: true }),
+    signal,
+  });
+  const payload = await response.json().catch(() => ({})) as {
+    error?: string;
+    findings?: CreatorAgentScriptReview["findings"];
+    overall?: CreatorAgentScriptReview["overall"];
+    summary?: string;
+  };
+  if (!response.ok) throw new Error(payload.error || `AI Script Review မအောင်မြင်ပါ (HTTP ${response.status})။`);
+  if (!Array.isArray(payload.findings) ||
+      (payload.overall !== "ready" && payload.overall !== "needs_review" && payload.overall !== "not_ready") ||
+      typeof payload.summary !== "string") {
+    throw new Error("AI Script Review မှ မမှန်ကန်သော Report ပြန်လာပါသည်။");
+  }
+  return { findings: payload.findings, overall: payload.overall, summary: payload.summary };
+}
+
 async function generateVoiceover(script: string, signal: AbortSignal): Promise<Blob> {
   const cleanScript = script
     .replace(/^\s*(HOOK|MAIN CONTENT|CTA)\s*[:：-]?\s*/gim, "")
@@ -247,6 +278,7 @@ function CreatorAgentPage() {
               items: item.items as ContentPackageItem[],
               qualityScore: 80,
               qualityIssues: [],
+              aiReview: null,
               voiceStatus: "skipped",
               voiceMessage: "အရင် Version မှ Project ဖြစ်သည်။",
             }));
@@ -359,7 +391,20 @@ function CreatorAgentPage() {
         throw new Error(`Quality Check မအောင်မြင်ပါ။ ပြန်လည်ဖန်တီးပြီးနောက်လည်း ပြဿနာရှိနေသည်: ${details}`);
       }
       updateStep("create", "complete", "Content Package ၅ ခု ဖန်တီးပြီးပါပြီ။");
-      updateStep("qa", "complete", `QA ${quality.score}/100 — ဖွဲ့စည်းပုံနှင့် Duration စစ်ဆေးမှု အောင်မြင်ပါသည်။`);
+      let aiReview: CreatorAgentScriptReview | null = null;
+      try {
+        updateStep("qa", "running", "Script ၅ ခုကို Gemini ဖြင့် Grammar၊ Naturalness၊ Repetition နဲ့ Factual Risk စစ်ဆေးနေပါတယ်။");
+        aiReview = await reviewCreatorScripts(items, input.language, controller.signal);
+        if (controller.signal.aborted) return;
+        const errorCount = aiReview.findings.filter((finding) => finding.severity === "error").length;
+        const warningCount = aiReview.findings.filter((finding) => finding.severity === "warning").length;
+        updateStep("qa", aiReview.overall === "ready" ? "complete" : "warning",
+          `Structure QA ${quality.score}/100 · AI Review ${aiReview.overall} · ${errorCount} errors / ${warningCount} warnings. ${aiReview.summary}`);
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        const message = cause instanceof Error ? cause.message : "AI Script Review မရရှိပါ။";
+        updateStep("qa", "warning", `Structure QA ${quality.score}/100 အောင်မြင်သည်။ AI Review မရရှိပါ: ${message}`);
+      }
 
       let audioBlob: Blob | undefined;
       let voiceStatus: CreatorAgentProject["voiceStatus"] = autoVoice ? "unavailable" : "skipped";
@@ -394,6 +439,7 @@ function CreatorAgentPage() {
         items,
         qualityScore: quality.score,
         qualityIssues: quality.issues,
+        aiReview,
         audioBlob,
         thumbnailBlob,
         voiceStatus,
@@ -551,7 +597,7 @@ function CreatorAgentPage() {
         {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
         {storageNotice && <p className="rounded-lg border border-border p-3 text-xs leading-5 text-muted-foreground">{storageNotice}</p>}
         <p className="text-xs leading-5 text-muted-foreground">
-          Free-tier စည်းမျဉ်း — Creator Agent အတွက် App-level နေ့စဉ်/လစဉ် AI quota cap မထားပါ။ Anonymous အသုံးပြုမှုတွင် abuse ကာကွယ်ရန် ၁၀ requests/minute burst limit ကိုသာ ဆက်ထားပြီး Gemini Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။ QA Score သည် Structure/Duration စစ်ဆေးချက်သာဖြစ်ပြီး Game Fact အားလုံးကို အပြည့်အဝ အာမခံစစ်ဆေးထားခြင်း မဟုတ်ပါ။
+          Free-tier စည်းမျဉ်း — Creator Agent အတွက် App-level နေ့စဉ်/လစဉ် AI quota cap မထားပါ။ Anonymous အသုံးပြုမှုတွင် abuse ကာကွယ်ရန် ၁၀ requests/minute burst limit ကိုသာ ဆက်ထားပြီး Gemini Provider ၏ Free Quota၊ Rate Limit၊ Cloudflare/Supabase Storage Quota နဲ့ Browser Storage Capacity တို့ကိုတော့ ကျော်လွန်၍ မရပါ။ Web Research သည် Server တွင် WEB_SEARCH_ENABLED နှင့် Search Provider Secret ဖွင့်ထားမှသာ အလုပ်လုပ်မည်။ Thumbnail သည် API မလိုသော Design Template ဖြစ်ပြီး AI artwork မဟုတ်ပါ။ Structure QA သည် ဖွဲ့စည်းပုံ/Duration စစ်ဆေးချက်ဖြစ်သည်။ AI Script Review သည် အထောက်အထားရှိသော စာသားပြဿနာများနှင့် စစ်ဆေးရန်လိုသော Game Fact များကို ဖော်ပြပေးသော်လည်း အမှားကင်းကြောင်း အာမခံခြင်း မဟုတ်ပါ။
         </p>
       </section>
 
@@ -571,6 +617,25 @@ function CreatorAgentPage() {
               <button type="button" className="btn btn-outline min-h-10" onClick={() => activeProject.thumbnailBlob && downloadBlob(activeProject.thumbnailBlob, "creator-agent-thumbnail.png")}>
                 <Download className="h-4 w-4" /> Thumbnail PNG
               </button>
+            </div>
+          )}
+
+          {activeProject.aiReview && (
+            <div className="panel space-y-2 p-3">
+              <p className="text-sm font-semibold">AI Script Review · {activeProject.aiReview.overall.toUpperCase()}</p>
+              <p className="text-xs leading-5 text-muted-foreground">{activeProject.aiReview.summary}</p>
+              {activeProject.aiReview.findings.length > 0 && (
+                <ul className="space-y-2">
+                  {activeProject.aiReview.findings.map((finding, index) => (
+                    <li key={`review-${index}`} className="rounded-lg border border-border p-2 text-xs">
+                      <p className="font-semibold">{finding.severity.toUpperCase()} · {finding.category}</p>
+                      <p className="mt-1">"{finding.evidence}"</p>
+                      <p className="mt-1 text-muted-foreground">{finding.explanation}</p>
+                      <p className="mt-1 text-muted-foreground">အကြံပြုချက်: {finding.recommendation}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
 
