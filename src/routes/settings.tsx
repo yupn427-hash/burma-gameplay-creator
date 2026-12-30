@@ -214,30 +214,24 @@ function Page() {
       </section>
 
             <section className="panel space-y-3">
-        <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "TikTok Integration" : "TikTok ချိတ်ဆက်မှု"}</h2></div>
+        <div className="flex items-center gap-2"><Link2 className="h-5 w-5 text-primary"/><h2 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h2></div>
         <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm">
           <h3 className="font-semibold">{en ? "TikTok Account" : "TikTok အကောင့်"}</h3>
           {account?.connected ? <div className="mt-3 space-y-3">
-            <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || (en ? "TikTok account connected" : "TikTok အကောင့် ချိတ်ဆက်ပြီး")}</p><p className="text-xs text-muted-foreground">Login Kit · {account.mode==="sandbox"?"Sandbox":"Production"}</p></div></div>
-            <p className="text-xs text-muted-foreground">{en ? "Permissions:" : "ခွင့်ပြုချက်များ:"} {(account.scopes??[]).join(", ")||(en ? "Unknown" : "မသိရှိပါ")}</p>
+            <div className="flex items-center gap-3">{account.avatarUrl && <img src={account.avatarUrl} alt="" className="h-10 w-10 rounded-full"/>}<div><p className="font-medium">{account.displayName || (en ? "TikTok account connected" : "TikTok အကောင့် ချိတ်ဆက်ပြီး")}</p><p className="text-xs text-muted-foreground">{account.mode==="sandbox"?(en?"Test account":"စမ်းသပ်အကောင့်"):(en?"Connected account":"ချိတ်ဆက်ထားသောအကောင့်")}</p></div></div>
             <label className="block text-sm">{en ? "Video to send as a draft (MP4, MOV, WEBM · up to 50 MB)" : "Draft ပို့မည့် Video (MP4, MOV, WEBM · 50 MB အောက်)"}<input className="field mt-1" type="file" accept="video/mp4,video/quicktime,video/webm" onChange={e=>setVideo(e.target.files?.[0]??null)}/></label>
             {video && <p className="text-xs text-muted-foreground">{video.name} · {(video.size/(1024*1024)).toFixed(1)} MB</p>}
             <button type="button" className="btn btn-primary settings-action-btn" onClick={uploadVideo} disabled={uploading||!video}>{uploading ? <NeonLoading compact label={en ? "Uploading..." : "တင်နေသည်…"} /> : <Upload className="h-4 w-4"/>} {en ? "Send to TikTok Drafts" : "TikTok Draft သို့ ပို့ရန်"}</button>
             <p className="text-xs text-muted-foreground">{en ? "Review the draft in your TikTok Inbox before publishing." : "Draft ကို TikTok Inbox မှာ ကိုယ်တိုင်စစ်ဆေးပြီး Post တင်ရပါမယ်။"}</p>
             <button type="button" className="btn btn-ghost settings-action-btn" onClick={disconnect}><Unplug className="h-4 w-4"/> {en ? "Disconnect" : "ချိတ်ဆက်မှု ဖြုတ်ရန်"}</button>
           </div> : <div className="mt-3 space-y-3">
-            <p className="text-xs text-muted-foreground">{en ? "Use Sandbox for testing. Use Production only after TikTok App Review approval." : "Sandbox ကို စမ်းသပ်ရန် အသုံးပြုပါ။ Production ကို TikTok App Review အတည်ပြုပြီးမှ သုံးပါ။"}</p>
+            <p className="text-xs text-muted-foreground">{en ? "Connect your TikTok account to send videos as drafts. A test account is available while the app is being reviewed by TikTok." : "Video များကို Draft အဖြစ် ပို့နိုင်ရန် TikTok အကောင့် ချိတ်ပါ။ TikTok စစ်ဆေးနေဆဲကာလတွင် စမ်းသပ်အကောင့်ကို သုံးနိုင်ပါတယ်။"}</p>
             <div className="flex flex-wrap gap-2">
-              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={e=>{if(!tiktokStatus?.sandboxConfigured)e.preventDefault();}}><Link2 className="h-4 w-4"/> {en ? "Connect Sandbox" : "Sandbox ချိတ်ရန်"}</a>
-              <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={e=>{if(!tiktokStatus?.productionConfigured)e.preventDefault();}}>{en ? "Connect Production" : "Production ချိတ်ရန်"}</a>
+              <a className="btn btn-primary inline-flex" href="/api/tiktok/oauth?mode=sandbox" aria-disabled={!tiktokStatus?.sandboxConfigured} onClick={e=>{if(!tiktokStatus?.sandboxConfigured)e.preventDefault();}}><Link2 className="h-4 w-4"/> {en ? "Connect test account" : "စမ်းသပ်အကောင့် ချိတ်ရန်"}</a>
+              <a className="btn btn-ghost inline-flex" href="/api/tiktok/oauth?mode=production" aria-disabled={!tiktokStatus?.productionConfigured} onClick={e=>{if(!tiktokStatus?.productionConfigured)e.preventDefault();}}>{en ? "Connect TikTok account" : "TikTok အကောင့် ချိတ်ရန်"}</a>
             </div>
-            {!tiktokStatus?.sandboxConfigured && <p className="text-xs text-amber-600">{en ? "Sandbox credentials are not configured." : "Sandbox Credentials မသတ်မှတ်ရသေးပါ။"}</p>}
+            {!tiktokStatus?.sandboxConfigured && !tiktokStatus?.productionConfigured && <p className="text-xs text-amber-600">{en ? "TikTok connection is not available yet." : "TikTok ချိတ်ဆက်မှု မရသေးပါ။"}</p>}
           </div>}
-          <div className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
-            <p>{en ? "Production credentials:" : "Production Credentials:"} {tiktokStatus ? (tiktokStatus.productionConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")) : (en ? "Checking..." : "စစ်ဆေးနေသည်...")}</p>
-            <p>{en ? "Sandbox credentials:" : "Sandbox Credentials:"} {tiktokStatus ? (tiktokStatus.sandboxConfigured ? (en ? "Configured" : "ပြည့်စုံ") : (en ? "Not configured" : "မပြည့်စုံ")) : (en ? "Checking..." : "စစ်ဆေးနေသည်...")}</p>
-            <p className="mt-2">{en ? "Client Secrets and Access Tokens are never sent to the browser." : "Client Secret နှင့် Access Token များကို Browser ထဲသို့ မပို့ပါ။"}</p>
-          </div>
         </div>
       </section>
     </div>
