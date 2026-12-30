@@ -244,28 +244,46 @@ async function countUserAiUsage(env: CreatorAgentRuntimeEnv, userId: string, sin
   return rows.length;
 }
 
-async function countReservedAgentRequests(env: CreatorAgentRuntimeEnv, userId: string, since: string): Promise<number> {
+async function countCreatorAgentRequests(env: CreatorAgentRuntimeEnv, userId: string, since: string): Promise<number> {
   const query = new URLSearchParams({
-    select: "attempts",
+    select: "id",
     user_id: `eq.${userId}`,
     created_at: `gte.${since}`,
     limit: "1000",
   });
-  const rows = await databaseRequest<Array<{ attempts: number }>>(env, `creator_agent_tasks?${query}`);
-  return rows.reduce((total, row) => total + Math.max(0, row.attempts) * 2, 0);
+  const rows = await databaseRequest<Array<{ id: string }>>(env, `creator_agent_task_usage?${query}`);
+  return rows.length;
+}
+
+async function recordCreatorAgentRequest(
+  env: CreatorAgentRuntimeEnv,
+  task: CreatorAgentTask,
+  workerId: string,
+  requestIndex: 1 | 2,
+): Promise<void> {
+  await databaseRequest(env, "creator_agent_task_usage?on_conflict=task_id,worker_id,request_index", {
+    method: "POST",
+    headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+    body: JSON.stringify({
+      task_id: task.id,
+      user_id: task.user_id,
+      worker_id: workerId,
+      request_index: requestIndex,
+    }),
+  });
 }
 
 async function assertUserAiBudget(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask): Promise<void> {
   const now = new Date();
-  const [dailyUsage, monthlyUsage, dailyReserved, monthlyReserved] = await Promise.all([
+  const [dailyUsage, monthlyUsage, dailyCreatorRequests, monthlyCreatorRequests] = await Promise.all([
     countUserAiUsage(env, task.user_id, utcDayStart(now)),
     countUserAiUsage(env, task.user_id, utcMonthStart(now)),
-    countReservedAgentRequests(env, task.user_id, utcDayStart(now)),
-    countReservedAgentRequests(env, task.user_id, utcMonthStart(now)),
+    countCreatorAgentRequests(env, task.user_id, utcDayStart(now)),
+    countCreatorAgentRequests(env, task.user_id, utcMonthStart(now)),
   ]);
   const dailyLimit = configuredLimit(env.AI_DAILY_REQUEST_LIMIT, 30);
   const monthlyLimit = configuredLimit(env.AI_MONTHLY_REQUEST_LIMIT, 500);
-  if (dailyUsage + dailyReserved > dailyLimit || monthlyUsage + monthlyReserved > monthlyLimit) {
+  if (dailyUsage + dailyCreatorRequests >= dailyLimit || monthlyUsage + monthlyCreatorRequests >= monthlyLimit) {
     throw new CreatorAgentQuotaDeferredError();
   }
 }
@@ -275,10 +293,11 @@ function nextUtcDay(): string {
   next.setUTCHours(24, 5, 0, 0);
   return next.toISOString();
 }
-async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask): Promise<CreatorAgentProject> {
-  await assertUserAiBudget(env, task);
+async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask, workerId: string): Promise<CreatorAgentProject> {
   const previousTopics = await getPreviousTopics(env, task.user_id);
   const prompt = buildPrompt(task.input, previousTopics);
+  await assertUserAiBudget(env, task);
+  await recordCreatorAgentRequest(env, task, workerId, 1);
   const generated = await askJson<{ planIdeas: string[]; items: ContentPackageItem[] }>(
     prompt,
     "content-package",
@@ -300,6 +319,8 @@ async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask):
       `Original packages: ${JSON.stringify(items)}`,
       "Fix every listed structural, duration, duplicate, and platform-adaptation issue. Do not invent game facts. Return a complete replacement JSON object with planIdeas and items.",
     ].join("\n\n");
+    await assertUserAiBudget(env, task);
+    await recordCreatorAgentRequest(env, task, workerId, 2);
     const repaired = await askJson<{ planIdeas: string[]; items: ContentPackageItem[] }>(
       repairPrompt,
       "content-package",
@@ -346,41 +367,55 @@ export async function runCreatorAgentAutomation(rawEnv: unknown): Promise<{
     ? scheduledRows
     : Array.isArray(scheduledRows) ? Number(scheduledRows[0]?.schedule_due_creator_agent_tasks ?? 0) : 0;
 
-  const workerId = `creator-agent-${crypto.randomUUID()}`;
-  const claimedRows = await databaseRequest<CreatorAgentTask[]>(
-    env,
-    "rpc/claim_creator_agent_task",
-    { method: "POST", body: JSON.stringify({ p_worker_id: workerId }) },
-  );
-  const task = claimedRows[0];
-  if (!task) return { scheduled, claimed: false, status: "idle" };
+  let processed = 0;
+  let completed = 0;
+  let retryQueued = 0;
+  let failed = 0;
 
-  try {
-    const project = await executeTask(env, task);
-    await updateTask(env, task, workerId, {
-      status: "completed",
-      result: project,
-      error: null,
-      completed_at: new Date().toISOString(),
-    });
-    console.info("Creator Agent task completed", { taskId: task.id, userId: task.user_id, qualityScore: project.qualityScore });
-    return { scheduled, claimed: true, status: "completed" };
-  } catch (error) {
-    const message = error instanceof Error ? error.message.replace(/https?:\/\/[^\s]+/g, "[upstream URL]").slice(0, 700) : "Unknown Creator Agent execution error.";
-    const quotaDeferred = error instanceof CreatorAgentQuotaDeferredError;
-    const retry = quotaDeferred || task.attempts < task.max_attempts;
-    await updateTask(env, task, workerId, {
-      status: retry ? "queued" : "failed",
-      error: message,
-      attempts: quotaDeferred ? 0 : task.attempts,
-      run_after: quotaDeferred ? nextUtcDay() : retry ? new Date(Date.now() + 5 * 60 * 1000).toISOString() : new Date().toISOString(),
-    });
-    console.error("Creator Agent task failed", {
-      taskId: task.id,
-      attempt: task.attempts,
-      retry,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return { scheduled, claimed: true, status: retry ? "retry_queued" : "failed" };
+  // Process a small sequential batch so the scheduled worker can drain a
+  // backlog without creating concurrent quota races for the same user.
+  for (let index = 0; index < 2; index += 1) {
+    const workerId = `creator-agent-${crypto.randomUUID()}`;
+    const claimedRows = await databaseRequest<CreatorAgentTask[]>(
+      env,
+      "rpc/claim_creator_agent_task",
+      { method: "POST", body: JSON.stringify({ p_worker_id: workerId }) },
+    );
+    const task = claimedRows[0];
+    if (!task) break;
+    processed += 1;
+
+    try {
+      const project = await executeTask(env, task, workerId);
+      await updateTask(env, task, workerId, {
+        status: "completed",
+        result: project,
+        error: null,
+        completed_at: new Date().toISOString(),
+      });
+      completed += 1;
+      console.info("Creator Agent task completed", { taskId: task.id, userId: task.user_id, qualityScore: project.qualityScore });
+    } catch (error) {
+      const message = error instanceof Error ? error.message.replace(/https?:\/\/[^\s]+/g, "[upstream URL]").slice(0, 700) : "Unknown Creator Agent execution error.";
+      const quotaDeferred = error instanceof CreatorAgentQuotaDeferredError;
+      const retry = quotaDeferred || task.attempts < task.max_attempts;
+      await updateTask(env, task, workerId, {
+        status: retry ? "queued" : "failed",
+        error: message,
+        attempts: quotaDeferred ? 0 : task.attempts,
+        run_after: quotaDeferred ? nextUtcDay() : retry ? new Date(Date.now() + 5 * 60 * 1000).toISOString() : new Date().toISOString(),
+      });
+      if (retry) retryQueued += 1;
+      else failed += 1;
+      console.error("Creator Agent task failed", {
+        taskId: task.id,
+        attempt: task.attempts,
+        retry,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   }
+
+  const status = failed > 0 ? "failed" : retryQueued > 0 ? "retry_queued" : processed > 0 ? "completed" : "idle";
+  return { scheduled, claimed: processed > 0, processed, completed, retryQueued, failed, status };
 }
