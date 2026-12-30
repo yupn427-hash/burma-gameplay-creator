@@ -99,7 +99,10 @@ beforeEach(() => {
     }
     throw new Error(`Unexpected test request: ${method} ${url.pathname}`);
   }));
-  vi.mocked(askJson).mockImplementation(async () => makeGeneration() as never);
+  vi.mocked(askJson).mockImplementation(async (_prompt, _name, _schema, options) => {
+    await options?.onProviderRequest?.();
+    return makeGeneration() as never;
+  });
 });
 
 afterEach(() => {
@@ -120,6 +123,24 @@ describe("runCreatorAgentAutomation", () => {
     expect(usageRows[0]).toMatchObject({ request_index: 1, user_id: makeTask().user_id });
     expect(savedProjects).toBe(1);
     expect(taskUpdates.at(-1)).toMatchObject({ status: "completed" });
+  });
+
+  it("records every provider fallback attempt as a separate quota request", async () => {
+    vi.mocked(askJson).mockImplementation(async (_prompt, _name, _schema, options) => {
+      await options?.onProviderRequest?.();
+      await options?.onProviderRequest?.();
+      await options?.onProviderRequest?.();
+      return makeGeneration() as never;
+    });
+
+    const result = await runCreatorAgentAutomation({
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key",
+    });
+
+    expect(result.status).toBe("completed");
+    expect(usageRows).toHaveLength(3);
+    expect(usageRows.map((row) => row.request_index)).toEqual([1, 2, 3]);
   });
 
   it("processes a bounded batch of two queued tasks in one scheduled invocation", async () => {
@@ -157,8 +178,14 @@ describe("runCreatorAgentAutomation", () => {
 
   it("records the bounded repair request as a second distinct model request", async () => {
     vi.mocked(askJson)
-      .mockImplementationOnce(async () => ({ planIdeas: ["A", "B", "C"], items: [makeItem(0)] }) as never)
-      .mockImplementationOnce(async () => makeGeneration() as never);
+      .mockImplementationOnce(async (_prompt, _name, _schema, options) => {
+        await options?.onProviderRequest?.();
+        return { planIdeas: ["A", "B", "C"], items: [makeItem(0)] } as never;
+      })
+      .mockImplementationOnce(async (_prompt, _name, _schema, options) => {
+        await options?.onProviderRequest?.();
+        return makeGeneration() as never;
+      });
 
     const result = await runCreatorAgentAutomation({
       SUPABASE_URL: "https://example.supabase.co",
