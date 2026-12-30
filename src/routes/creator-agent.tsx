@@ -24,7 +24,7 @@ const STORAGE_KEY = "bgc:creator-agent-projects:v1";
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const initialSteps = (): AgentStep[] => [
   { id: "brief", label: "အလုပ်အကြောင်းအရာ စိစစ်ခြင်း", detail: "Game၊ audience၊ platform နဲ့ video brief ကို စစ်ဆေးမယ်။", state: "pending" },
-  { id: "create", label: "Research နဲ့ Content ဖန်တီးခြင်း", detail: "ရှိပြီးသား AI content engine ကို အသုံးပြုပြီး package ၅ ခု ဖန်တီးမယ်။", state: "pending" },
+  { id: "create", label: "အကြောင်းအရာစိစစ်ပြီး Content ဖန်တီးခြင်း", detail: "သင်ပေးထားတဲ့ brief အပေါ် အခြေခံပြီး package ၅ ခု ဖန်တီးမယ်။", state: "pending" },
   { id: "save", label: "Project အလိုအလျောက် သိမ်းဆည်းခြင်း", detail: "ဖန်တီးပြီးတဲ့ရလဒ်ကို ဒီ Browser ထဲမှာ ၃၀ ရက် သိမ်းမယ်။", state: "pending" },
 ];
 
@@ -120,7 +120,7 @@ function CreatorAgentPage() {
     try {
       const input: ContentPackageInput = { game: game.trim(), topic: topic.trim(), audience: audience.trim(), platform, duration, tone, language };
       updateStep("brief", "complete", "Brief အချက်အလက်တွေ စစ်ဆေးပြီးပါပြီ။");
-      updateStep("create", "running", "AI က Research context ကို စစ်ဆေးပြီး Content Package ၅ ခု ဖန်တီးနေပါတယ်။");
+      updateStep("create", "running", "AI က သင်ပေးထားတဲ့ brief ကို အသုံးပြုပြီး Content Package ၅ ခု ဖန်တီးနေပါတယ်။");
       const items = await generateContentPackage(input, controller.signal);
       if (controller.signal.aborted) return;
       if (!items.length) throw new Error("AI က Content Package မထုတ်ပေးခဲ့ပါ။");
@@ -246,7 +246,7 @@ function CreatorAgentPage() {
         <div className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /><h2 className="font-bold">Agent လုပ်ဆောင်မှု</h2></div>
         {steps.map((step) => <AgentStepRow key={step.id} step={step} />)}
         {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-        <p className="text-xs leading-5 text-muted-foreground">မှတ်ချက် - Research နဲ့ Content ဖန်တီးခြင်းကို လက်ရှိ App ရဲ့ AI Content Engine က တစ်ကြိမ်တည်း ဆောင်ရွက်ပါတယ်။ Image နဲ့ Voice Over ကို ဒီ Agent က အလိုအလျောက် မထုတ်သေးပါ။</p>
+        <p className="text-xs leading-5 text-muted-foreground">မှတ်ချက် - ဒီဗားရှင်းက လက်ရှိ AI Content Engine ကို အသုံးပြုပြီး Script Package ၅ ခု ဖန်တီးပါတယ်။ Production မှာ Web Search ကို ပိတ်ထားတဲ့အတွက် ပြင်ပ Research ကို အတည်မပြုနိုင်ပါ။ Image နဲ့ Voice Over ကို အလိုအလျောက် မထုတ်သေးပါ။</p>
       </section>
 
       {activeItems.length > 0 && activeProject && (
