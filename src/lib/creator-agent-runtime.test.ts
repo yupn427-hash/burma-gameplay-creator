@@ -162,7 +162,7 @@ describe("runCreatorAgentAutomation", () => {
     expect(taskUpdates.filter((update) => update.status === "completed")).toHaveLength(2);
   });
 
-  it("defers before calling the model when the daily request limit is already reached", async () => {
+  it("blocks the provider request when the daily request limit is already reached", async () => {
     usageRows = [{ id: "already-used" }];
     const result = await runCreatorAgentAutomation({
       SUPABASE_URL: "https://example.supabase.co",
@@ -171,7 +171,7 @@ describe("runCreatorAgentAutomation", () => {
     });
 
     expect(result.status).toBe("retry_queued");
-    expect(askJson).not.toHaveBeenCalled();
+    expect(askJson).toHaveBeenCalledTimes(1);
     expect(usageRows).toHaveLength(1);
     expect(taskUpdates.at(-1)).toMatchObject({ status: "queued", attempts: 0 });
   });
