@@ -350,12 +350,16 @@ async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask, 
 export async function runCreatorAgentAutomation(rawEnv: unknown): Promise<{
   scheduled: number;
   claimed: boolean;
+  processed: number;
+  completed: number;
+  retryQueued: number;
+  failed: number;
   status: "completed" | "retry_queued" | "failed" | "idle" | "skipped";
 }> {
   const env = rawEnv as CreatorAgentRuntimeEnv;
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     console.warn("Creator Agent automation skipped: Supabase service credentials are unavailable.");
-    return { scheduled: 0, claimed: false, status: "skipped" };
+    return { scheduled: 0, claimed: false, processed: 0, completed: 0, retryQueued: 0, failed: 0, status: "skipped" };
   }
 
   const scheduledRows = await databaseRequest<number | Array<{ schedule_due_creator_agent_tasks: number }>>(
