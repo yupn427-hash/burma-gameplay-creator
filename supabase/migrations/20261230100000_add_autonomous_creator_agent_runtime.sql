@@ -39,6 +39,10 @@ create index if not exists creator_agent_tasks_ready_idx
 create index if not exists creator_agent_tasks_user_history_idx
   on public.creator_agent_tasks (user_id, created_at desc);
 
+create index if not exists creator_agent_tasks_active_user_idx
+  on public.creator_agent_tasks (user_id)
+  where status in ('queued', 'running');
+
 -- Record each background model request as it is attempted. This gives the
 -- scheduled runtime exact per-request quota accounting instead of estimating
 -- usage from task attempts or counting completed tasks as pending reservations.
@@ -107,9 +111,16 @@ declare
 begin
   for setting_row in
     select *
-    from public.creator_agent_settings
-    where enabled = true and next_run_at <= now()
-    order by next_run_at asc
+    from public.creator_agent_settings as settings
+    where settings.enabled = true
+      and settings.next_run_at <= now()
+      and not exists (
+        select 1
+        from public.creator_agent_tasks as active_task
+        where active_task.user_id = settings.user_id
+          and active_task.status in ('queued', 'running')
+      )
+    order by settings.next_run_at asc
     for update skip locked
     limit 10
   loop
