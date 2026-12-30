@@ -68,7 +68,7 @@ export type CreatorAgentProject = {
 
 export async function saveCreatorAgentCloudProject(project: CreatorAgentProject): Promise<void> {
   const { supabase, uid } = await currentUserId();
-  const { audioBlob: _audioBlob, thumbnailBlob: _thumbnailBlob, ...cloudProject } = project;
+  const cloudProject = { ...project, audioBlob: undefined, thumbnailBlob: undefined };
   const game = `AI_RESULT|CREATOR_AGENT|${project.id}`;
   const idea = JSON.stringify(cloudProject);
   const existing = await supabase.from("content_ideas").select("id").eq("user_id", uid).eq("game", game).maybeSingle();
@@ -77,6 +77,16 @@ export async function saveCreatorAgentCloudProject(project: CreatorAgentProject)
     ? await supabase.from("content_ideas").update({ idea }).eq("user_id", uid).eq("id", existing.data.id)
     : await supabase.from("content_ideas").insert({ user_id: uid, game, idea });
   if (result.error) throw new Error("Cloud Project သိမ်းမရပါ: " + result.error.message);
+}
+
+export async function deleteCreatorAgentCloudProject(id: string): Promise<void> {
+  const { supabase, uid } = await currentUserId();
+  const { error } = await supabase
+    .from("content_ideas")
+    .delete()
+    .eq("user_id", uid)
+    .eq("game", `AI_RESULT|CREATOR_AGENT|${id}`);
+  if (error) throw new Error("Cloud Project ဖျက်မရပါ: " + error.message);
 }
 
 export async function loadCreatorAgentCloudProjects(): Promise<CreatorAgentProject[]> {
@@ -108,8 +118,10 @@ export async function loadCreatorAgentCloudProjects(): Promise<CreatorAgentProje
         ...project,
         audioBlob: undefined,
         thumbnailBlob: undefined,
-        voiceStatus: project.voiceStatus === "generated" ? "unavailable" : project.voiceStatus,
-        voiceMessage: project.voiceStatus === "generated" ? "အသံဖိုင်သည် မူလ Browser ထဲတွင်သာ ရှိပါသည်။" : project.voiceMessage,
+        voiceStatus: project.voiceStatus === "generated" || project.voiceStatus === "unavailable" ? "unavailable" : "skipped",
+        voiceMessage: project.voiceStatus === "generated"
+          ? "အသံဖိုင်သည် မူလ Browser ထဲတွင်သာ ရှိပါသည်။"
+          : typeof project.voiceMessage === "string" ? project.voiceMessage : "အသံဖိုင် မပါဝင်ပါ။",
       });
     } catch {
       continue;
