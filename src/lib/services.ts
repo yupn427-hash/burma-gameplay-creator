@@ -52,11 +52,12 @@ export type ContentPackageItem = {
   hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
 };
 
-export async function generateContentPackage(input: ContentPackageInput, signal?: AbortSignal): Promise<ContentPackageItem[]> {
+export async function generateContentPackage(input: ContentPackageInput, signal?: AbortSignal, repairNotes?: string): Promise<ContentPackageItem[]> {
   need(input.game.trim(), input.language === "en" ? "Enter a game name." : "ဂိမ်းအမည် ထည့်ပါ။");
   need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
   return (await aiContentPackage({ data: {
     ...input, game: input.game.trim(), topic: input.topic.trim(), audience: input.audience.trim() || "Gaming viewers",
+    ...(repairNotes?.trim() ? { repairNotes: repairNotes.trim().slice(0, 1600) } : {}),
   }, signal })).items;
 }
 
