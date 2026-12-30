@@ -152,11 +152,38 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+
+const CONTENT_SECURITY_POLICY_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://huggingface.co",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "connect-src 'self' https: wss:",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Content-Security-Policy-Report-Only", CONTENT_SECURITY_POLICY_REPORT_ONLY);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 // Hosting compresses every response at the edge. Never compress a body (gzip, brotli,
 // CompressionStream) or set content-encoding here or in a server route: the body gets encoded
 // twice and renders garbled.
-export default {
+const workerHandler = {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    return withSecurityHeaders(await workerHandler.handleFetch(request, env, ctx));
+  },
+  async handleFetch(request: Request, env: unknown, ctx: unknown) {
     const workerEnv = await resolveWorkerEnv(env);
     const url = new URL(request.url);
     if (url.pathname === "/health") {
@@ -275,3 +302,5 @@ export default {
     });
   },
 };
+
+export default workerHandler;

@@ -158,7 +158,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
         <label className="block space-y-2 text-sm">
           <span className="flex justify-between"><span>{en ? "Overlay strength (lower = clearer)" : "Overlay အား (နည်းလေ နောက်ခံပိုကြည်လေ)"}</span><span className="text-muted-foreground">{Math.round(draft.backgroundDim * 100)}%</span></span>
           <input className="w-full accent-[var(--primary)]" type="range" min="0" max="70" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
-          <span className="flex justify-between text-[11px] text-muted-foreground"><span>{en ? "Clear" : "ပိုကြည်"}</span><span>{en ? "More overlay" : "Overlay ပိုများ"}</span></span>
+          <span className="flex justify-between text-xs text-muted-foreground"><span>{en ? "Clear" : "ပိုကြည်"}</span><span>{en ? "More overlay" : "Overlay ပိုများ"}</span></span>
         </label>
       </div>
       <div className="flex flex-wrap gap-2">

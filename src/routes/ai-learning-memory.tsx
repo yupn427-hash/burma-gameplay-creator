@@ -162,7 +162,7 @@ function Page() {
           <span className="text-xs text-muted-foreground">Confidence {pct(Number(row.confidence))} · Evidence {row.evidence_count}</span>
         </div>
         <p className="whitespace-pre-wrap text-sm leading-6">{row.lesson}</p>
-        {row.tags?.length>0&&<div className="flex flex-wrap gap-1.5">{row.tags.map(tag=><span key={tag} className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted-foreground">{tag}</span>)}</div>}
+        {row.tags?.length>0&&<div className="flex flex-wrap gap-1.5">{row.tags.map(tag=><span key={tag} className="rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground">{tag}</span>)}</div>}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <span className="text-xs text-muted-foreground">{row.embedding_model?"Semantic ready":"Embedding pending"} · Used {row.usage_count} times</span>
           <div className="flex flex-wrap gap-1"><button className="btn btn-ghost text-xs" type="button" onClick={()=>beginEdit(row)}><Pencil className="h-3.5 w-3.5"/> Edit</button><button className="btn btn-ghost text-xs" type="button" onClick={()=>void toggleActive(row)}><Power className="h-3.5 w-3.5"/>{row.is_active?"Disable":"Enable"}</button><button className="btn btn-ghost text-xs text-destructive" type="button" onClick={()=>void remove(row)}><Trash2 className="h-3.5 w-3.5"/> Delete</button></div>

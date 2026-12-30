@@ -112,12 +112,21 @@ function Page() {
   const officialLoreLinks = entry ? getOfficialLoreLinks(entry.game || game, entry.hero || hero) : [];
   const selectedGame = entry ? resolveSupportedHeroGame(entry.game) : undefined;
   const evidence = entry && selectedGame ? summarizeHeroEvidence(selectedGame, entry.sources) : undefined;
-  const section = (title: string, englishTitle: string, items: string[], id?: string) => (
+  const isPlaceholder = (value?: string) => !value?.trim() || value.includes("မပါဝင်ပါ") || value.includes("Not provided by this data source") || value.includes("not included in this data source");
+  const hasItems = (items?: string[]) => Boolean(items?.some((item) => !isPlaceholder(item)));
+  const hasLore = Boolean(entry && (!isPlaceholder(entry.lore) || entry.loreDetails.keyEvents.length || entry.loreDetails.relationships.length));
+  const hasBuild = Boolean(entry && (entry.buildItems?.length || hasItems(entry.build)));
+  const hasMatchups = Boolean(entry && (entry.matchupDetails.length || hasItems(entry.counters) || hasItems(entry.threats)));
+  const section = (title: string, englishTitle: string, items: string[], id?: string) => {
+    const visible = items.filter((item) => !isPlaceholder(item));
+    if (!visible.length) return null;
+    return (
     <section id={id} className="studio-result-card panel scroll-mt-24">
       <h3 className="mb-3 font-display text-base font-bold">{language === "en" ? englishTitle : title}</h3>
-      {items.length ? <ul className="space-y-2 text-sm leading-7">{items.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No verified information available yet." : "အတည်ပြုနိုင်သော အချက်အလက် မရှိသေးပါ။"}</p>}
+      <ul className="space-y-2 text-sm leading-7">{visible.map((item, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{item}</span></li>)}</ul>
     </section>
-  );
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -224,7 +233,7 @@ function Page() {
               { id: "hero-patch", en: "Patch", my: "Patch" },
               { id: "hero-sources", en: "Sources", my: "ရင်းမြစ်" },
               { id: "hero-comparison", en: "Compare", my: "နှိုင်းယှဉ်" },
-            ].map((item) => (
+            ].filter((item) => (item.id !== "hero-lore" || hasLore) && (item.id !== "hero-build" || hasBuild) && (item.id !== "hero-matchups" || hasMatchups) && (item.id !== "hero-skills" || entry.skills.length > 0)).map((item) => (
               <a key={item.id} href={"#" + item.id} className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {language === "en" ? item.en : item.my}
               </a>
@@ -237,7 +246,7 @@ function Page() {
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
                   <BookOpen className="h-10 w-10 text-primary/80" />
                   <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>
-                  <span className="text-[11px]">{language === "en" ? "Verified portrait unavailable from this source" : "ဒီရင်းမြစ်မှ အတည်ပြုထားသော Hero ပုံ မရရှိသေးပါ"}</span>
+                  <span className="text-xs">{language === "en" ? "Verified portrait unavailable from this source" : "ဒီရင်းမြစ်မှ အတည်ပြုထားသော Hero ပုံ မရရှိသေးပါ"}</span>
                 </div>
                 {entry.heroImageUrl && <img src={entry.heroImageUrl} alt={entry.hero} loading="lazy" referrerPolicy="no-referrer" className="hero-face-portrait absolute inset-0 z-10 h-full w-full" onError={(e) => { e.currentTarget.style.display = "none"; }} /> }
               </div>
@@ -245,36 +254,36 @@ function Page() {
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">{language === "en" ? "Role / Class" : "Role / Class"}</div><div className="mt-1 text-sm font-semibold">{entry.role}</div></div>
-              <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">{language === "en" ? "Difficulty" : "အခက်အခဲအဆင့်"}</div><div className="mt-1 text-sm font-semibold">{entry.difficulty}</div></div>
+{!isPlaceholder(entry.difficulty) &&               <div className="rounded-lg bg-muted/50 p-3"><div className="text-xs text-muted-foreground">{language === "en" ? "Difficulty" : "အခက်အခဲအဆင့်"}</div><div className="mt-1 text-sm font-semibold">{entry.difficulty}</div></div>}
             </div>
           </div>
 
-          <section id="hero-lore" className="studio-result-card panel scroll-mt-24 space-y-4">
+          {hasLore && <section id="hero-lore" className="studio-result-card panel scroll-mt-24 space-y-4">
             <div>
               <h3 className="mb-2 flex items-center gap-2 font-display font-bold"><Sparkles className="h-4 w-4 text-primary" /> Lore / Background</h3>
-              <p className="text-sm leading-7">{entry.lore}</p>
+              {!isPlaceholder(entry.lore) && <p className="text-sm leading-7">{entry.lore}</p>}
               <p className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs leading-6 text-muted-foreground">{entry.loreDetails.spoilerNote}</p>
             </div>
             <details className="rounded-lg border border-border p-3">
               <summary className="cursor-pointer text-sm font-semibold">{language === "en" ? "Detailed lore and relationships" : "ဇာတ်လမ်းနောက်ခံ အသေးစိတ်"}</summary>
               <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Origin & Homeland" : "မူလဇာစ်မြစ်နှင့် မွေးရပ်ဒေသ"}</h4><p className="text-sm leading-7">{entry.loreDetails.origin}</p></article>
-              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Early Life & Background" : "ငယ်ဘဝနှင့် နောက်ခံအကြောင်း"}</h4><p className="text-sm leading-7">{entry.loreDetails.earlyLife}</p></article>
-              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Motivations & Goals" : "ရည်ရွယ်ချက်နှင့် ပန်းတိုင်များ"}</h4><p className="text-sm leading-7">{entry.loreDetails.motivations}</p></article>
-              <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Personality & Character" : "စိတ်နေစိတ်ထားနှင့် ကိုယ်ရည်ကိုယ်သွေး"}</h4><p className="text-sm leading-7">{entry.loreDetails.personality}</p></article>
-              <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Story Development & Character Arc" : "ဇာတ်လမ်းတိုးတက်မှုနှင့် ပြောင်းလဲလာပုံ"}</h4><p className="text-sm leading-7">{entry.loreDetails.storyArc}</p></article>
-              <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Current Story Status" : "ဇာတ်လမ်းအရ လက်ရှိအခြေအနေ"}</h4><p className="text-sm leading-7">{entry.loreDetails.currentStatus}</p></article>
+              {!isPlaceholder(entry.loreDetails.origin) && <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Origin & Homeland" : "မူလဇာစ်မြစ်နှင့် မွေးရပ်ဒေသ"}</h4><p className="text-sm leading-7">{entry.loreDetails.origin}</p></article>}
+              {!isPlaceholder(entry.loreDetails.earlyLife) && <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Early Life & Background" : "ငယ်ဘဝနှင့် နောက်ခံအကြောင်း"}</h4><p className="text-sm leading-7">{entry.loreDetails.earlyLife}</p></article>}
+              {!isPlaceholder(entry.loreDetails.motivations) && <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Motivations & Goals" : "ရည်ရွယ်ချက်နှင့် ပန်းတိုင်များ"}</h4><p className="text-sm leading-7">{entry.loreDetails.motivations}</p></article>}
+              {!isPlaceholder(entry.loreDetails.personality) && <article className="rounded-lg border border-border p-3"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Personality & Character" : "စိတ်နေစိတ်ထားနှင့် ကိုယ်ရည်ကိုယ်သွေး"}</h4><p className="text-sm leading-7">{entry.loreDetails.personality}</p></article>}
+              {!isPlaceholder(entry.loreDetails.storyArc) && <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Story Development & Character Arc" : "ဇာတ်လမ်းတိုးတက်မှုနှင့် ပြောင်းလဲလာပုံ"}</h4><p className="text-sm leading-7">{entry.loreDetails.storyArc}</p></article>}
+              {!isPlaceholder(entry.loreDetails.currentStatus) && <article className="rounded-lg border border-border p-3 md:col-span-2"><h4 className="mb-2 text-sm font-bold text-primary">{language === "en" ? "Current Story Status" : "ဇာတ်လမ်းအရ လက်ရှိအခြေအနေ"}</h4><p className="text-sm leading-7">{entry.loreDetails.currentStatus}</p></article>}
               </div>
               <div className="mt-3 rounded-lg border border-border p-3">
               <h4 className="mb-3 text-sm font-bold text-primary">{language === "en" ? "Important Story Events (in order)" : "အရေးကြီးသော ဇာတ်လမ်းဖြစ်ရပ်များ (အစဉ်လိုက်)"}</h4>
-              {entry.loreDetails.keyEvents.length ? <ol className="space-y-3">{entry.loreDetails.keyEvents.map((event, i) => <li key={i} className="flex gap-3 text-sm leading-7"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i + 1}</span><span>{event}</span></li>)}</ol> : <p className="text-sm text-muted-foreground">{language === "en" ? "No confirmed story events available." : "အတည်ပြုနိုင်သော ဇာတ်လမ်းဖြစ်ရပ် မရှိသေးပါ။"}</p>}
+              {entry.loreDetails.keyEvents.length ? <ol className="space-y-3">{entry.loreDetails.keyEvents.map((event, i) => <li key={i} className="flex gap-3 text-sm leading-7"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{i + 1}</span><span>{event}</span></li>)}</ol> : null}
             </div>
             <div className="rounded-lg border border-border p-3">
               <h4 className="mb-3 text-sm font-bold text-primary">{language === "en" ? "Important Relationships" : "အရေးကြီးသော ဆက်ဆံရေးများ"}</h4>
-              {entry.loreDetails.relationships.length ? <ul className="space-y-2 text-sm leading-7">{entry.loreDetails.relationships.map((person, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{person}</span></li>)}</ul> : <p className="text-sm text-muted-foreground">{language === "en" ? "No confirmed relationships available." : "အတည်ပြုနိုင်သော ဆက်ဆံရေးအချက်အလက် မရှိသေးပါ။"}</p>}
+              {entry.loreDetails.relationships.length ? <ul className="space-y-2 text-sm leading-7">{entry.loreDetails.relationships.map((person, i) => <li key={i} className="flex gap-2"><span className="text-primary">•</span><span>{person}</span></li>)}</ul> : null}
               </div>
             </details>
-          </section>
+          </section>}
 
           <section className="panel">
             <h3 className="mb-2 font-display font-bold">{language === "en" ? "Read the Full Hero Lore" : "Hero Lore အပြည့်အစုံ ဖတ်ရန်"}</h3>
@@ -294,7 +303,7 @@ function Page() {
             <p className="mt-3 text-xs leading-5 text-muted-foreground">{language === "en" ? "These official links are checked and curated. Some games provide a direct lore page; where an exact lore URL cannot be confirmed, the link opens the official hero directory instead." : "ဒီ Official Link တွေကို စစ်ဆေးပြီး ရွေးချယ်ထားပါတယ်။ ဂိမ်းအချို့မှာ Lore တိုက်ရိုက်စာမျက်နှာ ရှိပေမယ့် URL အတိအကျ မအတည်ပြုနိုင်တဲ့အခါ Official Hero Directory ကိုသာ ဖွင့်ပေးပါတယ်။"}</p>
           </section>
 
-          <section id="hero-skills" className="panel scroll-mt-24">
+          {entry.skills.length > 0 && <section id="hero-skills" className="panel scroll-mt-24">
             <h3 className="mb-3 flex items-center gap-2 font-display font-bold"><Swords className="h-4 w-4 text-primary" /> Skills / Abilities</h3>
             {entry.skills.length ? <div className="space-y-3">
               {entry.skills.map((skill, i) => <div key={i} className="rounded-lg border border-border p-3">
@@ -302,8 +311,8 @@ function Page() {
                 <p className="mt-2 text-sm leading-7">{skill.effect}</p>
                 {skill.usage && <p className="mt-1 text-sm leading-7 text-muted-foreground"><strong>{language === "en" ? "How to use: " : "အသုံးပြုပုံ - "}</strong>{skill.usage}</p>}
               </div>)}
-            </div> : <p className="text-sm leading-7 text-muted-foreground">{language === "en" ? "Structured skill data is not available from this game's current verified source." : "ဒီဂိမ်းအတွက် အတည်ပြုထားသော ရင်းမြစ်မှ Skill Data မရရှိသေးပါ။"}</p>}
-          </section>
+            </div> : null}
+          </section>}
 
           <div className="grid gap-3 md:grid-cols-2">
             {section("Combo / Play Patterns", "Combo / Play Patterns", entry.combos, "hero-combos")}
@@ -319,7 +328,7 @@ function Page() {
                     {item.imageUrl && <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain" onError={(e)=>{e.currentTarget.style.display="none";}}/>}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">{item.priority}</span><p className="text-sm font-semibold">{item.name}</p><span className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">{item.phase}</span></div>
+                    <div className="flex flex-wrap items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{item.priority}</span><p className="text-sm font-semibold">{item.name}</p><span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{item.phase}</span></div>
                     <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.reason}</p>
                     {item.alternatives.length > 0 && <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Alternatives: " : "အစားထိုးနိုင်သည်: "}{item.alternatives.join(", ")}</p>}
                   </div>
@@ -327,7 +336,7 @@ function Page() {
               </ol>
             </section> : section("Build / Loadout / Equipment", "Build / Loadout / Equipment", entry.build, "hero-build")}
             {section("အားသာချက်ရှိသော Matchups", "Favorable Matchups", entry.counters, "hero-favorable-matchups")}
-          <section id="hero-matchups" className="panel scroll-mt-24 space-y-3 md:col-span-2">
+          {entry.matchupDetails.length > 0 && <section id="hero-matchups" className="panel scroll-mt-24 space-y-3 md:col-span-2">
             <div>
               <h3 className="font-display font-bold">{language === "en" ? "Structured Matchup Matrix" : "အသေးစိတ် Matchup Matrix"}</h3>
               <p className="mt-1 text-xs leading-6 text-muted-foreground">{language === "en" ? "Named matchups are shown with the evidence level of their exact retrieved source. Unverified entries are hypotheses, not confirmed counters." : "Hero အမည်ပါ Matchup တစ်ခုချင်းစီမှာ ရရှိထားသော ရင်းမြစ်အဆင့်ကို ဖော်ပြထားပါတယ်။ Unverified ဆိုပါက အတည်ပြု Counter မဟုတ်ဘဲ စစ်ဆေးရန်လိုသော ခန့်မှန်းချက်သာ ဖြစ်ပါတယ်။"}</p>
@@ -347,8 +356,8 @@ function Page() {
                   </article>
                 ))}
               </div>
-            ) : <p className="text-sm text-muted-foreground">{language === "en" ? "No source-supported named matchups were returned. Do not infer specific counters from this empty list." : "ရင်းမြစ်နဲ့ ထောက်ခံနိုင်သော Hero အမည်ပါ Matchup မရရှိသေးပါ။ ဒီစာရင်းဗလာဖြစ်နေခြင်းကို Counter မရှိဟု မယူဆပါနှင့်။"}</p>}
-          </section>
+            ) : null}
+          </section>}
 
             {section("သတိထားရမည့် Counter / Threats", "Counters / Threats", entry.threats, "hero-threats")}
             {section("အားသာချက်များ", "Strengths", entry.strengths, "hero-strengths")}
