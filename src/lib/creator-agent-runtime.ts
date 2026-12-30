@@ -35,6 +35,8 @@ type CreatorAgentRuntimeEnv = {
   WEB_SEARCH_ENABLED?: string;
   TAVILY_API_KEY?: string;
   BRAVE_SEARCH_API_KEY?: string;
+  AI_DAILY_REQUEST_LIMIT?: string;
+  AI_MONTHLY_REQUEST_LIMIT?: string;
 };
 
 type CreatorAgentTask = {
@@ -211,7 +213,70 @@ async function updateTask(
   });
 }
 
+class CreatorAgentQuotaDeferredError extends Error {
+  constructor() {
+    super("AI quota reserve is not available for this daily Creator Agent run.");
+    this.name = "CreatorAgentQuotaDeferredError";
+  }
+}
+
+function configuredLimit(value: string | undefined, fallback: number): number {
+  return value && /^\d+$/.test(value) ? Math.max(1, Number(value)) : fallback;
+}
+
+function utcDayStart(date: Date): string {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())).toISOString();
+}
+
+function utcMonthStart(date: Date): string {
+  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)).toISOString();
+}
+
+async function countUserAiUsage(env: CreatorAgentRuntimeEnv, userId: string, since: string): Promise<number> {
+  const query = new URLSearchParams({
+    select: "id",
+    user_id: `eq.${userId}`,
+    created_at: `gte.${since}`,
+    task: "not.like.peer-review-*",
+    limit: "1000",
+  });
+  const rows = await databaseRequest<Array<{ id: number }>>(env, `ai_usage_events?${query}`);
+  return rows.length;
+}
+
+async function countReservedAgentRequests(env: CreatorAgentRuntimeEnv, userId: string, since: string): Promise<number> {
+  const query = new URLSearchParams({
+    select: "attempts",
+    user_id: `eq.${userId}`,
+    created_at: `gte.${since}`,
+    limit: "1000",
+  });
+  const rows = await databaseRequest<Array<{ attempts: number }>>(env, `creator_agent_tasks?${query}`);
+  return rows.reduce((total, row) => total + Math.max(0, row.attempts) * 2, 0);
+}
+
+async function assertUserAiBudget(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask): Promise<void> {
+  const now = new Date();
+  const [dailyUsage, monthlyUsage, dailyReserved, monthlyReserved] = await Promise.all([
+    countUserAiUsage(env, task.user_id, utcDayStart(now)),
+    countUserAiUsage(env, task.user_id, utcMonthStart(now)),
+    countReservedAgentRequests(env, task.user_id, utcDayStart(now)),
+    countReservedAgentRequests(env, task.user_id, utcMonthStart(now)),
+  ]);
+  const dailyLimit = configuredLimit(env.AI_DAILY_REQUEST_LIMIT, 30);
+  const monthlyLimit = configuredLimit(env.AI_MONTHLY_REQUEST_LIMIT, 500);
+  if (dailyUsage + dailyReserved > dailyLimit || monthlyUsage + monthlyReserved > monthlyLimit) {
+    throw new CreatorAgentQuotaDeferredError();
+  }
+}
+
+function nextUtcDay(): string {
+  const next = new Date();
+  next.setUTCHours(24, 5, 0, 0);
+  return next.toISOString();
+}
 async function executeTask(env: CreatorAgentRuntimeEnv, task: CreatorAgentTask): Promise<CreatorAgentProject> {
+  await assertUserAiBudget(env, task);
   const previousTopics = await getPreviousTopics(env, task.user_id);
   const prompt = buildPrompt(task.input, previousTopics);
   const generated = await askJson<{ planIdeas: string[]; items: ContentPackageItem[] }>(
@@ -302,11 +367,13 @@ export async function runCreatorAgentAutomation(rawEnv: unknown): Promise<{
     return { scheduled, claimed: true, status: "completed" };
   } catch (error) {
     const message = error instanceof Error ? error.message.replace(/https?:\/\/[^\s]+/g, "[upstream URL]").slice(0, 700) : "Unknown Creator Agent execution error.";
-    const retry = task.attempts < task.max_attempts;
+    const quotaDeferred = error instanceof CreatorAgentQuotaDeferredError;
+    const retry = quotaDeferred || task.attempts < task.max_attempts;
     await updateTask(env, task, workerId, {
       status: retry ? "queued" : "failed",
       error: message,
-      run_after: retry ? new Date(Date.now() + 5 * 60 * 1000).toISOString() : new Date().toISOString(),
+      attempts: quotaDeferred ? 0 : task.attempts,
+      run_after: quotaDeferred ? nextUtcDay() : retry ? new Date(Date.now() + 5 * 60 * 1000).toISOString() : new Date().toISOString(),
     });
     console.error("Creator Agent task failed", {
       taskId: task.id,
