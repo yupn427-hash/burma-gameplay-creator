@@ -12,6 +12,10 @@ type MlbbHero = { slug: string; name: string; title?: string | null; roles?: str
 type DataLanguage = "my" | "en";
 
 const DOTA_API = "https://api.opendota.com/api";
+// Static Dota constants are served from the dotaconstants package on a CDN.
+// OpenDota rate-limits (429) the shared Cloudflare Worker egress IPs, which
+// previously made every Dota 2 lookup fail with "request များနေပါတယ်".
+const DOTA_CONSTANTS_CDN = "https://cdn.jsdelivr.net/npm/dotaconstants/build";
 const MLBB_API = "https://mlbbdex.com/api/v1";
 const DOTA_CDN = "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react";
 
@@ -62,6 +66,32 @@ async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   return await response.json() as T;
 }
 
+// Module-level cache: Worker isolates are reused across requests, so static
+// hero data should not be refetched (and re-rate-limited) on every search.
+const jsonCache = new Map<string, { expiresAt: number; value: unknown }>();
+const STATIC_TTL_MS = 6 * 60 * 60 * 1000;
+
+export function clearHeroDataCacheForTests(): void {
+  jsonCache.clear();
+}
+
+async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS): Promise<T> {
+  const cached = jsonCache.get(url);
+  if (cached && cached.expiresAt > Date.now()) return cached.value as T;
+  const value = await fetchJson<T>(url, signal);
+  jsonCache.set(url, { expiresAt: Date.now() + ttlMs, value });
+  return value;
+}
+
+async function fetchJsonWithFallback<T>(primaryUrl: string, fallbackUrl: string, signal: AbortSignal): Promise<T> {
+  try {
+    return await fetchJsonCached<T>(primaryUrl, signal);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return fetchJsonCached<T>(fallbackUrl, signal);
+  }
+}
+
 function unavailable(language: DataLanguage): string {
   return language === "my" ? "ဒီ Data Source မှာ မပါဝင်ပါ။" : "Not provided by this data source.";
 }
@@ -97,12 +127,13 @@ function source(title: string, url: string) {
 }
 
 async function dotaEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal): Promise<HeroEncyclopediaEntry> {
-  const [heroes, heroAbilities, abilities, items] = await Promise.all([
-    fetchJson<DotaHero[]>(DOTA_API + "/heroes", signal),
-    fetchJson<Record<string, { abilities?: string[] }>>(DOTA_API + "/constants/hero_abilities", signal),
-    fetchJson<Record<string, DotaAbility>>(DOTA_API + "/constants/abilities", signal),
-    fetchJson<Record<string, DotaItem>>(DOTA_API + "/constants/items", signal),
+  const [heroesPayload, heroAbilities, abilities, items] = await Promise.all([
+    fetchJsonWithFallback<DotaHero[] | Record<string, DotaHero>>(DOTA_CONSTANTS_CDN + "/heroes.json", DOTA_API + "/heroes", signal),
+    fetchJsonWithFallback<Record<string, { abilities?: string[] }>>(DOTA_CONSTANTS_CDN + "/hero_abilities.json", DOTA_API + "/constants/hero_abilities", signal),
+    fetchJsonWithFallback<Record<string, DotaAbility>>(DOTA_CONSTANTS_CDN + "/abilities.json", DOTA_API + "/constants/abilities", signal),
+    fetchJsonWithFallback<Record<string, DotaItem>>(DOTA_CONSTANTS_CDN + "/items.json", DOTA_API + "/constants/items", signal),
   ]);
+  const heroes = Array.isArray(heroesPayload) ? heroesPayload : Object.values(heroesPayload);
 
   const query = normalize(heroQuery);
   const hero = heroes.find((item) => normalize(item.localized_name) === query || normalize(item.name.replace(/^npc_dota_hero_/, "").replace(/_/g, " ")) === query);
@@ -130,7 +161,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   let buildItems: HeroEncyclopediaEntry["buildItems"] = [];
   let matchupDetails: HeroEncyclopediaEntry["matchupDetails"] = [];
   try {
-    const popularity = await fetchJson<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal);
+    const popularity = await fetchJsonCached<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal, 60 * 60 * 1000);
     const itemById = new Map<number, { key: string; item: DotaItem }>();
     for (const [key, item] of Object.entries(items)) {
       if (typeof item.id === "number") itemById.set(item.id, { key, item });
@@ -166,7 +197,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   }
 
   try {
-    const matchups = await fetchJson<Array<{ hero_id?: number; games_played?: number; wins?: number }>>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal);
+    const matchups = await fetchJsonCached<Array<{ hero_id?: number; games_played?: number; wins?: number }>>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal, 60 * 60 * 1000);
     const heroNames = new Map(heroes.map((item) => [item.id, item.localized_name]));
     matchupDetails = matchups
       .filter((item) => typeof item.hero_id === "number" && item.hero_id !== hero.id && Number(item.games_played) >= 100)
@@ -201,10 +232,10 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   entry.matchupDetails = matchupDetails;
   entry.patchNote = language === "my" ? "OpenDota သည် Hero နဲ့ Match Data ကို ပေးထားသော်လည်း လက်ရှိ Patch Version ကို ဒီ API မှာ မပေးထားပါ။" : "OpenDota provides hero and match data, but this API response does not establish the current patch version.";
   entry.sources = [
-    source("OpenDota Hero Data", DOTA_API + "/heroes"),
-    source("OpenDota Hero Abilities", DOTA_API + "/constants/hero_abilities"),
-    source("OpenDota Ability Data", DOTA_API + "/constants/abilities"),
-    source("OpenDota Item Data", DOTA_API + "/constants/items"),
+    source("dotaconstants Hero Data", DOTA_CONSTANTS_CDN + "/heroes.json"),
+    source("dotaconstants Hero Abilities", DOTA_CONSTANTS_CDN + "/hero_abilities.json"),
+    source("dotaconstants Ability Data", DOTA_CONSTANTS_CDN + "/abilities.json"),
+    source("dotaconstants Item Data", DOTA_CONSTANTS_CDN + "/items.json"),
     source("OpenDota Matchups", DOTA_API + "/heroes/" + hero.id + "/matchups"),
   ];
   if (buildItems.length) entry.sources.push(source("OpenDota Item Popularity", DOTA_API + "/heroes/" + hero.id + "/itemPopularity"));
@@ -262,7 +293,7 @@ function collectCounterRows(value: unknown, heroNames: Map<string, string>, lang
 }
 
 async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal): Promise<HeroEncyclopediaEntry> {
-  const listPayload = await fetchJson<ApiEnvelope<MlbbHero[]> | MlbbHero[]>(MLBB_API + "/heroes", signal);
+  const listPayload = await fetchJsonCached<ApiEnvelope<MlbbHero[]> | MlbbHero[]>(MLBB_API + "/heroes", signal, 60 * 60 * 1000);
   const list = unwrap(listPayload);
   const heroes = Array.isArray(list.data) ? list.data : [];
   const query = normalize(heroQuery);

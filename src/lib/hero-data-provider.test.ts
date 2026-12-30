@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getCodeBasedHeroEntry } from "./hero-data-provider";
+import { clearHeroDataCacheForTests, getCodeBasedHeroEntry } from "./hero-data-provider";
 
 const signal = new AbortController().signal;
 
@@ -12,22 +12,23 @@ function jsonResponse(value: unknown, status = 200): Response {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  clearHeroDataCacheForTests();
 });
 
 describe("code-based Hero Encyclopedia providers", () => {
   it("builds a Dota 2 profile from OpenDota structured data without an AI request", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith("/heroes")) {
+      if (url.endsWith("/heroes.json") || url.endsWith("/heroes")) {
         return jsonResponse([{ id: 1, name: "npc_dota_hero_antimage", localized_name: "Anti-Mage", primary_attr: "agi", attack_type: "Melee", roles: ["Carry", "Escape"] }, { id: 2, name: "npc_dota_hero_axe", localized_name: "Axe", primary_attr: "str", attack_type: "Melee", roles: ["Initiator"] }]);
       }
-      if (url.endsWith("/constants/hero_abilities")) {
+      if (url.endsWith("/hero_abilities.json")) {
         return jsonResponse({ npc_dota_hero_antimage: { abilities: ["antimage_mana_break", "generic_hidden"] } });
       }
-      if (url.endsWith("/constants/abilities")) {
+      if (url.endsWith("/abilities.json")) {
         return jsonResponse({ antimage_mana_break: { dname: "Mana Break", desc: "Burns the target's mana.", lore: "Anti-Mage's attacks burn mana." } });
       }
-      if (url.endsWith("/constants/items")) {
+      if (url.endsWith("/items.json")) {
         return jsonResponse({ blink: { id: 1, dname: "Blink Dagger" } });
       }
       if (url.endsWith("/itemPopularity")) {
@@ -48,8 +49,27 @@ describe("code-based Hero Encyclopedia providers", () => {
     expect(entry.skills[0].name).toBe("Mana Break");
     expect(entry.buildItems[0].name).toBe("Blink Dagger");
     expect(entry.matchupDetails[0].opponentHero).toBeTruthy();
-    expect(entry.sources.some((item) => item.url.includes("api.opendota.com"))).toBe(true);
+    expect(entry.sources.some((item) => item.url.includes("dotaconstants"))).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it("falls back to OpenDota when the constants CDN is unavailable", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("cdn.jsdelivr.net")) return jsonResponse({ error: "cdn down" }, 503);
+      if (url.endsWith("/heroes")) {
+        return jsonResponse([{ id: 2, name: "npc_dota_hero_axe", localized_name: "Axe", primary_attr: "str", attack_type: "Melee", roles: ["Initiator"] }]);
+      }
+      if (url.endsWith("/constants/hero_abilities")) return jsonResponse({ npc_dota_hero_axe: { abilities: ["axe_berserkers_call"] } });
+      if (url.endsWith("/constants/abilities")) return jsonResponse({ axe_berserkers_call: { dname: "Berserker's Call", desc: "Taunts nearby enemies." } });
+      if (url.endsWith("/constants/items")) return jsonResponse({});
+      return jsonResponse({ error: "unexpected URL" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const entry = await getCodeBasedHeroEntry("Dota 2", "Axe", "en", signal);
+    expect(entry.hero).toBe("Axe");
+    expect(entry.skills[0].name).toBe("Berserker's Call");
   });
 
   it("uses MLBBDex hero, measured build and counter endpoints with source attribution", async () => {
