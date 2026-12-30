@@ -209,13 +209,16 @@ function Home() {
               const imageKey = item.game + "::" + item.hero;
               return (
                 <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0 transition hover:border-primary/30">
-                  <div className="relative h-44 overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
+                  <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
                     {item.imageUrl && !failedSpotlightImages.has(imageKey) ? (
-                      <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-105" onError={() => setFailedSpotlightImages((current) => new Set(current).add(imageKey))} />
+                      <>
+                        <img src={item.imageUrl} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-xl" />
+                        <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="relative h-full w-full object-contain object-center drop-shadow-[0_10px_24px_rgba(0,0,0,.55)] transition-transform duration-700 group-hover:scale-[1.04]" onError={() => setFailedSpotlightImages((current) => new Set(current).add(imageKey))} />
+                      </>
                     ) : (
                       <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/15 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/85 to-transparent" />
                     <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
                     <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-[10px] font-semibold text-white/90">{item.game}</span>
                   </div>
