@@ -190,7 +190,6 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
                 signal: request.signal,
                 cacheTtlSeconds: 0,
                 onlyProvider: "gemini",
-                skipAppRateLimits: true,
               },
             );
             const ids = result.templates.map((template) => template.id);
@@ -365,7 +364,6 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
                 signal: request.signal,
                 cacheTtlSeconds: 0,
                 onlyProvider: "gemini",
-                skipAppRateLimits: true,
               },
             );
             const sections = result.script.split(/\r?\n\s*\r?\n/).map((section) => section.trim()).filter(Boolean);
@@ -396,7 +394,6 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
                 signal: request.signal,
                 cacheTtlSeconds: 0,
                 onlyProvider: "gemini",
-                skipAppRateLimits: true,
               },
             );
             return Response.json(
@@ -433,7 +430,6 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
                 // Script generation uses Gemini only. No cross-provider or paid fallback.
                 onlyProvider: "gemini",
                 // Access is enforced by the Cloudflare Worker account-members policy; provider-native free quotas remain authoritative.
-                skipAppRateLimits: true,
               },
             );
             return Response.json(

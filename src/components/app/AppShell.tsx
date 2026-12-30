@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const side = (
     <nav aria-label={language === "en" ? "Main navigation" : "အဓိက လမ်းညွှန်မီနူး"} className="flex flex-col gap-1 px-3 pb-5">
-      <p className="px-3 pb-2 pt-3 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Workspace" : "Workspace"}</p>
+      <p className="px-3 pb-2 pt-3 text-xs font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Workspace" : "Workspace"}</p>
       <Link to="/" aria-current={isActive("/") ? "page" : undefined} onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
         <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10"><ChevronRight className="h-4 w-4 text-primary" /></span>
         <span>{language === "en" ? "Home" : "ပင်မစာမျက်နှာ"}</span>
@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Bookmark className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Saved Results" : "သိမ်းဆည်းထားသည်များ"}</span>
       </Link>
       <div className="my-3 h-px bg-sidebar-border" />
-      <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Creator Tools" : "Creator Tools"}</p>
+      <p className="px-3 pb-1 text-xs font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Creator Tools" : "Creator Tools"}</p>
       {([
         { to: "/ideas", icon: Sparkles, en: "Gaming Creator Studio", my: "Gaming Creator Studio" },
         { to: "/voiceover", icon: AudioLines, en: "AI Voice-over Studio", my: "AI Voice-over Studio" },
@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
       ))}
       <div className="my-3 h-px bg-sidebar-border" />
-      <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Account" : "အကောင့်"}</p>
+      <p className="px-3 pb-1 text-xs font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Account" : "အကောင့်"}</p>
       <Link to="/settings" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/settings") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
         <UserRound className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Profile & Settings" : "Profile နှင့် ဆက်တင်"}</span>
       </Link>
@@ -148,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const brand = (
     <div className="mx-4 mb-3 mt-4 flex items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar-accent/25 px-3 py-3">
       <span className="app-brand-mark grid h-9 w-9 shrink-0 place-items-center rounded-xl"><Gamepad2 className="h-5 w-5" /></span>
-      <div className="min-w-0"><p className="truncate text-xs font-extrabold tracking-wide text-foreground">MY GAMING AI AGENT</p><p className="mt-0.5 text-[10px] text-muted-foreground">{language === "en" ? "Creator workspace" : "Creator Workspace"}</p></div>
+      <div className="min-w-0"><p className="truncate text-xs font-extrabold tracking-wide text-foreground">MY GAMING AI AGENT</p><p className="mt-0.5 text-xs text-muted-foreground">{language === "en" ? "Creator workspace" : "Creator Workspace"}</p></div>
     </div>
   );
 
@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {brand}
         <div className="mx-5 h-px bg-sidebar-border" />
         {side}
-        <div className="px-5 pb-5 pt-2 text-[9px] font-medium tracking-wide text-muted-foreground/50">BURMA GAMEPLAY CREATOR</div>
+        <div className="px-5 pb-5 pt-2 text-xs font-medium tracking-wide text-muted-foreground/50">BURMA GAMEPLAY CREATOR</div>
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -178,14 +178,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3">
             <button ref={menuButtonRef} type="button" aria-label={language === "en" ? "Open menu" : "Menu ဖွင့်ရန်"} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? "mobile-navigation-drawer" : undefined} className="btn btn-ghost p-2 lg:hidden" onClick={() => setOpen(true)}><Menu className="h-5 w-5" aria-hidden="true" /></button>
             <div className="hidden lg:block">
-              <p className="font-display text-[10px] font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Platform" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</p>
+              <p className="font-display text-xs font-bold uppercase tracking-[.2em] text-muted-foreground">{language === "en" ? "Esports Creator Platform" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}</p>
               <p className="text-sm font-semibold text-foreground">{labels[path] ?? nav.find((item) => isActive(item.to))?.label ?? "Creator Workspace"}</p>
             </div>
             <span className="font-display text-sm font-extrabold tracking-wide lg:hidden">MY GAMING <span className="text-primary">AI AGENT</span></span>
           </div>
           <div className="creator-mode-pill flex items-center gap-2 rounded-full px-3 py-1.5">
             <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.95)]" />
-            <span className="text-[10px] font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
+            <span className="text-xs font-bold uppercase tracking-[.15em] text-primary">{language === "en" ? "Creator Mode" : "ဖန်တီးသူ Mode"}</span>
           </div>
         </header>
         <main id="main-content" tabIndex={-1} className="app-main mx-auto w-full flex-1 p-4 sm:p-6 lg:p-8">

@@ -1579,7 +1579,7 @@ export function Page() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">{en ? template.labelEn : template.labelMy}</span>
-                  <span className="text-[11px] text-muted-foreground">4 Beats</span>
+                  <span className="text-xs text-muted-foreground">4 Beats</span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{en ? template.descEn : template.descMy}</p>
               </button>
@@ -1610,7 +1610,7 @@ export function Page() {
               <label key={beat.key} className="block space-y-1.5 rounded-xl border border-border bg-background/50 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{beat.step} · {en ? beat.labelEn : beat.labelMy}</span>
-                  <span className="tabular-nums text-[11px] text-muted-foreground">{recapBeats[beat.key].length}</span>
+                  <span className="tabular-nums text-xs text-muted-foreground">{recapBeats[beat.key].length}</span>
                 </div>
                 <textarea
                   disabled={busy !== null}
@@ -1753,7 +1753,7 @@ export function Page() {
               </button>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground">{en ? "Plays via your device's built-in TTS for rehearsal only (browsers do not export SpeechSynthesis to a WAV file). Use Record or Import Audio above to create a downloadable WAV file." : "စက်တွင်း Built-in TTS ဖြင့် အစမ်းနားထောင်ရန်သာ ဖြစ်ပါသည် (Browser က SpeechSynthesis ကို WAV အဖြစ် မထုတ်ပေးပါ)။ WAV ဖိုင်လိုပါက အပေါ်မှ မိုက်ကရိုဖုန်းအသံသွင်းခြင်း သို့မဟုတ် Audio ဖိုင်တင်ခြင်းကို သုံးပါ။"}</p>
+          <p className="text-xs text-muted-foreground">{en ? "Plays via your device's built-in TTS for rehearsal only (browsers do not export SpeechSynthesis to a WAV file). Use Record or Import Audio above to create a downloadable WAV file." : "စက်တွင်း Built-in TTS ဖြင့် အစမ်းနားထောင်ရန်သာ ဖြစ်ပါသည် (Browser က SpeechSynthesis ကို WAV အဖြစ် မထုတ်ပေးပါ)။ WAV ဖိုင်လိုပါက အပေါ်မှ မိုက်ကရိုဖုန်းအသံသွင်းခြင်း သို့မဟုတ် Audio ဖိုင်တင်ခြင်းကို သုံးပါ။"}</p>
         </div>
         </section>
       </details>
@@ -1789,7 +1789,7 @@ export function Page() {
                   <span className="block text-sm font-semibold">{template.title}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
                   {selected && (
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground">
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-bold text-primary-foreground">
                       <Check className="h-3 w-3" aria-hidden="true" />
                       {en ? "Selected" : "ရွေးထားသည်"}
                     </span>
@@ -1812,7 +1812,7 @@ export function Page() {
               return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
                 <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
-                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-[10px] font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
+                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
               </button>;
             })}
           </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
@@ -1836,7 +1836,7 @@ export function Page() {
 
       <section id="recap-voice-deck" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-400/10 text-cyan-300"><Mic2 className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "02 · Full Script & Voice-over" : "၀၂ · Script အပြည့်အစုံနှင့် အသံထုတ်ရန်"}</h2><p className="text-xs text-muted-foreground">{en ? "Fine-tune the full script, pick a recap voice preset, and generate audio." : "Script ကို စိတ်ကြိုက်ပြင်ပြီး Recap အသံပုံစံရွေးကာ အသံဖိုင်ထုတ်ပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea ref={scriptInputRef} disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-[11px] text-muted-foreground">
+        <label className="block space-y-2 text-sm font-medium">{en ? "Voice-over script" : "အသံဖတ်မည့် Script"}<textarea ref={scriptInputRef} disabled={busy !== null} className="field min-h-44 w-full" maxLength={20000} value={script} onChange={(event) => updateScript(event.target.value)} placeholder={en ? "Your script will appear here. You can also type or paste text directly..." : "AI ရေးပေးထားတဲ့ Script ဒီမှာပေါ်လာပါမယ်။ ကိုယ်တိုင်လည်း ရေးထည့်နိုင်ပါတယ်..."}/><span className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
           <span>{script.length.toLocaleString()}/20,000 {en ? "characters" : "စာလုံး"}</span>
           <span className="inline-flex items-center gap-1 tabular-nums"><Clock3 className="h-3 w-3"/>{en ? "Estimated" : "ခန့်မှန်း"} {formatAudioTime(estimatedSeconds)} · {en ? "approximate" : "ခန့်မှန်းချက်သာ"}</span>
         </span></label>
@@ -1855,7 +1855,7 @@ export function Page() {
                   className={`rounded-lg border p-2.5 text-left transition ${active ? "border-primary bg-primary/10" : "border-border bg-background/60 hover:border-primary/60"}`}
                 >
                   <div className="text-xs font-semibold">{en ? preset.labelEn : preset.labelMy}</div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">{en ? preset.descEn : preset.descMy}</div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">{en ? preset.descEn : preset.descMy}</div>
                 </button>
               );
             })}
@@ -1867,7 +1867,7 @@ export function Page() {
           <div className="flex flex-wrap gap-2">
             {([{tag:"<short pause>",label:en?"Short pause":"ခဏနား"},{tag:"<long pause>",label:en?"Long pause":"ကြာကြာနား"},{tag:"<breath>",label:en?"Breath":"အသက်ရှူသံ"},{tag:"<laugh>",label:en?"Laugh":"ရယ်သံ"}] as const).map((item) => <button key={item.tag} type="button" disabled={busy !== null} onClick={() => insertSpeechTag(item.tag)} className="rounded-md border border-border px-2.5 py-1.5 text-xs hover:border-primary disabled:opacity-50">{item.label}</button>)}
           </div>
-          <p className="text-[11px] text-muted-foreground">{en ? "Gemini recognizes these English inline tags for pauses and human vocalizations. They are not spoken as ordinary words." : "Gemini က Pause နဲ့ လူ့အသံဆိုင်ရာ English Tag တွေကို အသံညွှန်ကြားချက်အဖြစ် ဖတ်ရှုနိုင်ပါတယ်။ ပုံမှန်စကားလုံးလို ဖတ်မှာမဟုတ်ပါ။"}</p>
+          <p className="text-xs text-muted-foreground">{en ? "Gemini recognizes these English inline tags for pauses and human vocalizations. They are not spoken as ordinary words." : "Gemini က Pause နဲ့ လူ့အသံဆိုင်ရာ English Tag တွေကို အသံညွှန်ကြားချက်အဖြစ် ဖတ်ရှုနိုင်ပါတယ်။ ပုံမှန်စကားလုံးလို ဖတ်မှာမဟုတ်ပါ။"}</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -1880,7 +1880,7 @@ export function Page() {
 
         <label className="block space-y-1 text-sm font-medium">{en ? "Custom delivery direction (optional)" : "ကိုယ်ပိုင် အသံပြောဟန်ညွှန်ကြားချက် (မဖြစ်မနေ မဟုတ်ပါ)"}
           <textarea disabled={busy !== null} className="field min-h-20 w-full" maxLength={180} value={customStyle} onChange={(event) => { setCustomStyle(event.target.value); clearAudio(); }} placeholder={en ? "Example: Speak clearly at a slightly fast pace, with confident and excited esports energy." : "ဥပမာ - စကားလုံးတိုင်းကို ရှင်းလင်းစွာ၊ အနည်းငယ်မြန်ဆန်ပြီး ယုံကြည်မှုရှိတဲ့ Esports Commentator ဟန်နဲ့ ပြောပါ။"} />
-          <span className="block text-[11px] text-muted-foreground">{customStyle.length}/180 · {en ? "Controls delivery, pace and expression; keep the script as the exact words to speak." : "အသံပြောဟန်၊ အမြန်နှုန်းနဲ့ ခံစားချက်ကို ထိန်းညှိရန်ဖြစ်ပြီး Script ထဲမှာ ဖတ်စေချင်တဲ့ စကားလုံးတွေသာ ထားပါ။"}</span>
+          <span className="block text-xs text-muted-foreground">{customStyle.length}/180 · {en ? "Controls delivery, pace and expression; keep the script as the exact words to speak." : "အသံပြောဟန်၊ အမြန်နှုန်းနဲ့ ခံစားချက်ကို ထိန်းညှိရန်ဖြစ်ပြီး Script ထဲမှာ ဖတ်စေချင်တဲ့ စကားလုံးတွေသာ ထားပါ။"}</span>
         </label>
 
         <div className="flex flex-wrap gap-2">
@@ -1978,7 +1978,7 @@ export function Page() {
           <div className="flex items-center gap-2 font-semibold text-sm"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure, pronunciation & QA tools" : "Script ခွဲစီခြင်း၊ အသံထွက်နှင့် QA စစ်ဆေးမှု"}</div>
           <label className="block space-y-1 text-sm font-medium">{en ? "Pronunciation guide (optional)" : "အသံထွက်လမ်းညွှန် (မဖြစ်မနေ မဟုတ်ပါ)"}
             <textarea disabled={busy !== null} className="field min-h-16 w-full" maxLength={80} value={pronunciationGuide} onChange={(event) => { setPronunciationGuide(event.target.value); clearAudio(); }} placeholder={en ? "Example: Shangguan = Shang-gwan; Xiao Qiao = Shyao Chyao" : "ဥပမာ - Shangguan နဲ့ Xiao Qiao တို့ရဲ့ အသံထွက်ကို ဘယ်လိုဖတ်ရမယ်ဆိုတာ ရေးပါ။"} />
-            <span className="block text-[11px] text-muted-foreground">{pronunciationGuide.length}/80 · {en ? "Short names and pronunciation hints only." : "Hero အမည်နဲ့ အသံထွက်ညွှန်ကြားချက်တိုတို ထည့်ပါ။"}</span>
+            <span className="block text-xs text-muted-foreground">{pronunciationGuide.length}/80 · {en ? "Short names and pronunciation hints only." : "Hero အမည်နဲ့ အသံထွက်ညွှန်ကြားချက်တိုတို ထည့်ပါ။"}</span>
           </label>
           <label className="block space-y-1 text-sm font-medium">{en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
             <textarea
@@ -1990,7 +1990,7 @@ export function Page() {
               placeholder={en ? "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One" : "Shangguan => ရှန်ကွမ်\nXiao Qiao => ရှောင်ချောင်\nSkill 1 => Skill One"}
               aria-label={en ? "Reusable pronunciation dictionary" : "ထပ်ခါသုံးနိုင်တဲ့ အသံထွက်အဘိဓာန်"}
             />
-            <span className="block text-[11px] text-muted-foreground">{en ? "One rule per line: original text => spoken form. Applied to TTS only; your visible script stays unchanged. Saved in this browser and reused across projects." : "တစ်ကြောင်းလျှင် စည်းမျဉ်းတစ်ခု — မူရင်းစာသား => ဖတ်စေလိုသောပုံစံ။ TTS အသံထုတ်ရာမှာသာ ပြောင်းပြီး မူရင်း Script ကို မပြောင်းပါ။"}</span>
+            <span className="block text-xs text-muted-foreground">{en ? "One rule per line: original text => spoken form. Applied to TTS only; your visible script stays unchanged. Saved in this browser and reused across projects." : "တစ်ကြောင်းလျှင် စည်းမျဉ်းတစ်ခု — မူရင်းစာသား => ဖတ်စေလိုသောပုံစံ။ TTS အသံထုတ်ရာမှာသာ ပြောင်းပြီး မူရင်း Script ကို မပြောင်းပါ။"}</span>
             {pronunciationDictionary.errors.length > 0
               ? <ul role="alert" className="list-disc pl-5 text-xs text-destructive">{pronunciationDictionary.errors.map((error) => <li key={error}>{error}</li>)}</ul>
               : <p role="status" className="text-xs text-muted-foreground">{en ? `${pronunciationDictionary.entries.length} rule(s) configured · ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} substitution(s) match this script.` : `စည်းမျဉ်း ${pronunciationDictionary.entries.length} ခု သိမ်းထားသည် · ဒီ Script ထဲတွင် အစားထိုးမည့်နေရာ ${pronunciationPreview?.replacements.reduce((sum, item) => sum + item.count, 0) ?? 0} ခု တွေ့သည်။`}</p>}

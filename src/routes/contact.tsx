@@ -193,7 +193,7 @@ function ContactPage() {
           {filtered.map((item) => (
             <details key={item.id} className="group rounded-xl border border-border p-3">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
-                <span className="min-w-0"><span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-primary">{en ? item.categoryEn : item.category}</span>{en ? item.questionEn : item.question}</span>
+                <span className="min-w-0"><span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-primary">{en ? item.categoryEn : item.category}</span>{en ? item.questionEn : item.question}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
               </summary>
               <div className="mt-3 space-y-3 border-t border-border pt-3">
@@ -240,7 +240,7 @@ function ContactPage() {
         </div>
 
         {askedQuestion && <div className="rounded-xl border border-border p-3">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-primary">{en ? "Your question" : "မေးထားသော မေးခွန်း"}</p>
+          <p className="mb-1 text-xs font-bold uppercase tracking-wide text-primary">{en ? "Your question" : "မေးထားသော မေးခွန်း"}</p>
           <p className="text-sm font-medium">{askedQuestion}</p>
         </div>}
         {busy && <NeonLoading variant="ai" label={en ? "Preparing an answer..." : "အဖြေပြင်ဆင်နေပါတယ်..."} caption={en ? "The AI assistant is preparing a response" : "AI အကူက အဖြေကို ပြင်ဆင်နေပါသည်"} />}

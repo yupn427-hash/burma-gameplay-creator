@@ -164,7 +164,7 @@ function Home() {
         <CrossfadeHeroArtwork />
         <div className="relative z-10 flex min-h-[290px] flex-col justify-between sm:min-h-[310px]">
           <div className="max-w-2xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[10px] font-bold tracking-[.2em] text-primary backdrop-blur">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold tracking-[.2em] text-primary backdrop-blur">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
               MY GAMING AI AGENT <span className="text-white/40">/</span> CREATOR COMMAND CENTER
             </div>
@@ -180,7 +180,7 @@ function Home() {
               </Link>
             </div>
           </div>
-          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/15 pt-5 text-[10px] font-bold tracking-[.15em] text-slate-300 sm:mt-5">
+          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/15 pt-5 text-xs font-bold tracking-[.15em] text-slate-300 sm:mt-5">
             <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> IDEAS & SCRIPTS</span>
             <span className="inline-flex items-center gap-2"><Gamepad2 className="h-4 w-4 text-cyan-300" /> HERO KNOWLEDGE</span>
           </div>
@@ -219,11 +219,11 @@ function Home() {
                       <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
                     )}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/85 to-transparent" />
-                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-[10px] font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
-                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-[10px] font-semibold text-white/90">{item.game}</span>
+                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
+                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-white/90">{item.game}</span>
                   </div>
                   <div className="flex flex-1 flex-col p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>
+                    <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>
                     <h3 className="mt-1 font-display text-base font-bold text-primary">{item.hero}</h3>
                     <p className="mt-2 flex-1 text-xs leading-6 text-muted-foreground">{item.description}</p>
                     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
@@ -267,7 +267,7 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-[10px] font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
         </div>
         <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
           {TOOL_CARDS.map((tool) => (
@@ -287,9 +287,9 @@ function Home() {
           <h2 className="mt-2 text-lg font-bold">{en ? "A simple workflow. Better content." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး Content ပိုကောင်းအောင် ဖန်တီးပါ"}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{en ? "Move from an idea to a publish-ready plan." : "Idea တစ်ခုကနေ ထုတ်ဝေရန်အသင့် Content အထိ စနစ်တကျ လုပ်ဆောင်ပါ။"}</p>
           <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Pick your angle" : "အကြောင်းအရာရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Choose a game, hero, and audience." : "Game၊ Hero နဲ့ ပရိသတ်ကို သတ်မှတ်ပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 02</span><Sparkles className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Build with AI" : "AI နဲ့ဖန်တီးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Generate a hook, script, and caption." : "Hook၊ Script နဲ့ Caption ဖန်တီးပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-[10px] font-bold tracking-widest text-primary">STEP 03</span><CheckCircle2 className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review & publish" : "စစ်ဆေးပြီး တင်ဆက်ပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Polish your edit and plan the post." : "ပြန်လည်စစ်ဆေးပြီး တင်မည့်အချိန် စီစဉ်ပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Pick your angle" : "အကြောင်းအရာရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Choose a game, hero, and audience." : "Game၊ Hero နဲ့ ပရိသတ်ကို သတ်မှတ်ပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 02</span><Sparkles className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Build with AI" : "AI နဲ့ဖန်တီးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Generate a hook, script, and caption." : "Hook၊ Script နဲ့ Caption ဖန်တီးပါ။"}</p></li>
+            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 03</span><CheckCircle2 className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review & publish" : "စစ်ဆေးပြီး တင်ဆက်ပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Polish your edit and plan the post." : "ပြန်လည်စစ်ဆေးပြီး တင်မည့်အချိန် စီစဉ်ပါ။"}</p></li>
           </ol>
         </div>
         <div className="esports-panel flex flex-col p-5 sm:p-6">
@@ -304,13 +304,13 @@ function Home() {
                   "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia",
                   "/saved": "Saved Results", "/settings": "Settings",
                 } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
-                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">{item.visits}</span>
+                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary">{item.visits}</span>
               </Link>
             )) : (
               <p className="col-span-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs leading-5 text-muted-foreground">{en ? "Your frequently used tools will appear here after you visit them." : "Tool တွေကို ဝင်ရောက်အသုံးပြုပြီးနောက် ဒီနေရာမှာ အလိုအလျောက် ပေါ်လာပါမယ်။"}</p>
             )}
           </div>
-          <p className="mt-3 text-[10px] text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
+          <p className="mt-3 text-xs text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
         </div>
       </section></div></details>
       <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Community & updates" : "Community နှင့် Update များ"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
