@@ -55,7 +55,7 @@ function makeTask() {
   };
 }
 
-let claimed = false;
+let pendingTasks: ReturnType<typeof makeTask>[] = [];
 let usageRows: Array<Record<string, unknown>> = [];
 let taskUpdates: Array<Record<string, unknown>> = [];
 let savedProjects = 0;
@@ -69,7 +69,7 @@ function response(value: unknown, status = 200): Response {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  claimed = false;
+  pendingTasks = [makeTask()];
   usageRows = [];
   taskUpdates = [];
   savedProjects = 0;
@@ -79,9 +79,8 @@ beforeEach(() => {
 
     if (url.pathname.endsWith("/rpc/schedule_due_creator_agent_tasks")) return response(0);
     if (url.pathname.endsWith("/rpc/claim_creator_agent_task")) {
-      if (claimed) return response([]);
-      claimed = true;
-      return response([makeTask()]);
+      const nextTask = pendingTasks.shift();
+      return response(nextTask ? [nextTask] : []);
     }
     if (url.pathname.endsWith("/ai_usage_events")) return response([]);
     if (url.pathname.endsWith("/creator_agent_task_usage") && method === "GET") return response(usageRows);
@@ -121,6 +120,25 @@ describe("runCreatorAgentAutomation", () => {
     expect(usageRows[0]).toMatchObject({ request_index: 1, user_id: makeTask().user_id });
     expect(savedProjects).toBe(1);
     expect(taskUpdates.at(-1)).toMatchObject({ status: "completed" });
+  });
+
+  it("processes a bounded batch of two queued tasks in one scheduled invocation", async () => {
+    pendingTasks = [
+      makeTask(),
+      { ...makeTask(), id: "e6f301e6-6a4f-4e2b-87d5-bd78b8bb3b7a" },
+    ];
+
+    const result = await runCreatorAgentAutomation({
+      SUPABASE_URL: "https://example.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "service-role-test-key",
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.processed).toBe(2);
+    expect(result.completed).toBe(2);
+    expect(askJson).toHaveBeenCalledTimes(2);
+    expect(savedProjects).toBe(2);
+    expect(taskUpdates.filter((update) => update.status === "completed")).toHaveLength(2);
   });
 
   it("defers before calling the model when the daily request limit is already reached", async () => {
