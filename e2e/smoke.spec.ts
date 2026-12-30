@@ -66,7 +66,8 @@ test("Hero Encyclopedia exposes only the three supported Global games on mobile"
   await expect(gameSelect.locator("option").nth(1)).toHaveText("Mobile Legends: Bang Bang — Global");
   await expect(gameSelect.locator("option").nth(2)).toHaveText("Honor of Kings — Global");
 
-  await expect(page.getByRole("textbox").first()).toHaveAttribute("placeholder", /Pudge, Layla, Shangguan/);
+  await expect(page.getByRole("textbox").first()).toHaveAttribute("placeholder", /Xiao Qiao/);
+  await expect(page.getByRole("button", { name: "Arthur" })).toBeVisible();
   const dimensions = await page.evaluate(() => ({
     viewportWidth: document.documentElement.clientWidth,
     documentWidth: document.documentElement.scrollWidth,

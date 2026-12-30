@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight, Gamepad2 } from "lucide-react";
+import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight, Gamepad2, Sparkles, AudioLines, BookOpen } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -117,9 +117,20 @@ export function AppShell({ children }: { children: ReactNode }) {
         <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10"><ChevronRight className="h-4 w-4 text-primary" /></span>
         <span>{language === "en" ? "Home" : "ပင်မစာမျက်နှာ"}</span>
       </Link>
-      <Link to="/saved" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/saved") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+      <Link to="/saved" aria-current={isActive("/saved") ? "page" : undefined} onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/saved") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
         <Bookmark className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "Saved Results" : "သိမ်းဆည်းထားသည်များ"}</span>
       </Link>
+      <div className="my-3 h-px bg-sidebar-border" />
+      <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Creator Tools" : "Creator Tools"}</p>
+      {([
+        { to: "/ideas", icon: Sparkles, en: "Gaming Creator Studio", my: "Gaming Creator Studio" },
+        { to: "/voiceover", icon: AudioLines, en: "AI Voice-over Studio", my: "AI Voice-over Studio" },
+        { to: "/encyclopedia", icon: BookOpen, en: "Hero Encyclopedia", my: "Hero Encyclopedia" },
+      ] as const).map((item) => (
+        <Link key={item.to} to={item.to} aria-current={isActive(item.to) ? "page" : undefined} onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive(item.to) ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
+          <item.icon className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? item.en : item.my}</span>
+        </Link>
+      ))}
       <div className="my-3 h-px bg-sidebar-border" />
       <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">{language === "en" ? "Account" : "အကောင့်"}</p>
       <Link to="/settings" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/settings") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
@@ -131,10 +142,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link to="/about" onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive("/about") ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
         <Info className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? "About" : "အကြောင်းအရာ"}</span>
       </Link>
-      <div className="mx-2 mt-5 rounded-xl border border-sidebar-border bg-sidebar-accent/30 p-3">
-        <p className="text-xs font-semibold text-foreground">{language === "en" ? "Creator tools live on Home" : "Creator Tools များကို ပင်မစာမျက်နှာတွင် ကြည့်ပါ"}</p>
-        <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{language === "en" ? "Open the home dashboard to launch your tools." : "Tool များကို ဖွင့်ရန် Home Dashboard ကို အသုံးပြုပါ။"}</p>
-      </div>
     </nav>
   );
 

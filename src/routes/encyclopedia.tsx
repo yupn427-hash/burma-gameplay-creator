@@ -81,6 +81,12 @@ function getOfficialLoreLinks(gameName: string, heroName: string) {
   return game.links;
 }
 
+const FEATURED_HEROES: Record<string, string[]> = {
+  "Dota 2": ["Pudge", "Anti-Mage", "Invoker", "Axe", "Crystal Maiden", "Juggernaut"],
+  "Mobile Legends: Bang Bang": ["Layla", "Miya", "Alucard", "Gusion", "Fanny", "Tigreal"],
+  "Honor of Kings": ["Xiao Qiao", "Arthur", "Diaochan", "Li Bai", "Hou Yi", "Angela"],
+};
+
 function Page() {
   const { game: presetGame, hero: presetHero } = Route.useSearch();
   const [game, setGame] = useState(resolveSupportedHeroGame(presetGame)?.canonicalName ?? "Honor of Kings");
@@ -126,13 +132,23 @@ function Page() {
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
-            <input className="field w-full" value={hero} onChange={(e) => { setHero(e.target.value); task.reset(); compareTask.reset(); }} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={language === "en" ? "e.g. Pudge, Layla, Shangguan" : "ဥပမာ - Pudge, Layla, Shangguan"} />
+            <input className="field w-full" value={hero} onChange={(e) => { setHero(e.target.value); task.reset(); compareTask.reset(); }} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={(language === "en" ? "e.g. " : "ဥပမာ - ") + (FEATURED_HEROES[game]?.[0] ?? "Pudge")} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <LanguageSwitch value={language} onChange={(next) => { setLanguage(next); task.reset(); compareTask.reset(); }} />
           <RunButton status={task.status} label={language === "en" ? "Search" : "ရှာဖွေမယ်"} onClick={run} onCancel={task.cancel} />
         </div>
+        {!entry && task.status !== "loading" && (
+          <div>
+            <p className="mb-2 text-xs font-semibold text-muted-foreground">{language === "en" ? "Popular heroes — tap to explore" : "လူကြိုက်များသော Hero များ — နှိပ်ပြီး လေ့လာပါ"}</p>
+            <div className="flex flex-wrap gap-2">
+              {(FEATURED_HEROES[game] ?? []).map((name) => (
+                <button key={name} type="button" className="btn btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => { setHero(name); compareTask.reset(); void task.run(game.trim(), name, language); }}>{name}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Dota 2, MLBB and Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Dota 2၊ MLBB နဲ့ Honor of Kings Global သုံးမျိုးကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
       </div>
 
