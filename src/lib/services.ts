@@ -52,6 +52,72 @@ export type ContentPackageItem = {
   hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
 };
 
+export type CreatorAgentProject = {
+  id: string;
+  createdAt: string;
+  input: ContentPackageInput;
+  planIdeas: string[];
+  items: ContentPackageItem[];
+  qualityScore: number;
+  qualityIssues: Array<{ packageIndex: number; field: string; message: string }>;
+  audioBlob?: Blob;
+  thumbnailBlob?: Blob;
+  voiceStatus: "generated" | "unavailable" | "skipped";
+  voiceMessage: string;
+};
+
+export async function saveCreatorAgentCloudProject(project: CreatorAgentProject): Promise<void> {
+  const { supabase, uid } = await currentUserId();
+  const { audioBlob: _audioBlob, thumbnailBlob: _thumbnailBlob, ...cloudProject } = project;
+  const game = `AI_RESULT|CREATOR_AGENT|${project.id}`;
+  const idea = JSON.stringify(cloudProject);
+  const existing = await supabase.from("content_ideas").select("id").eq("user_id", uid).eq("game", game).maybeSingle();
+  if (existing.error) throw new Error("Cloud Project ကို စစ်ဆေးမရပါ: " + existing.error.message);
+  const result = existing.data
+    ? await supabase.from("content_ideas").update({ idea }).eq("user_id", uid).eq("id", existing.data.id)
+    : await supabase.from("content_ideas").insert({ user_id: uid, game, idea });
+  if (result.error) throw new Error("Cloud Project သိမ်းမရပါ: " + result.error.message);
+}
+
+export async function loadCreatorAgentCloudProjects(): Promise<CreatorAgentProject[]> {
+  const { supabase, uid } = await currentUserId();
+  const rows: Array<{ idea: string }> = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("content_ideas")
+      .select("idea")
+      .eq("user_id", uid)
+      .like("game", "AI_RESULT|CREATOR_AGENT|%")
+      .order("created_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("Cloud Project History ကို ဖတ်မရပါ: " + error.message);
+    rows.push(...(data ?? []));
+    if (!data || data.length < pageSize) break;
+  }
+
+  const projects: CreatorAgentProject[] = [];
+  for (const row of rows) {
+    try {
+      const value: unknown = JSON.parse(row.idea);
+      if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+      const project = value as CreatorAgentProject;
+      if (typeof project.id !== "string" || typeof project.createdAt !== "string" ||
+          !project.input || !Array.isArray(project.items) || project.items.length !== 5) continue;
+      projects.push({
+        ...project,
+        audioBlob: undefined,
+        thumbnailBlob: undefined,
+        voiceStatus: project.voiceStatus === "generated" ? "unavailable" : project.voiceStatus,
+        voiceMessage: project.voiceStatus === "generated" ? "အသံဖိုင်သည် မူလ Browser ထဲတွင်သာ ရှိပါသည်။" : project.voiceMessage,
+      });
+    } catch {
+      continue;
+    }
+  }
+  return projects;
+}
+
 export async function generateContentPackage(input: ContentPackageInput, signal?: AbortSignal, repairNotes?: string): Promise<ContentPackageItem[]> {
   need(input.game.trim(), input.language === "en" ? "Enter a game name." : "ဂိမ်းအမည် ထည့်ပါ။");
   need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
