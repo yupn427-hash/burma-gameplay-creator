@@ -97,7 +97,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   border-radius: var(--radius-md); padding: .6rem 1.1rem; font-weight: 600; font-size: .9rem;
   transition: all .15s; cursor: pointer;
-  &:disabled { opacity: .55; cursor: not-allowed; }
+  &:disabled { opacity: .55; cursor: not-allowed; border: 1px solid var(--border); }
 }
 @utility btn-primary {
   background: var(--primary); color: var(--primary-foreground);
@@ -285,6 +285,9 @@
   img, video { max-width: 100%; }
   h1, h2, h3, h4 { text-wrap: balance; }
   p { text-wrap: pretty; }
+  /* Burmese stacked diacritics need extra leading at small sizes */
+  .text-xs { line-height: 1.9; }
+  .text-sm { line-height: 1.85; }
 }
 .panel {
   background: linear-gradient(145deg, color-mix(in oklab, var(--card) 98%, white 2%), var(--card));

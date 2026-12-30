@@ -149,7 +149,6 @@ function Page() {
           <p className="max-w-2xl text-xs leading-[1.8] text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
           <div className="studio-generate-wrap"><RunButton onCancel={task.cancel} status={task.status} label={en ? "Generate Content" : "Content ဖန်တီးရန်"} disabled={!game.trim() || !topic.trim()} onClick={generate} /></div>
         </div>
-        <p className="text-xs text-muted-foreground">{en ? "The AI creates 5 different packages. Each includes an idea, hook, recording sequence, script, caption, 8 hashtags, CTA, and platform-specific adaptation." : "AI က မတူညီတဲ့ Content Package ၅ ခု ဖန်တီးပေးမယ်။ တစ်ခုချင်းစီမှာ Idea၊ Hook၊ ရိုက်ကူးရန်အဆင့်များ၊ Script၊ Caption၊ Hashtag ၈ ခု၊ CTA နဲ့ Platform အလိုက် ပြင်ဆင်ချက် ပါဝင်မယ်။"}</p>
       </section>
 
       <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
