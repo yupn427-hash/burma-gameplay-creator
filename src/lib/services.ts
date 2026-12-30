@@ -144,13 +144,12 @@ export async function loadCreatorAgentCloudProjects(): Promise<CreatorAgentProje
   return projects;
 }
 
-export async function generateContentPackage(input: ContentPackageInput, signal?: AbortSignal, repairNotes?: string, agentMode = false): Promise<ContentPackageItem[]> {
+export async function generateContentPackage(input: ContentPackageInput, signal?: AbortSignal, repairNotes?: string): Promise<ContentPackageItem[]> {
   need(input.game.trim(), input.language === "en" ? "Enter a game name." : "ဂိမ်းအမည် ထည့်ပါ။");
   need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
   return (await aiContentPackage({ data: {
     ...input, game: input.game.trim(), topic: input.topic.trim(), audience: input.audience.trim() || "Gaming viewers",
     ...(repairNotes?.trim() ? { repairNotes: repairNotes.trim().slice(0, 1600) } : {}),
-    ...(agentMode ? { agentMode: true } : {}),
   }, signal })).items;
 }
 
