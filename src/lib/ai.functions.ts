@@ -173,6 +173,7 @@ export const aiContentPackage = createServerFn({ method: "POST" })
     duration: z.enum(["15", "30", "60", "90"]).default("30"),
     tone: z.enum(["funny", "competitive", "professional", "friendly"]).default("competitive"),
     language: z.enum(["my", "en"]).default("my"),
+    repairNotes: z.string().trim().max(1600).optional(),
   }).parse(d))
   .handler(async ({ data }) => askJson<{
     items: {
@@ -198,6 +199,7 @@ export const aiContentPackage = createServerFn({ method: "POST" })
     `${enhanceGamingBrief({ ...data, platform: data.platform === "both" ? "TikTok and Facebook Reels" : data.platform === "tiktok" ? "TikTok" : "Facebook Reels" })}
 
 Create exactly 5 complete, ready-to-record gaming short-video content packages.
+${data.repairNotes ? `BOUNDED QA REPAIR REQUEST (apply these corrections while preserving the creator brief): ${data.repairNotes}` : ""}
 Game: ${data.game}
 Topic / creator direction: ${data.topic}
 Target audience: ${data.audience}
