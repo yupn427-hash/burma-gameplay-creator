@@ -7,7 +7,7 @@ const input: ContentPackageInput = {
   topic: "Shangguan gameplay",
   audience: "မြန်မာ Gaming ပရိသတ်",
   platform: "both",
-  duration: "30",
+  duration: "90",
   tone: "competitive",
   language: "my",
 };
