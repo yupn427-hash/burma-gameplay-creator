@@ -52,6 +52,18 @@ export type ContentPackageItem = {
   hashtags: string[]; cta: string; tiktokVersion: string; facebookVersion: string; accuracyNote: string;
 };
 
+export type CreatorAgentScriptReview = {
+  overall: "ready" | "needs_review" | "not_ready";
+  summary: string;
+  findings: Array<{
+    category: string;
+    severity: "error" | "warning" | "suggestion";
+    evidence: string;
+    explanation: string;
+    recommendation: string;
+  }>;
+};
+
 export type CreatorAgentProject = {
   id: string;
   createdAt: string;
@@ -60,6 +72,7 @@ export type CreatorAgentProject = {
   items: ContentPackageItem[];
   qualityScore: number;
   qualityIssues: Array<{ packageIndex: number; field: string; message: string }>;
+  aiReview: CreatorAgentScriptReview | null;
   audioBlob?: Blob;
   thumbnailBlob?: Blob;
   voiceStatus: "generated" | "unavailable" | "skipped";
@@ -116,6 +129,7 @@ export async function loadCreatorAgentCloudProjects(): Promise<CreatorAgentProje
           !project.input || !Array.isArray(project.items) || project.items.length !== 5) continue;
       projects.push({
         ...project,
+        aiReview: project.aiReview ?? null,
         audioBlob: undefined,
         thumbnailBlob: undefined,
         voiceStatus: project.voiceStatus === "generated" || project.voiceStatus === "unavailable" ? "unavailable" : "skipped",
