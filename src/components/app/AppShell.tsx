@@ -91,8 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const labels: Record<string, string> = language === "en" ? {
     "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/voiceover": "AI Voice-over Studio", "/ai-learning-memory": "AI Learning Memory", "/encyclopedia": "Hero Encyclopedia",
     "/settings": "Settings", "/ai-usage": "AI Usage & Limits", "/about": "About",
-    "/contact": "Contact Us · AI Help", "/growth": "Creator Growth",
-    "/captions": "Captions & Hashtags", "/saved": "Saved Results", "/account": "Account",
+    "/contact": "Contact Us · AI Help", "/saved": "Saved Results", "/account": "Account",
   } : {};
 
   const path = useRouterState({ select: (s) => s.location.pathname });
