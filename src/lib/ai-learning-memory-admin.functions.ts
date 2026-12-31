@@ -53,7 +53,7 @@ async function adminContext(accessToken: string) {
 const authSchema = z.object({ accessToken: z.string().min(20).max(4096) });
 const idSchema = z.string().uuid();
 export const listAiLearningMemories = createServerFn({ method: "POST" })
-  .inputValidator(x => authSchema.extend({ includeInactive: z.boolean().optional() }).parse(x))
+  .validator(x => authSchema.extend({ includeInactive: z.boolean().optional() }).parse(x))
   .handler(async ({ data }) => {
     const c = await adminContext(data.accessToken);
     const params = new URLSearchParams({
@@ -67,7 +67,7 @@ export const listAiLearningMemories = createServerFn({ method: "POST" })
     return await response.json() as MemoryRow[];
   });
 export const updateAiLearningMemory = createServerFn({ method: "POST" })
-  .inputValidator(x => authSchema.extend({
+  .validator(x => authSchema.extend({
     id: idSchema, task: z.string().min(1).max(80), lesson: z.string().min(30).max(1200),
     confidence: z.number().min(0).max(1), tags: z.array(z.string().max(40)).max(12), isActive: z.boolean(),
   }).parse(x))
@@ -89,7 +89,7 @@ export const updateAiLearningMemory = createServerFn({ method: "POST" })
     return { success: true, embeddingUpdated: Boolean(embedding) };
   });
 export const deleteAiLearningMemory = createServerFn({ method: "POST" })
-  .inputValidator(x => authSchema.extend({ id: idSchema }).parse(x))
+  .validator(x => authSchema.extend({ id: idSchema }).parse(x))
   .handler(async ({ data }) => {
     const c = await adminContext(data.accessToken);
     const response = await fetch(`${c.base}/rest/v1/ai_learning_memories?id=eq.${encodeURIComponent(data.id)}`, {
@@ -99,7 +99,7 @@ export const deleteAiLearningMemory = createServerFn({ method: "POST" })
     return { success: true };
   });
 export const reindexAiLearningMemories = createServerFn({ method: "POST" })
-  .inputValidator(x => authSchema.parse(x))
+  .validator(x => authSchema.parse(x))
   .handler(async ({ data }) => {
     const c = await adminContext(data.accessToken);
     if (!c.AI) throw new Error("Cloudflare Workers AI binding is unavailable.");
@@ -125,7 +125,7 @@ export const reindexAiLearningMemories = createServerFn({ method: "POST" })
     return { indexed, remainingInBatch: rows.length - indexed, scanned: rows.length };
   });
 export const searchAiLearningMemories = createServerFn({ method: "POST" })
-  .inputValidator(x => authSchema.extend({ task: z.string().min(1).max(80), query: z.string().min(2).max(1000) }).parse(x))
+  .validator(x => authSchema.extend({ task: z.string().min(1).max(80), query: z.string().min(2).max(1000) }).parse(x))
   .handler(async ({ data }) => {
     const c = await adminContext(data.accessToken);
     const embedding = await generateAiLearningEmbedding(c, data.query);
