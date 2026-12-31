@@ -78,11 +78,12 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
   const [removeImage, setRemoveImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [hasSavedImage, setHasSavedImage] = useState(false);
   const [previewUrl, setPreviewUrl] = useState("");
   const en = language === "en";
   useEffect(() => {
     setDraft(readPrefs());
-    void readImage().then((blob) => { if (blob) setFileName(language === "en" ? "Custom background image" : "ကိုယ်ပိုင် နောက်ခံပုံ"); }).catch(() => undefined);
+    void readImage().then((blob) => { if (blob) setHasSavedImage(true); }).catch(() => undefined);
   }, []);
   useEffect(() => {
     let objectUrl = "";
@@ -147,7 +148,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
           <ImagePlus className="h-4 w-4 text-primary" />{en ? "Choose custom image · up to 15 MB" : "ကိုယ်ပိုင်ပုံ ရွေးရန် · 15 MB အထိ"}
           <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => chooseFile(e.target.files?.[0])} />
         </label>
-        {fileName && <p className="text-xs text-muted-foreground">{en ? "Selected:" : "ရွေးထားသောဖိုင်:"} {fileName}</p>}
+        {(fileName || hasSavedImage) && <p className="text-xs text-muted-foreground">{en ? "Selected:" : "ရွေးထားသောဖိုင်:"} {fileName || (en ? "Custom background image" : "ကိုယ်ပိုင် နောက်ခံပုံ")}</p>}
         <p className="text-xs text-muted-foreground">{en ? "Supported: JPG, PNG, WEBP, AVIF. Stored in this browser using IndexedDB." : "JPG, PNG, WEBP, AVIF ဖိုင်များကို လက်ခံပြီး ဤ Browser ၏ IndexedDB ထဲတွင် သိမ်းဆည်းပါမည်။"}</p>
       </div>
       <div className="space-y-2">
@@ -167,7 +168,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary settings-action-btn" disabled={saving} onClick={() => void save()}>{saving ? <NeonLoading compact label={en ? "Saving..." : "သိမ်းနေသည်…"} /> : <Save className="h-4 w-4" />}{en ? "Save" : "သိမ်းရန်"}</button>
         <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
-        {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
+        {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); setHasSavedImage(false); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
       </div>
     </div>
   );
