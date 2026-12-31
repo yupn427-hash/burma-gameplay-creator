@@ -373,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               MY GAMING <span className="text-primary">AI AGENT</span>
             </span>
           </div>
-          <div className="creator-mode-pill flex items-center gap-2 rounded-full px-3 py-1.5">
+          <div className="creator-mode-pill flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5">
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,.95)]"
@@ -398,9 +398,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {(
           [
             { to: "/", icon: Home, en: "Home", my: "ပင်မ" },
-            { to: "/ideas", icon: Sparkles, en: "Studio", my: "Studio စတူဒီယို" },
+            { to: "/ideas", icon: Sparkles, en: "Studio", my: "စတူဒီယို" },
             { to: "/voiceover", icon: AudioLines, en: "Voice", my: "အသံ" },
-            { to: "/video-enhancer", icon: WandSparkles, en: "Enhance", my: "Quality မြှင့်" },
+            { to: "/video-enhancer", icon: WandSparkles, en: "Enhance", my: "မြှင့်တင်" },
             { to: "/settings", icon: Settings, en: "Settings", my: "ဆက်တင်" },
           ] as const
         ).map((item) => (

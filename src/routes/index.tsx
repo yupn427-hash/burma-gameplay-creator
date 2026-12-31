@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
   ArrowUpRight, AudioLines, BookOpen, Bookmark, CheckCircle2,
-  ChevronDown, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
+  ChevronDown, Facebook, Gamepad2, RefreshCw, Sparkles,
   Target, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -249,20 +249,6 @@ function Home() {
         )}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Lightbulb className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Create" : "ဖန်တီးပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Ideas, scripts & captions" : "Idea၊ Script၊ Caption"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><Target className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Organize" : "စနစ်တကျစီမံပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Plan, save & review" : "Plan၊ Save၊ Review"}</p></div>
-        </div>
-      </section>
 
 
       <section className="space-y-4">
