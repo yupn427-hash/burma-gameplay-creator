@@ -23,6 +23,7 @@ import { Route as IdeasRouteImport } from './routes/ideas'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as VideoEnhancerRouteImport } from './routes/video-enhancer'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
@@ -103,6 +104,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const VideoEnhancerRoute = VideoEnhancerRouteImport.update({
+  id: '/video-enhancer',
+  path: '/video-enhancer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VoiceoverRoute = VoiceoverRouteImport.update({
   id: '/voiceover',
   path: '/voiceover',
@@ -168,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
@@ -193,6 +200,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
@@ -220,6 +228,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
+  '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/saved': typeof AuthenticatedSavedRoute
@@ -247,6 +256,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/settings'
     | '/terms'
+    | '/video-enhancer'
     | '/voiceover'
     | '/account'
     | '/saved'
@@ -272,6 +282,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/settings'
     | '/terms'
+    | '/video-enhancer'
     | '/voiceover'
     | '/account'
     | '/saved'
@@ -298,6 +309,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/settings'
     | '/terms'
+    | '/video-enhancer'
     | '/voiceover'
     | '/_authenticated/account'
     | '/_authenticated/saved'
@@ -325,6 +337,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
+  VideoEnhancerRoute: typeof VideoEnhancerRoute
   VoiceoverRoute: typeof VoiceoverRoute
   ApiHeroDataRoute: typeof ApiHeroDataRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
@@ -435,6 +448,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/video-enhancer': {
+      id: '/video-enhancer'
+      path: '/video-enhancer'
+      fullPath: '/video-enhancer'
+      preLoaderRoute: typeof VideoEnhancerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/voiceover': {
       id: '/voiceover'
       path: '/voiceover'
@@ -536,6 +556,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,
+  VideoEnhancerRoute: VideoEnhancerRoute,
   VoiceoverRoute: VoiceoverRoute,
   ApiHeroDataRoute: ApiHeroDataRoute,
   ApiVoiceoverRoute: ApiVoiceoverRoute,
