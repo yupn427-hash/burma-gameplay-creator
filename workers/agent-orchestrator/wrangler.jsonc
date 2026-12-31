@@ -22,6 +22,21 @@
     "TRUSTED_AUTHORS": "yupn427-hash",
     "GEMINI_MODEL_FAST": "gemini-2.5-flash",
     "GEMINI_DAILY_CAP": "50"
+  },
+  // Worker Previews (PR builds) need their own vars. AGENTS_ENABLED is
+  // pinned "false" here so a preview can never run agents, and cron
+  // triggers are not added to previews.
+  "previews": {
+    "vars": {
+      "AGENTS_ENABLED": "false",
+      "AGENT_MODE": "dry_run",
+      "GITHUB_OWNER": "yupn427-hash",
+      "GITHUB_REPO": "burma-gameplay-creator",
+      "AGENT_LABEL": "agent:ready",
+      "TRUSTED_AUTHORS": "yupn427-hash",
+      "GEMINI_MODEL_FAST": "gemini-2.5-flash",
+      "GEMINI_DAILY_CAP": "50"
+    }
   }
   // Secrets are set with `wrangler secret put`, never committed:
   //   SUPABASE_URL, GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
