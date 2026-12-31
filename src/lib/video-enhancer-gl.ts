@@ -163,10 +163,15 @@ export class VideoEnhancerGL {
     }
   }
 
-  static create(canvas: HTMLCanvasElement): VideoEnhancerGL | null {
+  static create(
+    canvas: HTMLCanvasElement,
+    opts?: { preserveDrawingBuffer?: boolean },
+  ): VideoEnhancerGL | null {
     try {
       const gl = (canvas.getContext("webgl", {
-        preserveDrawingBuffer: true,
+        // Preview/snapshot need the buffer preserved; the export canvas is
+        // captured frame-by-frame and runs faster without it on phones.
+        preserveDrawingBuffer: opts?.preserveDrawingBuffer ?? true,
         antialias: false,
         powerPreference: "high-performance",
       }) ?? canvas.getContext("experimental-webgl")) as WebGLRenderingContext | null;

@@ -353,3 +353,46 @@ export function pickRecorderMimeType(): string | null {
 export function extensionForMime(mime: string): string {
   return mime.includes("mp4") ? "mp4" : "webm";
 }
+
+/** Snap a measured frame rate to a common value (24..60), default 30. */
+export function snapFps(measured: number): number {
+  if (!Number.isFinite(measured) || measured < 10) return 30;
+  const common = [24, 25, 30, 48, 50, 60];
+  let best = 30;
+  for (const fps of common) {
+    if (Math.abs(fps - measured) < Math.abs(best - measured)) best = fps;
+  }
+  return best;
+}
+
+/** Bitrates to try, best first, de-duplicated (encoder may reject high ones). */
+export function exportBitrateLadder(width: number, height: number, fps: number): number[] {
+  const base = recommendedBitrate(width, height, fps);
+  const ladder = [base, Math.round(base * 0.65), Math.round(base * 0.4), 3_000_000];
+  return [...new Set(ladder.filter((bps) => bps >= 1_000_000))].sort((a, b) => b - a);
+}
+
+/** Dimensions for the automatic retry after a failed export: cap at 720p. */
+export function retryDimensions(width: number, height: number): { width: number; height: number } {
+  const { width: w, height: h } = capExportDimensions(width, height, true);
+  const short = Math.min(w, h);
+  if (short <= 720) return { width: w, height: h };
+  const ratio = 720 / short;
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  return { width: even(w * ratio), height: even(h * ratio) };
+}
+
+/** Safe download base name from the source file name. */
+export function sanitizeFileBase(name: string | null | undefined): string {
+  const base = (name ?? "video")
+    .replace(/\.[^.]+$/, "")
+    .replace(/[\\/:*?"<>|]/g, "-")
+    .trim();
+  return base || "video";
+}
+
+/** Export progress 0..100, or null when duration is unknown (e.g. Infinity). */
+export function progressPercent(currentTime: number, duration: number): number | null {
+  if (!Number.isFinite(duration) || duration <= 0) return null;
+  return Math.min(100, Math.max(0, (currentTime / duration) * 100));
+}
