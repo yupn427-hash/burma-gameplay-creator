@@ -80,13 +80,13 @@ export async function generateContentPackage(input: ContentPackageInput, signal?
   need(input.topic.trim(), input.language === "en" ? "Describe the content topic." : "Content အကြောင်းအရာ ထည့်ပါ။");
   return (await aiContentPackage({ data: {
     ...input, game: input.game.trim(), topic: input.topic.trim(), audience: input.audience.trim() || "Gaming viewers",
-  }, signal })).items;
+  }, ...(signal ? { signal } : {}) })).items;
 }
 
 export type EditingExchange = { question: string; answer: string };
 export async function askEditing(q: string, history: EditingExchange[] = [], language: "my" | "en" = "my", signal?: AbortSignal) {
   need(q.trim(), "မေးခွန်း ရေးပါ");
-  return aiEditing({ data: { q, history: history.slice(-10), language }, signal });
+  return aiEditing({ data: { q, history: history.slice(-10), language }, ...(signal ? { signal } : {}) });
 }
 
 async function currentUserId() {

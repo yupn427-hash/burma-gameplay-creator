@@ -97,7 +97,7 @@ export type HeroDataSnapshotStore = {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 };
 
-async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS, snapshot?: { store?: HeroDataSnapshotStore; key: string }): Promise<T> {
+async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS, snapshot?: { store?: HeroDataSnapshotStore | undefined; key: string }): Promise<T> {
   const cached = jsonCache.get(url);
   if (cached && cached.expiresAt > Date.now()) return cached.value as T;
   try {
