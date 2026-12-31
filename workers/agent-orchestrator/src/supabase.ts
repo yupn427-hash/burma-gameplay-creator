@@ -86,11 +86,18 @@ export async function upsertTask(
     last_error?: string | null;
   },
 ): Promise<string> {
-  const rows = await supabaseFetch<Array<{ id: string }>>(env, `/agent_tasks`, {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({ ...task, updated_at: new Date().toISOString() }),
-  });
+  // PostgREST upserts default to the primary key (id) as the conflict
+  // target; the id is generated, so updates must name the unique
+  // (repo, issue_number) constraint explicitly or they collide with it.
+  const rows = await supabaseFetch<Array<{ id: string }>>(
+    env,
+    `/agent_tasks?on_conflict=repo,issue_number`,
+    {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=representation" },
+      body: JSON.stringify({ ...task, updated_at: new Date().toISOString() }),
+    },
+  );
   const id = rows[0]?.id;
   if (!id) throw new Error("Supabase did not return the upserted task id");
   return id;
@@ -146,7 +153,7 @@ export async function geminiRequestsToday(env: Env): Promise<number> {
  */
 export async function addGeminiRequests(env: Env, count: number): Promise<void> {
   const current = await geminiRequestsToday(env);
-  await supabaseFetch(env, `/agent_quota_daily`, {
+  await supabaseFetch(env, `/agent_quota_daily?on_conflict=day`, {
     method: "POST",
     headers: { Prefer: "resolution=merge-duplicates,return=representation" },
     body: JSON.stringify({

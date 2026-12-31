@@ -140,8 +140,10 @@ async function processIssue(
   await insertEvent(env, taskId, "planning_started", { mode: "dry_run" });
 
   try {
-    const plan = await planIssue(env, issue, validation.files);
+    // Count the request before calling Gemini: a failed call can still
+    // consume Google-side quota, and the daily cap must reflect attempts.
     await addGeminiRequests(env, 1);
+    const plan = await planIssue(env, issue, validation.files);
 
     if (containsSecret(plan.markdown)) {
       throw new Error("generated plan failed the secret scan; not posting it");
