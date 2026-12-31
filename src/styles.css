@@ -410,7 +410,7 @@ button.btn.settings-action-btn.btn-primary {
 button.btn.settings-action-btn {
   width: max-content;
   min-width: 0;
-  min-height: 2.05rem !important;
+  min-height: 2.75rem !important;
   padding: .32rem .62rem !important;
   gap: .34rem;
   border-radius: .7rem;
@@ -433,7 +433,7 @@ button.btn.settings-action-btn:active:not(:disabled) {
 }
 @media (max-width: 420px) {
   button.btn.settings-action-btn {
-    min-height: 1.95rem !important;
+    min-height: 2.75rem !important;
     padding: .3rem .55rem !important;
     font-size: .76rem !important;
   }
@@ -581,3 +581,6 @@ html[lang="my"] .app-main :where(p,li) { letter-spacing:0; }
   .panel { padding: 1rem; }
   .hero-panel { padding: 1.1rem; }
 }
+
+/* Settings action links share the 44px tap target */
+a.btn.settings-action-btn { min-height: 2.75rem; display: inline-flex; align-items: center; }

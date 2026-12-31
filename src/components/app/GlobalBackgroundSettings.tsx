@@ -133,7 +133,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {presets.map((item) => (
-          <button key={item.id} type="button" onClick={() => { setDraft((p) => ({ ...p, backgroundPreset: item.id, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }} className={`overflow-hidden rounded-xl border-2 text-left transition ${!draft.hasBackgroundImage && draft.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
+          <button key={item.id} type="button" aria-pressed={!draft.hasBackgroundImage && draft.backgroundPreset === item.id} onClick={() => { setDraft((p) => ({ ...p, backgroundPreset: item.id, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }} className={`min-h-11 overflow-hidden rounded-xl border-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${!draft.hasBackgroundImage && draft.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
             <span className="block h-20" style={{ backgroundImage: item.css }} />
             <span className="block px-2 py-2 text-xs font-semibold">{item.label}</span>
           </button>
@@ -157,14 +157,14 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
         </div>
         <label className="block space-y-2 text-sm">
           <span className="flex justify-between"><span>{en ? "Overlay strength (lower = clearer)" : "Overlay အား (နည်းလေ နောက်ခံပိုကြည်လေ)"}</span><span className="text-muted-foreground">{Math.round(draft.backgroundDim * 100)}%</span></span>
-          <input className="w-full accent-[var(--primary)]" type="range" min="0" max="70" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
+          <input className="h-11 w-full accent-[var(--primary)]" type="range" min="0" max="70" step="5" value={Math.round(draft.backgroundDim * 100)} onChange={(e) => setDraft((p) => ({ ...p, backgroundDim: Number(e.target.value) / 100 }))} />
           <span className="flex justify-between text-xs text-muted-foreground"><span>{en ? "Clear" : "ပိုကြည်"}</span><span>{en ? "More overlay" : "Overlay ပိုများ"}</span></span>
         </label>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary settings-action-btn" disabled={saving} onClick={() => void save()}>{saving ? <NeonLoading compact label={en ? "Saving..." : "သိမ်းနေသည်…"} /> : <Save className="h-4 w-4" />}{en ? "Save" : "သိမ်းရန်"}</button>
         <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={reset}><RotateCcw className="h-4 w-4" />{en ? "Reset draft" : "မူလအတိုင်း ပြန်ထားရန်"}</button>
-        {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
+        {draft.hasBackgroundImage && <button type="button" className="btn btn-ghost settings-action-btn" disabled={saving} onClick={() => { setDraft((p) => ({ ...p, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }}><Trash2 className="h-4 w-4" />{en ? "Remove image" : "ပုံဖယ်ရှားရန်"}</button>}
       </div>
     </div>
   );
