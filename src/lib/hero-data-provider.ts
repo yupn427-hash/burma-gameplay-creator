@@ -1,6 +1,7 @@
 import type { HeroEncyclopediaEntry } from "./services";
 import { findHokGlobalLoreEntry } from "./hok-global-lore-registry";
 import { requireSupportedHeroGame } from "./hero-game-support";
+import dotaSnapshot from "../data/dota-build-matchup-snapshot.json";
 
 type JsonObject = Record<string, unknown>;
 type ApiEnvelope<T> = { data?: T; source?: { name?: string; url?: string; license?: string } };
@@ -8,6 +9,8 @@ type DotaHero = { id: number; name: string; localized_name: string; primary_attr
 type DotaAbility = { dname?: string; desc?: string; lore?: string; img?: string; behavior?: string[] | string };
 type DotaItem = { id?: number; dname?: string; img?: string; cost?: number };
 type DotaPopularity = Record<string, Record<string, number>>;
+type DotaMatchupRow = { hero_id?: number; games_played?: number; wins?: number };
+const DOTA_BUNDLED = (dotaSnapshot as { heroes: Record<string, { popularity: DotaPopularity; matchups: DotaMatchupRow[] }> }).heroes;
 type MlbbHero = { slug: string; name: string; title?: string | null; roles?: string[]; lanes?: string[]; ratings?: JsonObject; stats?: JsonObject | null; skills?: unknown[]; images?: JsonObject; analysis?: JsonObject | null };
 type HokSkill = { slot?: string; name?: string; description?: string; icon?: string; cooldown?: string };
 type HokBuildItem = { slot?: number; name?: string; icon?: string; description?: string };
@@ -193,7 +196,8 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   let buildItems: HeroEncyclopediaEntry["buildItems"] = [];
   let matchupDetails: HeroEncyclopediaEntry["matchupDetails"] = [];
   try {
-    const popularity = await fetchJsonCached<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-items:" + hero.id + ":v1" });
+    const popularity = await fetchJsonCached<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-items:" + hero.id + ":v1" })
+      .catch((error) => { if (signal.aborted) throw error; const bundled = DOTA_BUNDLED[String(hero.id)]?.popularity; if (!bundled) throw error; return bundled; });
     const itemById = new Map<number, { key: string; item: DotaItem }>();
     for (const [key, item] of Object.entries(items)) {
       if (typeof item.id === "number") itemById.set(item.id, { key, item });
@@ -229,10 +233,11 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   }
 
   try {
-    const matchups = await fetchJsonCached<Array<{ hero_id?: number; games_played?: number; wins?: number }>>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-matchups:" + hero.id + ":v1" });
+    const matchups = await fetchJsonCached<DotaMatchupRow[]>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-matchups:" + hero.id + ":v1" })
+      .catch((error) => { if (signal.aborted) throw error; const bundled = DOTA_BUNDLED[String(hero.id)]?.matchups; if (!bundled) throw error; return bundled; });
     const heroNames = new Map(heroes.map((item) => [item.id, item.localized_name]));
     const ranked = matchups
-      .filter((item) => typeof item.hero_id === "number" && item.hero_id !== hero.id && Number(item.games_played) >= 100)
+      .filter((item) => typeof item.hero_id === "number" && item.hero_id !== hero.id && Number(item.games_played) >= 20)
       .map((item) => ({ ...item, rate: Number(item.games_played) > 0 ? Number(item.wins) / Number(item.games_played) : 0 }))
       .sort((a, b) => b.rate - a.rate);
     // Highest win rates = favorable, lowest = threats; keep both ends.
