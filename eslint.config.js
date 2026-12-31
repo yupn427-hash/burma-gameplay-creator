@@ -36,5 +36,21 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": "off",
     },
   },
+  {
+    // shadcn-style ui primitives, shared app ui helpers, TanStack file routes
+    // (which must export `Route`), and GlobalBackgroundSettings (exports
+    // applySavedGlobalBackground for AppShell) legitimately export
+    // non-components alongside components; fast-refresh granularity there is
+    // cosmetic, so silence only that rule for those files.
+    files: [
+      "src/components/ui/**/*.{ts,tsx}",
+      "src/components/app/ui.tsx",
+      "src/components/app/GlobalBackgroundSettings.tsx",
+      "src/routes/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "react-refresh/only-export-components": "off",
+    },
+  },
   eslintPluginPrettier,
 );
