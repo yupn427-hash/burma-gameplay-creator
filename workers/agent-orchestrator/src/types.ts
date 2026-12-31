@@ -7,7 +7,7 @@
 
 export interface Env {
   // Vars (wrangler.jsonc)
-  AGENTS_ENABLED: string; // "true" | "false" — kill switch, default "false"
+  AGENTS_ENABLED?: string; // dashboard var, "true" enables; absent = disabled
   AGENT_MODE: string; // "dry_run" in M1; code-changing modes come later
   GITHUB_OWNER: string;
   GITHUB_REPO: string;

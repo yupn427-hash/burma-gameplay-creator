@@ -6,7 +6,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  configNumber,
   containsSecret,
+  isConfigEnabled,
   isPathAllowed,
   isTrustedAuthor,
   parseTargetFiles,
@@ -123,5 +125,26 @@ describe("shouldRetryTask", () => {
       shouldRetryTask({ ...base, state: "planning", lockExpiresAt: "2026-12-31T14:30:00Z" }, "2026-12-31T14:30:00Z", now),
       true,
     );
+  });
+});
+
+describe("isConfigEnabled", () => {
+  it("accepts boolean true and string \"true\" only", () => {
+    assert.equal(isConfigEnabled(true), true);
+    assert.equal(isConfigEnabled("true"), true);
+    assert.equal(isConfigEnabled(false), false);
+    assert.equal(isConfigEnabled("false"), false);
+    assert.equal(isConfigEnabled(null), false);
+    assert.equal(isConfigEnabled(undefined), false);
+    assert.equal(isConfigEnabled(1), false);
+  });
+});
+
+describe("configNumber", () => {
+  it("accepts numbers and numeric strings", () => {
+    assert.equal(configNumber(50), 50);
+    assert.equal(configNumber("50"), 50);
+    assert.equal(configNumber("nope"), null);
+    assert.equal(configNumber(null), null);
   });
 });

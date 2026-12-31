@@ -16,7 +16,9 @@
 import type { Env, ExecutionContext, ScheduledController } from "./types";
 import {
   PLAN_COMMENT_MARKER,
+  configNumber,
   containsSecret,
+  isConfigEnabled,
   isTrustedAuthor,
   parseTargetFiles,
   shouldRetryTask,
@@ -54,13 +56,12 @@ async function runOnce(env: Env): Promise<RunSummary> {
   }
 
   const configEnabled = await getConfigValue(env, "agents_enabled");
-  if (configEnabled !== true) {
+  if (!isConfigEnabled(configEnabled)) {
     return { status: "disabled", detail: "agent_config.agents_enabled is not true" };
   }
 
-  const configCap = await getConfigValue(env, "gemini_daily_cap");
-  const dailyCap =
-    typeof configCap === "number" ? configCap : Number.parseInt(env.GEMINI_DAILY_CAP, 10);
+  const configCap = configNumber(await getConfigValue(env, "gemini_daily_cap"));
+  const dailyCap = configCap ?? Number.parseInt(env.GEMINI_DAILY_CAP, 10);
   if (Number.isFinite(dailyCap) && (await geminiRequestsToday(env)) >= dailyCap) {
     return { status: "quota_exhausted", detail: `daily Gemini cap ${dailyCap} reached` };
   }
@@ -206,15 +207,37 @@ async function processIssue(
 
 export default {
   async scheduled(
-    _controller: ScheduledController,
+    controller: ScheduledController,
     env: Env,
     ctx: ExecutionContext,
   ): Promise<void> {
     ctx.waitUntil(
-      runOnce(env).then(
-        (summary) => console.log("agent-orchestrator", JSON.stringify(summary)),
-        (error) => console.error("agent-orchestrator", String(error)),
-      ),
+      (async () => {
+        // Heartbeat: every tick leaves a trace in agent_events, including
+        // disabled/idle/error outcomes, so a silent run is impossible to
+        // confuse with a cron that never fired. Best-effort: if Supabase is
+        // unreachable the console log is the fallback record.
+        let summary: RunSummary;
+        try {
+          summary = await runOnce(env);
+        } catch (error) {
+          summary = {
+            status: "error",
+            detail: error instanceof Error ? error.message : String(error),
+          };
+        }
+        console.log("agent-orchestrator", JSON.stringify(summary));
+        try {
+          await insertEvent(env, null, "heartbeat", {
+            ...summary,
+            cron: controller.cron,
+            mode: env.AGENT_MODE,
+            worker_enabled: env.AGENTS_ENABLED === "true",
+          });
+        } catch (error) {
+          console.error("agent-orchestrator heartbeat failed", String(error));
+        }
+      })(),
     );
   },
 

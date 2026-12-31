@@ -6,13 +6,15 @@
   "main": "src/index.ts",
   "compatibility_date": "2025-09-01",
   "observability": { "enabled": true },
+  // Keep dashboard-set plain vars (AGENTS_ENABLED) across deploys. The kill
+  // switch lives in the dashboard + Supabase, not in this file, so merging
+  // to main can never flip it.
+  "keep_vars": true,
   "triggers": {
     // Every 15 minutes; at most one issue is processed per run.
     "crons": ["*/15 * * * *"]
   },
   "vars": {
-    // Kill switch. Stays "false" until a human completes M0 and flips it.
-    "AGENTS_ENABLED": "false",
     "AGENT_MODE": "dry_run",
     "GITHUB_OWNER": "yupn427-hash",
     "GITHUB_REPO": "burma-gameplay-creator",
