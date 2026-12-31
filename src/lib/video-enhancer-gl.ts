@@ -217,16 +217,16 @@ export class VideoEnhancerGL {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
       const u = this.uniforms;
-      gl.uniform1i(u.u_tex ?? null, 0);
-      gl.uniform2f(u.u_texel ?? null, 1 / video.videoWidth, 1 / video.videoHeight);
-      gl.uniform1f(u.u_sharpen ?? null, (s.sharpen / 100) * 1.7);
-      gl.uniform1f(u.u_clarity ?? null, (s.clarity / 100) * 1.1);
-      gl.uniform1f(u.u_denoise ?? null, s.smoothing / 100);
-      gl.uniform1f(u.u_brightness ?? null, s.brightness / 100);
-      gl.uniform1f(u.u_contrast ?? null, s.contrast / 100);
-      gl.uniform1f(u.u_saturation ?? null, s.saturation / 100);
-      gl.uniform1f(u.u_vibrance ?? null, s.vibrance / 100);
-      gl.uniform1f(u.u_warmth ?? null, s.warmth / 100);
+      gl.uniform1i(u['u_tex'] ?? null, 0);
+      gl.uniform2f(u['u_texel'] ?? null, 1 / video.videoWidth, 1 / video.videoHeight);
+      gl.uniform1f(u['u_sharpen'] ?? null, (s.sharpen / 100) * 1.7);
+      gl.uniform1f(u['u_clarity'] ?? null, (s.clarity / 100) * 1.1);
+      gl.uniform1f(u['u_denoise'] ?? null, s.smoothing / 100);
+      gl.uniform1f(u['u_brightness'] ?? null, s.brightness / 100);
+      gl.uniform1f(u['u_contrast'] ?? null, s.contrast / 100);
+      gl.uniform1f(u['u_saturation'] ?? null, s.saturation / 100);
+      gl.uniform1f(u['u_vibrance'] ?? null, s.vibrance / 100);
+      gl.uniform1f(u['u_warmth'] ?? null, s.warmth / 100);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       return true;
     } catch {
