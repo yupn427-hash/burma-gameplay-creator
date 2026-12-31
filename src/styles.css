@@ -777,3 +777,30 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .app-main > *, .ve-tab-panel, .ve-exporting, .ve-success, .ve-preset-active .ve-preset-thumb { animation: none; }
 }
+
+/* ===== Page polish v3: editor-level consistency (Encyclopedia/Voice-over/Captions/Settings) ===== */
+@keyframes panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes skeleton-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.app-main .panel, .app-main .studio-module { animation: panel-in .42s cubic-bezier(.22,1,.36,1) both; box-shadow: 0 18px 44px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.05); }
+.app-main > div > .panel:nth-of-type(2), .app-main > div > section:nth-of-type(2) { animation-delay: .05s; }
+.app-main > div > .panel:nth-of-type(3), .app-main > div > section:nth-of-type(3) { animation-delay: .1s; }
+.app-main > div > .panel:nth-of-type(4), .app-main > div > section:nth-of-type(4) { animation-delay: .15s; }
+.page-heading h1 { font-size: clamp(1.6rem, 4.5vw, 2.1rem); }
+.field { min-height: 2.75rem; transition: border-color .16s ease, box-shadow .16s ease; }
+.field:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent); }
+textarea.field { padding-block: .7rem; line-height: 1.75; }
+.app-main :where(button, a, summary, select, input[type="checkbox"]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.app-main details { border-radius: 1.25rem; }
+.app-main summary { min-height: 2.75rem; }
+.skeleton { border-radius: .9rem; background: linear-gradient(100deg, color-mix(in oklab, var(--muted) 55%, transparent) 40%, color-mix(in oklab, var(--muted) 95%, transparent) 50%, color-mix(in oklab, var(--muted) 55%, transparent) 60%); background-size: 200% 100%; animation: skeleton-shimmer 1.4s ease-in-out infinite; }
+.state-empty, .state-error { border-radius: 1.25rem; }
+.chip-scroll { display: flex; gap: .5rem; overflow-x: auto; padding-bottom: .35rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+.chip-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll > * { flex: 0 0 auto; scroll-snap-align: start; }
+.section-icon-chip { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; border-radius: 1rem; color: var(--primary); background: color-mix(in oklab, var(--primary) 12%, transparent); box-shadow: inset 0 1px rgba(255,255,255,.08); }
+input[type="range"] { -webkit-appearance: none; appearance: none; height: 2.75rem; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--primary), color-mix(in oklab, var(--primary) 35%, var(--muted))); }
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--primary), color-mix(in oklab, var(--primary) 35%, var(--muted))); }
+@media (prefers-reduced-motion: reduce) {
+  .app-main .panel, .app-main .studio-module, .skeleton { animation: none; }
+}

@@ -150,9 +150,9 @@ function Page() {
         {!entry && task.status !== "loading" && (
           <div>
             <p className="mb-2 text-xs font-semibold text-muted-foreground">{language === "en" ? "Popular heroes — tap to explore" : "လူကြိုက်များသော Hero များ — နှိပ်ပြီး လေ့လာပါ"}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="chip-scroll">
               {(FEATURED_HEROES[game] ?? []).map((name) => (
-                <button key={name} type="button" className="btn btn-ghost rounded-full px-4 py-2 text-sm" onClick={() => { setHero(name); compareTask.reset(); void task.run(game.trim(), name, language); }}>{name}</button>
+                <button key={name} type="button" className="btn btn-ghost min-h-11 rounded-full px-4 py-2 text-sm" onClick={() => { setHero(name); compareTask.reset(); void task.run(game.trim(), name, language); }}>{name}</button>
               ))}
             </div>
           </div>
@@ -174,7 +174,7 @@ function Page() {
             <button type="button" className="btn btn-primary" disabled={!compareHero.trim() || compareTask.status === "loading"} onClick={runComparison}>{language === "en" ? "Compare" : "နှိုင်းယှဉ်မယ်"}</button>
             {compareTask.status === "loading" && <button type="button" className="btn btn-ghost" onClick={compareTask.cancel}>{language === "en" ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
           </div>
-          {compareTask.status === "error" && <p role="alert" className="text-sm text-destructive">{compareTask.error}</p>}
+          {compareTask.status === "error" && <div role="alert" className="state-error space-y-3 border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"><p>{compareTask.error}</p><button type="button" className="btn btn-primary" onClick={runComparison}>{language === "en" ? "Try again" : "ပြန်ကြိုးစားရန်"}</button></div>}
           {compareTask.status === "loading" && <NeonLoading variant="ai" label={language === "en" ? "Loading the second hero profile from its game data source..." : "ဒုတိယ Hero ရဲ့ Game Data ကို ရယူနေသည်"} caption={language === "en" ? "Both profiles are compared locally after retrieval; no AI request is used." : "အချက်အလက်ရပြီးနောက် ဖုန်း Browser ထဲမှာပဲ Code နဲ့ နှိုင်းယှဉ်ပါမယ်"} />}
           {compareTask.data && (() => {
             let comparison;
@@ -186,11 +186,11 @@ function Page() {
             return (
               <div className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
+                  <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
                     <p className="text-xs font-semibold text-muted-foreground">{language === "en" ? "Hero A" : "Hero A"}</p>
                     <h3 className="mt-1 font-display text-lg font-bold">{comparison.leftHero}</h3>
                   </div>
-                  <div className="rounded-xl border border-border p-3">
+                  <div className="rounded-2xl border border-border p-4">
                     <p className="text-xs font-semibold text-muted-foreground">{language === "en" ? "Hero B" : "Hero B"}</p>
                     <h3 className="mt-1 font-display text-lg font-bold">{comparison.rightHero}</h3>
                   </div>
@@ -218,11 +218,11 @@ function Page() {
       )}
 
       {task.status === "error" && <div role="alert" className="panel space-y-3 border border-destructive/40 text-sm text-destructive"><p>{language === "en" ? "Could not load hero data. Please check the hero name and try again." : "Hero အချက်အလက် ရယူ၍ မရပါ။ Hero အမည်ကို စစ်ပြီး ပြန်ကြိုးစားပါ။"}</p><button type="button" className="btn btn-primary" onClick={run}>{language === "en" ? "Try again" : "ပြန်ကြိုးစားရန်"}</button></div>}
-      {task.status === "loading" && <div className="panel"><NeonLoading variant="ai" label={language === "en" ? "Retrieving and checking game data..." : "Game Data ကို ရယူပြီး စစ်ဆေးနေသည်"} caption={language === "en" ? "Using the configured public game data source" : "သက်ဆိုင်ရာ Game Data Source မှ အချက်အလက်ရယူနေပါသည်"} /></div>}
+      {task.status === "loading" && <div className="panel space-y-4" aria-busy="true"><NeonLoading variant="ai" label={language === "en" ? "Retrieving and checking game data..." : "Game Data ကို ရယူပြီး စစ်ဆေးနေသည်"} caption={language === "en" ? "Using the configured public game data source" : "သက်ဆိုင်ရာ Game Data Source မှ အချက်အလက်ရယူနေပါသည်"} /><div className="space-y-3" aria-hidden="true"><div className="skeleton h-40 w-full" /><div className="skeleton h-4 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="grid gap-3 sm:grid-cols-2"><div className="skeleton h-20" /><div className="skeleton h-20" /></div></div></div>}
 
       {entry && task.status === "success" && (
         <div className="space-y-4 scroll-smooth">
-          <nav aria-label={language === "en" ? "Hero sections" : "Hero အပိုင်းများ"} className="sticky top-[4.75rem] z-20 -mx-1 flex gap-1 overflow-x-auto rounded-xl border border-border bg-background/95 p-2 shadow-sm backdrop-blur">
+          <nav aria-label={language === "en" ? "Hero sections" : "Hero အပိုင်းများ"} className="no-scrollbar sticky top-[4.75rem] z-20 -mx-1 flex gap-1 overflow-x-auto rounded-full border border-border bg-background/90 p-1.5 shadow-lg backdrop-blur-xl">
             {[
               { id: "hero-overview", en: "Overview", my: "အကျဉ်း" },
               { id: "hero-lore", en: "Lore", my: "ဇာတ်လမ်း" },
@@ -233,7 +233,7 @@ function Page() {
               { id: "hero-sources", en: "Sources", my: "ရင်းမြစ်" },
               { id: "hero-comparison", en: "Compare", my: "နှိုင်းယှဉ်" },
             ].filter((item) => (item.id !== "hero-lore" || hasLore) && (item.id !== "hero-build" || hasBuild) && (item.id !== "hero-matchups" || entry.matchupDetails.length > 0) && (item.id !== "hero-skills" || entry.skills.length > 0) && (item.id !== "hero-sources" || Boolean(evidence))).map((item) => (
-              <a key={item.id} href={"#" + item.id} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <a key={item.id} href={"#" + item.id} className="flex min-h-11 shrink-0 items-center rounded-full px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {language === "en" ? item.en : item.my}
               </a>
             ))}
@@ -241,7 +241,7 @@ function Page() {
           <div id="hero-overview" className="studio-result-card panel scroll-mt-36 space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><BookOpen className="h-4 w-4" /> {entry.game}</div>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr] sm:items-start">
-              <div className="relative mx-auto aspect-square w-full max-w-[220px] overflow-hidden rounded-xl border border-border bg-muted/50 sm:mx-0">
+              <div className="relative mx-auto aspect-square w-full max-w-[220px] overflow-hidden rounded-3xl border border-border bg-muted/50 shadow-xl sm:mx-0">
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-muted-foreground">
                   <BookOpen className="h-10 w-10 text-primary/80" />
                   <span className="max-w-full break-words text-sm font-semibold">{entry.hero}</span>

@@ -1535,7 +1535,7 @@ export function Page() {
     <div className="mx-auto max-w-4xl space-y-5 pb-10">
       <PageHeader title="AI Voice-over Studio" desc={en ? "Build Movie, Anime, and Gaming Recaps with a 4-beat storyboard, live teleprompter, microphone recorder, and AI or offline narration." : "Movie၊ Anime နဲ့ Gaming Recap ဗီဒီယိုတွေအတွက် ၄ ပိုင်းဇာတ်ညွှန်း၊ စာတန်းလိုက်ဖတ် Teleprompter၊ မိုက်ကရိုဖုန်းအသံသွင်းခြင်းနှင့် AI/Offline အသံထုတ်ခြင်းကို တစ်နေရာတည်းမှာ လွယ်ကူစွာ လုပ်နိုင်ပါသည်။"} />
 
-      <nav aria-label={en ? "Voice-over steps" : "Voice Over အဆင့်များ"} className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={en ? "Voice-over steps" : "Voice Over အဆင့်များ"} className="chip-scroll pb-1">
         {[
           { id: "recap-script-writer", label: en ? "1. Write script" : "၁. Script ရေးရန်" },
           { id: "recap-voice-deck", label: en ? "2. Generate voice" : "၂. အသံထုတ်ရန်" },
@@ -1545,14 +1545,14 @@ export function Page() {
             key={item.id}
             type="button"
             onClick={() => scrollToStudioSection(item.id)}
-            className="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold hover:border-primary"
+            className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-border bg-card px-4 py-2 text-xs font-semibold shadow-sm transition hover:border-primary active:scale-95"
           >
             {item.label}
           </button>
         ))}
       </nav>
 
-      <details className="group rounded-xl border border-border bg-card/60 px-3 py-1">
+      <details className="group rounded-3xl border border-border bg-card/60 px-4 py-1 shadow-sm">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Optional: Recap storyboard builder" : "ရွေးချယ်အသုံးပြုရန် · Recap ဇာတ်ညွှန်းတည်ဆောက်ရန်"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <section id="recap-story-deck" className="panel mt-3 space-y-4 border border-primary/25 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1650,7 +1650,7 @@ export function Page() {
         </section>
       </details>
 
-      <details className="group rounded-xl border border-border bg-card/60 px-3 py-1">
+      <details className="group rounded-3xl border border-border bg-card/60 px-4 py-1 shadow-sm">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Optional: Teleprompter and microphone recording" : "ရွေးချယ်အသုံးပြုရန် · Teleprompter နှင့် Mic အသံသွင်းရန်"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <section id="recap-teleprompter" className="panel mt-3 space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1988,7 +1988,7 @@ export function Page() {
           </div>)}
         </div>}
 
-        <details className="group rounded-xl border border-border px-3 py-1">
+        <details className="group rounded-2xl border border-border px-4 py-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Advanced tools · pronunciation, QA and diagnostics" : "အဆင့်မြင့် Tools · အသံထွက်၊ QA နှင့် Error စစ်ဆေးမှု"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex items-center gap-2 font-semibold text-sm"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure, pronunciation & QA tools" : "Script ခွဲစီခြင်း၊ အသံထွက်နှင့် QA စစ်ဆေးမှု"}</div>
