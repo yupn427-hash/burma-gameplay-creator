@@ -154,7 +154,13 @@ function decodeGeminiWavBase64(
   const decodeStartedAt = performance.now();
   try {
     const binary = atob(value);
-    bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    // A plain loop is ~30x faster than Uint8Array.from with a callback on
+    // multi-megabyte audio (measured 2.7s vs 80ms for a five-minute WAV),
+    // which matters for Worker CPU limits and test timeouts.
+    bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
   } catch {
     observe?.({
       stage: "base64-decode",

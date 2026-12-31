@@ -60,7 +60,7 @@ const numberSetting = (value?: string) => value && /^\d+$/.test(value) ? Number(
 const rateSetting = (value?: string) => value && /^\d+(\.\d+)?$/.test(value) ? Number(value) : null;
 
 export const getAiUsageSummary = createServerFn({ method: "POST" })
-  .inputValidator((data) => z.object({ accessToken: z.string().min(20).max(4096) }).parse(data))
+  .validator((data) => z.object({ accessToken: z.string().min(20).max(4096) }).parse(data))
   .handler(async ({ data }) => {
     const config = env();
     if (!config.SUPABASE_URL || !config.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Usage service is not configured.");

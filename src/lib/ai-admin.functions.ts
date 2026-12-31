@@ -31,12 +31,12 @@ async function context(accessToken: string) {
   return { base, headers, user, rows, isAdmin, root };
 }
 const schema = z.object({ accessToken: z.string().min(20).max(4096) });
-export const getAiAdmins = createServerFn({ method: "POST" }).inputValidator(x => schema.parse(x)).handler(async ({data}) => {
+export const getAiAdmins = createServerFn({ method: "POST" }).validator(x => schema.parse(x)).handler(async ({data}) => {
   const c = await context(data.accessToken);
   if (!c.isAdmin) throw new Error("Admin permission required.");
   return { admins: [...new Set([...c.root, ...c.rows.map(x => x.email.toLowerCase())])].sort(), canRemoveBootstrap: false };
 });
-export const addAiAdmin = createServerFn({ method: "POST" }).inputValidator(x => schema.extend({ email: z.string().email().max(254) }).parse(x)).handler(async ({data}) => {
+export const addAiAdmin = createServerFn({ method: "POST" }).validator(x => schema.extend({ email: z.string().email().max(254) }).parse(x)).handler(async ({data}) => {
   const c = await context(data.accessToken);
   if (!c.isAdmin) throw new Error("Admin permission required.");
   const email = data.email.trim().toLowerCase();
@@ -45,7 +45,7 @@ export const addAiAdmin = createServerFn({ method: "POST" }).inputValidator(x =>
   if (!response.ok) throw new Error("Admin Email ထည့်၍ မရပါ။");
   return { success: true };
 });
-export const removeAiAdmin = createServerFn({ method: "POST" }).inputValidator(x => schema.extend({ email: z.string().email().max(254) }).parse(x)).handler(async ({data}) => {
+export const removeAiAdmin = createServerFn({ method: "POST" }).validator(x => schema.extend({ email: z.string().email().max(254) }).parse(x)).handler(async ({data}) => {
   const c = await context(data.accessToken);
   if (!c.isAdmin) throw new Error("Admin permission required.");
   const email = data.email.trim().toLowerCase();
@@ -56,7 +56,7 @@ export const removeAiAdmin = createServerFn({ method: "POST" }).inputValidator(x
   if (!response.ok) throw new Error("Admin Email ဖယ်ရှား၍ မရပါ။");
   return { success: true };
 });
-export const getAiAdminStatus = createServerFn({ method: "POST" }).inputValidator(x => schema.parse(x)).handler(async ({data}) => {
+export const getAiAdminStatus = createServerFn({ method: "POST" }).validator(x => schema.parse(x)).handler(async ({data}) => {
   const c = await context(data.accessToken);
   return { isAdmin: c.isAdmin };
 });

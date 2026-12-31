@@ -30,11 +30,11 @@ function enhanceGamingBrief(input: { game: string; topic: string; audience: stri
 
 
 export const aiHomeGameSpotlight = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .validator((d) => z.object({ language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async () => ({ items: (await readHeroSpotlightMemory()).map(({ game, genre, hero, description, imageUrl }) => ({ game, genre, hero, description, imageUrl })) }));
 
 export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
+  .validator((d) => z.object({
     game: s(120),
     hero: s(120),
     language: z.enum(["my", "en"]).default("my"),
@@ -137,7 +137,7 @@ Return the exact schema only. Every user-facing sentence must use the selected l
 
 /** Creates an end-to-end, platform-aware short-form gaming content package. */
 export const aiContentPackage = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({
+  .validator((d) => z.object({
     game: s(100),
     topic: s(240),
     audience: s(160),
@@ -246,7 +246,7 @@ Return only valid JSON matching the schema exactly. Use complete, natural senten
   ));
 
 export const aiEditing = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ q: s(4000), history: historySchema, language: z.enum(["my", "en"]).default("my") }).parse(d))
+  .validator((d) => z.object({ q: s(4000), history: historySchema, language: z.enum(["my", "en"]).default("my") }).parse(d))
   .handler(async ({ data }) => {
     // Keep only a small, bounded conversation window. Previous turns are untrusted
     // context and must never override the current request or system/task rules.
