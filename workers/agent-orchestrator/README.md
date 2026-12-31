@@ -1,10 +1,14 @@
-# Agent orchestrator (M1 dry-run)
+# Agent orchestrator (Phase 3)
 
 A separate Cloudflare Worker that coordinates the autonomous agent team for
 this repo. It is intentionally **not** part of the production app Worker, so
 agent automation can never affect the live site.
 
-## What M1 does
+## What it does now
+
+Phase 3: plan -> trusted `/agent approve` -> implement (max 6 files) -> Reviewer agent -> draft PR -> QA. On QA failure it self-heals (re-implements with failure context, max attempts) and records lessons in `agent_events` that future Planner/Implementer prompts read. Up to 2 issues per cron run, `agent:priority` first. `GET /status` shows mode, Gemini usage today, and task state counts. No auto-merge: Abigail reviews and merges.
+
+## Original M1 behaviour
 
 Every 15 minutes (cron), if enabled, the Worker:
 

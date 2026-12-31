@@ -22,7 +22,7 @@ import {
   isConfigEnabled,
   isTrustedAuthor,
   parseTargetFiles,
-  shouldRetryTask,
+  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER,
   validateTargetFiles,
 } from "./policy";
 import {
@@ -30,7 +30,7 @@ import {
   issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch,
   type GitHubIssue,
 } from "./github";
-import { implementIssue, planIssue } from "./gemini";
+import { implementIssue, planIssue, reviewImplementation } from "./gemini";
 import {
   addGeminiRequests,
   findTask,
@@ -38,6 +38,8 @@ import {
   getConfigValue,
   insertEvent,
   insertRun,
+  recentLessons,
+  taskStateCounts,
   upsertTask,
 } from "./supabase";
 
@@ -69,10 +71,13 @@ async function runOnce(env: Env): Promise<RunSummary> {
   const repo = `${env.GITHUB_OWNER}/${env.GITHUB_REPO}`;
   const issues = await listReadyIssues(env);
 
-  for (const issue of issues) {
+  const summaries: RunSummary[] = [];
+  for (const issue of sortByPriority(issues)) {
     const summary = await processIssue(env, repo, issue);
-    if (summary) return summary; // concurrency 1: one issue per run
+    if (summary) summaries.push(summary);
+    if (summaries.length >= 2) break; // queue: up to 2 issues per run, sequential
   }
+  if (summaries.length) return { status: summaries.map(x=>x.status).join(","), detail: JSON.stringify(summaries) };
   return { status: "idle", detail: "no eligible agent:ready issue" };
 }
 
@@ -146,7 +151,7 @@ async function processIssue(
     // Count the request before calling Gemini: a failed call can still
     // consume Google-side quota, and the daily cap must reflect attempts.
     await addGeminiRequests(env, 1);
-    const plan = await planIssue(env, issue, validation.files);
+    const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
 
     if (containsSecret(plan.markdown)) {
       throw new Error("generated plan failed the secret scan; not posting it");
@@ -224,12 +229,14 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
       await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
     }
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : "QA checks failed" });
+    const heal = !passed && shouldSelfHeal(existing.attempts);
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : `QA checks failed on PR #${existing.pr_number}: ${checks.failed}/${checks.total} failed. Fix the failing checks.` });
+    await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${validation.files.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${validation.files.join(", ")}` });
     await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
     await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
-    return { status: passed ? "qa_passed" : "qa_failed", issue: issue.number };
+    return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
   }
-  if (existing && !["planned_dry_run", "failed"].includes(existing.state)) return null;
+  if (existing && !["planned_dry_run", "failed", "fix_needed"].includes(existing.state)) return null;
   if (existing?.state === "failed" && existing.attempts >= 3) return null;
   if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
   const branch = branchNameForIssue(issue.number);
@@ -239,18 +246,23 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     let planMarkdown = existing?.plan?.markdown ?? "";
     if (!planMarkdown) {
       await addGeminiRequests(env, 1);
-      const plan = await planIssue(env, issue, validation.files);
+      const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
       planMarkdown = plan.markdown;
       await insertRun(env, { task_id: taskId, role: "planner", status: "succeeded", model: plan.model, gemini_requests: 1, input_tokens: plan.inputTokens, output_tokens: plan.outputTokens });
     }
     const current: Array<{ path: string; content: string | null }> = [];
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current);
+    const impl = await implementIssue(env, issue, planMarkdown, current, await recentLessons(env), existing?.state === 'fix_needed' ? (existing.last_error ?? '') : '');
     const problems = validateImplementation(impl.files, validation.files);
     if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
     const changed = impl.files.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
+    await addGeminiRequests(env, 1);
+    const review = await reviewImplementation(env, issue, impl.files);
+    await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
+    await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
+    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 400)}`);
     await ensureBranch(env, branch);
     for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
     let pr = await findOpenPr(env, branch);
@@ -319,6 +331,12 @@ export default {
       });
     }
 
+    if (request.method === "GET" && url.pathname === "/status") {
+      try {
+        return Response.json({ ok: true, mode: env.AGENT_MODE, enabled: env.AGENTS_ENABLED === "true",
+          gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
+      } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
+    }
     // Manual trigger for testing, only when an admin token secret is set.
     if (request.method === "POST" && url.pathname === "/run") {
       if (!env.ADMIN_TRIGGER_TOKEN) {
