@@ -44,6 +44,7 @@ export interface AgentTask {
   state: string;
   attempts: number;
   lock_expires_at: string | null;
+  updated_at: string | null;
 }
 
 export async function findTask(
@@ -54,7 +55,7 @@ export async function findTask(
   const rows = await supabaseFetch<AgentTask[]>(
     env,
     `/agent_tasks?repo=eq.${encodeURIComponent(repo)}&issue_number=eq.${issueNumber}` +
-      `&select=id,state,attempts,lock_expires_at`,
+      `&select=id,state,attempts,lock_expires_at,updated_at`,
   );
   return rows[0] ?? null;
 }

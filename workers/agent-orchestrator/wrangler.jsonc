@@ -19,10 +19,9 @@
     "AGENT_LABEL": "agent:ready",
     "TRUSTED_AUTHORS": "yupn427-hash",
     "GEMINI_MODEL_FAST": "gemini-2.5-flash",
-    "GEMINI_DAILY_CAP": "50",
-    "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co"
+    "GEMINI_DAILY_CAP": "50"
   }
   // Secrets are set with `wrangler secret put`, never committed:
-  //   GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
+  //   SUPABASE_URL, GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
   //   ADMIN_TRIGGER_TOKEN (optional)
 }

@@ -104,3 +104,31 @@ export function isTrustedAuthor(login: string, trustedAuthorsCsv: string): boole
     .filter(Boolean);
   return trusted.includes(login.toLowerCase());
 }
+
+export interface ExistingTaskState {
+  state: string;
+  attempts: number;
+  lockExpiresAt: string | null;
+  updatedAt: string | null;
+}
+
+/**
+ * Whether an issue that already has a task row may be processed again.
+ * Planned/done tasks are terminal. Failed tasks retry up to 3 attempts.
+ * Skipped tasks retry only after the issue itself is edited. A planning
+ * task whose lock expired means a previous run died mid-flight.
+ */
+export function shouldRetryTask(
+  task: ExistingTaskState,
+  issueUpdatedAt: string,
+  nowMs: number,
+): boolean {
+  if (task.state === "failed") return task.attempts < 3;
+  if (task.state === "skipped") {
+    return !task.updatedAt || issueUpdatedAt > task.updatedAt;
+  }
+  if (task.state === "planning") {
+    return !task.lockExpiresAt || new Date(task.lockExpiresAt).getTime() <= nowMs;
+  }
+  return false;
+}

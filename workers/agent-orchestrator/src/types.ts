@@ -1,7 +1,7 @@
 // Environment bindings for the agent orchestrator Worker.
 //
 // Secrets are set with `wrangler secret put` and never committed:
-//   GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
+//   SUPABASE_URL, GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
 //   ADMIN_TRIGGER_TOKEN (optional)
 // Plain vars live in wrangler.jsonc. See README.md for the full checklist.
 
@@ -15,9 +15,9 @@ export interface Env {
   TRUSTED_AUTHORS: string; // comma-separated GitHub logins
   GEMINI_MODEL_FAST: string;
   GEMINI_DAILY_CAP: string; // max Gemini requests per UTC day
-  SUPABASE_URL: string;
 
   // Secrets (wrangler secret put)
+  SUPABASE_URL: string; // set as a secret-type binding so deploys keep it
   GITHUB_TOKEN: string;
   GEMINI_API_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY: string;

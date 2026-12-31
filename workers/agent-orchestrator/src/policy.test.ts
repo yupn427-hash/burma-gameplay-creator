@@ -10,6 +10,7 @@ import {
   isPathAllowed,
   isTrustedAuthor,
   parseTargetFiles,
+  shouldRetryTask,
   validateTargetFiles,
 } from "./policy.ts";
 
@@ -91,5 +92,36 @@ describe("isTrustedAuthor", () => {
     assert.equal(isTrustedAuthor("Yupn427-Hash", "yupn427-hash, someone"), true);
     assert.equal(isTrustedAuthor("random-contributor", "yupn427-hash"), false);
     assert.equal(isTrustedAuthor("yupn427-hash", ""), false);
+  });
+});
+
+describe("shouldRetryTask", () => {
+  const now = Date.parse("2026-12-31T15:00:00Z");
+  const base = { attempts: 1, lockExpiresAt: null, updatedAt: "2026-12-31T14:00:00Z" };
+
+  it("treats planned and done as terminal", () => {
+    assert.equal(shouldRetryTask({ ...base, state: "planned_dry_run" }, "2026-12-31T14:30:00Z", now), false);
+    assert.equal(shouldRetryTask({ ...base, state: "done" }, "2026-12-31T14:30:00Z", now), false);
+  });
+
+  it("retries failed tasks up to 3 attempts", () => {
+    assert.equal(shouldRetryTask({ ...base, state: "failed", attempts: 2 }, "2026-12-31T14:30:00Z", now), true);
+    assert.equal(shouldRetryTask({ ...base, state: "failed", attempts: 3 }, "2026-12-31T14:30:00Z", now), false);
+  });
+
+  it("retries skipped tasks only after the issue is edited", () => {
+    assert.equal(shouldRetryTask({ ...base, state: "skipped" }, "2026-12-31T13:00:00Z", now), false);
+    assert.equal(shouldRetryTask({ ...base, state: "skipped" }, "2026-12-31T14:30:00Z", now), true);
+  });
+
+  it("retries planning tasks whose lock expired", () => {
+    assert.equal(
+      shouldRetryTask({ ...base, state: "planning", lockExpiresAt: "2026-12-31T15:10:00Z" }, "2026-12-31T14:30:00Z", now),
+      false,
+    );
+    assert.equal(
+      shouldRetryTask({ ...base, state: "planning", lockExpiresAt: "2026-12-31T14:30:00Z" }, "2026-12-31T14:30:00Z", now),
+      true,
+    );
   });
 });

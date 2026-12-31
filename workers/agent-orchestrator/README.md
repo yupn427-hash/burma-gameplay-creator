@@ -43,22 +43,24 @@ plans pass a secret-pattern scan before posting.
 2. Create a fine-grained GitHub token scoped to **only this repo** with
    Issues read/write, Contents read, Metadata read. (M2 will need Contents
    and Pull requests write; grant those then, not now.) Set an expiry.
-3. Create a separate Gemini API key for the agent team, so agent quota
-   cannot starve the app's AI features.
+3. Decide the Gemini key: a separate key isolates agent quota from the
+   app's AI features. If reusing the existing app key, the daily cap above
+   is what protects the shared quota — keep it low.
 4. Apply `supabase/migrations/20261231143000_agent_orchestrator_state.sql`
    to Supabase (merging this PR does not apply it).
-5. Set `SUPABASE_URL` in `wrangler.jsonc` to the project URL.
-6. Set Worker secrets (never commit values):
+5. Set Worker secrets (never commit values). `SUPABASE_URL` is set as a
+   secret-type binding too, so dashboard values survive deploys:
 
    ```sh
    cd workers/agent-orchestrator
+   wrangler secret put SUPABASE_URL
    wrangler secret put GITHUB_TOKEN
    wrangler secret put GEMINI_API_KEY
    wrangler secret put SUPABASE_SERVICE_ROLE_KEY
    wrangler secret put ADMIN_TRIGGER_TOKEN   # optional, for manual /run
    ```
 
-7. Deploy with `AGENTS_ENABLED` still `"false"`, check `GET /health`, then
+6. Deploy with `AGENTS_ENABLED` still `"false"`, check `GET /health`, then
    flip both kill switches (`AGENTS_ENABLED` var and
    `agent_config.agents_enabled`) and label one small test issue
    `agent:ready`.

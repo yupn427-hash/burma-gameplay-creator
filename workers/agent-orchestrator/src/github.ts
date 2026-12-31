@@ -11,6 +11,7 @@ export interface GitHubIssue {
   title: string;
   body: string | null;
   html_url: string;
+  updated_at: string;
   user: { login: string };
   labels: Array<{ name: string } | string>;
   pull_request?: unknown;

@@ -19,6 +19,7 @@ import {
   containsSecret,
   isTrustedAuthor,
   parseTargetFiles,
+  shouldRetryTask,
   validateTargetFiles,
 } from "./policy";
 import {
@@ -89,14 +90,20 @@ async function processIssue(
   }
 
   const existing = await findTask(env, repo, issue.number);
-  if (existing && existing.state !== "failed") {
-    return null; // already planned or in flight; cron runs stay idempotent
-  }
   if (
-    existing?.lock_expires_at &&
-    new Date(existing.lock_expires_at).getTime() > Date.now()
+    existing &&
+    !shouldRetryTask(
+      {
+        state: existing.state,
+        attempts: existing.attempts,
+        lockExpiresAt: existing.lock_expires_at,
+        updatedAt: existing.updated_at,
+      },
+      issue.updated_at,
+      Date.now(),
+    )
   ) {
-    return null;
+    return null; // already planned, in flight, or not retryable yet
   }
   if (await issueHasCommentContaining(env, issue.number, PLAN_COMMENT_MARKER)) {
     return null;
