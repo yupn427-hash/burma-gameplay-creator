@@ -15,7 +15,8 @@
 
 import type { Env, ExecutionContext, ScheduledController } from "./types";
 import {
-  PLAN_COMMENT_MARKER,
+  PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
+  branchNameForIssue, hasLabel, validateImplementation,
   configNumber,
   containsSecret,
   isConfigEnabled,
@@ -25,12 +26,11 @@ import {
   validateTargetFiles,
 } from "./policy";
 import {
-  createIssueComment,
-  issueHasCommentContaining,
-  listReadyIssues,
+  createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
+  issueHasCommentContaining, listReadyIssues, prCheckSummary, putFileOnBranch,
   type GitHubIssue,
 } from "./github";
-import { planIssue } from "./gemini";
+import { implementIssue, planIssue } from "./gemini";
 import {
   addGeminiRequests,
   findTask,
@@ -51,7 +51,7 @@ async function runOnce(env: Env): Promise<RunSummary> {
   if (env.AGENTS_ENABLED !== "true") {
     return { status: "disabled", detail: "AGENTS_ENABLED is not true" };
   }
-  if (env.AGENT_MODE !== "dry_run") {
+  if (env.AGENT_MODE !== "dry_run" && env.AGENT_MODE !== "implement") {
     return { status: "disabled", detail: `unsupported AGENT_MODE: ${env.AGENT_MODE}` };
   }
 
@@ -91,6 +91,9 @@ async function processIssue(
   }
 
   const existing = await findTask(env, repo, issue.number);
+  if (env.AGENT_MODE === "implement") {
+    return processImplement(env, repo, issue, existing);
+  }
   if (
     existing &&
     !shouldRetryTask(
@@ -203,6 +206,68 @@ async function processIssue(
       error: message.slice(0, 500),
     });
     await insertEvent(env, taskId, "planning_failed", { error: message.slice(0, 500) });
+    return { status: "failed", issue: issue.number, detail: message };
+  }
+}
+
+
+async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
+  const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
+  if (!hasLabel(issue, approvedLabel)) return null; // human approval gate
+  const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
+  const attempts = (existing?.attempts ?? 0) + 1;
+  // QA polling for an already-open draft PR
+  if (existing?.state === "pr_open" && existing.pr_number) {
+    const checks = await prCheckSummary(env, existing.pr_number);
+    if (checks.pending > 0 || checks.total === 0) return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
+    const passed = checks.failed === 0;
+    if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
+      await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
+    }
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : "QA checks failed" });
+    await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
+    await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
+    return { status: passed ? "qa_passed" : "qa_failed", issue: issue.number };
+  }
+  if (existing && !["planned_dry_run", "failed"].includes(existing.state)) return null;
+  if (existing?.state === "failed" && existing.attempts >= 3) return null;
+  if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
+  const branch = branchNameForIssue(issue.number);
+  const taskId = await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
+  await insertEvent(env, taskId, "implementing_started", { branch });
+  try {
+    let planMarkdown = existing?.plan?.markdown ?? "";
+    if (!planMarkdown) {
+      await addGeminiRequests(env, 1);
+      const plan = await planIssue(env, issue, validation.files);
+      planMarkdown = plan.markdown;
+      await insertRun(env, { task_id: taskId, role: "planner", status: "succeeded", model: plan.model, gemini_requests: 1, input_tokens: plan.inputTokens, output_tokens: plan.outputTokens });
+    }
+    const current: Array<{ path: string; content: string | null }> = [];
+    for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
+    await addGeminiRequests(env, 1);
+    const impl = await implementIssue(env, issue, planMarkdown, current);
+    const problems = validateImplementation(impl.files, validation.files);
+    if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
+    const changed = impl.files.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
+    if (!changed.length) throw new Error("implementer produced no changes");
+    await ensureBranch(env, branch);
+    for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
+    let pr = await findOpenPr(env, branch);
+    if (!pr) pr = await createDraftPr(env, branch, `[agent] ${issue.title}`.slice(0, 120),
+      ["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", impl.summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n"));
+    if (!(await issueHasCommentContaining(env, issue.number, PR_COMMENT_MARKER))) {
+      await createIssueComment(env, issue.number, [PR_COMMENT_MARKER, "## Agent implementation ready (draft PR)", "", impl.summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
+    }
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: validation.files, plan: { markdown: planMarkdown }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
+    await insertRun(env, { task_id: taskId, role: "implementer", status: "succeeded", model: impl.model, gemini_requests: 1, input_tokens: impl.inputTokens, output_tokens: impl.outputTokens });
+    await insertEvent(env, taskId, "draft_pr_opened", { pr: pr.number, branch, files: changed.map((f) => f.path) });
+    return { status: "pr_open", issue: issue.number, detail: pr.html_url };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "failed", target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 500) });
+    await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
+    await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500) });
     return { status: "failed", issue: issue.number, detail: message };
   }
 }
