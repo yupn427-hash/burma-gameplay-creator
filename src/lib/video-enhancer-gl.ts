@@ -21,7 +21,7 @@ void main() {
 }`;
 
 const FRAG = `
-precision highp float;
+precision PRECISION float;
 varying vec2 v_uv;
 uniform sampler2D u_tex;
 uniform vec2 u_texel;      // 1 / source size
@@ -65,12 +65,17 @@ void main() {
     float sigma = mix(0.02, 0.16, u_denoise);
     vec3 acc = center * 2.0;
     float wsum = 2.0;
-    for (int i = 0; i < 8; i++) {
-      float d = abs(luma(n[i]) - cl);
-      float w = exp(-(d * d) / (2.0 * sigma * sigma));
-      acc += n[i] * w;
-      wsum += w;
-    }
+    // Unrolled: indexing an array with a loop index fails to compile on
+    // some mobile (Mali) GLSL ES 1.0 drivers.
+    float d; float w;
+    d = abs(luma(n[0]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[0] * w; wsum += w;
+    d = abs(luma(n[1]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[1] * w; wsum += w;
+    d = abs(luma(n[2]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[2] * w; wsum += w;
+    d = abs(luma(n[3]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[3] * w; wsum += w;
+    d = abs(luma(n[4]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[4] * w; wsum += w;
+    d = abs(luma(n[5]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[5] * w; wsum += w;
+    d = abs(luma(n[6]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[6] * w; wsum += w;
+    d = abs(luma(n[7]) - cl); w = exp(-(d * d) / (2.0 * sigma * sigma)); acc += n[7] * w; wsum += w;
     denoised = mix(center, acc / wsum, min(1.0, u_denoise * 1.15));
   }
 
@@ -178,7 +183,10 @@ export class VideoEnhancerGL {
         return shader;
       };
       const vert = compile(gl.VERTEX_SHADER, VERT);
-      const frag = compile(gl.FRAGMENT_SHADER, FRAG);
+      // Some mobile GPUs lack highp in the fragment shader; fall back.
+      const frag =
+        compile(gl.FRAGMENT_SHADER, FRAG.replace("PRECISION", "highp")) ??
+        compile(gl.FRAGMENT_SHADER, FRAG.replace("PRECISION", "mediump"));
       if (!vert || !frag) return null;
       const program = gl.createProgram();
       if (!program) return null;
@@ -195,7 +203,7 @@ export class VideoEnhancerGL {
   /** Render one enhanced frame of `video` into the canvas at canvas size. */
   render(video: HTMLVideoElement, s: EnhanceSettings): boolean {
     const { gl, canvas } = this;
-    if (video.readyState < 2 || video.videoWidth === 0) return false;
+    if (video.readyState < 2 || video.videoWidth === 0 || gl.isContextLost()) return false;
     try {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.useProgram(this.program);
@@ -222,7 +230,10 @@ export class VideoEnhancerGL {
   }
 
   dispose() {
-    const ext = this.gl.getExtension("WEBGL_lose_context");
-    ext?.loseContext();
+    try {
+      this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      /* already gone */
+    }
   }
 }

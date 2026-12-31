@@ -16,13 +16,14 @@ import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
 import {
   autoEnhanceSettings,
   canvasFilter,
+  capExportDimensions,
   cssFilter,
   DEFAULT_SETTINGS,
   estimateFileSizeMB,
   extensionForMime,
   frameStatsFromPixels,
   normalizeSettings,
-  pickRecorderMimeType,
+  recorderMimeCandidates,
   PRESETS,
   recommendedBitrate,
   sharpenImageData,
@@ -85,6 +86,11 @@ const copy = {
     sizeEstimate: "ခန့်မှန်း file size",
     glNote: "GPU enhancement သုံးနေပါသည်",
     glFallback: "ဒီ browser မှာ GPU (WebGL) မရလို့ ပုံမှန် filter ဖြင့် ပြနေပါသည်",
+    codecUnsupported:
+      "ဒီ video format/codec ကို ဒီ browser မှာ ဖွင့်လို့မရပါ။ MP4 (H.264) video ဖြင့် ပြန်စမ်းကြည့်ပါ။",
+    cappedMobile: "ဖုန်းမှာ export အဆင်ပြေစေရန် resolution ကို 1080p အထိ လျှော့ထားပါသည်။",
+    exportStalled:
+      "Export ရပ်တန့်သွားပါသည်။ Resolution လျှော့ပြီး (720p) ပြန်စမ်းကြည့်ပါ၊ export လုပ်နေစဉ် screen ကို ဖွင့်ထားပါ။",
   },
   en: {
     title: "Video Quality Enhancer",
@@ -127,6 +133,11 @@ const copy = {
     sizeEstimate: "Estimated file size",
     glNote: "Using GPU enhancement",
     glFallback: "GPU (WebGL) unavailable in this browser — showing basic filter preview",
+    codecUnsupported:
+      "This video format/codec cannot be opened in this browser. Please try an MP4 (H.264) video.",
+    cappedMobile: "Resolution was capped at 1080p so export works reliably on phones.",
+    exportStalled:
+      "Export stalled. Try a lower resolution (720p) and keep the screen on while exporting.",
   },
 } as const;
 
@@ -191,7 +202,10 @@ function VideoEnhancerPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const cancelRef = useRef(false);
-  const supported = typeof window !== "undefined" && pickRecorderMimeType() !== null;
+  const [supported, setSupported] = useState(true);
+  useEffect(() => {
+    setSupported(recorderMimeCandidates().length > 0);
+  }, []);
 
   // Restore last settings.
   useEffect(() => {
@@ -210,12 +224,16 @@ function VideoEnhancerPage() {
     }
   }, [settings]);
 
+  const urlsRef = useRef<{ video: string | null; download: string | null }>({
+    video: null,
+    download: null,
+  });
+  urlsRef.current = { video: videoUrl, download: downloadUrl };
   useEffect(
     () => () => {
-      if (videoUrl) URL.revokeObjectURL(videoUrl);
-      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      if (urlsRef.current.video) URL.revokeObjectURL(urlsRef.current.video);
+      if (urlsRef.current.download) URL.revokeObjectURL(urlsRef.current.download);
       glRef.current?.dispose();
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
     [],
   );
@@ -224,10 +242,18 @@ function VideoEnhancerPage() {
   useEffect(() => {
     if (!videoUrl) return;
     let raf = 0;
+    let lastKey = "";
     const loop = () => {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (video && canvas && video.videoWidth > 0) {
+        // Canvas is unmounted in "before" mode; a GL context bound to the
+        // old element would draw into a detached canvas (black preview).
+        if (glRef.current && glRef.current.canvas !== canvas) {
+          glRef.current.dispose();
+          glRef.current = null;
+          lastKey = "";
+        }
         if (!glRef.current) {
           glRef.current = VideoEnhancerGL.create(canvas);
           setGlOk(glRef.current !== null);
@@ -242,7 +268,11 @@ function VideoEnhancerPage() {
             canvas.width = w;
             canvas.height = h;
           }
-          gl.render(video, settingsRef.current);
+          // Skip re-uploading the same frame while paused (phone battery/GPU).
+          const key = `${video.currentTime.toFixed(3)}|${JSON.stringify(settingsRef.current)}|${w}x${h}`;
+          if (!video.paused || key !== lastKey) {
+            if (gl.render(video, settingsRef.current)) lastKey = key;
+          }
         }
       }
       raf = requestAnimationFrame(loop);
@@ -254,13 +284,23 @@ function VideoEnhancerPage() {
   const loadFile = useCallback(
     (file: File | null | undefined) => {
       if (!file) return;
-      if (!file.type.startsWith("video/")) {
+      const looksVideo =
+        file.type.startsWith("video/") || /\.(mp4|webm|mov|m4v|mkv|3gp)$/i.test(file.name);
+      if (!looksVideo) {
         setError(t.invalidFile);
         return;
       }
       setError(null);
       setNotice(null);
-      setDownloadUrl(null);
+      setDownloadUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setDuration(0);
+      setCurrentTime(0);
+      setVideoSize(null);
+      setPlaying(false);
+      setProgress(0);
       setFileName(file.name);
       setVideoUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -283,17 +323,22 @@ function VideoEnhancerPage() {
     c.height = h;
     const ctx = c.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
-    ctx.drawImage(video, 0, 0, w, h);
-    const stats = frameStatsFromPixels(ctx.getImageData(0, 0, w, h).data);
-    setSettings(autoEnhanceSettings(stats));
+    try {
+      ctx.drawImage(video, 0, 0, w, h);
+      const stats = frameStatsFromPixels(ctx.getImageData(0, 0, w, h).data);
+      setSettings(autoEnhanceSettings(stats));
+    } catch {
+      /* frame not readable yet */
+    }
   }, []);
 
   const snapshot = useCallback(() => {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    const snapRatio = Math.min(1, 2560 / Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth * snapRatio);
+    canvas.height = Math.round(video.videoHeight * snapRatio);
     const gl = VideoEnhancerGL.create(canvas);
     let ok = false;
     if (gl) {
@@ -306,6 +351,7 @@ function VideoEnhancerPage() {
       ctx.drawImage(video, 0, 0);
     }
     canvas.toBlob((blob) => {
+      gl?.dispose();
       if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -314,66 +360,128 @@ function VideoEnhancerPage() {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }, "image/png");
-    gl?.dispose();
   }, [fileName]);
 
   const exportVideo = useCallback(async () => {
     const video = videoRef.current;
-    if (!video || exporting) return;
-    const mime = pickRecorderMimeType();
-    if (!mime) {
+    if (!video || exporting || video.videoWidth === 0) return;
+    const mimeCandidates = recorderMimeCandidates();
+    if (mimeCandidates.length === 0) {
       setError(t.unsupported);
       return;
     }
     setError(null);
     setNotice(null);
-    setDownloadUrl(null);
+    setDownloadUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
     setExporting(true);
     setProgress(0);
     cancelRef.current = false;
     const wasMuted = video.muted;
+    const wasLoop = video.loop;
     const prevTime = video.currentTime;
+    let wakeLock: { release: () => Promise<void> } | null = null;
+    let gl: VideoEnhancerGL | null = null;
+    let stream: MediaStream | null = null;
     try {
-      const { width, height } = targetDimensions(video.videoWidth, video.videoHeight, scale);
+      // Keep the screen on: Android throttles/pauses encoding when it sleeps.
+      try {
+        wakeLock = await (
+          navigator as Navigator & {
+            wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> };
+          }
+        ).wakeLock?.request("screen");
+      } catch {
+        /* optional */
+      }
+      const isMobile =
+        /Android|iPhone|iPad/i.test(navigator.userAgent) ||
+        window.matchMedia("(pointer: coarse)").matches;
+      const wanted = targetDimensions(video.videoWidth, video.videoHeight, scale);
+      const { width, height, capped } = capExportDimensions(wanted.width, wanted.height, isMobile);
+      if (capped) setNotice(t.cappedMobile);
       const fps = 30;
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-      const gl = VideoEnhancerGL.create(canvas);
+      gl = VideoEnhancerGL.create(canvas);
       const ctx2d = gl ? null : canvas.getContext("2d", { willReadFrequently: true });
       if (!gl && !ctx2d) throw new Error("no context");
       if (ctx2d) {
         ctx2d.imageSmoothingEnabled = true;
         ctx2d.imageSmoothingQuality = "high";
       }
+      // Draw one frame before capture so the stream starts with real pixels.
+      if (gl) gl.render(video, settingsRef.current);
+      else if (ctx2d) ctx2d.drawImage(video, 0, 0, width, height);
 
-      const stream = canvas.captureStream(fps);
+      stream = canvas.captureStream(fps);
       try {
         const capture = (
           video as HTMLVideoElement & { captureStream?: () => MediaStream }
         ).captureStream?.();
-        capture?.getAudioTracks().forEach((track) => stream.addTrack(track));
+        capture?.getAudioTracks().forEach((track) => stream?.addTrack(track));
       } catch {
         /* audio optional */
       }
 
-      const recorder = new MediaRecorder(stream, {
-        mimeType: mime,
-        videoBitsPerSecond: recommendedBitrate(width, height, fps),
-        audioBitsPerSecond: 192_000,
-      });
+      // Try mime types / bitrates until a recorder actually starts.
+      // Android Chrome can report a type as supported yet throw on start()
+      // (codec string vs. missing audio track, encoder bitrate limits).
+      let recorder: MediaRecorder | null = null;
+      let mime = mimeCandidates[0]!;
+      const bitrates = [
+        recommendedBitrate(width, height, fps),
+        Math.round(recommendedBitrate(width, height, fps) / 2),
+        4_000_000,
+      ];
+      outer: for (const candidate of mimeCandidates) {
+        for (const bps of bitrates) {
+          try {
+            const rec = new MediaRecorder(stream, {
+              mimeType: candidate,
+              videoBitsPerSecond: bps,
+              audioBitsPerSecond: 128_000,
+            });
+            rec.start(250);
+            recorder = rec;
+            mime = candidate;
+            break outer;
+          } catch {
+            /* try next combination */
+          }
+        }
+      }
+      if (!recorder) throw new Error("recorder failed to start");
       const chunks: Blob[] = [];
+      let recorderError = false;
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
       };
       const stopped = new Promise<void>((resolve) => {
-        recorder.onstop = () => resolve();
+        recorder!.onstop = () => resolve();
+        recorder!.onerror = () => {
+          recorderError = true;
+          resolve();
+        };
       });
 
+      // CRITICAL: preview uses loop; with loop on, `ended` never fires and
+      // export would record forever.
+      video.loop = false;
       video.muted = true;
+      video.pause();
       video.currentTime = 0;
       await new Promise<void>((resolve) => {
+        if (video.readyState >= 2 && video.currentTime === 0) {
+          resolve();
+          return;
+        }
+        const timer = setTimeout(resolve, 3000); // seeked may not fire at 0
         const onSeeked = () => {
+          clearTimeout(timer);
           video.removeEventListener("seeked", onSeeked);
           resolve();
         };
@@ -381,6 +489,8 @@ function VideoEnhancerPage() {
       });
 
       let raf = 0;
+      let lastProgressAt = Date.now();
+      let lastTime = -1;
       const draw = () => {
         if (gl) {
           gl.render(video, settingsRef.current);
@@ -392,34 +502,45 @@ function VideoEnhancerPage() {
             ctx2d.putImageData(sharpenImageData(frame, settingsRef.current.sharpen), 0, 0);
           }
         }
-        if (video.duration > 0)
+        if (Number.isFinite(video.duration) && video.duration > 0)
           setProgress(Math.min(100, (video.currentTime / video.duration) * 100));
-        if (!video.ended && !video.paused && !cancelRef.current) raf = requestAnimationFrame(draw);
+        if (video.currentTime !== lastTime) {
+          lastTime = video.currentTime;
+          lastProgressAt = Date.now();
+        }
+        if (!cancelRef.current) raf = requestAnimationFrame(draw);
       };
-
-      recorder.start(250);
-      await video.play();
       draw();
-      await new Promise<void>((resolve) => {
+      await video.play();
+
+      const stalled = await new Promise<boolean>((resolve) => {
         const check = () => {
-          if (video.ended || cancelRef.current) {
-            resolve();
+          if (video.ended || cancelRef.current || recorderError) {
+            resolve(false);
             return;
           }
-          setTimeout(check, 200);
+          if (Date.now() - lastProgressAt > 20_000) {
+            resolve(true);
+            return;
+          }
+          setTimeout(check, 250);
         };
         check();
       });
       cancelAnimationFrame(raf);
       video.pause();
-      recorder.stop();
+      if (recorder.state !== "inactive") recorder.stop();
       await stopped;
-      gl?.dispose();
 
-      if (cancelRef.current) {
+      if (stalled) {
+        setError(t.exportStalled);
+      } else if (recorderError || chunks.length === 0) {
+        if (!cancelRef.current) setError(t.exportFailed);
+        else setNotice(t.exportCancelled);
+      } else if (cancelRef.current) {
         setNotice(t.exportCancelled);
       } else {
-        const blob = new Blob(chunks, { type: mime });
+        const blob = new Blob(chunks, { type: mime.split(";")[0] });
         const base = (fileName ?? "video").replace(/\.[^.]+$/, "");
         setDownloadName(`${base}-enhanced.${extensionForMime(mime)}`);
         setDownloadUrl(URL.createObjectURL(blob));
@@ -428,11 +549,28 @@ function VideoEnhancerPage() {
     } catch {
       setError(t.exportFailed);
     } finally {
+      gl?.dispose();
+      stream?.getTracks().forEach((track) => track.stop());
+      void wakeLock?.release().catch(() => undefined);
+      video.loop = wasLoop;
       video.muted = wasMuted;
-      video.currentTime = prevTime;
+      try {
+        video.currentTime = prevTime;
+      } catch {
+        /* ignore */
+      }
       setExporting(false);
     }
-  }, [exporting, fileName, scale, t.exportCancelled, t.exportFailed, t.unsupported]);
+  }, [
+    exporting,
+    fileName,
+    scale,
+    t.cappedMobile,
+    t.exportCancelled,
+    t.exportFailed,
+    t.exportStalled,
+    t.unsupported,
+  ]);
 
   const filter = cssFilter(settings);
   const target = videoSize ? targetDimensions(videoSize.w, videoSize.h, scale) : null;
@@ -479,7 +617,10 @@ function VideoEnhancerPage() {
           accept="video/*"
           className="sr-only"
           aria-label={t.choose}
-          onChange={(e) => loadFile(e.target.files?.[0])}
+          onChange={(e) => {
+            loadFile(e.target.files?.[0]);
+            e.target.value = "";
+          }}
         />
         <button
           type="button"
@@ -560,8 +701,12 @@ function VideoEnhancerPage() {
                   loop
                   className="block max-h-[70vh] w-full"
                   style={glOk === false && compare !== "before" ? { filter } : undefined}
+                  onError={() => setError(t.codecUnsupported)}
                   onLoadedMetadata={(e) => {
-                    setDuration(e.currentTarget.duration || 0);
+                    setError(null);
+                    setDuration(
+                      Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0,
+                    );
                     setVideoSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight });
                   }}
                   onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
@@ -616,7 +761,7 @@ function VideoEnhancerPage() {
               <input
                 type="range"
                 min={0}
-                max={duration || 0}
+                max={Number.isFinite(duration) && duration > 0 ? duration : 0}
                 step={0.1}
                 value={currentTime}
                 aria-label="Seek"

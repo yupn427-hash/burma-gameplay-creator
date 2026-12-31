@@ -273,24 +273,47 @@ export function targetDimensions(
   videoHeight: number,
   scale: ExportScale,
 ): { width: number; height: number } {
+  // H.264/VP8 encoders (especially Android hardware encoders) reject odd
+  // dimensions, so every export size is forced even.
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
   if (scale === "original" || videoWidth === 0 || videoHeight === 0) {
-    return { width: videoWidth, height: videoHeight };
+    return { width: even(videoWidth), height: even(videoHeight) };
   }
   const targetShort =
     scale === "720p" ? 720 : scale === "1080p" ? 1080 : scale === "1440p" ? 1440 : 2160;
   const short = Math.min(videoWidth, videoHeight);
-  if (short >= targetShort) return { width: videoWidth, height: videoHeight };
+  if (short >= targetShort) return { width: even(videoWidth), height: even(videoHeight) };
   const ratio = targetShort / short;
-  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
   return { width: even(videoWidth * ratio), height: even(videoHeight * ratio) };
+}
+
+/**
+ * Cap export dimensions so a phone GPU/encoder does not run out of memory
+ * or stall. Mobile (Android/iOS) is capped at 1080p short side, desktop at
+ * 2160p. Returns the (possibly reduced) size and whether it was capped.
+ */
+export function capExportDimensions(
+  width: number,
+  height: number,
+  isMobile: boolean,
+): { width: number; height: number; capped: boolean } {
+  const maxShort = isMobile ? 1080 : 2160;
+  const short = Math.min(width, height);
+  if (short <= maxShort) return { width, height, capped: false };
+  const ratio = maxShort / short;
+  const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+  return { width: even(width * ratio), height: even(height * ratio), capped: true };
 }
 
 /** High-bitrate target so the encoder does not throw away the enhancement. */
 export function recommendedBitrate(width: number, height: number, fps: number): number {
   const pixels = width * height;
-  // ~0.28 bits/pixel/frame at 30fps, scaled by fps, clamped 6..45 Mbps.
-  const bps = pixels * 0.28 * Math.max(24, fps);
-  return Math.round(clamp(bps, 6_000_000, 45_000_000));
+  // ~0.16 bits/pixel/frame: high quality but within what a phone hardware
+  // encoder can sustain in real time alongside the GL pass (1080p ≈ 10 Mbps).
+  // The old 0.28 factor asked Android encoders for ~17 Mbps at 1080p and
+  // 45 Mbps at 4K, which made MediaRecorder fail/stall on phones.
+  const bps = pixels * 0.16 * Math.max(24, fps);
+  return Math.round(clamp(bps, 3_000_000, 24_000_000));
 }
 
 export function estimateFileSizeMB(bitrateBps: number, durationSec: number): number {
@@ -298,23 +321,33 @@ export function estimateFileSizeMB(bitrateBps: number, durationSec: number): num
   return Math.round((((bitrateBps / 8) * durationSec) / 1_000_000) * 10) / 10;
 }
 
-export function pickRecorderMimeType(): string | null {
-  if (typeof MediaRecorder === "undefined") return null;
+/**
+ * Supported MediaRecorder mime types, best first. Plain "video/mp4" comes
+ * before codec-qualified variants: on Android Chrome a codec string naming
+ * an audio codec (mp4a) makes recorder.start() throw when the stream has
+ * no audio track, and VP9 software encoding is far too slow on phones.
+ * Callers should try each in order until one actually starts.
+ */
+export function recorderMimeCandidates(): string[] {
+  if (typeof MediaRecorder === "undefined") return [];
   const candidates = [
-    "video/mp4;codecs=avc1.640028,mp4a.40.2",
     "video/mp4",
-    "video/webm;codecs=vp9,opus",
+    "video/mp4;codecs=avc1.640028",
     "video/webm;codecs=vp8,opus",
     "video/webm",
+    "video/webm;codecs=vp9,opus",
   ];
-  for (const type of candidates) {
+  return candidates.filter((type) => {
     try {
-      if (MediaRecorder.isTypeSupported(type)) return type;
+      return MediaRecorder.isTypeSupported(type);
     } catch {
-      // ignore
+      return false;
     }
-  }
-  return null;
+  });
+}
+
+export function pickRecorderMimeType(): string | null {
+  return recorderMimeCandidates()[0] ?? null;
 }
 
 export function extensionForMime(mime: string): string {

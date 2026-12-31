@@ -88,3 +88,30 @@ describe("video-enhancer v2", () => {
     expect(targetDimensions(720, 1280, "2160p")).toEqual({ width: 2160, height: 3840 });
   });
 });
+
+import { capExportDimensions, recorderMimeCandidates } from "./video-enhancer";
+
+describe("video-enhancer export hardening", () => {
+  it("forces even dimensions for original size (Android encoder requirement)", () => {
+    expect(targetDimensions(719, 1279, "original")).toEqual({ width: 720, height: 1280 });
+  });
+
+  it("caps mobile export at 1080p short side, desktop at 2160p", () => {
+    expect(capExportDimensions(2160, 3840, true)).toEqual({
+      width: 1080,
+      height: 1920,
+      capped: true,
+    });
+    expect(capExportDimensions(1080, 1920, true).capped).toBe(false);
+    expect(capExportDimensions(2160, 3840, false).capped).toBe(false);
+  });
+
+  it("bitrate stays within phone encoder limits", () => {
+    expect(recommendedBitrate(1080, 1920, 30)).toBeLessThanOrEqual(12_000_000);
+    expect(recommendedBitrate(2160, 3840, 30)).toBeLessThanOrEqual(24_000_000);
+  });
+
+  it("recorderMimeCandidates is empty without MediaRecorder", () => {
+    expect(recorderMimeCandidates()).toEqual([]);
+  });
+});
