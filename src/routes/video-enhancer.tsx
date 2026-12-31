@@ -2,11 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
+  CheckCircle2,
+  ChevronDown,
+  Clapperboard,
   Download,
+  Eye,
   Film,
   Info,
   Pause,
   Play,
+  RotateCcw,
+  Share2,
+  SlidersHorizontal,
   Sparkles,
   Upload,
   WandSparkles,
@@ -91,6 +98,15 @@ const copy = {
     cappedMobile: "ဖုန်းမှာ export အဆင်ပြေစေရန် resolution ကို 1080p အထိ လျှော့ထားပါသည်။",
     exportStalled:
       "Export ရပ်တန့်သွားပါသည်။ Resolution လျှော့ပြီး (720p) ပြန်စမ်းကြည့်ပါ၊ export လုပ်နေစဉ် screen ကို ဖွင့်ထားပါ။",
+    tabPreset: "Preset",
+    tabAdjust: "ညှိရန်",
+    tabExport: "Export",
+    holdCompare: "ဖိထားပြီး မူရင်းကြည့်ရန်",
+    enhance: "Enhance လုပ်ရန်",
+    ready: "အဆင်သင့်ဖြစ်ပါပြီ",
+    share: "Share လုပ်ရန်",
+    changeVideo: "Video ပြောင်းရန်",
+    qualityUp: "Quality မြှင့်ပြီး",
   },
   en: {
     title: "Video Quality Enhancer",
@@ -138,8 +154,24 @@ const copy = {
     cappedMobile: "Resolution was capped at 1080p so export works reliably on phones.",
     exportStalled:
       "Export stalled. Try a lower resolution (720p) and keep the screen on while exporting.",
+    tabPreset: "Preset",
+    tabAdjust: "Adjust",
+    tabExport: "Export",
+    holdCompare: "Hold to see original",
+    enhance: "Enhance",
+    ready: "Ready",
+    share: "Share",
+    changeVideo: "Change video",
+    qualityUp: "Quality enhanced",
   },
 } as const;
+
+function formatTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) sec = 0;
+  const m = Math.floor(sec / 60);
+  const r = Math.floor(sec % 60);
+  return `${m}:${String(r).padStart(2, "0")}`;
+}
 
 function Slider({
   label,
@@ -154,21 +186,32 @@ function Slider({
   max: number;
   onChange: (v: number) => void;
 }) {
+  const pct = ((value - min) / (max - min)) * 100;
   return (
-    <label className="block">
-      <span className="flex items-center justify-between text-sm font-medium">
-        <span>{label}</span>
-        <span className="text-xs text-muted-foreground">{value}</span>
+    <label className="block py-1">
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium text-white/90">{label}</span>
+        <span className="min-w-10 rounded-full bg-white/10 px-2 py-0.5 text-center text-xs font-semibold tabular-nums text-white">
+          {value}
+        </span>
       </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 h-11 w-full accent-primary"
-        aria-label={label}
-      />
+      <span className="relative mt-1 block h-11">
+        <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-white/15">
+          <span
+            className="block h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-[width] duration-75"
+            style={{ width: `${pct}%` }}
+          />
+        </span>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="ve-range absolute inset-0 h-11 w-full cursor-pointer appearance-none bg-transparent"
+          aria-label={label}
+        />
+      </span>
     </label>
   );
 }
@@ -203,6 +246,10 @@ function VideoEnhancerPage() {
   settingsRef.current = settings;
   const cancelRef = useRef(false);
   const [supported, setSupported] = useState(true);
+  const [tab, setTab] = useState<"preset" | "adjust" | "export">("preset");
+  const [holding, setHolding] = useState(false);
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null);
+  const [activePreset, setActivePreset] = useState<string | null>(null);
   useEffect(() => {
     setSupported(recorderMimeCandidates().length > 0);
   }, []);
@@ -301,6 +348,9 @@ function VideoEnhancerPage() {
       setVideoSize(null);
       setPlaying(false);
       setProgress(0);
+      setThumbUrl(null);
+      setActivePreset(null);
+      setTab("preset");
       setFileName(file.name);
       setVideoUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
@@ -585,113 +635,140 @@ function VideoEnhancerPage() {
     setSplitPos(Math.min(95, Math.max(5, pct)));
   };
 
+  const effectiveCompare = holding ? "before" : compare;
+  const sourceLabel = videoSize ? `${videoSize.w}×${videoSize.h}` : "";
+  const targetLabel = target ? `${target.width}×${target.height}` : "";
+  const shareResult = async () => {
+    if (!downloadUrl) return;
+    try {
+      const blob = await (await fetch(downloadUrl)).blob();
+      const file = new File([blob], downloadName, { type: blob.type });
+      const nav = navigator as Navigator & {
+        canShare?: (d: { files: File[] }) => boolean;
+        share?: (d: { files: File[]; title: string }) => Promise<void>;
+      };
+      if (nav.canShare?.({ files: [file] }) && nav.share) {
+        await nav.share({ files: [file], title: downloadName });
+        return;
+      }
+    } catch {
+      /* fall through to download */
+    }
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.download = downloadName;
+    a.click();
+  };
+  const captureThumb = (video: HTMLVideoElement) => {
+    if (thumbUrl || video.videoWidth === 0) return;
+    try {
+      const c = document.createElement("canvas");
+      c.width = 192;
+      c.height = Math.max(2, Math.round((video.videoHeight / video.videoWidth) * 192));
+      c.getContext("2d")?.drawImage(video, 0, 0, c.width, c.height);
+      setThumbUrl(c.toDataURL("image/jpeg", 0.72));
+    } catch {
+      /* optional */
+    }
+  };
+  const ringR = 34;
+  const ringC = 2 * Math.PI * ringR;
+
   return (
-    <div className="space-y-5">
-      <PageHeader title={t.title} desc={t.desc} />
-      <section className="panel flex items-start gap-2" role="note">
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        <p className="text-sm leading-7 text-muted-foreground">{t.honest}</p>
-      </section>
-
-      <section
-        className={`panel border-dashed text-center ${dragOver ? "border-primary" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
+    <div className="ve-editor -mx-4 -mb-24 sm:-mx-6 lg:mx-0 lg:mb-0">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/*"
+        className="sr-only"
+        aria-label={t.choose}
+        onChange={(e) => {
+          loadFile(e.target.files?.[0]);
+          e.target.value = "";
         }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          loadFile(e.dataTransfer.files?.[0]);
-        }}
-      >
-        <Film className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
-        <p className="mt-2 text-sm text-muted-foreground">
-          {fileName ?? t.drop}
-          {videoSize ? ` · ${videoSize.w}×${videoSize.h}` : ""}
-        </p>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="video/*"
-          className="sr-only"
-          aria-label={t.choose}
-          onChange={(e) => {
-            loadFile(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        <button
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          className="btn btn-primary mt-3 min-h-11 px-5"
-        >
-          <Upload className="h-4 w-4" aria-hidden="true" /> {t.choose}
-        </button>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="mt-3 text-sm text-muted-foreground">
-            {notice}
-          </p>
-        )}
-      </section>
-
-      {videoUrl && (
-        <>
-          <section className="panel space-y-3">
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Compare">
-              {(
-                [
-                  ["split", `${t.before} / ${t.after}`],
-                  ["before", t.before],
-                  ["after", t.after],
-                ] as const
-              ).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={compare === mode}
-                  onClick={() => setCompare(mode)}
-                  className={`btn min-h-11 px-4 ${compare === mode ? "btn-primary" : "btn-ghost"}`}
-                >
-                  {label}
-                </button>
-              ))}
-              <span className="ml-auto flex items-center gap-1 text-sm">
-                {t.zoom}
-                {[1, 1.5, 2].map((z) => (
-                  <button
-                    key={z}
-                    type="button"
-                    aria-pressed={zoom === z}
-                    onClick={() => setZoom(z)}
-                    className={`btn min-h-11 px-3 ${zoom === z ? "btn-primary" : "btn-ghost"}`}
-                  >
-                    {z}×
-                  </button>
-                ))}
-              </span>
+      />
+      {!videoUrl ? (
+        <div className="mx-auto max-w-2xl space-y-5 px-4 pb-28 pt-2 sm:px-0 lg:pb-6">
+          <PageHeader title={t.title} desc={t.desc} />
+          <section
+            className={`ve-dropzone ${dragOver ? "ve-dropzone-active" : ""}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              loadFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <span className="ve-drop-icon">
+              <Clapperboard className="h-9 w-9" aria-hidden="true" />
+            </span>
+            <p className="mt-4 text-base font-bold text-white">{t.drop}</p>
+            <p className="mt-1 text-sm text-white/60">MP4 · WebM · MOV</p>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="ve-cta mt-6 min-h-12 px-8 text-base"
+            >
+              <Upload className="h-5 w-5" aria-hidden="true" /> {t.choose}
+            </button>
+          </section>
+          <section
+            className="flex items-start gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
+            role="note"
+          >
+            <Info className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
+            <p className="text-sm leading-7 text-white/70">{t.honest}</p>
+          </section>
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-300">
+              {error}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="ve-shell">
+          {/* Preview */}
+          <div className="ve-preview-wrap">
+            <div className="ve-preview-topbar">
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="ve-icon-btn"
+                aria-label={t.changeVideo}
+              >
+                <ChevronDown className="h-5 w-5 rotate-90" aria-hidden="true" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold text-white">{fileName}</p>
+                <p className="text-xs text-white/55">
+                  {sourceLabel}
+                  {targetLabel && targetLabel !== sourceLabel ? ` → ${targetLabel}` : ""}
+                </p>
+              </div>
+              {videoSize && (
+                <span className="ve-quality-badge">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  {scale === "original" ? sourceLabel : scale.toUpperCase()}
+                </span>
+              )}
             </div>
-            {compare === "split" && (
-              <p className="text-xs text-muted-foreground">{t.compareHint}</p>
-            )}
-            <div className="mx-auto w-full max-w-2xl overflow-auto rounded-xl bg-black">
+
+            <div className="ve-stage">
               <div
-                className="relative touch-none select-none"
-                style={{ transform: `scale(${zoom})`, transformOrigin: "center top" }}
+                className="relative touch-none select-none overflow-hidden"
+                style={{ transform: `scale(${zoom})`, transformOrigin: "center center" }}
                 onPointerDown={(e) => {
-                  if (compare === "split") {
+                  if (compare === "split" && !holding) {
                     e.currentTarget.setPointerCapture(e.pointerId);
                     onSplitPointer(e);
                   }
                 }}
                 onPointerMove={(e) => {
-                  if (compare === "split" && e.buttons > 0) onSplitPointer(e);
+                  if (compare === "split" && !holding && e.buttons > 0) onSplitPointer(e);
                 }}
               >
                 <video
@@ -699,8 +776,8 @@ function VideoEnhancerPage() {
                   src={videoUrl}
                   playsInline
                   loop
-                  className="block max-h-[70vh] w-full"
-                  style={glOk === false && compare !== "before" ? { filter } : undefined}
+                  className="block max-h-[52dvh] w-full lg:max-h-[62vh]"
+                  style={glOk === false && effectiveCompare !== "before" ? { filter } : undefined}
                   onError={() => setError(t.codecUnsupported)}
                   onLoadedMetadata={(e) => {
                     setError(null);
@@ -708,42 +785,60 @@ function VideoEnhancerPage() {
                       Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0,
                     );
                     setVideoSize({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight });
+                    captureThumb(e.currentTarget);
                   }}
+                  onSeeked={(e) => captureThumb(e.currentTarget)}
                   onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
                   onPlay={() => setPlaying(true)}
                   onPause={() => setPlaying(false)}
                 />
-                {compare !== "before" && glOk !== false && (
+                {effectiveCompare !== "before" && glOk !== false && (
                   <canvas
                     ref={canvasRef}
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                     style={
-                      compare === "split" ? { clipPath: `inset(0 0 0 ${splitPos}%)` } : undefined
+                      effectiveCompare === "split"
+                        ? { clipPath: `inset(0 0 0 ${splitPos}%)` }
+                        : undefined
                     }
                   />
                 )}
-                {compare === "split" && (
+                {effectiveCompare === "split" && (
                   <>
                     <div
-                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90"
+                      className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_12px_rgba(0,0,0,.6)]"
                       style={{ left: `${splitPos}%` }}
                       aria-hidden="true"
                     />
-                    <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-1 text-xs font-semibold text-white">
+                    <span
+                      className="pointer-events-none absolute top-1/2 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-white/40 bg-black/55 text-white backdrop-blur"
+                      style={{ left: `${splitPos}%` }}
+                      aria-hidden="true"
+                    >
+                      <Eye className="h-5 w-5" />
+                    </span>
+                    <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">
                       {t.before}
                     </span>
-                    <span className="absolute right-2 top-2 rounded bg-black/60 px-2 py-1 text-xs font-semibold text-white">
+                    <span className="absolute right-3 top-3 rounded-full bg-emerald-400/90 px-2.5 py-1 text-xs font-bold text-emerald-950">
                       {t.after}
                     </span>
                   </>
                 )}
+                {holding && (
+                  <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-xs font-bold text-white backdrop-blur">
+                    {t.before}
+                  </span>
+                )}
               </div>
             </div>
-            <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+
+            {/* Transport */}
+            <div className="ve-transport">
               <button
                 type="button"
-                className="btn btn-ghost min-h-11 min-w-11 px-3"
+                className="ve-play-btn"
                 aria-label={playing ? t.pause : t.play}
                 onClick={() => {
                   const v = videoRef.current;
@@ -753,11 +848,14 @@ function VideoEnhancerPage() {
                 }}
               >
                 {playing ? (
-                  <Pause className="h-5 w-5" aria-hidden="true" />
+                  <Pause className="h-6 w-6" aria-hidden="true" />
                 ) : (
-                  <Play className="h-5 w-5" aria-hidden="true" />
+                  <Play className="ml-0.5 h-6 w-6" aria-hidden="true" />
                 )}
               </button>
+              <span className="text-xs font-semibold tabular-nums text-white/80">
+                {formatTime(currentTime)}
+              </span>
               <input
                 type="range"
                 min={0}
@@ -765,186 +863,358 @@ function VideoEnhancerPage() {
                 step={0.1}
                 value={currentTime}
                 aria-label="Seek"
-                className="h-11 flex-1 accent-primary"
+                className="ve-range ve-seek h-11 flex-1 cursor-pointer appearance-none bg-transparent"
+                style={{
+                  background: `linear-gradient(90deg,#34d399 ${duration > 0 ? (currentTime / duration) * 100 : 0}%,rgba(255,255,255,.18) 0) center/100% 4px no-repeat`,
+                }}
                 onChange={(e) => {
                   const v = videoRef.current;
                   if (v) v.currentTime = Number(e.target.value);
                 }}
               />
-              <span className="text-xs text-muted-foreground">
-                {currentTime.toFixed(1)} / {duration.toFixed(1)}s
+              <span className="text-xs tabular-nums text-white/50">{formatTime(duration)}</span>
+            </div>
+
+            <div className="ve-compare-row">
+              <div className="ve-segmented" role="group" aria-label="Compare">
+                {(
+                  [
+                    ["split", `${t.before} / ${t.after}`],
+                    ["before", t.before],
+                    ["after", t.after],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={compare === mode}
+                    onClick={() => setCompare(mode)}
+                    className={compare === mode ? "ve-seg-active" : ""}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="ve-hold-btn"
+                aria-pressed={holding}
+                onPointerDown={() => setHolding(true)}
+                onPointerUp={() => setHolding(false)}
+                onPointerLeave={() => setHolding(false)}
+                onPointerCancel={() => setHolding(false)}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <Eye className="h-4 w-4" aria-hidden="true" /> {t.holdCompare}
+              </button>
+              <span className="ml-auto hidden items-center gap-1 sm:flex">
+                {[1, 1.5, 2].map((z) => (
+                  <button
+                    key={z}
+                    type="button"
+                    aria-pressed={zoom === z}
+                    onClick={() => setZoom(z)}
+                    className={`ve-zoom-btn ${zoom === z ? "ve-zoom-active" : ""}`}
+                  >
+                    {z}×
+                  </button>
+                ))}
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {glOk === false ? t.glFallback : t.glNote}
-            </p>
-          </section>
-
-          <section className="panel space-y-4">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <WandSparkles className="h-5 w-5 text-primary" aria-hidden="true" /> {t.presets}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={autoEnhance} className="btn btn-primary min-h-11 px-4">
-                <Sparkles className="h-4 w-4" aria-hidden="true" /> {t.auto}
-              </button>
-              {PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setSettings(preset.settings)}
-                  className="btn btn-ghost min-h-11 px-4"
-                >
-                  {language === "en" ? preset.labelEn : preset.labelMy}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => setSettings(DEFAULT_SETTINGS)}
-                className="btn btn-ghost min-h-11 px-4"
+            {error && (
+              <p
+                role="alert"
+                className="mx-4 mb-2 rounded-xl bg-red-500/10 p-3 text-sm text-red-300"
               >
-                {t.reset}
-              </button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Slider
-                label={t.sharpen}
-                value={settings.sharpen}
-                min={0}
-                max={100}
-                onChange={set("sharpen")}
-              />
-              <Slider
-                label={t.clarity}
-                value={settings.clarity}
-                min={0}
-                max={100}
-                onChange={set("clarity")}
-              />
-              <Slider
-                label={t.smoothing}
-                value={settings.smoothing}
-                min={0}
-                max={100}
-                onChange={set("smoothing")}
-              />
-              <Slider
-                label={t.contrast}
-                value={settings.contrast}
-                min={50}
-                max={150}
-                onChange={set("contrast")}
-              />
-              <Slider
-                label={t.saturation}
-                value={settings.saturation}
-                min={0}
-                max={200}
-                onChange={set("saturation")}
-              />
-              <Slider
-                label={t.vibrance}
-                value={settings.vibrance}
-                min={0}
-                max={100}
-                onChange={set("vibrance")}
-              />
-              <Slider
-                label={t.brightness}
-                value={settings.brightness}
-                min={50}
-                max={150}
-                onChange={set("brightness")}
-              />
-              <Slider
-                label={t.warmth}
-                value={settings.warmth}
-                min={-50}
-                max={50}
-                onChange={set("warmth")}
-              />
-            </div>
-          </section>
-
-          <section className="panel space-y-3">
-            <label className="block text-sm font-medium">
-              {t.exportScale}
-              <select
-                value={scale}
-                onChange={(e) => setScale(e.target.value as ExportScale)}
-                className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-3 sm:w-64"
-              >
-                <option value="original">{t.original}</option>
-                <option value="720p">720p</option>
-                <option value="1080p">1080p (TikTok အတွက် အကြံပြုသည်)</option>
-                <option value="1440p">1440p</option>
-                <option value="2160p">2160p (4K)</option>
-              </select>
-            </label>
-            {target && estMB > 0 && (
-              <p className="text-xs text-muted-foreground">
-                {target.width}×{target.height} · {t.sizeEstimate}: ~{estMB} MB
+                {error}
               </p>
             )}
-            {!supported && (
-              <p role="alert" className="text-sm text-destructive">
-                {t.unsupported}
+            {notice && (
+              <p
+                role="status"
+                className="mx-4 mb-2 rounded-xl bg-white/[0.06] p-3 text-sm text-white/75"
+              >
+                {notice}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={exporting || !supported}
-                onClick={() => void exportVideo()}
-                className="btn btn-primary min-h-11 px-5 disabled:opacity-50"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" /> {t.exportBtn}
-              </button>
-              <button type="button" onClick={snapshot} className="btn btn-ghost min-h-11 px-4">
-                <Camera className="h-4 w-4" aria-hidden="true" /> {t.snapshot}
-              </button>
-              {exporting && (
+          </div>
+
+          {/* Bottom sheet / tool panel */}
+          <div className="ve-sheet">
+            <div className="ve-sheet-handle" aria-hidden="true" />
+            {tab === "preset" && (
+              <div className="ve-tab-panel" key="preset">
                 <button
                   type="button"
                   onClick={() => {
-                    cancelRef.current = true;
+                    autoEnhance();
+                    setActivePreset("auto");
                   }}
-                  className="btn btn-ghost min-h-11 px-4"
+                  className="ve-auto-btn"
                 >
-                  <X className="h-4 w-4" aria-hidden="true" /> {t.cancel}
+                  <WandSparkles className="h-5 w-5" aria-hidden="true" /> {t.auto}
                 </button>
-              )}
-            </div>
-            {exporting && (
-              <div>
-                <p className="text-sm text-muted-foreground">{t.exporting}</p>
-                <div
-                  className="mt-2 h-3 overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-valuenow={Math.round(progress)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="h-full bg-primary transition-all"
-                    style={{ width: `${progress}%` }}
-                  />
+                <div className="ve-preset-scroll" role="group" aria-label={t.presets}>
+                  {PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={activePreset === preset.id}
+                      onClick={() => {
+                        setSettings(preset.settings);
+                        setActivePreset(preset.id);
+                      }}
+                      className={`ve-preset-chip ${activePreset === preset.id ? "ve-preset-active" : ""}`}
+                    >
+                      <span className="ve-preset-thumb">
+                        {thumbUrl ? (
+                          <img
+                            src={thumbUrl}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            style={{ filter: cssFilter(preset.settings) }}
+                          />
+                        ) : (
+                          <Film className="h-6 w-6 text-white/50" aria-hidden="true" />
+                        )}
+                        {activePreset === preset.id && (
+                          <span className="ve-preset-check">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="ve-preset-label">
+                        {language === "en" ? preset.labelEn : preset.labelMy}
+                      </span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSettings(DEFAULT_SETTINGS);
+                      setActivePreset(null);
+                    }}
+                    className="ve-preset-chip"
+                  >
+                    <span className="ve-preset-thumb ve-preset-reset">
+                      <RotateCcw className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <span className="ve-preset-label">{t.reset}</span>
+                  </button>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">{Math.round(progress)}%</p>
+                <p className="px-1 text-xs text-white/50">
+                  {glOk === false ? t.glFallback : t.glNote} · {t.compareHint}
+                </p>
               </div>
             )}
-            {downloadUrl && !exporting && (
-              <a
-                href={downloadUrl}
-                download={downloadName}
-                className="btn btn-primary inline-flex min-h-11 items-center px-5"
-              >
-                <Download className="h-4 w-4" aria-hidden="true" /> {t.download}: {downloadName}
-              </a>
+
+            {tab === "adjust" && (
+              <div className="ve-tab-panel ve-adjust-grid" key="adjust">
+                <Slider
+                  label={t.sharpen}
+                  value={settings.sharpen}
+                  min={0}
+                  max={100}
+                  onChange={set("sharpen")}
+                />
+                <Slider
+                  label={t.clarity}
+                  value={settings.clarity}
+                  min={0}
+                  max={100}
+                  onChange={set("clarity")}
+                />
+                <Slider
+                  label={t.smoothing}
+                  value={settings.smoothing}
+                  min={0}
+                  max={100}
+                  onChange={set("smoothing")}
+                />
+                <Slider
+                  label={t.contrast}
+                  value={settings.contrast}
+                  min={50}
+                  max={150}
+                  onChange={set("contrast")}
+                />
+                <Slider
+                  label={t.saturation}
+                  value={settings.saturation}
+                  min={0}
+                  max={200}
+                  onChange={set("saturation")}
+                />
+                <Slider
+                  label={t.vibrance}
+                  value={settings.vibrance}
+                  min={0}
+                  max={100}
+                  onChange={set("vibrance")}
+                />
+                <Slider
+                  label={t.brightness}
+                  value={settings.brightness}
+                  min={50}
+                  max={150}
+                  onChange={set("brightness")}
+                />
+                <Slider
+                  label={t.warmth}
+                  value={settings.warmth}
+                  min={-50}
+                  max={50}
+                  onChange={set("warmth")}
+                />
+              </div>
             )}
-            <p className="text-xs leading-6 text-muted-foreground">{t.audioNote}</p>
-          </section>
-        </>
+
+            {tab === "export" && (
+              <div className="ve-tab-panel space-y-4" key="export">
+                <div>
+                  <p className="mb-2 text-sm font-bold text-white">{t.exportScale}</p>
+                  <div className="ve-scale-row" role="group" aria-label={t.exportScale}>
+                    {(
+                      [
+                        ["original", t.original],
+                        ["720p", "720p"],
+                        ["1080p", "1080p"],
+                        ["1440p", "1440p"],
+                        ["2160p", "4K"],
+                      ] as [ExportScale, string][]
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={scale === value}
+                        onClick={() => setScale(value)}
+                        className={`ve-scale-chip ${scale === value ? "ve-scale-active" : ""}`}
+                      >
+                        {label}
+                        {value === "1080p" && <span className="ve-scale-tag">TikTok</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {target && estMB > 0 && (
+                    <p className="mt-2 text-xs text-white/55">
+                      {sourceLabel} → {target.width}×{target.height} · {t.sizeEstimate}: ~{estMB} MB
+                    </p>
+                  )}
+                </div>
+                {!supported && (
+                  <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-300">
+                    {t.unsupported}
+                  </p>
+                )}
+                {exporting ? (
+                  <div className="ve-exporting">
+                    <div className="relative h-20 w-20 shrink-0">
+                      <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r={ringR}
+                          fill="none"
+                          stroke="rgba(255,255,255,.12)"
+                          strokeWidth="7"
+                        />
+                        <circle
+                          cx="40"
+                          cy="40"
+                          r={ringR}
+                          fill="none"
+                          stroke="#34d399"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeDasharray={ringC}
+                          strokeDashoffset={ringC - (ringC * Math.min(100, progress)) / 100}
+                          className="transition-[stroke-dashoffset] duration-200"
+                        />
+                      </svg>
+                      <span className="absolute inset-0 grid place-items-center text-sm font-extrabold text-white">
+                        {Math.round(progress)}%
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-white">{t.exporting}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          cancelRef.current = true;
+                        }}
+                        className="ve-cancel-btn mt-3"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" /> {t.cancel}
+                      </button>
+                    </div>
+                  </div>
+                ) : downloadUrl ? (
+                  <div className="ve-success">
+                    <CheckCircle2
+                      className="h-9 w-9 shrink-0 text-emerald-300"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-white">
+                        {t.ready} · {t.qualityUp}
+                      </p>
+                      <p className="truncate text-xs text-white/60">{downloadName}</p>
+                    </div>
+                    <a href={downloadUrl} download={downloadName} className="ve-cta min-h-11 px-4">
+                      <Download className="h-4 w-4" aria-hidden="true" /> {t.download}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void shareResult()}
+                      className="ve-ghost-btn min-h-11 px-4"
+                    >
+                      <Share2 className="h-4 w-4" aria-hidden="true" /> {t.share}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!supported}
+                    onClick={() => void exportVideo()}
+                    className="ve-cta ve-cta-big w-full disabled:opacity-50"
+                  >
+                    <Sparkles className="h-5 w-5" aria-hidden="true" /> {t.enhance} · {t.exportBtn}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={snapshot}
+                  className="ve-ghost-btn min-h-11 w-full px-4"
+                >
+                  <Camera className="h-4 w-4" aria-hidden="true" /> {t.snapshot}
+                </button>
+                <p className="text-xs leading-6 text-white/50">{t.audioNote}</p>
+                <p className="text-xs leading-6 text-white/50">{t.honest}</p>
+              </div>
+            )}
+
+            <nav className="ve-tabbar" aria-label={t.presets}>
+              {(
+                [
+                  ["preset", WandSparkles, t.tabPreset],
+                  ["adjust", SlidersHorizontal, t.tabAdjust],
+                  ["export", Download, t.tabExport],
+                ] as const
+              ).map(([id, Icon, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={tab === id}
+                  onClick={() => setTab(id)}
+                  className={`ve-tab ${tab === id ? "ve-tab-active" : ""}`}
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </nav>
+          </div>
+        </div>
       )}
     </div>
   );
