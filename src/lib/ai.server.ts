@@ -10,31 +10,31 @@ import { attachMatchingHeroImageCandidate } from "./hero-artwork-policy";
 import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
 type AiRuntimeEnv = {
-  AI_MODEL?: string;
-  AI_MODEL_FAST?: string;
-  AI_MODEL_REASONING?: string;
-  AI_MODEL_CREATIVE?: string;
-  AI_PROVIDER?: string;
-  AI_PROVIDER_FAST?: string;
-  AI_PROVIDER_REASONING?: string;
-  AI_PROVIDER_CREATIVE?: string;
-  AI_FALLBACK_PROVIDERS?: string;
-  GEMINI_API_KEY?: string;
-  OPENAI_API_KEY?: string;
-  OPENROUTER_API_KEY?: string;
+  AI_MODEL?: string | undefined;
+  AI_MODEL_FAST?: string | undefined;
+  AI_MODEL_REASONING?: string | undefined;
+  AI_MODEL_CREATIVE?: string | undefined;
+  AI_PROVIDER?: string | undefined;
+  AI_PROVIDER_FAST?: string | undefined;
+  AI_PROVIDER_REASONING?: string | undefined;
+  AI_PROVIDER_CREATIVE?: string | undefined;
+  AI_FALLBACK_PROVIDERS?: string | undefined;
+  GEMINI_API_KEY?: string | undefined;
+  OPENAI_API_KEY?: string | undefined;
+  OPENROUTER_API_KEY?: string | undefined;
   AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
-  GEMINI_MODEL?: string;
-  GEMINI_MODEL_FAST?: string;
-  GEMINI_MODEL_REASONING?: string;
-  GEMINI_MODEL_CREATIVE?: string;
-  OPENAI_MODEL?: string;
-  OPENAI_MODEL_FAST?: string;
-  OPENAI_MODEL_REASONING?: string;
-  OPENAI_MODEL_CREATIVE?: string;
-  OPENROUTER_MODEL?: string;
-  OPENROUTER_MODEL_FAST?: string;
-  OPENROUTER_MODEL_REASONING?: string;
-  OPENROUTER_MODEL_CREATIVE?: string;
+  GEMINI_MODEL?: string | undefined;
+  GEMINI_MODEL_FAST?: string | undefined;
+  GEMINI_MODEL_REASONING?: string | undefined;
+  GEMINI_MODEL_CREATIVE?: string | undefined;
+  OPENAI_MODEL?: string | undefined;
+  OPENAI_MODEL_FAST?: string | undefined;
+  OPENAI_MODEL_REASONING?: string | undefined;
+  OPENAI_MODEL_CREATIVE?: string | undefined;
+  OPENROUTER_MODEL?: string | undefined;
+  OPENROUTER_MODEL_FAST?: string | undefined;
+  OPENROUTER_MODEL_REASONING?: string | undefined;
+  OPENROUTER_MODEL_CREATIVE?: string | undefined;
   TAVILY_API_KEY?: string;
   BRAVE_SEARCH_API_KEY?: string;
   SUPABASE_URL?: string;
@@ -51,7 +51,7 @@ type AiRuntimeEnv = {
     head(key: string): Promise<unknown | null>;
     put(key: string, value: Uint8Array, options?: { httpMetadata?: { contentType?: string; cacheControl?: string }; customMetadata?: Record<string, string> }): Promise<unknown>;
   };
-};
+  };
 
 type RuntimeRequest = Request & {
   runtime?: {
@@ -485,7 +485,7 @@ function getProviderConfig(override?: Partial<AiRuntimeEnv>) {
 async function recordAiUsage(input: {
   provider: "gemini" | "openai" | "cloudflare" | "openrouter";
   model: string; task: string; promptTokens: number; outputTokens: number;
-  totalTokens: number; thinkingTokens?: number; durationMs: number;
+  totalTokens: number; thinkingTokens?: number | undefined; durationMs: number;
 }) {
   const env = getAiRuntimeEnv();
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return;
@@ -759,7 +759,7 @@ type ProviderResult = {
   promptTokens: number;
   outputTokens: number;
   totalTokens: number;
-  thinkingTokens?: number;
+  thinkingTokens?: number | undefined;
 };
 
 function providerApiKey(
@@ -837,7 +837,7 @@ async function requestJson(
   name: string,
   schema: Record<string, unknown>,
   taskInstructions?: string,
-  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter"; onlyModel?: string; usageTask?: string; signal?: AbortSignal; runtimeEnv?: Partial<AiRuntimeEnv> },
+  options?: { onlyProvider?: "gemini" | "openai" | "cloudflare" | "openrouter" | undefined; onlyModel?: string | undefined; usageTask?: string | undefined; signal?: AbortSignal | undefined; runtimeEnv?: Partial<AiRuntimeEnv> | undefined },
 ): Promise<{ output: string; provider: "gemini" | "openai" | "cloudflare" | "openrouter"; model: string }> {
   const config = getProviderConfig(options?.runtimeEnv);
   const route = resolveAiModelRoute(name, input, config);

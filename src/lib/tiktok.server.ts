@@ -7,8 +7,8 @@ type TikTokToken = {
   scope: string;
   expires_at: number;
   refresh_expires_at: number;
-  display_name?: string;
-  avatar_url?: string;
+  display_name?: string | undefined;
+  avatar_url?: string | undefined;
   mode?: TikTokMode;
 };
 
@@ -19,14 +19,14 @@ type KVNamespaceLike = {
 };
 
 type TikTokEnv = {
-  TIKTOK_CLIENT_KEY?: string;
-  TIKTOK_CLIENT_SECRET?: string;
-  TIKTOK_REDIRECT_URI?: string;
-  TIKTOK_SANDBOX_CLIENT_KEY?: string;
-  TIKTOK_SANDBOX_CLIENT_SECRET?: string;
-  TIKTOK_SANDBOX_REDIRECT_URI?: string;
+  TIKTOK_CLIENT_KEY?: string | undefined;
+  TIKTOK_CLIENT_SECRET?: string | undefined;
+  TIKTOK_REDIRECT_URI?: string | undefined;
+  TIKTOK_SANDBOX_CLIENT_KEY?: string | undefined;
+  TIKTOK_SANDBOX_CLIENT_SECRET?: string | undefined;
+  TIKTOK_SANDBOX_REDIRECT_URI?: string | undefined;
   TIKTOK_SESSIONS?: KVNamespaceLike;
-  TIKTOK_VIDEO_LIST_ENABLED?: string;
+  TIKTOK_VIDEO_LIST_ENABLED?: string | undefined;
 };
 
 type NitroCloudflareRequest = Request & {
