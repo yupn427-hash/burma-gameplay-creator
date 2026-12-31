@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
   ArrowUpRight, AudioLines, BookOpen, Bookmark, CheckCircle2,
-  Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
+  ChevronDown, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
   Target, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -164,7 +164,7 @@ function Home() {
         <CrossfadeHeroArtwork />
         <div className="relative z-10 flex min-h-[290px] flex-col justify-between sm:min-h-[310px]">
           <div className="max-w-2xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold tracking-[.2em] text-primary backdrop-blur">
+            <div className="mb-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold tracking-[.12em] text-primary backdrop-blur sm:rounded-full sm:tracking-[.2em]">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
               MY GAMING AI AGENT <span className="text-white/40">/</span> CREATOR COMMAND CENTER
             </div>
@@ -197,11 +197,11 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Games & heroes to explore" : "စူးစမ်းလေ့လာရန် Game နှင့် Hero များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Random heroes from Dota 2, MLBB and Honor of Kings — refreshed automatically." : "Dota 2၊ MLBB နဲ့ Honor of Kings က Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
-          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-10 items-center gap-2 px-3 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:opacity-50">
+          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-11 items-center gap-2 px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Refresh selection" : "အတွဲအသစ်ကြည့်မယ်"}
           </button>
         </div>
-        {spotlightLoading ? (
+        {spotlightLoading && spotlightShown.length === 0 ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={en ? "Loading heroes" : "Hero များ ဖတ်နေသည်"}>{[0, 1, 2, 3].map((item) => <div key={item} className="esports-panel overflow-hidden p-0"><div className="h-40 animate-pulse bg-white/[.06]" /><div className="space-y-3 p-4"><div className="h-3 w-1/3 animate-pulse rounded bg-white/[.08]" /><div className="h-5 w-2/3 animate-pulse rounded bg-white/[.08]" /><div className="h-12 animate-pulse rounded-lg bg-white/[.05]" /></div></div>)}</div>
         ) : spotlightShown.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -225,10 +225,10 @@ function Home() {
                   <div className="flex flex-1 flex-col p-4">
                     <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>
                     <h3 className="mt-1 font-display text-base font-bold text-primary">{item.hero}</h3>
-                    <p className="mt-2 flex-1 text-xs leading-6 text-muted-foreground">{item.description}</p>
-                    <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-                      <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="inline-flex items-center gap-1.5 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link>
-                      <Link to="/ideas" search={{ game: item.game }} className="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">{en ? "Create content" : "Content ဖန်တီးရန်"} <Zap className="h-3.5 w-3.5 text-primary" /></Link>
+                    <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p>
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                      <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                      <Link to="/ideas" search={{ game: item.game }} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-bold text-foreground">{en ? "Create content" : "Content ဖန်တီးရန်"} <Zap className="h-3.5 w-3.5 text-primary" /></Link>
                     </div>
                   </div>
                 </article>
@@ -238,10 +238,12 @@ function Home() {
         ) : (
           <div className="esports-panel p-6 text-center text-sm text-muted-foreground">
             {en ? "No discovered heroes yet. Search for a hero in Hero Encyclopedia to add it here." : "Hero များ မတွေ့ရှိရသေးပါ။ Hero Encyclopedia မှာ Hero တစ်ခုကို ရှာဖွေပြီး ဒီနေရာမှာ ထည့်သွင်းနိုင်ပါတယ်။"}
-            <div className="mt-3"><Link to="/encyclopedia" search={{ game: "", hero: "" }} className="inline-flex items-center gap-2 text-xs font-bold text-primary">{en ? "Discover a hero" : "Hero ရှာဖွေရန်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link></div>
+            <div className="mt-3"><Link to="/encyclopedia" search={{ game: "", hero: "" }} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-bold text-primary">{en ? "Discover a hero" : "Hero ရှာဖွေရန်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link></div>
           </div>
         )}
-        
+        {spotlightFallback && !spotlightLoading && (
+          <p role="status" className="text-xs text-muted-foreground">{en ? "Live hero discovery is unavailable right now, so featured heroes are shown instead." : "Hero အသစ်များ ယခုအချိန်တွင် မရနိုင်သေးသဖြင့် အထူးဖော်ပြထားသော Hero များကို ပြသထားပါသည်။"}</p>
+        )}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
@@ -267,21 +269,22 @@ function Home() {
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Everything you need to level up" : "Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ Tools များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Choose a workspace and keep your creative momentum going." : "လုပ်ဆောင်လိုတဲ့အပိုင်းကို ရွေးပြီး ဆက်လက်ဖန်တီးလိုက်ပါ။"}</p>
           </div>
-          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-bold tracking-wider text-muted-foreground">4 WORKSPACES</span>
+          <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-bold tracking-wider text-muted-foreground">{TOOL_CARDS.length} WORKSPACES</span>
         </div>
-        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-5">
+        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {TOOL_CARDS.map((tool) => (
-            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-2 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[126px] sm:py-4">
+            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-3 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[150px] sm:py-4">
               <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
                 <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
               </span>
               <h3 className="mt-3 max-w-full text-xs font-bold leading-5 text-foreground sm:mt-4 sm:text-sm">{en ? tool.titleEn : tool.titleMy}</h3>
+              <p className="mt-1 line-clamp-2 max-w-full text-xs leading-5 text-muted-foreground">{en ? tool.descEn : tool.descMy}</p>
             </Link>
           ))}
         </div>
       </section>
 
-      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
+      <details className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">CREATOR PLAYBOOK</div>
           <h2 className="mt-2 text-lg font-bold">{en ? "A simple workflow. Better content." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး Content ပိုကောင်းအောင် ဖန်တီးပါ"}</h2>
@@ -298,7 +301,7 @@ function Home() {
           <p className="mt-1 text-xs text-muted-foreground">{en ? "Your top tools on this browser." : "ဒီ Browser မှာ အသုံးများတဲ့ Tools များ။"}</p>
           <div className="mt-5 grid flex-1 grid-cols-2 gap-2">
             {quickAccessItems.length > 0 ? quickAccessItems.map((item) => (
-              <Link key={item.to} to={item.to} className="esports-outline flex min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
+              <Link key={item.to} to={item.to} className="esports-outline flex min-h-11 min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
                 <item.icon className="h-4 w-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">{en ? ({
                   "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia",
@@ -313,14 +316,14 @@ function Home() {
           <p className="mt-3 text-xs text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
         </div>
       </section></div></details>
-      <details className="home-expandable esports-panel overflow-hidden"><summary className="cursor-pointer list-none px-4 py-3 text-sm font-bold text-foreground">{en ? "Community & updates" : "Community နှင့် Update များ"}</summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <details className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "Community & updates" : "Community နှင့် Update များ"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Gamepad2 className="h-5 w-5" /></div>
           <div><div className="esports-kicker">STAY CONNECTED</div><h2 className="mt-1 font-bold">{en ? "Keep building with the community" : "Creator Community နဲ့ ဆက်သွယ်ထားပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Share feedback and follow creator updates." : "အကြံပြုချက်ပေးပို့ခြင်းနဲ့ Creator update များကို လိုက်လံကြည့်ရှုနိုင်ပါတယ်။"}</p></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><Facebook className="h-4 w-4 text-primary" />Facebook</a>
-          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold"><span className="font-bold">♪</span>TikTok</a>
+          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-xs font-bold"><Facebook className="h-4 w-4 text-primary" />Facebook</a>
+          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-xs font-bold"><span className="font-bold" aria-hidden="true">♪</span>TikTok</a>
         </div>
       </section></div></details>
     </div>

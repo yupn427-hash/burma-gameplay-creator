@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Check, Download, FileAudio, Film, History, Layers, Mic, Mic2, RotateCcw, Save, Sparkles, Square, Trash2, Upload, Volume2, WandSparkles, Play, Pause, Clock3, XCircle, ScanSearch, AlertTriangle, MinusCircle } from "lucide-react";
+import { AudioLines, Check, ChevronDown, Download, FileAudio, Film, History, Layers, Mic, Mic2, RotateCcw, Save, Sparkles, Square, Trash2, Upload, Volume2, WandSparkles, Play, Pause, Clock3, XCircle, ScanSearch, AlertTriangle, MinusCircle } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
@@ -1548,8 +1548,8 @@ export function Page() {
         ))}
       </nav>
 
-      <details className="rounded-xl border border-border bg-card/60 p-3">
-        <summary className="cursor-pointer text-sm font-semibold">{en ? "Optional: Recap storyboard builder" : "ရွေးချယ်အသုံးပြုရန် · Recap ဇာတ်ညွှန်းတည်ဆောက်ရန်"}</summary>
+      <details className="group rounded-xl border border-border bg-card/60 px-3 py-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Optional: Recap storyboard builder" : "ရွေးချယ်အသုံးပြုရန် · Recap ဇာတ်ညွှန်းတည်ဆောက်ရန်"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <section id="recap-story-deck" className="panel mt-3 space-y-4 border border-primary/25 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -1594,7 +1594,7 @@ export function Page() {
                 disabled={busy !== null}
                 aria-pressed={active}
                 onClick={() => applyRecapGenreTemplate(template)}
-                className={`rounded-xl border p-3 text-left transition ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border hover:border-primary/60"}`}
+                className={`rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border hover:border-primary/60"}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">{en ? template.labelEn : template.labelMy}</span>
@@ -1615,7 +1615,7 @@ export function Page() {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => prependRecapHook(language === "en" ? hook.textEn : hook.textMy)}
-                className="min-h-10 shrink-0 whitespace-nowrap rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:border-primary"
+                className="min-h-11 shrink-0 whitespace-nowrap rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 + {en ? hook.labelEn : hook.labelMy}
               </button>
@@ -1646,8 +1646,8 @@ export function Page() {
         </section>
       </details>
 
-      <details className="rounded-xl border border-border bg-card/60 p-3">
-        <summary className="cursor-pointer text-sm font-semibold">{en ? "Optional: Teleprompter and microphone recording" : "ရွေးချယ်အသုံးပြုရန် · Teleprompter နှင့် Mic အသံသွင်းရန်"}</summary>
+      <details className="group rounded-xl border border-border bg-card/60 px-3 py-1">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Optional: Teleprompter and microphone recording" : "ရွေးချယ်အသုံးပြုရန် · Teleprompter နှင့် Mic အသံသွင်းရန်"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <section id="recap-teleprompter" className="panel mt-3 space-y-4 border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -1667,8 +1667,10 @@ export function Page() {
                 <button
                   key={size}
                   type="button"
+                  aria-pressed={teleprompterFontSize === size}
+                  aria-label={size === "sm" ? (en ? "Smaller teleprompter text" : "စာလုံးအရွယ်အစား သေးရန်") : size === "lg" ? (en ? "Larger teleprompter text" : "စာလုံးအရွယ်အစား ကြီးရန်") : (en ? "Medium teleprompter text" : "စာလုံးအရွယ်အစား ပုံမှန်")}
                   onClick={() => setTeleprompterFontSize(size)}
-                  className={`min-h-9 rounded-md px-2.5 py-1 font-semibold ${teleprompterFontSize === size ? "bg-primary text-primary-foreground" : "bg-zinc-800 text-zinc-300"}`}
+                  className={`min-h-11 min-w-11 rounded-md px-2.5 py-1 font-semibold ${teleprompterFontSize === size ? "bg-primary text-primary-foreground" : "bg-zinc-800 text-zinc-300"}`}
                 >
                   {size === "sm" ? "A-" : size === "md" ? "A" : "A+"}
                 </button>
@@ -1683,7 +1685,7 @@ export function Page() {
                 step={0.05}
                 value={teleprompterSpeed}
                 onChange={(event) => setTeleprompterSpeed(Number(event.target.value))}
-                className="w-24 accent-primary"
+                className="h-11 w-24 accent-primary"
               />
             </label>
             <div className="flex items-center gap-1.5">
@@ -1691,7 +1693,7 @@ export function Page() {
                 type="button"
                 onClick={() => setTeleprompterRunning((running) => !running)}
                 disabled={!script.trim()}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-zinc-800 px-3 py-1 font-semibold text-white hover:bg-zinc-700 disabled:opacity-40"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-zinc-800 px-3 py-1 font-semibold text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {teleprompterRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                 {teleprompterRunning ? (en ? "Pause scroll" : "ခဏရပ်") : (en ? "Auto scroll" : "စာတန်းရွေ့မည်")}
@@ -1700,7 +1702,7 @@ export function Page() {
                 type="button"
                 onClick={() => { setTeleprompterRunning(false); if (teleprompterBoxRef.current) teleprompterBoxRef.current.scrollTop = 0; }}
                 aria-label={en ? "Reset teleprompter" : "အစမှပြန်စရန်"}
-                className="inline-flex min-h-9 items-center rounded-md bg-zinc-800 px-2.5 py-1 text-zinc-300 hover:bg-zinc-700"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md bg-zinc-800 px-2.5 py-1 text-zinc-300 hover:bg-zinc-700"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
               </button>
@@ -1742,7 +1744,7 @@ export function Page() {
               <Square className="h-4 w-4" />{en ? `Stop recording (${formatAudioTime(micSeconds)})` : `အသံသွင်းမှု ရပ်ရန် (${formatAudioTime(micSeconds)})`}
             </button>
           )}
-          <label className="btn btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs">
+          <label className="btn btn-secondary inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">
             <Upload className="h-4 w-4" />{localAudioImporting ? (en ? "Converting to WAV..." : "WAV ပြောင်းနေသည်...") : (en ? "Import audio file (WAV/MP3/M4A)" : "Audio ဖိုင်တင်ရန် (WAV/MP3/M4A)")}
             <input type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" disabled={busy !== null || localAudioImporting || micRecording} className="sr-only" onChange={(event) => { void importLocalAudioFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
           </label>
@@ -1759,7 +1761,7 @@ export function Page() {
               </select>
             </label>
             <label className="space-y-1 text-xs">{en ? "Speed" : "အမြန်နှုန်း"} · {speechRate.toFixed(1)}x
-              <input type="range" min={0.7} max={1.5} step={0.1} value={speechRate} onChange={(event) => setSpeechRate(Number(event.target.value))} className="mt-2 w-full accent-primary" />
+              <input type="range" min={0.7} max={1.5} step={0.1} value={speechRate} onChange={(event) => setSpeechRate(Number(event.target.value))} className="h-11 w-full accent-primary" />
             </label>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1779,7 +1781,7 @@ export function Page() {
 
       <section id="recap-script-writer" className="panel space-y-4 p-4 sm:p-6">
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · AI script writer & templates" : "၀၁ · AI Script ရေးသူနှင့် Template များ"}</h2><p className="text-xs text-muted-foreground">{en ? "Generate a script from a prompt or start with Gaming & Hero templates." : "Prompt မှ AI ဖြင့် Script ရေးခိုင်းပါ သို့မဟုတ် Gaming / Hero Template များကို သုံးပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplateId(null); }} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/></label>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplateId(null); }} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/><span className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{prompt.trim().length < 5 ? (en ? "Write at least 5 characters to generate a script." : "Script ရေးခိုင်းရန် စာလုံး အနည်းဆုံး ၅ လုံး ရေးပါ။") : ""}</span><span className="tabular-nums">{prompt.length.toLocaleString()}/1,200</span></span></label>
         <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
           <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long" | "five-minute")}>
             <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
@@ -1856,8 +1858,9 @@ export function Page() {
                   key={preset.id}
                   type="button"
                   disabled={busy !== null}
+                  aria-pressed={active}
                   onClick={() => applyRecapVoicePreset(preset)}
-                  className={`rounded-lg border p-2.5 text-left transition ${active ? "border-primary bg-primary/10" : "border-border bg-background/60 hover:border-primary/60"}`}
+                  className={`min-h-11 rounded-lg border p-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "border-border bg-background/60 hover:border-primary/60"}`}
                 >
                   <div className="text-xs font-semibold">{en ? preset.labelEn : preset.labelMy}</div>
                   <div className="mt-0.5 text-xs text-muted-foreground">{en ? preset.descEn : preset.descMy}</div>
@@ -1870,14 +1873,14 @@ export function Page() {
         <div className="space-y-2 rounded-lg border border-border p-3">
           <p className="text-xs font-semibold">{en ? "Insert speech cues at cursor" : "Cursor နေရာတွင် အသံညွှန်ကြားချက် ထည့်ရန်"}</p>
           <div className="flex flex-wrap gap-2">
-            {([{tag:"<short pause>",label:en?"Short pause":"ခဏနား"},{tag:"<long pause>",label:en?"Long pause":"ကြာကြာနား"},{tag:"<breath>",label:en?"Breath":"အသက်ရှူသံ"},{tag:"<laugh>",label:en?"Laugh":"ရယ်သံ"}] as const).map((item) => <button key={item.tag} type="button" disabled={busy !== null} onClick={() => insertSpeechTag(item.tag)} className="rounded-md border border-border px-2.5 py-1.5 text-xs hover:border-primary disabled:opacity-50">{item.label}</button>)}
+            {([{tag:"<short pause>",label:en?"Short pause":"ခဏနား"},{tag:"<long pause>",label:en?"Long pause":"ကြာကြာနား"},{tag:"<breath>",label:en?"Breath":"အသက်ရှူသံ"},{tag:"<laugh>",label:en?"Laugh":"ရယ်သံ"}] as const).map((item) => <button key={item.tag} type="button" disabled={busy !== null} onClick={() => insertSpeechTag(item.tag)} className="min-h-11 rounded-md border border-border px-3 py-1.5 text-xs hover:border-primary disabled:cursor-not-allowed disabled:opacity-50">{item.label}</button>)}
           </div>
           <p className="text-xs text-muted-foreground">{en ? "Gemini recognizes these English inline tags for pauses and human vocalizations. They are not spoken as ordinary words." : "Gemini က Pause နဲ့ လူ့အသံဆိုင်ရာ English Tag တွေကို အသံညွှန်ကြားချက်အဖြစ် ဖတ်ရှုနိုင်ပါတယ်။ ပုံမှန်စကားလုံးလို ဖတ်မှာမဟုတ်ပါ။"}</p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-medium">{en ? "Voice" : "အသံရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={voice} onChange={(event) => { setVoice(event.target.value); clearAudio(); }}><option value="Kore">Kore · Firm</option><option value="Puck">Puck · Upbeat</option><option value="Zephyr">Zephyr · Bright</option><option value="Aoede">Aoede · Breezy</option><option value="Fenrir">Fenrir · Excitable</option><option value="Charon">Charon · Informative</option></select></label>
-          <button type="button" onClick={previewVoice} disabled={busy !== null} className="mt-2 rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:opacity-50">{pronunciationDictionary.entries.length > 0
+          <button type="button" onClick={previewVoice} disabled={busy !== null} className="min-h-11 self-end rounded-md border border-border px-3 py-2 text-xs font-semibold hover:border-primary disabled:cursor-not-allowed disabled:opacity-50">{pronunciationDictionary.entries.length > 0
             ? (en ? "Preview pronunciation rules (1 TTS request · first 5)" : "အသံထွက်စည်းမျဉ်း စမ်းနားထောင်ရန် (TTS ၁ ကြိမ် · ပထမ ၅ ခု)")
             : (en ? "Preview selected voice (1 TTS request)" : "ရွေးထားတဲ့အသံ စမ်းနားထောင်ရန် (TTS ၁ ကြိမ်)")}</button>
           <label className="space-y-1 text-sm font-medium">{en ? "Speaking style" : "ပြောဟန်ရွေးချယ်ရန်"}<select disabled={busy !== null} className="field w-full" value={style} onChange={(event) => { setStyle(event.target.value); clearAudio(); }}><option value="energetic gaming narrator">{en ? "Energetic gaming narrator" : "တက်ကြွတဲ့ Gaming အသံ"}</option><option value="calm and clear storyteller">{en ? "Calm storyteller" : "အေးဆေးရှင်းလင်းသော အသံ"}</option><option value="excited esports commentator">{en ? "Esports commentator" : "Esports Commentator"}</option><option value="friendly conversational creator">{en ? "Friendly creator" : "ဖော်ရွေတဲ့ Creator အသံ"}</option><option value="dramatic suspense gaming narrator">{en ? "Dramatic suspense" : "စိတ်လှုပ်ရှားဖွယ် ဇာတ်လမ်းဟန်"}</option><option value="confident tactical esports coach">{en ? "Confident tactical coach" : "ယုံကြည်မှုရှိတဲ့ နည်းဗျူဟာ Coach"}</option><option value="cinematic storytelling narrator">{en ? "Cinematic storytelling" : "ရုပ်ရှင်ဆန်တဲ့ ဇာတ်ကြောင်းပြောဟန်"}</option><option value="warm and expressive Burmese storyteller">{en ? "Expressive Burmese storyteller" : "မြန်မာဇာတ်ကြောင်းပြောဟန်"}</option></select></label>
@@ -1921,7 +1924,7 @@ export function Page() {
         </div>
         <input aria-label={en ? "Seek audio" : "အသံအချိန်ရွှေ့ရန်"} type="range" min={0} max={duration || 0} step={0.1}
           value={Math.min(currentTime, duration || 0)} onChange={(event) => seekAudio(Number(event.target.value))}
-          disabled={!duration} className="w-full accent-primary"/>
+          disabled={!duration} className="h-11 w-full accent-primary"/>
         {waveform.length > 0 && <div role="img" aria-label={en ? "Audio waveform preview" : "Audio Waveform Preview"} className="flex h-20 items-center gap-[2px] overflow-hidden rounded-lg border border-border bg-muted/30 px-2">
           {waveform.map((peak, index) => <span key={index} className="min-w-0 flex-1 rounded-full bg-primary/80" style={{ height: String(Math.max(4, peak * 100)) + "%" }} />)}
         </div>}
@@ -1969,20 +1972,20 @@ export function Page() {
         <p className="text-xs text-muted-foreground">{en ? "Projects and up to eight recent WAV recovery files are stored in this browser using IndexedDB (not encrypted). Clearing browser site data removes them." : "Project နဲ့ နောက်ဆုံးထုတ်ထားတဲ့ WAV Audio ၈ ဖိုင်အထိကို ဒီဖုန်း Browser IndexedDB ထဲမှာ သိမ်းထားပါတယ် (Encryption မလုပ်ထားပါ)။ Browser Site Data ဖျက်ရင် ပျောက်သွားနိုင်ပါတယ်။"}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={exportVoiceoverBackup} className="btn btn-secondary text-xs">{en ? "Download backup (JSON)" : "Backup သိမ်းရန် (JSON)"}</button>
-          <label className="btn btn-secondary cursor-pointer text-xs">{en ? "Import backup" : "Backup ပြန်ထည့်ရန်"}<input type="file" accept="application/json,.json" className="hidden" onChange={(event) => { void importVoiceoverBackup(event.target.files?.[0]); event.target.value = ""; }} /></label>
+          <label className="btn btn-secondary cursor-pointer text-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary">{en ? "Import backup" : "Backup ပြန်ထည့်ရန်"}<input type="file" accept="application/json,.json" className="sr-only" onChange={(event) => { void importVoiceoverBackup(event.target.files?.[0]); event.target.value = ""; }} /></label>
         </div>
-        {history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
+        {!historyLoaded ? <p role="status" className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"Loading saved projects...":"သိမ်းထားသော Project များ ဖတ်နေသည်..."}</p> : history.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">{en?"No saved projects yet.":"သိမ်းထားတဲ့ Project မရှိသေးပါ။"}</p> : <div className="space-y-2">
           {history.map((project) => <div key={project.id} className="flex items-center gap-2 rounded-lg border border-border p-3">
-            <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-w-0 flex-1 text-left">
+            <button type="button" onClick={() => openProject(project)} disabled={busy!==null} className="min-h-11 min-w-0 flex-1 rounded-lg text-left disabled:cursor-not-allowed disabled:opacity-50">
               <span className="block truncate text-sm font-semibold">{project.title}</span>
               <span className="mt-1 block text-xs text-muted-foreground">{project.language.toUpperCase()} · {project.voice} · {new Date(project.updatedAt).toLocaleDateString()}</span>
             </button>
-            <button type="button" onClick={() => deleteProject(project.id)} aria-label={en?"Delete project":"Project ဖျက်ရန်"} className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4"/></button>
+            <button type="button" onClick={() => { if (window.confirm(en ? "Delete this saved project? This cannot be undone." : "ဒီ Project ကို ဖျက်မှာ သေချာပါသလား။ ပြန်ယူ၍ မရပါ။")) deleteProject(project.id); }} aria-label={en?"Delete project":"Project ဖျက်ရန်"} className="grid min-h-11 min-w-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4"/></button>
           </div>)}
         </div>}
 
-        <details className="rounded-xl border border-border p-3">
-          <summary className="cursor-pointer text-sm font-semibold">{en ? "Advanced tools · pronunciation, QA and diagnostics" : "အဆင့်မြင့် Tools · အသံထွက်၊ QA နှင့် Error စစ်ဆေးမှု"}</summary>
+        <details className="group rounded-xl border border-border px-3 py-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden"><span>{en ? "Advanced tools · pronunciation, QA and diagnostics" : "အဆင့်မြင့် Tools · အသံထွက်၊ QA နှင့် Error စစ်ဆေးမှု"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary>
         <div className="space-y-3 border-t border-border pt-4">
           <div className="flex items-center gap-2 font-semibold text-sm"><WandSparkles className="h-4 w-4 text-primary" />{en ? "Script structure, pronunciation & QA tools" : "Script ခွဲစီခြင်း၊ အသံထွက်နှင့် QA စစ်ဆေးမှု"}</div>
           <label className="block space-y-1 text-sm font-medium">{en ? "Pronunciation guide (optional)" : "အသံထွက်လမ်းညွှန် (မဖြစ်မနေ မဟုတ်ပါ)"}
