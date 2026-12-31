@@ -23,14 +23,14 @@ import {
   isTrustedAuthor,
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER,
-  validateTargetFiles,
+  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, INTAKE_MARKER,
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
-  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch,
+  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
   type GitHubIssue,
 } from "./github";
-import { implementIssue, planIssue, reviewImplementation } from "./gemini";
+import { convertNaturalTask, implementIssue, planIssue, reviewImplementation } from "./gemini";
 import {
   addGeminiRequests,
   findTask,
@@ -94,6 +94,8 @@ async function processIssue(
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
   }
+  try { issue = await ensureStructuredIssue(env, issue); }
+  catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
 
   const existing = await findTask(env, repo, issue.number);
   if (env.AGENT_MODE === "implement") {
@@ -216,6 +218,28 @@ async function processIssue(
 }
 
 
+/** Natural-language intake: Abigail writes Burmese/free text, no issue
+ * format needed. Gemini converts it to title/summary/Target Files using the
+ * real repo file list; the issue is rewritten in structured form (original
+ * text preserved) and a Burmese comment explains what was understood. */
+async function ensureStructuredIssue(env: Env, issue: GitHubIssue): Promise<GitHubIssue> {
+  const original = `${issue.title}\n\n${issue.body ?? ""}`.trim();
+  if (!needsIntake(issue.body ?? "")) return issue;
+  await addGeminiRequests(env, 1);
+  const converted = await convertNaturalTask(env, original, await listRepoFiles(env));
+  const task = sanitizeConvertedTask(converted.task);
+  if (!task) throw new Error("natural-language conversion produced no valid target files");
+  const body = buildStructuredIssueBody(original, task);
+  if (containsSecret(body)) throw new Error("converted task failed secret scan");
+  await updateIssue(env, issue.number, task.title, body);
+  await createIssueComment(env, issue.number, [INTAKE_MARKER,
+    "## နားလည်ပါပြီ ✅", "",
+    `Task ကို ဒီလိုနားလည်ပါတယ်: **${task.title}**`, "", task.summary, "",
+    "ပြင်မယ့် file တွေ:", ...task.target_files.map((f) => `- \`${f}\``), "",
+    "မှန်ရင် `/agent approve` လို့ comment ပေးပါ။ မှားရင် issue ကို ပြင်ရေးပေးပါ။"].join("\n"));
+  return { ...issue, title: task.title, body };
+}
+
 async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
   const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
   if (!hasLabel(issue, approvedLabel) && !(await issueHasTrustedApproval(env, issue.number, env.TRUSTED_AUTHORS))) return null; // human approval gate: label or trusted "/agent approve" comment
@@ -336,6 +360,29 @@ export default {
         return Response.json({ ok: true, mode: env.AGENT_MODE, enabled: env.AGENTS_ENABLED === "true",
           gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
       } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
+    }
+
+    // Natural-language task intake: achi relays Abigail's Burmese request
+    // verbatim; Worker converts it, opens a structured agent:ready issue,
+    // and (approve:true) posts the trusted approval so the team starts.
+    if (request.method === "POST" && url.pathname === "/task") {
+      if (!env.ADMIN_TRIGGER_TOKEN) return new Response("not found", { status: 404 });
+      if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) return new Response("unauthorized", { status: 401 });
+      try {
+        const payload = (await request.json()) as { text?: string; approve?: boolean };
+        const text = (payload.text ?? "").trim();
+        if (!text) return Response.json({ status: "error", detail: "text required" }, { status: 400 });
+        if (containsSecret(text)) return Response.json({ status: "error", detail: "secret scan failed" }, { status: 400 });
+        await addGeminiRequests(env, 1);
+        const converted = await convertNaturalTask(env, text, await listRepoFiles(env));
+        const task = sanitizeConvertedTask(converted.task);
+        if (!task) return Response.json({ status: "error", detail: "could not convert to valid target files" }, { status: 422 });
+        const issue = await createIssue(env, task.title, buildStructuredIssueBody(text, task), [env.AGENT_LABEL]);
+        if (payload.approve) await createIssueComment(env, issue.number, "/agent approve");
+        return Response.json({ status: "created", issue: issue.number, url: issue.html_url, title: task.title, target_files: task.target_files });
+      } catch (error) {
+        return Response.json({ status: "error", detail: error instanceof Error ? error.message : String(error) }, { status: 500 });
+      }
     }
     // Manual trigger for testing, only when an admin token secret is set.
     if (request.method === "POST" && url.pathname === "/run") {

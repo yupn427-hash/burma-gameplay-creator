@@ -6,6 +6,14 @@ agent automation can never affect the live site.
 
 ## What it does now
 
+**Natural-language intake:** Abigail does not write issue format. A free-text
+(Burmese) issue labelled `agent:ready`, or `POST /task` with
+`{"text": "...", "approve": true}` (admin token), is converted by Gemini
+using the real repo file list into title/summary/Target Files/Acceptance;
+the issue is rewritten in structured form with the original text preserved
+and a Burmese "နားလည်ပါပြီ" comment. Then the normal plan/approve flow runs.
+
+
 Phase 3: plan -> trusted `/agent approve` -> implement (max 6 files) -> Reviewer agent -> draft PR -> QA. On QA failure it self-heals (re-implements with failure context, max attempts) and records lessons in `agent_events` that future Planner/Implementer prompts read. Up to 2 issues per cron run, `agent:priority` first. `GET /status` shows mode, Gemini usage today, and task state counts. No auto-merge: Abigail reviews and merges.
 
 ## Original M1 behaviour
