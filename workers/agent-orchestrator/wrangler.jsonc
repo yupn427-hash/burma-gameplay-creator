@@ -1,0 +1,28 @@
+{
+  // Agent orchestrator Worker (M1 dry-run). Separate from the production
+  // app Worker so agent automation can never affect the live site.
+  // Do not deploy until the M0 checklist in README.md is done.
+  "name": "burma-agent-orchestrator",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-09-01",
+  "observability": { "enabled": true },
+  "triggers": {
+    // Every 15 minutes; at most one issue is processed per run.
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    // Kill switch. Stays "false" until a human completes M0 and flips it.
+    "AGENTS_ENABLED": "false",
+    "AGENT_MODE": "dry_run",
+    "GITHUB_OWNER": "yupn427-hash",
+    "GITHUB_REPO": "burma-gameplay-creator",
+    "AGENT_LABEL": "agent:ready",
+    "TRUSTED_AUTHORS": "yupn427-hash",
+    "GEMINI_MODEL_FAST": "gemini-2.5-flash",
+    "GEMINI_DAILY_CAP": "50",
+    "SUPABASE_URL": "https://YOUR_PROJECT_REF.supabase.co"
+  }
+  // Secrets are set with `wrangler secret put`, never committed:
+  //   GITHUB_TOKEN, GEMINI_API_KEY, SUPABASE_SERVICE_ROLE_KEY,
+  //   ADMIN_TRIGGER_TOKEN (optional)
+}

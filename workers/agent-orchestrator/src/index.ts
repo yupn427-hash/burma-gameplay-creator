@@ -1,0 +1,239 @@
+// Agent orchestrator Worker — M1 dry-run mode.
+//
+// On each cron tick it looks for one open issue labelled `agent:ready` from a
+// trusted author, validates the issue's target files against the phase 1
+// allowlist, asks Gemini for an implementation plan, stores the plan in
+// Supabase, and posts it as an issue comment. It makes no code changes: this
+// Worker has no branch/commit/PR capability in M1.
+//
+// Safety switches, checked before any work happens:
+// - AGENTS_ENABLED var must be "true" (defaults to "false" in wrangler.jsonc)
+// - agent_config.agents_enabled in Supabase must be true (kill switch)
+// - AGENT_MODE must be "dry_run" until M2 is reviewed and approved
+// - daily Gemini cap (GEMINI_DAILY_CAP var / agent_config.gemini_daily_cap)
+// - concurrency 1: at most one issue is processed per cron run
+
+import type { Env, ExecutionContext, ScheduledController } from "./types";
+import {
+  PLAN_COMMENT_MARKER,
+  containsSecret,
+  isTrustedAuthor,
+  parseTargetFiles,
+  validateTargetFiles,
+} from "./policy";
+import {
+  createIssueComment,
+  issueHasCommentContaining,
+  listReadyIssues,
+  type GitHubIssue,
+} from "./github";
+import { planIssue } from "./gemini";
+import {
+  addGeminiRequests,
+  findTask,
+  geminiRequestsToday,
+  getConfigValue,
+  insertEvent,
+  insertRun,
+  upsertTask,
+} from "./supabase";
+
+interface RunSummary {
+  status: string;
+  detail?: string;
+  issue?: number;
+}
+
+async function runOnce(env: Env): Promise<RunSummary> {
+  if (env.AGENTS_ENABLED !== "true") {
+    return { status: "disabled", detail: "AGENTS_ENABLED is not true" };
+  }
+  if (env.AGENT_MODE !== "dry_run") {
+    return { status: "disabled", detail: `unsupported AGENT_MODE: ${env.AGENT_MODE}` };
+  }
+
+  const configEnabled = await getConfigValue(env, "agents_enabled");
+  if (configEnabled !== true) {
+    return { status: "disabled", detail: "agent_config.agents_enabled is not true" };
+  }
+
+  const configCap = await getConfigValue(env, "gemini_daily_cap");
+  const dailyCap =
+    typeof configCap === "number" ? configCap : Number.parseInt(env.GEMINI_DAILY_CAP, 10);
+  if (Number.isFinite(dailyCap) && (await geminiRequestsToday(env)) >= dailyCap) {
+    return { status: "quota_exhausted", detail: `daily Gemini cap ${dailyCap} reached` };
+  }
+
+  const repo = `${env.GITHUB_OWNER}/${env.GITHUB_REPO}`;
+  const issues = await listReadyIssues(env);
+
+  for (const issue of issues) {
+    const summary = await processIssue(env, repo, issue);
+    if (summary) return summary; // concurrency 1: one issue per run
+  }
+  return { status: "idle", detail: "no eligible agent:ready issue" };
+}
+
+/**
+ * Process one issue. Returns null when the issue is not eligible right now
+ * (untrusted author, already planned, locked) so the caller can look at the
+ * next one.
+ */
+async function processIssue(
+  env: Env,
+  repo: string,
+  issue: GitHubIssue,
+): Promise<RunSummary | null> {
+  if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
+    return null;
+  }
+
+  const existing = await findTask(env, repo, issue.number);
+  if (existing && existing.state !== "failed") {
+    return null; // already planned or in flight; cron runs stay idempotent
+  }
+  if (
+    existing?.lock_expires_at &&
+    new Date(existing.lock_expires_at).getTime() > Date.now()
+  ) {
+    return null;
+  }
+  if (await issueHasCommentContaining(env, issue.number, PLAN_COMMENT_MARKER)) {
+    return null;
+  }
+
+  const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
+  const attempts = (existing?.attempts ?? 0) + 1;
+
+  if (!validation.ok) {
+    const taskId = await upsertTask(env, {
+      repo,
+      issue_number: issue.number,
+      issue_title: issue.title,
+      state: "skipped",
+      target_files: validation.files,
+      attempts,
+      last_error: validation.problems.join("; "),
+    });
+    await insertEvent(env, taskId, "skipped_policy", { problems: validation.problems });
+    return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
+  }
+
+  const taskId = await upsertTask(env, {
+    repo,
+    issue_number: issue.number,
+    issue_title: issue.title,
+    state: "planning",
+    target_files: validation.files,
+    attempts,
+    lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    last_error: null,
+  });
+  await insertEvent(env, taskId, "planning_started", { mode: "dry_run" });
+
+  try {
+    const plan = await planIssue(env, issue, validation.files);
+    await addGeminiRequests(env, 1);
+
+    if (containsSecret(plan.markdown)) {
+      throw new Error("generated plan failed the secret scan; not posting it");
+    }
+
+    const comment = [
+      PLAN_COMMENT_MARKER,
+      "## Agent team plan (dry run)",
+      "",
+      "This is a plan only. No code has been changed. A human reviews this",
+      "before any implementation step is enabled.",
+      "",
+      plan.markdown,
+      "",
+      `Target files: ${validation.files.map((file) => `\`${file}\``).join(", ")}`,
+    ].join("\n");
+
+    await createIssueComment(env, issue.number, comment);
+    await upsertTask(env, {
+      repo,
+      issue_number: issue.number,
+      issue_title: issue.title,
+      state: "planned_dry_run",
+      target_files: validation.files,
+      plan: { markdown: plan.markdown, model: plan.model },
+      attempts,
+      lock_expires_at: null,
+      last_error: null,
+    });
+    await insertRun(env, {
+      task_id: taskId,
+      role: "planner",
+      status: "succeeded",
+      model: plan.model,
+      gemini_requests: 1,
+      input_tokens: plan.inputTokens,
+      output_tokens: plan.outputTokens,
+    });
+    await insertEvent(env, taskId, "plan_posted", { issue: issue.number });
+    return { status: "planned_dry_run", issue: issue.number };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await upsertTask(env, {
+      repo,
+      issue_number: issue.number,
+      issue_title: issue.title,
+      state: "failed",
+      target_files: validation.files,
+      attempts,
+      lock_expires_at: null,
+      last_error: message.slice(0, 500),
+    });
+    await insertRun(env, {
+      task_id: taskId,
+      role: "planner",
+      status: "failed",
+      error: message.slice(0, 500),
+    });
+    await insertEvent(env, taskId, "planning_failed", { error: message.slice(0, 500) });
+    return { status: "failed", issue: issue.number, detail: message };
+  }
+}
+
+export default {
+  async scheduled(
+    _controller: ScheduledController,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<void> {
+    ctx.waitUntil(
+      runOnce(env).then(
+        (summary) => console.log("agent-orchestrator", JSON.stringify(summary)),
+        (error) => console.error("agent-orchestrator", String(error)),
+      ),
+    );
+  },
+
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/health") {
+      return Response.json({
+        ok: true,
+        mode: env.AGENT_MODE,
+        enabled: env.AGENTS_ENABLED === "true",
+      });
+    }
+
+    // Manual trigger for testing, only when an admin token secret is set.
+    if (request.method === "POST" && url.pathname === "/run") {
+      if (!env.ADMIN_TRIGGER_TOKEN) {
+        return new Response("not found", { status: 404 });
+      }
+      if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) {
+        return new Response("unauthorized", { status: 401 });
+      }
+      const summary = await runOnce(env);
+      return Response.json(summary);
+    }
+
+    return new Response("not found", { status: 404 });
+  },
+};

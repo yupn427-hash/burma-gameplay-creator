@@ -1,0 +1,95 @@
+// Unit tests for the safety policy. Run with Node's built-in test runner:
+//   node --test workers/agent-orchestrator/src/policy.test.ts
+// (Node >= 22 strips types natively. These tests are not part of the app's
+// Vitest suite, which only includes src/**.)
+
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  containsSecret,
+  isPathAllowed,
+  isTrustedAuthor,
+  parseTargetFiles,
+  validateTargetFiles,
+} from "./policy.ts";
+
+describe("isPathAllowed", () => {
+  it("allows app, docs, and e2e paths", () => {
+    assert.equal(isPathAllowed("src/routes/ideas.tsx"), true);
+    assert.equal(isPathAllowed("docs/guide.md"), true);
+    assert.equal(isPathAllowed("e2e/smoke.spec.ts"), true);
+  });
+
+  it("denies CI, migrations, the orchestrator itself, and config", () => {
+    assert.equal(isPathAllowed(".github/workflows/ci.yml"), false);
+    assert.equal(isPathAllowed("supabase/migrations/20260101000000_x.sql"), false);
+    assert.equal(isPathAllowed("workers/agent-orchestrator/src/index.ts"), false);
+    assert.equal(isPathAllowed("package.json"), false);
+    assert.equal(isPathAllowed("bun.lock"), false);
+    assert.equal(isPathAllowed(".env"), false);
+    assert.equal(isPathAllowed(".env.example"), false);
+  });
+
+  it("denies traversal and absolute paths", () => {
+    assert.equal(isPathAllowed("src/../.github/workflows/ci.yml"), false);
+    assert.equal(isPathAllowed("/etc/passwd"), false);
+    assert.equal(isPathAllowed(""), false);
+  });
+});
+
+describe("validateTargetFiles", () => {
+  it("accepts a small allowlisted set", () => {
+    const result = validateTargetFiles(["src/a.ts", "src/b.ts"]);
+    assert.equal(result.ok, true);
+  });
+
+  it("rejects empty, oversized, and out-of-allowlist sets", () => {
+    assert.equal(validateTargetFiles([]).ok, false);
+    assert.equal(
+      validateTargetFiles(["src/1.ts", "src/2.ts", "src/3.ts", "src/4.ts", "src/5.ts"]).ok,
+      false,
+    );
+    assert.equal(validateTargetFiles(["src/a.ts", ".github/workflows/ci.yml"]).ok, false);
+  });
+});
+
+describe("parseTargetFiles", () => {
+  it("reads the template's Target Files section only", () => {
+    const body = [
+      "### Goal",
+      "Do a thing",
+      "",
+      "### Target Files",
+      "- src/routes/ideas.tsx",
+      "- `src/lib/ideas.ts`",
+      "",
+      "### Notes",
+      "- src/not-a-target.ts",
+    ].join("\n");
+    assert.deepEqual(parseTargetFiles(body), ["src/routes/ideas.tsx", "src/lib/ideas.ts"]);
+  });
+
+  it("returns empty when the section is missing", () => {
+    assert.deepEqual(parseTargetFiles("### Goal\nDo a thing"), []);
+  });
+});
+
+describe("containsSecret", () => {
+  it("flags credential-shaped strings", () => {
+    assert.equal(containsSecret("token ghp_1234567890abcdefghij1234"), true);
+    assert.equal(containsSecret("key AIzaSy1234567890abcdefghijklmnopqrstu"), true);
+    assert.equal(containsSecret("-----BEGIN PRIVATE KEY-----"), true);
+  });
+
+  it("passes ordinary plan text", () => {
+    assert.equal(containsSecret("Update src/routes/ideas.tsx and add a test."), false);
+  });
+});
+
+describe("isTrustedAuthor", () => {
+  it("matches case-insensitively against the allowlist", () => {
+    assert.equal(isTrustedAuthor("Yupn427-Hash", "yupn427-hash, someone"), true);
+    assert.equal(isTrustedAuthor("random-contributor", "yupn427-hash"), false);
+    assert.equal(isTrustedAuthor("yupn427-hash", ""), false);
+  });
+});
