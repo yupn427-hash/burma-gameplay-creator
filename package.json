@@ -15,7 +15,8 @@
     "test": "node scripts/generate-route-tree.mjs && vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:coverage": "node scripts/generate-route-tree.mjs && vitest run --coverage"
+    "test:coverage": "node scripts/generate-route-tree.mjs && vitest run --coverage",
+    "typecheck:strict-ratchet": "node scripts/check-strict-types.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
