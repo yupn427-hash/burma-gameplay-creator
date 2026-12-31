@@ -45,7 +45,7 @@ function Page() {
     window.dispatchEvent(new Event("bgc:creator-studio-project-updated"));
   }, [game, platform, duration, tone]);
 
-  const generate = () => task.run({ game, topic, audience, platform, duration, tone, language });
+  const generate = () => { setSavedIds([]); void task.run({ game, topic, audience, platform, duration, tone, language }); };
 
   const copyText = async (value: string, label: string) => {
     try {
@@ -160,15 +160,15 @@ function Page() {
                 <details className="rounded-lg border border-border p-3">
                   <summary className="cursor-pointer text-sm font-bold">{en ? "Complete script" : "ဗီဒီယို Script"}</summary>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{item.script}</p>
-                  <button type="button" className="btn btn-ghost mt-2 px-2 py-1 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost mt-2 min-h-11 px-3 py-2 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
                 </details>
 
                 <div className="studio-content-section space-y-3 rounded-xl border border-violet-400/20 bg-gradient-to-br from-violet-500/[.08] to-secondary/60 p-4">
                   <p className="text-xs font-bold text-primary">{en ? "Caption" : "Caption"}</p>
                   <p className="whitespace-pre-wrap text-sm leading-6">{item.caption}</p>
-                  <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.caption, "Caption")}><Copy className="h-3.5 w-3.5" />{en ? "Copy caption" : "Caption ကူးရန်"}</button>
-                  <div className="flex flex-wrap gap-1.5">{item.hashtags.map((tag) => <span key={tag} className="rounded-full border border-primary/20 bg-background px-2 py-1 text-xs text-primary">{tag}</span>)}</div>
-                  <button type="button" className="btn btn-ghost px-2 py-1 text-xs" onClick={() => void copyText(item.hashtags.join(" "), "Hashtags")}><Copy className="h-3.5 w-3.5" />{en ? "Copy hashtags" : "Hashtag ကူးရန်"}</button>
+                  <button type="button" className="btn btn-ghost min-h-11 px-3 py-2 text-xs" onClick={() => void copyText(item.caption, "Caption")}><Copy className="h-3.5 w-3.5" />{en ? "Copy caption" : "Caption ကူးရန်"}</button>
+                  <div className="flex flex-wrap gap-1.5">{item.hashtags.map((tag, tagIndex) => <span key={`${tag}-${tagIndex}`} className="rounded-full border border-primary/20 bg-background px-2 py-1 text-xs text-primary">{tag}</span>)}</div>
+                  <button type="button" className="btn btn-ghost min-h-11 px-3 py-2 text-xs" onClick={() => void copyText(item.hashtags.join(" "), "Hashtags")}><Copy className="h-3.5 w-3.5" />{en ? "Copy hashtags" : "Hashtag ကူးရန်"}</button>
                   <p className="text-sm"><strong>CTA:</strong> {item.cta}</p>
                 </div>
 
@@ -185,7 +185,7 @@ function Page() {
 
                 <div className="flex flex-wrap gap-2 border-t border-border pt-3">
                   <button type="button" className="btn btn-ghost text-xs" onClick={() => void copyText(packageText(item), en ? "Content package" : "Content Package")}><Copy className="h-4 w-4" />{en ? "Copy all" : "အားလုံးကူးရန်"}</button>
-                  <button type="button" className="btn btn-ghost text-xs" disabled={savingId === id || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
+                  <button type="button" className="btn btn-ghost text-xs" disabled={savingId !== null || savedIds.includes(id)} onClick={() => void saveItem(item, index)}>{savedIds.includes(id) ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}{savedIds.includes(id) ? (en ? "Saved" : "သိမ်းပြီး") : (en ? "Save" : "သိမ်းရန်")}</button>
                   {savingId === id && <button type="button" className="btn btn-ghost text-xs" onClick={() => { saveAction.cancel(); setSavingId(null); }}>{en ? "Cancel save" : "သိမ်းမှုရပ်ရန်"}</button>}
                 </div>
               </article>
