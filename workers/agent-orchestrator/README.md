@@ -77,3 +77,5 @@ node --test workers/agent-orchestrator/src/policy.test.ts
 Note: the app's CI type-check (`tsconfig.json`) does not cover `workers/`
 yet. This folder carries its own `tsconfig.json`; wiring it into CI is a
 small follow-up.
+
+Deploy trigger: Workers Builds connected 2026-12-31; this note triggers the first orchestrator deploy (kill switches remain off, dry-run).
