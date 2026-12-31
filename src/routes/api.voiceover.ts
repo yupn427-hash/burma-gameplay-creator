@@ -5,8 +5,8 @@ import { BURMESE_GAMING_TERMINOLOGY_RULES } from "@/lib/voiceover-language-rules
 import { getCodeBasedHeroEntry } from "@/lib/hero-data-provider";
 
 type RuntimeEnv = {
-  GEMINI_API_KEY?: string;
-  TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> };
+  GEMINI_API_KEY?: string | undefined;
+  TIKTOK_SESSIONS?: { get(key: string): Promise<string | null>; put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> } | undefined;
 };
 type RuntimeRequest = Request & { runtime?: { cloudflare?: { env?: RuntimeEnv } } };
 
@@ -146,7 +146,7 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
           if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
             return fail("Request ပုံစံ မမှန်ကန်ပါ။", 400);
           }
-          const body = rawBody as { action?: string; prompt?: string; text?: string; heroName?: string; instruction?: string; language?: string; voice?: string; style?: string; length?: string; audioBase64?: string };
+          const body = rawBody as { action?: string | undefined; prompt?: string | undefined; text?: string | undefined; heroName?: string | undefined; instruction?: string | undefined; language?: string | undefined; voice?: string | undefined; style?: string | undefined; length?: string | undefined; audioBase64?: string | undefined };
           const action = body.action;
           if (action !== "pronunciation-qa" && requestText.length > MAX_STANDARD_REQUEST_BYTES) return fail("Request အရွယ်အစား အလွန်ကြီးနေပါသည်။", 413);
           const language = body.language === "en" ? "en" : body.language === "mixed" ? "mixed" : "my";
@@ -279,10 +279,10 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
                 ? "Gemini Free Tier Quota ပြည့်နေပါသည်။ Quota ပြန်ရသည်အထိ စောင့်ပါ။"
                 : "Gemini Audio QA မအောင်မြင်ပါ။ ခဏစောင့်ပြီး ပြန်စမ်းပါ။", response.status === 429 ? 429 : 502);
             }
-            const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+            const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string | undefined }> } }> };
             const output = payload.candidates?.[0]?.content?.parts?.find((part) => typeof part.text === "string")?.text;
             if (!output || output.length > 100_000) return fail("Gemini မှ Audio QA ရလဒ် မရရှိပါ။", 502);
-            let report: { transcript?: string; findings?: Array<{ category: string; severity: "error" | "warning" | "suggestion"; evidence: string; heard: string; explanation: string; recommendation: string }>; summary?: string };
+            let report: { transcript?: string | undefined; findings?: Array<{ category: string; severity: "error" | "warning" | "suggestion"; evidence: string; heard: string; explanation: string; recommendation: string }>; summary?: string | undefined };
             try {
               report = JSON.parse(output) as typeof report;
             } catch {

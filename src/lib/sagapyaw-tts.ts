@@ -50,7 +50,7 @@ export async function createSagaPyawRuntime(signal?: AbortSignal, onProgress?: S
   const synthUrl = `${SAGA_CDN}/dist/sagapyaw.mjs`;
   const [ortModule, synthModule] = await Promise.all([
     import(/* @vite-ignore */ ortUrl) as Promise<{ default?: unknown; env: { wasm: { numThreads: number; wasmPaths: string; proxy: boolean } } }>,
-    import(/* @vite-ignore */ synthUrl) as Promise<{ SagaSynthesizer: { create(ort: unknown, model: { encoder: Uint8Array; decoder: Uint8Array; metadata: Record<string, unknown> }): Promise<{ synthesizeStream(text: string, options?: { chunking?: "sentence" | "reference"; signal?: AbortSignal }): AsyncGenerator<{ samples: Float32Array }>; dispose?: () => Promise<void> | void }> }; encodeWav(samples: Float32Array, sampleRate: number): Uint8Array }>,
+    import(/* @vite-ignore */ synthUrl) as Promise<{ SagaSynthesizer: { create(ort: unknown, model: { encoder: Uint8Array; decoder: Uint8Array; metadata: Record<string, unknown> }): Promise<{ synthesizeStream(text: string, options?: { chunking?: "sentence" | "reference"; signal?: AbortSignal | undefined }): AsyncGenerator<{ samples: Float32Array }>; dispose?: () => Promise<void> | void }> }; encodeWav(samples: Float32Array, sampleRate: number): Uint8Array }>,
   ]);
   throwIfAborted(signal);
   ortModule.env.wasm.numThreads = 1;

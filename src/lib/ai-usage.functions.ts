@@ -3,18 +3,18 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 type UsageEnv = {
-  SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
-  AI_USAGE_ADMIN_EMAILS?: string;
-  AI_DAILY_REQUEST_LIMIT?: string;
-  AI_MONTHLY_REQUEST_LIMIT?: string;
-  AI_MODEL?: string;
-  GEMINI_INPUT_USD_PER_MILLION?: string;
-  GEMINI_OUTPUT_USD_PER_MILLION?: string;
-  TAVILY_API_KEY?: string;
-  BRAVE_SEARCH_API_KEY?: string;
-  TIKTOK_SESSIONS?: { get(key: string): Promise<string | null> };
+  SUPABASE_URL?: string | undefined;
+  SUPABASE_SERVICE_ROLE_KEY?: string | undefined;
+  SUPABASE_PUBLISHABLE_KEY?: string | undefined;
+  AI_USAGE_ADMIN_EMAILS?: string | undefined;
+  AI_DAILY_REQUEST_LIMIT?: string | undefined;
+  AI_MONTHLY_REQUEST_LIMIT?: string | undefined;
+  AI_MODEL?: string | undefined;
+  GEMINI_INPUT_USD_PER_MILLION?: string | undefined;
+  GEMINI_OUTPUT_USD_PER_MILLION?: string | undefined;
+  TAVILY_API_KEY?: string | undefined;
+  BRAVE_SEARCH_API_KEY?: string | undefined;
+  TIKTOK_SESSIONS?: { get(key: string): Promise<string | null> } | undefined;
 };
 function env(): UsageEnv {
   const request = getRequest() as (Request & { runtime?: { cloudflare?: { env?: UsageEnv } } }) | undefined;
@@ -69,7 +69,7 @@ export const getAiUsageSummary = createServerFn({ method: "POST" })
       headers: { apikey: config.SUPABASE_PUBLISHABLE_KEY ?? config.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${data.accessToken}` },
     });
     if (!authResponse.ok) throw new Error("Session expired. Please sign in again.");
-    const user = await authResponse.json() as { id?: string; email?: string };
+    const user = await authResponse.json() as { id?: string | undefined; email?: string | undefined };
     if (!user.id || !user.email) throw new Error("Unable to verify account.");
     const now = new Date();
     const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
