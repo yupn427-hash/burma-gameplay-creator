@@ -27,7 +27,7 @@ import {
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
-  issueHasCommentContaining, listReadyIssues, prCheckSummary, putFileOnBranch,
+  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch,
   type GitHubIssue,
 } from "./github";
 import { implementIssue, planIssue } from "./gemini";
@@ -213,7 +213,7 @@ async function processIssue(
 
 async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
   const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
-  if (!hasLabel(issue, approvedLabel)) return null; // human approval gate
+  if (!hasLabel(issue, approvedLabel) && !(await issueHasTrustedApproval(env, issue.number, env.TRUSTED_AUTHORS))) return null; // human approval gate: label or trusted "/agent approve" comment
   const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
   const attempts = (existing?.attempts ?? 0) + 1;
   // QA polling for an already-open draft PR
