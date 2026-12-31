@@ -6,7 +6,7 @@
 
 export const PLAN_COMMENT_MARKER = "<!-- agent-orchestrator:dry-run-plan -->";
 
-export const MAX_TARGET_FILES = 4;
+export const MAX_TARGET_FILES = 6;
 
 /** Directories the agent team may propose changes in during phase 1. */
 const ALLOWED_PREFIXES = ["src/", "docs/", "e2e/"];
@@ -53,7 +53,7 @@ export function validateTargetFiles(files: string[]): TargetFileValidation {
     problems.push("issue lists no target files");
   }
   if (unique.length > MAX_TARGET_FILES) {
-    problems.push(`issue lists ${unique.length} target files; phase 1 allows at most ${MAX_TARGET_FILES}`);
+    problems.push(`issue lists ${unique.length} target files; allows at most ${MAX_TARGET_FILES}`);
   }
   for (const file of unique) {
     if (!isPathAllowed(file)) {
@@ -245,3 +245,9 @@ export function validateImplementation(files: ProposedFile[], targetFiles: strin
   }
   return problems;
 }
+
+export const REVIEW_COMMENT_MARKER = "<!-- agent-orchestrator:review -->";
+export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(issues:T[]):T[]{
+ return [...issues].sort((a,b)=>Number(hasLabel(b,"agent:priority"))-Number(hasLabel(a,"agent:priority")));
+}
+export function shouldSelfHeal(attempts:number){return attempts<5;}

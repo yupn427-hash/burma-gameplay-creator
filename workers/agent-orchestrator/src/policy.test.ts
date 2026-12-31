@@ -14,6 +14,8 @@ import {
   parseTargetFiles,
   normalizeSupabaseUrl,
   shouldRetryTask,
+  shouldSelfHeal,
+  sortByPriority,
   supabaseAuthHeaders,
   stripSurroundingQuotes,
   supabaseJwtClaims,
@@ -54,7 +56,7 @@ describe("validateTargetFiles", () => {
   it("rejects empty, oversized, and out-of-allowlist sets", () => {
     assert.equal(validateTargetFiles([]).ok, false);
     assert.equal(
-      validateTargetFiles(["src/1.ts", "src/2.ts", "src/3.ts", "src/4.ts", "src/5.ts"]).ok,
+      validateTargetFiles(["src/1.ts","src/2.ts","src/3.ts","src/4.ts","src/5.ts","src/6.ts","src/7.ts"]).ok,
       false,
     );
     assert.equal(validateTargetFiles(["src/a.ts", ".github/workflows/ci.yml"]).ok, false);
@@ -210,5 +212,13 @@ describe("phase2", () => {
     assert.deepEqual(validateImplementation([{ path: "docs/a.md", content: "# hi" }], ["docs/a.md"]), []);
     assert.ok(validateImplementation([{ path: "src/x.ts", content: "x" }], ["docs/a.md"]).length > 0);
     assert.ok(validateImplementation([{ path: "docs/a.md", content: "" }], ["docs/a.md"]).length > 0);
+  });
+});
+
+describe("phase 3", () => {
+  it("self-heals until attempt cap", () => { assert.equal(shouldSelfHeal(4), true); assert.equal(shouldSelfHeal(5), false); });
+  it("priority label first", () => {
+    const a={labels:[]}, b={labels:[{name:"agent:priority"}]};
+    assert.equal(sortByPriority([a,b])[0], b);
   });
 });
