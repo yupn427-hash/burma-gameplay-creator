@@ -19,6 +19,7 @@ export interface GitHubIssue {
 
 interface GitHubComment {
   body: string | null;
+  user?: { login: string };
 }
 
 async function githubFetch<T>(env: Env, path: string, init?: RequestInit): Promise<T> {
@@ -118,4 +119,10 @@ export async function prCheckSummary(env: Env, prNumber: number): Promise<{ tota
   return { total: runs.length, completed: runs.filter((x) => x.status === "completed").length,
     failed: runs.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? "")).length,
     pending: runs.filter((x) => x.status !== "completed").length };
+}
+
+export async function issueHasTrustedApproval(env: Env, issueNumber: number, trustedCsv: string): Promise<boolean> {
+  const comments = await githubFetch<GitHubComment[]>(env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`);
+  const trusted = trustedCsv.split(",").map((x) => x.trim().toLowerCase());
+  return comments.some((c) => trusted.includes((c.user?.login ?? "").toLowerCase()) && (c.body ?? "").includes("/agent approve"));
 }
