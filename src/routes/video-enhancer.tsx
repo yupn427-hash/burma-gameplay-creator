@@ -1234,6 +1234,7 @@ function VideoEnhancerPage() {
                           <img
                             src={thumbUrl}
                             alt=""
+                            aria-hidden="true"
                             className="h-full w-full object-cover"
                             style={{ filter: cssFilter(preset.settings) }}
                           />
