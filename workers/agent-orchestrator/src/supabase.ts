@@ -7,6 +7,7 @@ import type { Env } from "./types";
 import {
   normalizeSupabaseUrl,
   supabaseAuthHeaders,
+  supabaseJwtClaims,
   supabaseKeyKind,
 } from "./policy";
 
@@ -31,7 +32,9 @@ async function supabaseFetch<T>(
     const text = await response.text();
     throw new Error(
       `Supabase ${response.status} for ${path} ` +
-        `(key_kind=${supabaseKeyKind(env.SUPABASE_SERVICE_ROLE_KEY)}): ${text.slice(0, 300)}`,
+        `(key_kind=${supabaseKeyKind(env.SUPABASE_SERVICE_ROLE_KEY)} ` +
+        `jwt_ref=${supabaseJwtClaims(env.SUPABASE_SERVICE_ROLE_KEY).ref ?? "?"} ` +
+        `jwt_role=${supabaseJwtClaims(env.SUPABASE_SERVICE_ROLE_KEY).role ?? "?"}): ${text.slice(0, 300)}`,
     );
   }
   const text = await response.text();

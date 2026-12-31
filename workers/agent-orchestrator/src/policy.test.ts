@@ -15,6 +15,8 @@ import {
   normalizeSupabaseUrl,
   shouldRetryTask,
   supabaseAuthHeaders,
+  stripSurroundingQuotes,
+  supabaseJwtClaims,
   supabaseKeyKind,
   validateTargetFiles,
 } from "./policy.ts";
@@ -181,5 +183,21 @@ describe("supabaseKeyKind / normalizeSupabaseUrl", () => {
       "https://x.supabase.co",
     );
     assert.equal(normalizeSupabaseUrl("https://x.supabase.co/"), "https://x.supabase.co");
+  });
+});
+
+describe("stripSurroundingQuotes / supabaseJwtClaims", () => {
+  it("strips paste quotes", () => {
+    assert.equal(stripSurroundingQuotes('"sb_secret_x"'), "sb_secret_x");
+    assert.equal(supabaseAuthHeaders('"aaa.bbb.ccc"').apikey, "aaa.bbb.ccc");
+  });
+  it("reads ref/role claims only", () => {
+    const payload = Buffer.from(JSON.stringify({ ref: "abc", role: "service_role" }))
+      .toString("base64url");
+    assert.deepEqual(supabaseJwtClaims(`h.${payload}.sig`), {
+      ref: "abc",
+      role: "service_role",
+    });
+    assert.deepEqual(supabaseJwtClaims("sb_secret_x"), {});
   });
 });

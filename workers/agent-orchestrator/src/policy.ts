@@ -166,7 +166,7 @@ export function configNumber(value: unknown): number | null {
  * trailing newline, which also yields 401.
  */
 export function supabaseAuthHeaders(rawKey: string): Record<string, string> {
-  const key = (rawKey ?? "").trim();
+  const key = stripSurroundingQuotes(rawKey ?? "");
   if (key.startsWith("sb_")) return { apikey: key };
   return { apikey: key, Authorization: `Bearer ${key}` };
 }
@@ -184,9 +184,36 @@ export function supabaseKeyKind(rawKey: string): string {
 
 /** Normalise SUPABASE_URL: trim, drop trailing slashes and a /rest/v1 suffix. */
 export function normalizeSupabaseUrl(rawUrl: string): string {
-  return (rawUrl ?? "")
-    .trim()
+  return stripSurroundingQuotes(rawUrl ?? "")
     .replace(/\/+$/, "")
     .replace(/\/rest\/v1$/, "")
     .replace(/\/+$/, "");
+}
+
+/** Strip surrounding quotes a dashboard paste may add around a key/URL. */
+export function stripSurroundingQuotes(value: string): string {
+  const v = (value ?? "").trim();
+  if (v.length >= 2 && ((v[0] === '"' && v.endsWith('"')) || (v[0] === "'" && v.endsWith("'")))) {
+    return v.slice(1, -1).trim();
+  }
+  return v;
+}
+
+/**
+ * Non-secret JWT claims for diagnostics: project ref and role only.
+ * Lets an Invalid API key error say whether the pasted key belongs to a
+ * different project or is the anon key, without exposing key material.
+ */
+export function supabaseJwtClaims(rawKey: string): { ref?: string; role?: string } {
+  const key = stripSurroundingQuotes(rawKey ?? "");
+  const parts = key.split(".");
+  if (parts.length !== 3) return {};
+  try {
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = payload + "=".repeat((4 - (payload.length % 4)) % 4);
+    const json = JSON.parse(atob(padded)) as { ref?: string; role?: string };
+    return { ref: json.ref, role: json.role };
+  } catch {
+    return {};
+  }
 }
