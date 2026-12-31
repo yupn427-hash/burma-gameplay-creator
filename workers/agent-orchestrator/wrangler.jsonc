@@ -20,7 +20,7 @@
     "GITHUB_REPO": "burma-gameplay-creator",
     "AGENT_LABEL": "agent:ready",
     "TRUSTED_AUTHORS": "yupn427-hash",
-    "GEMINI_MODEL_FAST": "gemini-2.5-flash",
+    "GEMINI_MODEL_FAST": "gemini-3.5-flash-lite",
     "GEMINI_DAILY_CAP": "50"
   },
   // Worker Previews (PR builds) need their own vars. AGENTS_ENABLED is
@@ -34,7 +34,7 @@
       "GITHUB_REPO": "burma-gameplay-creator",
       "AGENT_LABEL": "agent:ready",
       "TRUSTED_AUTHORS": "yupn427-hash",
-      "GEMINI_MODEL_FAST": "gemini-2.5-flash",
+      "GEMINI_MODEL_FAST": "gemini-3.5-flash-lite",
       "GEMINI_DAILY_CAP": "50"
     }
   }
