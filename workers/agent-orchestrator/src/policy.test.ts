@@ -12,7 +12,10 @@ import {
   isPathAllowed,
   isTrustedAuthor,
   parseTargetFiles,
+  normalizeSupabaseUrl,
   shouldRetryTask,
+  supabaseAuthHeaders,
+  supabaseKeyKind,
   validateTargetFiles,
 } from "./policy.ts";
 
@@ -146,5 +149,37 @@ describe("configNumber", () => {
     assert.equal(configNumber("50"), 50);
     assert.equal(configNumber("nope"), null);
     assert.equal(configNumber(null), null);
+  });
+});
+
+describe("supabaseAuthHeaders", () => {
+  it("sends legacy JWT keys in apikey and Authorization", () => {
+    const h = supabaseAuthHeaders("aaa.bbb.ccc");
+    assert.equal(h.apikey, "aaa.bbb.ccc");
+    assert.equal(h.Authorization, "Bearer aaa.bbb.ccc");
+  });
+  it("sends sb_secret keys in apikey only, never as Bearer", () => {
+    const h = supabaseAuthHeaders("sb_secret_example");
+    assert.equal(h.apikey, "sb_secret_example");
+    assert.equal(h.Authorization, undefined);
+  });
+  it("trims pasted whitespace/newlines", () => {
+    assert.equal(supabaseAuthHeaders("  sb_secret_x\n").apikey, "sb_secret_x");
+    assert.equal(supabaseAuthHeaders(" aaa.bbb.ccc ").apikey, "aaa.bbb.ccc");
+  });
+});
+
+describe("supabaseKeyKind / normalizeSupabaseUrl", () => {
+  it("classifies without leaking material", () => {
+    assert.equal(supabaseKeyKind("sb_secret_x"), "sb_secret");
+    assert.equal(supabaseKeyKind("aaa.bbb.ccc"), "legacy_jwt");
+    assert.equal(supabaseKeyKind(""), "empty");
+  });
+  it("normalises the project URL", () => {
+    assert.equal(
+      normalizeSupabaseUrl(" https://x.supabase.co/rest/v1/ "),
+      "https://x.supabase.co",
+    );
+    assert.equal(normalizeSupabaseUrl("https://x.supabase.co/"), "https://x.supabase.co");
   });
 });
