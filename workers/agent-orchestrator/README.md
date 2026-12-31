@@ -25,9 +25,12 @@ that opens draft PRs only; merging to `main` stays human-only.
 
 All of these must allow a run before anything happens:
 
-- `AGENTS_ENABLED` var is `"true"` (committed as `"false"`)
-- `agent_config.agents_enabled` in Supabase is `true` (seeded `false`;
-  flipping it back is the instant kill switch)
+- `AGENTS_ENABLED` dashboard var is `"true"` (deliberately not in
+  `wrangler.jsonc`; `keep_vars` preserves the dashboard value across
+  deploys, and absent means disabled)
+- `agent_config.agents_enabled` in Supabase is `true` (boolean or the
+  string `"true"`; seeded `false`, flipping it back is the instant kill
+  switch)
 - `AGENT_MODE` is `"dry_run"`
 - Today's Gemini usage is under the daily cap
   (`agent_config.gemini_daily_cap`, default 50)
@@ -78,4 +81,25 @@ Note: the app's CI type-check (`tsconfig.json`) does not cover `workers/`
 yet. This folder carries its own `tsconfig.json`; wiring it into CI is a
 small follow-up.
 
-Deploy trigger: Workers Builds connected 2026-12-31; this note triggers the first orchestrator deploy (kill switches remain off, dry-run).
+## Manual trigger (optional)
+
+Set an `ADMIN_TRIGGER_TOKEN` secret (any long random string) in the
+dashboard: Worker → Settings → Variables and Secrets → Add → Type: Secret.
+Then a run can be triggered without waiting for the cron:
+
+```sh
+curl -X POST https://burma-agent-orchestrator.yupn427.workers.dev/run \
+  -H "x-admin-token: <token>"
+```
+
+The response is the run summary JSON. The manual trigger respects both kill
+switches and dry-run mode exactly like the cron; without the secret set,
+`POST /run` returns 404.
+
+## Heartbeat
+
+Every scheduled run writes a `heartbeat` row to `agent_events` with its
+outcome (`disabled`, `idle`, `planned_dry_run`, `skipped`, `failed`,
+`quota_exhausted`, or `error`), so a tick that did nothing is still visible.
+No heartbeat rows at all means the cron is not firing or Supabase is
+unreachable from the Worker — check Worker → Logs in the dashboard.

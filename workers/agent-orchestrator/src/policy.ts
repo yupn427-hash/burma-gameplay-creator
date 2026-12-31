@@ -132,3 +132,22 @@ export function shouldRetryTask(
   }
   return false;
 }
+
+/**
+ * Interpret an agent_config switch value. Accepts the JSON boolean true and
+ * the string "true" (dashboard/SQL editors make the string easy to write by
+ * accident). Everything else is off.
+ */
+export function isConfigEnabled(value: unknown): boolean {
+  return value === true || value === "true";
+}
+
+/** Interpret a numeric agent_config value stored as a number or numeric string. */
+export function configNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string") {
+    const parsed = Number.parseInt(value, 10);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
