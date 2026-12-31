@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { nav } from "@/components/app/nav";
 import {
   ArrowUpRight, AudioLines, BookOpen, Bookmark, CheckCircle2,
-  ChevronDown, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
+  ChevronDown, ChevronRight, Facebook, Gamepad2, Lightbulb, RefreshCw, ShieldCheck, Sparkles,
   Target, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
@@ -249,19 +249,18 @@ function Home() {
         )}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Lightbulb className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Create" : "ဖန်တီးပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Ideas, scripts & captions" : "Idea၊ Script၊ Caption"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-400/20 bg-cyan-400/10 text-cyan-300"><Target className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning"}</p></div>
-        </div>
-        <div className="esports-panel flex items-center gap-4 p-4 sm:p-5">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-400/20 bg-violet-400/10 text-violet-300"><ShieldCheck className="h-5 w-5" /></div>
-          <div><p className="text-sm font-bold">{en ? "Organize" : "စနစ်တကျစီမံပါ"}</p><p className="mt-0.5 text-xs text-muted-foreground">{en ? "Plan, save & review" : "Plan၊ Save၊ Review"}</p></div>
-        </div>
+      <section className="grid gap-3 sm:grid-cols-3" aria-label={en ? "Quick actions" : "အမြန် လုပ်ဆောင်ချက်များ"}>
+        {([
+          { to: "/ideas" as const, search: { game: "" }, icon: Lightbulb, tone: "border-primary/20 bg-primary/10 text-primary", title: en ? "Create" : "ဖန်တီးပါ", desc: en ? "Ideas, scripts & captions" : "Idea၊ Script၊ Caption" },
+          { to: "/growth" as const, search: undefined, icon: Target, tone: "border-cyan-400/20 bg-cyan-400/10 text-cyan-300", title: en ? "Improve" : "တိုးတက်အောင်လုပ်ပါ", desc: en ? "Creator strategy & planning" : "Creator Strategy နဲ့ Planning" },
+          { to: "/saved" as const, search: undefined, icon: ShieldCheck, tone: "border-violet-400/20 bg-violet-400/10 text-violet-300", title: en ? "Organize" : "စနစ်တကျစီမံပါ", desc: en ? "Saved results & review" : "သိမ်းထားတာတွေ ပြန်ကြည့်ရန်" },
+        ]).map((card) => (
+          <Link key={card.to} to={card.to} {...(card.search ? { search: card.search } : {})} className="esports-panel group flex min-h-11 items-center gap-4 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[.99] sm:p-5">
+            <div className={"grid h-11 w-11 shrink-0 place-items-center rounded-xl border " + card.tone}><card.icon className="h-5 w-5" /></div>
+            <div className="min-w-0 flex-1"><p className="text-sm font-bold">{card.title}</p><p className="mt-0.5 text-xs text-muted-foreground">{card.desc}</p></div>
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground transition duration-200 group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
+          </Link>
+        ))}
       </section>
 
 
