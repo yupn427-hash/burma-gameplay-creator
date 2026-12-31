@@ -126,3 +126,14 @@ export async function issueHasTrustedApproval(env: Env, issueNumber: number, tru
   const trusted = trustedCsv.split(",").map((x) => x.trim().toLowerCase());
   return comments.some((c) => trusted.includes((c.user?.login ?? "").toLowerCase()) && (c.body ?? "").includes("/agent approve"));
 }
+
+export async function listRepoFiles(env: Env): Promise<string[]> {
+  const r = await githubFetch<{ tree: Array<{ path: string; type: string }> }>(env, `${repoPath(env)}/git/trees/main?recursive=1`);
+  return r.tree.filter((x) => x.type === "blob" && /^(src|docs|e2e)\//.test(x.path)).map((x) => x.path).slice(0, 600);
+}
+export async function createIssue(env: Env, title: string, body: string, labels: string[]): Promise<GitHubIssue> {
+  return githubFetch(env, `${repoPath(env)}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels }) });
+}
+export async function updateIssue(env: Env, n: number, title: string, body: string): Promise<void> {
+  await githubFetch(env, `${repoPath(env)}/issues/${n}`, { method: "PATCH", body: JSON.stringify({ title, body }) });
+}
