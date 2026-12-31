@@ -59,7 +59,7 @@ test("Hero Encyclopedia exposes only the three supported Global games on mobile"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/encyclopedia", { waitUntil: "networkidle" });
 
-  await expect(page.getByRole("heading", { name: "Hero Encyclopedia" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Hero စွယ်စုံကျမ်း" })).toBeVisible();
   const gameSelect = page.getByRole("combobox").first();
   await expect(gameSelect.locator("option")).toHaveCount(3);
   await expect(gameSelect.locator("option").nth(0)).toHaveText("Dota 2 — Global");
@@ -118,7 +118,7 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
 
   await expect(page.getByRole("heading", { name: "Pudge" }).first()).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(/မတူညီသော Hero/);
-  const navigation = page.getByRole("navigation", { name: "Hero sections" });
+  const navigation = page.getByRole("navigation", { name: "Hero အပိုင်းများ" });
   await expect(navigation).toBeVisible();
   const skillsLink = navigation.getByRole("link").nth(2);
   await expect(skillsLink).toHaveAttribute("href", "#hero-skills");
