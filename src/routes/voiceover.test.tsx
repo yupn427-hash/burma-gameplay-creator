@@ -11,7 +11,8 @@ const voiceoverStorageMocks = vi.hoisted(() => ({
   loadRecovery: vi.fn(),
   deleteRecovery: vi.fn(),
 }));
-import { Page, estimateVoiceoverSeconds } from "./voiceover";
+import { Page } from "./voiceover";
+import { estimateVoiceoverSeconds } from "@/lib/voiceover-estimate";
 import { VOICEOVER_PRONUNCIATION_DICTIONARY_KEY } from "@/lib/voiceover-pronunciation";
 import { splitVoiceoverText } from "@/lib/voiceover-chunking";
 
@@ -44,9 +45,11 @@ vi.mock("@/components/app/ui", () => ({
   PageHeader: ({ title, desc }: { title: string; desc: string }) => (
     <header><h1>{title}</h1><p>{desc}</p></header>
   ),
+  NeonLoading: () => null,
+}));
+vi.mock("@/components/app/ui-helpers", () => ({
   seo: () => ({}),
   useUiLanguage: () => "en",
-  NeonLoading: () => null,
 }));
 
 

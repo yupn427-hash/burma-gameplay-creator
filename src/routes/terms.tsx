@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seo, useUiLanguage } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui-helpers";
 
 export const Route = createFileRoute("/terms")({
   head: () => seo("Terms of Service", "Terms for using Burma Gameplay Creator."),

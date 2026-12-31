@@ -19,7 +19,8 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
+import { PageHeader } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui-helpers";
 import {
   autoEnhanceSettings,
   canvasFilter,

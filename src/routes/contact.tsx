@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, ChevronDown, HelpCircle, Search, Send, Sparkles, ArrowRight, BookOpen, MessageCircle, RotateCcw } from "lucide-react";
 import { askEditing, type EditingExchange } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
+import { PageHeader, NeonLoading } from "@/components/app/ui";
+import { seo } from "@/components/app/ui-helpers";
 
 export const Route = createFileRoute("/contact")({
   head: () => seo("Help Center · FAQ", "MY GAMING AI AGENT အသုံးပြုပုံ၊ FAQ နှင့် AI အကူအညီ"),

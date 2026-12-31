@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link2, Upload, Unplug, UserRound, Brain, Palette, ShieldCheck, LogOut, Save, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
-import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
+import { PageHeader, NeonLoading } from "@/components/app/ui";
+import { seo } from "@/components/app/ui-helpers";
+import { GlobalBackgroundSettings } from "@/components/app/GlobalBackgroundSettings";
+import { applySavedGlobalBackground } from "@/components/app/global-background";
 
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
 type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; theme: "dark" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };

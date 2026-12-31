@@ -2,7 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AudioLines, Check, ChevronDown, Download, FileAudio, Film, History, Layers, Mic, Mic2, RotateCcw, Save, Sparkles, Square, Trash2, Upload, Volume2, WandSparkles, Play, Pause, Clock3, XCircle, ScanSearch, AlertTriangle, MinusCircle } from "lucide-react";
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
-import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
+import { PageHeader, NeonLoading } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui-helpers";
+import { estimateVoiceoverSeconds, type VoiceoverLanguage } from "@/lib/voiceover-estimate";
 import { toast } from "sonner";
 import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
 import { buildReadyScripts, type ReadyScript } from "@/lib/voiceover-ready-scripts";
@@ -36,7 +38,7 @@ export const Route = createFileRoute("/voiceover")({
   component: Page,
 });
 
-type Language = "my" | "en" | "mixed";
+type Language = VoiceoverLanguage;
 type ApiResult = { script?: string; templates?: VoiceoverHeroTemplate[]; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; checks?: Array<{ id: string; status: "pass" | "fail"; message: string }>; findings?: ScriptQaFinding[]; overall?: "ready" | "needs_review" | "not_ready"; summary?: string; transcript?: string };
 type DiagnosticCheck = { id: string; status: "pass" | "fail" | "skipped"; message: string };
 type ScriptQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; explanation: string; recommendation: string };
@@ -54,19 +56,6 @@ const GAMING_TEMPLATES = [
   { id: "hero-showcase", title: "Hero / Character Showcase", description: "Hero Skill နဲ့ ကစားပုံ မိတ်ဆက်", script: "ဒီတစ်ခါ မိတ်ဆက်ပေးမယ့် Hero ကတော့ Skill တစ်ခုချင်းစီကို မှန်ကန်တဲ့အချိန်မှာ အသုံးပြုနိုင်ရင် တိုက်ပွဲရဲ့ အခြေအနေကို ပြောင်းလဲပေးနိုင်တဲ့ Character တစ်ယောက်ပါ။ ဒီ Gameplay မှာတော့ Skill အသုံးပြုပုံ၊ Positioning နဲ့ Team Fight ထဲက အရေးကြီးတဲ့ ဆုံးဖြတ်ချက်တွေကို ကြည့်ရှုသွားကြရအောင်။" },
 ] as const;
 
-export function estimateVoiceoverSeconds(script: string, language: Language): number {
-  const trimmed = script.trim();
-  if (!trimmed) return 0;
-  const burmeseCharacters = (trimmed.match(/[\u1000-\u109F\uAA60-\uAA7F]/g) ?? []).length;
-  const englishWords = trimmed.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0;
-  const otherWords = trimmed.split(/\s+/).filter(Boolean).length;
-  const seconds = language === "my"
-    ? burmeseCharacters / 7.5
-    : language === "en"
-      ? englishWords / 2.6
-      : burmeseCharacters / 7.5 + englishWords / 2.6;
-  return Math.max(1, Math.ceil(seconds || otherWords / 2.6));
-}
 
 function formatAudioTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";

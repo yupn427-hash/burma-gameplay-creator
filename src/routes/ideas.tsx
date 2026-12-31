@@ -5,7 +5,8 @@ import { Check, Copy, Facebook, Save, Sparkles, Video, RefreshCw, Layers3, Timer
 import { generateContentPackage, saveGeneratedResult, type ContentPackageItem, type ContentPlatform } from "@/lib/services";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask, useCancelableAction } from "@/lib/use-task";
-import { LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
+import { LanguageSwitch, PageHeader, Result, RunButton } from "@/components/app/ui";
+import { seo, type ResultLanguage } from "@/components/app/ui-helpers";
 
 export const Route = createFileRoute("/ideas")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "" }),

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Trash2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
+import { PageHeader, NeonLoading } from "@/components/app/ui";
+import { seo } from "@/components/app/ui-helpers";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 
 type SavedIdea = { id: string; game: string | null; idea: string; created_at?: string };

@@ -6,7 +6,7 @@ import {
   ChevronDown, Facebook, Gamepad2, RefreshCw, Sparkles,
   Target, WandSparkles, Zap,
 } from "lucide-react";
-import { seo, useUiLanguage } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui-helpers";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({

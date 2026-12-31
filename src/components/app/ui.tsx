@@ -3,30 +3,8 @@ import { CheckCircle2, AlertTriangle, Inbox, Upload, FlaskConical, Film } from "
 import { NeonLoading } from "./NeonLoading";
 export { NeonLoading } from "./NeonLoading";
 import type { TaskStatus } from "@/lib/use-task";
-import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
-
-export type ResultLanguage = "my" | "en";
-
-export function useUiLanguage(): ResultLanguage {
-  const [language, setLanguage] = useState<ResultLanguage>("my");
-  useEffect(() => {
-    const sync = () => setLanguage(getCreatorPreferences().language);
-    sync();
-    window.addEventListener("bgc-language-change", sync);
-    window.addEventListener("bgc:preferences-updated", sync);
-    return () => {
-      window.removeEventListener("bgc-language-change", sync);
-      window.removeEventListener("bgc:preferences-updated", sync);
-    };
-  }, []);
-  return language;
-}
-
-export function localizeBilingual(value: string, language: ResultLanguage) {
-  const match = value.match(/English:\s*([\s\S]*?)\s*မြန်မာဘာသာ:\s*([\s\S]*)/i);
-  if (!match) return value;
-  return (language === "my" ? match[2] : match[1]).trim();
-}
+import { setPreferredLanguage } from "@/lib/creator-preferences";
+import { localizeBilingual, useUiLanguage, type ResultLanguage } from "./ui-helpers";
 
 export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onChange: (language: ResultLanguage) => void }) {
   return (
@@ -217,11 +195,3 @@ export function VideoUpload({ file, onChange, videoRef }: { file: File | null; o
   );
 }
 
-export function seo(title: string, description: string) {
-  const t = `${title} | MY GAMING AI AGENT`;
-  return { meta: [
-    { title: t }, { name: "description", content: description },
-    { property: "og:title", content: t }, { property: "og:description", content: description },
-    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
-  ] };
-}

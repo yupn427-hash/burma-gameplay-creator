@@ -14,7 +14,7 @@ import appCss from "../styles.css?url";
 import neonCss from "../neon-ui.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppShell } from "../components/app/AppShell";
-import { useUiLanguage } from "../components/app/ui";
+import { useUiLanguage } from "../components/app/ui-helpers";
 import { Toaster } from "../components/ui/sonner";
 import { getCreatorPreferences } from "../lib/creator-preferences";
 

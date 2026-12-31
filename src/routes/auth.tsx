@@ -2,7 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
+import { PageHeader, NeonLoading } from "@/components/app/ui";
+import { seo } from "@/components/app/ui-helpers";
 import { getCreatorPreferences, setPreferredLanguage } from "@/lib/creator-preferences";
 
 export const Route = createFileRoute("/auth")({

@@ -8,7 +8,8 @@ import { SUPPORTED_HERO_GAMES, resolveSupportedHeroGame } from "@/lib/hero-game-
 import { summarizeHeroEvidence } from "@/lib/hero-evidence";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
 import { useTask } from "@/lib/use-task";
-import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLanguage } from "@/components/app/ui";
+import { LanguageSwitch, PageHeader, RunButton, NeonLoading } from "@/components/app/ui";
+import { seo, type ResultLanguage } from "@/components/app/ui-helpers";
 
 export const Route = createFileRoute("/encyclopedia")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "", hero: typeof search.hero === "string" ? search.hero : "" }),

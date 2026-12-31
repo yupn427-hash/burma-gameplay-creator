@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BookOpen, Sparkles, AudioLines, Bookmark, CircleHelp, ShieldCheck } from "lucide-react";
-import { PageHeader, seo, useUiLanguage } from "@/components/app/ui";
+import { PageHeader } from "@/components/app/ui";
+import { seo, useUiLanguage } from "@/components/app/ui-helpers";
 
 export const Route = createFileRoute("/about")({
   head: () => seo("About — အကြောင်းအရာ", "About MY GAMING AI AGENT"),
