@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-expanded={open}
               aria-haspopup="dialog"
               aria-controls={open ? "mobile-navigation-drawer" : undefined}
-              className="btn btn-ghost p-2 lg:hidden"
+              className="btn btn-ghost min-h-11 min-w-11 p-2 lg:hidden"
               onClick={() => setOpen(true)}
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
@@ -398,9 +398,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {(
           [
             { to: "/", icon: Home, en: "Home", my: "ပင်မ" },
-            { to: "/ideas", icon: Sparkles, en: "Studio", my: "Studio" },
+            { to: "/ideas", icon: Sparkles, en: "Studio", my: "Studio စတူဒီယို" },
             { to: "/voiceover", icon: AudioLines, en: "Voice", my: "အသံ" },
-            { to: "/video-enhancer", icon: WandSparkles, en: "Enhance", my: "Enhance" },
+            { to: "/video-enhancer", icon: WandSparkles, en: "Enhance", my: "Quality မြှင့်" },
             { to: "/settings", icon: Settings, en: "Settings", my: "ဆက်တင်" },
           ] as const
         ).map((item) => (

@@ -147,7 +147,7 @@ svg.animate-spin, .lucide-loader-circle, .lucide-loader-2 {
 .neon-loading-video .neon-loading-icon { color: #f0abfc; }
 .neon-loading-agent .neon-loading-icon { color: #67e8f9; }
 .neon-loading-label { color: var(--foreground); font-size: .88rem; font-weight: 700; }
-.neon-loading-caption { color: var(--muted-foreground); font-size: .72rem; }
+.neon-loading-caption { color: var(--muted-foreground); font-size: .75rem; }
 .neon-loading-track { width: min(13rem, 70%); height: 3px; overflow: hidden; border-radius: 999px; background: rgba(139,92,246,.2); }
 .neon-loading-track::after { content: ""; display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#22d3ee,#a78bfa,#f0abfc); box-shadow: 0 0 12px rgba(34,211,238,.8); animation: neon-progress 1.4s ease-in-out infinite; }
 @keyframes neon-orbit { to { transform: rotate(360deg); } }
@@ -155,7 +155,7 @@ svg.animate-spin, .lucide-loader-circle, .lucide-loader-2 {
 @keyframes neon-audio-pulse { 50% { transform: scaleY(.72) scaleX(1.12); } }
 @keyframes neon-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(250%); } }
 @media (max-width: 639px) {
-  .app-main { padding: 1rem; }
+  .app-main { padding: 1rem 1rem calc(7rem + env(safe-area-inset-bottom)); }
   .page-heading { margin-bottom: 1.2rem; }
   .panel, .esports-panel { border-radius: 1rem; }
 }
@@ -220,7 +220,7 @@ svg.animate-spin, .lucide-loader-circle, .lucide-loader-2 {
   .home-hero > div.relative { min-height: 0; gap: 1.5rem; }
   .home-hero .hero-artwork-layer { object-position: 62% 25%; }
   .home-tool-card { min-height: 108px; }
-  .home-tool-card h3 { font-size: .72rem; line-height: 1.2rem; overflow-wrap: anywhere; }
+  .home-tool-card h3 { font-size: .75rem; line-height: 1.2rem; overflow-wrap: anywhere; }
   .app-topbar { padding-top: max(.75rem, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: reduce) {

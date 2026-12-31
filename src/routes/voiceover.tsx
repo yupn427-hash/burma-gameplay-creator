@@ -232,12 +232,13 @@ export function Page() {
   }, [pronunciationDictionaryText]);
   useEffect(() => {
     let active = true;
-    void loadVoiceoverProjects(window.localStorage.getItem(VOICEOVER_HISTORY_KEY))
+    const storedHistory = (() => { try { return window.localStorage.getItem(VOICEOVER_HISTORY_KEY); } catch { return null; } })();
+    void loadVoiceoverProjects(storedHistory)
       .then((projects) => { if (active) setHistory(projects); })
       .catch(() => {
         if (!active) return;
         try {
-          setHistory(parseVoiceoverHistory(window.localStorage.getItem(VOICEOVER_HISTORY_KEY)));
+          setHistory(parseVoiceoverHistory(storedHistory));
         } catch {
           setHistory([]);
         }
@@ -447,11 +448,14 @@ export function Page() {
   };
   const importVoiceoverBackup = async (file: File | undefined) => {
     if (!file) return;
-    const backup = parseVoiceoverBackup(await file.text());
-    if (!backup) { toast.error(en ? "That backup file is not valid." : "Backup ဖိုင် မမှန်ကန်ပါ။"); return; }
-    setHistory(backup.projects);
-    setPronunciationDictionaryText(backup.pronunciationDictionary);
-    toast.success(en ? `Imported ${backup.projects.length} projects.` : `Project ${backup.projects.length} ခု ထည့်သွင်းပြီးပါပြီ။`);
+    if (file.size > 5 * 1024 * 1024) { toast.error(en ? "Backup file must be under 5 MB." : "Backup ဖိုင်သည် 5 MB အောက် ဖြစ်ရပါမယ်။"); return; }
+    try {
+      const backup = parseVoiceoverBackup(await file.text());
+      if (!backup) { toast.error(en ? "That backup file is not valid." : "Backup ဖိုင် မမှန်ကန်ပါ။"); return; }
+      setHistory(backup.projects);
+      setPronunciationDictionaryText(backup.pronunciationDictionary);
+      toast.success(en ? `Imported ${backup.projects.length} projects.` : `Project ${backup.projects.length} ခု ထည့်သွင်းပြီးပါပြီ။`);
+    } catch { toast.error(en ? "Could not read that backup file." : "Backup ဖိုင် ဖတ်၍ မရပါ။"); }
   };
   const applyReadyScript = (ready: ReadyScript) => {
     setScript(ready.script);

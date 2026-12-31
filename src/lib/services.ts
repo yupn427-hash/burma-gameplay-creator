@@ -34,7 +34,32 @@ export async function searchHeroEncyclopedia(game: string, hero: string, languag
   if (!response.ok) {
     throw new Error("error" in payload && payload.error ? payload.error : language === "en" ? "Hero data could not be loaded." : "Hero အချက်အလက် ရယူ၍ မရပါ။");
   }
-  return payload as HeroEncyclopediaEntry;
+  return normalizeHeroEntry(payload as Partial<HeroEncyclopediaEntry>);
+}
+
+const str = (v: unknown): string => typeof v === "string" ? v : "";
+const strList = (v: unknown): string[] => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+export function normalizeHeroEntry(raw: Partial<HeroEncyclopediaEntry> | null | undefined): HeroEncyclopediaEntry {
+  const e = (raw ?? {}) as Record<string, unknown>;
+  const lore = (e.loreDetails ?? {}) as Record<string, unknown>;
+  const skills = Array.isArray(e.skills) ? e.skills.filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object") : [];
+  return {
+    game: str(e.game), hero: str(e.hero), heroImageUrl: str(e.heroImageUrl), overview: str(e.overview),
+    role: str(e.role), difficulty: str(e.difficulty), lore: str(e.lore),
+    loreDetails: {
+      origin: str(lore.origin), earlyLife: str(lore.earlyLife), keyEvents: strList(lore.keyEvents),
+      relationships: strList(lore.relationships), motivations: str(lore.motivations), personality: str(lore.personality),
+      storyArc: str(lore.storyArc), currentStatus: str(lore.currentStatus), spoilerNote: str(lore.spoilerNote),
+    },
+    skills: skills.map((x) => ({ name: str(x.name), type: str(x.type), effect: str(x.effect), usage: str(x.usage), imageUrl: str(x.imageUrl) })),
+    combos: strList(e.combos), build: strList(e.build),
+    buildItems: Array.isArray(e.buildItems) ? e.buildItems as HeroBuildItem[] : [],
+    counters: strList(e.counters), threats: strList(e.threats),
+    matchupDetails: Array.isArray(e.matchupDetails) ? e.matchupDetails as HeroMatchup[] : [],
+    strengths: strList(e.strengths), weaknesses: strList(e.weaknesses), patchNote: str(e.patchNote),
+    patchHistory: Array.isArray(e.patchHistory) ? e.patchHistory as HeroPatchHistoryEntry[] : [],
+    sources: Array.isArray(e.sources) ? e.sources as HeroEncyclopediaEntry["sources"] : [],
+  };
 }
 
 export type ContentPlatform = "both" | "tiktok" | "facebook";

@@ -205,8 +205,8 @@ function ContactPage() {
                   </ol>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                  {item.route && <Link to={item.route} className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">{en ? item.routeLabelEn : item.routeLabel}<ArrowRight className="h-3.5 w-3.5" /></Link>}
-                  <button type="button" className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary disabled:opacity-50" onClick={() => void send(en ? item.questionEn : item.question)} disabled={busy}>
+                  {item.route && <Link to={item.route} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-primary hover:underline">{en ? item.routeLabelEn : item.routeLabel}<ArrowRight className="h-3.5 w-3.5" /></Link>}
+                  <button type="button" className="inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary disabled:opacity-50" onClick={() => void send(en ? item.questionEn : item.question)} disabled={busy}>
                     <MessageCircle className="h-3.5 w-3.5" />{en ? "Ask AI about this" : "ဒီအကြောင်း AI ကို မေးရန်"}
                   </button>
                 </div>
@@ -247,7 +247,7 @@ function ContactPage() {
         {answer && <div className="rounded-xl border border-primary/20 bg-primary/[.04] p-4 text-sm leading-7">
           <p className="mb-2 text-xs font-bold text-primary">{en ? "AI ANSWER" : "AI အဖြေ"}</p>
           <p className="whitespace-pre-wrap">{answer}</p>
-          <button type="button" className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary" onClick={() => { setAnswer(""); setAskedQuestion(""); setHistory([]); }}>
+          <button type="button" className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-primary" onClick={() => { setAnswer(""); setAskedQuestion(""); setHistory([]); }}>
             <RotateCcw className="h-3.5 w-3.5" />{en ? "Start a new question" : "မေးခွန်းအသစ် စတင်ရန်"}
           </button>
         </div>}

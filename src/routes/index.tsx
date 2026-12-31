@@ -128,7 +128,10 @@ function Home() {
   useEffect(() => {
     if (spotlightLoading || spotlightItems.length < 2) return;
     const rotate = window.setInterval(() => {
-      if (document.visibilityState === "visible") pickSpotlight(spotlightItems);
+      if (document.visibilityState !== "visible") return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".home-dashboard")) return;
+      pickSpotlight(spotlightItems);
     }, 15000);
     return () => window.clearInterval(rotate);
   }, [spotlightLoading, spotlightItems]);
@@ -136,8 +139,8 @@ function Home() {
   useEffect(() => {
     const loadUsage = () => {
       try {
-        const stored = JSON.parse(localStorage.getItem("bgc:route-usage:v1") ?? "{}") as Record<string, number>;
-        setRouteUsage(stored);
+        const parsed: unknown = JSON.parse(localStorage.getItem("bgc:route-usage:v1") ?? "{}");
+        setRouteUsage(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, number> : {});
       } catch {
         setRouteUsage({});
       }

@@ -10,12 +10,12 @@ const DB_NAME = "bgc-appearance-assets";
 const STORE = "backgrounds";
 const DB_VERSION = 1;
 const presets = [
-  { id: "arena", label: "Neon Arena", css: "radial-gradient(ellipse 55% 45% at 12% 12%,rgba(0,230,190,.25),transparent 72%),radial-gradient(ellipse 55% 55% at 90% 8%,rgba(90,65,255,.32),transparent 70%),radial-gradient(ellipse 45% 50% at 72% 92%,rgba(0,125,220,.22),transparent 70%),linear-gradient(135deg,#050b18 0%,#10172b 48%,#071522 100%)" },
-  { id: "nebula", label: "Deep Nebula", css: "radial-gradient(ellipse at 20% 20%,rgba(132,50,220,.42),transparent 42%),radial-gradient(ellipse at 80% 35%,rgba(20,105,190,.34),transparent 46%),radial-gradient(ellipse at 50% 100%,rgba(210,60,145,.16),transparent 48%),linear-gradient(135deg,#090817,#11152b 55%,#090f20)" },
-  { id: "matrix", label: "Cyber Matrix", css: "repeating-linear-gradient(115deg,rgba(30,220,150,.045) 0 1px,transparent 1px 44px),radial-gradient(ellipse at 75% 15%,rgba(0,190,130,.28),transparent 48%),radial-gradient(ellipse at 15% 85%,rgba(0,110,160,.25),transparent 48%),linear-gradient(140deg,#04130f,#071d20 55%,#07121d)" },
-  { id: "ember", label: "Crimson Rift", css: "radial-gradient(ellipse at 82% 12%,rgba(245,85,65,.35),transparent 46%),radial-gradient(ellipse at 10% 80%,rgba(145,35,85,.34),transparent 50%),radial-gradient(ellipse at 50% 50%,rgba(110,45,135,.13),transparent 65%),linear-gradient(135deg,#160b18,#24121f 54%,#0d1424)" },
-  { id: "ice", label: "Arctic Pulse", css: "radial-gradient(ellipse at 15% 10%,rgba(40,190,255,.32),transparent 46%),radial-gradient(ellipse at 88% 80%,rgba(75,90,230,.3),transparent 48%),repeating-linear-gradient(35deg,rgba(180,230,255,.025) 0 1px,transparent 1px 38px),linear-gradient(135deg,#061321,#10243a 55%,#0a1428)" },
-  { id: "stealth", label: "Stealth Black", css: "radial-gradient(ellipse at 50% -10%,rgba(150,170,190,.18),transparent 50%),radial-gradient(ellipse at 100% 100%,rgba(65,90,120,.2),transparent 48%),linear-gradient(145deg,#080b11,#151a23 55%,#080d15)" },
+  { id: "arena", label: "Neon Arena", labelMy: "Neon ကွင်း", css: "radial-gradient(ellipse 55% 45% at 12% 12%,rgba(0,230,190,.25),transparent 72%),radial-gradient(ellipse 55% 55% at 90% 8%,rgba(90,65,255,.32),transparent 70%),radial-gradient(ellipse 45% 50% at 72% 92%,rgba(0,125,220,.22),transparent 70%),linear-gradient(135deg,#050b18 0%,#10172b 48%,#071522 100%)" },
+  { id: "nebula", label: "Deep Nebula", labelMy: "နက်ရှိုင်းသော Nebula", css: "radial-gradient(ellipse at 20% 20%,rgba(132,50,220,.42),transparent 42%),radial-gradient(ellipse at 80% 35%,rgba(20,105,190,.34),transparent 46%),radial-gradient(ellipse at 50% 100%,rgba(210,60,145,.16),transparent 48%),linear-gradient(135deg,#090817,#11152b 55%,#090f20)" },
+  { id: "matrix", label: "Cyber Matrix", labelMy: "Cyber Matrix", css: "repeating-linear-gradient(115deg,rgba(30,220,150,.045) 0 1px,transparent 1px 44px),radial-gradient(ellipse at 75% 15%,rgba(0,190,130,.28),transparent 48%),radial-gradient(ellipse at 15% 85%,rgba(0,110,160,.25),transparent 48%),linear-gradient(140deg,#04130f,#071d20 55%,#07121d)" },
+  { id: "ember", label: "Crimson Rift", labelMy: "အနီရောင် Rift", css: "radial-gradient(ellipse at 82% 12%,rgba(245,85,65,.35),transparent 46%),radial-gradient(ellipse at 10% 80%,rgba(145,35,85,.34),transparent 50%),radial-gradient(ellipse at 50% 50%,rgba(110,45,135,.13),transparent 65%),linear-gradient(135deg,#160b18,#24121f 54%,#0d1424)" },
+  { id: "ice", label: "Arctic Pulse", labelMy: "ရေခဲ Pulse", css: "radial-gradient(ellipse at 15% 10%,rgba(40,190,255,.32),transparent 46%),radial-gradient(ellipse at 88% 80%,rgba(75,90,230,.3),transparent 48%),repeating-linear-gradient(35deg,rgba(180,230,255,.025) 0 1px,transparent 1px 38px),linear-gradient(135deg,#061321,#10243a 55%,#0a1428)" },
+  { id: "stealth", label: "Stealth Black", labelMy: "အမှောင် Black", css: "radial-gradient(ellipse at 50% -10%,rgba(150,170,190,.18),transparent 50%),radial-gradient(ellipse at 100% 100%,rgba(65,90,120,.2),transparent 48%),linear-gradient(145deg,#080b11,#151a23 55%,#080d15)" },
 ];
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -47,14 +47,17 @@ async function readImage(): Promise<Blob | null> {
   db.close();
   return result?.blob ?? null;
 }
+let appliedImageUrl = "";
 export async function applySavedGlobalBackground() {
   const prefs = (() => { try { return JSON.parse(localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}") as Partial<BackgroundPrefs>; } catch { return {}; } })();
   const preset = presets.find((item) => item.id === prefs.backgroundPreset) ?? presets[0];
-  const dim = Math.max(0, Math.min(0.7, prefs.backgroundDim ?? 0.12));
+  const dim = Number.isFinite(prefs.backgroundDim) ? Math.max(0, Math.min(0.7, prefs.backgroundDim as number)) : 0.12;
   let imageUrl = "";
   if (prefs.hasBackgroundImage) {
     try { const blob = await readImage(); if (blob) imageUrl = URL.createObjectURL(blob); } catch { /* Fall back to preset if storage is unavailable. */ }
   }
+  if (appliedImageUrl && appliedImageUrl !== imageUrl) URL.revokeObjectURL(appliedImageUrl);
+  appliedImageUrl = imageUrl;
   const background = imageUrl ? `url("${imageUrl}")` : preset.css;
   const lightMode = document.documentElement.dataset.theme === "light";
   const overlayColor = lightMode ? `rgba(255,255,255,${dim})` : `rgba(4,8,18,${dim})`;
@@ -79,7 +82,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
   const en = language === "en";
   useEffect(() => {
     setDraft(readPrefs());
-    void readImage().then((blob) => { if (blob) setFileName("Custom background image"); }).catch(() => undefined);
+    void readImage().then((blob) => { if (blob) setFileName(language === "en" ? "Custom background image" : "ကိုယ်ပိုင် နောက်ခံပုံ"); }).catch(() => undefined);
   }, []);
   useEffect(() => {
     let objectUrl = "";
@@ -123,7 +126,7 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       toast.error(en ? "Could not save. Check browser storage space and try again." : "သိမ်းဆည်း၍ မရပါ။ Browser Storage နေရာလွတ်ကို စစ်ဆေးပြီး ပြန်ကြိုးစားပါ။");
     } finally { setSaving(false); }
   };
-  const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }); setFile(null); setRemoveImage(true); setFileName(""); };
+  const reset = () => { setDraft({ backgroundPreset: "arena", backgroundDim: 0.12, hasBackgroundImage: false }); setFile(null); setRemoveImage(false); };
   const previewBackground = draft.hasBackgroundImage && previewUrl ? `url("${previewUrl}")` : (presets.find((item) => item.id === draft.backgroundPreset)?.css ?? presets[0].css);
   return (
     <div className="space-y-4 border-t border-border pt-4">
@@ -133,14 +136,14 @@ export function GlobalBackgroundSettings({ language = "my" }: { language?: "my" 
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {presets.map((item) => (
-          <button key={item.id} type="button" aria-pressed={!draft.hasBackgroundImage && draft.backgroundPreset === item.id} onClick={() => { setDraft((p) => ({ ...p, backgroundPreset: item.id, hasBackgroundImage: false })); setFile(null); setRemoveImage(true); setFileName(""); }} className={`min-h-11 overflow-hidden rounded-xl border-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${!draft.hasBackgroundImage && draft.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
+          <button key={item.id} type="button" aria-pressed={!draft.hasBackgroundImage && draft.backgroundPreset === item.id} onClick={() => { setDraft((p) => ({ ...p, backgroundPreset: item.id, hasBackgroundImage: false })); setFile(null); }} className={`min-h-11 overflow-hidden rounded-xl border-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${!draft.hasBackgroundImage && draft.backgroundPreset === item.id ? "border-primary ring-2 ring-primary/20" : "border-border hover:border-primary/50"}`}>
             <span className="block h-20" style={{ backgroundImage: item.css }} />
-            <span className="block px-2 py-2 text-xs font-semibold">{item.label}</span>
+            <span className="block px-2 py-2 text-xs font-semibold">{en ? item.label : item.labelMy}</span>
           </button>
         ))}
       </div>
       <div className="space-y-2">
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-4 text-sm font-semibold hover:bg-primary/10">
+        <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 border-primary/40 bg-primary/5 px-4 py-4 text-sm font-semibold hover:bg-primary/10">
           <ImagePlus className="h-4 w-4 text-primary" />{en ? "Choose custom image · up to 15 MB" : "ကိုယ်ပိုင်ပုံ ရွေးရန် · 15 MB အထိ"}
           <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => chooseFile(e.target.files?.[0])} />
         </label>
