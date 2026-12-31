@@ -201,3 +201,14 @@ describe("stripSurroundingQuotes / supabaseJwtClaims", () => {
     assert.deepEqual(supabaseJwtClaims("sb_secret_x"), {});
   });
 });
+
+import { branchNameForIssue, hasLabel, validateImplementation } from "./policy.ts";
+describe("phase2", () => {
+  it("branch name", () => { assert.equal(branchNameForIssue(7), "agent/issue-7"); });
+  it("label gate", () => { assert.equal(hasLabel({ labels: [{ name: "agent:approved" }] }, "agent:approved"), true); assert.equal(hasLabel({ labels: [] }, "agent:approved"), false); });
+  it("implementation validation", () => {
+    assert.deepEqual(validateImplementation([{ path: "docs/a.md", content: "# hi" }], ["docs/a.md"]), []);
+    assert.ok(validateImplementation([{ path: "src/x.ts", content: "x" }], ["docs/a.md"]).length > 0);
+    assert.ok(validateImplementation([{ path: "docs/a.md", content: "" }], ["docs/a.md"]).length > 0);
+  });
+});

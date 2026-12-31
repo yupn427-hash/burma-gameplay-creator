@@ -11,7 +11,8 @@ export interface Env {
   AGENT_MODE: string; // "dry_run" in M1; code-changing modes come later
   GITHUB_OWNER: string;
   GITHUB_REPO: string;
-  AGENT_LABEL: string; // label that marks an issue as ready, e.g. "agent:ready"
+  AGENT_LABEL: string;
+  AGENT_APPROVED_LABEL?: string; // label that marks an issue as ready, e.g. "agent:ready"
   TRUSTED_AUTHORS: string; // comma-separated GitHub logins
   GEMINI_MODEL_FAST: string;
   GEMINI_DAILY_CAP: string; // max Gemini requests per UTC day

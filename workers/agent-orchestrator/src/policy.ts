@@ -217,3 +217,31 @@ export function supabaseJwtClaims(rawKey: string): { ref?: string; role?: string
     return {};
   }
 }
+
+// ---- Phase 2: implementation ----
+export const PR_COMMENT_MARKER = "<!-- agent-orchestrator:draft-pr -->";
+export const QA_COMMENT_MARKER = "<!-- agent-orchestrator:qa-result -->";
+export const MAX_FILE_BYTES = 60000;
+
+export function hasLabel(issue: { labels: Array<{ name: string } | string> }, label: string): boolean {
+  return issue.labels.some((l) => (typeof l === "string" ? l : l.name) === label);
+}
+export function branchNameForIssue(n: number): string { return `agent/issue-${n}`; }
+
+export interface ProposedFile { path: string; content: string }
+export function validateImplementation(files: ProposedFile[], targetFiles: string[]): string[] {
+  const problems: string[] = [];
+  if (!files.length) problems.push("implementer returned no files");
+  if (files.length > MAX_TARGET_FILES) problems.push("too many files");
+  const seen = new Set<string>();
+  for (const f of files) {
+    if (seen.has(f.path)) problems.push(`duplicate file ${f.path}`);
+    seen.add(f.path);
+    if (!targetFiles.includes(f.path)) problems.push(`file outside approved target list: ${f.path}`);
+    if (!isPathAllowed(f.path)) problems.push(`file outside allowlist: ${f.path}`);
+    if (!f.content?.trim()) problems.push(`empty content: ${f.path}`);
+    if (new TextEncoder().encode(f.content ?? "").length > MAX_FILE_BYTES) problems.push(`file too large: ${f.path}`);
+    if (containsSecret(f.content ?? "")) problems.push(`secret scan failed: ${f.path}`);
+  }
+  return problems;
+}

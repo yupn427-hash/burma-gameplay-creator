@@ -73,3 +73,49 @@ export async function createIssueComment(
     body: JSON.stringify({ body }),
   });
 }
+
+// ---- Phase 2: branch / commit / draft PR ----
+function b64(s: string): string {
+  const bytes = new TextEncoder().encode(s); let bin = "";
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+export async function getFileContent(env: Env, path: string): Promise<{ content: string; sha: string } | null> {
+  try {
+    const r = await githubFetch<{ content: string; sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=main`);
+    const bin = atob(r.content.replace(/\n/g, ""));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return { content: new TextDecoder().decode(bytes), sha: r.sha };
+  } catch (e) { if (String(e).includes(" 404 ")) return null; throw e; }
+}
+export async function ensureBranch(env: Env, branch: string): Promise<void> {
+  try { await githubFetch(env, `${repoPath(env)}/git/ref/heads/${branch}`); return; }
+  catch (e) { if (!String(e).includes(" 404 ")) throw e; }
+  const main = await githubFetch<{ object: { sha: string } }>(env, `${repoPath(env)}/git/ref/heads/main`);
+  await githubFetch(env, `${repoPath(env)}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: main.object.sha }) });
+}
+export async function putFileOnBranch(env: Env, branch: string, path: string, content: string, message: string): Promise<void> {
+  let sha: string | undefined;
+  try {
+    const r = await githubFetch<{ sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${branch}`);
+    sha = r.sha;
+  } catch (e) { if (!String(e).includes(" 404 ")) throw e; }
+  await githubFetch(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, {
+    method: "PUT", body: JSON.stringify({ message, content: b64(content), branch, ...(sha ? { sha } : {}) }),
+  });
+}
+export async function findOpenPr(env: Env, branch: string): Promise<{ number: number; html_url: string } | null> {
+  const prs = await githubFetch<Array<{ number: number; html_url: string }>>(env, `${repoPath(env)}/pulls?state=open&head=${env.GITHUB_OWNER}:${branch}`);
+  return prs[0] ?? null;
+}
+export async function createDraftPr(env: Env, branch: string, title: string, body: string): Promise<{ number: number; html_url: string }> {
+  return githubFetch(env, `${repoPath(env)}/pulls`, { method: "POST", body: JSON.stringify({ title, body, head: branch, base: "main", draft: true }) });
+}
+export async function prCheckSummary(env: Env, prNumber: number): Promise<{ total: number; completed: number; failed: number; pending: number }> {
+  const pr = await githubFetch<{ head: { sha: string } }>(env, `${repoPath(env)}/pulls/${prNumber}`);
+  const r = await githubFetch<{ check_runs: Array<{ status: string; conclusion: string | null }> }>(env, `${repoPath(env)}/commits/${pr.head.sha}/check-runs?per_page=100`);
+  const runs = r.check_runs;
+  return { total: runs.length, completed: runs.filter((x) => x.status === "completed").length,
+    failed: runs.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? "")).length,
+    pending: runs.filter((x) => x.status !== "completed").length };
+}

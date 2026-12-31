@@ -56,6 +56,9 @@ export interface AgentTask {
   attempts: number;
   lock_expires_at: string | null;
   updated_at: string | null;
+  plan: { markdown?: string } | null;
+  branch: string | null;
+  pr_number: number | null;
 }
 
 export async function findTask(
@@ -66,7 +69,7 @@ export async function findTask(
   const rows = await supabaseFetch<AgentTask[]>(
     env,
     `/agent_tasks?repo=eq.${encodeURIComponent(repo)}&issue_number=eq.${issueNumber}` +
-      `&select=id,state,attempts,lock_expires_at,updated_at`,
+      `&select=id,state,attempts,lock_expires_at,updated_at,plan,branch,pr_number`,
   );
   return rows[0] ?? null;
 }
@@ -84,6 +87,8 @@ export async function upsertTask(
     attempts?: number;
     lock_expires_at?: string | null;
     last_error?: string | null;
+    branch?: string | null;
+    pr_number?: number | null;
   },
 ): Promise<string> {
   // PostgREST upserts default to the primary key (id) as the conflict

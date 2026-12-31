@@ -15,7 +15,8 @@
     "crons": ["*/15 * * * *"]
   },
   "vars": {
-    "AGENT_MODE": "dry_run",
+    "AGENT_MODE": "implement",
+    "AGENT_APPROVED_LABEL": "agent:approved",
     "GITHUB_OWNER": "yupn427-hash",
     "GITHUB_REPO": "burma-gameplay-creator",
     "AGENT_LABEL": "agent:ready",
