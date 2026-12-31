@@ -4,6 +4,11 @@
 // service-role connection can reach them. The app's public clients cannot.
 
 import type { Env } from "./types";
+import {
+  normalizeSupabaseUrl,
+  supabaseAuthHeaders,
+  supabaseKeyKind,
+} from "./policy";
 
 async function supabaseFetch<T>(
   env: Env,
@@ -11,8 +16,7 @@ async function supabaseFetch<T>(
   init?: RequestInit,
 ): Promise<T> {
   const headers: Record<string, string> = {
-    apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
+    ...supabaseAuthHeaders(env.SUPABASE_SERVICE_ROLE_KEY),
     "Content-Type": "application/json",
     Prefer: "return=representation",
   };
@@ -21,10 +25,14 @@ async function supabaseFetch<T>(
       headers[key] = value;
     });
   }
-  const response = await fetch(`${env.SUPABASE_URL}/rest/v1${path}`, { ...init, headers });
+  const base = normalizeSupabaseUrl(env.SUPABASE_URL);
+  const response = await fetch(`${base}/rest/v1${path}`, { ...init, headers });
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(`Supabase ${response.status} for ${path}: ${text.slice(0, 300)}`);
+    throw new Error(
+      `Supabase ${response.status} for ${path} ` +
+        `(key_kind=${supabaseKeyKind(env.SUPABASE_SERVICE_ROLE_KEY)}): ${text.slice(0, 300)}`,
+    );
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;

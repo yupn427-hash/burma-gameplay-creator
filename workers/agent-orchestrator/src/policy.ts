@@ -151,3 +151,42 @@ export function configNumber(value: unknown): number | null {
   }
   return null;
 }
+
+/**
+ * Auth headers for Supabase PostgREST, for both key generations.
+ *
+ * Legacy service_role keys are JWTs: PostgREST takes the role from
+ * `Authorization: Bearer <jwt>`, and the gateway wants the same key in
+ * `apikey`. New opaque keys (`sb_secret_...` / `sb_publishable_...`) are
+ * NOT JWTs — sending one as a Bearer token makes the gateway reject the
+ * request with 401 "Invalid API key". Opaque keys travel on `apikey` only;
+ * the gateway maps sb_secret_ to the service_role role itself.
+ *
+ * Values are trimmed because dashboard paste commonly adds whitespace or a
+ * trailing newline, which also yields 401.
+ */
+export function supabaseAuthHeaders(rawKey: string): Record<string, string> {
+  const key = (rawKey ?? "").trim();
+  if (key.startsWith("sb_")) return { apikey: key };
+  return { apikey: key, Authorization: `Bearer ${key}` };
+}
+
+/** Classify a Supabase key for diagnostics. Never returns key material. */
+export function supabaseKeyKind(rawKey: string): string {
+  const key = (rawKey ?? "").trim();
+  if (!key) return "empty";
+  if (key.startsWith("sb_secret_")) return "sb_secret";
+  if (key.startsWith("sb_publishable_")) return "sb_publishable";
+  if (key.startsWith("sb_")) return "sb_other";
+  if (key.split(".").length === 3) return "legacy_jwt";
+  return "unknown";
+}
+
+/** Normalise SUPABASE_URL: trim, drop trailing slashes and a /rest/v1 suffix. */
+export function normalizeSupabaseUrl(rawUrl: string): string {
+  return (rawUrl ?? "")
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/rest\/v1$/, "")
+    .replace(/\/+$/, "");
+}
