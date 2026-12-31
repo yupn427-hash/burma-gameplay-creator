@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getCreatorPreferences } from "@/lib/creator-preferences";
-import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight, Gamepad2, Sparkles, AudioLines, BookOpen } from "lucide-react";
+import { Menu, X, UserRound, Bookmark, CircleHelp, Info, ChevronRight, Gamepad2, Sparkles, AudioLines, BookOpen, WandSparkles } from "lucide-react";
 import { nav } from "./nav";
 import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const labels: Record<string, string> = language === "en" ? {
-    "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/voiceover": "AI Voice-over Studio", "/ai-learning-memory": "AI Learning Memory", "/encyclopedia": "Hero Encyclopedia",
+    "/": "Dashboard", "/ideas": "Gaming Creator Studio", "/voiceover": "AI Voice-over Studio", "/video-enhancer": "Video Quality Enhancer", "/ai-learning-memory": "AI Learning Memory", "/encyclopedia": "Hero Encyclopedia",
     "/settings": "Settings", "/ai-usage": "AI Usage & Limits", "/about": "About",
     "/contact": "Contact Us · AI Help", "/saved": "Saved Results", "/account": "Account",
   } : {};
@@ -126,6 +126,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         { to: "/ideas", icon: Sparkles, en: "Gaming Creator Studio", my: "Gaming Creator Studio" },
         { to: "/voiceover", icon: AudioLines, en: "AI Voice-over Studio", my: "AI Voice-over Studio" },
         { to: "/encyclopedia", icon: BookOpen, en: "Hero Encyclopedia", my: "Hero Encyclopedia" },
+        { to: "/video-enhancer", icon: WandSparkles, en: "Video Quality Enhancer", my: "Video Quality Enhancer" },
       ] as const).map((item) => (
         <Link key={item.to} to={item.to} aria-current={isActive(item.to) ? "page" : undefined} onClick={() => setOpen(false)} className={"app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " + (isActive(item.to) ? "app-nav-link-active font-bold text-primary" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")}>
           <item.icon className="h-4 w-4 text-muted-foreground" /><span>{language === "en" ? item.en : item.my}</span>
