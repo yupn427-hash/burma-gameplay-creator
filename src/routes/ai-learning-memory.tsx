@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireAdminRoute } from "@/lib/admin-route-guard";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
 import {
@@ -44,7 +44,7 @@ function Page() {
   const [editActive, setEditActive] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const refresh = async (showSpinner = true) => {
+  const refresh = useCallback(async (showSpinner = true) => {
     if (showSpinner) setBusy(true);
     setError("");
     try {
@@ -59,8 +59,8 @@ function Page() {
     } finally {
       if (showSpinner) setBusy(false);
     }
-  };
-  useEffect(() => { void refresh(); }, [includeInactive]);
+  }, [includeInactive]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   const visibleRows = useMemo(() => {
     const source = results ?? rows;
