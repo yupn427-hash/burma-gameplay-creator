@@ -59,7 +59,7 @@ export async function applySavedGlobalBackground() {
   if (appliedImageUrl && appliedImageUrl !== imageUrl) URL.revokeObjectURL(appliedImageUrl);
   appliedImageUrl = imageUrl;
   const background = imageUrl ? `url("${imageUrl}")` : preset.css;
-  const lightMode = document.documentElement.dataset.theme === "light";
+  const lightMode = document.documentElement.dataset["theme"] === "light";
   const overlayColor = lightMode ? `rgba(255,255,255,${dim})` : `rgba(4,8,18,${dim})`;
   document.body.style.backgroundImage = `linear-gradient(${overlayColor},${overlayColor}), ${background}`;
   document.body.style.backgroundAttachment = "fixed";
