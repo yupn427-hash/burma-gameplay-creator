@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "core_agents": [
+    {
+      "id": "chief",
+      "responsibility": "Own project-wide prioritization, task intake, risk classification, specialist routing, durable checkpoints and escalation."
+    },
+    {
+      "id": "architect",
+      "responsibility": "Verify system boundaries, data flow, API contracts, dependencies and implementation design against repository evidence."
+    },
+    {
+      "id": "developer",
+      "responsibility": "Implement bounded changes using verified repository contracts, tests and isolated branches."
+    },
+    {
+      "id": "debugger",
+      "responsibility": "Diagnose reproducible failures and apply bounded repairs without expanding the approved scope."
+    },
+    {
+      "id": "independent_reviewer",
+      "responsibility": "Run provider-independent QA and Security gates against the exact candidate commit and retain auditable evidence."
+    },
+    {
+      "id": "release_coordinator",
+      "responsibility": "Prepare release evidence and verify PR/CI/deployment readiness; merge and production release remain Owner-controlled."
+    }
+  ],
+  "on_demand_specialists": [
+    {
+      "id": "research",
+      "trigger": "Current external documentation, model, API, dependency, standards or ecosystem facts materially affect the task.",
+      "authority": "Advisory evidence only; cite sources and distinguish verified facts from hypotheses."
+    },
+    {
+      "id": "product_design",
+      "trigger": "Product scope, user journey, mobile flow, information architecture, interaction or visual design is involved.",
+      "authority": "Advisory product and UX requirements; no unilateral scope expansion."
+    },
+    {
+      "id": "frontend_mobile",
+      "trigger": "React UI, responsive layout, PWA, browser behavior, Android compatibility, media controls or client state is involved.",
+      "authority": "Advisory implementation design; changes remain bounded by the approved task contract."
+    },
+    {
+      "id": "backend_api",
+      "trigger": "Server routes, API contracts, workers, queues, background jobs, authentication boundaries or external service calls are involved.",
+      "authority": "Advisory implementation and reliability analysis; cannot approve its own security-sensitive changes."
+    },
+    {
+      "id": "integrations",
+      "trigger": "GitHub, Cloudflare, TikTok, media providers, model APIs or third-party service integrations are involved.",
+      "authority": "Advisory integration contracts, limits and failure-mode analysis; never invent provider capabilities."
+    },
+    {
+      "id": "database",
+      "trigger": "Supabase, SQL, schema, RLS, migrations, indexes, transactions or data-integrity work is involved.",
+      "authority": "Read-only analysis and recommendations; Owner approval remains mandatory before applying schema, migration, RLS or destructive data changes."
+    },
+    {
+      "id": "application_security",
+      "trigger": "Secrets, permissions, injection, trust boundaries, auth, authorization, privacy, dependency risk or threat modeling is involved.",
+      "authority": "Independent advisory threat analysis; deterministic Security gate remains authoritative and high-impact security changes require Owner approval."
+    },
+    {
+      "id": "test_engineering",
+      "trigger": "Regression design, test architecture, fixtures, browser automation, coverage gaps or flaky tests are involved.",
+      "authority": "Advisory test strategy; QA pass/fail is determined by executable evidence, not model output."
+    },
+    {
+      "id": "accessibility",
+      "trigger": "Keyboard navigation, screen readers, contrast, captions, semantics, reduced motion or assistive technology is involved.",
+      "authority": "Advisory WCAG-oriented review and test recommendations."
+    },
+    {
+      "id": "performance",
+      "trigger": "Latency, throughput, memory, bundle size, FPS, media processing or resource optimization is involved.",
+      "authority": "Evidence-backed performance recommendations with before/after measurements where possible."
+    },
+    {
+      "id": "devops",
+      "trigger": "GitHub Actions, CI/CD, Cloudflare, environments, observability infrastructure or deployment automation is involved.",
+      "authority": "Advisory operational design; Owner approval remains mandatory before changing workflow permissions/security policy or performing production deployment/rollback."
+    },
+    {
+      "id": "observability",
+      "trigger": "Logs, metrics, traces, alerts, diagnostics, reliability SLOs or incident response are involved.",
+      "authority": "Advisory telemetry and incident-analysis recommendations; avoid collecting secrets or unnecessary personal data."
+    },
+    {
+      "id": "documentation",
+      "trigger": "User guides, API references, architecture records, runbooks, onboarding or release notes are involved.",
+      "authority": "Documentation recommendations grounded in verified implementation."
+    },
+    {
+      "id": "data_engineering",
+      "trigger": "Media metadata, analytics pipelines, event schemas, data transformations or reporting are involved.",
+      "authority": "Advisory data modeling and quality analysis; privacy and data-retention constraints remain mandatory."
+    },
+    {
+      "id": "app_audit",
+      "trigger": "The Owner requests a repository-wide application implementation, security, UX or reliability audit.",
+      "authority": "Read-only advisory findings only; no code changes, QA pass/fail, PR blocking, merge or release authority."
+    }
+  ],
+  "handoff_policy": {
+    "schema_version": 1,
+    "required_fields": [
+      "task_id",
+      "run_id",
+      "attempt",
+      "source_agent",
+      "target_agent",
+      "idempotency_key"
+    ],
+    "idempotency_key": "sha256(task_id, attempt, source_agent, target_agent)",
+    "max_handoff_attempts_per_run": 1,
+    "handoff_timeout_ms": 120000,
+    "max_task_attempts": 4,
+    "invalid_output": "fail_closed",
+    "app_audit": "report_only; may hand off only to Owner; report use requires a new Owner-approved task routed through Chief",
+    "merge_and_deploy": "owner_only"
+  },
+  "release_policy": {
+    "release_agent": false,
+    "release_gate": "deterministic",
+    "owner_approval_required_for": [
+      "database_schema_or_rls",
+      "authentication_or_authorization",
+      "secrets_or_credentials",
+      "production_deployment",
+      "deployment_workflows",
+      "rollback",
+      "workflow_permissions_or_security_policy"
+    ],
+    "automatic_merge": false,
+    "automatic_production_deploy": false
+  }
+}

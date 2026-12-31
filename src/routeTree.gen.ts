@@ -26,6 +26,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
+import { Route as ApiAgentTasksRouteImport } from './routes/api.agent-tasks'
 import { Route as ApiHeroDataRouteImport } from './routes/api.hero-data'
 import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
 import { Route as ApiHeroImageKeyRouteImport } from './routes/api.hero-image.$key'
@@ -118,6 +119,11 @@ const AuthenticatedSavedRoute = AuthenticatedSavedRouteImport.update({
   path: '/saved',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAgentTasksRoute = ApiAgentTasksRouteImport.update({
+  id: '/api/agent-tasks',
+  path: '/api/agent-tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHeroDataRoute = ApiHeroDataRouteImport.update({
   id: '/api/hero-data',
   path: '/api/hero-data',
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
+  '/api/agent-tasks': typeof ApiAgentTasksRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
+  '/api/agent-tasks': typeof ApiAgentTasksRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/saved': typeof AuthenticatedSavedRoute
+  '/api/agent-tasks': typeof ApiAgentTasksRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
     | '/voiceover'
     | '/account'
     | '/saved'
+    | '/api/agent-tasks'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/voiceover'
     | '/account'
     | '/saved'
+    | '/api/agent-tasks'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -301,6 +312,7 @@ export interface FileRouteTypes {
     | '/voiceover'
     | '/_authenticated/account'
     | '/_authenticated/saved'
+    | '/api/agent-tasks'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
   VoiceoverRoute: typeof VoiceoverRoute
+  ApiAgentTasksRoute: typeof ApiAgentTasksRoute
   ApiHeroDataRoute: typeof ApiHeroDataRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
   ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
@@ -456,6 +469,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSavedRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/agent-tasks': {
+      id: '/api/agent-tasks'
+      path: '/api/agent-tasks'
+      fullPath: '/api/agent-tasks'
+      preLoaderRoute: typeof ApiAgentTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/hero-data': {
       id: '/api/hero-data'
       path: '/api/hero-data'
@@ -537,6 +557,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,
   VoiceoverRoute: VoiceoverRoute,
+  ApiAgentTasksRoute: ApiAgentTasksRoute,
   ApiHeroDataRoute: ApiHeroDataRoute,
   ApiVoiceoverRoute: ApiVoiceoverRoute,
   ApiHeroImageKeyRoute: ApiHeroImageKeyRoute,

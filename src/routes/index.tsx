@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
+import { AgentTaskCenter } from "@/components/agent-team/agent-task-center";
 
 export const Route = createFileRoute("/")({
   head: () => seo("ပင်မ Dashboard", "Gaming Content ဖန်တီးရေး Dashboard"),
@@ -284,6 +285,7 @@ function Home() {
         </div>
       </section>
 
+      <details open className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "AI Agent Team · tasks and reports" : "AI Agent Team · Task နှင့် Report များ"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><AgentTaskCenter /></div></details>
       <details className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
         <div className="esports-panel p-5 sm:p-6">
           <div className="esports-kicker">CREATOR PLAYBOOK</div>
