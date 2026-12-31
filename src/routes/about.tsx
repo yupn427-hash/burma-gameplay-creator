@@ -62,7 +62,7 @@ function AboutPage() {
         <h2 className="font-semibold">{t.featuresTitle}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {t.features.map(([title, description], index) => {
-            const Icon = featureIcons[index];
+            const Icon = featureIcons[index] ?? BookOpen;
             return <div key={title} className="rounded-lg border border-border p-3">
               <div className="flex items-center gap-2"><Icon className="h-4 w-4 text-primary" /><h3 className="text-sm font-semibold">{title}</h3></div>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">{description}</p>

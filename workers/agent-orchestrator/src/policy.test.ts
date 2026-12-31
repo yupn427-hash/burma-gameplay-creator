@@ -222,3 +222,22 @@ describe("phase 3", () => {
     assert.equal(sortByPriority([a,b])[0], b);
   });
 });
+
+import { needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, parseTargetFiles as parseTF } from "./policy.ts";
+describe("natural-language intake", () => {
+  it("free-text Burmese issue needs intake, structured does not", () => {
+    assert.equal(needsIntake("TikTok count ကို 1.2K လိုပြပေးပါ"), true);
+    assert.equal(needsIntake("### Target Files\n- `src/a.ts`"), false);
+  });
+  it("converted body round-trips target files and keeps original", () => {
+    const body = buildStructuredIssueBody("မြန်မာလို task", { title: "T", summary: "S", target_files: ["src/a.ts"], acceptance: ["works"] });
+    assert.deepEqual(parseTF(body), ["src/a.ts"]);
+    assert.ok(body.includes("မြန်မာလို task"));
+    assert.equal(needsIntake(body), false);
+  });
+  it("sanitize rejects denied paths and junk", () => {
+    assert.equal(sanitizeConvertedTask({ title: "T", summary: "S", target_files: [".github/workflows/ci.yml"] }), null);
+    assert.equal(sanitizeConvertedTask(null), null);
+    assert.ok(sanitizeConvertedTask({ title: "T", summary: "S", target_files: ["docs/a.md"], acceptance: ["ok"] }));
+  });
+});

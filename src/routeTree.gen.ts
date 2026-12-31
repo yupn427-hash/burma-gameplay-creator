@@ -22,11 +22,13 @@ import { Route as GrowthRouteImport } from './routes/growth'
 import { Route as IdeasRouteImport } from './routes/ideas'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VideoEnhancerRouteImport } from './routes/video-enhancer'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
+import { Route as ApiCspReportRouteImport } from './routes/api.csp-report'
 import { Route as ApiHeroDataRouteImport } from './routes/api.hero-data'
 import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
 import { Route as ApiHeroImageKeyRouteImport } from './routes/api.hero-image.$key'
@@ -99,6 +101,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -123,6 +130,11 @@ const AuthenticatedSavedRoute = AuthenticatedSavedRouteImport.update({
   id: '/saved',
   path: '/saved',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiCspReportRoute = ApiCspReportRouteImport.update({
+  id: '/api/csp-report',
+  path: '/api/csp-report',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiHeroDataRoute = ApiHeroDataRouteImport.update({
   id: '/api/hero-data',
@@ -173,11 +185,13 @@ export interface FileRoutesByFullPath {
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
+  '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -199,11 +213,13 @@ export interface FileRoutesByTo {
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
   '/saved': typeof AuthenticatedSavedRoute
+  '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -227,11 +243,13 @@ export interface FileRoutesById {
   '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/saved': typeof AuthenticatedSavedRoute
+  '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
@@ -255,11 +273,13 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/privacy'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
     | '/account'
     | '/saved'
+    | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -281,11 +301,13 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/privacy'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
     | '/account'
     | '/saved'
+    | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -308,11 +330,13 @@ export interface FileRouteTypes {
     | '/ideas'
     | '/privacy'
     | '/settings'
+    | '/sitemap.xml'
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
     | '/_authenticated/account'
     | '/_authenticated/saved'
+    | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
@@ -336,9 +360,11 @@ export interface RootRouteChildren {
   IdeasRoute: typeof IdeasRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   VideoEnhancerRoute: typeof VideoEnhancerRoute
   VoiceoverRoute: typeof VoiceoverRoute
+  ApiCspReportRoute: typeof ApiCspReportRoute
   ApiHeroDataRoute: typeof ApiHeroDataRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
   ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
@@ -441,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -475,6 +508,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/saved'
       preLoaderRoute: typeof AuthenticatedSavedRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/csp-report': {
+      id: '/api/csp-report'
+      path: '/api/csp-report'
+      fullPath: '/api/csp-report'
+      preLoaderRoute: typeof ApiCspReportRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/hero-data': {
       id: '/api/hero-data'
@@ -555,9 +595,11 @@ const rootRouteChildren: RootRouteChildren = {
   IdeasRoute: IdeasRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   VideoEnhancerRoute: VideoEnhancerRoute,
   VoiceoverRoute: VoiceoverRoute,
+  ApiCspReportRoute: ApiCspReportRoute,
   ApiHeroDataRoute: ApiHeroDataRoute,
   ApiVoiceoverRoute: ApiVoiceoverRoute,
   ApiHeroImageKeyRoute: ApiHeroImageKeyRoute,

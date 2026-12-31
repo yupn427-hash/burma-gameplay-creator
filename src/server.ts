@@ -165,6 +165,7 @@ const CONTENT_SECURITY_POLICY_REPORT_ONLY = [
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "report-uri /api/csp-report",
 ].join("; ");
 
 function withSecurityHeaders(response: Response): Response {
