@@ -27,10 +27,15 @@ import {
   cssFilter,
   DEFAULT_SETTINGS,
   estimateFileSizeMB,
+  exportBitrateLadder,
   extensionForMime,
   frameStatsFromPixels,
   normalizeSettings,
+  progressPercent,
   recorderMimeCandidates,
+  retryDimensions,
+  sanitizeFileBase,
+  snapFps,
   PRESETS,
   recommendedBitrate,
   sharpenImageData,
@@ -107,6 +112,14 @@ const copy = {
     share: "Share လုပ်ရန်",
     changeVideo: "Video ပြောင်းရန်",
     qualityUp: "Quality မြှင့်ပြီး",
+    retrying: "ပထမအကြိမ် export မအောင်မြင်လို့ resolution လျှော့ပြီး အလိုအလျောက် ပြန်စမ်းနေပါသည်…",
+    audioMissing:
+      "မှတ်ချက်: ဒီ browser မှာ မူရင်း audio ကို ဖမ်းယူလို့မရလို့ export မှာ အသံ မပါနိုင်ပါ။",
+    pausedHidden:
+      "Page ကို နောက်ကွယ်ရောက်သွားလို့ export ခေတ္တရပ်ထားပါသည်။ ပြန်ဖွင့်ရင် ဆက်လုပ်ပါမည်။",
+    remaining: "ကျန်",
+    exportFailedSteps:
+      "Export မအောင်မြင်ပါ။ 720p ရွေးပြီး ပြန်စမ်းပါ၊ video တိုတိုဖြင့် စမ်းပါ၊ export လုပ်နေစဉ် screen ဖွင့်ထားပါ၊ Chrome ကို update လုပ်ထားပါ။",
   },
   en: {
     title: "Video Quality Enhancer",
@@ -163,6 +176,13 @@ const copy = {
     share: "Share",
     changeVideo: "Change video",
     qualityUp: "Quality enhanced",
+    retrying: "First export attempt failed — automatically retrying at a lower resolution…",
+    audioMissing:
+      "Note: this browser could not capture the original audio, so the export may be silent.",
+    pausedHidden: "Export paused while the page is in the background; it resumes when you return.",
+    remaining: "left",
+    exportFailedSteps:
+      "Export failed. Try 720p, a shorter video, keep the screen on while exporting, and update Chrome.",
   },
 } as const;
 
@@ -250,6 +270,17 @@ function VideoEnhancerPage() {
   const [holding, setHolding] = useState(false);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [fps, setFps] = useState(30);
+  const [elapsed, setElapsed] = useState(0);
+  const [resultMeta, setResultMeta] = useState<string | null>(null);
+  const fpsRef = useRef(30);
+  const resultBlobRef = useRef<Blob | null>(null);
+  const audioGraphRef = useRef<{
+    ctx: AudioContext;
+    source: MediaElementAudioSourceNode;
+    gain: GainNode;
+    element: HTMLVideoElement;
+  } | null>(null);
   useEffect(() => {
     setSupported(recorderMimeCandidates().length > 0);
   }, []);
@@ -328,6 +359,40 @@ function VideoEnhancerPage() {
     return () => cancelAnimationFrame(raf);
   }, [videoUrl]);
 
+  // Measure the source frame rate so export captures at the real fps
+  // (60fps gameplay was previously exported at a choppy fixed 30fps).
+  useEffect(() => {
+    if (!videoUrl) return;
+    const video = videoRef.current as
+      | (HTMLVideoElement & {
+          requestVideoFrameCallback?: (
+            cb: (now: number, meta: { mediaTime: number; presentedFrames: number }) => void,
+          ) => number;
+          cancelVideoFrameCallback?: (id: number) => void;
+        })
+      | null;
+    if (!video?.requestVideoFrameCallback) return;
+    let id = 0;
+    let startMedia = -1;
+    let startFrames = 0;
+    const cb = (_now: number, meta: { mediaTime: number; presentedFrames: number }) => {
+      if (startMedia < 0) {
+        startMedia = meta.mediaTime;
+        startFrames = meta.presentedFrames;
+      } else if (meta.mediaTime - startMedia >= 1) {
+        const measured = (meta.presentedFrames - startFrames) / (meta.mediaTime - startMedia);
+        const snapped = snapFps(measured);
+        fpsRef.current = snapped;
+        setFps((prev) => (prev === snapped ? prev : snapped));
+        startMedia = meta.mediaTime;
+        startFrames = meta.presentedFrames;
+      }
+      id = video.requestVideoFrameCallback!(cb);
+    };
+    id = video.requestVideoFrameCallback(cb);
+    return () => video.cancelVideoFrameCallback?.(id);
+  }, [videoUrl]);
+
   const loadFile = useCallback(
     (file: File | null | undefined) => {
       if (!file) return;
@@ -349,6 +414,10 @@ function VideoEnhancerPage() {
       setPlaying(false);
       setProgress(0);
       setThumbUrl(null);
+      setResultMeta(null);
+      resultBlobRef.current = null;
+      fpsRef.current = 30;
+      setFps(30);
       setActivePreset(null);
       setTab("preset");
       setFileName(file.name);
@@ -422,19 +491,21 @@ function VideoEnhancerPage() {
     }
     setError(null);
     setNotice(null);
+    setResultMeta(null);
+    resultBlobRef.current = null;
     setDownloadUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return null;
     });
     setExporting(true);
     setProgress(0);
+    setElapsed(0);
     cancelRef.current = false;
     const wasMuted = video.muted;
     const wasLoop = video.loop;
     const prevTime = video.currentTime;
+    const exportFps = fpsRef.current;
     let wakeLock: { release: () => Promise<void> } | null = null;
-    let gl: VideoEnhancerGL | null = null;
-    let stream: MediaStream | null = null;
     try {
       // Keep the screen on: Android throttles/pauses encoding when it sleeps.
       try {
@@ -450,158 +521,345 @@ function VideoEnhancerPage() {
         /Android|iPhone|iPad/i.test(navigator.userAgent) ||
         window.matchMedia("(pointer: coarse)").matches;
       const wanted = targetDimensions(video.videoWidth, video.videoHeight, scale);
-      const { width, height, capped } = capExportDimensions(wanted.width, wanted.height, isMobile);
-      if (capped) setNotice(t.cappedMobile);
-      const fps = 30;
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      gl = VideoEnhancerGL.create(canvas);
-      const ctx2d = gl ? null : canvas.getContext("2d", { willReadFrequently: true });
-      if (!gl && !ctx2d) throw new Error("no context");
-      if (ctx2d) {
-        ctx2d.imageSmoothingEnabled = true;
-        ctx2d.imageSmoothingQuality = "high";
-      }
-      // Draw one frame before capture so the stream starts with real pixels.
-      if (gl) gl.render(video, settingsRef.current);
-      else if (ctx2d) ctx2d.drawImage(video, 0, 0, width, height);
+      const cappedDims = capExportDimensions(wanted.width, wanted.height, isMobile);
+      const notices: string[] = [];
+      if (cappedDims.capped) notices.push(t.cappedMobile);
 
-      stream = canvas.captureStream(fps);
-      try {
-        const capture = (
-          video as HTMLVideoElement & { captureStream?: () => MediaStream }
-        ).captureStream?.();
-        capture?.getAudioTracks().forEach((track) => stream?.addTrack(track));
-      } catch {
-        /* audio optional */
-      }
+      type AttemptResult =
+        | { ok: true; blob: Blob; mime: string; width: number; height: number }
+        | { ok: false; kind: "cancelled" | "stalled" | "error" };
 
-      // Try mime types / bitrates until a recorder actually starts.
-      // Android Chrome can report a type as supported yet throw on start()
-      // (codec string vs. missing audio track, encoder bitrate limits).
-      let recorder: MediaRecorder | null = null;
-      let mime = mimeCandidates[0]!;
-      const bitrates = [
-        recommendedBitrate(width, height, fps),
-        Math.round(recommendedBitrate(width, height, fps) / 2),
-        4_000_000,
-      ];
-      outer: for (const candidate of mimeCandidates) {
-        for (const bps of bitrates) {
-          try {
-            const rec = new MediaRecorder(stream, {
-              mimeType: candidate,
-              videoBitsPerSecond: bps,
-              audioBitsPerSecond: 128_000,
-            });
-            rec.start(250);
-            recorder = rec;
-            mime = candidate;
-            break outer;
-          } catch {
-            /* try next combination */
-          }
+      const attempt = async (
+        dims: { width: number; height: number },
+        bitrateScale: number,
+      ): Promise<AttemptResult> => {
+        const { width, height } = dims;
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const gl = VideoEnhancerGL.create(canvas, { preserveDrawingBuffer: false });
+        const ctx2d = gl ? null : canvas.getContext("2d", { willReadFrequently: true });
+        if (!gl && !ctx2d) return { ok: false, kind: "error" };
+        if (ctx2d) {
+          ctx2d.imageSmoothingEnabled = true;
+          ctx2d.imageSmoothingQuality = "high";
         }
-      }
-      if (!recorder) throw new Error("recorder failed to start");
-      const chunks: Blob[] = [];
-      let recorderError = false;
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
-      };
-      const stopped = new Promise<void>((resolve) => {
-        recorder!.onstop = () => resolve();
-        recorder!.onerror = () => {
-          recorderError = true;
-          resolve();
-        };
-      });
-
-      // CRITICAL: preview uses loop; with loop on, `ended` never fires and
-      // export would record forever.
-      video.loop = false;
-      video.muted = true;
-      video.pause();
-      video.currentTime = 0;
-      await new Promise<void>((resolve) => {
-        if (video.readyState >= 2 && video.currentTime === 0) {
-          resolve();
-          return;
-        }
-        const timer = setTimeout(resolve, 3000); // seeked may not fire at 0
-        const onSeeked = () => {
-          clearTimeout(timer);
-          video.removeEventListener("seeked", onSeeked);
-          resolve();
-        };
-        video.addEventListener("seeked", onSeeked);
-      });
-
-      let raf = 0;
-      let lastProgressAt = Date.now();
-      let lastTime = -1;
-      const draw = () => {
-        if (gl) {
-          gl.render(video, settingsRef.current);
-        } else if (ctx2d) {
+        const drawFrame = () => {
+          if (gl) return gl.render(video, settingsRef.current);
+          if (!ctx2d) return false;
           ctx2d.filter = canvasFilter(settingsRef.current);
           ctx2d.drawImage(video, 0, 0, width, height);
           if (settingsRef.current.sharpen > 0) {
             const frame = ctx2d.getImageData(0, 0, width, height);
             ctx2d.putImageData(sharpenImageData(frame, settingsRef.current.sharpen), 0, 0);
           }
-        }
-        if (Number.isFinite(video.duration) && video.duration > 0)
-          setProgress(Math.min(100, (video.currentTime / video.duration) * 100));
-        if (video.currentTime !== lastTime) {
-          lastTime = video.currentTime;
-          lastProgressAt = Date.now();
-        }
-        if (!cancelRef.current) raf = requestAnimationFrame(draw);
-      };
-      draw();
-      await video.play();
-
-      const stalled = await new Promise<boolean>((resolve) => {
-        const check = () => {
-          if (video.ended || cancelRef.current || recorderError) {
-            resolve(false);
-            return;
-          }
-          if (Date.now() - lastProgressAt > 20_000) {
-            resolve(true);
-            return;
-          }
-          setTimeout(check, 250);
+          return true;
         };
-        check();
-      });
-      cancelAnimationFrame(raf);
-      video.pause();
-      if (recorder.state !== "inactive") recorder.stop();
-      await stopped;
 
-      if (stalled) {
-        setError(t.exportStalled);
-      } else if (recorderError || chunks.length === 0) {
-        if (!cancelRef.current) setError(t.exportFailed);
-        else setNotice(t.exportCancelled);
-      } else if (cancelRef.current) {
-        setNotice(t.exportCancelled);
-      } else {
-        const blob = new Blob(chunks, { type: mime.split(";")[0] });
-        const base = (fileName ?? "video").replace(/\.[^.]+$/, "");
-        setDownloadName(`${base}-enhanced.${extensionForMime(mime)}`);
-        setDownloadUrl(URL.createObjectURL(blob));
+        // Seek to the start BEFORE the recorder starts. Previously the
+        // recorder ran during the seek, so exports began with up to ~3s of
+        // frozen frame and the audio was offset.
+        video.loop = false;
+        video.playbackRate = 1;
+        video.pause();
+        video.currentTime = 0;
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(resolve, 3000); // seeked may not fire at 0
+          const onSeeked = () => {
+            clearTimeout(timer);
+            video.removeEventListener("seeked", onSeeked);
+            resolve();
+          };
+          video.addEventListener("seeked", onSeeked);
+          if (video.readyState >= 2 && video.currentTime === 0) onSeeked();
+        });
+        drawFrame();
+
+        // Frame-exact capture: captureStream(0) + requestFrame() after each
+        // rendered frame avoids duplicate/dropped frames vs. fixed-fps
+        // sampling. Fall back to fixed-fps capture where unsupported.
+        let stream: MediaStream;
+        let requestFrame: (() => void) | null = null;
+        try {
+          const manual = canvas.captureStream(0);
+          const track = manual.getVideoTracks()[0] as
+            (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+          if (track?.requestFrame) {
+            stream = manual;
+            requestFrame = () => track.requestFrame!();
+          } else {
+            manual.getTracks().forEach((tr) => tr.stop());
+            stream = canvas.captureStream(exportFps);
+          }
+        } catch {
+          stream = canvas.captureStream(exportFps);
+        }
+
+        // Audio: route through WebAudio so the element can stay unmuted
+        // (a muted element's captured audio is silent in Chrome) while the
+        // gain node keeps export playback inaudible. Fall back to the
+        // element's own captureStream, then to silent export with a notice
+        // instead of failing the whole export.
+        let audioCleanup: (() => void) | null = null;
+        let hasAudio = false;
+        try {
+          const AC =
+            window.AudioContext ??
+            (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AC) {
+            if (!audioGraphRef.current || audioGraphRef.current.element !== video) {
+              const ctx = new AC();
+              const source = ctx.createMediaElementSource(video);
+              const gain = ctx.createGain();
+              source.connect(gain);
+              gain.connect(ctx.destination);
+              audioGraphRef.current = { ctx, source, gain, element: video };
+            }
+            const graph = audioGraphRef.current;
+            await graph.ctx.resume().catch(() => undefined);
+            const dest = graph.ctx.createMediaStreamDestination();
+            graph.source.connect(dest);
+            graph.gain.gain.value = 0;
+            const track = dest.stream.getAudioTracks()[0];
+            if (track) {
+              stream.addTrack(track);
+              hasAudio = true;
+            }
+            audioCleanup = () => {
+              try {
+                graph.source.disconnect(dest);
+              } catch {
+                /* already disconnected */
+              }
+              graph.gain.gain.value = 1;
+            };
+          }
+        } catch {
+          audioCleanup = null;
+        }
+        if (!hasAudio) {
+          try {
+            const capture = (
+              video as HTMLVideoElement & { captureStream?: () => MediaStream }
+            ).captureStream?.();
+            capture?.getAudioTracks().forEach((track) => {
+              stream.addTrack(track);
+              hasAudio = true;
+            });
+          } catch {
+            /* audio optional */
+          }
+        }
+        if (!hasAudio && !notices.includes(t.audioMissing)) notices.push(t.audioMissing);
+        setNotice(notices.length ? notices.join(" ") : null);
+        // Unmuted playback is required for captured audio; the WebAudio
+        // gain node (or a silent source) keeps it inaudible.
+        video.muted = false;
+
+        // Try mime types / bitrates until a recorder actually starts.
+        // Android Chrome can report a type as supported yet throw on start()
+        // (codec string vs. missing audio track, encoder bitrate limits).
+        let recorder: MediaRecorder | null = null;
+        let mime = mimeCandidates[0]!;
+        const bitrates = exportBitrateLadder(width, height, exportFps).map((bps) =>
+          Math.max(1_000_000, Math.round(bps * bitrateScale)),
+        );
+        outer: for (const candidate of mimeCandidates) {
+          for (const bps of bitrates) {
+            try {
+              const rec = new MediaRecorder(stream, {
+                mimeType: candidate,
+                videoBitsPerSecond: bps,
+                audioBitsPerSecond: 128_000,
+              });
+              rec.start(1000);
+              recorder = rec;
+              mime = candidate;
+              break outer;
+            } catch {
+              /* try next combination */
+            }
+          }
+        }
+        if (!recorder) {
+          audioCleanup?.();
+          stream.getTracks().forEach((track) => track.stop());
+          gl?.dispose();
+          return { ok: false, kind: "error" };
+        }
+        const chunks: Blob[] = [];
+        let recorderError = false;
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) chunks.push(e.data);
+        };
+        const stopped = new Promise<void>((resolve) => {
+          recorder!.onstop = () => resolve();
+          recorder!.onerror = () => {
+            recorderError = true;
+            resolve();
+          };
+        });
+        requestFrame?.(); // first frame, immediately
+
+        let raf = 0;
+        let vfcId = 0;
+        let lastProgressAt = Date.now();
+        let lastTime = -1;
+        let lastUiAt = 0;
+        const startedAt = Date.now();
+        const vfcVideo = video as HTMLVideoElement & {
+          requestVideoFrameCallback?: (cb: () => void) => number;
+          cancelVideoFrameCallback?: (id: number) => void;
+        };
+        const draw = () => {
+          drawFrame();
+          requestFrame?.();
+          const now = Date.now();
+          if (video.currentTime !== lastTime) {
+            lastTime = video.currentTime;
+            lastProgressAt = now;
+          }
+          // Throttle React state updates: re-rendering the whole page on
+          // every frame steals GPU/CPU from the encoder on phones.
+          if (now - lastUiAt >= 250) {
+            lastUiAt = now;
+            const pct = progressPercent(video.currentTime, video.duration);
+            if (pct !== null) setProgress(pct);
+            setElapsed(Math.floor((now - startedAt) / 1000));
+          }
+          if (!cancelRef.current && !video.ended) {
+            if (vfcVideo.requestVideoFrameCallback) {
+              // Render only when the video presents a new frame: accurate
+              // frames, far less GPU work than a 60fps rAF loop.
+              vfcId = vfcVideo.requestVideoFrameCallback(draw);
+            } else {
+              raf = requestAnimationFrame(draw);
+            }
+          }
+        };
+        draw();
+
+        // Pause cleanly if the tab/app goes to the background (Android
+        // throttles rAF/encoding there and would corrupt A/V sync), then
+        // resume on return instead of declaring a false stall.
+        let hiddenPaused = false;
+        const onVisibility = () => {
+          if (document.hidden) {
+            hiddenPaused = true;
+            video.pause();
+            try {
+              if (recorder!.state === "recording") recorder!.pause();
+            } catch {
+              /* pause unsupported: stall guard below still applies */
+            }
+            setNotice(t.pausedHidden);
+          } else if (hiddenPaused) {
+            hiddenPaused = false;
+            lastProgressAt = Date.now();
+            try {
+              if (recorder!.state === "paused") recorder!.resume();
+            } catch {
+              /* ignore */
+            }
+            void video.play().catch(() => undefined);
+            setNotice(notices.length ? notices.join(" ") : null);
+          }
+        };
+        document.addEventListener("visibilitychange", onVisibility);
+
+        try {
+          await video.play();
+        } catch {
+          // Autoplay policy: muted playback is always allowed. WebAudio
+          // capture is unaffected by element mute in Chrome; element
+          // captureStream audio may be silent, which beats failing.
+          video.muted = true;
+          await video.play().catch(() => undefined);
+        }
+
+        const stalled = await new Promise<boolean>((resolve) => {
+          const check = () => {
+            if (video.ended || cancelRef.current || recorderError) {
+              resolve(false);
+              return;
+            }
+            if (!document.hidden && Date.now() - lastProgressAt > 20_000) {
+              resolve(true);
+              return;
+            }
+            setTimeout(check, 250);
+          };
+          check();
+        });
+        document.removeEventListener("visibilitychange", onVisibility);
+        cancelAnimationFrame(raf);
+        vfcVideo.cancelVideoFrameCallback?.(vfcId);
+        drawFrame();
+        requestFrame?.();
+        video.pause();
+        if (recorder.state !== "inactive") {
+          try {
+            recorder.stop();
+          } catch {
+            /* already stopped */
+          }
+        }
+        // Never hang forever waiting for onstop.
+        await Promise.race([stopped, new Promise((r) => setTimeout(r, 5000))]);
+        audioCleanup?.();
+        stream.getTracks().forEach((track) => track.stop());
+        gl?.dispose();
+
+        if (cancelRef.current) return { ok: false, kind: "cancelled" };
+        const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
+        const endedEarly =
+          Number.isFinite(video.duration) &&
+          video.duration > 2 &&
+          video.currentTime < video.duration * 0.5;
+        if (stalled) return { ok: false, kind: "stalled" };
+        if (recorderError || chunks.length === 0 || totalBytes < 10_240 || endedEarly)
+          return { ok: false, kind: "error" };
+        return {
+          ok: true,
+          blob: new Blob(chunks, { type: mime.split(";")[0] }),
+          mime,
+          width,
+          height,
+        };
+      };
+
+      let result = await attempt({ width: cappedDims.width, height: cappedDims.height }, 1);
+      if (!result.ok && result.kind !== "cancelled" && !cancelRef.current) {
+        // Automatic retry at 720p with a gentler bitrate: most Android
+        // encoder failures (memory, bitrate, thermal) succeed here.
+        notices.push(t.retrying);
+        setNotice(notices.join(" "));
+        setProgress(0);
+        setElapsed(0);
+        result = await attempt(retryDimensions(cappedDims.width, cappedDims.height), 0.6);
+      }
+
+      if (result.ok) {
+        const base = sanitizeFileBase(fileName);
+        setDownloadName(`${base}-enhanced.${extensionForMime(result.mime)}`);
+        resultBlobRef.current = result.blob;
+        setDownloadUrl(URL.createObjectURL(result.blob));
+        setResultMeta(
+          `${result.width}×${result.height} · ${exportFps}fps · ${(result.blob.size / 1_000_000).toFixed(1)} MB`,
+        );
         setProgress(100);
+      } else if (result.kind === "cancelled" || cancelRef.current) {
+        setNotice(t.exportCancelled);
+      } else if (result.kind === "stalled") {
+        setError(t.exportStalled);
+      } else {
+        setError(t.exportFailedSteps);
       }
     } catch {
-      setError(t.exportFailed);
+      setError(t.exportFailedSteps);
     } finally {
-      gl?.dispose();
-      stream?.getTracks().forEach((track) => track.stop());
       void wakeLock?.release().catch(() => undefined);
+      if (audioGraphRef.current) audioGraphRef.current.gain.gain.value = 1;
       video.loop = wasLoop;
       video.muted = wasMuted;
       try {
@@ -615,10 +873,13 @@ function VideoEnhancerPage() {
     exporting,
     fileName,
     scale,
+    t.audioMissing,
     t.cappedMobile,
     t.exportCancelled,
-    t.exportFailed,
+    t.exportFailedSteps,
     t.exportStalled,
+    t.pausedHidden,
+    t.retrying,
     t.unsupported,
   ]);
 
@@ -626,7 +887,7 @@ function VideoEnhancerPage() {
   const target = videoSize ? targetDimensions(videoSize.w, videoSize.h, scale) : null;
   const estMB =
     target && duration > 0
-      ? estimateFileSizeMB(recommendedBitrate(target.width, target.height, 30), duration)
+      ? estimateFileSizeMB(recommendedBitrate(target.width, target.height, fps), duration)
       : 0;
 
   const onSplitPointer = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -641,7 +902,7 @@ function VideoEnhancerPage() {
   const shareResult = async () => {
     if (!downloadUrl) return;
     try {
-      const blob = await (await fetch(downloadUrl)).blob();
+      const blob = resultBlobRef.current ?? (await (await fetch(downloadUrl)).blob());
       const file = new File([blob], downloadName, { type: blob.type });
       const nav = navigator as Navigator & {
         canShare?: (d: { files: File[] }) => boolean;
@@ -839,6 +1100,7 @@ function VideoEnhancerPage() {
               <button
                 type="button"
                 className="ve-play-btn"
+                disabled={exporting}
                 aria-label={playing ? t.pause : t.play}
                 onClick={() => {
                   const v = videoRef.current;
@@ -862,6 +1124,7 @@ function VideoEnhancerPage() {
                 max={Number.isFinite(duration) && duration > 0 ? duration : 0}
                 step={0.1}
                 value={currentTime}
+                disabled={exporting}
                 aria-label="Seek"
                 className="ve-range ve-seek h-11 flex-1 cursor-pointer appearance-none bg-transparent"
                 style={{
@@ -1097,7 +1360,8 @@ function VideoEnhancerPage() {
                   </div>
                   {target && estMB > 0 && (
                     <p className="mt-2 text-xs text-white/55">
-                      {sourceLabel} → {target.width}×{target.height} · {t.sizeEstimate}: ~{estMB} MB
+                      {sourceLabel} → {target.width}×{target.height} · {fps}fps · {t.sizeEstimate}:
+                      ~{estMB} MB
                     </p>
                   )}
                 </div>
@@ -1137,6 +1401,12 @@ function VideoEnhancerPage() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-white">{t.exporting}</p>
+                      <p className="mt-1 text-xs tabular-nums text-white/60">
+                        {formatTime(elapsed)}
+                        {duration > 0
+                          ? ` / ${formatTime(duration)} · ${t.remaining} ~${formatTime(Math.max(0, duration - elapsed))}`
+                          : ""}
+                      </p>
                       <button
                         type="button"
                         onClick={() => {
@@ -1158,7 +1428,10 @@ function VideoEnhancerPage() {
                       <p className="font-bold text-white">
                         {t.ready} · {t.qualityUp}
                       </p>
-                      <p className="truncate text-xs text-white/60">{downloadName}</p>
+                      <p className="truncate text-xs text-white/60">
+                        {downloadName}
+                        {resultMeta ? ` · ${resultMeta}` : ""}
+                      </p>
                     </div>
                     <a href={downloadUrl} download={downloadName} className="ve-cta min-h-11 px-4">
                       <Download className="h-4 w-4" aria-hidden="true" /> {t.download}

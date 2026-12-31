@@ -115,3 +115,47 @@ describe("video-enhancer export hardening", () => {
     expect(recorderMimeCandidates()).toEqual([]);
   });
 });
+
+import {
+  exportBitrateLadder,
+  progressPercent,
+  retryDimensions,
+  sanitizeFileBase,
+  snapFps,
+} from "./video-enhancer";
+
+describe("video-enhancer export v2", () => {
+  it("snapFps snaps to common rates and defaults to 30", () => {
+    expect(snapFps(59.94)).toBe(60);
+    expect(snapFps(29.97)).toBe(30);
+    expect(snapFps(23.976)).toBe(24);
+    expect(snapFps(0)).toBe(30);
+    expect(snapFps(Number.NaN)).toBe(30);
+  });
+
+  it("exportBitrateLadder is descending and de-duplicated", () => {
+    const ladder = exportBitrateLadder(1080, 1920, 60);
+    expect(ladder.length).toBeGreaterThan(1);
+    for (let i = 1; i < ladder.length; i++) expect(ladder[i]!).toBeLessThan(ladder[i - 1]!);
+    expect(ladder[0]).toBe(recommendedBitrate(1080, 1920, 60));
+  });
+
+  it("retryDimensions caps short side at 720p with even sizes", () => {
+    expect(retryDimensions(1080, 1920)).toEqual({ width: 720, height: 1280 });
+    expect(retryDimensions(720, 1280)).toEqual({ width: 720, height: 1280 });
+    expect(retryDimensions(1920, 1080)).toEqual({ width: 1280, height: 720 });
+  });
+
+  it("sanitizeFileBase strips extension and unsafe characters", () => {
+    expect(sanitizeFileBase("my/clip:name.mp4")).toBe("my-clip-name");
+    expect(sanitizeFileBase(null)).toBe("video");
+    expect(sanitizeFileBase(".mp4")).toBe("video");
+  });
+
+  it("progressPercent handles unknown duration", () => {
+    expect(progressPercent(30, 60)).toBe(50);
+    expect(progressPercent(90, 60)).toBe(100);
+    expect(progressPercent(10, Number.POSITIVE_INFINITY)).toBeNull();
+    expect(progressPercent(10, 0)).toBeNull();
+  });
+});
