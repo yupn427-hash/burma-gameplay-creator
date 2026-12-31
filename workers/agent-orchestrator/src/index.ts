@@ -260,8 +260,18 @@ export default {
       if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) {
         return new Response("unauthorized", { status: 401 });
       }
-      const summary = await runOnce(env);
-      return Response.json(summary);
+      try {
+        const summary = await runOnce(env);
+        return Response.json(summary);
+      } catch (error) {
+        return Response.json(
+          {
+            status: "error",
+            detail: error instanceof Error ? error.message : String(error),
+          },
+          { status: 500 },
+        );
+      }
     }
 
     return new Response("not found", { status: 404 });
