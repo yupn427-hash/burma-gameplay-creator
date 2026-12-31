@@ -32,8 +32,8 @@ export function LanguageSwitch({ value, onChange }: { value: ResultLanguage; onC
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label={value === "en" ? "Response language" : "ရလဒ်ဘာသာစကား"}>
       <span className="text-xs text-muted-foreground">{value === "en" ? "Language:" : "ဖတ်ရှုမည့်ဘာသာ:"}</span>
-      <button type="button" aria-pressed={value === "my"} onClick={() => { setPreferredLanguage("my"); onChange("my"); }} className={`btn px-3 py-1.5 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
-      <button type="button" aria-pressed={value === "en"} onClick={() => { setPreferredLanguage("en"); onChange("en"); }} className={`btn px-3 py-1.5 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
+      <button type="button" aria-pressed={value === "my"} onClick={() => { setPreferredLanguage("my"); onChange("my"); }} className={`btn min-h-11 px-4 py-2 text-xs ${value === "my" ? "btn-primary" : "btn-ghost"}`}>မြန်မာဘာသာ</button>
+      <button type="button" aria-pressed={value === "en"} onClick={() => { setPreferredLanguage("en"); onChange("en"); }} className={`btn min-h-11 px-4 py-2 text-xs ${value === "en" ? "btn-primary" : "btn-ghost"}`}>English</button>
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function Steps({ items }: { items: string[] }) {
   return (
     <ol className="mb-5 grid gap-2 sm:grid-cols-3">
       {items.map((s, i) => (
-        <li key={i} className="flex items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+        <li key={i} className="flex min-h-11 items-center gap-2 rounded-2xl bg-secondary px-3 py-2 text-sm shadow-sm">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{i + 1}</span>{s}
         </li>
       ))}
@@ -129,18 +129,19 @@ export function RunButton({ status, onClick, onCancel, label, disabled }: { stat
   );
 }
 
-export function Result({ status, error, empty, children, onCancel }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode; onCancel?: () => void }) {
+export function Result({ status, error, empty, children, onCancel, onRetry }: { status: TaskStatus; error: string | null; empty: string; children: ReactNode; onCancel?: () => void; onRetry?: () => void }) {
   const en = useUiLanguage() === "en";
   if (status === "loading") return (
-    <div className="panel flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">
+    <div className="panel flex flex-col items-center gap-4 py-6 text-center text-sm text-muted-foreground" aria-busy="true">
       <NeonLoading variant="ai" label={en ? "Working, please wait..." : "လုပ်ဆောင်နေပါသည်၊ ခဏစောင့်ပါ..."} caption={en ? "AI core is processing your request" : "AI က သင့်တောင်းဆိုချက်ကို လုပ်ဆောင်နေပါသည်"} />
+      <div className="w-full max-w-md space-y-3" aria-hidden="true"><div className="skeleton h-4 w-3/4 mx-auto" /><div className="skeleton h-4 w-1/2 mx-auto" /><div className="skeleton h-24 w-full" /></div>
       {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{en ? "Cancel" : "ရပ်တန့်ရန်"}</button>}
     </div>
   );
   if (status === "error") return (
-    <div role="alert" className="panel flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
+    <div role="alert" className="panel state-error flex items-start gap-3 border-destructive/50 bg-destructive/10 text-sm">
       <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" />
-      <div><p className="font-semibold text-destructive">{en ? "Something went wrong" : "မအောင်မြင်ပါ"}</p><p>{error}</p></div>
+      <div className="space-y-3"><div><p className="font-semibold text-destructive">{en ? "Something went wrong" : "မအောင်မြင်ပါ"}</p><p>{error}</p></div>{onRetry && <button type="button" className="btn btn-primary" onClick={onRetry}>{en ? "Try again" : "ပြန်ကြိုးစားရန်"}</button>}</div>
     </div>
   );
   if (status === "success") return (
@@ -150,8 +151,8 @@ export function Result({ status, error, empty, children, onCancel }: { status: T
     </div>
   );
   return (
-    <div className="panel flex flex-col items-center gap-2 border-dashed py-10 text-center text-sm text-muted-foreground">
-      <Inbox className="h-8 w-8" />{empty}
+    <div className="panel state-empty flex flex-col items-center gap-3 border-dashed py-10 text-center text-sm text-muted-foreground">
+      <span className="section-icon-chip"><Inbox className="h-6 w-6" /></span>{empty}
     </div>
   );
 }
@@ -191,7 +192,7 @@ export function VideoUpload({ file, onChange, videoRef }: { file: File | null; o
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files[0]); }}
-        className={"relative aspect-video w-full overflow-hidden rounded-xl border-2 border-dashed bg-background " + (drag ? "border-primary" : "border-border")}>
+        className={"relative aspect-video w-full overflow-hidden rounded-3xl border-2 border-dashed bg-background transition " + (drag ? "border-primary" : "border-border")}>
         {url ? (
           <video ref={videoRef} src={url} controls playsInline preload="metadata" className="h-full w-full object-contain" aria-label={en ? "Selected video preview" : "ရွေးချယ်ထားသော ဗီဒီယို အစမ်းကြည့်ရန်"} />
         ) : (
@@ -208,7 +209,7 @@ export function VideoUpload({ file, onChange, videoRef }: { file: File | null; o
       {file && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="flex min-w-0 items-center gap-2 text-success"><Film className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="break-all">{file.name} ({(file.size / 1048576).toFixed(1)}MB) — {en ? "Selected" : "ရွေးချယ်ပြီးပါပြီ"}</span></span>
-          <button type="button" className="btn btn-ghost px-3 py-1 text-xs" onClick={() => { onChange(null); setErr(null); if (input.current) input.current.value = ""; }}>{en ? "Remove" : "ဖယ်ရှားရန်"}</button>
+          <button type="button" className="btn btn-ghost min-h-11 px-4 py-2 text-xs" onClick={() => { onChange(null); setErr(null); if (input.current) input.current.value = ""; }}>{en ? "Remove" : "ဖယ်ရှားရန်"}</button>
         </div>
       )}
       <p className="text-xs text-muted-foreground">{en ? "The original aspect ratio is preserved; the video is not cropped or converted." : "မူရင်း video ပုံစံအချိုးကို ထိန်းထားပြီး အလိုအလျောက် ဖြတ်တောက်ခြင်း သို့မဟုတ် ပြောင်းလဲခြင်း မပြုပါ။"}</p>

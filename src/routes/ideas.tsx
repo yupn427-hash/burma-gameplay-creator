@@ -128,7 +128,7 @@ function Page() {
         </div>
       </section>
 
-      <Result status={task.status} error={task.error} onCancel={task.cancel} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
+      <Result status={task.status} error={task.error} onCancel={task.cancel} onRetry={generate} empty={en ? "Your content packages will appear here after generation." : "Content ဖန်တီးပြီးနောက် ရလဒ်များ ဒီနေရာမှာ ပေါ်လာပါမယ်။"}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-bold">{en ? "Your Content Packages" : "ဖန်တီးထားသော Content Package များ"}</h2><p className="text-xs text-muted-foreground">{task.data?.length ?? 0} {en ? "packages generated" : "ခု ဖန်တီးပြီးပါပြီ"}</p></div>
         </div>
@@ -145,7 +145,7 @@ function Page() {
                   <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{platform === "both" ? "TikTok + Reels" : platform === "tiktok" ? "TikTok" : "Facebook Reels"}</span>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border p-3"><p className="text-xs font-bold text-primary">{en ? "Title options" : "ခေါင်းစဉ် အကြံပြုချက် ၅ ခု"}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">{item.titleOptions.map((title, i) => <li key={i}>{title}</li>)}</ol></div><div className="rounded-lg border border-border p-3"><p className="text-xs font-bold text-primary">{en ? "Thumbnail text" : "Thumbnail စာသား ၃ ခု"}</p><ul className="mt-2 space-y-1 text-sm">{item.thumbnailTexts.map((text, i) => <li key={i}>“{text}”</li>)}</ul></div></div>\n                <div className="studio-content-section studio-hook-card rounded-xl border border-primary/20 bg-primary/[.06] p-4">
+                <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-2xl border border-border p-4"><p className="text-xs font-bold text-primary">{en ? "Title options" : "ခေါင်းစဉ် အကြံပြုချက် ၅ ခု"}</p><ol className="mt-2 list-decimal space-y-1 pl-4 text-sm">{item.titleOptions.map((title, i) => <li key={i}>{title}</li>)}</ol></div><div className="rounded-2xl border border-border p-4"><p className="text-xs font-bold text-primary">{en ? "Thumbnail text" : "Thumbnail စာသား ၃ ခု"}</p><ul className="mt-2 space-y-1 text-sm">{item.thumbnailTexts.map((text, i) => <li key={i}>“{text}”</li>)}</ul></div></div>\n                <div className="studio-content-section studio-hook-card rounded-xl border border-primary/20 bg-primary/[.06] p-4">
                   <p className="text-xs font-bold uppercase tracking-wider text-primary">{en ? "Opening hook" : "စိတ်ဝင်စားစေမည့် အဖွင့်"}</p>
                   <p className="mt-1 text-sm font-semibold leading-6">{item.hook}</p>
                 </div>
@@ -157,7 +157,7 @@ function Page() {
                   <p><strong>{en ? "Payoff:" : "အဆုံးသတ်:"}</strong> {item.payoff}</p>
                 </div>
 
-                <details className="rounded-lg border border-border p-3">
+                <details className="rounded-2xl border border-border p-4">
                   <summary className="cursor-pointer text-sm font-bold">{en ? "Complete script" : "ဗီဒီယို Script"}</summary>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-7">{item.script}</p>
                   <button type="button" className="btn btn-ghost mt-2 min-h-11 px-3 py-2 text-xs" onClick={() => void copyText(item.script, en ? "Script" : "Script")}><Copy className="h-3.5 w-3.5" />{en ? "Copy script" : "Script ကူးရန်"}</button>
@@ -173,7 +173,7 @@ function Page() {
                 </div>
 
                 {((platform === "both" || platform === "tiktok") && item.tiktokVersion) || ((platform === "both" || platform === "facebook") && item.facebookVersion) ? (
-                  <details className="rounded-lg border border-border p-3">
+                  <details className="rounded-2xl border border-border p-4">
                     <summary className="cursor-pointer text-sm font-semibold">{en ? "Platform versions" : "Platform အလိုက် စာသားများ"}</summary>
                     <div className="mt-3 space-y-3">
                       {(platform === "both" || platform === "tiktok") && item.tiktokVersion && <div><p className="mb-1 flex items-center gap-2 text-xs font-bold"><Video className="h-4 w-4" /> TikTok</p><p className="whitespace-pre-wrap text-sm leading-6">{item.tiktokVersion}</p></div>}
