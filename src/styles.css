@@ -72,6 +72,7 @@
 
 @layer base {
   * { border-color: var(--color-border); }
+  html, body { overflow-x: clip; }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -95,7 +96,7 @@
 }
 @utility btn {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  border-radius: var(--radius-md); padding: .6rem 1.1rem; font-weight: 600; font-size: .9rem;
+  border-radius: var(--radius-md); padding: .6rem 1.1rem; font-weight: 600; font-size: .9rem; min-height: 2.75rem;
   transition: all .15s; cursor: pointer;
   &:disabled { opacity: .55; cursor: not-allowed; border: 1px solid var(--border); }
 }
@@ -572,4 +573,11 @@ html[lang="my"] .app-main :where(p,li) { letter-spacing:0; }
   object-position: 50% 24%;
   transform: scale(1.12);
   transform-origin: 50% 24%;
+}
+
+/* Mobile UX: prevent iOS focus zoom and keep tap targets comfortable. */
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
+  .panel { padding: 1rem; }
+  .hero-panel { padding: 1.1rem; }
 }

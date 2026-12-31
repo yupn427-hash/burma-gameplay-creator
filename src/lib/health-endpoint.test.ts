@@ -31,14 +31,14 @@ describe("Worker health endpoint", () => {
     });
   });
 
-  it("uses an explicit unknown version when APP_VERSION is absent", async () => {
+  it("falls back to the bundled package version when APP_VERSION is absent", async () => {
     const response = createHealthResponse(
       new Request("https://worker.example/health", { method: "GET" }),
       undefined,
       true,
     );
 
-    await expect(response.json()).resolves.toEqual({ status: "ok", version: "unknown" });
+    await expect(response.json()).resolves.toEqual({ status: "ok", version: "1.1.0" });
   });
 
   it("rejects non-GET requests and advertises GET as the allowed method", async () => {

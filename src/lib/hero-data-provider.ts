@@ -158,7 +158,7 @@ function source(title: string, url: string) {
   return { title, url };
 }
 
-async function dotaEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal): Promise<HeroEncyclopediaEntry> {
+async function dotaEntry(heroQuery: string, language: DataLanguage, signal: AbortSignal, snapshotStore?: HeroDataSnapshotStore): Promise<HeroEncyclopediaEntry> {
   const [heroesPayload, heroAbilities, abilities, items] = await Promise.all([
     fetchJsonWithFallback<DotaHero[] | Record<string, DotaHero>>(DOTA_CONSTANTS_CDN + "/heroes.json", DOTA_API + "/heroes", signal),
     fetchJsonWithFallback<Record<string, { abilities?: string[] }>>(DOTA_CONSTANTS_CDN + "/hero_abilities.json", DOTA_API + "/constants/hero_abilities", signal),
@@ -193,7 +193,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   let buildItems: HeroEncyclopediaEntry["buildItems"] = [];
   let matchupDetails: HeroEncyclopediaEntry["matchupDetails"] = [];
   try {
-    const popularity = await fetchJsonCached<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal, 60 * 60 * 1000);
+    const popularity = await fetchJsonCached<DotaPopularity>(DOTA_API + "/heroes/" + hero.id + "/itemPopularity", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-items:" + hero.id + ":v1" });
     const itemById = new Map<number, { key: string; item: DotaItem }>();
     for (const [key, item] of Object.entries(items)) {
       if (typeof item.id === "number") itemById.set(item.id, { key, item });
@@ -229,11 +229,15 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   }
 
   try {
-    const matchups = await fetchJsonCached<Array<{ hero_id?: number; games_played?: number; wins?: number }>>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal, 60 * 60 * 1000);
+    const matchups = await fetchJsonCached<Array<{ hero_id?: number; games_played?: number; wins?: number }>>(DOTA_API + "/heroes/" + hero.id + "/matchups", signal, 60 * 60 * 1000, { store: snapshotStore, key: "hero-data:snapshot:dota-matchups:" + hero.id + ":v1" });
     const heroNames = new Map(heroes.map((item) => [item.id, item.localized_name]));
-    matchupDetails = matchups
+    const ranked = matchups
       .filter((item) => typeof item.hero_id === "number" && item.hero_id !== hero.id && Number(item.games_played) >= 100)
-      .slice(0, 8)
+      .map((item) => ({ ...item, rate: Number(item.games_played) > 0 ? Number(item.wins) / Number(item.games_played) : 0 }))
+      .sort((a, b) => b.rate - a.rate);
+    // Highest win rates = favorable, lowest = threats; keep both ends.
+    const selected = ranked.length <= 8 ? ranked : [...ranked.slice(0, 4), ...ranked.slice(-4)];
+    matchupDetails = selected
       .flatMap((item) => {
         const name = heroNames.get(item.hero_id!);
         if (!name) return [];
@@ -242,7 +246,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
         const rate = games > 0 ? (wins / games) * 100 : 0;
         return [{
           opponentHero: name,
-          matchup: "skill-dependent" as const,
+          matchup: rate >= 52 ? "favorable" as const : rate <= 48 ? "unfavorable" as const : "skill-dependent" as const,
           phase: "unknown" as const,
           reason: (language === "my" ? "OpenDota Match Data: " : "OpenDota match sample: ") + rate.toFixed(1) + "% win rate across " + games + " games for the selected hero. " + (language === "my" ? "ဒါဟာ မှတ်တမ်းအခြေပြု ကိန်းဂဏန်းဖြစ်ပြီး Counter အာမခံချက် မဟုတ်ပါ။" : "This is observational data, not a guaranteed counter."),
           evidenceUrls: [DOTA_API + "/heroes/" + hero.id + "/matchups"],
@@ -272,7 +276,8 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
   ];
   if (buildItems.length) entry.sources.push(source("OpenDota Item Popularity", DOTA_API + "/heroes/" + hero.id + "/itemPopularity"));
   entry.build = buildItems.map((item) => item.name);
-  entry.counters = [];
+  entry.counters = matchupDetails.filter((item) => item.matchup === "favorable").map((item) => item.opponentHero);
+  entry.threats = matchupDetails.filter((item) => item.matchup === "unfavorable").map((item) => item.opponentHero);
   return entry;
 }
 
@@ -578,7 +583,7 @@ export async function getCodeBasedHeroEntry(
   const game = requireSupportedHeroGame(gameName);
   const hero = heroName.trim();
   if (!hero) throw new Error(language === "my" ? "Hero အမည် ထည့်ပါ။" : "Enter a hero name.");
-  if (game.id === "dota2") return dotaEntry(hero, language, signal);
+  if (game.id === "dota2") return dotaEntry(hero, language, signal, snapshotStore);
   if (game.id === "mlbb") return mlbbEntry(hero, language, signal, snapshotStore);
   return hokEntry(hero, language, signal, snapshotStore);
 }
