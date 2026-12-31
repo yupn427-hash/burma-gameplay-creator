@@ -1,4 +1,5 @@
 import { storeAiLearningLessons } from "./ai-learning-memory";
+import { logError } from "./structured-log";
 
 type ReviewEnv = {
   GEMINI_API_KEY?: string;
@@ -168,10 +169,7 @@ export async function runDailyAiReview(rawEnv: unknown, requestedMaxBatches = MA
     try {
       findings = await reviewBatch(env, rows);
     } catch (error) {
-      console.error("Daily AI audit batch failed; records remain pending for retry", {
-        batchSize: rows.length,
-        errorName: error instanceof Error ? error.name : "UnknownError",
-      });
+      logError("ai_review.batch_failed", error, { batchSize: rows.length });
       break;
     }
 
