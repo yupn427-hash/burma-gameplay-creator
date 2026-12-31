@@ -222,6 +222,10 @@ export function seo(title: string, description: string) {
   return { meta: [
     { title: t }, { name: "description", content: description },
     { property: "og:title", content: t }, { property: "og:description", content: description },
-    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+    { property: "og:type", content: "website" },
+    { property: "og:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
+    { name: "twitter:card", content: "summary" },
+    { name: "twitter:title", content: t }, { name: "twitter:description", content: description },
+    { name: "twitter:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
   ] };
 }
