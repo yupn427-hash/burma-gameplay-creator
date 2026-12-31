@@ -1,3 +1,5 @@
+import { APP_VERSION_FALLBACK } from "./app-version";
+
 export function createHealthResponse(
   request: Request,
   appVersion: string | undefined,
@@ -15,7 +17,7 @@ export function createHealthResponse(
 
   const version = typeof appVersion === "string" && appVersion.trim().length > 0
     ? appVersion.trim()
-    : "unknown";
+    : APP_VERSION_FALLBACK;
 
   if (!serverEntryAvailable) {
     return Response.json(

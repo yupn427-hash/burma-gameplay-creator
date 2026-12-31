@@ -53,6 +53,31 @@ describe("code-based Hero Encyclopedia providers", () => {
     expect(fetchMock).toHaveBeenCalled();
   });
 
+
+  it("serves Dota build and matchup data from KV snapshots when OpenDota rate-limits", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/heroes.json")) return jsonResponse([{ id: 1, name: "npc_dota_hero_antimage", localized_name: "Anti-Mage", primary_attr: "agi", attack_type: "Melee", roles: ["Carry"] }, { id: 2, name: "npc_dota_hero_axe", localized_name: "Axe", primary_attr: "str", attack_type: "Melee", roles: ["Initiator"] }]);
+      if (url.endsWith("/hero_abilities.json")) return jsonResponse({ npc_dota_hero_antimage: { abilities: ["antimage_mana_break"] } });
+      if (url.endsWith("/abilities.json")) return jsonResponse({ antimage_mana_break: { dname: "Mana Break", desc: "Burns mana." } });
+      if (url.endsWith("/items.json")) return jsonResponse({ blink: { id: 1, dname: "Blink Dagger" } });
+      if (url.endsWith("/itemPopularity") || url.endsWith("/matchups")) return jsonResponse({ error: "rate limited" }, 429);
+      return jsonResponse({ error: "unexpected URL" }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const snapshots = new Map<string, string>([
+      ["hero-data:snapshot:dota-items:1:v1", JSON.stringify({ start_game_items: { "1": 12 }, early_game_items: {}, mid_game_items: {}, late_game_items: {} })],
+      ["hero-data:snapshot:dota-matchups:1:v1", JSON.stringify([{ hero_id: 2, games_played: 200, wins: 130 }])],
+    ]);
+    const store = { get: async (key: string) => snapshots.get(key) ?? null, put: async () => undefined };
+
+    const entry = await getCodeBasedHeroEntry("Dota 2", "Anti-Mage", "en", signal, store);
+
+    expect(entry.buildItems[0].name).toBe("Blink Dagger");
+    expect(entry.matchupDetails[0].opponentHero).toBe("Axe");
+    expect(entry.counters).toContain("Axe");
+  });
+
   it("falls back to OpenDota when the constants CDN is unavailable", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

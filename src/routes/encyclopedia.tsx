@@ -234,7 +234,7 @@ function Page() {
               { id: "hero-sources", en: "Sources", my: "ရင်းမြစ်" },
               { id: "hero-comparison", en: "Compare", my: "နှိုင်းယှဉ်" },
             ].filter((item) => (item.id !== "hero-lore" || hasLore) && (item.id !== "hero-build" || hasBuild) && (item.id !== "hero-matchups" || hasMatchups) && (item.id !== "hero-skills" || entry.skills.length > 0)).map((item) => (
-              <a key={item.id} href={"#" + item.id} className="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <a key={item.id} href={"#" + item.id} className="flex min-h-11 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 {language === "en" ? item.en : item.my}
               </a>
             ))}
