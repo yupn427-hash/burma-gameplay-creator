@@ -570,7 +570,7 @@ export function Page() {
       signal,
     });
     const responseText = await response.text();
-    let result: ApiResult = {};
+    let result: ApiResult;
     try {
       result = responseText ? JSON.parse(responseText) as ApiResult : {};
     } catch {
@@ -589,7 +589,7 @@ export function Page() {
     });
     if (!response.ok) {
       const responseText = await response.text();
-      let result: ApiResult = {};
+      let result: ApiResult;
       try {
         result = responseText ? JSON.parse(responseText) as ApiResult : {};
       } catch {

@@ -86,7 +86,7 @@ async function handleManualAiAudit(request: Request, rawEnv: unknown): Promise<R
   const candidate = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!candidate) return new Response("Unauthorized", { status: 401 });
 
-  let authorized = false;
+  let authorized: boolean;
   try {
     authorized = await matchesSecret(candidate, expected);
   } catch (error) {
@@ -252,10 +252,10 @@ const workerHandler = {
       : undefined;
     const workerEnv = await resolveWorkerEnv(env);
     const runId = await startAiMaintenanceRun(workerEnv, scheduledTime);
-    let criticStatus = "not_started";
+    let criticStatus: string;
     let criticAudited = 0;
     let criticBatches = 0;
-    let optimizerStatus = "not_started";
+    let optimizerStatus: string;
     let optimizerTasks: string[] = [];
     console.info("AI scheduled maintenance started", { scheduledTime, runId });
     try {
