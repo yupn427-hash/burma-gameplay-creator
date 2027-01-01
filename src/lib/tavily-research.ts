@@ -10,7 +10,7 @@ export type TavilyImage = { url: string; description: string };
 
 export type TavilySearchResponse = {
   status: "ok" | "not_configured" | "credit_limit" | "unavailable";
-  errorCode?: string;
+  errorCode?: string | undefined;
   results: TavilyResult[];
   images: TavilyImage[];
   cached: boolean;
@@ -24,9 +24,9 @@ type KvStore = {
 };
 
 export type TavilyEnv = {
-  TAVILY_API_KEY?: string;
-  BRAVE_SEARCH_API_KEY?: string;
-  TIKTOK_SESSIONS?: KvStore;
+  TAVILY_API_KEY?: string | undefined;
+  BRAVE_SEARCH_API_KEY?: string | undefined;
+  TIKTOK_SESSIONS?: KvStore | undefined;
 };
 
 type TavilyPayload = {
@@ -130,7 +130,7 @@ function safeImageUrl(value: unknown): value is string {
 export async function searchTavily(
   env: TavilyEnv,
   query: string,
-  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number; signal?: AbortSignal } = {},
+  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number; signal?: AbortSignal | undefined } = {},
 ): Promise<TavilySearchResponse> {
   const normalizedQuery = query.trim().replace(/\\s+/g, " ").slice(0, 400);
   if (!env.TAVILY_API_KEY) {
@@ -297,7 +297,7 @@ function safeSearchResultUrl(value: unknown): value is string {
 async function searchBrave(
   env: TavilyEnv,
   query: string,
-  options: { maxResults?: number; cacheTtlSeconds?: number; signal?: AbortSignal } = {},
+  options: { maxResults?: number; cacheTtlSeconds?: number; signal?: AbortSignal | undefined } = {},
 ): Promise<TavilySearchResponse> {
   if (!env.BRAVE_SEARCH_API_KEY) {
     return { status: "not_configured", results: [], images: [], cached: false, creditsReserved: 0, provider: null };
@@ -384,7 +384,7 @@ async function searchBrave(
 export async function searchWeb(
   env: TavilyEnv,
   query: string,
-  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number; signal?: AbortSignal } = {},
+  options: { includeImages?: boolean; maxResults?: number; cacheTtlSeconds?: number; maxAgeDays?: number; signal?: AbortSignal | undefined } = {},
 ): Promise<TavilySearchResponse> {
   const primary = await searchTavily(env, query, options);
   if (primary.status === "ok") return { ...primary, provider: "tavily" };

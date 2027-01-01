@@ -97,7 +97,7 @@ export type HeroDataSnapshotStore = {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 };
 
-async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS, snapshot?: { store?: HeroDataSnapshotStore; key: string }): Promise<T> {
+async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STATIC_TTL_MS, snapshot?: { store?: HeroDataSnapshotStore | undefined; key: string }): Promise<T> {
   const cached = jsonCache.get(url);
   if (cached && cached.expiresAt > Date.now()) return cached.value as T;
   try {
@@ -288,7 +288,7 @@ async function dotaEntry(heroQuery: string, language: DataLanguage, signal: Abor
 
 function unwrap<T>(payload: ApiEnvelope<T> | T): { data: T; source?: ApiEnvelope<T>["source"] } {
   const value = record(payload);
-  if ("data" in value) return { data: value.data as T, source: value.source as ApiEnvelope<T>["source"] };
+  if ("data" in value) return { data: value['data'] as T, source: value['source'] as ApiEnvelope<T>["source"] };
   return { data: payload as T };
 }
 
@@ -296,7 +296,7 @@ function collectBuildRows(value: unknown, path: string[] = []): Array<{ row: Jso
   if (Array.isArray(value)) {
     return value.flatMap((item) => {
       const row = record(item);
-      if (Array.isArray(row.items)) return [{ row, path }];
+      if (Array.isArray(row['items'])) return [{ row, path }];
       return collectBuildRows(item, path);
     });
   }
@@ -314,10 +314,10 @@ function collectCounterRows(value: unknown, heroNames: Map<string, string>, lang
       if (!Array.isArray(rows)) continue;
       for (const raw of rows) {
         const row = record(raw);
-        const slug = text(row.slug);
+        const slug = text(row['slug']);
         const name = heroNames.get(slug);
         if (!name) continue;
-        const advantage = Number(row.advantage);
+        const advantage = Number(row['advantage']);
         const delta = Number.isFinite(advantage) ? advantage.toFixed(1) : "";
         result.push({
           name,
@@ -357,36 +357,36 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
   const analysis = record(detail.analysis);
   const entry = makeBaseEntry("Mobile Legends: Bang Bang", text(detail.name) || hero.name, language);
   const images = record(detail.images);
-  entry.heroImageUrl = safeMlbbImage(images.portrait) || safeMlbbImage(images.icon);
+  entry.heroImageUrl = safeMlbbImage(images['portrait']) || safeMlbbImage(images['icon']);
   entry.overview = [text(detail.title), stringList(detail.roles).join(", "), stringList(detail.lanes).join(", ")].filter(Boolean).join(" · ") || unavailable(language);
   entry.role = [stringList(detail.roles).join(", "), stringList(detail.lanes).join(", ")].filter(Boolean).join(" · ") || unavailable(language);
   const ratings = record(detail.ratings);
-  entry.difficulty = text(ratings.difficulty) || unavailable(language);
+  entry.difficulty = text(ratings['difficulty']) || unavailable(language);
 
   const rawSkills = Array.isArray(detail.skills) ? detail.skills : [];
-  const analysisSkills = Array.isArray(analysis.skills) ? analysis.skills : [];
+  const analysisSkills = Array.isArray(analysis['skills']) ? analysis['skills'] : [];
   const selectedSkills = analysisSkills.length ? analysisSkills : rawSkills;
   entry.skills = selectedSkills.flatMap((raw) => {
     const skill = record(raw);
-    const name = text(skill.name);
-    const effect = text(skill.description);
+    const name = text(skill['name']);
+    const effect = text(skill['description']);
     if (!name || !effect) return [];
     return [{
       name,
-      type: text(skill.type) || "Ability",
+      type: text(skill['type']) || "Ability",
       effect,
-      usage: text(skill.usage),
-      imageUrl: safeUrl(skill.imageUrl) || safeUrl(skill.icon),
+      usage: text(skill['usage']),
+      imageUrl: safeUrl(skill['imageUrl']) || safeUrl(skill['icon']),
     }];
   });
 
   const rawBuildRows = collectBuildRows(unwrap(record(buildsPayload) as ApiEnvelope<unknown>).data);
   const rankedBuilds = rawBuildRows
-    .map(({ row, path }) => ({ row, path, score: Number(row.pickRate ?? row.winRate ?? 0) }))
+    .map(({ row, path }) => ({ row, path, score: Number(row['pickRate'] ?? row['winRate'] ?? 0) }))
     .sort((a, b) => b.score - a.score);
   const bestBuild = rankedBuilds[0];
   if (bestBuild) {
-    const items = stringList(bestBuild.row.items);
+    const items = stringList(bestBuild.row['items']);
     entry.buildItems = items.slice(0, 6).map((name, index) => ({
       name,
       imageUrl: "",
@@ -395,19 +395,19 @@ async function mlbbEntry(heroQuery: string, language: DataLanguage, signal: Abor
       priority: index + 1,
       alternatives: [],
     }));
-  } else if (Array.isArray(analysis.builds)) {
-    const candidate = record(analysis.builds[0]);
-    entry.buildItems = stringList(candidate.items).slice(0, 6).map((name, index) => ({
-      name, imageUrl: "", reason: text(candidate.context) || unavailable(language),
+  } else if (Array.isArray(analysis['builds'])) {
+    const candidate = record(analysis['builds'][0]);
+    entry.buildItems = stringList(candidate['items']).slice(0, 6).map((name, index) => ({
+      name, imageUrl: "", reason: text(candidate['context']) || unavailable(language),
       phase: "core" as const, priority: index + 1, alternatives: [],
     }));
   }
   entry.build = entry.buildItems.map((item) => item.name);
 
-  entry.strengths = stringList(analysis.strengths);
-  entry.weaknesses = stringList(analysis.weaknesses);
-  entry.counters = stringList(analysis.strongAgainst);
-  entry.threats = stringList(analysis.weakAgainst);
+  entry.strengths = stringList(analysis['strengths']);
+  entry.weaknesses = stringList(analysis['weaknesses']);
+  entry.counters = stringList(analysis['strongAgainst']);
+  entry.threats = stringList(analysis['weakAgainst']);
   entry.combos = [];
   const namesBySlug = new Map(heroes.map((item) => [item.slug, item.name]));
   const counterResult = collectCounterRows(unwrap(record(countersPayload) as ApiEnvelope<unknown>).data, namesBySlug, language);

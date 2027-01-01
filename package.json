@@ -14,7 +14,10 @@
     "format": "prettier --write .",
     "test": "node scripts/generate-route-tree.mjs && vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:coverage": "node scripts/generate-route-tree.mjs && vitest run --coverage",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "typecheck:strict-ratchet": "node scripts/check-strict-types.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1",
@@ -84,6 +87,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.2.0",
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.32.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",

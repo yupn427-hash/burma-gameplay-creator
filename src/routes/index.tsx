@@ -22,14 +22,14 @@ const HERO_ARTWORK_SLIDES = [
 ];
 
 function CrossfadeHeroArtwork() {
-  const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0], HERO_ARTWORK_SLIDES[1]]);
+  const [layers, setLayers] = useState<[string, string]>([HERO_ARTWORK_SLIDES[0] ?? "", HERO_ARTWORK_SLIDES[1] ?? ""]);
   const [activeLayer, setActiveLayer] = useState(0);
   useEffect(() => {
     let nextSlide = 2;
     let activeSlot = 0;
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
-      const nextUrl = HERO_ARTWORK_SLIDES[nextSlide % HERO_ARTWORK_SLIDES.length];
+      const nextUrl = HERO_ARTWORK_SLIDES[nextSlide % HERO_ARTWORK_SLIDES.length] ?? "";
       const preload = new Image();
       preload.onload = () => {
         const nextSlot = 1 - activeSlot;
@@ -95,7 +95,8 @@ function Home() {
     const shuffled = [...items];
     for (let i = shuffled.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      const tmp = shuffled[i];
+      if (tmp && shuffled[j]) { shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
     }
     setSpotlightShown(shuffled.slice(0, 4));
   };

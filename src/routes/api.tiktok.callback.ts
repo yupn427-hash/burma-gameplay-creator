@@ -57,8 +57,8 @@ export const Route = createFileRoute("/api/tiktok/callback")({
         });
         if (profileResponse.ok) {
           const profile = await profileResponse.json() as { data?: { user?: { display_name?: string; avatar_url?: string } } };
-          token.display_name = profile.data?.user?.display_name;
-          token.avatar_url = profile.data?.user?.avatar_url;
+          if (profile.data?.user?.display_name) token.display_name = profile.data.user.display_name;
+          if (profile.data?.user?.avatar_url) token.avatar_url = profile.data.user.avatar_url;
         }
         const sessionId = randomToken();
         await saveSession(sessionId, token, env);
