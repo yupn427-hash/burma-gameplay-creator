@@ -4,11 +4,11 @@ import { z } from "zod";
 import { generateAiLearningEmbedding } from "./ai-learning-memory";
 
 type Env = {
-  SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
-  SUPABASE_PUBLISHABLE_KEY?: string;
-  AI_USAGE_ADMIN_EMAILS?: string;
-  AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> };
+  SUPABASE_URL?: string | undefined;
+  SUPABASE_SERVICE_ROLE_KEY?: string | undefined;
+  SUPABASE_PUBLISHABLE_KEY?: string | undefined;
+  AI_USAGE_ADMIN_EMAILS?: string | undefined;
+  AI?: { run(model: string, inputs: Record<string, unknown>): Promise<unknown> } | undefined;
 };
 type MemoryRow = {
   id: string; task: string; lesson: string; confidence: number; evidence_count: number;
@@ -39,7 +39,7 @@ async function adminContext(accessToken: string) {
     headers: { apikey: c.SUPABASE_PUBLISHABLE_KEY ?? c.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${accessToken}` },
   });
   if (!auth.ok) throw new Error("Session expired. Sign in again.");
-  const user = await auth.json() as { id?: string; email?: string };
+  const user = await auth.json() as { id?: string | undefined; email?: string | undefined };
   if (!user.id || !user.email) throw new Error("Unable to verify account.");
   const bootstrap = (c.AI_USAGE_ADMIN_EMAILS ?? "").split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
   const registry = await fetch(base + "/rest/v1/ai_usage_admins?select=email", { headers: headers(c.SUPABASE_SERVICE_ROLE_KEY) });

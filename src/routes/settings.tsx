@@ -36,11 +36,11 @@ const writePreferences = (next: Preferences): boolean => {
 };
 const applyAppearance = (p: Preferences) => {
   const root = document.documentElement;
-  root.dataset.theme = p.theme;
+  root.dataset['theme'] = p.theme;
   root.classList.toggle("dark", p.theme === "dark");
-  root.dataset.accent = p.accent;
-  root.dataset.density = p.density;
-  root.dataset.motion = p.motion ? "on" : "off";
+  root.dataset['accent'] = p.accent;
+  root.dataset['density'] = p.density;
+  root.dataset['motion'] = p.motion ? "on" : "off";
   root.style.colorScheme = p.theme;
 };
 
@@ -97,7 +97,7 @@ function Page() {
           setProfile({ displayName: "", email: user.email ?? "" });
           const { data: row, error: rowError } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
           if (rowError) { setProfileLoadFailed(true); }
-          else setProfile({ displayName: row?.display_name ?? String(user.user_metadata?.display_name ?? ""), email: user.email ?? "" });
+          else setProfile({ displayName: row?.display_name ?? String(user.user_metadata?.['display_name'] ?? ""), email: user.email ?? "" });
         }
       } catch { setProfileLoadFailed(true); }
       finally { setAuthChecked(true); }

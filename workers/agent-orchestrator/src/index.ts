@@ -9,7 +9,8 @@
 // Safety switches, checked before any work happens:
 // - AGENTS_ENABLED var must be "true" (defaults to "false" in wrangler.jsonc)
 // - agent_config.agents_enabled in Supabase must be true (kill switch)
-// - AGENT_MODE must be "dry_run" until M2 is reviewed and approved
+// - effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
+//   to implement; a mismatch downgrades to dry_run (never the reverse)
 // - daily Gemini cap (GEMINI_DAILY_CAP var / agent_config.gemini_daily_cap)
 // - concurrency 1: at most one issue is processed per cron run
 
@@ -22,15 +23,17 @@ import {
   isConfigEnabled,
   isTrustedAuthor,
   parseTargetFiles,
-  shouldRetryTask,
-  validateTargetFiles,
+  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER,
+  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask,
+  buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  type ConvertedTask,
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
-  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch,
+  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
   type GitHubIssue,
 } from "./github";
-import { implementIssue, planIssue } from "./gemini";
+import { convertNaturalTask, implementIssue, planIssue, reviewImplementation } from "./gemini";
 import {
   addGeminiRequests,
   findTask,
@@ -38,6 +41,8 @@ import {
   getConfigValue,
   insertEvent,
   insertRun,
+  recentLessons,
+  taskStateCounts,
   upsertTask,
 } from "./supabase";
 
@@ -51,8 +56,14 @@ async function runOnce(env: Env): Promise<RunSummary> {
   if (env.AGENTS_ENABLED !== "true") {
     return { status: "disabled", detail: "AGENTS_ENABLED is not true" };
   }
-  if (env.AGENT_MODE !== "dry_run" && env.AGENT_MODE !== "implement") {
+  // Effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
+  // to implement; the more restrictive wins (see resolveEffectiveMode).
+  const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, await getConfigValue(env, "agent_mode"));
+  if (mode === "disabled") {
     return { status: "disabled", detail: `unsupported AGENT_MODE: ${env.AGENT_MODE}` };
+  }
+  if (mismatch) {
+    console.log("agent-orchestrator mode mismatch: worker vs Supabase agent_mode differ; using dry_run");
   }
 
   const configEnabled = await getConfigValue(env, "agents_enabled");
@@ -69,10 +80,13 @@ async function runOnce(env: Env): Promise<RunSummary> {
   const repo = `${env.GITHUB_OWNER}/${env.GITHUB_REPO}`;
   const issues = await listReadyIssues(env);
 
-  for (const issue of issues) {
-    const summary = await processIssue(env, repo, issue);
-    if (summary) return summary; // concurrency 1: one issue per run
+  const summaries: RunSummary[] = [];
+  for (const issue of sortByPriority(issues)) {
+    const summary = await processIssue(env, repo, issue, mode);
+    if (summary) summaries.push(summary);
+    if (summaries.length >= 2) break; // queue: up to 2 issues per run, sequential
   }
+  if (summaries.length) return { status: summaries.map(x=>x.status).join(","), detail: JSON.stringify(summaries) };
   return { status: "idle", detail: "no eligible agent:ready issue" };
 }
 
@@ -85,13 +99,16 @@ async function processIssue(
   env: Env,
   repo: string,
   issue: GitHubIssue,
+  mode: "dry_run" | "implement",
 ): Promise<RunSummary | null> {
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
   }
+  try { issue = await ensureStructuredIssue(env, issue); }
+  catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
 
   const existing = await findTask(env, repo, issue.number);
-  if (env.AGENT_MODE === "implement") {
+  if (mode === "implement") {
     return processImplement(env, repo, issue, existing);
   }
   if (
@@ -146,7 +163,7 @@ async function processIssue(
     // Count the request before calling Gemini: a failed call can still
     // consume Google-side quota, and the daily cap must reflect attempts.
     await addGeminiRequests(env, 1);
-    const plan = await planIssue(env, issue, validation.files);
+    const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
 
     if (containsSecret(plan.markdown)) {
       throw new Error("generated plan failed the secret scan; not posting it");
@@ -211,6 +228,47 @@ async function processIssue(
 }
 
 
+/** Natural-language intake: Abigail writes Burmese/free text, no issue
+ * format needed. Gemini converts it to title/summary/Target Files using the
+ * real repo file list; the issue is rewritten in structured form (original
+ * text preserved) and a Burmese comment explains what was understood. */
+/** Convert free text and evidence-check the chosen files against real
+ * contents. One retry with validation feedback; if the second attempt is
+ * still name-guessing, fail safe (intake_failed) instead of implementing
+ * in the wrong place. */
+async function convertAndValidate(env: Env, text: string): Promise<ConvertedTask> {
+  const repoFiles = await listRepoFiles(env);
+  let feedback = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await addGeminiRequests(env, 1);
+    const converted = await convertNaturalTask(env, text, repoFiles, feedback);
+    const task = sanitizeConvertedTask(converted.task);
+    if (!task) { feedback = "no valid target files were produced."; continue; }
+    const contents = new Map<string, string | null>();
+    for (const f of task.target_files) {
+      const c = await getFileContent(env, f);
+      contents.set(f, c?.content ?? null);
+    }
+    const problems = validateConvertedFiles(task, repoFiles, contents);
+    if (!problems.length) return withPreferredTestFile(task, repoFiles);
+    feedback = problems.join("; ");
+  }
+  throw new Error(`natural-language conversion failed file validation: ${feedback}`);
+}
+
+async function ensureStructuredIssue(env: Env, issue: GitHubIssue): Promise<GitHubIssue> {
+  const original = `${issue.title}\n\n${issue.body ?? ""}`.trim();
+  if (!needsIntake(issue.body ?? "")) return issue;
+  const task = await convertAndValidate(env, original);
+  const body = buildStructuredIssueBody(original, task);
+  if (containsSecret(body)) throw new Error("converted task failed secret scan");
+  await updateIssue(env, issue.number, task.title, body);
+  // buildIntakeConfirmation never contains the literal approval command,
+  // so this comment cannot approve itself (issue #670).
+  await createIssueComment(env, issue.number, buildIntakeConfirmation(task));
+  return { ...issue, title: task.title, body };
+}
+
 async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
   const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
   if (!hasLabel(issue, approvedLabel) && !(await issueHasTrustedApproval(env, issue.number, env.TRUSTED_AUTHORS))) return null; // human approval gate: label or trusted "/agent approve" comment
@@ -224,12 +282,14 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
       await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
     }
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : "QA checks failed" });
+    const heal = !passed && shouldSelfHeal(existing.attempts);
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : `QA checks failed on PR #${existing.pr_number}: ${checks.failed}/${checks.total} failed. Fix the failing checks.` });
+    await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${validation.files.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${validation.files.join(", ")}` });
     await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
     await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
-    return { status: passed ? "qa_passed" : "qa_failed", issue: issue.number };
+    return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
   }
-  if (existing && !["planned_dry_run", "failed"].includes(existing.state)) return null;
+  if (existing && !["planned_dry_run", "failed", "fix_needed"].includes(existing.state)) return null;
   if (existing?.state === "failed" && existing.attempts >= 3) return null;
   if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
   const branch = branchNameForIssue(issue.number);
@@ -239,18 +299,23 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     let planMarkdown = existing?.plan?.markdown ?? "";
     if (!planMarkdown) {
       await addGeminiRequests(env, 1);
-      const plan = await planIssue(env, issue, validation.files);
+      const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
       planMarkdown = plan.markdown;
       await insertRun(env, { task_id: taskId, role: "planner", status: "succeeded", model: plan.model, gemini_requests: 1, input_tokens: plan.inputTokens, output_tokens: plan.outputTokens });
     }
     const current: Array<{ path: string; content: string | null }> = [];
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current);
+    const impl = await implementIssue(env, issue, planMarkdown, current, await recentLessons(env), existing?.state === 'fix_needed' ? (existing.last_error ?? '') : '');
     const problems = validateImplementation(impl.files, validation.files);
     if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
     const changed = impl.files.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
+    await addGeminiRequests(env, 1);
+    const review = await reviewImplementation(env, issue, impl.files);
+    await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
+    await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
+    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 400)}`);
     await ensureBranch(env, branch);
     for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
     let pr = await findOpenPr(env, branch);
@@ -312,13 +377,51 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
+      let configMode: unknown = null;
+      try { configMode = await getConfigValue(env, "agent_mode"); } catch { /* report worker mode only */ }
+      const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
       return Response.json({
         ok: true,
-        mode: env.AGENT_MODE,
+        mode,
+        worker_mode: env.AGENT_MODE,
+        config_mode: typeof configMode === "string" ? configMode : null,
+        mode_mismatch: mismatch,
         enabled: env.AGENTS_ENABLED === "true",
       });
     }
 
+    if (request.method === "GET" && url.pathname === "/status") {
+      try {
+        const configMode = await getConfigValue(env, "agent_mode");
+        const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
+        return Response.json({ ok: true, mode, worker_mode: env.AGENT_MODE,
+          config_mode: typeof configMode === "string" ? configMode : null, mode_mismatch: mismatch,
+          enabled: env.AGENTS_ENABLED === "true",
+          gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
+      } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
+    }
+
+    // Natural-language task intake: achi relays Abigail's Burmese request
+    // verbatim; Worker converts it, opens a structured agent:ready issue,
+    // and (approve:true) posts the trusted approval so the team starts.
+    if (request.method === "POST" && url.pathname === "/task") {
+      if (!env.ADMIN_TRIGGER_TOKEN) return new Response("not found", { status: 404 });
+      if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) return new Response("unauthorized", { status: 401 });
+      try {
+        const payload = (await request.json()) as { text?: string; approve?: boolean };
+        const text = (payload.text ?? "").trim();
+        if (!text) return Response.json({ status: "error", detail: "text required" }, { status: 400 });
+        if (containsSecret(text)) return Response.json({ status: "error", detail: "secret scan failed" }, { status: 400 });
+        const task = await convertAndValidate(env, text);
+        const issue = await createIssue(env, task.title, buildStructuredIssueBody(text, task), [env.AGENT_LABEL]);
+        // Admin-token-authorized relay approval: exact command, own line,
+        // no orchestrator marker — the one intentional self-posted approval.
+        if (payload.approve) await createIssueComment(env, issue.number, "/agent approve");
+        return Response.json({ status: "created", issue: issue.number, url: issue.html_url, title: task.title, target_files: task.target_files });
+      } catch (error) {
+        return Response.json({ status: "error", detail: error instanceof Error ? error.message : String(error) }, { status: 500 });
+      }
+    }
     // Manual trigger for testing, only when an admin token secret is set.
     if (request.method === "POST" && url.pathname === "/run") {
       if (!env.ADMIN_TRIGGER_TOKEN) {

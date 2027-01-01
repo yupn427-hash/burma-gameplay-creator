@@ -1,10 +1,22 @@
-# Agent orchestrator (M1 dry-run)
+# Agent orchestrator (Phase 3)
 
 A separate Cloudflare Worker that coordinates the autonomous agent team for
 this repo. It is intentionally **not** part of the production app Worker, so
 agent automation can never affect the live site.
 
-## What M1 does
+## What it does now
+
+**Natural-language intake:** Abigail does not write issue format. A free-text
+(Burmese) issue labelled `agent:ready`, or `POST /task` with
+`{"text": "...", "approve": true}` (admin token), is converted by Gemini
+using the real repo file list into title/summary/Target Files/Acceptance;
+the issue is rewritten in structured form with the original text preserved
+and a Burmese "နားလည်ပါပြီ" comment. Then the normal plan/approve flow runs.
+
+
+Phase 3: plan -> trusted `/agent approve` -> implement (max 6 files) -> Reviewer agent -> draft PR -> QA. On QA failure it self-heals (re-implements with failure context, max attempts) and records lessons in `agent_events` that future Planner/Implementer prompts read. Up to 2 issues per cron run, `agent:priority` first. `GET /status` shows mode, Gemini usage today, and task state counts. No auto-merge: Abigail reviews and merges.
+
+## Original M1 behaviour
 
 Every 15 minutes (cron), if enabled, the Worker:
 
@@ -31,7 +43,21 @@ All of these must allow a run before anything happens:
 - `agent_config.agents_enabled` in Supabase is `true` (boolean or the
   string `"true"`; seeded `false`, flipping it back is the instant kill
   switch)
-- `AGENT_MODE` is `"dry_run"`
+- Effective mode: Worker `AGENT_MODE` **and** Supabase `agent_mode` must
+  both be `"implement"` for code changes; a mismatch downgrades to
+  `dry_run` (never the reverse). `GET /health` and `GET /status` report
+  `mode`, `worker_mode`, `config_mode`, and `mode_mismatch`. After merging
+  the mode-resolution fix, set `agent_mode` to `"implement"` in Supabase
+  before enabling the team, or it will plan only.
+- Approval gate: a trusted human must post `/agent approve` on its own
+  line (or the `agent:approved` label). The Worker's own comments carry
+  orchestrator markers and can never approve; the intake confirmation
+  deliberately never contains the literal command (issue #670).
+- Intake file validation: Gemini-chosen target files are checked against
+  real contents — dead redirect-only routes, hallucinated paths, and
+  files with no keyword overlap with the task are rejected and conversion
+  retries once with feedback, then fails safe. A sibling test file is
+  added for `src/lib/` behaviour changes.
 - Today's Gemini usage is under the daily cap
   (`agent_config.gemini_daily_cap`, default 50)
 - Concurrency is 1: at most one issue per cron run, with a task lock and

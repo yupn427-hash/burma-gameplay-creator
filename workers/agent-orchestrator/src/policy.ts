@@ -6,7 +6,7 @@
 
 export const PLAN_COMMENT_MARKER = "<!-- agent-orchestrator:dry-run-plan -->";
 
-export const MAX_TARGET_FILES = 4;
+export const MAX_TARGET_FILES = 6;
 
 /** Directories the agent team may propose changes in during phase 1. */
 const ALLOWED_PREFIXES = ["src/", "docs/", "e2e/"];
@@ -53,7 +53,7 @@ export function validateTargetFiles(files: string[]): TargetFileValidation {
     problems.push("issue lists no target files");
   }
   if (unique.length > MAX_TARGET_FILES) {
-    problems.push(`issue lists ${unique.length} target files; phase 1 allows at most ${MAX_TARGET_FILES}`);
+    problems.push(`issue lists ${unique.length} target files; allows at most ${MAX_TARGET_FILES}`);
   }
   for (const file of unique) {
     if (!isPathAllowed(file)) {
@@ -244,4 +244,168 @@ export function validateImplementation(files: ProposedFile[], targetFiles: strin
     if (containsSecret(f.content ?? "")) problems.push(`secret scan failed: ${f.path}`);
   }
   return problems;
+}
+
+export const REVIEW_COMMENT_MARKER = "<!-- agent-orchestrator:review -->";
+export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(issues:T[]):T[]{
+ return [...issues].sort((a,b)=>Number(hasLabel(b,"agent:priority"))-Number(hasLabel(a,"agent:priority")));
+}
+export function shouldSelfHeal(attempts:number){return attempts<5;}
+
+// ---- Natural-language intake (Burmese / free text) ----
+export const INTAKE_MARKER = "<!-- agent-orchestrator:natural-language-intake -->";
+export interface ConvertedTask { title: string; summary: string; target_files: string[]; acceptance: string[] }
+export function needsIntake(body: string): boolean {
+  return parseTargetFiles(body ?? "").length === 0 && !(body ?? "").includes(INTAKE_MARKER);
+}
+export function buildStructuredIssueBody(original: string, task: ConvertedTask): string {
+  return [INTAKE_MARKER, "## Task (auto-converted from natural language)", "", task.summary, "",
+    "### Target Files", ...task.target_files.map((f) => `- \`${f}\``), "",
+    "### Acceptance", ...task.acceptance.map((a) => `- ${a}`), "",
+    "### Original request", original.trim()].join("\n");
+}
+export function sanitizeConvertedTask(raw: unknown): ConvertedTask | null {
+  const t = raw as Partial<ConvertedTask> | null;
+  if (!t || typeof t.title !== "string" || typeof t.summary !== "string" || !Array.isArray(t.target_files)) return null;
+  const files = [...new Set(t.target_files.filter((f): f is string => typeof f === "string").map((f) => f.trim()))].slice(0, MAX_TARGET_FILES);
+  if (!validateTargetFiles(files).ok) return null;
+  return { title: t.title.trim().slice(0, 120), summary: t.summary.trim().slice(0, 4000), target_files: files,
+    acceptance: Array.isArray(t.acceptance) ? t.acceptance.filter((a): a is string => typeof a === "string").slice(0, 8) : [] };
+}
+
+// ---- Approval gate (issue #670 bypass fix) ----
+// The Worker posts comments with the repo owner's token, so its comments
+// carry the same trusted login as a human approval. Author alone can
+// therefore never distinguish them. Two defences, both required:
+// 1. Any comment carrying an orchestrator marker is the Worker's own and
+//    can never approve anything.
+// 2. Approval must be a line that is exactly the command. The intake
+//    confirmation mentions the command inside a Burmese sentence, which
+//    must not count; a human typing the command on its own line does.
+export const APPROVAL_COMMAND = "/agent approve";
+export const ORCHESTRATOR_COMMENT_MARKERS = [
+  PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
+  REVIEW_COMMENT_MARKER, INTAKE_MARKER,
+];
+
+export function isApprovalComment(
+  body: string | null | undefined,
+  login: string | null | undefined,
+  trustedAuthorsCsv: string,
+): boolean {
+  if (!body || !login || !isTrustedAuthor(login, trustedAuthorsCsv)) return false;
+  if (ORCHESTRATOR_COMMENT_MARKERS.some((marker) => body.includes(marker))) return false;
+  return body.split("\n").some((line) => line.trim() === APPROVAL_COMMAND);
+}
+
+/** Burmese intake confirmation. Deliberately never contains the literal
+ * approval command as one string, so it cannot trigger the gate even if
+ * the marker check above regresses. */
+export function buildIntakeConfirmation(task: ConvertedTask): string {
+  return [INTAKE_MARKER,
+    "## နားလည်ပါပြီ ✅", "",
+    `Task ကို ဒီလိုနားလည်ပါတယ်: **${task.title}**`, "", task.summary, "",
+    "ပြင်မယ့် file တွေ:", ...task.target_files.map((f) => `- \`${f}\``), "",
+    "မှန်ရင် `/agent` `approve` လို့ သီးသန့်တစ်ကြောင်း comment ပေးပါ။ မှားရင် issue ကို ပြင်ရေးပေးပါ။"].join("\n");
+}
+
+// ---- Mode resolution (Supabase agent_mode vs Worker AGENT_MODE) ----
+// Both must agree to implement; the more restrictive wins. A mismatch can
+// therefore only ever downgrade implement -> dry_run, never enable code
+// changes silently.
+export function resolveEffectiveMode(
+  workerMode: string,
+  configMode: unknown,
+): { mode: "dry_run" | "implement" | "disabled"; mismatch: boolean } {
+  if (workerMode !== "dry_run" && workerMode !== "implement") {
+    return { mode: "disabled", mismatch: false };
+  }
+  const config = typeof configMode === "string" ? configMode : null;
+  if (config !== "dry_run" && config !== "implement") {
+    // Missing/unknown config value: fall back to the Worker var alone.
+    return { mode: workerMode, mismatch: false };
+  }
+  if (config === workerMode) return { mode: workerMode, mismatch: false };
+  return { mode: "dry_run", mismatch: true };
+}
+
+// ---- Converted-task file validation (issue #670 file guessing) ----
+/** A route file that only redirects elsewhere and renders nothing. Editing
+ * it cannot change user-visible behaviour (e.g. src/routes/captions.tsx). */
+export function isDeadRedirectRoute(path: string, content: string): boolean {
+  if (!path.startsWith("src/routes/")) return false;
+  const redirects = /throw\s+redirect\s*\(|redirect\s*\(\s*\{/.test(content);
+  const rendersNothing = /component:\s*\(\)\s*=>\s*null/.test(content);
+  return redirects && rendersNothing && content.length < 3000;
+}
+
+const STOPWORDS = new Set([
+  "the", "and", "for", "with", "from", "into", "that", "this", "when",
+  "should", "please", "make", "add", "fix", "update", "change", "improve",
+  "support", "allow", "ensure", "using", "use", "new", "existing",
+]);
+
+function tokens(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9]+/)) {
+    if (raw.length < 4 || STOPWORDS.has(raw)) continue;
+    out.add(raw);
+    if (raw.endsWith("s")) out.add(raw.slice(0, -1)); // hashtags -> hashtag
+    if (raw.endsWith("ing")) out.add(raw.slice(0, -3)); // formatting -> format
+  }
+  return out;
+}
+
+function isTestFile(path: string): boolean {
+  return /\.test\.[tj]sx?$/.test(path) || path.startsWith("e2e/");
+}
+
+/**
+ * Evidence check on Gemini-chosen target files, using real file contents.
+ * Rejects dead redirect routes, hallucinated paths, and existing code files
+ * with no keyword overlap with the task (name-guessing). Docs and test
+ * files are exempt from the overlap check. This is a guard, not proof of
+ * relevance: a file can share a keyword and still be the wrong place.
+ */
+export function validateConvertedFiles(
+  task: ConvertedTask,
+  repoFiles: string[],
+  contents: Map<string, string | null>,
+): string[] {
+  const problems: string[] = [];
+  const keywords = tokens(`${task.title} ${task.summary}`);
+  const repoSet = new Set(repoFiles);
+  for (const file of task.target_files) {
+    const content = contents.get(file) ?? null;
+    if (content !== null && isDeadRedirectRoute(file, content)) {
+      problems.push(`${file} is a dead redirect-only route; editing it changes nothing user-visible`);
+      continue;
+    }
+    if (!repoSet.has(file) && !isTestFile(file) && !file.startsWith("docs/")) {
+      problems.push(`${file} does not exist in the repo`);
+      continue;
+    }
+    if (isTestFile(file) || file.startsWith("docs/") || keywords.size === 0) continue;
+    const haystack = tokens(`${file} ${content ?? ""}`);
+    if (![...keywords].some((k) => haystack.has(k))) {
+      problems.push(`${file} shows no evidence of relating to the task (no keyword overlap in path/content)`);
+    }
+  }
+  return problems;
+}
+
+/** Prefer including a test file when behaviour code changes. */
+export function withPreferredTestFile(task: ConvertedTask, repoFiles: string[]): ConvertedTask {
+  if (task.target_files.some(isTestFile) || task.target_files.length >= MAX_TARGET_FILES) return task;
+  const repoSet = new Set(repoFiles);
+  for (const file of task.target_files) {
+    if (!file.startsWith("src/") || isTestFile(file)) continue;
+    const sibling = file.replace(/\.[tj]sx?$/, ".test.ts");
+    // lib code gets a (possibly new) sibling test; elsewhere only add one
+    // that already exists, to avoid inventing odd route test files.
+    if (file.startsWith("src/lib/") || repoSet.has(sibling)) {
+      return { ...task, target_files: [...task.target_files, sibling] };
+    }
+  }
+  return task;
 }
