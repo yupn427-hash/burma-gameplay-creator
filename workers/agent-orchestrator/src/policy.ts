@@ -252,6 +252,32 @@ export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(i
 }
 export function shouldSelfHeal(attempts:number){return attempts<5;}
 
+// ---- Implement/QA state machine (issue #674 stuck QA) ----
+// The 2027-01-01 live run opened draft PR #675 and then the Worker
+// invocation died before recording pr_open/pr_number (no heartbeat for
+// that tick, task left in "implementing" with pr_number null). QA polling
+// only ran for state=pr_open, and "implementing" was not retryable, so
+// the task was stuck forever: no QA comment, no self-heal. Recovery must
+// therefore be a first-class transition: an "implementing" task whose
+// lock has expired is checked for an already-open PR on its branch and
+// adopted into pr_open (then QA), or re-implemented if no PR exists.
+export type ImplementAction = "qa" | "recover_pr" | "implement" | "wait" | "skip";
+export function decideImplementAction(
+  existing: { state: string; attempts: number; pr_number: number | null; lock_expires_at: string | null } | null,
+  nowMs: number,
+): ImplementAction {
+  if (!existing) return "implement";
+  if (existing.state === "pr_open") return existing.pr_number ? "qa" : "recover_pr";
+  if (existing.state === "implementing") {
+    const lockActive = existing.lock_expires_at !== null &&
+      new Date(existing.lock_expires_at).getTime() > nowMs;
+    return lockActive ? "wait" : "recover_pr";
+  }
+  if (existing.state === "fix_needed" || existing.state === "planned_dry_run") return "implement";
+  if (existing.state === "failed") return existing.attempts < 3 ? "implement" : "skip";
+  return "skip";
+}
+
 // ---- Natural-language intake (Burmese / free text) ----
 export const INTAKE_MARKER = "<!-- agent-orchestrator:natural-language-intake -->";
 export interface ConvertedTask { title: string; summary: string; target_files: string[]; acceptance: string[] }
@@ -356,6 +382,15 @@ function tokens(text: string): Set<string> {
   return out;
 }
 
+/** Platform names and generic verbs: present in half the repo, so they
+ * cannot by themselves prove a file implements a task's behaviour. */
+const WEAK_EVIDENCE_TOKENS = new Set([
+  "tiktok", "youtube", "facebook", "instagram", "upload", "uploading",
+  "download", "start", "single", "always", "contain", "issue", "issues",
+  "video", "videos", "user", "users", "data", "file", "files", "page",
+  "route", "server", "client",
+]);
+
 function isTestFile(path: string): boolean {
   return /\.test\.[tj]sx?$/.test(path) || path.startsWith("e2e/");
 }
@@ -387,8 +422,28 @@ export function validateConvertedFiles(
     }
     if (isTestFile(file) || file.startsWith("docs/") || keywords.size === 0) continue;
     const haystack = tokens(`${file} ${content ?? ""}`);
-    if (![...keywords].some((k) => haystack.has(k))) {
+    const overlaps = [...keywords].filter((k) => haystack.has(k));
+    if (!overlaps.length) {
       problems.push(`${file} shows no evidence of relating to the task (no keyword overlap in path/content)`);
+      continue;
+    }
+    // Issue #674: src/lib/tiktok.server.ts (auth) and the upload route
+    // passed on the platform/generic words "tiktok"/"upload"/"start"
+    // alone, while the hashtag display/copy code lives in ideas.tsx.
+    // Platform names and generic verbs are weak evidence: a file needs
+    // at least two distinct strong (domain) keyword overlaps, or one
+    // long specific domain term (e.g. "hashtag", "caption").
+    const strongKeywords = [...keywords].filter((k) => !WEAK_EVIDENCE_TOKENS.has(k));
+    if (strongKeywords.length) {
+      const strong = overlaps.filter((k) => !WEAK_EVIDENCE_TOKENS.has(k));
+      const enough = strong.length >= 2 || (strong.length === 1 && strong[0].length >= 6);
+      if (!enough) {
+        problems.push(
+          `${file} shows only weak evidence of relating to the task ` +
+          `(overlap: ${overlaps.join(", ")}); choose the file that actually ` +
+          `implements the described behaviour, with domain terms from the task in its content`,
+        );
+      }
     }
   }
   return problems;

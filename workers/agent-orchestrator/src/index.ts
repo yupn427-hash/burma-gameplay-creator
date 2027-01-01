@@ -23,7 +23,7 @@ import {
   isConfigEnabled,
   isTrustedAuthor,
   parseTargetFiles,
-  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER,
+  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction,
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask,
   buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
@@ -269,28 +269,56 @@ async function ensureStructuredIssue(env: Env, issue: GitHubIssue): Promise<GitH
   return { ...issue, title: task.title, body };
 }
 
+/** QA polling for an already-open draft PR: comment the result once,
+ * transition to done / fix_needed (self-heal) / failed, record a lesson. */
+async function qaPoll(
+  env: Env,
+  repo: string,
+  issue: GitHubIssue,
+  existing: NonNullable<Awaited<ReturnType<typeof findTask>>>,
+  targetFiles: string[],
+): Promise<RunSummary | null> {
+  if (!existing.pr_number) return null;
+  const checks = await prCheckSummary(env, existing.pr_number);
+  if (checks.pending > 0 || checks.total === 0) return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
+  const passed = checks.failed === 0;
+  if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
+    await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
+  }
+  const heal = !passed && shouldSelfHeal(existing.attempts);
+  await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : `QA checks failed on PR #${existing.pr_number}: ${checks.failed}/${checks.total} failed. Fix the failing checks.` });
+  await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${targetFiles.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${targetFiles.join(", ")}` });
+  await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
+  await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
+  return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
+}
+
 async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
   const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
   if (!hasLabel(issue, approvedLabel) && !(await issueHasTrustedApproval(env, issue.number, env.TRUSTED_AUTHORS))) return null; // human approval gate: label or trusted "/agent approve" comment
   const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
   const attempts = (existing?.attempts ?? 0) + 1;
-  // QA polling for an already-open draft PR
-  if (existing?.state === "pr_open" && existing.pr_number) {
-    const checks = await prCheckSummary(env, existing.pr_number);
-    if (checks.pending > 0 || checks.total === 0) return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
-    const passed = checks.failed === 0;
-    if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
-      await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
-    }
-    const heal = !passed && shouldSelfHeal(existing.attempts);
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: validation.files, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : `QA checks failed on PR #${existing.pr_number}: ${checks.failed}/${checks.total} failed. Fix the failing checks.` });
-    await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${validation.files.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${validation.files.join(", ")}` });
-    await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
-    await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
-    return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
+  const action = decideImplementAction(existing, Date.now());
+  if (action === "wait" || action === "skip") return null;
+  if (action === "qa" && existing?.pr_number) {
+    return qaPoll(env, repo, issue, existing, validation.files);
   }
-  if (existing && !["planned_dry_run", "failed", "fix_needed"].includes(existing.state)) return null;
-  if (existing?.state === "failed" && existing.attempts >= 3) return null;
+  if (action === "recover_pr" && existing) {
+    // Issue #674: a previous run opened the draft PR but died before
+    // recording pr_open/pr_number, leaving the task stuck in
+    // "implementing" with QA never polling. Adopt the open PR on the
+    // task branch, record it, and go straight to QA polling.
+    const branch = existing.branch ?? branchNameForIssue(issue.number);
+    const pr = await findOpenPr(env, branch);
+    if (pr) {
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: validation.files, attempts: existing.attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
+      await insertEvent(env, existing.id, "draft_pr_recovered", { pr: pr.number, branch, previous_state: existing.state });
+      return qaPoll(env, repo, issue, { ...existing, state: "pr_open", branch, pr_number: pr.number }, validation.files);
+    }
+    // No PR was ever opened and the lock expired: the previous run died
+    // mid-implementation. Re-implement, bounded by the attempt cap.
+    if (existing.attempts >= 3) return null;
+  }
   if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
   const branch = branchNameForIssue(issue.number);
   const taskId = await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
@@ -321,10 +349,14 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     let pr = await findOpenPr(env, branch);
     if (!pr) pr = await createDraftPr(env, branch, `[agent] ${issue.title}`.slice(0, 120),
       ["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", impl.summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n"));
+    // Record pr_open/pr_number FIRST, before any comment/run/event
+    // writes: if this invocation dies after opening the PR (issue #674),
+    // the next tick must find state=pr_open and poll QA instead of
+    // stranding the task in "implementing" forever.
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: validation.files, plan: { markdown: planMarkdown }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
     if (!(await issueHasCommentContaining(env, issue.number, PR_COMMENT_MARKER))) {
       await createIssueComment(env, issue.number, [PR_COMMENT_MARKER, "## Agent implementation ready (draft PR)", "", impl.summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
     }
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: validation.files, plan: { markdown: planMarkdown }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
     await insertRun(env, { task_id: taskId, role: "implementer", status: "succeeded", model: impl.model, gemini_requests: 1, input_tokens: impl.inputTokens, output_tokens: impl.outputTokens });
     await insertEvent(env, taskId, "draft_pr_opened", { pr: pr.number, branch, files: changed.map((f) => f.path) });
     return { status: "pr_open", issue: issue.number, detail: pr.html_url };
