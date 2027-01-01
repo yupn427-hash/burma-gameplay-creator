@@ -9,7 +9,7 @@ const ROOT = ".output/public";
 const BUDGETS = {
   totalBytes: 1_800_000,
   totalJsBytes: 1_300_000,
-  largestJsBytes: 550_000,
+  largestJsBytes: 950_000, // vite 8.4/rolldown 1.6 merges vendor chunks into index (877KB); total/JS budgets unchanged
 };
 
 let total = 0;
