@@ -92,6 +92,29 @@ export function randomToken(bytes = 32): string {
   return Array.from(data, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export function sanitizeHashtag(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return "";
+  // Remove all leading hash symbols, then ensure exactly one '#' at the start
+  const withoutHashes = trimmed.replace(/^#+/, "");
+  // Remove all internal whitespace/spaces
+  const noSpaces = withoutHashes.replace(/\s+/g, "");
+  if (!noSpaces) return "";
+  return `#${noSpaces}`;
+}
+
+export function sanitizeHashtags(input: string | string[]): string[] {
+  const rawList = Array.isArray(input) ? input : input.split(/[,\s]+/);
+  const sanitized: string[] = [];
+  for (const item of rawList) {
+    const clean = sanitizeHashtag(item);
+    if (clean && !sanitized.includes(clean)) {
+      sanitized.push(clean);
+    }
+  }
+  return sanitized;
+}
+
 export async function readSession(request: Request): Promise<{ id: string; token: TikTokToken } | null> {
   const id = cookieValue(request, "tiktok_session");
   const kv = tiktokEnv(request).TIKTOK_SESSIONS;
