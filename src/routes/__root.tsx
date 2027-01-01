@@ -81,7 +81,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => {
+    // Canonical/og:url must point at the current page, not the homepage:
+    // a homepage canonical on every route tells search engines all pages
+    // are duplicates of "/".
+    const pathname = matches[matches.length - 1]?.pathname ?? "/";
+    const pageUrl = `https://burma-gameplay-creator.yupn427.workers.dev${pathname}`;
+    return {
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
@@ -96,7 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "MY GAMING AI AGENT" },
       { property: "og:description", content: "ဂိမ်းဗီဒီယို နှင့် TikTok အတွက် မြန်မာ AI Dashboard" },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://burma-gameplay-creator.yupn427.workers.dev/" },
+      { property: "og:url", content: pageUrl },
       { property: "og:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
       { property: "og:locale", content: "my_MM" },
       { name: "twitter:card", content: "summary" },
@@ -105,7 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
     ],
     links: [
-      { rel: "canonical", href: "https://burma-gameplay-creator.yupn427.workers.dev/" },
+      { rel: "canonical", href: pageUrl },
       { rel: "stylesheet", href: appCss },
       { rel: "stylesheet", href: neonCss },
       { rel: "manifest", href: "/manifest.webmanifest" },
@@ -114,7 +120,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+Myanmar:wght@400;600;700&display=swap" },
     ],
-  }),
+    };
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFoundComponent,

@@ -16,8 +16,8 @@ export type HeroPatchHistoryEntry = {
 };
 
 export type DatedHeroPatchSource = HeroEvidenceSource & {
-  publishedAt?: string;
-  snippet?: string;
+  publishedAt?: string | undefined;
+  snippet?: string | undefined;
 };
 
 function validIsoDate(value: string | undefined): value is string {

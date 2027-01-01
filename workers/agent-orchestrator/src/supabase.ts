@@ -59,6 +59,7 @@ export interface AgentTask {
   plan: { markdown?: string } | null;
   branch: string | null;
   pr_number: number | null;
+  last_error: string | null;
 }
 
 export async function findTask(
@@ -69,7 +70,7 @@ export async function findTask(
   const rows = await supabaseFetch<AgentTask[]>(
     env,
     `/agent_tasks?repo=eq.${encodeURIComponent(repo)}&issue_number=eq.${issueNumber}` +
-      `&select=id,state,attempts,lock_expires_at,updated_at,plan,branch,pr_number`,
+      `&select=id,state,attempts,lock_expires_at,updated_at,plan,branch,pr_number,last_error`,
   );
   return rows[0] ?? null;
 }
@@ -167,4 +168,13 @@ export async function addGeminiRequests(env: Env, count: number): Promise<void> 
       updated_at: new Date().toISOString(),
     }),
   });
+}
+
+export async function recentLessons(env:Env,limit=5):Promise<string[]>{
+ try{const rows=await supabaseFetch<Array<{detail:{lesson?:string}}>>(env,`/agent_events?event_type=eq.lesson&select=detail&order=created_at.desc&limit=${limit}`);
+ return rows.map(r=>r.detail?.lesson??"").filter(Boolean);}catch{return[];}
+}
+export async function taskStateCounts(env:Env):Promise<Record<string,number>>{
+ const rows=await supabaseFetch<Array<{state:string}>>(env,`/agent_tasks?select=state&limit=500`);
+ const out:Record<string,number>={};for(const r of rows)out[r.state]=(out[r.state]??0)+1;return out;
 }
