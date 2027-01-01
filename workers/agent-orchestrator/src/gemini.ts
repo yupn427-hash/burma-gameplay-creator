@@ -72,8 +72,11 @@ export interface ReviewResult { verdict: string; markdown: string; model: string
 export async function reviewImplementation(env: Env, issue: GitHubIssue, files: Array<{ path: string; content: string }>): Promise<ReviewResult> {
   const model = env.GEMINI_MODEL_FAST;
   const prompt = ["You are the reviewer agent. Review these proposed files for security, policy, correctness and style.",
-    "First line must be exactly VERDICT: PASS or VERDICT: BLOCK. BLOCK only for secrets, unsafe code, or clear correctness bugs.",
-    "Then short bullet findings.", "", `Issue: ${issue.title}`, "",
+    "First line must be exactly VERDICT: PASS or VERDICT: BLOCK. BLOCK for secrets, unsafe code, clear correctness bugs,",
+    "code placed where it cannot fix the user-visible problem described in the issue (e.g. auth/upload plumbing for a display/copy formatting task),",
+    "logic that contradicts the acceptance criteria or its own tests (check string-splitting/normalisation edge cases in the tests against the code),",
+    "or new API fields/endpoints whose acceptance by the external service is not established in the issue.",
+    "Then short bullet findings.", "", `Issue: ${issue.title}`, "", (issue.body ?? "").slice(0, 3000), "",
     ...files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 8000)}`)].join("\n");
   const data = await geminiFetch(model, env, prompt, 1024);
   const markdown = data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("").trim() ?? "";

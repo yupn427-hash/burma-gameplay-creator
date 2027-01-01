@@ -332,3 +332,63 @@ describe("converted file validation (issue #670 file guessing)", () => {
     assert.equal(already.target_files.length, 2);
   });
 });
+
+import { decideImplementAction } from "./policy.ts";
+describe("implement/QA state machine (issue #674 stuck QA)", () => {
+  const now = Date.parse("2027-01-01T04:30:00Z");
+  it("exact #674 stuck state recovers instead of idling forever", () => {
+    // implementing, pr_number null, lock expired 11:10 Bangkok, PR exists
+    assert.equal(decideImplementAction(
+      { state: "implementing", attempts: 1, pr_number: null, lock_expires_at: "2027-01-01T04:10:50Z" }, now,
+    ), "recover_pr");
+  });
+  it("implementing with a live lock waits; pr_open polls QA", () => {
+    assert.equal(decideImplementAction(
+      { state: "implementing", attempts: 1, pr_number: null, lock_expires_at: "2027-01-01T04:45:00Z" }, now,
+    ), "wait");
+    assert.equal(decideImplementAction(
+      { state: "pr_open", attempts: 1, pr_number: 675, lock_expires_at: null }, now,
+    ), "qa");
+    assert.equal(decideImplementAction(
+      { state: "pr_open", attempts: 1, pr_number: null, lock_expires_at: null }, now,
+    ), "recover_pr");
+  });
+  it("normal transitions unchanged", () => {
+    assert.equal(decideImplementAction(null, now), "implement");
+    assert.equal(decideImplementAction(
+      { state: "fix_needed", attempts: 2, pr_number: 675, lock_expires_at: null }, now), "implement");
+    assert.equal(decideImplementAction(
+      { state: "failed", attempts: 3, pr_number: null, lock_expires_at: null }, now), "skip");
+    assert.equal(decideImplementAction(
+      { state: "done", attempts: 1, pr_number: 675, lock_expires_at: null }, now), "skip");
+  });
+});
+
+describe("converted file validation (issue #674 weak keyword evidence)", () => {
+  const task674 = {
+    title: "Fix TikTok Hashtag Formatting and Cleaning",
+    summary: "Ensure that generated TikTok hashtags always start with a single '#' and contain no spaces, fixing formatting issues when copying or uploading to TikTok.",
+    target_files: ["src/lib/tiktok.server.ts", "src/routes/api.tiktok.upload.ts"],
+    acceptance: [],
+  };
+  it("rejects the exact #674 picks: auth/upload files passing on platform words alone", () => {
+    const problems = validateConvertedFiles(
+      task674,
+      ["src/lib/tiktok.server.ts", "src/routes/api.tiktok.upload.ts"],
+      new Map([
+        ["src/lib/tiktok.server.ts", "export async function getTikTokAccessToken() { return refreshToken(); }"],
+        ["src/routes/api.tiktok.upload.ts", "export async function startTikTokUpload() { return uploadVideo(); }"],
+      ]),
+    );
+    assert.equal(problems.length, 2);
+    assert.ok(problems.every((x) => x.includes("weak evidence")));
+  });
+  it("accepts the file that actually shows/copies hashtags", () => {
+    const good = { ...task674, target_files: ["src/routes/ideas.tsx"] };
+    assert.deepEqual(validateConvertedFiles(
+      good, ["src/routes/ideas.tsx"],
+      new Map([["src/routes/ideas.tsx",
+        "const text = ['CAPTION', item.caption, 'HASHTAGS', item.hashtags.join(' ')].join(' '); copyHashtags(text);"]]),
+    ), []);
+  });
+});
