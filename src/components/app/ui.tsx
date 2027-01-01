@@ -223,9 +223,9 @@ export function seo(title: string, description: string) {
     { title: t }, { name: "description", content: description },
     { property: "og:title", content: t }, { property: "og:description", content: description },
     { property: "og:type", content: "website" },
-    { property: "og:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
-    { name: "twitter:card", content: "summary" },
+    { property: "og:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/og-image.png" },
+    { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: t }, { name: "twitter:description", content: description },
-    { name: "twitter:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/icons/icon-512.svg" },
+    { name: "twitter:image", content: "https://burma-gameplay-creator.yupn427.workers.dev/og-image.png" },
   ] };
 }
