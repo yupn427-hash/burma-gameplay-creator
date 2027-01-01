@@ -9,9 +9,9 @@ export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
   for (const source of sources) {
     if (!source || typeof source !== "object") continue;
     const item = source as Record<string, unknown>;
-    if (typeof item.title !== "string" || typeof item.url !== "string") continue;
-    const title = item.title.trim().slice(0, 240);
-    const url = item.url.trim();
+    if (typeof item['title'] !== "string" || typeof item['url'] !== "string") continue;
+    const title = item['title'].trim().slice(0, 240);
+    const url = item['url'].trim();
     if (!title || !url || url.length > 2048) continue;
     try {
       const parsed = new URL(url);
@@ -19,7 +19,7 @@ export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
     } catch { continue; }
     if (seen.has(url)) continue;
     seen.add(url);
-    const rawPublishedAt = typeof item.publishedAt === "string" ? item.publishedAt.trim() : "";
+    const rawPublishedAt = typeof item['publishedAt'] === "string" ? item['publishedAt'].trim() : "";
     const datePrefix = rawPublishedAt.slice(0, 10);
     const dateValue = new Date(datePrefix + "T00:00:00.000Z");
     const publishedAt = /^\d{4}-\d{2}-\d{2}$/.test(datePrefix)
@@ -27,7 +27,7 @@ export function selectTrustedWebSources(sources: unknown): TrustedWebSource[] {
       && dateValue.toISOString().slice(0, 10) === datePrefix
       ? datePrefix
       : undefined;
-    const snippet = typeof item.snippet === "string" ? item.snippet.trim().slice(0, 1200) : undefined;
+    const snippet = typeof item['snippet'] === "string" ? item['snippet'].trim().slice(0, 1200) : undefined;
     trusted.push({ title, url, ...(publishedAt ? { publishedAt } : {}), ...(snippet ? { snippet } : {}) });
     if (trusted.length === 8) break;
   }
@@ -61,22 +61,22 @@ export function validateJsonSchema(value: unknown, schema: Record<string, unknow
   };
 
   const visit = (item: unknown, rule: Record<string, unknown>, path: string): void => {
-    if (rule.type !== undefined && !matchesType(item, rule.type)) {
-      errors.push(`${path}: expected ${Array.isArray(rule.type) ? rule.type.join("|") : String(rule.type)}`);
+    if (rule['type'] !== undefined && !matchesType(item, rule['type'])) {
+      errors.push(`${path}: expected ${Array.isArray(rule['type']) ? rule['type'].join("|") : String(rule['type'])}`);
       return;
     }
-    if (Array.isArray(rule.enum) && !rule.enum.some((allowed) => Object.is(allowed, item))) {
+    if (Array.isArray(rule['enum']) && !rule['enum'].some((allowed) => Object.is(allowed, item))) {
       errors.push(`${path}: value is not in enum`);
     }
-    if (Object.prototype.hasOwnProperty.call(rule, "const") && !Object.is(rule.const, item)) {
+    if (Object.prototype.hasOwnProperty.call(rule, "const") && !Object.is(rule['const'], item)) {
       errors.push(`${path}: value does not match const`);
     }
 
     if (item !== null && typeof item === "object" && !Array.isArray(item)) {
       const objectValue = item as Record<string, unknown>;
-      const properties = (rule.properties && typeof rule.properties === "object")
-        ? rule.properties as Record<string, unknown> : {};
-      for (const required of Array.isArray(rule.required) ? rule.required : []) {
+      const properties = (rule['properties'] && typeof rule['properties'] === "object")
+        ? rule['properties'] as Record<string, unknown> : {};
+      for (const required of Array.isArray(rule['required']) ? rule['required'] : []) {
         if (typeof required === "string" && !Object.prototype.hasOwnProperty.call(objectValue, required)) {
           errors.push(`${path}.${required}: required property is missing`);
         }
@@ -85,44 +85,44 @@ export function validateJsonSchema(value: unknown, schema: Record<string, unknow
         if (Object.prototype.hasOwnProperty.call(properties, key)) {
           const childRule = properties[key];
           if (childRule && typeof childRule === "object") visit(child, childRule as Record<string, unknown>, `${path}.${key}`);
-        } else if (rule.additionalProperties === false) {
+        } else if (rule['additionalProperties'] === false) {
           errors.push(`${path}.${key}: unexpected property`);
-        } else if (rule.additionalProperties && typeof rule.additionalProperties === "object") {
-          visit(child, rule.additionalProperties as Record<string, unknown>, `${path}.${key}`);
+        } else if (rule['additionalProperties'] && typeof rule['additionalProperties'] === "object") {
+          visit(child, rule['additionalProperties'] as Record<string, unknown>, `${path}.${key}`);
         }
       }
     }
 
     if (Array.isArray(item)) {
-      if (typeof rule.minItems === "number" && item.length < rule.minItems) errors.push(`${path}: fewer than ${rule.minItems} items`);
-      if (typeof rule.maxItems === "number" && item.length > rule.maxItems) errors.push(`${path}: more than ${rule.maxItems} items`);
-      if (rule.items && typeof rule.items === "object") {
-        item.forEach((child, index) => visit(child, rule.items as Record<string, unknown>, `${path}[${index}]`));
+      if (typeof rule['minItems'] === "number" && item.length < rule['minItems']) errors.push(`${path}: fewer than ${rule['minItems']} items`);
+      if (typeof rule['maxItems'] === "number" && item.length > rule['maxItems']) errors.push(`${path}: more than ${rule['maxItems']} items`);
+      if (rule['items'] && typeof rule['items'] === "object") {
+        item.forEach((child, index) => visit(child, rule['items'] as Record<string, unknown>, `${path}[${index}]`));
       }
     }
 
     if (typeof item === "string") {
-      if (typeof rule.minLength === "number" && item.length < rule.minLength) errors.push(`${path}: string is too short`);
-      if (typeof rule.maxLength === "number" && item.length > rule.maxLength) errors.push(`${path}: string is too long`);
-      if (typeof rule.pattern === "string") {
-        try { if (!new RegExp(rule.pattern).test(item)) errors.push(`${path}: string does not match pattern`); }
+      if (typeof rule['minLength'] === "number" && item.length < rule['minLength']) errors.push(`${path}: string is too short`);
+      if (typeof rule['maxLength'] === "number" && item.length > rule['maxLength']) errors.push(`${path}: string is too long`);
+      if (typeof rule['pattern'] === "string") {
+        try { if (!new RegExp(rule['pattern']).test(item)) errors.push(`${path}: string does not match pattern`); }
         catch { errors.push(`${path}: schema contains an invalid pattern`); }
       }
     }
 
     if (typeof item === "number") {
-      if (typeof rule.minimum === "number" && item < rule.minimum) errors.push(`${path}: number is below minimum`);
-      if (typeof rule.maximum === "number" && item > rule.maximum) errors.push(`${path}: number is above maximum`);
+      if (typeof rule['minimum'] === "number" && item < rule['minimum']) errors.push(`${path}: number is below minimum`);
+      if (typeof rule['maximum'] === "number" && item > rule['maximum']) errors.push(`${path}: number is above maximum`);
     }
 
-    if (Array.isArray(rule.anyOf)) {
-      const alternatives = rule.anyOf.filter((candidate) => candidate && typeof candidate === "object") as Record<string, unknown>[];
+    if (Array.isArray(rule['anyOf'])) {
+      const alternatives = rule['anyOf'].filter((candidate) => candidate && typeof candidate === "object") as Record<string, unknown>[];
       if (alternatives.length && !alternatives.some((candidate) => validateJsonSchema(item, candidate).length === 0)) {
         errors.push(`${path}: no anyOf schema matched`);
       }
     }
-    if (Array.isArray(rule.allOf)) {
-      for (const candidate of rule.allOf) {
+    if (Array.isArray(rule['allOf'])) {
+      for (const candidate of rule['allOf']) {
         if (candidate && typeof candidate === "object") visit(item, candidate as Record<string, unknown>, path);
       }
     }

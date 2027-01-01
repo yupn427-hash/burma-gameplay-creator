@@ -10,7 +10,7 @@ import { getAiAdminStatus } from "@/lib/ai-admin.functions";
 export async function requireAdminRoute(): Promise<void> {
   const { data } = await supabase.auth.getSession();
   if (!data.session) throw redirect({ to: "/auth" });
-  let isAdmin = false;
+  let isAdmin: boolean;
   try {
     isAdmin = (await getAiAdminStatus({ data: { accessToken: data.session.access_token } })).isAdmin;
   } catch {

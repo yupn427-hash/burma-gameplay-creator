@@ -14,6 +14,8 @@ import {
   parseTargetFiles,
   normalizeSupabaseUrl,
   shouldRetryTask,
+  shouldSelfHeal,
+  sortByPriority,
   supabaseAuthHeaders,
   stripSurroundingQuotes,
   supabaseJwtClaims,
@@ -54,7 +56,7 @@ describe("validateTargetFiles", () => {
   it("rejects empty, oversized, and out-of-allowlist sets", () => {
     assert.equal(validateTargetFiles([]).ok, false);
     assert.equal(
-      validateTargetFiles(["src/1.ts", "src/2.ts", "src/3.ts", "src/4.ts", "src/5.ts"]).ok,
+      validateTargetFiles(["src/1.ts","src/2.ts","src/3.ts","src/4.ts","src/5.ts","src/6.ts","src/7.ts"]).ok,
       false,
     );
     assert.equal(validateTargetFiles(["src/a.ts", ".github/workflows/ci.yml"]).ok, false);
@@ -210,5 +212,183 @@ describe("phase2", () => {
     assert.deepEqual(validateImplementation([{ path: "docs/a.md", content: "# hi" }], ["docs/a.md"]), []);
     assert.ok(validateImplementation([{ path: "src/x.ts", content: "x" }], ["docs/a.md"]).length > 0);
     assert.ok(validateImplementation([{ path: "docs/a.md", content: "" }], ["docs/a.md"]).length > 0);
+  });
+});
+
+describe("phase 3", () => {
+  it("self-heals until attempt cap", () => { assert.equal(shouldSelfHeal(4), true); assert.equal(shouldSelfHeal(5), false); });
+  it("priority label first", () => {
+    const a={labels:[]}, b={labels:[{name:"agent:priority"}]};
+    assert.equal(sortByPriority([a,b])[0], b);
+  });
+});
+
+import { needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, parseTargetFiles as parseTF } from "./policy.ts";
+describe("natural-language intake", () => {
+  it("free-text Burmese issue needs intake, structured does not", () => {
+    assert.equal(needsIntake("TikTok count ကို 1.2K လိုပြပေးပါ"), true);
+    assert.equal(needsIntake("### Target Files\n- `src/a.ts`"), false);
+  });
+  it("converted body round-trips target files and keeps original", () => {
+    const body = buildStructuredIssueBody("မြန်မာလို task", { title: "T", summary: "S", target_files: ["src/a.ts"], acceptance: ["works"] });
+    assert.deepEqual(parseTF(body), ["src/a.ts"]);
+    assert.ok(body.includes("မြန်မာလို task"));
+    assert.equal(needsIntake(body), false);
+  });
+  it("sanitize rejects denied paths and junk", () => {
+    assert.equal(sanitizeConvertedTask({ title: "T", summary: "S", target_files: [".github/workflows/ci.yml"] }), null);
+    assert.equal(sanitizeConvertedTask(null), null);
+    assert.ok(sanitizeConvertedTask({ title: "T", summary: "S", target_files: ["docs/a.md"], acceptance: ["ok"] }));
+  });
+});
+
+import {
+  isApprovalComment, buildIntakeConfirmation, resolveEffectiveMode,
+  isDeadRedirectRoute, validateConvertedFiles, withPreferredTestFile, INTAKE_MARKER,
+} from "./policy.ts";
+describe("approval gate (issue #670 bypass)", () => {
+  const trusted = "yupn427-hash";
+  it("Worker intake confirmation can never approve itself", () => {
+    const comment = buildIntakeConfirmation({
+      title: "Deduplicate Hashtags", summary: "S",
+      target_files: ["src/lib/x.ts"], acceptance: [],
+    });
+    assert.equal(comment.includes("/agent approve"), false);
+    assert.equal(isApprovalComment(comment, "yupn427-hash", trusted), false);
+  });
+  it("old-style confirmation mentioning the command in a sentence does not approve", () => {
+    const old = `${INTAKE_MARKER}\n## နားလည်ပါပြီ ✅\nမှန်ရင် \`/agent approve\` လို့ comment ပေးပါ။`;
+    assert.equal(isApprovalComment(old, "yupn427-hash", trusted), false);
+    // Even without the marker, a mid-sentence mention is not a command line.
+    assert.equal(isApprovalComment("မှန်ရင် `/agent approve` လို့ comment ပေးပါ။", "yupn427-hash", trusted), false);
+  });
+  it("human command on its own line approves; untrusted does not", () => {
+    assert.equal(isApprovalComment("/agent approve", "yupn427-hash", trusted), true);
+    assert.equal(isApprovalComment("ok\n/agent approve\nthanks", "Yupn427-Hash", trusted), true);
+    assert.equal(isApprovalComment("/agent approve", "random-contributor", trusted), false);
+    assert.equal(isApprovalComment("/agent approve please", "yupn427-hash", trusted), false);
+  });
+});
+
+describe("resolveEffectiveMode", () => {
+  it("implement only when Worker and Supabase agree", () => {
+    assert.deepEqual(resolveEffectiveMode("implement", "implement"), { mode: "implement", mismatch: false });
+    assert.deepEqual(resolveEffectiveMode("implement", "dry_run"), { mode: "dry_run", mismatch: true });
+    assert.deepEqual(resolveEffectiveMode("dry_run", "implement"), { mode: "dry_run", mismatch: true });
+    assert.deepEqual(resolveEffectiveMode("dry_run", "dry_run"), { mode: "dry_run", mismatch: false });
+  });
+  it("missing config falls back to Worker var; bad worker mode disables", () => {
+    assert.deepEqual(resolveEffectiveMode("implement", null), { mode: "implement", mismatch: false });
+    assert.deepEqual(resolveEffectiveMode("bogus", "implement"), { mode: "disabled", mismatch: false });
+  });
+});
+
+describe("converted file validation (issue #670 file guessing)", () => {
+  const deadRoute = [
+    'import { createFileRoute, redirect } from "@tanstack/react-router";',
+    'export const Route = createFileRoute("/captions")({',
+    '  beforeLoad: () => { throw redirect({ to: "/ideas" }); },',
+    "  component: () => null,",
+    "});",
+  ].join("\n");
+  const task = {
+    title: "Deduplicate and Normalize Hashtags in Captions",
+    summary: "Remove duplicate hashtags case-insensitively, keep first form.",
+    target_files: ["src/routes/captions.tsx", "src/lib/use-task.ts"],
+    acceptance: [],
+  };
+  it("detects dead redirect routes", () => {
+    assert.equal(isDeadRedirectRoute("src/routes/captions.tsx", deadRoute), true);
+    assert.equal(isDeadRedirectRoute("src/routes/ideas.tsx", "export const x = () => <div/>"), false);
+  });
+  it("rejects the exact #670 picks: dead route + unrelated file", () => {
+    const problems = validateConvertedFiles(
+      task,
+      ["src/routes/captions.tsx", "src/lib/use-task.ts"],
+      new Map([
+        ["src/routes/captions.tsx", deadRoute],
+        ["src/lib/use-task.ts", "export function useTask() { return useState(0); }"],
+      ]),
+    );
+    assert.equal(problems.length, 2);
+    assert.ok(problems[0].includes("dead redirect"));
+    assert.ok(problems[1].includes("no evidence"));
+  });
+  it("accepts a relevant file and rejects hallucinated paths", () => {
+    const good = { ...task, target_files: ["src/lib/caption-hashtags.ts"] };
+    assert.deepEqual(validateConvertedFiles(
+      good, ["src/lib/caption-hashtags.ts"],
+      new Map([["src/lib/caption-hashtags.ts", "export const dedupeHashtags = (caption: string) => caption;"]]),
+    ), []);
+    const hallucinated = { ...task, target_files: ["src/lib/does-not-exist.ts"] };
+    assert.ok(validateConvertedFiles(hallucinated, [], new Map()).length > 0);
+  });
+  it("adds a sibling test file for lib behaviour changes", () => {
+    const withTest = withPreferredTestFile(
+      { ...task, target_files: ["src/lib/caption-hashtags.ts"] }, ["src/lib/caption-hashtags.ts"],
+    );
+    assert.deepEqual(withTest.target_files, ["src/lib/caption-hashtags.ts", "src/lib/caption-hashtags.test.ts"]);
+    const already = withPreferredTestFile(withTest, []);
+    assert.equal(already.target_files.length, 2);
+  });
+});
+
+import { decideImplementAction } from "./policy.ts";
+describe("implement/QA state machine (issue #674 stuck QA)", () => {
+  const now = Date.parse("2027-01-01T04:30:00Z");
+  it("exact #674 stuck state recovers instead of idling forever", () => {
+    // implementing, pr_number null, lock expired 11:10 Bangkok, PR exists
+    assert.equal(decideImplementAction(
+      { state: "implementing", attempts: 1, pr_number: null, lock_expires_at: "2027-01-01T04:10:50Z" }, now,
+    ), "recover_pr");
+  });
+  it("implementing with a live lock waits; pr_open polls QA", () => {
+    assert.equal(decideImplementAction(
+      { state: "implementing", attempts: 1, pr_number: null, lock_expires_at: "2027-01-01T04:45:00Z" }, now,
+    ), "wait");
+    assert.equal(decideImplementAction(
+      { state: "pr_open", attempts: 1, pr_number: 675, lock_expires_at: null }, now,
+    ), "qa");
+    assert.equal(decideImplementAction(
+      { state: "pr_open", attempts: 1, pr_number: null, lock_expires_at: null }, now,
+    ), "recover_pr");
+  });
+  it("normal transitions unchanged", () => {
+    assert.equal(decideImplementAction(null, now), "implement");
+    assert.equal(decideImplementAction(
+      { state: "fix_needed", attempts: 2, pr_number: 675, lock_expires_at: null }, now), "implement");
+    assert.equal(decideImplementAction(
+      { state: "failed", attempts: 3, pr_number: null, lock_expires_at: null }, now), "skip");
+    assert.equal(decideImplementAction(
+      { state: "done", attempts: 1, pr_number: 675, lock_expires_at: null }, now), "skip");
+  });
+});
+
+describe("converted file validation (issue #674 weak keyword evidence)", () => {
+  const task674 = {
+    title: "Fix TikTok Hashtag Formatting and Cleaning",
+    summary: "Ensure that generated TikTok hashtags always start with a single '#' and contain no spaces, fixing formatting issues when copying or uploading to TikTok.",
+    target_files: ["src/lib/tiktok.server.ts", "src/routes/api.tiktok.upload.ts"],
+    acceptance: [],
+  };
+  it("rejects the exact #674 picks: auth/upload files passing on platform words alone", () => {
+    const problems = validateConvertedFiles(
+      task674,
+      ["src/lib/tiktok.server.ts", "src/routes/api.tiktok.upload.ts"],
+      new Map([
+        ["src/lib/tiktok.server.ts", "export async function getTikTokAccessToken() { return refreshToken(); }"],
+        ["src/routes/api.tiktok.upload.ts", "export async function startTikTokUpload() { return uploadVideo(); }"],
+      ]),
+    );
+    assert.equal(problems.length, 2);
+    assert.ok(problems.every((x) => x.includes("weak evidence")));
+  });
+  it("accepts the file that actually shows/copies hashtags", () => {
+    const good = { ...task674, target_files: ["src/routes/ideas.tsx"] };
+    assert.deepEqual(validateConvertedFiles(
+      good, ["src/routes/ideas.tsx"],
+      new Map([["src/routes/ideas.tsx",
+        "const text = ['CAPTION', item.caption, 'HASHTAGS', item.hashtags.join(' ')].join(' '); copyHashtags(text);"]]),
+    ), []);
   });
 });

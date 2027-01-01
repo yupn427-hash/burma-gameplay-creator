@@ -1,5 +1,6 @@
 import { selectFairTasks } from "./ai-prompt-scheduler";
 import { searchWeb, filterFreshTavilyResults } from "./tavily-research";
+import { logError } from "./structured-log";
 
 type PromptEnv = {
   GEMINI_API_KEY?: string;
@@ -434,7 +435,7 @@ export async function runPromptImprovement(rawEnv: unknown): Promise<{ selectedT
       });
       console.info("AI prompt version activated", { task, version, score });
     } catch (error) {
-      console.error("AI prompt improvement failed", { task, errorName: error instanceof Error ? error.name : "UnknownError" });
+      logError("ai_prompt.improvement_failed", error, { task });
       await recordRun(env, task, "failed", { errorName: error instanceof Error ? error.name : "UnknownError" });
     }
   }

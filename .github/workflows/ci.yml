@@ -60,4 +60,13 @@ jobs:
 
       - name: Project tests
         run: bun run test
+      - name: Strict type ratchet
+        run: bun run typecheck:strict-ratchet
+
+      - name: Bundle size budget
+        run: bun run check:bundle
+
+      - name: Coverage summary
+        run: bun run test:coverage
+        continue-on-error: true  
 
