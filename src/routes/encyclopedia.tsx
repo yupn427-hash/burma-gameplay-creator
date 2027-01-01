@@ -11,7 +11,7 @@ import { useTask } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/encyclopedia")({
-  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "", hero: typeof search.hero === "string" ? search.hero : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search['game'] === "string" ? search['game'] : "", hero: typeof search['hero'] === "string" ? search['hero'] : "" }),
   head: () => seo("Hero Encyclopedia", "Dota 2, MLBB နှင့် Honor of Kings Global Hero များ၏ Lore၊ Skill နှင့် Gameplay အချက်အလက်များကို လေ့လာပါ"),
   component: Page,
 });
