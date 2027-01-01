@@ -20,7 +20,7 @@
     "typecheck:strict-ratchet": "node scripts/check-strict-types.mjs"
   },
   "overrides": {
-    "rolldown": "1.2.1",
+    "rolldown": "~1.6.0",
     "shell-quote": ">=1.11.0"
   },
   "dependencies": {
