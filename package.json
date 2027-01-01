@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:coverage": "node scripts/generate-route-tree.mjs && vitest run --coverage",
+    "check:bundle": "node scripts/check-bundle-size.mjs",
     "typecheck:strict-ratchet": "node scripts/check-strict-types.mjs"
   },
   "overrides": {
