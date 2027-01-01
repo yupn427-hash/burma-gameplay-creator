@@ -48,3 +48,6 @@ dist-ssr
 burma-gameplay-creator.zip
 
 coverage/
+
+# Generated at build time by scripts/generate-og-image.mjs
+public/og-image.png
