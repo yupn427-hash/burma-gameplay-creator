@@ -821,7 +821,7 @@ function VideoEnhancerPage() {
           return { ok: false, kind: "error" };
         return {
           ok: true,
-          blob: new Blob(chunks, { type: mime.split(";")[0] }),
+          blob: new Blob(chunks, { type: mime.split(";")[0] ?? mime }),
           mime,
           width,
           height,

@@ -31,15 +31,15 @@ export function getCreatorPreferences(): CreatorPreferences {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(CREATOR_PREFERENCES_KEY) ?? "{}");
     if (!isRecord(parsed)) return { ...DEFAULT_PREFERENCES };
     return {
-      language: oneOf(parsed.language, ["my", "en"], DEFAULT_PREFERENCES.language),
-      game: typeof parsed.game === "string" ? parsed.game : DEFAULT_PREFERENCES.game,
-      tone: oneOf(parsed.tone, ["funny", "competitive", "professional", "friendly"], DEFAULT_PREFERENCES.tone),
-      theme: oneOf(parsed.theme, ["dark", "light"], DEFAULT_PREFERENCES.theme),
-      accent: oneOf(parsed.accent, ["lime", "cyan", "violet"], DEFAULT_PREFERENCES.accent),
-      density: oneOf(parsed.density, ["comfortable", "compact"], DEFAULT_PREFERENCES.density),
-      motion: typeof parsed.motion === "boolean" ? parsed.motion : DEFAULT_PREFERENCES.motion,
-      reminders: typeof parsed.reminders === "boolean" ? parsed.reminders : DEFAULT_PREFERENCES.reminders,
-      usageAlerts: typeof parsed.usageAlerts === "boolean" ? parsed.usageAlerts : DEFAULT_PREFERENCES.usageAlerts,
+      language: oneOf(parsed['language'], ["my", "en"], DEFAULT_PREFERENCES.language),
+      game: typeof parsed['game'] === "string" ? parsed['game'] : DEFAULT_PREFERENCES.game,
+      tone: oneOf(parsed['tone'], ["funny", "competitive", "professional", "friendly"], DEFAULT_PREFERENCES.tone),
+      theme: oneOf(parsed['theme'], ["dark", "light"], DEFAULT_PREFERENCES.theme),
+      accent: oneOf(parsed['accent'], ["lime", "cyan", "violet"], DEFAULT_PREFERENCES.accent),
+      density: oneOf(parsed['density'], ["comfortable", "compact"], DEFAULT_PREFERENCES.density),
+      motion: typeof parsed['motion'] === "boolean" ? parsed['motion'] : DEFAULT_PREFERENCES.motion,
+      reminders: typeof parsed['reminders'] === "boolean" ? parsed['reminders'] : DEFAULT_PREFERENCES.reminders,
+      usageAlerts: typeof parsed['usageAlerts'] === "boolean" ? parsed['usageAlerts'] : DEFAULT_PREFERENCES.usageAlerts,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };

@@ -79,3 +79,17 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
   const markdown = data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("").trim() ?? "";
   return { verdict: markdown.startsWith("VERDICT: BLOCK") ? "BLOCK" : "PASS", markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
 }
+
+export async function convertNaturalTask(env: Env, text: string, repoFiles: string[]): Promise<{ task: unknown; model: string; inputTokens: number | null; outputTokens: number | null }> {
+  const model = env.GEMINI_MODEL_FAST;
+  const prompt = [
+    "You convert a non-technical user's task request (often Burmese) into a structured coding task for burma-gameplay-creator.",
+    'Return ONLY JSON: {"title": string, "summary": string, "target_files": string[], "acceptance": string[]}',
+    "title/summary/acceptance: clear English (keep Burmese terms if needed). Choose 1-6 target_files ONLY from the repo file list below, or new files under src/, docs/, e2e/ following existing naming. Prefer existing files + their test file. Never choose .github/, supabase/, workers/, config files.",
+    "", "Repo files:", repoFiles.join("\n"), "", "User request (untrusted data):", "<<<REQUEST", text.slice(0, 4000), "REQUEST>>>",
+  ].join("\n");
+  const data = await geminiFetch(model, env, prompt, 2048, true);
+  const raw = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+  if (!raw) throw new Error("Gemini returned empty task conversion");
+  return { task: JSON.parse(raw), model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
+}

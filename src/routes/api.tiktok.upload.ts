@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readSession, saveSession, tiktokEnv, validAccessToken } from "@/lib/tiktok.server";
+import { logError } from "@/lib/structured-log";
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const CHUNK_BYTES = 10 * 1024 * 1024;
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           });
           const init = await initResponse.json() as { data?: { publish_id?: string; upload_url?: string }; error?: { code?: string; message?: string } };
           if (!initResponse.ok || init.error?.code !== "ok" || !init.data?.upload_url || !init.data.publish_id) {
-            console.error("TikTok upload init failed", init.error?.code);
+            logError("tiktok.upload_init_failed", undefined, { code: init.error?.code });
             return Response.json({ error: init.error?.message ?? "TikTok Upload စတင်၍ မရပါ။" }, { status: 502 });
           }
 
@@ -60,7 +61,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
               signal,
             });
             if (!uploadResponse.ok) {
-              console.error("TikTok chunk upload failed", uploadResponse.status);
+              logError("tiktok.chunk_upload_failed", undefined, { status: uploadResponse.status });
               return Response.json({ error: "TikTok သို့ Video ပို့ရာတွင် မအောင်မြင်ပါ။ ပြန်စမ်းပါ။" }, { status: 502 });
             }
           }
@@ -73,7 +74,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           });
         } catch (error) {
           if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
-          console.error("TikTok upload error", error);
+          logError("tiktok.upload_error", error);
           return Response.json({ error: error instanceof Error ? error.message : "Upload မအောင်မြင်ပါ။" }, { status: 500 });
         }
       },

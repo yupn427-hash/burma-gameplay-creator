@@ -251,3 +251,24 @@ export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(i
  return [...issues].sort((a,b)=>Number(hasLabel(b,"agent:priority"))-Number(hasLabel(a,"agent:priority")));
 }
 export function shouldSelfHeal(attempts:number){return attempts<5;}
+
+// ---- Natural-language intake (Burmese / free text) ----
+export const INTAKE_MARKER = "<!-- agent-orchestrator:natural-language-intake -->";
+export interface ConvertedTask { title: string; summary: string; target_files: string[]; acceptance: string[] }
+export function needsIntake(body: string): boolean {
+  return parseTargetFiles(body ?? "").length === 0 && !(body ?? "").includes(INTAKE_MARKER);
+}
+export function buildStructuredIssueBody(original: string, task: ConvertedTask): string {
+  return [INTAKE_MARKER, "## Task (auto-converted from natural language)", "", task.summary, "",
+    "### Target Files", ...task.target_files.map((f) => `- \`${f}\``), "",
+    "### Acceptance", ...task.acceptance.map((a) => `- ${a}`), "",
+    "### Original request", original.trim()].join("\n");
+}
+export function sanitizeConvertedTask(raw: unknown): ConvertedTask | null {
+  const t = raw as Partial<ConvertedTask> | null;
+  if (!t || typeof t.title !== "string" || typeof t.summary !== "string" || !Array.isArray(t.target_files)) return null;
+  const files = [...new Set(t.target_files.filter((f): f is string => typeof f === "string").map((f) => f.trim()))].slice(0, MAX_TARGET_FILES);
+  if (!validateTargetFiles(files).ok) return null;
+  return { title: t.title.trim().slice(0, 120), summary: t.summary.trim().slice(0, 4000), target_files: files,
+    acceptance: Array.isArray(t.acceptance) ? t.acceptance.filter((a): a is string => typeof a === "string").slice(0, 8) : [] };
+}
