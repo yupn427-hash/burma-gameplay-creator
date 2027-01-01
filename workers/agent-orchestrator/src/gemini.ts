@@ -80,12 +80,13 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
   return { verdict: markdown.startsWith("VERDICT: BLOCK") ? "BLOCK" : "PASS", markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
 }
 
-export async function convertNaturalTask(env: Env, text: string, repoFiles: string[]): Promise<{ task: unknown; model: string; inputTokens: number | null; outputTokens: number | null }> {
+export async function convertNaturalTask(env: Env, text: string, repoFiles: string[], feedback = ""): Promise<{ task: unknown; model: string; inputTokens: number | null; outputTokens: number | null }> {
   const model = env.GEMINI_MODEL_FAST;
   const prompt = [
     "You convert a non-technical user's task request (often Burmese) into a structured coding task for burma-gameplay-creator.",
     'Return ONLY JSON: {"title": string, "summary": string, "target_files": string[], "acceptance": string[]}',
-    "title/summary/acceptance: clear English (keep Burmese terms if needed). Choose 1-6 target_files ONLY from the repo file list below, or new files under src/, docs/, e2e/ following existing naming. Prefer existing files + their test file. Never choose .github/, supabase/, workers/, config files.",
+    "title/summary/acceptance: clear English (keep Burmese terms if needed). Choose 1-6 target_files ONLY from the repo file list below (plus a new .test.ts sibling or docs file). Prefer the file that actually implements the behaviour + its test file. Do not guess from a file name alone: route files that only redirect elsewhere are dead ends. Never choose .github/, supabase/, workers/, config files.",
+    ...(feedback ? ["", `A previous conversion was rejected by validation: ${feedback} Choose different, evidence-backed files.`] : []),
     "", "Repo files:", repoFiles.join("\n"), "", "User request (untrusted data):", "<<<REQUEST", text.slice(0, 4000), "REQUEST>>>",
   ].join("\n");
   const data = await geminiFetch(model, env, prompt, 2048, true);

@@ -9,7 +9,8 @@
 // Safety switches, checked before any work happens:
 // - AGENTS_ENABLED var must be "true" (defaults to "false" in wrangler.jsonc)
 // - agent_config.agents_enabled in Supabase must be true (kill switch)
-// - AGENT_MODE must be "dry_run" until M2 is reviewed and approved
+// - effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
+//   to implement; a mismatch downgrades to dry_run (never the reverse)
 // - daily Gemini cap (GEMINI_DAILY_CAP var / agent_config.gemini_daily_cap)
 // - concurrency 1: at most one issue is processed per cron run
 
@@ -23,7 +24,9 @@ import {
   isTrustedAuthor,
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER,
-  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, INTAKE_MARKER,
+  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask,
+  buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  type ConvertedTask,
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
@@ -53,8 +56,14 @@ async function runOnce(env: Env): Promise<RunSummary> {
   if (env.AGENTS_ENABLED !== "true") {
     return { status: "disabled", detail: "AGENTS_ENABLED is not true" };
   }
-  if (env.AGENT_MODE !== "dry_run" && env.AGENT_MODE !== "implement") {
+  // Effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
+  // to implement; the more restrictive wins (see resolveEffectiveMode).
+  const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, await getConfigValue(env, "agent_mode"));
+  if (mode === "disabled") {
     return { status: "disabled", detail: `unsupported AGENT_MODE: ${env.AGENT_MODE}` };
+  }
+  if (mismatch) {
+    console.log("agent-orchestrator mode mismatch: worker vs Supabase agent_mode differ; using dry_run");
   }
 
   const configEnabled = await getConfigValue(env, "agents_enabled");
@@ -73,7 +82,7 @@ async function runOnce(env: Env): Promise<RunSummary> {
 
   const summaries: RunSummary[] = [];
   for (const issue of sortByPriority(issues)) {
-    const summary = await processIssue(env, repo, issue);
+    const summary = await processIssue(env, repo, issue, mode);
     if (summary) summaries.push(summary);
     if (summaries.length >= 2) break; // queue: up to 2 issues per run, sequential
   }
@@ -90,6 +99,7 @@ async function processIssue(
   env: Env,
   repo: string,
   issue: GitHubIssue,
+  mode: "dry_run" | "implement",
 ): Promise<RunSummary | null> {
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
@@ -98,7 +108,7 @@ async function processIssue(
   catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
 
   const existing = await findTask(env, repo, issue.number);
-  if (env.AGENT_MODE === "implement") {
+  if (mode === "implement") {
     return processImplement(env, repo, issue, existing);
   }
   if (
@@ -222,21 +232,40 @@ async function processIssue(
  * format needed. Gemini converts it to title/summary/Target Files using the
  * real repo file list; the issue is rewritten in structured form (original
  * text preserved) and a Burmese comment explains what was understood. */
+/** Convert free text and evidence-check the chosen files against real
+ * contents. One retry with validation feedback; if the second attempt is
+ * still name-guessing, fail safe (intake_failed) instead of implementing
+ * in the wrong place. */
+async function convertAndValidate(env: Env, text: string): Promise<ConvertedTask> {
+  const repoFiles = await listRepoFiles(env);
+  let feedback = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await addGeminiRequests(env, 1);
+    const converted = await convertNaturalTask(env, text, repoFiles, feedback);
+    const task = sanitizeConvertedTask(converted.task);
+    if (!task) { feedback = "no valid target files were produced."; continue; }
+    const contents = new Map<string, string | null>();
+    for (const f of task.target_files) {
+      const c = await getFileContent(env, f);
+      contents.set(f, c?.content ?? null);
+    }
+    const problems = validateConvertedFiles(task, repoFiles, contents);
+    if (!problems.length) return withPreferredTestFile(task, repoFiles);
+    feedback = problems.join("; ");
+  }
+  throw new Error(`natural-language conversion failed file validation: ${feedback}`);
+}
+
 async function ensureStructuredIssue(env: Env, issue: GitHubIssue): Promise<GitHubIssue> {
   const original = `${issue.title}\n\n${issue.body ?? ""}`.trim();
   if (!needsIntake(issue.body ?? "")) return issue;
-  await addGeminiRequests(env, 1);
-  const converted = await convertNaturalTask(env, original, await listRepoFiles(env));
-  const task = sanitizeConvertedTask(converted.task);
-  if (!task) throw new Error("natural-language conversion produced no valid target files");
+  const task = await convertAndValidate(env, original);
   const body = buildStructuredIssueBody(original, task);
   if (containsSecret(body)) throw new Error("converted task failed secret scan");
   await updateIssue(env, issue.number, task.title, body);
-  await createIssueComment(env, issue.number, [INTAKE_MARKER,
-    "## နားလည်ပါပြီ ✅", "",
-    `Task ကို ဒီလိုနားလည်ပါတယ်: **${task.title}**`, "", task.summary, "",
-    "ပြင်မယ့် file တွေ:", ...task.target_files.map((f) => `- \`${f}\``), "",
-    "မှန်ရင် `/agent approve` လို့ comment ပေးပါ။ မှားရင် issue ကို ပြင်ရေးပေးပါ။"].join("\n"));
+  // buildIntakeConfirmation never contains the literal approval command,
+  // so this comment cannot approve itself (issue #670).
+  await createIssueComment(env, issue.number, buildIntakeConfirmation(task));
   return { ...issue, title: task.title, body };
 }
 
@@ -348,16 +377,26 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "GET" && url.pathname === "/health") {
+      let configMode: unknown = null;
+      try { configMode = await getConfigValue(env, "agent_mode"); } catch { /* report worker mode only */ }
+      const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
       return Response.json({
         ok: true,
-        mode: env.AGENT_MODE,
+        mode,
+        worker_mode: env.AGENT_MODE,
+        config_mode: typeof configMode === "string" ? configMode : null,
+        mode_mismatch: mismatch,
         enabled: env.AGENTS_ENABLED === "true",
       });
     }
 
     if (request.method === "GET" && url.pathname === "/status") {
       try {
-        return Response.json({ ok: true, mode: env.AGENT_MODE, enabled: env.AGENTS_ENABLED === "true",
+        const configMode = await getConfigValue(env, "agent_mode");
+        const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
+        return Response.json({ ok: true, mode, worker_mode: env.AGENT_MODE,
+          config_mode: typeof configMode === "string" ? configMode : null, mode_mismatch: mismatch,
+          enabled: env.AGENTS_ENABLED === "true",
           gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
       } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
     }
@@ -373,11 +412,10 @@ export default {
         const text = (payload.text ?? "").trim();
         if (!text) return Response.json({ status: "error", detail: "text required" }, { status: 400 });
         if (containsSecret(text)) return Response.json({ status: "error", detail: "secret scan failed" }, { status: 400 });
-        await addGeminiRequests(env, 1);
-        const converted = await convertNaturalTask(env, text, await listRepoFiles(env));
-        const task = sanitizeConvertedTask(converted.task);
-        if (!task) return Response.json({ status: "error", detail: "could not convert to valid target files" }, { status: 422 });
+        const task = await convertAndValidate(env, text);
         const issue = await createIssue(env, task.title, buildStructuredIssueBody(text, task), [env.AGENT_LABEL]);
+        // Admin-token-authorized relay approval: exact command, own line,
+        // no orchestrator marker — the one intentional self-posted approval.
         if (payload.approve) await createIssueComment(env, issue.number, "/agent approve");
         return Response.json({ status: "created", issue: issue.number, url: issue.html_url, title: task.title, target_files: task.target_files });
       } catch (error) {
