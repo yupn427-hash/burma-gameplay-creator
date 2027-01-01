@@ -1528,18 +1528,18 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
     const err = e as { httpStatus?: number; status?: number; statusCode?: number; message?: string };
     const status = err?.httpStatus ?? err?.status ?? err?.statusCode;
 
-    if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။");
-    if (status === 402) throw new Error("ရွေးချယ်ထားသော AI Provider ၏ quota သို့မဟုတ် billing limit မလုံလောက်ပါ။ Provider account ၏ အသုံးပြုမှုကန့်သတ်ချက်ကို စစ်ဆေးပါ။");
-    if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။");
-    if (status === 404) throw new Error("သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။");
-    if (status === 400) throw new Error("AI Provider က request သို့မဟုတ် JSON Schema ကို လက်မခံပါ။ Model ၏ structured-output support ကို စစ်ဆေးပါ။");
+    if (status === 429) throw new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။", { cause: e });
+    if (status === 402) throw new Error("ရွေးချယ်ထားသော AI Provider ၏ quota သို့မဟုတ် billing limit မလုံလောက်ပါ။ Provider account ၏ အသုံးပြုမှုကန့်သတ်ချက်ကို စစ်ဆေးပါ။", { cause: e });
+    if (status === 401 || status === 403) throw new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။", { cause: e });
+    if (status === 404) throw new Error("သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။", { cause: e });
+    if (status === 400) throw new Error("AI Provider က request သို့မဟုတ် JSON Schema ကို လက်မခံပါ။ Model ၏ structured-output support ကို စစ်ဆေးပါ။", { cause: e });
     if (status === 524) {
-      throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
+      throw new Error("AI အဖြေပြန်ရန် အချိန်ကြာနေပါသည်။ ၃၀ စက္ကန့်အတွင်း မတုံ့ပြန်သဖြင့် request ကို ရပ်လိုက်ပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။", { cause: e });
     }
     if (status === 500 || status === 502 || status === 503 || status === 504) {
-      throw new Error("AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။");
+      throw new Error("AI Provider ဝန်ဆောင်မှုဘက်တွင် ယာယီပြဿနာရှိနေပါသည်။ ခဏစောင့်ပြီး ပြန်ကြိုးစားပါ။", { cause: e });
     }
-    if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။");
+    if (e instanceof SyntaxError) throw new Error("AI က ပြန်ပေးသော JSON အဖြေကို ဖတ်မရပါ။ ထပ်မံကြိုးစားပါ။", { cause: e });
 
     const rawMessage = typeof err?.message === "string" ? err.message : "";
     const safeMessage = rawMessage
@@ -1552,7 +1552,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       ? `AI request မအောင်မြင်ပါ (HTTP ${status})။ ${safeMessage || "Provider error"}`
       : safeMessage
         ? `AI ချိတ်ဆက်မှု မအောင်မြင်ပါ: ${safeMessage}`
-        : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။");
+        : "AI မှ အဖြေမရပါ။ Server log တွင် အသေးစိတ်အကြောင်းရင်းကို စစ်ဆေးရန် လိုအပ်ပါသည်။", { cause: e });
   }
 }
 
