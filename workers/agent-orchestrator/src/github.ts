@@ -5,6 +5,7 @@
 // Code-changing capabilities arrive in M2 behind the same policy checks.
 
 import type { Env } from "./types";
+import { isApprovalComment } from "./policy";
 
 export interface GitHubIssue {
   number: number;
@@ -123,8 +124,9 @@ export async function prCheckSummary(env: Env, prNumber: number): Promise<{ tota
 
 export async function issueHasTrustedApproval(env: Env, issueNumber: number, trustedCsv: string): Promise<boolean> {
   const comments = await githubFetch<GitHubComment[]>(env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`);
-  const trusted = trustedCsv.split(",").map((x) => x.trim().toLowerCase());
-  return comments.some((c) => trusted.includes((c.user?.login ?? "").toLowerCase()) && (c.body ?? "").includes("/agent approve"));
+  // isApprovalComment excludes the Worker's own marker comments and
+  // requires the command on its own line (issue #670 bypass fix).
+  return comments.some((c) => isApprovalComment(c.body, c.user?.login, trustedCsv));
 }
 
 export async function listRepoFiles(env: Env): Promise<string[]> {
