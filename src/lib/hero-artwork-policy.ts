@@ -46,10 +46,10 @@ export function attachMatchingHeroImageCandidate<T>(
   const result = clearUnverifiedHeroArtwork(value);
   if (!result || typeof result !== "object" || Array.isArray(result)) return result;
   const record = result as Record<string, unknown>;
-  const game = identity?.game ?? (typeof record.game === "string" ? record.game : "");
-  const hero = identity?.hero ?? (typeof record.hero === "string" ? record.hero : "");
+  const game = identity?.game ?? (typeof record['game'] === "string" ? record['game'] : "");
+  const hero = identity?.hero ?? (typeof record['hero'] === "string" ? record['hero'] : "");
   if (!game || !hero) return result;
-  record.heroImageUrl = selectHeroImageCandidate(game, hero, candidates);
+  record['heroImageUrl'] = selectHeroImageCandidate(game, hero, candidates);
   return result;
 }
 
@@ -57,12 +57,12 @@ export function attachMatchingHeroImageCandidate<T>(
 export function clearUnverifiedHeroArtwork<T>(value: T): T {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const record = value as Record<string, unknown>;
-  if ("heroImageUrl" in record) record.heroImageUrl = "";
+  if ("heroImageUrl" in record) record['heroImageUrl'] = "";
   for (const key of ["skills", "buildItems"]) {
     if (!Array.isArray(record[key])) continue;
     for (const entry of record[key] as unknown[]) {
       if (entry && typeof entry === "object" && !Array.isArray(entry)) {
-        (entry as Record<string, unknown>).imageUrl = "";
+        (entry as Record<string, unknown>)['imageUrl'] = "";
       }
     }
   }

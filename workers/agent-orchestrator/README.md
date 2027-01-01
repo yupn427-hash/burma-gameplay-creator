@@ -43,7 +43,21 @@ All of these must allow a run before anything happens:
 - `agent_config.agents_enabled` in Supabase is `true` (boolean or the
   string `"true"`; seeded `false`, flipping it back is the instant kill
   switch)
-- `AGENT_MODE` is `"dry_run"`
+- Effective mode: Worker `AGENT_MODE` **and** Supabase `agent_mode` must
+  both be `"implement"` for code changes; a mismatch downgrades to
+  `dry_run` (never the reverse). `GET /health` and `GET /status` report
+  `mode`, `worker_mode`, `config_mode`, and `mode_mismatch`. After merging
+  the mode-resolution fix, set `agent_mode` to `"implement"` in Supabase
+  before enabling the team, or it will plan only.
+- Approval gate: a trusted human must post `/agent approve` on its own
+  line (or the `agent:approved` label). The Worker's own comments carry
+  orchestrator markers and can never approve; the intake confirmation
+  deliberately never contains the literal command (issue #670).
+- Intake file validation: Gemini-chosen target files are checked against
+  real contents — dead redirect-only routes, hallucinated paths, and
+  files with no keyword overlap with the task are rejected and conversion
+  retries once with feedback, then fails safe. A sibling test file is
+  added for `src/lib/` behaviour changes.
 - Today's Gemini usage is under the daily cap
   (`agent_config.gemini_daily_cap`, default 50)
 - Concurrency is 1: at most one issue per cron run, with a task lock and

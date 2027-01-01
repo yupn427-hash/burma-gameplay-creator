@@ -8,7 +8,7 @@ import { useTask, useCancelableAction } from "@/lib/use-task";
 import { LanguageSwitch, PageHeader, Result, RunButton, seo, type ResultLanguage } from "@/components/app/ui";
 
 export const Route = createFileRoute("/ideas")({
-  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search.game === "string" ? search.game : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({ game: typeof search['game'] === "string" ? search['game'] : "" }),
   head: () => seo("Smart Content Studio", "Gaming creators အတွက် Idea, Script, Caption နှင့် Hashtag များကို တစ်နေရာတည်း ဖန်တီးပါ"),
   component: Page,
 });

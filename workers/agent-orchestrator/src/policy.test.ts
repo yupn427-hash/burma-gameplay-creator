@@ -241,3 +241,94 @@ describe("natural-language intake", () => {
     assert.ok(sanitizeConvertedTask({ title: "T", summary: "S", target_files: ["docs/a.md"], acceptance: ["ok"] }));
   });
 });
+
+import {
+  isApprovalComment, buildIntakeConfirmation, resolveEffectiveMode,
+  isDeadRedirectRoute, validateConvertedFiles, withPreferredTestFile, INTAKE_MARKER,
+} from "./policy.ts";
+describe("approval gate (issue #670 bypass)", () => {
+  const trusted = "yupn427-hash";
+  it("Worker intake confirmation can never approve itself", () => {
+    const comment = buildIntakeConfirmation({
+      title: "Deduplicate Hashtags", summary: "S",
+      target_files: ["src/lib/x.ts"], acceptance: [],
+    });
+    assert.equal(comment.includes("/agent approve"), false);
+    assert.equal(isApprovalComment(comment, "yupn427-hash", trusted), false);
+  });
+  it("old-style confirmation mentioning the command in a sentence does not approve", () => {
+    const old = `${INTAKE_MARKER}\n## နားလည်ပါပြီ ✅\nမှန်ရင် \`/agent approve\` လို့ comment ပေးပါ။`;
+    assert.equal(isApprovalComment(old, "yupn427-hash", trusted), false);
+    // Even without the marker, a mid-sentence mention is not a command line.
+    assert.equal(isApprovalComment("မှန်ရင် `/agent approve` လို့ comment ပေးပါ။", "yupn427-hash", trusted), false);
+  });
+  it("human command on its own line approves; untrusted does not", () => {
+    assert.equal(isApprovalComment("/agent approve", "yupn427-hash", trusted), true);
+    assert.equal(isApprovalComment("ok\n/agent approve\nthanks", "Yupn427-Hash", trusted), true);
+    assert.equal(isApprovalComment("/agent approve", "random-contributor", trusted), false);
+    assert.equal(isApprovalComment("/agent approve please", "yupn427-hash", trusted), false);
+  });
+});
+
+describe("resolveEffectiveMode", () => {
+  it("implement only when Worker and Supabase agree", () => {
+    assert.deepEqual(resolveEffectiveMode("implement", "implement"), { mode: "implement", mismatch: false });
+    assert.deepEqual(resolveEffectiveMode("implement", "dry_run"), { mode: "dry_run", mismatch: true });
+    assert.deepEqual(resolveEffectiveMode("dry_run", "implement"), { mode: "dry_run", mismatch: true });
+    assert.deepEqual(resolveEffectiveMode("dry_run", "dry_run"), { mode: "dry_run", mismatch: false });
+  });
+  it("missing config falls back to Worker var; bad worker mode disables", () => {
+    assert.deepEqual(resolveEffectiveMode("implement", null), { mode: "implement", mismatch: false });
+    assert.deepEqual(resolveEffectiveMode("bogus", "implement"), { mode: "disabled", mismatch: false });
+  });
+});
+
+describe("converted file validation (issue #670 file guessing)", () => {
+  const deadRoute = [
+    'import { createFileRoute, redirect } from "@tanstack/react-router";',
+    'export const Route = createFileRoute("/captions")({',
+    '  beforeLoad: () => { throw redirect({ to: "/ideas" }); },',
+    "  component: () => null,",
+    "});",
+  ].join("\n");
+  const task = {
+    title: "Deduplicate and Normalize Hashtags in Captions",
+    summary: "Remove duplicate hashtags case-insensitively, keep first form.",
+    target_files: ["src/routes/captions.tsx", "src/lib/use-task.ts"],
+    acceptance: [],
+  };
+  it("detects dead redirect routes", () => {
+    assert.equal(isDeadRedirectRoute("src/routes/captions.tsx", deadRoute), true);
+    assert.equal(isDeadRedirectRoute("src/routes/ideas.tsx", "export const x = () => <div/>"), false);
+  });
+  it("rejects the exact #670 picks: dead route + unrelated file", () => {
+    const problems = validateConvertedFiles(
+      task,
+      ["src/routes/captions.tsx", "src/lib/use-task.ts"],
+      new Map([
+        ["src/routes/captions.tsx", deadRoute],
+        ["src/lib/use-task.ts", "export function useTask() { return useState(0); }"],
+      ]),
+    );
+    assert.equal(problems.length, 2);
+    assert.ok(problems[0].includes("dead redirect"));
+    assert.ok(problems[1].includes("no evidence"));
+  });
+  it("accepts a relevant file and rejects hallucinated paths", () => {
+    const good = { ...task, target_files: ["src/lib/caption-hashtags.ts"] };
+    assert.deepEqual(validateConvertedFiles(
+      good, ["src/lib/caption-hashtags.ts"],
+      new Map([["src/lib/caption-hashtags.ts", "export const dedupeHashtags = (caption: string) => caption;"]]),
+    ), []);
+    const hallucinated = { ...task, target_files: ["src/lib/does-not-exist.ts"] };
+    assert.ok(validateConvertedFiles(hallucinated, [], new Map()).length > 0);
+  });
+  it("adds a sibling test file for lib behaviour changes", () => {
+    const withTest = withPreferredTestFile(
+      { ...task, target_files: ["src/lib/caption-hashtags.ts"] }, ["src/lib/caption-hashtags.ts"],
+    );
+    assert.deepEqual(withTest.target_files, ["src/lib/caption-hashtags.ts", "src/lib/caption-hashtags.test.ts"]);
+    const already = withPreferredTestFile(withTest, []);
+    assert.equal(already.target_files.length, 2);
+  });
+});
