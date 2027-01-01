@@ -12,3 +12,5 @@ Allow: /
 
 User-agent: *
 Allow: /
+
+Sitemap: https://burma-gameplay-creator.yupn427.workers.dev/sitemap.xml
