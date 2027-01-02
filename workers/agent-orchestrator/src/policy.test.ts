@@ -663,15 +663,15 @@ describe("multi-edit + import check 2027-01-02 (#692)", () => {
   });
 });
 
-describe("reviewer import checklist (2027-01-02)", () => {
-  it("lists exports and imports per file for one-by-one check", () => {
+describe("reviewer checklist short (Abigail 2027-01-02)", () => {
+  it("states deterministic checks passed, lists files/exports briefly", () => {
     const out = reviewerImportChecklist([
       { path: "src/lib/a.ts", content: "export function cleanX(s: string) { return s; }" },
-      { path: "src/lib/a.test.ts", content: 'import { other } from "./a"; cleanX("x");' },
+      { path: "src/lib/a.test.ts", content: 'import { cleanX } from "./a"; cleanX("x");' },
     ]);
-    assert.ok(out.includes("check EVERY line one by one"));
-    assert.ok(out.includes("src/lib/a.ts: exports [cleanX]"));
-    assert.ok(out.includes("src/lib/a.test.ts: exports [none]; imports [other]"));
+    assert.ok(out.includes("Deterministic checks already PASSED"));
+    assert.ok(out.includes("src/lib/a.ts (exports: cleanX)"));
+    assert.ok(out.split("\n").length <= 3);
   });
 });
 
@@ -817,5 +817,75 @@ describe("audit P2: path allowlist + final size", () => {
       [{ path: "src/big.ts", mode: "append", content: "y".repeat(100) }],
       ["src/big.ts"], current);
     assert.ok(problems.some((p) => p.includes("final file too large")), problems.join(";"));
+  });
+});
+
+import { deterministicFileProblems, extractImportsWithSource, buildReviewDiff as buildDiff2, validateFileEdits as validateEdits3 } from "./policy.ts";
+describe("deterministic pre-reviewer checks + unified diff (Abigail 2027-01-02)", () => {
+  it("unified diff: separate hunks with context, unchanged middle omitted", () => {
+    const before = Array.from({ length: 30 }, (_, i) => `line${i + 1}`).join("\n");
+    const after = before.replace("line2", "LINE2").replace("line28", "LINE28");
+    const diff = buildDiff2("src/a.ts", before, after);
+    assert.equal((diff.match(/^@@ /gm) ?? []).length, 2);
+    assert.ok(diff.includes("- line2") && diff.includes("+ LINE2"));
+    assert.ok(diff.includes("  line1") && diff.includes("  line30"));
+    assert.ok(!diff.includes("line15"));
+  });
+  it("new file diff is added lines, not excerpt", () => {
+    const diff = buildDiff2("src/new.ts", null, "export const x = 1;\n");
+    assert.ok(diff.includes("+ export const x = 1;"));
+  });
+  it("duplicate definitions, exports, imports detected exactly", () => {
+    const f = { path: "src/lib/a.ts", content: [
+      'import { x } from "./b";',
+      'import { y } from "./b";',
+      "export function clean(s: string) { return s; }",
+      "export function clean(s: string) { return s.trim(); }",
+    ].join("\n") };
+    const problems = deterministicFileProblems(f, []);
+    assert.ok(problems.some((p) => p.includes("duplicate definition: clean")), problems.join(";"));
+    assert.ok(problems.some((p) => p.includes("duplicate export: clean")), problems.join(";"));
+    assert.ok(problems.some((p) => p.includes('imports from "./b" more than once')), problems.join(";"));
+  });
+  it("typo import against sibling exports detected with exact names", () => {
+    const siblings = [{ path: "src/lib/a.ts", content: "export function cleanCaption(s: string) { return s; }" }];
+    const f = { path: "src/lib/a.test.ts", content: 'import { cleanCaptions } from "./a";' };
+    const problems = deterministicFileProblems(f, siblings);
+    assert.ok(problems.some((p) => p.includes("unknown import: cleanCaptions") && p.includes("cleanCaption")), problems.join(";"));
+    const ok = deterministicFileProblems(
+      { path: "src/lib/a.test.ts", content: 'import { cleanCaption } from "./a";' }, siblings);
+    assert.deepEqual(ok, []);
+  });
+  it("duplicate test titles and merge markers detected", () => {
+    const f = { path: "src/lib/a.test.ts", content: 'it("works", () => {});\nit("works", () => {});' };
+    assert.ok(deterministicFileProblems(f, []).some((p) => p.includes("duplicate test title")));
+    const g = { path: "src/lib/a.ts", content: "<<<<<<< HEAD\nconst x = 1;" };
+    assert.ok(deterministicFileProblems(g, []).some((p) => p.includes("merge conflict")));
+  });
+  it("validateFileEdits blocks new deterministic problems, ignores pre-existing", () => {
+    const current = [{ path: "src/lib/a.ts", content: "export function clean(s: string) { return s; }\n" }];
+    const dup = validateEdits3(
+      [{ path: "src/lib/a.ts", mode: "append", content: "export function clean(s: string) { return s.trim(); }\n" }],
+      ["src/lib/a.ts"], current);
+    assert.ok(dup.some((p) => p.includes("duplicate definition: clean")), dup.join(";"));
+    const preExisting = [{ path: "src/lib/a.ts", content: "export function clean(s: string) { return s; }\nexport function clean(s: string) { return s; }\n" }];
+    const unrelated = validateEdits3(
+      [{ path: "src/lib/a.ts", mode: "append", content: "export const extra = 1;\n" }],
+      ["src/lib/a.ts"], preExisting);
+    assert.ok(!unrelated.some((p) => p.includes("duplicate")), unrelated.join(";"));
+    const todo = validateEdits3(
+      [{ path: "src/lib/a.ts", mode: "append", content: "// TODO: finish this\nexport const extra = 1;\n" }],
+      ["src/lib/a.ts"], current);
+    assert.ok(todo.some((p) => p.includes("TODO")), todo.join(";"));
+  });
+  it("import spec extraction handles default, named, namespace, type", () => {
+    const specs = extractImportsWithSource([
+      'import React, { useState as us } from "react";',
+      'import type { Foo } from "./foo";',
+      'import * as util from "./util";',
+    ].join("\n"));
+    assert.deepEqual(specs[0], { names: ["useState"], defaultName: "React", source: "react" });
+    assert.deepEqual(specs[1].names, ["Foo"]);
+    assert.deepEqual(specs[2].names, ["util"]);
   });
 });
