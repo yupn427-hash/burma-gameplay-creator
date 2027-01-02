@@ -113,13 +113,42 @@ export async function findOpenPr(env: Env, branch: string): Promise<{ number: nu
 export async function createDraftPr(env: Env, branch: string, title: string, body: string): Promise<{ number: number; html_url: string }> {
   return githubFetch(env, `${repoPath(env)}/pulls`, { method: "POST", body: JSON.stringify({ title, body, head: branch, base: "main", draft: true }) });
 }
-export async function prCheckSummary(env: Env, prNumber: number): Promise<{ total: number; completed: number; failed: number; pending: number }> {
+export interface PrCheckSummary {
+  total: number; completed: number; failed: number; pending: number;
+  failedChecks: Array<{
+    name: string; conclusion: string | null; detailsUrl: string | null;
+    outputTitle: string | null; outputSummary: string | null; outputText: string | null;
+    annotations: Array<{ path?: string; startLine?: number; title?: string; message?: string }>;
+  }>;
+}
+export async function prCheckSummary(env: Env, prNumber: number): Promise<PrCheckSummary> {
   const pr = await githubFetch<{ head: { sha: string } }>(env, `${repoPath(env)}/pulls/${prNumber}`);
-  const r = await githubFetch<{ check_runs: Array<{ status: string; conclusion: string | null }> }>(env, `${repoPath(env)}/commits/${pr.head.sha}/check-runs?per_page=100`);
+  interface CheckRun { id: number; name: string; status: string; conclusion: string | null; details_url?: string | null;
+    output?: { title?: string | null; summary?: string | null; text?: string | null; annotations_count?: number } }
+  const r = await githubFetch<{ check_runs: CheckRun[] }>(env, `${repoPath(env)}/commits/${pr.head.sha}/check-runs?per_page=100`);
   const runs = r.check_runs;
+  const failedRuns = runs.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? ""));
+  // Exact error detail for self-heal: annotations carry file:line + message.
+  const failedChecks: PrCheckSummary["failedChecks"] = [];
+  for (const run of failedRuns.slice(0, 4)) {
+    let annotations: PrCheckSummary["failedChecks"][number]["annotations"] = [];
+    try {
+      const ann = await githubFetch<Array<{ path?: string; start_line?: number; title?: string; message?: string }>>(
+        env, `${repoPath(env)}/check-runs/${run.id}/annotations?per_page=20`);
+      annotations = ann.slice(0, 10).map((a) => ({ path: a.path, startLine: a.start_line, title: a.title, message: a.message }));
+    } catch { /* annotations are best-effort; output excerpt still helps */ }
+    failedChecks.push({
+      name: run.name, conclusion: run.conclusion, detailsUrl: run.details_url ?? null,
+      outputTitle: run.output?.title ?? null,
+      outputSummary: run.output?.summary?.slice(0, 1500) ?? null,
+      outputText: run.output?.text?.slice(0, 3000) ?? null,
+      annotations,
+    });
+  }
   return { total: runs.length, completed: runs.filter((x) => x.status === "completed").length,
-    failed: runs.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? "")).length,
-    pending: runs.filter((x) => x.status !== "completed").length };
+    failed: failedRuns.length,
+    pending: runs.filter((x) => x.status !== "completed").length,
+    failedChecks };
 }
 
 export async function issueHasTrustedApproval(env: Env, issueNumber: number, trustedCsv: string): Promise<boolean> {

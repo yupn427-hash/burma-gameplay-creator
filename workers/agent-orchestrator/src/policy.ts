@@ -647,7 +647,7 @@ export function retryFeedback(
 ): string {
   if (!existing?.last_error) return "";
   if (existing.state !== "fix_needed" && existing.state !== "failed") return "";
-  return existing.last_error.slice(0, 1500);
+  return existing.last_error.slice(0, MAX_FEEDBACK_CHARS);
 }
 
 /** True when retries are exhausted and the task must stop and report
@@ -680,4 +680,81 @@ export function reviewFileExcerpt(path: string, content: string): string {
     src.slice(0, 4000) +
     `\n... [${src.length - 12000} chars omitted in this excerpt only] ...\n` +
     src.slice(-8000);
+}
+
+// ---- Exact feedback 2027-01-02: reviewer/QA must state the exact error ----
+// Live test #678: QA feedback was only "1/4 checks failed", so self-heal
+// guessed, renamed a helper, and broke the test import. Feedback must
+// name the failing check, file, line and error text so the fix is exact.
+export const MAX_FEEDBACK_CHARS = 3500;
+
+export interface FailedCheckDetail {
+  name: string;
+  conclusion: string | null;
+  detailsUrl?: string | null;
+  outputTitle?: string | null;
+  outputSummary?: string | null;
+  outputText?: string | null;
+  annotations?: Array<{ path?: string; startLine?: number; title?: string; message?: string }>;
+}
+
+/** Lines from CI output that look like errors, capped. Keeps the exact
+ * failing test/file/line text instead of a vague count. */
+export function extractErrorLines(text: string, maxLines = 12): string[] {
+  const lines = (text ?? "").replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const hit = /(fail|error|✕|×|expected|received|assert|not ok|exception|cannot find|is not defined|no such|lint|warning.*rule)/i;
+  const picked = lines.filter((l) => hit.test(l));
+  return (picked.length ? picked : lines.slice(-maxLines)).slice(0, maxLines)
+    .map((l) => l.slice(0, 300));
+}
+
+/** Exact QA feedback for self-heal: which check failed, annotations with
+ * file:line, and error excerpt. Capped at MAX_FEEDBACK_CHARS. */
+export function formatQaFeedback(
+  prNumber: number,
+  checks: { total: number; failed: number },
+  failedChecks: FailedCheckDetail[] = [],
+): string {
+  const lines = [
+    `QA checks failed on PR #${prNumber}: ${checks.failed}/${checks.total} failed.`,
+    "Fix ONLY the exact errors below. Do not rename helpers, functions or imports that are not named in an error.",
+  ];
+  for (const c of failedChecks.slice(0, 4)) {
+    lines.push("", `Failed check: ${c.name} (conclusion: ${c.conclusion ?? "unknown"})`);
+    if (c.detailsUrl) lines.push(`Details: ${c.detailsUrl}`);
+    for (const a of (c.annotations ?? []).slice(0, 10)) {
+      const loc = a.path ? `${a.path}${a.startLine ? `:${a.startLine}` : ""}` : "(no file)";
+      lines.push(`- ${loc} ${a.title ? `[${a.title}] ` : ""}${(a.message ?? "").slice(0, 300)}`);
+    }
+    const excerpt = extractErrorLines([c.outputTitle, c.outputSummary, c.outputText].filter(Boolean).join("\n"));
+    if (excerpt.length) lines.push("Error excerpt:", ...excerpt.map((l) => `  ${l}`));
+  }
+  if (!failedChecks.length)
+    lines.push("No check detail was available from the API; inspect the PR checks and fix the failing job only.");
+  return lines.join("\n").slice(0, MAX_FEEDBACK_CHARS);
+}
+
+/** Reviewer BLOCK findings must be exact: a target file location and a
+ * "Fix:" instruction. Vague/malformed BLOCKs still BLOCK (fail closed)
+ * but are flagged so self-heal knows the location was not stated. */
+export function assessReviewFeedback(
+  markdown: string,
+  targetFiles: string[],
+): { verdict: "PASS" | "BLOCK"; exact: boolean; feedback: string } {
+  const verdict = parseReviewVerdict(markdown);
+  const body = (markdown ?? "").trim();
+  if (verdict === "PASS") return { verdict, exact: true, feedback: body.slice(0, MAX_FEEDBACK_CHARS) };
+  const mentionsFile = targetFiles.some((f) => body.includes(f));
+  const hasFix = /\bfix\s*:/i.test(body);
+  const exact = mentionsFile && hasFix;
+  const feedback = exact
+    ? body.slice(0, MAX_FEEDBACK_CHARS)
+    : [
+        body.slice(0, 2000),
+        "",
+        "NOTE: reviewer BLOCK did not state an exact file location and Fix: instruction.",
+        `Inspect ONLY these target files for the problem described above: ${targetFiles.join(", ")}.`,
+        "Fix only that problem. Do not rename helpers, functions or imports.",
+      ].join("\n").slice(0, MAX_FEEDBACK_CHARS);
+  return { verdict, exact, feedback };
 }
