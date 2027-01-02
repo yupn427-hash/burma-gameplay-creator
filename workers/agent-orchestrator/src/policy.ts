@@ -784,3 +784,94 @@ export function assessReviewFeedback(
       ].join("\n").slice(0, MAX_FEEDBACK_CHARS);
   return { verdict, exact, feedback };
 }
+
+// ---- Lesson storage, relevance selection, wrong-lesson guard ----
+// Lessons are stored unlimited in Supabase (agent_events). Showing them
+// is the scarce resource: only lessons relevant to THIS task (or pinned
+// human-taught lessons) enter a prompt. If nothing is relevant, show
+// nothing — a wrong lesson is worse than no lesson (Abigail 2027-01-02).
+export interface LessonRecord { lesson: string; source?: string; pinned?: boolean }
+export const LESSON_PROMPT_CAP = 12;
+export const LESSON_PROMPT_CHAR_CAP = 3000;
+export const LESSON_PINNED_CAP = 5;
+export const LESSON_RELEVANCE_THRESHOLD = 4;
+
+const LESSON_STOPWORDS = new Set(["the","and","for","with","from","that","this","issue","agent","task","files","file","when","then","into","must","should","verify","locally","plan","passed","failed","first","try","checks","check","using","use","used","not","are","was","were","has","have","will","can","all","any","per","via"]);
+export function lessonTokens(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9\u1000-\u109f]+/)) {
+    const t = raw.trim();
+    const stem = t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t;
+    if (stem.length >= 4 && !LESSON_STOPWORDS.has(stem)) out.add(stem);
+  }
+  return out;
+}
+export function normalizeLesson(lesson: string): string {
+  return lesson.toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/g, "").trim();
+}
+/** Exact-format lesson: area/file, the mistake, how to avoid/fix it. */
+export function formatExactLesson(area: string, mistake: string, fix: string): string {
+  return `[${area}] Mistake: ${mistake} Fix: ${fix}`.slice(0, 500);
+}
+/** Drop exact and near-duplicate lessons (token overlap >= 85%). */
+export function dedupeLessons(records: LessonRecord[]): LessonRecord[] {
+  const kept: Array<{ rec: LessonRecord; norm: string; tokens: Set<string> }> = [];
+  for (const rec of records) {
+    const lesson = rec.lesson?.trim();
+    if (!lesson) continue;
+    const norm = normalizeLesson(lesson);
+    const tokens = lessonTokens(lesson);
+    const dup = kept.some((k) => k.norm === norm || (tokens.size > 0 && k.tokens.size > 0 &&
+      [...tokens].filter((t) => k.tokens.has(t)).length / Math.max(tokens.size, k.tokens.size) >= 0.85));
+    if (!dup) kept.push({ rec: { ...rec, lesson }, norm, tokens });
+  }
+  return kept.map((k) => k.rec);
+}
+export interface SelectedLesson { lesson: string; score: number; pinned: boolean }
+export function scoreLessonRelevance(rec: LessonRecord, taskText: string, targetFiles: string[]): number {
+  const lesson = rec.lesson.toLowerCase();
+  let score = 0;
+  for (const f of targetFiles) {
+    const path = f.toLowerCase();
+    const base = path.split("/").pop() ?? "";
+    const stem = base.replace(/\.(test|spec)\./, ".").replace(/\.[^.]+$/, "");
+    if (lesson.includes(path)) score += 10;
+    else if (base && lesson.includes(base)) score += 6;
+    else if (stem.length >= 4 && lesson.includes(stem)) score += 5;
+    const dir = path.split("/").slice(0, -1).join("/");
+    if (dir.split("/").length >= 3 && lesson.includes(dir)) score += 4; // src/lib alone is too generic to prove relevance
+    if (/\.test\.|\.spec\./.test(path) && /\btest/.test(lesson)) score += 3;
+  }
+  const taskTokens = lessonTokens(taskText + " " + targetFiles.join(" "));
+  const overlap = [...lessonTokens(rec.lesson)].filter((t) => taskTokens.has(t));
+  score += Math.min(overlap.length, 4) * 2;
+  return score;
+}
+/**
+ * Select lessons for one task. Pinned/human-taught lessons are always
+ * eligible (capped). Others must clear the relevance threshold — recent
+ * but unrelated lessons are never shown. Total count and chars capped.
+ */
+export function selectRelevantLessons(
+  records: LessonRecord[], taskText: string, targetFiles: string[],
+  opts: { cap?: number; charCap?: number; threshold?: number } = {},
+): SelectedLesson[] {
+  const cap = opts.cap ?? LESSON_PROMPT_CAP;
+  const charCap = opts.charCap ?? LESSON_PROMPT_CHAR_CAP;
+  const threshold = opts.threshold ?? LESSON_RELEVANCE_THRESHOLD;
+  const scored = dedupeLessons(records).map((rec) => {
+    const pinned = rec.pinned === true || rec.source === "human_learn";
+    return { lesson: rec.lesson, pinned, score: scoreLessonRelevance(rec, taskText, targetFiles) };
+  }).filter((s) => s.pinned || s.score >= threshold);
+  scored.sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.score - a.score);
+  const out: SelectedLesson[] = [];
+  let chars = 0; let pinnedCount = 0;
+  for (const s of scored) {
+    if (out.length >= cap) break;
+    if (s.pinned && pinnedCount >= LESSON_PINNED_CAP) continue;
+    if (chars + s.lesson.length > charCap && out.length > 0) continue;
+    out.push(s); chars += s.lesson.length;
+    if (s.pinned) pinnedCount++;
+  }
+  return out;
+}

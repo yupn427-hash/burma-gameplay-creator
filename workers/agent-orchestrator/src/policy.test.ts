@@ -11,7 +11,7 @@ import {
   isConfigEnabled,
   isPathAllowed,
   isTrustedAuthor,
-  parseTargetFiles,
+  parseTargetFiles, selectRelevantLessons, dedupeLessons, formatExactLesson, scoreLessonRelevance,
   normalizeSupabaseUrl,
   shouldRetryTask,
   shouldSelfHeal,
@@ -552,5 +552,49 @@ describe("/agent learn", () => {
     assert.match(c, /learn-comment:42/);
     assert.equal(c.includes("/agent approve"), false);
     assert.equal(isApprovalComment(c, "yupn427-hash", trusted), false);
+  });
+});
+
+describe("lesson relevance selection", () => {
+  const lessons = [
+    { lesson: "[src/lib/recap-studio.test.ts] Mistake: require() used Fix: use ESM import in tests" },
+    { lesson: "[src/routes/voiceover.tsx] Mistake: audio preview broken Fix: check WAV decode" },
+    { lesson: "caption space cleanup helper normalize whitespace" },
+    { lesson: "human rule always write Burmese comments", source: "human_learn" },
+  ];
+  it("shows only task-relevant lessons, not recent unrelated ones", () => {
+    const sel = selectRelevantLessons(lessons, "clean caption spaces", ["src/lib/recap-studio.ts", "src/lib/recap-studio.test.ts"]);
+    const texts = sel.map((l) => l.lesson);
+    assert.ok(texts.some((t) => t.includes("require()")));
+    assert.ok(texts.some((t) => t.includes("caption space")));
+    assert.equal(texts.some((t) => t.includes("voiceover")), false);
+  });
+  it("pinned human lessons always eligible, capped", () => {
+    const sel = selectRelevantLessons(lessons, "unrelated zeta topic", ["src/lib/other.ts"]);
+    assert.deepEqual(sel.map((l) => l.lesson), ["human rule always write Burmese comments"]);
+  });
+  it("no relevant lessons shows none rather than wrong ones", () => {
+    const sel = selectRelevantLessons(lessons.slice(0, 3), "zeta quantum banana", ["src/lib/other.ts"]);
+    assert.equal(sel.length, 0);
+  });
+  it("threshold: weak single keyword overlap is not enough", () => {
+    assert.ok(scoreLessonRelevance({ lesson: "caption only mention" }, "caption", ["src/lib/x.ts"]) < 4);
+  });
+  it("dedupes exact and near duplicates", () => {
+    const out = dedupeLessons([
+      { lesson: "use ESM import in tests never require" },
+      { lesson: "Use ESM import in tests, never require." },
+      { lesson: "different lesson about audio" },
+    ]);
+    assert.equal(out.length, 2);
+  });
+  it("caps count and total chars", () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ lesson: `caption lesson ${i} ${"x".repeat(200)}`, source: "human_learn" }));
+    const sel = selectRelevantLessons(many, "caption", ["src/lib/recap-studio.ts"]);
+    assert.ok(sel.length <= 12);
+    assert.ok(sel.reduce((n, l) => n + l.lesson.length, 0) <= 3200);
+  });
+  it("exact lesson format carries area, mistake, fix", () => {
+    assert.equal(formatExactLesson("src/a.ts", "import wrong", "use ESM"), "[src/a.ts] Mistake: import wrong Fix: use ESM");
   });
 });

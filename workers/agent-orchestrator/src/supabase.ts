@@ -170,9 +170,11 @@ export async function addGeminiRequests(env: Env, count: number): Promise<void> 
   });
 }
 
-export async function recentLessons(env:Env,limit=5):Promise<string[]>{
- try{const rows=await supabaseFetch<Array<{detail:{lesson?:string}}>>(env,`/agent_events?event_type=eq.lesson&select=detail&order=created_at.desc&limit=${limit}`);
- return rows.map(r=>r.detail?.lesson??"").filter(Boolean);}catch{return[];}
+/** All stored lessons (unlimited storage; relevance selection in
+ * policy.ts decides which few enter a prompt). Newest first. */
+export async function allLessons(env:Env,limit=500):Promise<Array<{lesson:string;source?:string}>>{
+ try{const rows=await supabaseFetch<Array<{detail:{lesson?:string;source?:string}}>>(env,`/agent_events?event_type=eq.lesson&select=detail&order=created_at.desc&limit=${limit}`);
+ return rows.map(r=>({lesson:r.detail?.lesson??"",source:r.detail?.source})).filter(r=>r.lesson);}catch{return[];}
 }
 export async function taskStateCounts(env:Env):Promise<Record<string,number>>{
  const rows=await supabaseFetch<Array<{state:string}>>(env,`/agent_tasks?select=state&limit=500`);
