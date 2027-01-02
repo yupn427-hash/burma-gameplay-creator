@@ -17,7 +17,7 @@
 import type { Env, ExecutionContext, ScheduledController } from "./types";
 import {
   PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
-  branchNameForIssue, hasLabel, validateImplementation,
+  branchNameForIssue, hasLabel, validateFileEdits, applyFileEdit, retryFeedback, retryCapReached, stateAfterFailure, RETRY_CAP_MARKER,
   configNumber,
   containsSecret,
   isConfigEnabled,
@@ -300,6 +300,14 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
   const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
   const attempts = (existing?.attempts ?? 0) + 1;
   const action = decideImplementAction(existing, Date.now());
+  if (action === "skip" && existing && retryCapReached(existing)) {
+    // Clear stop + report instead of looping forever (2027-01-02 upgrade).
+    if (!(await issueHasCommentContaining(env, issue.number, RETRY_CAP_MARKER))) {
+      await createIssueComment(env, issue.number, [RETRY_CAP_MARKER, "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. Last error: ${existing.last_error ?? "(none)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
+      await insertEvent(env, existing.id, "retry_cap_reached", { attempts: existing.attempts, state: existing.state });
+    }
+    return { status: "retry_cap_reached", issue: issue.number };
+  }
   if (action === "wait" || action === "skip") return null;
   if (action === "qa" && existing?.pr_number) {
     return qaPoll(env, repo, issue, existing, validation.files);
@@ -335,16 +343,23 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const current: Array<{ path: string; content: string | null }> = [];
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current, await recentLessons(env), existing?.state === 'fix_needed' ? (existing.last_error ?? '') : '');
-    const problems = validateImplementation(impl.files, validation.files);
+    const impl = await implementIssue(env, issue, planMarkdown, current, await recentLessons(env), retryFeedback(existing));
+    // Deterministic checks BEFORE the reviewer: size guard, truncation,
+    // search-replace applicability, secret scan.
+    const problems = validateFileEdits(impl.files, validation.files, current);
     if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
-    const changed = impl.files.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
+    const finalFiles = impl.files.map((e) => {
+      const applied = applyFileEdit(current.find((c) => c.path === e.path)?.content ?? null, e);
+      if ("error" in applied) throw new Error(applied.error);
+      return { path: e.path, content: applied.content };
+    });
+    const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, impl.files);
+    const review = await reviewImplementation(env, issue, finalFiles);
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
-    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 400)}`);
+    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 1400)}`);
     await ensureBranch(env, branch);
     for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
     let pr = await findOpenPr(env, branch);
@@ -363,7 +378,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     return { status: "pr_open", issue: issue.number, detail: pr.html_url };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "failed", target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 500) });
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 1500) });
     await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
     await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500) });
     return { status: "failed", issue: issue.number, detail: message };

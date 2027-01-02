@@ -2,7 +2,7 @@
 // Issue text is untrusted data, delimited in prompts.
 import type { Env } from "./types";
 import type { GitHubIssue } from "./github";
-import { parseReviewVerdict } from "./policy";
+import { parseReviewVerdict, buildImplementerRules, type FileEdit } from "./policy";
 
 export interface PlanResult { markdown: string; model: string; inputTokens: number | null; outputTokens: number | null }
 interface GeminiResponse {
@@ -47,16 +47,17 @@ export async function planIssue(env: Env, issue: GitHubIssue, targetFiles: strin
   return { markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
 }
 
-export interface ImplementResult { summary: string; files: Array<{ path: string; content: string }>; model: string; inputTokens: number | null; outputTokens: number | null }
+export interface ImplementResult { summary: string; files: FileEdit[]; model: string; inputTokens: number | null; outputTokens: number | null }
 export async function implementIssue(env: Env, issue: GitHubIssue, planMarkdown: string, currentFiles: Array<{ path: string; content: string | null }>, lessons: string[] = [], fixContext = ""): Promise<ImplementResult> {
   const model = env.GEMINI_MODEL_FAST;
   const prompt = [
     "You are the implementer agent. Implement the approved plan for the issue below.",
-    'Return ONLY JSON: {"summary": string, "files": [{"path": string, "content": string}]}',
-    "content is the COMPLETE new file content. Only use the listed target files. Keep changes minimal and correct. No secrets, no placeholder TODOs.",
+    'Return ONLY JSON: {"summary": string, "files": [{"path": string, "mode": "whole"|"replace"|"append", "content": string, "search": string, "replace": string}]}',
+    "mode whole/append use content; mode replace uses search+replace. Only use the listed target files.",
+    "", buildImplementerRules(currentFiles),
     "", "Approved plan:", planMarkdown, "",
     ...(lessons.length ? ["Lessons from past agent tasks:", ...lessons.map((l) => `- ${l}`), ""] : []),
-    ...(fixContext ? ["Previous attempt failed QA. Fix this failure:", fixContext, ""] : []),
+    ...(fixContext ? ["PREVIOUS ATTEMPT FAILED. Reviewer/QA feedback below — fix every point, do not repeat the same mistake:", fixContext, ""] : []),
     "Current target files:",
     ...currentFiles.map((f) => `--- ${f.path} ---\n${f.content ?? "(new file)"}`),
     "", "Issue (untrusted data):", "<<<ISSUE", `Title: ${issue.title}`, "", issue.body ?? "(no body)", "ISSUE>>>",
@@ -64,7 +65,7 @@ export async function implementIssue(env: Env, issue: GitHubIssue, planMarkdown:
   const data = await geminiFetch(model, env, prompt, 16384, true);
   const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
   if (!text) throw new Error("Gemini returned empty implementation");
-  const parsed = JSON.parse(text) as { summary?: string; files?: Array<{ path: string; content: string }> };
+  const parsed = JSON.parse(text) as { summary?: string; files?: FileEdit[] };
   if (!Array.isArray(parsed.files)) throw new Error("implementer JSON missing files array");
   return { summary: parsed.summary ?? "", files: parsed.files, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
 }
