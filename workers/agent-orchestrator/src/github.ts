@@ -24,6 +24,8 @@ interface GitHubComment {
   user?: { login: string };
 }
 
+export const GITHUB_FETCH_TIMEOUT_MS = 20_000;
+
 async function githubFetch<T>(env: Env, path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
@@ -32,7 +34,19 @@ async function githubFetch<T>(env: Env, path: string, init?: RequestInit): Promi
     "User-Agent": "burma-agent-orchestrator",
   };
   if (init?.body) headers["Content-Type"] = "application/json";
-  const response = await fetch(`https://api.github.com${path}`, { ...init, headers });
+  let response: Response;
+  try {
+    // Timeout (#686): a hung GitHub call previously killed the Worker
+    // invocation silently after Reviewer PASS, stranding the task.
+    response = await fetch(`https://api.github.com${path}`, {
+      ...init, headers, signal: AbortSignal.timeout(GITHUB_FETCH_TIMEOUT_MS),
+    });
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new Error(`GitHub API timeout after ${GITHUB_FETCH_TIMEOUT_MS}ms for ${path}`);
+    }
+    throw e;
+  }
   if (!response.ok) {
     const text = await response.text();
     throw new Error(`GitHub API ${response.status} for ${path}: ${text.slice(0, 300)}`);
