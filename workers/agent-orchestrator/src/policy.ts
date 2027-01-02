@@ -519,7 +519,7 @@ export function detectTruncation(path: string, content: string, currentContent?:
   const problems: string[] = [];
   if (!/\.[tj]sx?$/.test(path)) return problems;
   const src = content ?? "";
-  let depth = { "{": 0, "(": 0, "[": 0 };
+  const depth = { "{": 0, "(": 0, "[": 0 };
   let state: "code" | "single" | "double" | "template" | "line" | "block" = "code";
   for (let i = 0; i < src.length; i++) {
     const c = src[i], n = src[i + 1] ?? "";
