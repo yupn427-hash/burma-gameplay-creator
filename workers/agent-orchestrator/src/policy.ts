@@ -481,6 +481,15 @@ export function validateConvertedFiles(
     // Platform names and generic verbs are weak evidence: a file needs
     // at least two distinct strong (domain) keyword overlaps, or one
     // long specific domain term (e.g. "hashtag", "caption").
+    const stem = (file.split("/").pop() ?? "").replace(/\.[^.]+$/, "");
+    if (GENERIC_FILE_STEMS.has(stem)) {
+      const utilityTask = [...keywords].some((k) => ["util","utility","helper","format","formatter","common","shared"].includes(k));
+      const strongOverlap = overlaps.filter((k) => !WEAK_EVIDENCE_TOKENS.has(k));
+      if (!utilityTask || strongOverlap.length < 2) {
+        problems.push(`${file} is a generic file; prefer the domain-specific file that implements this behaviour (generic utils/helpers only for explicit utility/format tasks with strong content evidence)`);
+        continue;
+      }
+    }
     const strongKeywords = [...keywords].filter((k) => !WEAK_EVIDENCE_TOKENS.has(k));
     if (strongKeywords.length) {
       const strong = overlaps.filter((k) => !WEAK_EVIDENCE_TOKENS.has(k));
@@ -790,11 +799,12 @@ export function assessReviewFeedback(
 // is the scarce resource: only lessons relevant to THIS task (or pinned
 // human-taught lessons) enter a prompt. If nothing is relevant, show
 // nothing — a wrong lesson is worse than no lesson (Abigail 2027-01-02).
+export const GENERIC_FILE_STEMS = new Set(["utils","util","helpers","helper","common","index","shared","misc"]);
 export interface LessonRecord { lesson: string; source?: string; pinned?: boolean }
 export const LESSON_PROMPT_CAP = 12;
 export const LESSON_PROMPT_CHAR_CAP = 3000;
 export const LESSON_PINNED_CAP = 5;
-export const LESSON_RELEVANCE_THRESHOLD = 4;
+export const LESSON_RELEVANCE_THRESHOLD = 6; // tightened 2027-01-02 (#686 half-relevant lessons shown); keyword overlap now weighs 3
 
 const LESSON_STOPWORDS = new Set(["the","and","for","with","from","that","this","issue","agent","task","files","file","when","then","into","must","should","verify","locally","plan","passed","failed","first","try","checks","check","using","use","used","not","are","was","were","has","have","will","can","all","any","per","via"]);
 export function lessonTokens(text: string): Set<string> {
@@ -837,14 +847,14 @@ export function scoreLessonRelevance(rec: LessonRecord, taskText: string, target
     const stem = base.replace(/\.(test|spec)\./, ".").replace(/\.[^.]+$/, "");
     if (lesson.includes(path)) score += 10;
     else if (base && lesson.includes(base)) score += 6;
-    else if (stem.length >= 4 && lesson.includes(stem)) score += 5;
+    else if (stem.length >= 4 && !GENERIC_FILE_STEMS.has(stem) && lesson.includes(stem)) score += 5;
     const dir = path.split("/").slice(0, -1).join("/");
     if (dir.split("/").length >= 3 && lesson.includes(dir)) score += 4; // src/lib alone is too generic to prove relevance
-    if (/\.test\.|\.spec\./.test(path) && /\btest/.test(lesson)) score += 3;
+    if (/\.test\.|\.spec\./.test(path) && /\btest/.test(lesson)) score += 1; // "test" alone is weak evidence
   }
   const taskTokens = lessonTokens(taskText + " " + targetFiles.join(" "));
   const overlap = [...lessonTokens(rec.lesson)].filter((t) => taskTokens.has(t));
-  score += Math.min(overlap.length, 4) * 2;
+  score += Math.min(overlap.length, 4) * 3;
   return score;
 }
 /**

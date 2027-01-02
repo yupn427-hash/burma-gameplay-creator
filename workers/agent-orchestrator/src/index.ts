@@ -93,7 +93,12 @@ async function runOnce(env: Env): Promise<RunSummary> {
   for (const issue of sortByPriority(issues)) {
     const summary = await processIssue(env, repo, issue, mode);
     if (summary) summaries.push(summary);
-    if (summaries.length >= 2) break; // queue: up to 2 issues per run, sequential
+    // One implementation per cron cycle: plan+implement+review is 3 Gemini
+    // calls plus GitHub writes; starting a second issue in the same tick
+    // starved the first (#686 implementing spanned cycles, no PR).
+    // Cheap QA polls may continue to the next issue.
+    if (mode === "implement" && summary && !summary.status.startsWith("qa_")) break;
+    if (summaries.length >= 2) break;
   }
   if (summaries.length) return { status: summaries.map(x=>x.status).join(","), detail: JSON.stringify(summaries) };
   return { status: "idle", detail: "no eligible agent:ready issue" };
@@ -355,17 +360,21 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
   const taskId = await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
   await insertEvent(env, taskId, "implementing_started", { branch });
   try {
+    const lessons = await relevantLessons(env, taskId, issue, validation.files); // fetched once, reused by planner/implementer/reviewer
     let planMarkdown = existing?.plan?.markdown ?? "";
     if (!planMarkdown) {
       await addGeminiRequests(env, 1);
-      const plan = await planIssue(env, issue, validation.files, await relevantLessons(env, taskId, issue, validation.files));
+      const plan = await planIssue(env, issue, validation.files, lessons);
       planMarkdown = plan.markdown;
+      // Persist the plan immediately: if this tick dies mid-implementation,
+      // the next cycle resumes instead of re-planning from scratch (#686).
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, plan: { markdown: planMarkdown }, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
       await insertRun(env, { task_id: taskId, role: "planner", status: "succeeded", model: plan.model, gemini_requests: 1, input_tokens: plan.inputTokens, output_tokens: plan.outputTokens });
     }
     const current: Array<{ path: string; content: string | null }> = [];
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current, await relevantLessons(env, taskId, issue, validation.files), retryFeedback(existing));
+    const impl = await implementIssue(env, issue, planMarkdown, current, lessons, retryFeedback(existing));
     // Deterministic checks BEFORE the reviewer: size guard, truncation,
     // search-replace applicability, secret scan.
     const problems = validateFileEdits(impl.files, validation.files, current);
@@ -378,7 +387,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, finalFiles, await relevantLessons(env, taskId, issue, validation.files));
+    const review = await reviewImplementation(env, issue, finalFiles, lessons);
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
     if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);
