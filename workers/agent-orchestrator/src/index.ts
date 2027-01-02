@@ -24,13 +24,13 @@ import {
   isTrustedAuthor,
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction, decideQaAction,
-  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask,
-  buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, formatQaFeedback,
+  buildIntakeConfirmation, buildLearnConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
-  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
+  issueHasCommentContaining, issueHasTrustedApproval, issueLearnCommands, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
   type GitHubIssue,
 } from "./github";
 import { convertNaturalTask, implementIssue, planIssue, reviewImplementation } from "./gemini";
@@ -104,6 +104,13 @@ async function processIssue(
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
   }
+  // /agent learn: save human-taught lessons before other processing.
+  try {
+    for (const { commentId, lesson } of await issueLearnCommands(env, issue.number, env.TRUSTED_AUTHORS)) {
+      await insertEvent(env, null, "lesson", { lesson, source: "human_learn", source_issue: issue.number, comment_id: commentId });
+      await createIssueComment(env, issue.number, buildLearnConfirmation(lesson, commentId));
+    }
+  } catch (e) { console.log("learn command processing failed", String(e).slice(0,200)); }
   try { issue = await ensureStructuredIssue(env, issue); }
   catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
 
@@ -281,16 +288,20 @@ async function qaPoll(
   if (!existing.pr_number) return null;
   const checks = await prCheckSummary(env, existing.pr_number);
   const qaAction = decideQaAction(checks, Date.parse(existing.updated_at ?? "") || Date.now(), Date.now());
-  if (qaAction === "wait") return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
+  if (qaAction === "wait") return { status: "qa_pending", issue: issue.number, detail: JSON.stringify({ total: checks.total, completed: checks.completed, failed: checks.failed, pending: checks.pending }) };
   const passed = qaAction === "passed";
+  // Exact QA feedback (failing check, file:line annotations, error
+  // excerpt) is stored as last_error so self-heal fixes the real error
+  // instead of guessing from a count (live test #678).
+  const qaFeedback = passed ? "" : formatQaFeedback(existing.pr_number, checks, checks.failedChecks);
   if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
-    await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
+    await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : qaFeedback].join("\n"));
   }
   const heal = !passed && shouldSelfHeal(existing.attempts);
-  await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : `QA checks failed on PR #${existing.pr_number}: ${checks.failed}/${checks.total} failed. Fix the failing checks.` });
+  await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : qaFeedback });
   await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${targetFiles.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${targetFiles.join(", ")}` });
   await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
-  await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { ...checks, pr: existing.pr_number });
+  await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { total: checks.total, completed: checks.completed, failed: checks.failed, failed_checks: checks.failedChecks.map((c) => c.name), pr: existing.pr_number });
   return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
 }
 
@@ -356,10 +367,10 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, finalFiles);
+    const review = await reviewImplementation(env, issue, finalFiles, await recentLessons(env));
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
-    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 1400)}`);
+    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);
     await ensureBranch(env, branch);
     for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
     let pr = await findOpenPr(env, branch);
@@ -378,7 +389,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     return { status: "pr_open", issue: issue.number, detail: pr.html_url };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 1500) });
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 3500) });
     await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
     await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500) });
     return { status: "failed", issue: issue.number, detail: message };
