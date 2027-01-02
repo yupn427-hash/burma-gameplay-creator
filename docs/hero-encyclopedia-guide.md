@@ -2,18 +2,18 @@
 
 ## Supported games
 
-Hero Encyclopedia supports only this Global game ruleset:
+Hero Encyclopedia supports only one Global game ruleset:
 
 - Honor of Kings — Global
 
-Do not select a regional edition or another game. Hero names, abilities, item systems, objectives, lore and balance information must remain inside the selected game's ruleset.
+Do not select a regional edition or another game. Hero names, abilities, item systems, objectives, lore and balance information must remain inside the Honor of Kings Global ruleset.
 
 ## Search and data retrieval
 
 Hero Encyclopedia search is code-based. It does not call the AI provider to find or generate the structured hero profile.
 
 1. Open **Hero Encyclopedia**.
-2. Select the game.
+2. The game is fixed to Honor of Kings — Global.
 3. Enter the hero name.
 4. Select Burmese or English.
 5. Run the search and wait for the game data source.
@@ -24,9 +24,9 @@ The server retrieves structured public data and maps it into the existing profil
 
 ### Honor of Kings — Global
 
-The current repository contains a verified Global hero identity and official-profile registry. Code-based lookup only returns heroes whose aliases match the verified registry. It displays the official Global profile link and any verified portrait URL available in the registry.
+The repository contains a verified Global hero identity and official-profile registry. Structured hero data (role/lane, skills, builds, arcana, summoner spells, counters and stats) comes from Camp HOK data via the HOKMeta public JSON, cached at the edge with a last-good snapshot fallback. The official Global profile link and any verified portrait URL come from the registry. When structured data is unavailable, a registry-matched hero still returns with its verified official profile link and the unavailable sections left empty.
 
-The inspected sources do not establish a stable, structured, public Global API for skills, equipment, counters or patch data. Those sections remain unavailable until a reliable source and schema are verified. Chinese-server data must not be substituted for Global data.
+Chinese-server data must not be substituted for Global data.
 
 ## Profile sections
 
@@ -35,16 +35,16 @@ The existing mobile profile UI displays Overview, Lore, Skills, Build, Matchups,
 ## Compare two heroes
 
 1. Search the first hero.
-2. In **Compare Heroes**, enter a second hero from the same game.
+2. In **Compare Heroes**, enter a second Honor of Kings Global hero.
 3. Tap **Compare**.
 
-The second profile is retrieved from the configured game data source. The comparison itself is performed locally from the two returned profiles; it does not require an AI request. It does not calculate a hidden power score, predict a winner or guarantee a matchup result. Cross-game and same-hero comparisons are rejected.
+The second profile is retrieved from the configured game data source. The comparison itself is performed locally from the two returned profiles; it does not require an AI request. It does not calculate a hidden power score, predict a winner or guarantee a matchup result. Non–Honor of Kings and same-hero comparisons are rejected.
 
 ## Understand matchup evidence
 
 Each named matchup includes a relation, relevant game phase, explanation and evidence level:
 
-- Official: the exact evidence URL is on the selected game's configured official publisher domain.
+- Official: the exact evidence URL is on the Honor of Kings official publisher domain.
 - Secondary: the exact evidence URL is a non-publisher HTTPS source.
 - Unverified: no source directly supports the named matchup.
 
@@ -56,7 +56,7 @@ Build items are normalized into a maximum of six unique entries, sorted by purch
 
 ## Understand patch history
 
-A patch-history entry is displayed only when its source URL matches a retrieved source, the source belongs to the selected game's configured official publisher domain, a valid publication date is present, and the patch version appears in the retrieved source title or excerpt.
+A patch-history entry is displayed only when its source URL matches a retrieved source, the source belongs to the Honor of Kings official publisher domain, a valid publication date is present, and the patch version appears in the retrieved source title or excerpt.
 
 The current code-based providers do not currently return independently verified dated patch history. The page must therefore show the patch status as unverified instead of inventing a current version.
 

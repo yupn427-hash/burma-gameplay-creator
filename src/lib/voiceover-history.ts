@@ -22,7 +22,6 @@ export type VoiceoverProject = {
   voice: string;
   style: string;
   customStyle?: string;
-  pronunciationGuide?: string;
   paragraphDirections?: Record<string, string>;
   scriptLength: VoiceoverScriptLength;
   updatedAt: number;
@@ -47,7 +46,6 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && typeof item.voice === "string" && (VOICEOVER_VOICES as readonly string[]).includes(item.voice)
       && typeof item.style === "string" && (VOICEOVER_STYLES as readonly string[]).includes(item.style)
       && (item.customStyle === undefined || (typeof item.customStyle === "string" && item.customStyle.length <= 180))
-      && (item.pronunciationGuide === undefined || (typeof item.pronunciationGuide === "string" && item.pronunciationGuide.length <= 80))
       && (item.paragraphDirections === undefined || (
         !!item.paragraphDirections
         && typeof item.paragraphDirections === "object"

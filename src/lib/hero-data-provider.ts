@@ -41,7 +41,6 @@ function normalize(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     headers: { Accept: "application/json" },
@@ -89,7 +88,6 @@ async function fetchJsonCached<T>(url: string, signal: AbortSignal, ttlMs = STAT
     return value;
   }
 }
-
 
 function unavailable(language: DataLanguage): string {
   return language === "my" ? "ဒီ Data Source မှာ မပါဝင်ပါ။" : "Not provided by this data source.";
@@ -277,7 +275,7 @@ export async function getCodeBasedHeroEntry(
   signal: AbortSignal,
   snapshotStore?: HeroDataSnapshotStore,
 ): Promise<HeroEncyclopediaEntry> {
-  const game = requireSupportedHeroGame(gameName);
+  requireSupportedHeroGame(gameName);
   const hero = heroName.trim();
   if (!hero) throw new Error(language === "my" ? "Hero အမည် ထည့်ပါ။" : "Enter a hero name.");
   return hokEntry(hero, language, signal, snapshotStore);

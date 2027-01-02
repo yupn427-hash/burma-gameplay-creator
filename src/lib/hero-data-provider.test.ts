@@ -15,7 +15,7 @@ afterEach(() => {
   clearHeroDataCacheForTests();
 });
 
-describe("code-based Hero Encyclopedia providers", () => {
+describe("code-based Honor of Kings Hero Encyclopedia provider", () => {
   it("builds a full Honor of Kings profile with Burmese labels from structured data", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
@@ -66,12 +66,15 @@ describe("code-based Hero Encyclopedia providers", () => {
     expect(entry.skills).toEqual([]);
   });
 
+  it("rejects any game other than Honor of Kings Global without fetching", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse([]));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getCodeBasedHeroEntry("Some Other Game", "Xiao Qiao", "en", signal)).rejects.toThrow(/Honor of Kings Global/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects a hero that is not in Honor of Kings Global", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse([{ slug: "xiao-qiao", name: "Xiao Qiao", tencentId: 106 }])));
     await expect(getCodeBasedHeroEntry("Honor of Kings", "Imaginary Hero", "en", signal)).rejects.toThrow(/not found in Honor of Kings Global/);
-  });
-  it("rejects removed games", async () => {
-    await expect(getCodeBasedHeroEntry("Dota 2", "Axe", "en", new AbortController().signal)).rejects.toThrow();
-    await expect(getCodeBasedHeroEntry("MLBB", "Layla", "en", new AbortController().signal)).rejects.toThrow();
   });
 });
