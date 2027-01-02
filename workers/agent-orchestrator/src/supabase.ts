@@ -3,13 +3,15 @@
 // The agent_* tables have RLS enabled with no policies, so only this
 // service-role connection can reach them. The app's public clients cannot.
 
-import type { Env } from "./types";
+import type { Env } from "./types.ts";
 import {
   normalizeSupabaseUrl,
   supabaseAuthHeaders,
   supabaseJwtClaims,
   supabaseKeyKind,
-} from "./policy";
+} from "./policy.ts";
+
+export const SUPABASE_FETCH_TIMEOUT_MS = 20_000;
 
 async function supabaseFetch<T>(
   env: Env,
@@ -27,7 +29,18 @@ async function supabaseFetch<T>(
     });
   }
   const base = normalizeSupabaseUrl(env.SUPABASE_URL);
-  const response = await fetch(`${base}/rest/v1${path}`, { ...init, headers });
+  let response: Response;
+  try {
+    // Timeout (audit P0-3): a hung Supabase call must not strand a tick.
+    response = await fetch(`${base}/rest/v1${path}`, {
+      ...init, headers, signal: AbortSignal.timeout(SUPABASE_FETCH_TIMEOUT_MS),
+    });
+  } catch (e) {
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
+      throw new Error(`Supabase timeout after ${SUPABASE_FETCH_TIMEOUT_MS}ms for ${path}`, { cause: e });
+    }
+    throw e;
+  }
   if (!response.ok) {
     const text = await response.text();
     throw new Error(
@@ -56,7 +69,18 @@ export interface AgentTask {
   attempts: number;
   lock_expires_at: string | null;
   updated_at: string | null;
-  plan: { markdown?: string; reviewed?: { summary: string; files: Array<{ path: string; content: string }> } | null } | null;
+  plan: {
+    markdown?: string;
+    issue_hash?: string;
+    approval_epoch?: string | null;
+    intake?: { failures: number; next_retry_at: string | null; issue_updated_at: string };
+    reviewed?: {
+      summary: string;
+      files: Array<{ path: string; content: string }>;
+      base_main_sha?: string;
+      base_file_shas?: Record<string, string | null>;
+    } | null;
+  } | null;
   branch: string | null;
   pr_number: number | null;
   last_error: string | null;
@@ -179,4 +203,56 @@ export async function allLessons(env:Env,limit=500):Promise<Array<{lesson:string
 export async function taskStateCounts(env:Env):Promise<Record<string,number>>{
  const rows=await supabaseFetch<Array<{state:string}>>(env,`/agent_tasks?select=state&limit=500`);
  const out:Record<string,number>={};for(const r of rows)out[r.state]=(out[r.state]??0)+1;return out;
+}
+
+/**
+ * Atomic task lock (audit P0-2). Overlapping ticks (cron + manual /run,
+ * or a slow tick spanning the next cron) must never double-implement.
+ * Claim is a single conditional UPDATE: it only lands when the current
+ * lock is absent/expired AND the state is one the caller may claim
+ * from. The lock expiry value (with random ms) is the owner token.
+ * Returns null when another tick holds the lock.
+ */
+export interface TaskClaim { id: string; lockToken: string }
+export async function claimTask(
+  env: Env,
+  task: {
+    repo: string; issue_number: number; issue_title: string; state: string;
+    target_files: string[]; attempts: number; branch?: string | null;
+    allowedStates: string[];
+  },
+): Promise<TaskClaim | null> {
+  const now = Date.now();
+  const lockToken = new Date(now + 10 * 60 * 1000 + Math.floor(Math.random() * 1000)).toISOString();
+  const fields = {
+    issue_title: task.issue_title, state: task.state,
+    target_files: task.target_files, attempts: task.attempts,
+    ...(task.branch !== undefined ? { branch: task.branch } : {}),
+    lock_expires_at: lockToken, updated_at: new Date(now).toISOString(),
+  };
+  // New issue: insert wins the lock; ignore-duplicates returns no row
+  // when the task already exists, falling through to the CAS update.
+  const inserted = await supabaseFetch<Array<{ id: string }>>(
+    env, `/agent_tasks?on_conflict=repo,issue_number`, {
+      method: "POST",
+      headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      body: JSON.stringify({ repo: task.repo, issue_number: task.issue_number, ...fields }),
+    });
+  if (inserted[0]?.id) return { id: inserted[0].id, lockToken };
+  const nowIso = encodeURIComponent(new Date(now).toISOString());
+  const rows = await supabaseFetch<Array<{ id: string }>>(
+    env,
+    `/agent_tasks?repo=eq.${encodeURIComponent(task.repo)}&issue_number=eq.${task.issue_number}` +
+      `&state=in.(${task.allowedStates.join(",")})` +
+      `&or=(lock_expires_at.is.null,lock_expires_at.lt.${nowIso})`,
+    { method: "PATCH", body: JSON.stringify(fields) },
+  );
+  return rows[0]?.id ? { id: rows[0].id, lockToken } : null;
+}
+
+/** Release a lock only if we still own it (token match). */
+export async function releaseLock(env: Env, taskId: string, lockToken: string): Promise<void> {
+  await supabaseFetch(env,
+    `/agent_tasks?id=eq.${encodeURIComponent(taskId)}&lock_expires_at=eq.${encodeURIComponent(lockToken)}`,
+    { method: "PATCH", body: JSON.stringify({ lock_expires_at: null, updated_at: new Date().toISOString() }) });
 }

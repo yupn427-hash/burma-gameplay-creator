@@ -674,3 +674,49 @@ describe("reviewer import checklist (2027-01-02)", () => {
     assert.ok(out.includes("src/lib/a.test.ts: exports [none]; imports [other]"));
   });
 });
+
+import { issueContentHash, approvalIsCurrent, approvalIsStale, isExpensiveSummary, baseStaleFiles } from "./policy.ts";
+describe("audit P0: approval binding / HOL / base staleness", () => {
+  it("hash changes when issue text changes", () => {
+    assert.notEqual(issueContentHash("t", "a"), issueContentHash("t", "b"));
+    assert.equal(issueContentHash("t", "a"), issueContentHash("t", "a"));
+  });
+  const base = { approvalAt: "2027-01-02T10:00:00Z", lastEditedAt: "2027-01-02T09:00:00Z", approvalEpoch: null, labelApproved: false, storedHash: "abc", currentHash: "abc" };
+  it("approval after last edit with matching hash is current", () => {
+    assert.equal(approvalIsCurrent(base), true);
+  });
+  it("edit after approval makes it stale", () => {
+    const b = { ...base, lastEditedAt: "2027-01-02T11:00:00Z", currentHash: "xyz" };
+    assert.equal(approvalIsCurrent(b), false);
+    assert.equal(approvalIsStale(b), true);
+  });
+  it("fresh approval after the edit is current again (new content approved)", () => {
+    const b = { ...base, approvalAt: "2027-01-02T12:00:00Z", lastEditedAt: "2027-01-02T11:00:00Z", currentHash: "xyz" };
+    assert.equal(approvalIsCurrent(b), true);
+  });
+  it("label approval counts only with matching/first-sight hash and no epoch", () => {
+    const l = { ...base, approvalAt: null, labelApproved: true };
+    assert.equal(approvalIsCurrent(l), true);
+    assert.equal(approvalIsCurrent({ ...l, currentHash: "xyz" }), false);
+    assert.equal(approvalIsCurrent({ ...l, storedHash: null }), true);
+    assert.equal(approvalIsCurrent({ ...l, approvalEpoch: "2027-01-02T11:00:00Z" }), false);
+  });
+  it("no approval at all is neither current nor stale", () => {
+    const n = { ...base, approvalAt: null, storedHash: null };
+    assert.equal(approvalIsCurrent(n), false);
+    assert.equal(approvalIsStale(n), false);
+  });
+  it("only expensive outcomes stop the scan (HOL fix)", () => {
+    for (const status of ["retry_cap_reached", "skipped", "intake_failed", "approval_stale", "base_stale", "qa_passed", "qa_failed", "qa_pending", "error", "failed"])
+      assert.equal(isExpensiveSummary({ status }), false, status);
+    assert.equal(isExpensiveSummary({ status: "pr_open" }), true);
+    assert.equal(isExpensiveSummary({ status: "planned_dry_run" }), true);
+    assert.equal(isExpensiveSummary({ status: "failed", expensive: true }), true);
+  });
+  it("base stale detects moved/created/deleted target files", () => {
+    assert.deepEqual(baseStaleFiles({ "src/a.ts": "1", "src/b.ts": null }, { "src/a.ts": "1", "src/b.ts": null }), []);
+    assert.deepEqual(baseStaleFiles({ "src/a.ts": "1" }, { "src/a.ts": "2" }), ["src/a.ts"]);
+    assert.deepEqual(baseStaleFiles({ "src/a.ts": null }, { "src/a.ts": "2" }), ["src/a.ts"]);
+    assert.deepEqual(baseStaleFiles(undefined, { "src/a.ts": "2" }), []);
+  });
+});
