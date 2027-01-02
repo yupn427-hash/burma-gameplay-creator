@@ -250,6 +250,11 @@ export function serializeRecapBeats(beats: RecapBeats): string {
     .join("\n\n");
 }
 
+export function cleanRecapCaption(text: string): string {
+  if (!text) return "";
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function estimateRecapTeleprompterSeconds(
   baseSeconds: number,
   speedMultiplier: number,
