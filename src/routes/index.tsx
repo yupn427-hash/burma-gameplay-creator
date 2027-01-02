@@ -18,7 +18,6 @@ const HERO_ARTWORK_SLIDES = [
   "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
   "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
   "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
-  "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg",
 ];
 
 function CrossfadeHeroArtwork() {
@@ -174,7 +173,7 @@ function Home() {
             <h1 className="max-w-2xl font-display text-[2rem] font-black leading-[1.1] tracking-[-.04em] text-slate-900 sm:text-5xl lg:text-6xl sm:leading-[.98]">
               Create your next<br /><span className="anime-viral">viral</span> gameplay video
             </h1>
-            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200/85 sm:text-base">
+            <p className="mt-5 max-w-xl text-sm leading-7 text-slate-700 sm:text-base">
               {en ? "Plan, voice-over, caption and enhance your videos — all in one beautiful studio made for creators in Myanmar." : "Plan, voice-over, caption နဲ့ enhance ကို မြန်မာ creator တွေအတွက် တစ်နေရာတည်းမှာ လုပ်ပါ။"}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
@@ -183,7 +182,7 @@ function Home() {
               </Link>
             </div>
           </div>
-          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/15 pt-5 text-xs font-bold tracking-[.15em] text-slate-300 sm:mt-5">
+          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-slate-900/10 pt-5 text-xs font-bold tracking-[.15em] text-slate-700 sm:mt-5">
             <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> VOICE-OVER</span>
             <span className="inline-flex items-center gap-2"><Gamepad2 className="h-4 w-4 text-cyan-300" /> HERO KNOWLEDGE</span>
           </div>
@@ -194,10 +193,10 @@ function Home() {
       </section>
 
 
-      <section className="anime-stats" aria-label="Creator stats">
-        <div className="anime-stat"><span>🎬</span><div><p>Videos Created</p><strong>128</strong><small>this month</small></div><em>↑ +12</em></div>
-        <div className="anime-stat"><span>👁️</span><div><p>Total Views</p><strong>2.4M</strong><small>vs last month</small></div><em>+38.6%</em></div>
-        <div className="anime-stat"><span>👥</span><div><p>Followers</p><strong>86.7K</strong><small>new followers</small></div><em>+5.2K</em></div>
+      <section className="anime-stats" aria-label="Creator tools">
+        <div className="anime-stat"><span>🎬</span><div><p>Videos Created</p><strong>—</strong><small>Start your first video</small></div></div>
+        <div className="anime-stat"><span>👁️</span><div><p>Total Views</p><strong>—</strong><small>Connect analytics to see views</small></div></div>
+        <div className="anime-stat"><span>👥</span><div><p>Followers</p><strong>—</strong><small>Connect analytics to see followers</small></div></div>
       </section>
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -228,8 +227,8 @@ function Home() {
                       <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-slate-900/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
                     )}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/85 to-transparent" />
-                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-slate-900 backdrop-blur">{item.genre}</span>
-                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-slate-900/90">{item.game}</span>
+                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
+                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-white/90">{item.game}</span>
                   </div>
                   <div className="flex flex-1 flex-col p-4">
                     <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>

@@ -824,7 +824,7 @@ body{background:linear-gradient(135deg,#dff3ff,#eafff3 55%,#fff7ed);color:#102a4
 .app-brand-mark{background:linear-gradient(135deg,#34d399,#38bdf8);color:#fff;border-radius:1rem}
 .app-nav-link{border-radius:1.1rem!important;color:#33566e}
 .app-nav-link-active{background:linear-gradient(90deg,#6ee7b7,#7dd3fc)!important;color:#063b2e!important;box-shadow:0 10px 24px rgba(52,211,153,.35)}
-.home-hero{background:linear-gradient(100deg,rgba(255,255,255,.92) 0%,rgba(224,242,254,.75) 45%,rgba(186,230,253,.25)),url('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ahri_0.jpg') center/cover;border:2px solid #fff;border-radius:2rem!important;box-shadow:0 24px 60px rgba(56,189,248,.28)}
+.home-hero{background:linear-gradient(100deg,rgba(255,255,255,.92) 0%,rgba(224,242,254,.75) 45%,rgba(186,230,253,.65));border:2px solid #fff;border-radius:2rem!important;box-shadow:0 24px 60px rgba(56,189,248,.28)}
 .home-hero .hero-artwork-layer{opacity:.55}
 .anime-viral{color:#10b981;text-decoration:underline wavy #34d399 4px;text-underline-offset:8px}
 .esports-action{background:linear-gradient(90deg,#34d399,#2dd4bf)!important;color:#fff!important;border-radius:999px;box-shadow:0 14px 30px rgba(16,185,129,.4)}

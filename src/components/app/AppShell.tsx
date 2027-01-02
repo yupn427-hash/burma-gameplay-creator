@@ -355,7 +355,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <div className="hidden lg:block">
               <p className="font-display text-xs font-bold uppercase tracking-[.2em] text-muted-foreground">
-                {language === "en" ? "Good morning! 👋" : "မင်္ဂလာနံနက်ခင်းပါ! 👋"}
+                {language === "en" ? "Welcome! 👋" : "ကြိုဆိုပါတယ်! 👋"}
               </p>
               <p className="text-sm font-semibold text-foreground">
                 {labels[path] ??
