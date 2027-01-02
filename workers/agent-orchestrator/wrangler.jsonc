@@ -11,8 +11,8 @@
   // to main can never flip it.
   "keep_vars": true,
   "triggers": {
-    // Every 10 minutes; at most one issue is processed per run.
-    "crons": ["*/10 * * * *"]
+    // Every 5 minutes; at most one issue is processed per run.
+    "crons": ["*/5 * * * *"]
   },
   "vars": {
     "AGENT_MODE": "implement",
