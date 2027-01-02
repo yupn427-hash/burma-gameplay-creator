@@ -31,4 +31,13 @@ describe("recap-studio helpers", () => {
   it("exposes valid voice presets", () => {
     expect(RECAP_VOICE_PRESETS.length).toBeGreaterThanOrEqual(4);
   });
+
+  it("normalizes duplicate trailing punctuation marks", () => {
+    expect(cleanRecapCaption("ကောင်းတယ်!!")).toBe("ကောင်းတယ်!");
+    expect(cleanRecapCaption("What happens next??")).toBe("What happens next?");
+    expect(cleanRecapCaption("End of story...")).toBe("End of story.");
+    expect(cleanRecapCaption("Normal text")).toBe("Normal text");
+    expect(cleanRecapCaption("Single exclamation!")).toBe("Single exclamation!");
+    expect(cleanRecapCaption("")).toBe("");
+  });
 });
