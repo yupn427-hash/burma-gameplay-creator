@@ -5,7 +5,7 @@ export const Route = createFileRoute("/captions")({
     game: typeof search.game === "string" ? search.game : "",
   }),
   beforeLoad: ({ search }) => {
-    throw redirect({ to: "/ideas", search: { game: search.game } });
+    throw redirect({ to: "/" });
   },
   component: () => null,
 });
