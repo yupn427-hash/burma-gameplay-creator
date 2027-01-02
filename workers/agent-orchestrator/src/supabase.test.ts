@@ -46,3 +46,40 @@ describe("atomic task lock CAS (audit P0-2)", () => {
     assert.ok(SUPABASE_FETCH_TIMEOUT_MS > 0 && SUPABASE_FETCH_TIMEOUT_MS <= 30_000);
   });
 });
+
+import { reserveGeminiRequest, QuotaExhaustedError } from "./supabase.ts";
+describe("atomic quota reserve (audit P1-7)", () => {
+  it("CAS increments and re-checks cap; exhausted throws typed error", async () => {
+    let count = 41;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if ((init.method ?? "GET") === "GET") return json([{ gemini_requests: count }]);
+      if (init.method === "PATCH") {
+        const m = url.match(/gemini_requests=eq\.(\d+)/);
+        if (m && Number(m[1]) === count) { count++; return json([{ gemini_requests: count }]); }
+        return json([]);
+      }
+      return json([]);
+    }) as typeof fetch;
+    await reserveGeminiRequest(env, 42);
+    assert.equal(count, 42);
+    await assert.rejects(reserveGeminiRequest(env, 42), QuotaExhaustedError);
+    assert.equal(count, 42);
+  });
+  it("CAS loss retries with fresh count instead of double-counting", async () => {
+    let count = 10; let patches = 0;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if ((init.method ?? "GET") === "GET") return json([{ gemini_requests: count }]);
+      if (init.method === "PATCH") {
+        patches++;
+        if (patches === 1) { count = 11; return json([]); } // concurrent tick won
+        const m = url.match(/gemini_requests=eq\.(\d+)/);
+        if (m && Number(m[1]) === count) { count++; return json([{ gemini_requests: count }]); }
+        return json([]);
+      }
+      return json([]);
+    }) as typeof fetch;
+    await reserveGeminiRequest(env, 50);
+    assert.equal(count, 12);
+    assert.equal(patches, 2);
+  });
+});

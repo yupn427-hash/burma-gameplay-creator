@@ -177,21 +177,39 @@ export async function geminiRequestsToday(env: Env): Promise<number> {
   return rows[0]?.gemini_requests ?? 0;
 }
 
+export class QuotaExhaustedError extends Error {
+  constructor(cap: number) { super(`daily Gemini cap ${cap} reached`); }
+}
+
 /**
- * Add to today's Gemini counter. Concurrency is 1 (one issue per cron run),
- * so a read-then-upsert is sufficient for phase 1.
+ * Atomically reserve ONE Gemini request against the daily cap
+ * (audit P1-7). Called before every HTTP attempt, including fallback
+ * models, 500/503 retries and JSON retries, and re-checks the cap
+ * every time. Increment is a CAS loop on the counter value, so
+ * overlapping ticks cannot both slip under the cap.
  */
-export async function addGeminiRequests(env: Env, count: number): Promise<void> {
-  const current = await geminiRequestsToday(env);
-  await supabaseFetch(env, `/agent_quota_daily?on_conflict=day`, {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({
-      day: todayUtc(),
-      gemini_requests: current + count,
-      updated_at: new Date().toISOString(),
-    }),
-  });
+export async function reserveGeminiRequest(env: Env, dailyCap: number): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    const current = await geminiRequestsToday(env);
+    if (Number.isFinite(dailyCap) && current >= dailyCap) throw new QuotaExhaustedError(dailyCap);
+    if (current === 0) {
+      // Create today's row if absent; ignore-duplicates no-ops if a
+      // concurrent tick created it first, then the CAS below decides.
+      await supabaseFetch(env, `/agent_quota_daily?on_conflict=day`, {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+        body: JSON.stringify({ day: todayUtc(), gemini_requests: 0, updated_at: new Date().toISOString() }),
+      });
+    }
+    const rows = await supabaseFetch<Array<{ gemini_requests: number }>>(
+      env,
+      `/agent_quota_daily?day=eq.${todayUtc()}&gemini_requests=eq.${current}`,
+      { method: "PATCH", body: JSON.stringify({ gemini_requests: current + 1, updated_at: new Date().toISOString() }) },
+    );
+    if (rows.length) return; // CAS won: this attempt is counted
+    // CAS lost: another tick incremented first; re-read and re-check cap.
+  }
+  throw new Error("Gemini quota reservation kept losing CAS races; try next tick");
 }
 
 /** All stored lessons (unlimited storage; relevance selection in

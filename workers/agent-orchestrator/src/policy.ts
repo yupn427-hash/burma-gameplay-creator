@@ -93,11 +93,32 @@ const SECRET_PATTERNS: RegExp[] = [
   /sb_secret_[A-Za-z0-9_-]{10,}/, // Supabase secret key
   /\bsk-[A-Za-z0-9_-]{20,}\b/, // OpenAI-style secret key
   /xox[baprs]-[A-Za-z0-9-]{10,}/, // Slack token
+  /sbp_[A-Za-z0-9]{20,}/, // Supabase personal access token (audit P1-11)
+  /\bAKIA[0-9A-Z]{16}\b/, // AWS access key id
+  /glpat-[A-Za-z0-9_-]{15,}/, // GitLab personal access token
+  /npm_[A-Za-z0-9]{30,}/, // npm token
+  // key=value / key: value assignments with a long opaque value.
+  // `api_key = process.env.X` does not match (value stops at the dot).
+  /\b(?:api[_-]?key|apikey|secret|access[_-]?token|auth[_-]?token|password)\s*[:=]\s*['"]?[A-Za-z0-9_-]{16,}/i,
+  /\bBearer\s+[A-Za-z0-9._-]{20,}/, // Authorization bearer value (not `Bearer ${key}`)
+  /x-goog-api-key['"]?\s*[:=]\s*['"]?[A-Za-z0-9_-]{16,}/i,
 ];
 
 /** True when text looks like it contains a credential. Used as a last-line check before posting or committing anything. */
 export function containsSecret(text: string): boolean {
   return SECRET_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+/** Replace every credential-shaped substring with [REDACTED]. Used
+ * before persisting or posting any model output, summary, feedback or
+ * error text: raw output that failed the secret scan is never stored
+ * or posted verbatim (audit P1-11). */
+export function redactSecrets(text: string): string {
+  let out = text ?? "";
+  for (const pattern of SECRET_PATTERNS) {
+    out = out.replace(new RegExp(pattern.source, "g"), "[REDACTED]");
+  }
+  return out;
 }
 
 export function isTrustedAuthor(login: string, trustedAuthorsCsv: string): boolean {
@@ -284,13 +305,23 @@ export function decideImplementAction(
 }
 
 
-// Strict reviewer verdict: malformed output must BLOCK, never default PASS.
+// Reviewer verdict parsing (audit P1-12): tolerant of markdown bold,
+// leading blank lines and trailing punctuation in the first lines, but
+// fail-closed: no verdict, or PASS and BLOCK both claimed, is BLOCK.
 export function parseReviewVerdict(markdown: string): "PASS" | "BLOCK" {
-  const first = (markdown ?? "").trim().split("\n")[0]?.trim();
-  return first === "VERDICT: PASS" ? "PASS" : "BLOCK";
+  const lines = (markdown ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 3);
+  let pass = false; let block = false;
+  for (const line of lines) {
+    const m = line.match(/^(?:\*\*|__)?VERDICT\s*:\s*(PASS|BLOCK)\b/i);
+    if (m) { if (m[1].toUpperCase() === "PASS") pass = true; else block = true; }
+  }
+  return pass && !block ? "PASS" : "BLOCK";
 }
 // QA with zero checks must not pend forever: 30-min timeout.
 export function decideQaAction(checks: { total: number; pending: number; failed: number }, taskUpdatedAtMs: number, nowMs: number, noChecksTimeoutMs = 30 * 60 * 1000): "wait" | "passed" | "failed" | "no_checks_timeout" {
+  // Fail fast (audit P1-9): a completed failure will not un-fail while
+  // other checks run; self-heal starts now instead of idling.
+  if (checks.failed > 0) return "failed";
   if (checks.pending > 0) return "wait";
   if (checks.total === 0) return nowMs - taskUpdatedAtMs >= noChecksTimeoutMs ? "no_checks_timeout" : "wait";
   return checks.failed === 0 ? "passed" : "failed";
@@ -1094,4 +1125,142 @@ export function baseStaleFiles(
 ): string[] {
   if (!baseShas) return [];
   return Object.keys(baseShas).filter((f) => (baseShas[f] ?? null) !== (currentShas[f] ?? null));
+}
+
+// ---- Audit fixes 2027-01-02 (P1) ----
+/** Per-attempt comment markers (audit P1-8): a second QA result, PR or
+ * retry-cap report for a later attempt must not be suppressed by the
+ * marker from an earlier attempt. Base marker kept first so existing
+ * orchestrator-comment detection still matches. */
+export function qaResultMarker(prNumber: number, attempts: number, passed: boolean): string {
+  return `${QA_COMMENT_MARKER}<!-- qa-result:pr-${prNumber}:attempt-${attempts}:${passed ? "passed" : "failed"} -->`;
+}
+export function prMarker(prNumber: number): string {
+  return `${PR_COMMENT_MARKER}<!-- draft-pr:${prNumber} -->`;
+}
+export function retryCapMarker(attempts: number): string {
+  return `${RETRY_CAP_MARKER}<!-- retry-cap:attempt-${attempts} -->`;
+}
+
+export interface CheckRunLike { id: number; name: string; status: string; conclusion: string | null }
+export interface CommitStatusLike { context: string; state: string }
+/** Latest run per check name (audit P1-9): a re-run supersedes the old
+ * result for the same check instead of counting both. */
+export function latestCheckRuns<T extends CheckRunLike>(runs: T[]): T[] {
+  const byName = new Map<string, T>();
+  for (const r of runs) {
+    const prev = byName.get(r.name);
+    if (!prev || r.id > prev.id) byName.set(r.name, r);
+  }
+  return [...byName.values()];
+}
+/** QA summary over latest check-runs PLUS commit statuses (legacy
+ * status contexts are invisible in check-runs alone). A status whose
+ * context duplicates a check name is skipped to avoid double-count. */
+export function summarizeChecks(
+  runs: CheckRunLike[],
+  statuses: CommitStatusLike[] = [],
+): { total: number; completed: number; failed: number; pending: number; failedNames: string[] } {
+  const latest = latestCheckRuns(runs);
+  const names = new Set(latest.map((r) => r.name));
+  let total = latest.length;
+  let completed = latest.filter((r) => r.status === "completed").length;
+  let failed = latest.filter((r) => r.status === "completed" &&
+    !["success", "neutral", "skipped"].includes(r.conclusion ?? "")).length;
+  let pending = latest.filter((r) => r.status !== "completed").length;
+  const failedNames = latest.filter((r) => r.status === "completed" &&
+    !["success", "neutral", "skipped"].includes(r.conclusion ?? "")).map((r) => r.name);
+  for (const st of statuses) {
+    if (names.has(st.context)) continue;
+    total++;
+    if (st.state === "success") completed++;
+    else if (st.state === "failure" || st.state === "error") { completed++; failed++; failedNames.push(st.context); }
+    else pending++;
+  }
+  return { total, completed, failed, pending, failedNames };
+}
+
+/** Reviewer diff excerpt (audit P1-12): common prefix/suffix trimmed,
+ * changed region shown as -/+ lines with context. Reviewing the actual
+ * change beats head+tail excerpts of whole files. */
+export function buildReviewDiff(path: string, before: string | null, after: string): string {
+  if (before === null) return reviewFileExcerpt(path, after) + "\n(new file)";
+  if (before === after) return `--- ${path} (unchanged) ---`;
+  const a = before.split("\n"); const b = after.split("\n");
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let endA = a.length - 1; let endB = b.length - 1;
+  while (endA >= start && endB >= start && a[endA] === b[endB]) { endA--; endB--; }
+  const ctx = 3;
+  const lines = [`--- ${path} (diff, lines ${Math.max(1, start - ctx + 1)}-${endB + ctx + 1} of ${b.length}) ---`];
+  for (let i = Math.max(0, start - ctx); i < start; i++) lines.push(`  ${a[i]}`);
+  const removed = a.slice(start, endA + 1); const added = b.slice(start, endB + 1);
+  for (const l of removed.slice(0, 120)) lines.push(`- ${l}`);
+  if (removed.length > 120) lines.push(`- ... [${removed.length - 120} more removed lines]`);
+  for (const l of added.slice(0, 120)) lines.push(`+ ${l}`);
+  if (added.length > 120) lines.push(`+ ... [${added.length - 120} more added lines]`);
+  for (let i = endA + 1; i <= Math.min(a.length - 1, endA + ctx); i++) lines.push(`  ${a[i]}`);
+  return lines.join("\n").slice(0, 7000);
+}
+
+/** Deep implementer JSON schema validation (audit P1-13): shape errors
+ * trigger the immediate JSON retry with the exact problem named,
+ * instead of crashing later in apply/validate. */
+export function validateImplementerJson(parsed: unknown): string | null {
+  const t = parsed as { summary?: unknown; files?: unknown } | null;
+  if (!t || typeof t !== "object") return "implementer output is not a JSON object";
+  if (typeof t.summary !== "string" || !t.summary.trim()) return "implementer JSON missing summary string";
+  if (t.summary.length > 2000) return "implementer summary too long";
+  if (!Array.isArray(t.files) || t.files.length === 0) return "implementer JSON missing files array";
+  if (t.files.length > MAX_EDITS_PER_TASK) return `implementer returned too many edits (max ${MAX_EDITS_PER_TASK})`;
+  for (const [i, f] of t.files.entries()) {
+    const e = f as Record<string, unknown> | null;
+    if (!e || typeof e !== "object") return `files[${i}] is not an object`;
+    if (typeof e.path !== "string" || !e.path.trim()) return `files[${i}] missing path string`;
+    const mode = e.mode ?? "whole";
+    if (mode !== "whole" && mode !== "replace" && mode !== "append")
+      return `files[${i}] (${e.path}) has invalid mode ${JSON.stringify(e.mode)}`;
+    if (mode === "replace") {
+      if (typeof e.search !== "string" || !e.search) return `files[${i}] (${e.path}) replace edit missing search string`;
+      if (typeof e.replace !== "string") return `files[${i}] (${e.path}) replace edit missing replace string`;
+    } else if (typeof e.content !== "string" || !e.content.trim()) {
+      return `files[${i}] (${e.path}) ${mode} edit missing content string`;
+    }
+    for (const k of ["content", "search", "replace"] as const) {
+      if (typeof e[k] === "string" && (e[k] as string).length > 70_000)
+        return `files[${i}] (${e.path}) ${k} is implausibly large`;
+    }
+  }
+  return null;
+}
+
+/** Deep converted-task JSON schema validation (audit P1-13). */
+export function validateConvertedJson(parsed: unknown): string | null {
+  const t = parsed as Record<string, unknown> | null;
+  if (!t || typeof t !== "object") return "converted task is not a JSON object";
+  if (typeof t.title !== "string" || !t.title.trim()) return "converted task missing title string";
+  if (typeof t.summary !== "string" || !t.summary.trim()) return "converted task missing summary string";
+  if (!Array.isArray(t.target_files) || t.target_files.length === 0)
+    return "converted task missing target_files array";
+  if (t.target_files.some((f) => typeof f !== "string" || !f.trim()))
+    return "converted task target_files must all be non-empty strings";
+  if (t.acceptance !== undefined &&
+      (!Array.isArray(t.acceptance) || t.acceptance.some((a) => typeof a !== "string")))
+    return "converted task acceptance must be an array of strings";
+  return null;
+}
+
+/** Intake backoff (audit P1-6): a failing conversion must not burn
+ * Gemini quota every tick. 15m -> 1h -> 6h -> wait for issue edit. */
+export function intakeBackoffMs(failures: number): number | null {
+  if (failures <= 1) return 15 * 60 * 1000;
+  if (failures === 2) return 60 * 60 * 1000;
+  if (failures === 3) return 6 * 60 * 60 * 1000;
+  return null;
+}
+export interface IntakeState { failures: number; next_retry_at: string | null; issue_updated_at: string }
+export function intakeRetryDue(intake: IntakeState | undefined, issueUpdatedAt: string, nowMs: number): boolean {
+  if (!intake) return true;
+  if (issueUpdatedAt > intake.issue_updated_at) return true; // Abigail edited it: retry now
+  return intake.next_retry_at !== null && nowMs >= Date.parse(intake.next_retry_at);
 }

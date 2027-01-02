@@ -720,3 +720,80 @@ describe("audit P0: approval binding / HOL / base staleness", () => {
     assert.deepEqual(baseStaleFiles(undefined, { "src/a.ts": "2" }), []);
   });
 });
+
+import { redactSecrets, qaResultMarker, prMarker, retryCapMarker, latestCheckRuns, summarizeChecks, decideQaAction as decideQa2, buildReviewDiff, validateImplementerJson, validateConvertedJson, intakeBackoffMs, intakeRetryDue, parseReviewVerdict as parseVerdict2 } from "./policy.ts";
+describe("audit P1: secrets, markers, QA, verdict, diff, schema, intake", () => {
+  it("secret scan catches sbp_, api_key=, Bearer; spares env refs and templates", () => {
+    assert.equal(containsSecret("token sbp_1234567890abcdefghij"), true);
+    assert.equal(containsSecret('api_key = "abcdefghijklmnop1234"'), true);
+    assert.equal(containsSecret("Authorization: Bearer abcdefghijklmnopqrstuv"), true);
+    assert.equal(containsSecret("api_key = process.env.GEMINI_API_KEY"), false);
+    assert.equal(containsSecret("Authorization: Bearer ${key}"), false);
+    assert.equal(containsSecret("const passwordField = 'password'"), false);
+  });
+  it("redactSecrets removes the value, keeps the text", () => {
+    const out = redactSecrets('key api_key="abcdefghijklmnop1234" end');
+    assert.ok(!out.includes("abcdefghijklmnop1234"));
+    assert.ok(out.includes("[REDACTED]") && out.includes("end"));
+  });
+  it("markers differ per attempt/PR", () => {
+    assert.notEqual(qaResultMarker(5, 1, false), qaResultMarker(5, 2, false));
+    assert.notEqual(qaResultMarker(5, 1, true), qaResultMarker(5, 1, false));
+    assert.notEqual(prMarker(5), prMarker(6));
+    assert.notEqual(retryCapMarker(3), retryCapMarker(5));
+  });
+  it("latest run per check name wins; statuses counted, duplicates skipped", () => {
+    const runs = [
+      { id: 1, name: "CI", status: "completed", conclusion: "failure" },
+      { id: 2, name: "CI", status: "completed", conclusion: "success" },
+      { id: 3, name: "E2E", status: "in_progress", conclusion: null },
+    ];
+    assert.equal(latestCheckRuns(runs).length, 2);
+    const sum = summarizeChecks(runs, [
+      { context: "CI", state: "failure" },
+      { context: "legacy", state: "error" },
+    ]);
+    assert.deepEqual([sum.total, sum.completed, sum.failed, sum.pending], [3, 2, 1, 1]);
+    assert.deepEqual(sum.failedNames, ["legacy"]);
+  });
+  it("QA fails fast even while other checks pend", () => {
+    assert.equal(decideQa2({ total: 3, pending: 2, failed: 1 }, 0, 1000), "failed");
+    assert.equal(decideQa2({ total: 3, pending: 2, failed: 0 }, 0, 1000), "wait");
+  });
+  it("verdict parsing tolerant but fail-closed", () => {
+    assert.equal(parseVerdict2("VERDICT: PASS\nok"), "PASS");
+    assert.equal(parseVerdict2("\n**VERDICT: PASS**\nok"), "PASS");
+    assert.equal(parseVerdict2("verdict: block - bad"), "BLOCK");
+    assert.equal(parseVerdict2("looks fine to me"), "BLOCK");
+    assert.equal(parseVerdict2("VERDICT: PASS\nVERDICT: BLOCK"), "BLOCK");
+  });
+  it("review diff shows only the changed region", () => {
+    const before = "a\nb\nc\nd\ne\nf\ng";
+    const diff = buildReviewDiff("src/a.ts", before, "a\nb\nc\nD\ne\nf\ng");
+    assert.ok(diff.includes("- d") && diff.includes("+ D"));
+    assert.ok(!diff.includes("- a"));
+    assert.ok(buildReviewDiff("src/new.ts", null, "x").includes("new file"));
+  });
+  it("implementer schema validation is deep and exact", () => {
+    assert.equal(validateImplementerJson({ summary: "s", files: [{ path: "src/a.ts", mode: "append", content: "x" }] }), null);
+    assert.match(validateImplementerJson({ files: [] }) ?? "", /summary/);
+    assert.match(validateImplementerJson({ summary: "s", files: [{ path: "src/a.ts", mode: "replace" }] }) ?? "", /search/);
+    assert.match(validateImplementerJson({ summary: "s", files: [{ path: "src/a.ts", mode: "delete", content: "x" }] }) ?? "", /invalid mode/);
+    assert.match(validateImplementerJson(null) ?? "", /not a JSON object/);
+  });
+  it("converted schema validation is deep", () => {
+    assert.equal(validateConvertedJson({ title: "t", summary: "s", target_files: ["src/a.ts"], acceptance: ["ok"] }), null);
+    assert.match(validateConvertedJson({ title: "t", summary: "s", target_files: [42] }) ?? "", /target_files/);
+    assert.match(validateConvertedJson({ title: "t", summary: "s", target_files: ["src/a.ts"], acceptance: "ok" }) ?? "", /acceptance/);
+  });
+  it("intake backoff escalates then waits for an edit", () => {
+    assert.equal(intakeBackoffMs(1), 15 * 60 * 1000);
+    assert.equal(intakeBackoffMs(2), 60 * 60 * 1000);
+    assert.equal(intakeBackoffMs(4), null);
+    const st = { failures: 4, next_retry_at: null, issue_updated_at: "2027-01-02T10:00:00Z" };
+    assert.equal(intakeRetryDue(st, "2027-01-02T10:00:00Z", Date.now()), false);
+    assert.equal(intakeRetryDue(st, "2027-01-02T11:00:00Z", Date.now()), true);
+    const st2 = { failures: 1, next_retry_at: "2027-01-02T10:15:00Z", issue_updated_at: "2027-01-02T10:00:00Z" };
+    assert.equal(intakeRetryDue(st2, "2027-01-02T10:00:00Z", Date.parse("2027-01-02T10:16:00Z")), true);
+  });
+});

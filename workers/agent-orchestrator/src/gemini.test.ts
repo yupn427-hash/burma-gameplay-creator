@@ -82,3 +82,21 @@ describe("gemini timeout + attempt counting (audit P0-3)", () => {
     assert.equal(n, 1);
   });
 });
+
+describe("quota guard per HTTP attempt (audit P1-7)", () => {
+  it("reserve called before fallback and retry attempts too", async () => {
+    let reserves = 0; let n = 0;
+    const guard = { reserve: async () => { reserves++; } };
+    globalThis.fetch = (async () => { n++; return n === 1 ? err(429) : n === 2 ? err(503) : ok(); }) as typeof fetch;
+    const r = await geminiFetch(env, "p", 10, false, guard);
+    assert.equal(reserves, 3);
+    assert.equal(r.attempts, 3);
+  });
+  it("guard rejection stops the call before any HTTP attempt", async () => {
+    let n = 0;
+    const guard = { reserve: async () => { throw new Error("daily Gemini cap 50 reached"); } };
+    globalThis.fetch = (async () => { n++; return ok(); }) as typeof fetch;
+    await assert.rejects(geminiFetch(env, "p", 10, false, guard), /cap 50/);
+    assert.equal(n, 0);
+  });
+});
