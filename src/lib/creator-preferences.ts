@@ -4,17 +4,13 @@ export type CreatorPreferences = {
   tone: "funny" | "competitive" | "professional" | "friendly";
   theme: "dark" | "light";
   accent: "lime" | "cyan" | "violet";
-  density: "comfortable" | "compact";
-  motion: boolean;
   reminders: boolean;
-  usageAlerts: boolean;
 };
 export const CREATOR_PREFERENCES_KEY = "bgc.creator.preferences.v1";
 
 const DEFAULT_PREFERENCES: CreatorPreferences = {
   language: "my", game: "", tone: "competitive", theme: "dark",
-  accent: "lime", density: "comfortable", motion: true,
-  reminders: false, usageAlerts: true,
+  accent: "lime", reminders: false,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,10 +32,7 @@ export function getCreatorPreferences(): CreatorPreferences {
       tone: oneOf(parsed['tone'], ["funny", "competitive", "professional", "friendly"], DEFAULT_PREFERENCES.tone),
       theme: oneOf(parsed['theme'], ["dark", "light"], DEFAULT_PREFERENCES.theme),
       accent: oneOf(parsed['accent'], ["lime", "cyan", "violet"], DEFAULT_PREFERENCES.accent),
-      density: oneOf(parsed['density'], ["comfortable", "compact"], DEFAULT_PREFERENCES.density),
-      motion: typeof parsed['motion'] === "boolean" ? parsed['motion'] : DEFAULT_PREFERENCES.motion,
       reminders: typeof parsed['reminders'] === "boolean" ? parsed['reminders'] : DEFAULT_PREFERENCES.reminders,
-      usageAlerts: typeof parsed['usageAlerts'] === "boolean" ? parsed['usageAlerts'] : DEFAULT_PREFERENCES.usageAlerts,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };

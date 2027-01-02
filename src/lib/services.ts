@@ -84,22 +84,3 @@ export async function generateContentPackage(input: ContentPackageInput, signal?
 }
 
 
-async function currentUserId() {
-  const { supabase } = await import("@/integrations/supabase/client");
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) throw new Error("သိမ်းရန် အကောင့်ဝင်ပါ");
-  return { supabase, uid: data.user.id };
-}
-
-/** Stores other generated AI outputs in the existing content_ideas table. */
-export async function saveGeneratedResult(source: string, title: string, content: string, signal?: AbortSignal) {
-  need(source.trim() && title.trim() && content.trim(), "သိမ်းရန် ရလဒ် မရှိပါ");
-  const { supabase, uid } = await currentUserId();
-  const game = `AI_RESULT|${source.trim()}|${title.trim()}`;
-  let query = supabase.from("content_ideas").insert({ user_id: uid, game, idea: content.trim() });
-  if (signal) query = query.abortSignal(signal);
-  const { error } = await query;
-  if (error) throw new Error("သိမ်း၍ မရပါ: " + error.message);
-  return true;
-}
-

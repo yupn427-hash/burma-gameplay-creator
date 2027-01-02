@@ -10,11 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as AiLearningMemoryRouteImport } from './routes/ai-learning-memory'
-import { Route as AiUsageRouteImport } from './routes/ai-usage'
-import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -22,43 +18,19 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VideoEnhancerRouteImport } from './routes/video-enhancer'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
-import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as ApiCspReportRouteImport } from './routes/api.csp-report'
 import { Route as ApiHeroDataRouteImport } from './routes/api.hero-data'
 import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
 import { Route as ApiHeroImageKeyRouteImport } from './routes/api.hero-image.$key'
-import { Route as ApiTiktokCallbackRouteImport } from './routes/api.tiktok.callback'
-import { Route as ApiTiktokOauthRouteImport } from './routes/api.tiktok.oauth'
-import { Route as ApiTiktokStatusRouteImport } from './routes/api.tiktok.status'
-import { Route as ApiTiktokUploadRouteImport } from './routes/api.tiktok.upload'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiLearningMemoryRoute = AiLearningMemoryRouteImport.update({
-  id: '/ai-learning-memory',
-  path: '/ai-learning-memory',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AiUsageRoute = AiUsageRouteImport.update({
-  id: '/ai-usage',
-  path: '/ai-usage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EncyclopediaRoute = EncyclopediaRouteImport.update({
@@ -96,11 +68,6 @@ const VoiceoverRoute = VoiceoverRouteImport.update({
   path: '/voiceover',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const ApiCspReportRoute = ApiCspReportRouteImport.update({
   id: '/api/csp-report',
   path: '/api/csp-report',
@@ -121,33 +88,10 @@ const ApiHeroImageKeyRoute = ApiHeroImageKeyRouteImport.update({
   path: '/api/hero-image/$key',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTiktokCallbackRoute = ApiTiktokCallbackRouteImport.update({
-  id: '/api/tiktok/callback',
-  path: '/api/tiktok/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTiktokOauthRoute = ApiTiktokOauthRouteImport.update({
-  id: '/api/tiktok/oauth',
-  path: '/api/tiktok/oauth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTiktokStatusRoute = ApiTiktokStatusRouteImport.update({
-  id: '/api/tiktok/status',
-  path: '/api/tiktok/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiTiktokUploadRoute = ApiTiktokUploadRouteImport.update({
-  id: '/api/tiktok/upload',
-  path: '/api/tiktok/upload',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/ai-learning-memory': typeof AiLearningMemoryRoute
-  '/ai-usage': typeof AiUsageRoute
-  '/auth': typeof AuthRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -155,22 +99,14 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
-  '/account': typeof AuthenticatedAccountRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
-  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
-  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
-  '/api/tiktok/status': typeof ApiTiktokStatusRoute
-  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/ai-learning-memory': typeof AiLearningMemoryRoute
-  '/ai-usage': typeof AiUsageRoute
-  '/auth': typeof AuthRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -178,24 +114,15 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
-  '/account': typeof AuthenticatedAccountRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
-  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
-  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
-  '/api/tiktok/status': typeof ApiTiktokStatusRoute
-  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/about': typeof AboutRoute
-  '/ai-learning-memory': typeof AiLearningMemoryRoute
-  '/ai-usage': typeof AiUsageRoute
-  '/auth': typeof AuthRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -203,24 +130,16 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
-  '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
   '/api/hero-image/$key': typeof ApiHeroImageKeyRoute
-  '/api/tiktok/callback': typeof ApiTiktokCallbackRoute
-  '/api/tiktok/oauth': typeof ApiTiktokOauthRoute
-  '/api/tiktok/status': typeof ApiTiktokStatusRoute
-  '/api/tiktok/upload': typeof ApiTiktokUploadRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
-    | '/ai-learning-memory'
-    | '/ai-usage'
-    | '/auth'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -228,22 +147,14 @@ export interface FileRouteTypes {
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
-    | '/account'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
-    | '/api/tiktok/callback'
-    | '/api/tiktok/oauth'
-    | '/api/tiktok/status'
-    | '/api/tiktok/upload'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
-    | '/ai-learning-memory'
-    | '/ai-usage'
-    | '/auth'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -251,23 +162,14 @@ export interface FileRouteTypes {
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
-    | '/account'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
-    | '/api/tiktok/callback'
-    | '/api/tiktok/oauth'
-    | '/api/tiktok/status'
-    | '/api/tiktok/upload'
   id:
     | '__root__'
     | '/'
-    | '/_authenticated'
     | '/about'
-    | '/ai-learning-memory'
-    | '/ai-usage'
-    | '/auth'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -275,24 +177,15 @@ export interface FileRouteTypes {
     | '/terms'
     | '/video-enhancer'
     | '/voiceover'
-    | '/_authenticated/account'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
     | '/api/hero-image/$key'
-    | '/api/tiktok/callback'
-    | '/api/tiktok/oauth'
-    | '/api/tiktok/status'
-    | '/api/tiktok/upload'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
-  AiLearningMemoryRoute: typeof AiLearningMemoryRoute
-  AiUsageRoute: typeof AiUsageRoute
-  AuthRoute: typeof AuthRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
@@ -304,10 +197,6 @@ export interface RootRouteChildren {
   ApiHeroDataRoute: typeof ApiHeroDataRoute
   ApiVoiceoverRoute: typeof ApiVoiceoverRoute
   ApiHeroImageKeyRoute: typeof ApiHeroImageKeyRoute
-  ApiTiktokCallbackRoute: typeof ApiTiktokCallbackRoute
-  ApiTiktokOauthRoute: typeof ApiTiktokOauthRoute
-  ApiTiktokStatusRoute: typeof ApiTiktokStatusRoute
-  ApiTiktokUploadRoute: typeof ApiTiktokUploadRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -319,39 +208,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
-      path: ''
-      fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/about': {
       id: '/about'
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai-learning-memory': {
-      id: '/ai-learning-memory'
-      path: '/ai-learning-memory'
-      fullPath: '/ai-learning-memory'
-      preLoaderRoute: typeof AiLearningMemoryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ai-usage': {
-      id: '/ai-usage'
-      path: '/ai-usage'
-      fullPath: '/ai-usage'
-      preLoaderRoute: typeof AiUsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/encyclopedia': {
@@ -403,13 +264,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VoiceoverRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/account': {
-      id: '/_authenticated/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof AuthenticatedAccountRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/api/csp-report': {
       id: '/api/csp-report'
       path: '/api/csp-report'
@@ -438,55 +292,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHeroImageKeyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/tiktok/callback': {
-      id: '/api/tiktok/callback'
-      path: '/api/tiktok/callback'
-      fullPath: '/api/tiktok/callback'
-      preLoaderRoute: typeof ApiTiktokCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/tiktok/oauth': {
-      id: '/api/tiktok/oauth'
-      path: '/api/tiktok/oauth'
-      fullPath: '/api/tiktok/oauth'
-      preLoaderRoute: typeof ApiTiktokOauthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/tiktok/status': {
-      id: '/api/tiktok/status'
-      path: '/api/tiktok/status'
-      fullPath: '/api/tiktok/status'
-      preLoaderRoute: typeof ApiTiktokStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/tiktok/upload': {
-      id: '/api/tiktok/upload'
-      path: '/api/tiktok/upload'
-      fullPath: '/api/tiktok/upload'
-      preLoaderRoute: typeof ApiTiktokUploadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
-interface AuthenticatedRouteRouteChildren {
-  AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
-}
-
-const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedAccountRoute: AuthenticatedAccountRoute,
-}
-
-const AuthenticatedRouteRouteWithChildren =
-  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AboutRoute: AboutRoute,
-  AiLearningMemoryRoute: AiLearningMemoryRoute,
-  AiUsageRoute: AiUsageRoute,
-  AuthRoute: AuthRoute,
   EncyclopediaRoute: EncyclopediaRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
@@ -498,21 +309,21 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHeroDataRoute: ApiHeroDataRoute,
   ApiVoiceoverRoute: ApiVoiceoverRoute,
   ApiHeroImageKeyRoute: ApiHeroImageKeyRoute,
-  ApiTiktokCallbackRoute: ApiTiktokCallbackRoute,
-  ApiTiktokOauthRoute: ApiTiktokOauthRoute,
-  ApiTiktokStatusRoute: ApiTiktokStatusRoute,
-  ApiTiktokUploadRoute: ApiTiktokUploadRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
+
 import type { startInstance } from './start.ts'
+
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
+
     router: Awaited<ReturnType<typeof getRouter>>
+
     config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

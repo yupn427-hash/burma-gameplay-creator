@@ -1,4 +1,3 @@
-import { storeAiLearningLessons } from "./ai-learning-memory";
 import { logError } from "./structured-log";
 
 type ReviewEnv = {
@@ -190,7 +189,6 @@ export async function runDailyAiReview(rawEnv: unknown, requestedMaxBatches = MA
           audited_at: new Date().toISOString(),
         }),
       });
-      await storeAiLearningLessons(env, rows.find((row) => row.id === finding.id)?.task ?? "general", finding.promptSuggestions, finding.rating);
       audited += 1;
     }
   }

@@ -15,7 +15,7 @@ const contentByLanguage = {
     intro: "MY GAMING AI AGENT သည် ဂိမ်းကစားသူများနှင့် Gaming Content ဖန်တီးသူများအတွက် အထောက်အကူပြုရန် ရည်ရွယ်ထားသော ဝက်ဘ်အက်ပ်တစ်ခုဖြစ်သည်။ Content package ဖန်တီးခြင်း၊ AI Voice-over ထုတ်လုပ်ခြင်းနှင့် Hero အချက်အလက်များ ရှာဖွေခြင်းတို့ကို တစ်နေရာတည်းတွင် လုပ်ဆောင်နိုင်ရန် စုစည်းထားသည်။",
     featuresTitle: "ပါဝင်သော လုပ်ဆောင်ချက်များ",
     safetyTitle: "အသုံးပြုရာတွင် သိထားရန်",
-    safety: "AI မှရရှိသော အဖြေများသည် အထောက်အကူပြု အကြံပြုချက်များဖြစ်ပြီး အမြဲတမ်း မှန်ကန်မည်ဟု အာမမခံနိုင်ပါ။ ဂိမ်းအပ်ဒိတ်၊ Patch နှင့် TikTok ဆိုင်ရာ လက်ရှိအချက်အလက်များကို အရေးကြီးသည့်အခါ တရားဝင်ရင်းမြစ်များနှင့် ထပ်မံစစ်ဆေးပါ။ TikTok ချိတ်ဆက်မှုနှင့် ဒေတာအသုံးပြုမှုအကြောင်းကိုလည်း မိမိသဘောတူညီချက်များကို ဖတ်ရှုပြီးမှ အသုံးပြုပါ။",
+    safety: "AI မှရရှိသော အဖြေများသည် အထောက်အကူပြု အကြံပြုချက်များဖြစ်ပြီး အမြဲတမ်း မှန်ကန်မည်ဟု အာမမခံနိုင်ပါ။ ဂိမ်းအပ်ဒိတ်၊ Patch နှင့် TikTok ဆိုင်ရာ လက်ရှိအချက်အလက်များကို အရေးကြီးသည့်အခါ တရားဝင်ရင်းမြစ်များနှင့် ထပ်မံစစ်ဆေးပါ။",
     privacy: "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
     terms: "အသုံးပြုမှု စည်းမျဉ်းများ",
     features: [
@@ -32,7 +32,7 @@ const contentByLanguage = {
     intro: "MY GAMING AI AGENT is a web app designed to support gamers and gaming content creators. It brings together tools for creating content packages, generating AI voice-over, and exploring hero information.",
     featuresTitle: "Features",
     safetyTitle: "Important notes",
-    safety: "AI responses are suggestions and are not guaranteed to be accurate. For important or current information about game updates, patches, and TikTok, verify details with official sources. Review the relevant consent and data-use information before connecting a TikTok account.",
+    safety: "AI responses are suggestions and are not guaranteed to be accurate. For important or current information about game updates, patches, and TikTok, verify details with official sources.",
     privacy: "Privacy Policy",
     terms: "Terms of Use",
     features: [

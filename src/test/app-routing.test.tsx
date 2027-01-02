@@ -17,14 +17,10 @@ describe("App routing", () => {
 
   it.each([
     "/about",
-    "/ai-learning-memory",
-    "/ai-usage",
-    "/auth",
     "/encyclopedia",
     "/privacy",
     "/settings",
     "/terms",
-    "/account",
     "/voiceover",
   ])("matches the existing page route %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });

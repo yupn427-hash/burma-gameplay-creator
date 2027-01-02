@@ -5,7 +5,6 @@ import { resolvePromptFailureAction } from "./ai-prompt-lifecycle";
 import { enqueueAiDailyReview } from "./ai-review-queue";
 import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
-import { loadAiLearningMemoryContext } from "./ai-learning-memory";
 import { attachMatchingHeroImageCandidate } from "./hero-artwork-policy";
 import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
 
@@ -1421,8 +1420,7 @@ export async function askJson<T>(prompt: string, name: string, schema: Record<st
       ? await getWebSearchContext(options.webSearchQuery, options?.includeImages === true, options?.signal)
       : { prompt: "", sources: [] as WebSearchSource[], images: [] as WebSearchImage[] };
     const enrichedPrompt = webSearch.prompt ? `${prompt}\n\n${webSearch.prompt}` : prompt;
-    const learningMemory = await loadAiLearningMemoryContext(getAiRuntimeEnv(options?.runtimeEnv), name, prompt);
-    const memoryEnrichedPrompt = learningMemory ? `${enrichedPrompt}\n\n${learningMemory}` : enrichedPrompt;
+    const memoryEnrichedPrompt = enrichedPrompt;
 
     const language = options?.language ?? "my";
     const hasWrongLanguageFormat = (value: unknown, field = ""): boolean => {
