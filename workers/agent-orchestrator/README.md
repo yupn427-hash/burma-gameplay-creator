@@ -18,7 +18,7 @@ Phase 3: plan -> trusted `/agent approve` -> implement (max 6 files) -> Reviewer
 
 ## Original M1 behaviour
 
-Every 15 minutes (cron), if enabled, the Worker:
+Every 10 minutes (cron), if enabled, the Worker:
 
 1. Checks the kill switches and the daily Gemini cap.
 2. Finds one open issue labelled `agent:ready` from a trusted author.
