@@ -263,24 +263,6 @@ export function hasLabel(issue: { labels: Array<{ name: string } | string> }, la
 }
 export function branchNameForIssue(n: number): string { return `agent/issue-${n}`; }
 
-export interface ProposedFile { path: string; content: string }
-export function validateImplementation(files: ProposedFile[], targetFiles: string[]): string[] {
-  const problems: string[] = [];
-  if (!files.length) problems.push("implementer returned no files");
-  if (files.length > MAX_TARGET_FILES) problems.push("too many files");
-  const seen = new Set<string>();
-  for (const f of files) {
-    if (seen.has(f.path)) problems.push(`duplicate file ${f.path}`);
-    seen.add(f.path);
-    if (!targetFiles.includes(f.path)) problems.push(`file outside approved target list: ${f.path}`);
-    if (!isPathAllowed(f.path)) problems.push(`file outside allowlist: ${f.path}`);
-    if (!f.content?.trim()) problems.push(`empty content: ${f.path}`);
-    if (new TextEncoder().encode(f.content ?? "").length > MAX_FILE_BYTES) problems.push(`file too large: ${f.path}`);
-    if (containsSecret(f.content ?? "")) problems.push(`secret scan failed: ${f.path}`);
-  }
-  return problems;
-}
-
 export const REVIEW_COMMENT_MARKER = "<!-- agent-orchestrator:review -->";
 export const RETRY_CAP_MARKER = "<!-- agent-orchestrator:retry-cap -->";
 export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(issues:T[]):T[]{
@@ -337,12 +319,6 @@ export function decideQaAction(checks: { total: number; pending: number; failed:
   if (checks.total === 0) return nowMs - taskUpdatedAtMs >= noChecksTimeoutMs ? "no_checks_timeout" : "wait";
   return checks.failed === 0 ? "passed" : "failed";
 }
-// Content evidence only: filename tokens do not prove relevance.
-export function contentEvidence(taskKeywords: string[], fileContent: string): string[] {
-  const content = (fileContent ?? "").toLowerCase();
-  return taskKeywords.filter((k) => k.length >= 6 && content.includes(k.toLowerCase()));
-}
-
 // ---- Natural-language intake (Burmese / free text) ----
 export const INTAKE_MARKER = "<!-- agent-orchestrator:natural-language-intake -->";
 export const LEARN_MARKER = "<!-- agent-orchestrator:learn -->";
@@ -891,20 +867,6 @@ export function stateAfterFailure(attempts: number): "fix_needed" | "failed" {
   return attempts < MAX_FIX_NEEDED_ATTEMPTS ? "fix_needed" : "failed";
 }
 
-/** Excerpt of a proposed file for the reviewer prompt. Large files are
- * shown head + tail with an explicit omission marker: slicing only the
- * first 8000 chars made a complete 16KB file look truncated mid-word to
- * the reviewer, which BLOCKed valid append edits (live test #678).
- * Deterministic truncation checks already verified completeness. */
-export function reviewFileExcerpt(path: string, content: string): string {
-  const src = content ?? "";
-  if (src.length <= 12000) return `--- ${path} (${src.length} chars, complete) ---\n${src}`;
-  return `--- ${path} (${src.length} chars, excerpt: middle omitted for review, file is complete) ---\n` +
-    src.slice(0, 4000) +
-    `\n... [${src.length - 12000} chars omitted in this excerpt only] ...\n` +
-    src.slice(-8000);
-}
-
 // ---- Exact feedback 2027-01-02: reviewer/QA must state the exact error ----
 // Live test #678: QA feedback was only "1/4 checks failed", so self-heal
 // guessed, renamed a helper, and broke the test import. Feedback must
@@ -1000,7 +962,11 @@ export function lessonTokens(text: string): Set<string> {
   const out = new Set<string>();
   for (const raw of text.toLowerCase().split(/[^a-z0-9\u1000-\u109f]+/)) {
     const t = raw.trim();
-    const stem = t.length > 4 && t.endsWith("s") ? t.slice(0, -1) : t;
+    let stem = t;
+    if (stem.length > 6 && stem.endsWith("ing")) stem = stem.slice(0, -3);
+    else if (stem.length > 5 && stem.endsWith("ed")) stem = stem.slice(0, -2);
+    else if (stem.length > 5 && /(sses|xes|ches|shes)$/.test(stem)) stem = stem.slice(0, -2);
+    else if (stem.length > 4 && stem.endsWith("s")) stem = stem.slice(0, -1);
     if (stem.length >= 4 && !LESSON_STOPWORDS.has(stem)) out.add(stem);
   }
   return out;
@@ -1041,6 +1007,7 @@ export function dedupeLessons(records: LessonRecord[]): LessonRecord[] {
 export interface SelectedLesson { lesson: string; score: number; pinned: boolean }
 export function scoreLessonRelevance(rec: LessonRecord, taskText: string, targetFiles: string[]): number {
   const lesson = rec.lesson.toLowerCase();
+  const lessonTokenSet = lessonTokens(rec.lesson);
   let score = 0;
   for (const f of targetFiles) {
     const path = f.toLowerCase();
@@ -1048,14 +1015,15 @@ export function scoreLessonRelevance(rec: LessonRecord, taskText: string, target
     const stem = base.replace(/\.(test|spec)\./, ".").replace(/\.[^.]+$/, "");
     if (lesson.includes(path)) score += 10;
     else if (base && lesson.includes(base)) score += 6;
-    else if (stem.length >= 4 && !GENERIC_FILE_STEMS.has(stem) && lesson.includes(stem)) score += 5;
+    else if (stem.length >= 4 && !GENERIC_FILE_STEMS.has(stem) && lessonTokenSet.has(stem)) score += 5; // exact token, not substring (caption != captionsmith)
     const dir = path.split("/").slice(0, -1).join("/");
     if (dir.split("/").length >= 3 && lesson.includes(dir)) score += 4; // src/lib alone is too generic to prove relevance
     if (/\.test\.|\.spec\./.test(path) && /\btest/.test(lesson)) score += 1; // "test" alone is weak evidence
   }
   const taskTokens = lessonTokens(taskText + " " + targetFiles.join(" "));
-  const overlap = [...lessonTokens(rec.lesson)].filter((t) => taskTokens.has(t));
-  score += Math.min(overlap.length, 4) * 3;
+  const overlap = [...lessonTokenSet].filter((t) => taskTokens.has(t));
+  // Longer/specific tokens weigh more than short generic ones.
+  score += Math.min(overlap.reduce((n, t) => n + (t.length >= 8 ? 4 : 3), 0), 12);
   return score;
 }
 /**
@@ -1432,4 +1400,147 @@ export function deterministicFileProblems(
       problems.push(`duplicate test title in ${file.path}: "${title}"; rename or remove the copied test`);
   }
   return problems;
+}
+
+// ---- Upgrades 2027-01-02 evening (Abigail: items 1-8 + splitting) ----
+
+/** Implementer context (item 1): relevant excerpt + name list instead of
+ * whole files. Small files are shown complete. Large files show imports
+ * (head), verbatim windows around focus keywords (issue/plan/fix error),
+ * and the tail — capped per file, so a 60KB file no longer costs 60KB of
+ * prompt. Windows are verbatim so replace-mode search text copied from
+ * them matches exactly; the prompt forbids searching omitted text. */
+export const IMPLEMENTER_CONTEXT_CAP = 12000;
+export function buildImplementerContext(
+  files: Array<{ path: string; content: string | null }>,
+  focusText: string,
+): string {
+  const focus = tokens(focusText);
+  return files.map((f) => {
+    if (f.content === null) return `--- ${f.path} (new file) ---`;
+    const src = f.content;
+    if (src.length <= IMPLEMENTER_CONTEXT_CAP)
+      return `--- ${f.path} (${src.length} chars, complete) ---\n${src}`;
+    const lines = src.split("\n");
+    const keep = new Set<number>();
+    const addRange = (a: number, b: number) => {
+      for (let i = Math.max(0, a); i <= Math.min(lines.length - 1, b); i++) keep.add(i);
+    };
+    addRange(0, 39); // imports / header
+    addRange(lines.length - 30, lines.length - 1); // tail (exports, append point)
+    lines.forEach((line, i) => {
+      const lt = tokens(line);
+      if ([...focus].some((k) => lt.has(k))) addRange(i - 6, i + 6);
+    });
+    const out: string[] = [];
+    let prev = -2; let chars = 0;
+    for (const i of [...keep].sort((a, b) => a - b)) {
+      if (chars > IMPLEMENTER_CONTEXT_CAP) break;
+      if (i > prev + 1) out.push(`... [lines ${prev + 2}-${i} omitted; do not use omitted text as replace search] ...`);
+      out.push(lines[i]); chars += lines[i].length + 1; prev = i;
+    }
+    if (prev < lines.length - 1) out.push(`... [lines ${prev + 2}-${lines.length} omitted] ...`);
+    return `--- ${f.path} (${src.length} chars, relevant excerpt only; names list above is complete) ---\n${out.join("\n")}`;
+  }).join("\n\n");
+}
+
+/** File-selection ranking (item 2): deterministic keyword score over repo
+ * paths so intake sees the most relevant files first instead of an
+ * alphabetical dump the small model must scan. Stem/dir token matches
+ * weigh most; test files rank beside their source. */
+export function rankRepoFiles(repoFiles: string[], taskText: string, cap = 200): string[] {
+  const task = tokens(taskText);
+  const scored = repoFiles.map((path) => {
+    const parts = path.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    let score = 0;
+    for (const part of parts) {
+      if (task.has(part)) score += part.length >= 6 ? 4 : 2;
+      if (part.endsWith("s") && task.has(part.slice(0, -1))) score += 3;
+    }
+    if (isTestFile(path)) score -= 1; // source first, test follows via pairing
+    return { path, score };
+  });
+  scored.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  const top = scored.slice(0, cap).map((x) => x.path);
+  // Always include test siblings of top sources when they exist.
+  const set = new Set(top); const repoSet = new Set(repoFiles);
+  for (const path of [...top]) {
+    const sibling = path.replace(/\.[tj]sx?$/, ".test.ts");
+    if (repoSet.has(sibling)) set.add(sibling);
+  }
+  return [...set];
+}
+
+/** Structured-issue evidence guard (item 2): human/Sia-chosen target
+ * files skip intake conversion, so they never got the evidence check.
+ * Block only clear dead ends (dead redirect route, generic file for a
+ * non-utility task); keyword-overlap stays advisory here because a
+ * human may legitimately target a file whose content lacks the task
+ * words (e.g. caption helper in recap-studio.ts, #692). */
+export function structuredFileProblems(
+  taskText: string,
+  files: Array<{ path: string; content: string | null }>,
+): string[] {
+  const problems: string[] = [];
+  const keywords = tokens(taskText);
+  for (const f of files) {
+    if (f.content !== null && isDeadRedirectRoute(f.path, f.content))
+      problems.push(`${f.path} is a dead redirect-only route; editing it changes nothing user-visible — choose the file that implements the behaviour`);
+    const stem = (f.path.split("/").pop() ?? "").replace(/\.[^.]+$/, "");
+    if (GENERIC_FILE_STEMS.has(stem) && !isTestFile(f.path)) {
+      const utilityTask = [...keywords].some((k) =>
+        ["util", "utility", "helper", "format", "formatter", "common", "shared", "duration", "time"].includes(k));
+      if (!utilityTask)
+        problems.push(`${f.path} is a generic file; prefer the domain-specific file that implements this behaviour`);
+    }
+  }
+  return problems;
+}
+
+/** Task splitting: group target files into chunks of at most 3, keeping
+ * a source file with its test sibling in the same chunk (import checks
+ * and reviewer context need both). Each chunk is implemented + reviewed
+ * separately; completed chunks persist so a dead tick resumes instead of
+ * redoing finished work. */
+export const MAX_FILES_PER_CHUNK = 3;
+export function splitTargetFiles(files: string[]): string[][] {
+  const groups: string[][] = [];
+  const used = new Set<string>();
+  for (const f of files) {
+    if (used.has(f)) continue;
+    const group = [f]; used.add(f);
+    const sibling = isTestFile(f)
+      ? files.find((x) => !used.has(x) && x.replace(/\.[tj]sx?$/, "") === f.replace(/\.test\.[tj]sx?$/, ""))
+      : files.find((x) => !used.has(x) && x.replace(/\.test\.[tj]sx?$/, "") === f.replace(/\.[tj]sx?$/, "") && isTestFile(x));
+    if (sibling) { group.push(sibling); used.add(sibling); }
+    groups.push(group);
+  }
+  const chunks: string[][] = [];
+  for (const g of groups) {
+    const last = chunks[chunks.length - 1];
+    if (last && last.length + g.length <= MAX_FILES_PER_CHUNK) last.push(...g);
+    else chunks.push([...g]);
+  }
+  return chunks.length ? chunks : [[]];
+}
+
+/** Constant-time token compare (item 5): length leak only. */
+export function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** In-memory rate limit decision (item 5). Worker isolates are
+ * short-lived, so this is a burst guard, not a hard quota. */
+export function rateLimitExceeded(
+  hits: Map<string, number[]>, key: string, nowMs: number,
+  maxHits = 10, windowMs = 60_000,
+): boolean {
+  const recent = (hits.get(key) ?? []).filter((t) => nowMs - t < windowMs);
+  recent.push(nowMs);
+  hits.set(key, recent);
+  if (hits.size > 1000) hits.clear();
+  return recent.length > maxHits;
 }

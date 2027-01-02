@@ -29,6 +29,7 @@ import {
   buildIntakeConfirmation, buildLearnConfirmation, selectRelevantLessons, formatExactLesson, formatQaLesson, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   approvalIsCurrent, approvalIsStale, approvalStaleMarker, issueContentHash, isExpensiveSummary, MAX_ISSUES_SCANNED_PER_TICK, baseStaleFiles,
   redactSecrets, qaResultMarker, prMarker, retryCapMarker, intakeBackoffMs, intakeRetryDue,
+  splitTargetFiles, structuredFileProblems, constantTimeEqual, rateLimitExceeded,
   type ConvertedTask,
 } from "./policy.ts";
 import {
@@ -51,7 +52,7 @@ import {
   upsertTask,
   claimTask,
   releaseLock,
-  deleteOldHeartbeats,
+  deleteOldHeartbeats, deleteOldEvents,
 } from "./supabase.ts";
 
 interface RunSummary {
@@ -630,31 +631,66 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       baseFileShas[f] = c?.sha ?? null;
     }
     const baseMainSha = await getMainHeadSha(env);
-    const impl = await implementIssue(env, issue, planMarkdown, current, lessons, retryFeedback(existing), guard);
-    // Deterministic checks BEFORE the reviewer: size guard, truncation,
-    // search-replace applicability, secret scan.
-    const problems = validateFileEdits(impl.files, validation.files, current);
-    if (problems.length) throw new RawOutputError(`QA policy check failed: ${problems.join("; ")}`, impl.rawText);
-    // Multi-edit: several entries per file, applied sequentially (#692).
-    const appliedAll = applyFileEdits(current, impl.files);
-    if ("error" in appliedAll) throw new RawOutputError(appliedAll.error, impl.rawText);
-    const finalFiles = appliedAll.files;
-    const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
-    if (!changed.length) throw new RawOutputError("implementer produced no changes", impl.rawText);
-    const review = await reviewImplementation(env, issue, finalFiles, lessons, guard, current);
-    await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: review.requests, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
-    await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
-    if (review.verdict === "BLOCK") throw new RawOutputError(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`, impl.rawText);
+    // Structured-issue evidence guard (item 2): dead-end target files
+    // are rejected deterministically before any Gemini spend.
+    const structuredProblems = structuredFileProblems(`${issue.title} ${issue.body ?? ""}`, current);
+    if (structuredProblems.length) throw new RawOutputError(`target file evidence check failed: ${structuredProblems.join("; ")}`, "");
+    // Task splitting: chunks of <=3 files (source+test together), each
+    // implemented, deterministically checked and reviewed separately.
+    // Completed chunks persist in plan.split; a tick that dies mid-task
+    // resumes from the next chunk instead of redoing finished work.
+    // Reuse only on implementing-resume: fix_needed/failed retries carry
+    // feedback that may require changing an already-done chunk.
+    const chunks = splitTargetFiles(validation.files);
+    let resumed = !contentChanged && existing?.state === "implementing" ? existing.plan?.split ?? null : null;
+    if (resumed?.base_file_shas && baseStaleFiles(resumed.base_file_shas, baseFileShas).length) resumed = null; // main moved: redo chunks on new base
+    const changedByPath = new Map<string, { path: string; content: string }>(
+      (resumed?.done_files ?? []).map((f) => [f.path, f]));
+    const summaries: string[] = [...(resumed?.summaries ?? [])];
+    let implModel = ""; let implRequests = 0;
+    let implInput: number | null = null; let implOutput: number | null = null;
+    for (let ci = resumed?.done_chunks ?? 0; ci < chunks.length; ci++) {
+      const chunkFiles = chunks[ci];
+      const chunkCurrent = current.filter((c) => chunkFiles.includes(c.path));
+      const chunkPlan = chunks.length > 1
+        ? `${planMarkdown}\n\nTASK SPLIT: this is chunk ${ci + 1}/${chunks.length}. Implement ONLY these files in this chunk: ${chunkFiles.join(", ")}. Other chunks are handled separately; do not edit or depend on unfinished chunk files beyond existing exports.`
+        : planMarkdown;
+      const impl = await implementIssue(env, issue, chunkPlan, chunkCurrent, lessons, retryFeedback(existing), guard);
+      implModel = impl.model; implRequests += impl.requests;
+      implInput = (implInput ?? 0) + (impl.inputTokens ?? 0);
+      implOutput = (implOutput ?? 0) + (impl.outputTokens ?? 0);
+      // Deterministic checks BEFORE the reviewer: size guard, truncation,
+      // search-replace applicability, secret scan, missing imports.
+      const problems = validateFileEdits(impl.files, chunkFiles, chunkCurrent);
+      if (problems.length) throw new RawOutputError(`QA policy check failed (chunk ${ci + 1}/${chunks.length}): ${problems.join("; ")}`, impl.rawText);
+      const appliedAll = applyFileEdits(chunkCurrent, impl.files);
+      if ("error" in appliedAll) throw new RawOutputError(appliedAll.error, impl.rawText);
+      const finalFiles = appliedAll.files;
+      const chunkChanged = finalFiles.filter((f) => chunkCurrent.find((c) => c.path === f.path)?.content !== f.content);
+      const review = await reviewImplementation(env, issue, finalFiles, lessons, guard, chunkCurrent);
+      await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: review.requests, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
+      await insertEvent(env, taskId, "review_completed", { verdict: review.verdict, chunk: ci + 1, chunks: chunks.length, reviewer_model: review.model });
+      if (review.verdict === "BLOCK") throw new RawOutputError(`Reviewer blocked (chunk ${ci + 1}/${chunks.length}): ${review.markdown.slice(0, 3200)}`, impl.rawText);
+      for (const f of chunkChanged) changedByPath.set(f.path, f);
+      if (impl.summary) summaries.push(impl.summary);
+      if (chunks.length > 1) {
+        await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, plan: { markdown: planMarkdown, issue_hash: issueHash, approval_epoch: approvalEpoch, split: { done_chunks: ci + 1, done_files: [...changedByPath.values()], summaries, base_file_shas: baseFileShas } }, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
+        await insertEvent(env, taskId, "chunk_completed", { chunk: ci + 1, chunks: chunks.length, files: chunkChanged.map((f) => f.path) });
+      }
+    }
+    const changed = [...changedByPath.values()];
+    if (!changed.length) throw new RawOutputError("implementer produced no changes", "");
+    const summary = summaries.join(" ") || "Agent implementation.";
     // Persist reviewed files BEFORE the PR step (#686): if this invocation
     // dies during branch/commit/PR calls, the next cycle resumes the PR
     // step from plan.reviewed instead of re-implementing via Gemini.
     // Base SHAs are persisted too, so a resume can detect main moving.
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, plan: { markdown: planMarkdown, issue_hash: issueHash, approval_epoch: approvalEpoch, reviewed: { summary: impl.summary, files: changed, base_main_sha: baseMainSha, base_file_shas: baseFileShas } }, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, plan: { markdown: planMarkdown, issue_hash: issueHash, approval_epoch: approvalEpoch, reviewed: { summary, files: changed, base_main_sha: baseMainSha, base_file_shas: baseFileShas } }, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
     reviewedPersisted = true;
-    await insertEvent(env, taskId, "reviewed_files_persisted", { files: changed.map((f) => f.path), base_main_sha: baseMainSha });
-    const prResult = await openDraftPrStep(env, repo, issue, taskId, validation.files, planMarkdown, attempts, branch, impl.summary, changed,
+    await insertEvent(env, taskId, "reviewed_files_persisted", { files: changed.map((f) => f.path), base_main_sha: baseMainSha, chunks: chunks.length });
+    const prResult = await openDraftPrStep(env, repo, issue, taskId, validation.files, planMarkdown, attempts, branch, summary, changed,
       { issueHash, approvalEpoch, baseFileShas });
-    await insertRun(env, { task_id: taskId, role: "implementer", status: "succeeded", model: impl.model, gemini_requests: impl.requests, input_tokens: impl.inputTokens, output_tokens: impl.outputTokens });
+    await insertRun(env, { task_id: taskId, role: "implementer", status: "succeeded", model: implModel, gemini_requests: implRequests, input_tokens: implInput, output_tokens: implOutput });
     return prResult;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -663,6 +699,11 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "fix_needed", target_files: validation.files, plan: { markdown: planMarkdown0, issue_hash: issueHash, approval_epoch: approvalEpoch }, attempts, branch, lock_expires_at: null, last_error: safeError(message) });
       await insertEvent(env, taskId, "base_stale", { files: error.staleFiles });
       return { status: "base_stale", issue: issue.number, detail: message, expensive: true };
+    }
+    if (message.startsWith("target file evidence check failed:") && !reviewedPersisted) {
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "skipped", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: safeError(message, 500) });
+      await insertEvent(env, taskId, "skipped_policy", { problems: [message] });
+      return { status: "skipped", issue: issue.number, detail: message };
     }
     if (error instanceof FileTooLargeError && !reviewedPersisted) {
       await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "skipped", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: safeError(message, 500) });
@@ -681,6 +722,19 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     await insertEvent(env, taskId, "implementing_failed", { error: safeError(message, 500), ...(raw ? rawForEvent(raw) : {}) });
     return { status: "failed", issue: issue.number, detail: message, expensive: true };
   }
+}
+
+// /task + /run burst guard (item 5): per-IP in-memory rate limit,
+// constant-time admin token compare, task text length cap.
+const endpointHits = new Map<string, number[]>();
+export const MAX_TASK_TEXT_CHARS = 4000;
+function adminAuthed(request: Request, env: Env): boolean {
+  return !!env.ADMIN_TRIGGER_TOKEN &&
+    constantTimeEqual(request.headers.get("x-admin-token") ?? "", env.ADMIN_TRIGGER_TOKEN);
+}
+function endpointRateLimited(request: Request, bucket: string, maxHits: number): boolean {
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  return rateLimitExceeded(endpointHits, `${bucket}:${ip}`, Date.now(), maxHits);
 }
 
 export default {
@@ -718,7 +772,7 @@ export default {
         // Daily heartbeat retention cleanup (best-effort, ~00:00 UTC).
         const now = new Date();
         if (now.getUTCHours() === 0 && now.getUTCMinutes() < 5) {
-          try { await deleteOldHeartbeats(env, 30); }
+          try { await deleteOldHeartbeats(env, 30); await deleteOldEvents(env, 90); }
           catch (error) { console.error("agent-orchestrator heartbeat cleanup failed", String(error)); }
         }
       })(),
@@ -751,8 +805,7 @@ export default {
           enabled: env.AGENTS_ENABLED === "true" };
         // Usage/task detail only with the admin token (audit P2);
         // unauthenticated callers get the minimal health shape.
-        const authed = !!env.ADMIN_TRIGGER_TOKEN &&
-          request.headers.get("x-admin-token") === env.ADMIN_TRIGGER_TOKEN;
+        const authed = adminAuthed(request, env);
         if (!authed) return Response.json(base);
         return Response.json({ ...base,
           gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
@@ -764,11 +817,13 @@ export default {
     // and (approve:true) posts the trusted approval so the team starts.
     if (request.method === "POST" && url.pathname === "/task") {
       if (!env.ADMIN_TRIGGER_TOKEN) return new Response("not found", { status: 404 });
-      if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) return new Response("unauthorized", { status: 401 });
+      if (!adminAuthed(request, env)) return new Response("unauthorized", { status: 401 });
+      if (endpointRateLimited(request, "task", 10)) return Response.json({ status: "error", detail: "rate limited" }, { status: 429 });
       try {
         const payload = (await request.json()) as { text?: string; approve?: boolean };
         const text = (payload.text ?? "").trim();
         if (!text) return Response.json({ status: "error", detail: "text required" }, { status: 400 });
+        if (text.length > MAX_TASK_TEXT_CHARS) return Response.json({ status: "error", detail: `text too long (max ${MAX_TASK_TEXT_CHARS} chars)` }, { status: 400 });
         if (containsSecret(text)) return Response.json({ status: "error", detail: "secret scan failed" }, { status: 400 });
         const task = await convertAndValidate(env, text, makeQuotaGuard(env, await dailyCapFor(env)));
         const issue = await createIssue(env, task.title, buildStructuredIssueBody(text, task), [env.AGENT_LABEL]);
@@ -785,9 +840,10 @@ export default {
       if (!env.ADMIN_TRIGGER_TOKEN) {
         return new Response("not found", { status: 404 });
       }
-      if (request.headers.get("x-admin-token") !== env.ADMIN_TRIGGER_TOKEN) {
+      if (!adminAuthed(request, env)) {
         return new Response("unauthorized", { status: 401 });
       }
+      if (endpointRateLimited(request, "run", 30)) return Response.json({ status: "error", detail: "rate limited" }, { status: 429 });
       try {
         const summary = await runOnce(env);
         return Response.json(summary);
