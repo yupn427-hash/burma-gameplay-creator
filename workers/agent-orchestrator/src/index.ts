@@ -1,18 +1,19 @@
-// Agent orchestrator Worker — M1 dry-run mode.
+// Agent orchestrator Worker — autonomous agent team for this repo.
 //
-// On each cron tick it looks for one open issue labelled `agent:ready` from a
-// trusted author, validates the issue's target files against the phase 1
-// allowlist, asks Gemini for an implementation plan, stores the plan in
-// Supabase, and posts it as an issue comment. It makes no code changes: this
-// Worker has no branch/commit/PR capability in M1.
+// Natural-language intake (Burmese/free text) -> structured issue ->
+// plan -> trusted approval bound to exact issue content -> implement
+// (max 6 files, deterministic policy/secret/size checks) -> Reviewer
+// -> draft PR -> QA (CI checks + commit statuses) with self-heal.
+// No auto-merge: Abigail reviews and merges.
 //
 // Safety switches, checked before any work happens:
-// - AGENTS_ENABLED var must be "true" (defaults to "false" in wrangler.jsonc)
+// - AGENTS_ENABLED var must be "true" (dashboard var, keep_vars)
 // - agent_config.agents_enabled in Supabase must be true (kill switch)
-// - effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
-//   to implement; a mismatch downgrades to dry_run (never the reverse)
-// - daily Gemini cap (GEMINI_DAILY_CAP var / agent_config.gemini_daily_cap)
-// - concurrency 1: at most one issue is processed per cron run
+// - effective mode: Worker AGENT_MODE and Supabase agent_mode must
+//   agree to implement; a mismatch downgrades to dry_run
+// - daily Gemini cap, reserved atomically before every HTTP attempt
+// - one expensive outcome per tick; cheap outcomes never block the
+//   queue; atomic CAS task lock so overlapping ticks cannot double-run
 
 import type { Env, ExecutionContext, ScheduledController } from "./types.ts";
 import {
@@ -33,7 +34,7 @@ import {
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
   issueHasCommentContaining, issueApprovalInfo, issueLastEditedAt, issueLearnCommands, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
-  getMainHeadSha, getBranchHeadSha, branchBehindBy, deleteBranch,
+  getMainHeadSha, getBranchHeadSha, branchBehindBy, deleteBranch, FileTooLargeError,
   type GitHubIssue,
 } from "./github.ts";
 import { convertNaturalTask, implementIssue, planIssue, RawOutputError, rawOutputOf, reviewImplementation, type QuotaGuard } from "./gemini.ts";
@@ -50,6 +51,7 @@ import {
   upsertTask,
   claimTask,
   releaseLock,
+  deleteOldHeartbeats,
 } from "./supabase.ts";
 
 interface RunSummary {
@@ -356,11 +358,17 @@ async function convertAndValidate(env: Env, text: string, guard: QuotaGuard): Pr
     const task = sanitizeConvertedTask(converted.task);
     if (!task) { feedback = "no valid target files were produced."; continue; }
     const contents = new Map<string, string | null>();
+    const tooLarge: string[] = [];
     for (const f of task.target_files) {
-      const c = await getFileContent(env, f);
-      contents.set(f, c?.content ?? null);
+      try {
+        const c = await getFileContent(env, f);
+        contents.set(f, c?.content ?? null);
+      } catch (e) {
+        if (e instanceof FileTooLargeError) { tooLarge.push(e.message); contents.set(f, null); }
+        else throw e;
+      }
     }
-    const problems = validateConvertedFiles(task, repoFiles, contents);
+    const problems = [...tooLarge, ...validateConvertedFiles(task, repoFiles, contents)];
     if (!problems.length) return withPreferredTestFile(task, repoFiles);
     feedback = problems.join("; ");
   }
@@ -656,6 +664,10 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       await insertEvent(env, taskId, "base_stale", { files: error.staleFiles });
       return { status: "base_stale", issue: issue.number, detail: message, expensive: true };
     }
+    if (error instanceof FileTooLargeError && !reviewedPersisted) {
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "skipped", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: safeError(message, 500) });
+      return { status: "skipped", issue: issue.number, detail: message };
+    }
     if (error instanceof QuotaExhaustedError && !reviewedPersisted) {
       // Quota is not the task's fault: do not burn an attempt.
       await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: attempts > 1 ? "fix_needed" : "queued", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: message });
@@ -703,6 +715,12 @@ export default {
         } catch (error) {
           console.error("agent-orchestrator heartbeat failed", String(error));
         }
+        // Daily heartbeat retention cleanup (best-effort, ~00:00 UTC).
+        const now = new Date();
+        if (now.getUTCHours() === 0 && now.getUTCMinutes() < 5) {
+          try { await deleteOldHeartbeats(env, 30); }
+          catch (error) { console.error("agent-orchestrator heartbeat cleanup failed", String(error)); }
+        }
       })(),
     );
   },
@@ -728,9 +746,15 @@ export default {
       try {
         const configMode = await getConfigValue(env, "agent_mode");
         const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
-        return Response.json({ ok: true, mode, worker_mode: env.AGENT_MODE,
+        const base = { ok: true, mode, worker_mode: env.AGENT_MODE,
           config_mode: typeof configMode === "string" ? configMode : null, mode_mismatch: mismatch,
-          enabled: env.AGENTS_ENABLED === "true",
+          enabled: env.AGENTS_ENABLED === "true" };
+        // Usage/task detail only with the admin token (audit P2);
+        // unauthenticated callers get the minimal health shape.
+        const authed = !!env.ADMIN_TRIGGER_TOKEN &&
+          request.headers.get("x-admin-token") === env.ADMIN_TRIGGER_TOKEN;
+        if (!authed) return Response.json(base);
+        return Response.json({ ...base,
           gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
       } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
     }

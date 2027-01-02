@@ -797,3 +797,25 @@ describe("audit P1: secrets, markers, QA, verdict, diff, schema, intake", () => 
     assert.equal(intakeRetryDue(st2, "2027-01-02T10:00:00Z", Date.parse("2027-01-02T10:16:00Z")), true);
   });
 });
+
+import { validateFileEdits as validateEdits2, MAX_FILE_BYTES as MAXFB } from "./policy.ts";
+describe("audit P2: path allowlist + final size", () => {
+  it("denies env files anywhere and non-text extensions", () => {
+    assert.equal(isPathAllowed("src/.env"), false);
+    assert.equal(isPathAllowed("src/lib/.env.local"), false);
+    assert.equal(isPathAllowed("docs/.env.example"), false);
+    assert.equal(isPathAllowed("src/assets/logo.svg"), false);
+    assert.equal(isPathAllowed("src/assets/photo.png"), false);
+    assert.equal(isPathAllowed("src/lib/noext"), false);
+    assert.equal(isPathAllowed("src/lib/ok.ts"), true);
+    assert.equal(isPathAllowed("src/styles.css"), true);
+    assert.equal(isPathAllowed("docs/guide.md"), true);
+  });
+  it("append cannot grow a file past the final size cap", () => {
+    const current = [{ path: "src/big.ts", content: "x".repeat(MAXFB - 10) }];
+    const problems = validateEdits2(
+      [{ path: "src/big.ts", mode: "append", content: "y".repeat(100) }],
+      ["src/big.ts"], current);
+    assert.ok(problems.some((p) => p.includes("final file too large")), problems.join(";"));
+  });
+});

@@ -54,3 +54,13 @@ describe("pagination (audit P1-10)", () => {
     assert.equal((await listReady2(env)).length, 100);
   });
 });
+
+import { getFileContent, FileTooLargeError } from "./github.ts";
+describe(">1MB file guard (audit P2)", () => {
+  it("refuses to read a file over 1MB", async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      content: "", sha: "abc", size: 2_000_000,
+    }), { status: 200 })) as typeof fetch;
+    await assert.rejects(getFileContent(env, "src/huge.ts"), FileTooLargeError);
+  });
+});
