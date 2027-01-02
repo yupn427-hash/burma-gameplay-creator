@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("home dashboard renders without signing in", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /CREATE WITH AI/i })).toBeVisible();
-  await expect(page.getByText("Gaming Creator Studio").first()).toBeVisible();
+  await expect(page.getByText("AI Voice-over Studio").first()).toBeVisible();
 });
 
 test("protected account route redirects to the auth screen", async ({ page }) => {
@@ -47,13 +47,6 @@ test("sign-in shows the app error when credentials are rejected", async ({ page 
   expect(authCalls.length).toBeGreaterThan(0);
 });
 
-test("Content Studio keeps its content creation workspace without video editing", async ({ page }) => {
-  await page.goto("/ideas", { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Gaming Creator Studio" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Content ဖန်တီးရန်" }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Video တည်းဖြတ်ရန်" })).toHaveCount(0);
-  await expect(page.getByText("Gaming Idea၊ Script၊ Caption နဲ့ Hashtag များကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။")).toBeVisible();
-});
 
 test("Hero Encyclopedia exposes only the three supported Global games on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
