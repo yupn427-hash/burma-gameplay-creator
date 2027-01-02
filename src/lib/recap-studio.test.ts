@@ -31,4 +31,12 @@ describe("recap-studio helpers", () => {
   it("exposes valid voice presets", () => {
     expect(RECAP_VOICE_PRESETS.length).toBeGreaterThanOrEqual(4);
   });
+
+  it("cleans and normalizes caption spaces correctly", () => {
+    const { cleanRecapCaption } = require("./recap-studio");
+    expect(cleanRecapCaption("   Hello   world!   This is  a test.   ")).toBe("Hello world! This is a test.");
+    expect(cleanRecapCaption("Single space")).toBe("Single space");
+    expect(cleanRecapCaption("\t\nMultiple    spaces\t\n")).toBe("Multiple spaces");
+    expect(cleanRecapCaption("")).toBe("");
+  });
 });
