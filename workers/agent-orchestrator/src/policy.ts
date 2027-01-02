@@ -30,6 +30,10 @@ const DENIED_FILES = new Set([
   "components.json",
 ]);
 
+const ALLOWED_EXTENSIONS = new Set([
+  "ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "scss",
+  "md", "mdx", "json", "html", "txt",
+]);
 export function isPathAllowed(path: string): boolean {
   const normalized = path.trim().replace(/^\.\//, "");
   if (!normalized || normalized.startsWith("/") || normalized.includes("..")) {
@@ -37,6 +41,13 @@ export function isPathAllowed(path: string): boolean {
   }
   if (DENIED_FILES.has(normalized)) return false;
   if (DENIED_PREFIXES.some((prefix) => normalized.startsWith(prefix))) return false;
+  // No env files anywhere in the tree (src/.env, src/x/.env.local),
+  // no VCS internals, and only text source/doc extensions (audit P2):
+  // binaries, images, svg (scriptable) and archives are never agent edits.
+  const segments = normalized.split("/");
+  if (segments.some((seg) => seg === ".env" || seg.startsWith(".env.") || seg === ".git")) return false;
+  const ext = normalized.split(".").pop()?.toLowerCase() ?? "";
+  if (!ALLOWED_EXTENSIONS.has(ext)) return false;
   return ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
@@ -783,6 +794,10 @@ export function validateFileEdits(
   const applied = applyFileEdits(currentFiles, edits);
   if ("error" in applied) return [applied.error];
   for (const f of applied.files) {
+    // Final size check (audit P2): append/replace must not grow a file
+    // past the cap that whole-file writes already obey.
+    if (byteLen(f.content) > MAX_FILE_BYTES)
+      problems.push(`final file too large: ${f.path} would be ${byteLen(f.content)} bytes (max ${MAX_FILE_BYTES})`);
     const current = currentFiles.find((c) => c.path === f.path)?.content ?? null;
     const wholeFirst = (edits.find((e) => e.path === f.path)?.mode ?? "whole") === "whole";
     problems.push(...detectTruncation(f.path, f.content, wholeFirst ? current : null));

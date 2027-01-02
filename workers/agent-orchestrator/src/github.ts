@@ -1,8 +1,7 @@
-// Minimal GitHub API client for the orchestrator.
-//
-// M1 is dry-run only, so this client deliberately has no branch, commit, or
-// pull-request methods. It can read labelled issues and post a plan comment.
-// Code-changing capabilities arrive in M2 behind the same policy checks.
+// GitHub API client for the orchestrator: labelled issues, comments,
+// branches, file writes, draft PRs and QA check summaries. Every call
+// has a 20s timeout; list endpoints paginate. Policy checks in
+// policy.ts decide what may be written; this client only transports.
 
 import type { Env } from "./types.ts";
 import { isApprovalComment, parseLearnCommand, LEARN_MARKER, latestCheckRuns, summarizeChecks } from "./policy.ts";
@@ -113,9 +112,17 @@ function b64(s: string): string {
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return btoa(bin);
 }
+export const MAX_READ_FILE_BYTES = 1_000_000;
+export class FileTooLargeError extends Error {
+  constructor(path: string, size: number) {
+    super(`file too large to read safely: ${path} is ${size} bytes (max ${MAX_READ_FILE_BYTES})`);
+  }
+}
 export async function getFileContent(env: Env, path: string, ref = "main"): Promise<{ content: string; sha: string } | null> {
   try {
-    const r = await githubFetch<{ content: string; sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
+    const r = await githubFetch<{ content: string; sha: string; size?: number }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
+    // >1MB guard (audit P2): never pull huge blobs into prompts/memory.
+    if ((r.size ?? 0) > MAX_READ_FILE_BYTES) throw new FileTooLargeError(path, r.size ?? 0);
     const bin = atob(r.content.replace(/\n/g, ""));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return { content: new TextDecoder().decode(bytes), sha: r.sha };
@@ -148,6 +155,8 @@ export async function deleteBranch(env: Env, branch: string): Promise<void> {
   await githubFetch(env, `${repoPath(env)}/git/refs/heads/${branch}`, { method: "DELETE" });
 }
 export async function putFileOnBranch(env: Env, branch: string, path: string, content: string, message: string): Promise<void> {
+  if (new TextEncoder().encode(content).length > MAX_READ_FILE_BYTES)
+    throw new FileTooLargeError(path, new TextEncoder().encode(content).length);
   let sha: string | undefined;
   try {
     const r = await githubFetch<{ sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${branch}`);
