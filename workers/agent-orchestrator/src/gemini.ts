@@ -2,6 +2,7 @@
 // Issue text is untrusted data, delimited in prompts.
 import type { Env } from "./types";
 import type { GitHubIssue } from "./github";
+import { parseReviewVerdict } from "./policy";
 
 export interface PlanResult { markdown: string; model: string; inputTokens: number | null; outputTokens: number | null }
 interface GeminiResponse {
@@ -80,7 +81,7 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
     ...files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 8000)}`)].join("\n");
   const data = await geminiFetch(model, env, prompt, 1024);
   const markdown = data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("").trim() ?? "";
-  return { verdict: markdown.startsWith("VERDICT: BLOCK") ? "BLOCK" : "PASS", markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
+  return { verdict: parseReviewVerdict(markdown), markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };
 }
 
 export async function convertNaturalTask(env: Env, text: string, repoFiles: string[], feedback = ""): Promise<{ task: unknown; model: string; inputTokens: number | null; outputTokens: number | null }> {

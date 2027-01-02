@@ -392,3 +392,31 @@ describe("converted file validation (issue #674 weak keyword evidence)", () => {
     ), []);
   });
 });
+
+import { parseReviewVerdict, decideQaAction, contentEvidence } from "./policy.ts";
+describe("policy upgrades 2027-01-02", () => {
+  it("malformed reviewer verdict blocks", () => {
+    assert.equal(parseReviewVerdict("VERDICT: PASS\nok"), "PASS");
+    assert.equal(parseReviewVerdict("looks fine"), "BLOCK");
+    assert.equal(parseReviewVerdict(""), "BLOCK");
+  });
+  it("zero checks time out after 30 minutes", () => {
+    assert.equal(decideQaAction({total:0,pending:0,failed:0}, 0, 10*60*1000), "wait");
+    assert.equal(decideQaAction({total:0,pending:0,failed:0}, 0, 31*60*1000), "no_checks_timeout");
+    assert.equal(decideQaAction({total:4,pending:0,failed:0}, 0, 0), "passed");
+  });
+  it("fix_needed self-heal is capped", () => {
+    const base = { state: "fix_needed", pr_number: 1, lock_expires_at: null };
+    assert.equal(decideImplementAction({ ...base, attempts: 4 }, 0), "implement");
+    assert.equal(decideImplementAction({ ...base, attempts: 5 }, 0), "skip");
+  });
+  it("secret scan catches sb_secret and sk- keys", () => {
+    assert.ok(containsSecret("key sb_secret_abcdefghij1234"));
+    assert.ok(containsSecret("sk-abcdefghijklmnopqrstuv"));
+    assert.ok(!containsSecret("normal code"));
+  });
+  it("content evidence ignores filename-only terms", () => {
+    assert.deepEqual(contentEvidence(["hashtag"], "nothing here"), []);
+    assert.deepEqual(contentEvidence(["hashtag"], "copy hashtag text"), ["hashtag"]);
+  });
+});
