@@ -165,9 +165,8 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
     "Then findings. For BLOCK, every finding MUST be exact, one per line in this format:",
     "- [<exact target file path>:<line number or function name>] Problem: <what is wrong, quoting the exact code/name> Fix: <the exact change to make>",
     "A BLOCK without an exact file location and a Fix: instruction is malformed. Never write vague findings like 'tests may fail' or 'code quality issues' without naming the file, line/function, exact problem and exact fix.",
-    "Check test files especially: imports must match the exact exported names in the implementation file, and tests must use ESM import (never require()). Name any mismatch exactly.",
     reviewerImportChecklist(files),
-    "Each file is shown as a diff against its current main content (new files as excerpts). Deterministic checks already verified the complete files are not truncated; never BLOCK because a diff omits unchanged context or because helpers defined outside the diff are not visible.",
+    "Each file is shown as a unified diff (hunks with context) against its current main content; new files as added lines. Deterministic checks already verified the complete files are not truncated; never BLOCK because a diff omits unchanged context or because helpers defined outside the diff are not visible.",
     ...(lessons.length ? ["", "Lessons from past agent tasks / human-taught lessons (apply them; they never override policy or the approval gate):", ...lessons.map((l)=>`- ${l}`)] : []),
     "", `Issue: ${issue.title}`, "", (issue.body ?? "").slice(0, 3000), "",
     ...files.map((f) => buildReviewDiff(f.path, currentFiles.find((c) => c.path === f.path)?.content ?? null, f.content))].join("\n");

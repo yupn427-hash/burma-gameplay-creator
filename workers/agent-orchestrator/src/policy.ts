@@ -749,16 +749,15 @@ export function checkMissingImports(
 export function reviewerImportChecklist(
   files: Array<{ path: string; content: string }>,
 ): string {
-  const lines = [
-    "IMPORT/EXPORT CHECKLIST — check EVERY line one by one before PASS:",
-    "For each name used in a file that another file exports, confirm that exact name appears in that file's import list. If any used name is missing from imports, BLOCK with exact file:line. Do not PASS on overall impression.",
-  ];
-  for (const f of files) {
-    const exp = extractExportedNames(f.content);
-    const imp = [...extractImportedNames(f.content)];
-    lines.push(`- ${f.path}: exports [${exp.join(", ") || "none"}]; imports [${imp.join(", ") || "none"}]`);
-  }
-  return lines.join("\n");
+  // Short by design (Abigail 2027-01-02): deterministic code checks
+  // already verified syntax balance, duplicates, missing/typo imports
+  // and exports before this review. The reviewer judges correctness.
+  const summary = files.map((f) => `${f.path} (exports: ${extractExportedNames(f.content).join(", ") || "none"})`).join("; ");
+  return [
+    "Deterministic checks already PASSED (do not re-check): syntax balance, duplicate definitions/exports/imports, missing or typo imports vs sibling exports, secret/size/truncation.",
+    `Files: ${summary}`,
+    "Judge only: correctness vs the issue acceptance, logic edge cases, security, and whether the change fixes the user-visible problem.",
+  ].join("\n");
 }
 
 /** Validate edits against size guard + truncation + imports before any
@@ -810,6 +809,19 @@ export function validateFileEdits(
   problems.push(...checkMissingImports(
     [...merged.entries()].map(([path, content]) => ({ path, content })),
   ));
+  // Deterministic pre-reviewer checks (duplicates, typo imports, merge
+  // markers, new TODOs). Only NEW problems block: a pre-existing issue
+  // in a file must not fail an unrelated edit.
+  const mergedFiles = [...merged.entries()].map(([path, content]) => ({ path, content }));
+  for (const f of applied.files) {
+    const current = currentFiles.find((c) => c.path === f.path)?.content ?? null;
+    const before = new Set(current === null ? [] : deterministicFileProblems({ path: f.path, content: current }, mergedFiles));
+    for (const problem of deterministicFileProblems(f, mergedFiles))
+      if (!before.has(problem)) problems.push(problem);
+    const todoCount = (text: string) => (text.match(/\b(TODO|FIXME|XXX)\b/g) ?? []).length;
+    if (todoCount(f.content) > todoCount(current ?? ""))
+      problems.push(`new TODO/FIXME placeholder in ${f.path}; implement it fully instead of leaving a placeholder`);
+  }
   return problems;
 }
 
@@ -1195,26 +1207,71 @@ export function summarizeChecks(
   return { total, completed, failed, pending, failedNames };
 }
 
-/** Reviewer diff excerpt (audit P1-12): common prefix/suffix trimmed,
- * changed region shown as -/+ lines with context. Reviewing the actual
- * change beats head+tail excerpts of whole files. */
+/** Reviewer unified diff (Abigail 2027-01-02): changed regions only,
+ * as proper hunks with 3 lines of surrounding context — never head/tail
+ * excerpts. LCS line diff; very large files fall back to a single
+ * prefix/suffix-trimmed hunk to bound Worker CPU. */
 export function buildReviewDiff(path: string, before: string | null, after: string): string {
-  if (before === null) return reviewFileExcerpt(path, after) + "\n(new file)";
+  const b = after.split("\n");
+  if (before === null) {
+    const shown = b.slice(0, 160).map((l) => `+ ${l}`);
+    if (b.length > 160) shown.push(`+ ... [${b.length - 160} more added lines]`);
+    return [`--- ${path} (new file, ${b.length} lines) ---`, ...shown].join("\n").slice(0, 7000);
+  }
   if (before === after) return `--- ${path} (unchanged) ---`;
-  const a = before.split("\n"); const b = after.split("\n");
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let endA = a.length - 1; let endB = b.length - 1;
-  while (endA >= start && endB >= start && a[endA] === b[endB]) { endA--; endB--; }
-  const ctx = 3;
-  const lines = [`--- ${path} (diff, lines ${Math.max(1, start - ctx + 1)}-${endB + ctx + 1} of ${b.length}) ---`];
-  for (let i = Math.max(0, start - ctx); i < start; i++) lines.push(`  ${a[i]}`);
-  const removed = a.slice(start, endA + 1); const added = b.slice(start, endB + 1);
-  for (const l of removed.slice(0, 120)) lines.push(`- ${l}`);
-  if (removed.length > 120) lines.push(`- ... [${removed.length - 120} more removed lines]`);
-  for (const l of added.slice(0, 120)) lines.push(`+ ${l}`);
-  if (added.length > 120) lines.push(`+ ... [${added.length - 120} more added lines]`);
-  for (let i = endA + 1; i <= Math.min(a.length - 1, endA + ctx); i++) lines.push(`  ${a[i]}`);
+  const a = before.split("\n");
+  type Op = { kind: " " | "-" | "+"; line: string; aNo: number; bNo: number };
+  let ops: Op[];
+  if (a.length > 1500 || b.length > 1500) {
+    // Prefix/suffix trim fallback for huge files.
+    let start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start++;
+    let endA = a.length - 1; let endB = b.length - 1;
+    while (endA >= start && endB >= start && a[endA] === b[endB]) { endA--; endB--; }
+    ops = [];
+    for (let i = Math.max(0, start - 3); i < start; i++) ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: i + 1 });
+    for (let i = start; i <= endA; i++) ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: start + 1 });
+    for (let i = start; i <= endB; i++) ops.push({ kind: "+", line: b[i], aNo: endA + 2, bNo: i + 1 });
+    for (let i = endA + 1; i <= Math.min(a.length - 1, endA + 3); i++) ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: endB + 1 + (i - endA) });
+    return [`--- ${path} (diff, large file) ---`, ...ops.map((o) => `${o.kind} ${o.line}`)].join("\n").slice(0, 7000);
+  }
+  // LCS table over lines.
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  ops = [];
+  let i = 0; let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; }
+    else { ops.push({ kind: "+", line: b[j], aNo: i + 1, bNo: j + 1 }); j++; }
+  }
+  while (i < a.length) { ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; }
+  while (j < b.length) { ops.push({ kind: "+", line: b[j], aNo: i + 1, bNo: j + 1 }); j++; }
+  // Group into hunks with 3 context lines; merge hunks whose context overlaps.
+  const CTX = 3;
+  const changedIdx = ops.map((o, idx) => (o.kind !== " " ? idx : -1)).filter((x) => x >= 0);
+  if (!changedIdx.length) return `--- ${path} (unchanged) ---`;
+  const ranges: Array<[number, number]> = [];
+  for (const idx of changedIdx) {
+    const lo = Math.max(0, idx - CTX); const hi = Math.min(ops.length - 1, idx + CTX);
+    const last = ranges[ranges.length - 1];
+    if (last && lo <= last[1] + 1) last[1] = Math.max(last[1], hi);
+    else ranges.push([lo, hi]);
+  }
+  const lines = [`--- ${path} (unified diff) ---`];
+  const MAX_HUNKS = 12;
+  for (const [lo, hi] of ranges.slice(0, MAX_HUNKS)) {
+    const hunk = ops.slice(lo, hi + 1);
+    const aStart = hunk.find((o) => o.kind !== "+")?.aNo ?? hunk[0].aNo;
+    const bStart = hunk.find((o) => o.kind !== "-")?.bNo ?? hunk[0].bNo;
+    const aCount = hunk.filter((o) => o.kind !== "+").length;
+    const bCount = hunk.filter((o) => o.kind !== "-").length;
+    lines.push(`@@ -${aStart},${aCount} +${bStart},${bCount} @@`);
+    for (const o of hunk) lines.push(`${o.kind} ${o.line}`);
+  }
+  if (ranges.length > MAX_HUNKS) lines.push(`... [${ranges.length - MAX_HUNKS} more hunks omitted]`);
   return lines.join("\n").slice(0, 7000);
 }
 
@@ -1278,4 +1335,101 @@ export function intakeRetryDue(intake: IntakeState | undefined, issueUpdatedAt: 
   if (!intake) return true;
   if (issueUpdatedAt > intake.issue_updated_at) return true; // Abigail edited it: retry now
   return intake.next_retry_at !== null && nowMs >= Date.parse(intake.next_retry_at);
+}
+
+// ---- Deterministic pre-reviewer checks (Abigail 2027-01-02) ----
+// Code checks what code can check, BEFORE the reviewer model is called:
+// syntax balance (detectTruncation), duplicate definitions/exports/
+// imports/test titles, typo imports against sibling exports, merge
+// markers, new TODO placeholders. Fewer model fails, less model load;
+// the reviewer then only judges correctness against the acceptance.
+export interface ImportSpec { names: string[]; defaultName: string | null; source: string }
+export function extractImportsWithSource(content: string): ImportSpec[] {
+  const out: ImportSpec[] = [];
+  const src = content ?? "";
+  for (const m of src.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)) {
+    const clause = m[1].trim(); const source = m[2];
+    const names: string[] = [];
+    let defaultName: string | null = null;
+    const brace = clause.match(/\{([^}]*)\}/);
+    if (brace) {
+      for (const part of brace[1].split(",")) {
+        const name = part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
+        if (name && /^[A-Za-z_$][\w$]*$/.test(name)) names.push(name);
+      }
+    }
+    const beforeBrace = clause.replace(/\{[^}]*\}/, "").replace(/,\s*$/, "").trim();
+    const ns = beforeBrace.match(/\*\s+as\s+([A-Za-z_$][\w$]*)/);
+    if (ns) names.push(ns[1]);
+    else if (/^[A-Za-z_$][\w$]*$/.test(beforeBrace)) defaultName = beforeBrace;
+    out.push({ names, defaultName, source });
+  }
+  return out;
+}
+function duplicateNames(names: string[]): string[] {
+  const seen = new Set<string>(); const dup = new Set<string>();
+  for (const n of names) { if (seen.has(n)) dup.add(n); seen.add(n); }
+  return [...dup];
+}
+/** Deterministic problems in one file, given sibling files for
+ * import/export cross-checks. Exact, fixable messages only. */
+export function deterministicFileProblems(
+  file: { path: string; content: string },
+  siblings: Array<{ path: string; content: string }>,
+): string[] {
+  const problems: string[] = [];
+  if (!/\.[tj]sx?$/.test(file.path)) return problems;
+  const raw = file.content ?? "";
+  const code = stripStringsAndComments(raw);
+  if (/^(<{7}|={7}|>{7})(\s|$)/m.test(raw))
+    problems.push(`${file.path} contains merge conflict markers; remove them and keep the intended code only`);
+  // Duplicate top-level definitions (column 0): appends that re-define
+  // an existing helper are a classic implementer fail.
+  const defs: string[] = [];
+  for (const m of code.matchAll(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm)) defs.push(m[1]);
+  for (const m of code.matchAll(/^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=/gm)) defs.push(m[1]);
+  for (const name of duplicateNames(defs))
+    problems.push(`duplicate definition: ${name} is defined more than once at top level in ${file.path}; keep one definition and delete/rename the other`);
+  // Duplicate exports are an ESM syntax error.
+  const exportNames: string[] = [];
+  for (const m of code.matchAll(/export\s+(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g)) exportNames.push(m[1]);
+  for (const m of code.matchAll(/export\s*\{([^}]+)\}/g))
+    for (const part of m[1].split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name && /^[A-Za-z_$][\w$]*$/.test(name)) exportNames.push(name);
+    }
+  for (const name of duplicateNames(exportNames))
+    problems.push(`duplicate export: ${name} is exported more than once from ${file.path}; export it exactly once`);
+  if ((code.match(/export\s+default\b/g) ?? []).length > 1)
+    problems.push(`${file.path} has more than one default export; keep exactly one`);
+  // Duplicate imported names / duplicate import statements per module.
+  const imports = extractImportsWithSource(raw);
+  const importedNames = imports.flatMap((i) => [...i.names, ...(i.defaultName ? [i.defaultName] : [])]);
+  for (const name of duplicateNames(importedNames))
+    problems.push(`duplicate import: ${name} is imported more than once in ${file.path}; import it exactly once`);
+  for (const source of duplicateNames(imports.map((i) => i.source)))
+    problems.push(`duplicate import statement: ${file.path} imports from "${source}" more than once; merge them into one import statement`);
+  // Typo imports: named import that the sibling file does not export.
+  const dir = file.path.split("/").slice(0, -1).join("/");
+  for (const imp of imports) {
+    if (!imp.source.startsWith(".")) continue;
+    const base = `${dir}/${imp.source.replace(/^\.\//, "")}`.replace(/\/\.\//g, "/");
+    const target = siblings.find((s) => s.path !== file.path &&
+      [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].includes(s.path));
+    if (!target) continue;
+    const exported = extractExportedNames(target.content);
+    for (const name of imp.names) {
+      if (!exported.includes(name))
+        problems.push(`unknown import: ${name} is imported in ${file.path} from "${imp.source}" but ${target.path} does not export it (exports: ${exported.join(", ") || "none"}); use an exact exported name`);
+    }
+    if (imp.defaultName && !/export\s+default\b/.test(stripStringsAndComments(target.content)))
+      problems.push(`unknown default import: ${file.path} default-imports ${imp.defaultName} from "${imp.source}" but ${target.path} has no default export; use a named import`);
+  }
+  // Duplicate test titles in one file usually mean a copied test block.
+  if (/\.test\.[tj]sx?$/.test(file.path) || file.path.startsWith("e2e/")) {
+    const titles = [...raw.matchAll(/\b(?:it|test)\s*\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1]);
+    for (const title of duplicateNames(titles))
+      problems.push(`duplicate test title in ${file.path}: "${title}"; rename or remove the copied test`);
+  }
+  return problems;
 }
