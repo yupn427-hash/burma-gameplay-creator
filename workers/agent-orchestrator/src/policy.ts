@@ -701,7 +701,8 @@ export interface FailedCheckDetail {
 /** Lines from CI output that look like errors, capped. Keeps the exact
  * failing test/file/line text instead of a vague count. */
 export function extractErrorLines(text: string, maxLines = 12): string[] {
-  const lines = (text ?? "").replace(/\x1b\[[0-9;]*m/g, "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+  const lines = (text ?? "").replace(ansi, "").split("\n").map((l) => l.trim()).filter(Boolean);
   const hit = /(fail|error|✕|×|expected|received|assert|not ok|exception|cannot find|is not defined|no such|lint|warning.*rule)/i;
   const picked = lines.filter((l) => hit.test(l));
   return (picked.length ? picked : lines.slice(-maxLines)).slice(0, maxLines)
