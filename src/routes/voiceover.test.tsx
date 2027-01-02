@@ -138,7 +138,7 @@ describe("Voice Over Studio", () => {
     fireEvent.click(clutchTemplate);
 
     const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
-    expect(editor.value).toContain("ဒီအချိန်မှာ");
+    expect(editor.value).toContain("My whole team is down");
     expect(clutchTemplate).toHaveAttribute("aria-pressed", "true");
     expect(clutchTemplate).toHaveTextContent("Selected");
     expect(introTemplate).toHaveAttribute("aria-pressed", "false");
@@ -146,7 +146,7 @@ describe("Voice Over Studio", () => {
     fireEvent.click(introTemplate);
     expect(introTemplate).toHaveAttribute("aria-pressed", "true");
     expect(clutchTemplate).toHaveAttribute("aria-pressed", "false");
-    expect(editor.value).toContain("မင်္ဂလာပါ");
+    expect(editor.value).toContain("Welcome back, gamers");
     expect(screen.getByText(/20,000 characters/i)).toBeInTheDocument();
 
     fireEvent.change(editor, { target: { value: "My custom script" } });
@@ -481,9 +481,7 @@ describe("Voice Over Studio", () => {
     expect(estimateVoiceoverSeconds("", "my")).toBe(0);
   });
   it.each([
-    ["my", "ဒီနေ့ Gameplay မှာ အရေးကြီးတဲ့ ဆုံးဖြတ်ချက်တွေကို တစ်ဆင့်ချင်း ရှင်းပြသွားပါမယ်။ "],
     ["en", "Today we will explain the important gameplay decisions, map awareness, positioning, and timing in a clear and practical way. "],
-    ["mixed", "ဒီနေ့ Gameplay မှာ map awareness နဲ့ positioning ကို သေချာကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချသွားပါမယ်။ "],
   ] as const)("generates a long %s script through multiple WAV API chunks", async (language, sentence) => {
     const validWav = "UklGRiYAAABXQVZFZm10IBAAAAABAAEAwF0AAIC7AAACABAAZGF0YQIAAAAAAA==";
     const geminiResponse = { candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/wav", data: validWav } }] } }] };
@@ -496,7 +494,6 @@ describe("Voice Over Studio", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<Page />);
 
-    fireEvent.click(screen.getByRole("button", { name: language === "my" ? "မြန်မာ" : language === "en" ? "English" : "မြန်မာ + English" }));
     fireEvent.change(screen.getByLabelText(/Voice-over script/i), {
       target: { value: sentence.repeat(45) },
     });
@@ -700,43 +697,9 @@ describe("Voice Over Studio", () => {
     await waitFor(() => expect(revokeObjectUrl).toHaveBeenCalledWith("blob:project-a"));
   });
 
-  it("formats four script sections locally and reads script aloud via browser SpeechSynthesis without AI calls or duplicate keys", async () => {
+  it("formats four script sections locally without AI calls", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const speakMock = vi.fn();
-    const cancelMock = vi.fn();
-    Object.defineProperty(window, "speechSynthesis", {
-      configurable: true,
-      value: {
-        speak: speakMock,
-        cancel: cancelMock,
-        getVoices: () => [
-          { name: "Bosnian Bosnia & Herzegovina", lang: "bs-BA", voiceURI: "bs-1" },
-          { name: "Bosnian Bosnia & Herzegovina", lang: "bs-BA", voiceURI: "bs-2" },
-          { name: "Hindi India", lang: "hi-IN", voiceURI: "hi-1" },
-          { name: "Hindi India", lang: "hi-IN", voiceURI: "hi-2" },
-          { name: "Chinese Hong Kong", lang: "zh-HK", voiceURI: "zh-1" },
-          { name: "Chinese Hong Kong", lang: "yue-HK", voiceURI: "zh-2" },
-        ],
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      },
-    });
-    Object.defineProperty(window, "SpeechSynthesisUtterance", {
-      configurable: true,
-      value: class {
-        text: string;
-        rate = 1;
-        voice: unknown = null;
-        onend: (() => void) | null = null;
-        onerror: (() => void) | null = null;
-        constructor(text: string) {
-          this.text = text;
-        }
-      },
-    });
-
     render(<Page />);
     const editor = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
     fireEvent.change(editor, {
@@ -744,33 +707,20 @@ describe("Voice Over Studio", () => {
         value: "Sentence one opens the hook. Sentence two sets up the match. Sentence three hits the climax. Sentence four wraps up the lesson.",
       },
     });
-
     fireEvent.click(screen.getByRole("button", { name: /Format 4 sections locally \(No AI\)/i }));
     await waitFor(() => expect(editor.value.split(/\n\n/)).toHaveLength(4));
-
-    fireEvent.click(screen.getByRole("button", { name: /Read script aloud \(No AI\)/i }));
-    expect(cancelMock).toHaveBeenCalled();
-    expect(speakMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /Read script aloud/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Offline Burmese/i })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
-  it("loads a 4-beat Recap template and syncs beat card edits without AI", async () => {
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
+  it("does not show recap, teleprompter, mic, import or browser voice UI", () => {
     render(<Page />);
-
-    fireEvent.click(screen.getByRole("button", { name: /Movie Recap 4 Beats/i }));
-    const mainScript = screen.getByLabelText(/Voice-over script/i) as HTMLTextAreaElement;
-    expect(mainScript.value.split(/\n\n/)).toHaveLength(4);
-
-    const hookBox = screen.getByLabelText(/01 · Hook/i) as HTMLTextAreaElement;
-    fireEvent.change(hookBox, { target: { value: "Custom recap hook line." } });
-    expect(mainScript.value).toContain("Custom recap hook line.");
-
-    fireEvent.click(screen.getByRole("button", { name: /Movie Recap · Calm & Deep/i }));
-    expect((screen.getByLabelText(/Speaking style/i) as HTMLSelectElement).value).toBe("cinematic storytelling narrator");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Recap Storyboard/i)).toBeNull();
+    expect(screen.queryByText(/Teleprompter/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Record microphone/i })).toBeNull();
+    expect(screen.queryByText(/Import audio file/i)).toBeNull();
+    expect(screen.queryByText(/Browser SpeechSynthesis/i)).toBeNull();
   });
 
 });
