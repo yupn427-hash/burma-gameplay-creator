@@ -1547,13 +1547,13 @@ type ArchetypeTemplates = {
 
 const GENERIC_TEMPLATES: ArchetypeTemplates = {
   hooks: [
-    (pack) => `${pack.name} is ${pack.playstyle}. Play to that identity and the wins follow.`,
-    (pack) => `Most players misuse ${pack.name}. Remember: ${pack.name} is ${pack.playstyle}.`,
-    (pack) => `Here is how ${pack.name} actually wins games: ${pack.name} is ${pack.playstyle}.`,
+    (pack) => `${pack.name} is ${pack.playstyle}.`,
+    (pack) => `Most players misuse ${pack.name}: ${pack.name} is ${pack.playstyle}.`,
+    (pack) => `${pack.name} wins one way: ${pack.name} is ${pack.playstyle}.`,
   ],
   comboCues: [
-    "Practice the sequence until it is muscle memory, then only start it on a target you can finish.",
-    "Do not force it into a full-health front line; wait for the right target and the right moment.",
+    "Only start it on a target you can finish.",
+    "Never force it into a full-health front line.",
   ],
   mistakes: [
     (weakness) => `The mistake that throws games is ${weakness}.`,
@@ -1561,24 +1561,24 @@ const GENERIC_TEMPLATES: ArchetypeTemplates = {
   ],
   finalTips: [
     (pack, strength) =>
-      `Final tip: you are strongest in the ${STRONG_PHASE_LABEL[pack.strongPhase]}, so play around your ${strength} and build toward ${pack.buildDirection}.`,
+      `Strongest in the ${STRONG_PHASE_LABEL[pack.strongPhase]}. Play around your ${strength}. Build toward ${pack.buildDirection}.`,
     (pack, strength) =>
-      `Remember the plan: force fights in the ${STRONG_PHASE_LABEL[pack.strongPhase]}, lean on your ${strength}, and build toward ${pack.buildDirection}.`,
+      `Force fights in the ${STRONG_PHASE_LABEL[pack.strongPhase]}. Lean on your ${strength}. Build toward ${pack.buildDirection}.`,
   ],
 };
 
 const ARCHETYPE_TEMPLATES: Partial<Record<HeroArchetype, ArchetypeTemplates>> = {
   "mobile-burst": {
     hooks: [
-      (pack) => `Stop playing ${pack.name} like a normal mage. ${pack.name} is ${pack.playstyle}.`,
+      (pack) => `${pack.name} is ${pack.playstyle}.`,
       (pack) =>
-        `${pack.name} does not poke and wait — ${pack.name} is ${pack.playstyle}. One clean entry decides the fight.`,
+        `${pack.name} is ${pack.playstyle}. One clean entry decides the fight.`,
       (pack) =>
-        `If your ${pack.name} dives die instantly, your timing is wrong. ${pack.name} is ${pack.playstyle}.`,
+        `Dying on entry means bad timing: ${pack.name} is ${pack.playstyle}.`,
     ],
     comboCues: [
-      "Only start when your dash path in and out is clear, and the enemy crowd control is already spent.",
-      "Commit the full sequence in one motion; hesitating mid-dash is how you get caught.",
+      "Start only with a clear path in and out, after enemy crowd control is spent.",
+      "Commit in one motion. Hesitating mid-dash gets you caught.",
     ],
     mistakes: [
       (weakness) => `The dive that throws the game is ${weakness}.`,
@@ -1586,9 +1586,9 @@ const ARCHETYPE_TEMPLATES: Partial<Record<HeroArchetype, ArchetypeTemplates>> = 
     ],
     finalTips: [
       (pack, strength) =>
-        `Final tip: hunt in the ${STRONG_PHASE_LABEL[pack.strongPhase]}, lean on your ${strength}, and build toward ${pack.buildDirection}.`,
+        `Hunt in the ${STRONG_PHASE_LABEL[pack.strongPhase]}. Lean on your ${strength}. Build toward ${pack.buildDirection}.`,
       (pack, strength) =>
-        `Snowball the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}, and build toward ${pack.buildDirection}.`,
+        `Snowball the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}. Build toward ${pack.buildDirection}.`,
     ],
   },
   "poke-control": {
@@ -1608,9 +1608,9 @@ const ARCHETYPE_TEMPLATES: Partial<Record<HeroArchetype, ArchetypeTemplates>> = 
     ],
     finalTips: [
       (pack, strength) =>
-        `Final tip: take over in the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}, and build toward ${pack.buildDirection}.`,
+        `Take over in the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}. Build toward ${pack.buildDirection}.`,
       (pack, strength) =>
-        `Play for the ${STRONG_PHASE_LABEL[pack.strongPhase]}: protect your ${strength} and build toward ${pack.buildDirection}.`,
+        `Play for the ${STRONG_PHASE_LABEL[pack.strongPhase]}. Protect your ${strength}. Build toward ${pack.buildDirection}.`,
     ],
   },
   "combo-burst": {
@@ -1631,9 +1631,9 @@ const ARCHETYPE_TEMPLATES: Partial<Record<HeroArchetype, ArchetypeTemplates>> = 
     ],
     finalTips: [
       (pack, strength) =>
-        `Final tip: force picks in the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}, and build toward ${pack.buildDirection}.`,
+        `Force picks in the ${STRONG_PHASE_LABEL[pack.strongPhase]} with your ${strength}. Build toward ${pack.buildDirection}.`,
       (pack, strength) =>
-        `Your window is the ${STRONG_PHASE_LABEL[pack.strongPhase]}: use your ${strength} and build toward ${pack.buildDirection}.`,
+        `Your window is the ${STRONG_PHASE_LABEL[pack.strongPhase]}. Use your ${strength}. Build toward ${pack.buildDirection}.`,
     ],
   },
 };
@@ -1695,12 +1695,12 @@ export function compileHeroScript(
 
   const segments: HeroScriptSegment[] = [
     makeSegment(pack, "hook", hook, ["name", "archetype", "playstyle"]),
-    makeSegment(pack, "combo", `Here is the combo: ${pack.combo}. ${comboCue}`, [
+    makeSegment(pack, "combo", `Combo: ${pack.combo}. ${comboCue}`, [
       "combo",
       "playstyle",
     ]),
-    makeSegment(pack, "rotation", `For rotations, ${pack.rotation}.`, ["rotation", "lane"]),
-    makeSegment(pack, "teamfight", `In teamfights, ${pack.teamfight}.`, ["teamfight", "counters"]),
+    makeSegment(pack, "rotation", `Rotation: ${pack.rotation}.`, ["rotation", "lane"]),
+    makeSegment(pack, "teamfight", `Teamfights: ${pack.teamfight}.`, ["teamfight", "counters"]),
     makeSegment(pack, "mistake", mistake, ["weaknesses"]),
     makeSegment(pack, "finalTip", finalTip, ["strongPhase", "strengths", "buildDirection"]),
   ];

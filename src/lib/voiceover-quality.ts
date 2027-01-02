@@ -1,4 +1,4 @@
-export type VoiceoverQualityLanguage = "my" | "en" | "mixed";
+export type VoiceoverQualityLanguage = "en";
 
 export type VoiceoverScriptCheck = {
   id: string;
@@ -10,7 +10,6 @@ export type VoiceoverScriptCheck = {
 export type VoiceoverScriptPreflight = {
   status: "ready" | "review";
   checks: VoiceoverScriptCheck[];
-  burmeseCharacters: number;
   englishWords: number;
   estimatedCharacters: number;
 };
@@ -145,10 +144,9 @@ function toDbfs(amplitude: number): number {
  */
 export function analyzeVoiceoverScript(
   script: string,
-  language: VoiceoverQualityLanguage,
+  _language: VoiceoverQualityLanguage = "en",
 ): VoiceoverScriptPreflight {
   const source = script.trim();
-  const burmeseCharacters = (source.match(/[\u1000-\u109F\uAA60-\uAA7F]/g) ?? []).length;
   const englishWords = source.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0;
   const checks: VoiceoverScriptCheck[] = [];
 
@@ -169,7 +167,7 @@ export function analyzeVoiceoverScript(
       });
     }
 
-    if (!/[.!?။၊\n]/u.test(source)) {
+    if (!/[.!?\n]/u.test(source)) {
       checks.push({
         id: "sentence-boundaries",
         severity: "suggestion",
@@ -178,34 +176,11 @@ export function analyzeVoiceoverScript(
       });
     }
 
-    if (language === "my" && englishWords > 0 && englishWords > burmeseCharacters / 3) {
-      checks.push({
-        id: "language-mismatch-my",
-        severity: "suggestion",
-        evidence: source.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/)?.[0] ?? "",
-        message: "This Burmese script contains a relatively high amount of English text. Confirm that the code-switching is intentional.",
-      });
-    } else if (language === "en" && burmeseCharacters > englishWords * 8) {
-      checks.push({
-        id: "language-mismatch-en",
-        severity: "suggestion",
-        evidence: source.match(/[\u1000-\u109F\uAA60-\uAA7F]+/u)?.[0] ?? "",
-        message: "This English script contains substantial Burmese text. Confirm that the selected language is correct.",
-      });
-    } else if (language === "mixed" && (burmeseCharacters === 0 || englishWords === 0)) {
-      checks.push({
-        id: "mixed-language-content",
-        severity: "suggestion",
-        evidence: source.slice(0, 100),
-        message: "Only one language was detected although Mixed language is selected.",
-      });
-    }
   }
 
   return {
     status: checks.length > 0 ? "review" : "ready",
     checks,
-    burmeseCharacters,
     englishWords,
     estimatedCharacters: source.length,
   };
@@ -214,7 +189,7 @@ export function analyzeVoiceoverScript(
 /**
  * Analyze PCM16 WAV in one-second browser-side slices to avoid allocating a
  * second full-size audio buffer. This is technical signal analysis, not speech
- * recognition or a judgment of Burmese pronunciation/naturalness.
+ * recognition or a judgment of pronunciation/naturalness.
  */
 export async function analyzeVoiceoverWavQuality(blob: Blob): Promise<VoiceoverAudioQuality> {
   const info = await inspectPcmWav(blob);

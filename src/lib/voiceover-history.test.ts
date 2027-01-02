@@ -9,7 +9,7 @@ import {
 
 const makeProject = (id: string): VoiceoverProject => ({
   id, title: `Project ${id}`, prompt: "Gaming narration", script: "မြန်မာစာသား",
-  language: "my", voice: "Kore", style: "energetic gaming narrator",
+  language: "en", voice: "Kore", style: "energetic gaming narrator",
   scriptLength: "standard", updatedAt: 100,
 });
 

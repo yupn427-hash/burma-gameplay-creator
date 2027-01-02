@@ -11,7 +11,7 @@ const event = (id: string, outcome: VoiceoverGenerationEvent["outcome"], duratio
   id,
   createdAt: Number(id),
   outcome,
-  language: "my",
+  language: "en",
   voice: "Kore",
   chunkCount: 3,
   durationMs,

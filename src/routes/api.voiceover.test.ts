@@ -56,9 +56,9 @@ describe("Voice Over TTS API", () => {
     );
   });
 
-  it("instructs Burmese script generation to preserve gaming terms and names verbatim", async () => {
+  it("instructs English script generation to preserve gaming terms and names verbatim", async () => {
     vi.mocked(askJson).mockResolvedValueOnce({ script: "မင်္ဂလာပါ gamers။ Skill 1 ကို အသုံးပြုပြီး Damage တိုးစေပါမယ်။ ".repeat(4) } as never);
-    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Honor of Kings Xiao Qiao Skill 1 Damage", language: "my" }));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Honor of Kings Xiao Qiao Skill 1 Damage", language: "en" }));
     expect(response.status).toBe(200);
     const [prompt] = vi.mocked(askJson).mock.calls[0] as unknown as [string];
     expect(prompt).toContain("Preserve supplied game, hero, player, map, item, skill, ability names and proper nouns exactly");
@@ -69,7 +69,7 @@ describe("Voice Over TTS API", () => {
 
   it("returns actionable Gemini authentication errors instead of the generic script error", async () => {
     vi.mocked(askJson).mockRejectedValueOnce(new Error("AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။"));
-    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "en" }));
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: "AI Provider ချိတ်ဆက်ခွင့် မရပါ။ Cloudflare Secrets ထဲရှိ သက်ဆိုင်ရာ API key ကို စစ်ဆေးပါ။",
@@ -78,7 +78,7 @@ describe("Voice Over TTS API", () => {
 
   it("returns actionable Gemini model errors instead of the generic script error", async () => {
     vi.mocked(askJson).mockRejectedValueOnce(new Error("သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။"));
-    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "en" }));
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: "သတ်မှတ်ထားသော AI model ကို မတွေ့ပါ။ Provider model ID နှင့် account access ကို စစ်ဆေးပါ။",
@@ -87,7 +87,7 @@ describe("Voice Over TTS API", () => {
 
   it("returns actionable Gemini quota errors instead of the generic script error", async () => {
     vi.mocked(askJson).mockRejectedValueOnce(new Error("AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။"));
-    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "my" }));
+    const response = await handleVoiceoverPost(makeRequest({ action: "script", prompt: "Explain Xiao Qiao gameplay", language: "en" }));
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toMatchObject({
       error: "AI အသုံးပြုမှု များနေပါသည်။ ၁ မိနစ်ခန့်စောင့်ပြီး ပြန်ကြိုးစားပါ။",

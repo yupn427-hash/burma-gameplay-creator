@@ -5,7 +5,7 @@ export type VoiceoverGenerationEvent = {
   id: string;
   createdAt: number;
   outcome: VoiceoverGenerationOutcome;
-  language: "my" | "en" | "mixed";
+  language: "en";
   voice: string;
   chunkCount: number;
   durationMs: number;
@@ -36,7 +36,7 @@ export function parseVoiceoverMonitoring(raw: string | null): VoiceoverGeneratio
       && typeof item.id === "string" && item.id.length > 0 && item.id.length <= 100
       && typeof item.createdAt === "number" && Number.isSafeInteger(item.createdAt) && item.createdAt >= 0
       && (item.outcome === "success" || item.outcome === "failure" || item.outcome === "cancelled")
-      && (item.language === "my" || item.language === "en" || item.language === "mixed")
+      && item.language === "en"
       && typeof item.voice === "string" && item.voice.length <= 40
       && Number.isSafeInteger(item.chunkCount) && item.chunkCount >= 0 && item.chunkCount <= 128
       && Number.isSafeInteger(item.durationMs) && item.durationMs >= 0 && item.durationMs <= 3_600_000
