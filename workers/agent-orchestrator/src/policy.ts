@@ -692,6 +692,9 @@ export function retryCapReached(
   if (!existing) return false;
   if (existing.state === "failed") return existing.attempts >= MAX_FAILED_ATTEMPTS;
   if (existing.state === "fix_needed") return existing.attempts >= MAX_FIX_NEEDED_ATTEMPTS;
+  // Died mid-implementation repeatedly (#686): recovery must report the
+  // cap instead of silently returning null every cycle.
+  if (existing.state === "implementing") return existing.attempts >= MAX_FAILED_ATTEMPTS;
   return false;
 }
 

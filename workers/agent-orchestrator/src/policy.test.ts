@@ -469,6 +469,8 @@ describe("code upgrade 2027-01-02: error-minimising rules", () => {
     assert.equal(retryCapReached({ state: "failed", attempts: 3 }), true);
     assert.equal(retryCapReached({ state: "fix_needed", attempts: 5 }), true);
     assert.equal(retryCapReached({ state: "fix_needed", attempts: 2 }), false);
+    assert.equal(retryCapReached({ state: "implementing", attempts: 3 }), true);
+    assert.equal(retryCapReached({ state: "implementing", attempts: 2 }), false);
     assert.equal(stateAfterFailure(1), "fix_needed");
     assert.equal(stateAfterFailure(5), "failed");
   });

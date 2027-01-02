@@ -56,7 +56,7 @@ export interface AgentTask {
   attempts: number;
   lock_expires_at: string | null;
   updated_at: string | null;
-  plan: { markdown?: string } | null;
+  plan: { markdown?: string; reviewed?: { summary: string; files: Array<{ path: string; content: string }> } | null } | null;
   branch: string | null;
   pr_number: number | null;
   last_error: string | null;

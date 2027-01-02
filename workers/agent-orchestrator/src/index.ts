@@ -321,6 +321,28 @@ async function qaPoll(
   return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
 }
 
+/** Branch + commit + draft PR step. Shared by fresh implementation and
+ * resume-after-death (#686): reviewed files persisted in plan.reviewed
+ * let a later cycle finish this step without re-calling Gemini. */
+async function openDraftPrStep(
+  env: Env, repo: string, issue: GitHubIssue, taskId: string,
+  targetFiles: string[], planMarkdown: string, attempts: number,
+  branch: string, summary: string,
+  changed: Array<{ path: string; content: string }>,
+): Promise<RunSummary> {
+  await ensureBranch(env, branch);
+  for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
+  let pr = await findOpenPr(env, branch);
+  if (!pr) pr = await createDraftPr(env, branch, `[agent] ${issue.title}`.slice(0, 120),
+    ["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n"));
+  await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: targetFiles, plan: { markdown: planMarkdown }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
+  if (!(await issueHasCommentContaining(env, issue.number, PR_COMMENT_MARKER))) {
+    await createIssueComment(env, issue.number, [PR_COMMENT_MARKER, "## Agent implementation ready (draft PR)", "", summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
+  }
+  await insertEvent(env, taskId, "draft_pr_opened", { pr: pr.number, branch, files: changed.map((f) => f.path) });
+  return { status: "pr_open", issue: issue.number, detail: pr.html_url };
+}
+
 async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
   const approvedLabel = env.AGENT_APPROVED_LABEL ?? "agent:approved";
   if (!hasLabel(issue, approvedLabel) && !(await issueHasTrustedApproval(env, issue.number, env.TRUSTED_AUTHORS))) return null; // human approval gate: label or trusted "/agent approve" comment
@@ -352,13 +374,38 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       return qaPoll(env, repo, issue, { ...existing, state: "pr_open", branch, pr_number: pr.number }, validation.files);
     }
     // No PR was ever opened and the lock expired: the previous run died
-    // mid-implementation. Re-implement, bounded by the attempt cap.
-    if (existing.attempts >= 3) return null;
+    // mid-implementation. If Reviewer already PASSed, reviewed files were
+    // persisted — finish the PR step directly, no Gemini re-call (#686).
+    const reviewed = existing.plan?.reviewed;
+    if (reviewed?.files?.length && existing.attempts < 6) {
+      try {
+        return await openDraftPrStep(env, repo, issue, existing.id, validation.files,
+          existing.plan?.markdown ?? "", existing.attempts, branch,
+          reviewed.summary, reviewed.files);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        // Bound resume retries: each failed resume counts an attempt;
+        // at 6 the cap report below fires instead of looping forever.
+        await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts: existing.attempts + 1, branch, lock_expires_at: new Date(Date.now() - 1000).toISOString(), last_error: message.slice(0, 3500) });
+        await insertEvent(env, existing.id, "pr_step_resume_failed", { error: message.slice(0, 500) });
+        return { status: "failed", issue: issue.number, detail: message };
+      }
+    }
+    // Attempt cap: report instead of silently returning null (#686).
+    if (existing.attempts >= 3) {
+      if (!(await issueHasCommentContaining(env, issue.number, RETRY_CAP_MARKER))) {
+        await createIssueComment(env, issue.number, [RETRY_CAP_MARKER, "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. The previous run died mid-implementation with no PR opened. Last error: ${existing.last_error ?? "(none — worker died silently)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
+        await insertEvent(env, existing.id, "retry_cap_reached", { attempts: existing.attempts, state: existing.state });
+      }
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "failed", target_files: validation.files, attempts: existing.attempts, branch, lock_expires_at: null, last_error: existing.last_error ?? "retry cap reached after worker died mid-implementation" });
+      return { status: "retry_cap_reached", issue: issue.number };
+    }
   }
   if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
   const branch = branchNameForIssue(issue.number);
   const taskId = await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
   await insertEvent(env, taskId, "implementing_started", { branch });
+  let reviewedPersisted = false;
   try {
     const lessons = await relevantLessons(env, taskId, issue, validation.files); // fetched once, reused by planner/implementer/reviewer
     let planMarkdown = existing?.plan?.markdown ?? "";
@@ -391,25 +438,20 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
     if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);
-    await ensureBranch(env, branch);
-    for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
-    let pr = await findOpenPr(env, branch);
-    if (!pr) pr = await createDraftPr(env, branch, `[agent] ${issue.title}`.slice(0, 120),
-      ["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", impl.summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n"));
-    // Record pr_open/pr_number FIRST, before any comment/run/event
-    // writes: if this invocation dies after opening the PR (issue #674),
-    // the next tick must find state=pr_open and poll QA instead of
-    // stranding the task in "implementing" forever.
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: validation.files, plan: { markdown: planMarkdown }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
-    if (!(await issueHasCommentContaining(env, issue.number, PR_COMMENT_MARKER))) {
-      await createIssueComment(env, issue.number, [PR_COMMENT_MARKER, "## Agent implementation ready (draft PR)", "", impl.summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
-    }
+    // Persist reviewed files BEFORE the PR step (#686): if this invocation
+    // dies during branch/commit/PR calls, the next cycle resumes the PR
+    // step from plan.reviewed instead of re-implementing via Gemini.
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, plan: { markdown: planMarkdown, reviewed: { summary: impl.summary, files: changed } }, attempts, branch, lock_expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(), last_error: null });
+    reviewedPersisted = true;
+    await insertEvent(env, taskId, "reviewed_files_persisted", { files: changed.map((f) => f.path) });
+    const prResult = await openDraftPrStep(env, repo, issue, taskId, validation.files, planMarkdown, attempts, branch, impl.summary, changed);
     await insertRun(env, { task_id: taskId, role: "implementer", status: "succeeded", model: impl.model, gemini_requests: 1, input_tokens: impl.inputTokens, output_tokens: impl.outputTokens });
-    await insertEvent(env, taskId, "draft_pr_opened", { pr: pr.number, branch, files: changed.map((f) => f.path) });
-    return { status: "pr_open", issue: issue.number, detail: pr.html_url };
+    return prResult;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 3500) });
+    // PR-step failure after PASS: stay "implementing" with expired lock so
+    // next cycle resumes from plan.reviewed instead of re-calling Gemini.
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: reviewedPersisted ? "implementing" : stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: reviewedPersisted ? new Date(Date.now() - 1000).toISOString() : null, last_error: message.slice(0, 3500) });
     await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
     await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500) });
     return { status: "failed", issue: issue.number, detail: message };
