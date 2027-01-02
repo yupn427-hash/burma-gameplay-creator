@@ -1,7 +1,7 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { listReadyIssues, GITHUB_FETCH_TIMEOUT_MS } from "./github";
-import type { Env } from "./types";
+import { listReadyIssues, GITHUB_FETCH_TIMEOUT_MS } from "./github.ts";
+import type { Env } from "./types.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });

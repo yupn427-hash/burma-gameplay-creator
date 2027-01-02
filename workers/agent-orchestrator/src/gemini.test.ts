@@ -61,3 +61,24 @@ describe("JSON immediate retry + raw output (2027-01-02)", () => {
     });
   });
 });
+
+import { GEMINI_FETCH_TIMEOUT_MS } from "./gemini.ts";
+describe("gemini timeout + attempt counting (audit P0-3)", () => {
+  it("passes an abort signal and counts every HTTP attempt incl fallback", async () => {
+    let signals = 0; let n = 0;
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      if (init.signal instanceof AbortSignal) signals++;
+      n++; return n < 3 ? err(429) : ok();
+    }) as typeof fetch;
+    const r = await geminiFetch(env, "p", 10);
+    assert.equal(signals, 3);
+    assert.equal(r.attempts, 3);
+    assert.ok(GEMINI_FETCH_TIMEOUT_MS > 0 && GEMINI_FETCH_TIMEOUT_MS <= 90_000);
+  });
+  it("timeout throws exact error immediately, no fallback burn", async () => {
+    let n = 0;
+    globalThis.fetch = (async () => { n++; const e = new Error("t"); e.name = "TimeoutError"; throw e; }) as typeof fetch;
+    await assert.rejects(geminiFetch(env, "p", 10), /Gemini API timeout after \d+ms/);
+    assert.equal(n, 1);
+  });
+});

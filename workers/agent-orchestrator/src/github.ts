@@ -4,8 +4,8 @@
 // pull-request methods. It can read labelled issues and post a plan comment.
 // Code-changing capabilities arrive in M2 behind the same policy checks.
 
-import type { Env } from "./types";
-import { isApprovalComment, parseLearnCommand, LEARN_MARKER } from "./policy";
+import type { Env } from "./types.ts";
+import { isApprovalComment, parseLearnCommand, LEARN_MARKER } from "./policy.ts";
 
 export interface GitHubIssue {
   number: number;
@@ -21,6 +21,7 @@ export interface GitHubIssue {
 interface GitHubComment {
   id: number;
   body: string | null;
+  created_at?: string;
   user?: { login: string };
 }
 
@@ -51,7 +52,9 @@ async function githubFetch<T>(env: Env, path: string, init?: RequestInit): Promi
     const text = await response.text();
     throw new Error(`GitHub API ${response.status} for ${path}: ${text.slice(0, 300)}`);
   }
-  return (await response.json()) as T;
+  if (response.status === 204) return null as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : null) as T;
 }
 
 function repoPath(env: Env): string {
@@ -68,15 +71,23 @@ export async function listReadyIssues(env: Env): Promise<GitHubIssue[]> {
   return issues.filter((issue) => !issue.pull_request);
 }
 
+export async function listIssueComments(env: Env, issueNumber: number): Promise<GitHubComment[]> {
+  const out: GitHubComment[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const batch = await githubFetch<GitHubComment[]>(
+      env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100&page=${page}`);
+    out.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return out;
+}
+
 export async function issueHasCommentContaining(
   env: Env,
   issueNumber: number,
   marker: string,
 ): Promise<boolean> {
-  const comments = await githubFetch<GitHubComment[]>(
-    env,
-    `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`,
-  );
+  const comments = await listIssueComments(env, issueNumber);
   return comments.some((comment) => comment.body?.includes(marker));
 }
 
@@ -97,9 +108,9 @@ function b64(s: string): string {
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return btoa(bin);
 }
-export async function getFileContent(env: Env, path: string): Promise<{ content: string; sha: string } | null> {
+export async function getFileContent(env: Env, path: string, ref = "main"): Promise<{ content: string; sha: string } | null> {
   try {
-    const r = await githubFetch<{ content: string; sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=main`);
+    const r = await githubFetch<{ content: string; sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
     const bin = atob(r.content.replace(/\n/g, ""));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return { content: new TextDecoder().decode(bytes), sha: r.sha };
@@ -110,6 +121,26 @@ export async function ensureBranch(env: Env, branch: string): Promise<void> {
   catch (e) { if (!String(e).includes(" 404 ")) throw e; }
   const main = await githubFetch<{ object: { sha: string } }>(env, `${repoPath(env)}/git/ref/heads/main`);
   await githubFetch(env, `${repoPath(env)}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: main.object.sha }) });
+}
+export async function getMainHeadSha(env: Env): Promise<string> {
+  const r = await githubFetch<{ object: { sha: string } }>(env, `${repoPath(env)}/git/ref/heads/main`);
+  return r.object.sha;
+}
+export async function getBranchHeadSha(env: Env, branch: string): Promise<string | null> {
+  try {
+    const r = await githubFetch<{ object: { sha: string } }>(env, `${repoPath(env)}/git/ref/heads/${branch}`);
+    return r.object.sha;
+  } catch (e) { if (String(e).includes(" 404 ")) return null; throw e; }
+}
+/** How far a branch is behind main. A stale agent branch with no open
+ * PR is reset to current main before writing, so reviewed files never
+ * land on an old base and revert newer main (audit P0-5). */
+export async function branchBehindBy(env: Env, branch: string): Promise<number> {
+  const r = await githubFetch<{ behind_by?: number }>(env, `${repoPath(env)}/compare/main...${branch}`);
+  return r.behind_by ?? 0;
+}
+export async function deleteBranch(env: Env, branch: string): Promise<void> {
+  await githubFetch(env, `${repoPath(env)}/git/refs/heads/${branch}`, { method: "DELETE" });
 }
 export async function putFileOnBranch(env: Env, branch: string, path: string, content: string, message: string): Promise<void> {
   let sha: string | undefined;
@@ -167,10 +198,37 @@ export async function prCheckSummary(env: Env, prNumber: number): Promise<PrChec
 }
 
 export async function issueHasTrustedApproval(env: Env, issueNumber: number, trustedCsv: string): Promise<boolean> {
-  const comments = await githubFetch<GitHubComment[]>(env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`);
-  // isApprovalComment excludes the Worker's own marker comments and
-  // requires the command on its own line (issue #670 bypass fix).
-  return comments.some((c) => isApprovalComment(c.body, c.user?.login, trustedCsv));
+  return (await issueApprovalInfo(env, issueNumber, trustedCsv)).approvalAt !== null;
+}
+
+/** Latest trusted approval time. Approval is bound to issue content:
+ * it must postdate the last body edit (audit P0-4). */
+export async function issueApprovalInfo(env: Env, issueNumber: number, trustedCsv: string): Promise<{ approvalAt: string | null }> {
+  const comments = await listIssueComments(env, issueNumber);
+  let approvalAt: string | null = null;
+  for (const c of comments) {
+    // isApprovalComment excludes the Worker's own marker comments and
+    // requires the command on its own line (issue #670 bypass fix).
+    if (isApprovalComment(c.body, c.user?.login, trustedCsv) && c.created_at) {
+      if (!approvalAt || c.created_at > approvalAt) approvalAt = c.created_at;
+    }
+  }
+  return { approvalAt };
+}
+
+/** Last issue-body edit time via GraphQL userContentEdits (REST
+ * updated_at also moves on comments/labels, so it cannot bind an
+ * approval to content). Best-effort: null when unavailable, in which
+ * case the stored content hash is the binding. */
+export async function issueLastEditedAt(env: Env, issueNumber: number): Promise<string | null> {
+  try {
+    const r = await githubFetch<{ data?: { repository?: { issue?: { userContentEdits?: { nodes?: Array<{ editedAt?: string }> } } } } }>(
+      env, `/graphql`, { method: "POST", body: JSON.stringify({
+        query: "query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){issue(number:$n){userContentEdits(last:1){nodes{editedAt}}}}}",
+        variables: { o: env.GITHUB_OWNER, r: env.GITHUB_REPO, n: issueNumber },
+      }) });
+    return r.data?.repository?.issue?.userContentEdits?.nodes?.[0]?.editedAt ?? null;
+  } catch { return null; }
 }
 
 export async function listRepoFiles(env: Env): Promise<string[]> {
@@ -186,7 +244,7 @@ export async function updateIssue(env: Env, n: number, title: string, body: stri
 
 /** New trusted /agent learn lessons not yet confirmed by the Worker. */
 export async function issueLearnCommands(env: Env, issueNumber: number, trustedCsv: string): Promise<Array<{commentId:number; lesson:string}>> {
-  const comments = await githubFetch<GitHubComment[]>(env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`);
+  const comments = await listIssueComments(env, issueNumber);
   const confirmed = new Set<number>();
   for (const c of comments) {
     if (c.body?.includes(LEARN_MARKER)) {

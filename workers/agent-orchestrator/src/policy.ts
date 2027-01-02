@@ -278,7 +278,7 @@ export function decideImplementAction(
     return lockActive ? "wait" : "recover_pr";
   }
   if (existing.state === "fix_needed") return existing.attempts < 5 ? "implement" : "skip";
-  if (existing.state === "planned_dry_run") return "implement";
+  if (existing.state === "planned_dry_run" || existing.state === "queued") return "implement";
   if (existing.state === "failed") return existing.attempts < 3 ? "implement" : "skip";
   return "skip";
 }
@@ -336,6 +336,8 @@ export const APPROVAL_COMMAND = "/agent approve";
 export const ORCHESTRATOR_COMMENT_MARKERS = [
   PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
   REVIEW_COMMENT_MARKER, INTAKE_MARKER, RETRY_CAP_MARKER, LEARN_MARKER,
+  // APPROVAL_STALE_MARKER is declared below; its literal is listed here.
+  "<!-- agent-orchestrator:approval-stale -->",
 ];
 
 export function isApprovalComment(
@@ -1025,4 +1027,71 @@ export function selectRelevantLessons(
     if (s.pinned) pinnedCount++;
   }
   return out;
+}
+
+// ---- Audit fixes 2027-01-02 (P0): approval binding, HOL, base staleness ----
+export const APPROVAL_STALE_MARKER = "<!-- agent-orchestrator:approval-stale -->";
+export function approvalStaleMarker(issueHash: string): string {
+  return `${APPROVAL_STALE_MARKER}<!-- approval-stale:${issueHash} -->`;
+}
+/** FNV-1a hash of the exact issue title+body an approval/plan was made
+ * against. Any later edit changes it, invalidating the old approval,
+ * plan and reviewed files (audit P0-4). */
+export function issueContentHash(title: string, body: string | null | undefined): string {
+  const text = `${title ?? ""}\n${body ?? ""}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}
+export interface ApprovalBinding {
+  /** Latest trusted "/agent approve" comment time, or null. */
+  approvalAt: string | null;
+  /** Last issue body edit time (GraphQL userContentEdits), or null. */
+  lastEditedAt: string | null;
+  /** Approval must be after this epoch (set when an edit invalidated one). */
+  approvalEpoch: string | null;
+  labelApproved: boolean;
+  storedHash: string | null;
+  currentHash: string;
+}
+/** An approval is current only for the exact issue content it approved:
+ * a comment approval must postdate the last body edit and any
+ * invalidation epoch; a label approval (no timestamp available) counts
+ * only when the stored content hash still matches, or on first sight
+ * (the hash is then recorded and later edits invalidate it). */
+export function approvalIsCurrent(b: ApprovalBinding): boolean {
+  if (b.approvalAt &&
+      (!b.approvalEpoch || b.approvalAt > b.approvalEpoch) &&
+      (!b.lastEditedAt || b.approvalAt >= b.lastEditedAt)) return true;
+  if (b.labelApproved && !b.approvalEpoch &&
+      (!b.storedHash || b.storedHash === b.currentHash)) return true;
+  return false;
+}
+/** True when an approval/plan exists but the issue changed under it. */
+export function approvalIsStale(b: ApprovalBinding): boolean {
+  if (approvalIsCurrent(b)) return false;
+  if (b.storedHash && b.storedHash !== b.currentHash) return true;
+  if (b.approvalAt && b.lastEditedAt && b.approvalAt < b.lastEditedAt) return true;
+  return false;
+}
+/** Head-of-line blocking fix (audit P0-1): only an expensive outcome
+ * (a plan, an implementation, or a Gemini-burning failure) ends the
+ * scan. Capped/failed-cheap/poison/QA outcomes continue to the next
+ * issue so one bad issue can never starve the queue. */
+export function isExpensiveSummary(s: { status: string; expensive?: boolean }): boolean {
+  return s.expensive === true || s.status === "pr_open" || s.status === "planned_dry_run";
+}
+export const MAX_ISSUES_SCANNED_PER_TICK = 10;
+/** Files whose main-branch SHA moved since implementation read them.
+ * Writing reviewed content over a newer main would silently revert
+ * someone else's change (audit P0-5). */
+export function baseStaleFiles(
+  baseShas: Record<string, string | null> | undefined,
+  currentShas: Record<string, string | null>,
+): string[] {
+  if (!baseShas) return [];
+  return Object.keys(baseShas).filter((f) => (baseShas[f] ?? null) !== (currentShas[f] ?? null));
 }
