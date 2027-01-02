@@ -51,7 +51,7 @@ describe("automatic AI critic", () => {
     expect(result).toMatchObject({ audited: 2, batches: 1, limitReached: true });
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("generativelanguage.googleapis.com"))).toHaveLength(1);
     expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/ai_review_queue?id=eq."))).toHaveLength(2);
-    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/rpc/record_ai_learning_memory"))).toHaveLength(2);
+    expect(fetchMock.mock.calls.filter((call) => String(call[0]).includes("/rest/v1/rpc/record_ai_learning_memory"))).toHaveLength(0);
     expect(fetchMock.mock.calls.some((call) => String(call[0]).includes("?created_at=lt."))).toBe(true);
   });
 

@@ -7,8 +7,7 @@ describe("creator preferences", () => {
   it("returns defaults when no preferences have been saved", () => {
     expect(getCreatorPreferences()).toEqual({
       language: "my", game: "", tone: "competitive", theme: "dark",
-      accent: "lime", density: "comfortable", motion: true,
-      reminders: false, usageAlerts: true,
+      accent: "lime", reminders: false,
     });
   });
 
@@ -24,22 +23,19 @@ describe("creator preferences", () => {
   it("rejects invalid values per field while preserving valid saved preferences", () => {
     localStorage.setItem(CREATOR_PREFERENCES_KEY, JSON.stringify({
       language: "fr", game: 42, tone: "aggressive", theme: "neon",
-      accent: "red", density: "huge", motion: "false",
-      reminders: true, usageAlerts: false,
+      accent: "red", reminders: true,
     }));
 
     expect(getCreatorPreferences()).toEqual({
       language: "my", game: "", tone: "competitive", theme: "dark",
-      accent: "lime", density: "comfortable", motion: true,
-      reminders: true, usageAlerts: false,
+      accent: "lime", reminders: true,
     });
   });
 
   it("retains a complete valid preference object", () => {
     const preferences = {
       language: "en", game: "Honor of Kings", tone: "friendly",
-      theme: "light", accent: "cyan", density: "compact",
-      motion: false, reminders: true, usageAlerts: false,
+      theme: "light", accent: "cyan", reminders: true,
     };
     localStorage.setItem(CREATOR_PREFERENCES_KEY, JSON.stringify(preferences));
     expect(getCreatorPreferences()).toEqual(preferences);

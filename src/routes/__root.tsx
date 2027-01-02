@@ -148,8 +148,8 @@ function RootComponent() {
     root.dataset.theme = p.theme;
     root.classList.toggle("dark", p.theme === "dark");
     root.dataset.accent = p.accent;
-    root.dataset.density = p.density;
-    root.dataset.motion = p.motion ? "on" : "off";
+    root.dataset.density = "comfortable";
+    root.dataset.motion = "on";
     root.style.colorScheme = p.theme;
     root.lang = p.language === "en" ? "en" : "my";
     const syncLanguage = () => { document.documentElement.lang = getCreatorPreferences().language === "en" ? "en" : "my"; };

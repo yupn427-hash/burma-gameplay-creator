@@ -118,12 +118,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           "/": "Dashboard",
           "/voiceover": "AI Voice-over Studio",
           "/video-enhancer": "Video Quality Enhancer",
-          "/ai-learning-memory": "AI Learning Memory",
           "/encyclopedia": "Hero Encyclopedia",
           "/settings": "Settings",
-          "/ai-usage": "AI Usage & Limits",
           "/about": "About",
-          "/account": "Account",
         }
       : {};
 
@@ -205,7 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ))}
       <div className="my-3 h-px bg-sidebar-border" />
       <p className="px-3 pb-1 text-xs font-bold uppercase tracking-[.18em] text-muted-foreground">
-        {language === "en" ? "Account" : "အကောင့်"}
+        {language === "en" ? "General" : "အထွေထွေ"}
       </p>
       <Link
         to="/settings"
@@ -218,7 +215,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         }
       >
         <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#94a3b8,#64748b)" }}><UserRound className="h-4 w-4" /></span>
-        <span>{language === "en" ? "Profile & Settings" : "Profile နှင့် ဆက်တင်"}</span>
+        <span>{language === "en" ? "Settings" : "ဆက်တင်"}</span>
       </Link>
       <Link
         to="/about"
