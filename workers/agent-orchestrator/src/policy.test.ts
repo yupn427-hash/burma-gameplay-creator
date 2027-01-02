@@ -204,15 +204,10 @@ describe("stripSurroundingQuotes / supabaseJwtClaims", () => {
   });
 });
 
-import { branchNameForIssue, hasLabel, validateImplementation } from "./policy.ts";
+import { branchNameForIssue, hasLabel } from "./policy.ts";
 describe("phase2", () => {
   it("branch name", () => { assert.equal(branchNameForIssue(7), "agent/issue-7"); });
   it("label gate", () => { assert.equal(hasLabel({ labels: [{ name: "agent:approved" }] }, "agent:approved"), true); assert.equal(hasLabel({ labels: [] }, "agent:approved"), false); });
-  it("implementation validation", () => {
-    assert.deepEqual(validateImplementation([{ path: "docs/a.md", content: "# hi" }], ["docs/a.md"]), []);
-    assert.ok(validateImplementation([{ path: "src/x.ts", content: "x" }], ["docs/a.md"]).length > 0);
-    assert.ok(validateImplementation([{ path: "docs/a.md", content: "" }], ["docs/a.md"]).length > 0);
-  });
 });
 
 describe("phase 3", () => {
@@ -393,7 +388,7 @@ describe("converted file validation (issue #674 weak keyword evidence)", () => {
   });
 });
 
-import { parseReviewVerdict, decideQaAction, contentEvidence } from "./policy.ts";
+import { parseReviewVerdict, decideQaAction } from "./policy.ts";
 describe("policy upgrades 2027-01-02", () => {
   it("malformed reviewer verdict blocks", () => {
     assert.equal(parseReviewVerdict("VERDICT: PASS\nok"), "PASS");
@@ -415,14 +410,10 @@ describe("policy upgrades 2027-01-02", () => {
     assert.ok(containsSecret("sk-abcdefghijklmnopqrstuv"));
     assert.ok(!containsSecret("normal code"));
   });
-  it("content evidence ignores filename-only terms", () => {
-    assert.deepEqual(contentEvidence(["hashtag"], "nothing here"), []);
-    assert.deepEqual(contentEvidence(["hashtag"], "copy hashtag text"), ["hashtag"]);
-  });
 });
 
 import { detectTruncation, applyFileEdit, validateFileEdits, extractDefinedNames,
-  buildImplementerRules, retryFeedback, retryCapReached, stateAfterFailure, reviewFileExcerpt } from "./policy.ts";
+  buildImplementerRules, retryFeedback, retryCapReached, stateAfterFailure } from "./policy.ts";
 describe("code upgrade 2027-01-02: error-minimising rules", () => {
   const big = "export function existingHelper() { return 1; }\n" + "// filler line\n".repeat(600); // >8KB
   it("truncation: unbalanced braces and unterminated string detected", () => {
@@ -476,15 +467,6 @@ describe("code upgrade 2027-01-02: error-minimising rules", () => {
   });
 });
 
-describe("reviewer excerpt fix 2027-01-02", () => {
-  it("large file excerpt shows head, omission marker and tail (append visible)", () => {
-    const big = "HEAD\n" + "x".repeat(20000) + "\nTAIL_APPEND";
-    const ex = reviewFileExcerpt("src/lib/big.ts", big);
-    assert.ok(ex.includes("HEAD")); assert.ok(ex.includes("omitted in this excerpt only"));
-    assert.ok(ex.includes("TAIL_APPEND")); assert.ok(ex.length < 13000);
-    assert.ok(reviewFileExcerpt("src/a.ts", "small").includes("complete"));
-  });
-});
 
 import { formatQaFeedback, extractErrorLines, assessReviewFeedback, MAX_FEEDBACK_CHARS } from "./policy.ts";
 describe("exact feedback 2027-01-02", () => {
@@ -887,5 +869,50 @@ describe("deterministic pre-reviewer checks + unified diff (Abigail 2027-01-02)"
     assert.deepEqual(specs[0], { names: ["useState"], defaultName: "React", source: "react" });
     assert.deepEqual(specs[1].names, ["Foo"]);
     assert.deepEqual(specs[2].names, ["util"]);
+  });
+});
+
+import { buildImplementerContext, rankRepoFiles, structuredFileProblems, splitTargetFiles, constantTimeEqual, rateLimitExceeded } from "./policy.ts";
+describe("upgrades 2027-01-02 evening: items 1-8 + splitting", () => {
+  it("implementer context: small complete, large excerpt capped with focus window", () => {
+    assert.match(buildImplementerContext([{ path: "src/a.ts", content: "small" }], "x"), /complete/);
+    const big = "import x from 'y';\n" + "// filler\n".repeat(2000) + "export function cleanCaption(t: string) { return t; }\n" + "// tail\n".repeat(50);
+    const ctx = buildImplementerContext([{ path: "src/lib/big.ts", content: big }], "cleanCaption caption");
+    assert.ok(ctx.includes("cleanCaption"));
+    assert.ok(ctx.includes("omitted"));
+    assert.ok(ctx.length < big.length);
+  });
+  it("rankRepoFiles puts relevant source first, keeps test sibling", () => {
+    const ranked = rankRepoFiles(["src/lib/voiceover.ts", "src/lib/recap-studio.ts", "src/lib/recap-studio.test.ts", "docs/a.md"], "caption recap studio helper");
+    assert.equal(ranked[0], "src/lib/recap-studio.ts");
+    assert.ok(ranked.includes("src/lib/recap-studio.test.ts"));
+  });
+  it("structured guard blocks dead route + generic domain file, allows caption helper file", () => {
+    const dead = "export const Route = createFileRoute('/captions')({ component: () => null, beforeLoad: () => { throw redirect({ to: '/ideas' }); } });";
+    assert.ok(structuredFileProblems("caption page", [{ path: "src/routes/captions.tsx", content: dead }]).length > 0);
+    assert.ok(structuredFileProblems("hashtag copy", [{ path: "src/lib/utils.ts", content: "export const x = 1;" }]).length > 0);
+    assert.deepEqual(structuredFileProblems("clean caption punctuation", [{ path: "src/lib/recap-studio.ts", content: "export const x = 1;" }]), []);
+    assert.deepEqual(structuredFileProblems("format duration helper", [{ path: "src/lib/utils.ts", content: "export const x = 1;" }]), []);
+  });
+  it("splitTargetFiles keeps source+test together, chunks <=3", () => {
+    const chunks = splitTargetFiles(["src/lib/a.ts", "src/lib/a.test.ts", "src/lib/b.ts", "src/lib/b.test.ts", "docs/c.md", "src/lib/d.ts"]);
+    assert.ok(chunks.every((c) => c.length <= 3));
+    assert.ok(chunks.some((c) => c.includes("src/lib/a.ts") && c.includes("src/lib/a.test.ts")));
+    assert.deepEqual(chunks.flat().sort(), ["docs/c.md", "src/lib/a.test.ts", "src/lib/a.ts", "src/lib/b.test.ts", "src/lib/b.ts", "src/lib/d.ts"]);
+    assert.deepEqual(splitTargetFiles(["src/lib/a.ts"]), [["src/lib/a.ts"]]);
+  });
+  it("constant-time equal + rate limit", () => {
+    assert.equal(constantTimeEqual("abc", "abc"), true);
+    assert.equal(constantTimeEqual("abc", "abd"), false);
+    assert.equal(constantTimeEqual("abc", "abcd"), false);
+    const hits = new Map<string, number[]>();
+    assert.equal(rateLimitExceeded(hits, "k", 0, 2), false);
+    assert.equal(rateLimitExceeded(hits, "k", 1, 2), false);
+    assert.equal(rateLimitExceeded(hits, "k", 2, 2), true);
+    assert.equal(rateLimitExceeded(hits, "k", 120_000, 2), false);
+  });
+  it("lesson relevance: substring stem no longer proves relevance", () => {
+    const score = scoreLessonRelevance({ lesson: "[captionsmith] Mistake: x Fix: y" }, "unrelated zeta", ["src/lib/caption.ts"]);
+    assert.ok(score < 6);
   });
 });

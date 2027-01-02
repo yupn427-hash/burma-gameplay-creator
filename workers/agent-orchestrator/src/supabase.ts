@@ -74,6 +74,7 @@ export interface AgentTask {
     issue_hash?: string;
     approval_epoch?: string | null;
     intake?: { failures: number; next_retry_at: string | null; issue_updated_at: string };
+    split?: { done_chunks: number; done_files: Array<{ path: string; content: string }>; summaries: string[]; base_file_shas?: Record<string, string | null> } | null;
     reviewed?: {
       summary: string;
       files: Array<{ path: string; content: string }>;
@@ -234,6 +235,15 @@ export async function allLessons(env:Env,limit=500):Promise<Array<{lesson:string
 export async function deleteOldHeartbeats(env:Env,retentionDays=30):Promise<void>{
  const cutoff=new Date(Date.now()-retentionDays*24*60*60*1000).toISOString();
  await supabaseFetch(env,`/agent_events?event_type=eq.heartbeat&created_at=lt.${encodeURIComponent(cutoff)}`,{method:"DELETE"});
+}
+/** Events retention (item 7): noisy diagnostic events (raw outputs,
+ * lesson selections, failure traces) expire after 90 days so
+ * agent_events cannot grow unbounded. Lessons, QA/PR/approval records
+ * are NEVER deleted — they are the team's memory and audit trail. */
+export const RETENTION_EVENT_TYPES = ["lessons_selected","implementing_failed","intake_failed","planning_failed","review_completed","reviewed_files_persisted","implementing_started","planning_started"];
+export async function deleteOldEvents(env:Env,retentionDays=90):Promise<void>{
+ const cutoff=new Date(Date.now()-retentionDays*24*60*60*1000).toISOString();
+ await supabaseFetch(env,`/agent_events?event_type=in.(${RETENTION_EVENT_TYPES.join(",")})&created_at=lt.${encodeURIComponent(cutoff)}`,{method:"DELETE"});
 }
 export async function taskStateCounts(env:Env):Promise<Record<string,number>>{
  const rows=await supabaseFetch<Array<{state:string}>>(env,`/agent_tasks?select=state&limit=500`);

@@ -15,6 +15,7 @@ export interface Env {
   AGENT_APPROVED_LABEL?: string; // approval label, e.g. "agent:approved"
   TRUSTED_AUTHORS: string; // comma-separated GitHub logins
   GEMINI_MODEL_FAST: string;
+  GEMINI_MODEL_REVIEWER?: string; // bigger reviewer model, default gemini-helium
   GEMINI_DAILY_CAP: string; // max Gemini requests per UTC day
 
   // Secrets (wrangler secret put)

@@ -100,3 +100,19 @@ describe("quota guard per HTTP attempt (audit P1-7)", () => {
     assert.equal(n, 0);
   });
 });
+
+import { reviewerModelChain, reviewImplementation } from "./gemini.ts";
+describe("reviewer bigger model (Helium)", () => {
+  it("chain is Helium, Hydrogen, fast — different from implementer primary", () => {
+    assert.deepEqual(reviewerModelChain(env), ["gemini-helium", "gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+  });
+  it("review call hits Helium first", async () => {
+    const calls: string[] = [];
+    globalThis.fetch = (async (url: string) => { calls.push(url); return textRes2("VERDICT: PASS\nok"); }) as typeof fetch;
+    const r = await reviewImplementation(env, { title: "t", body: "b" } as never, [{ path: "src/a.ts", content: "export const x = 1;" }]);
+    assert.match(calls[0], /gemini-helium/);
+    assert.equal(r.model, "gemini-helium");
+    assert.equal(r.verdict, "PASS");
+  });
+});
+const textRes2 = (t: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }), { status: 200 });

@@ -265,6 +265,9 @@ export async function issueLastEditedAt(env: Env, issueNumber: number): Promise<
   } catch { return null; }
 }
 
+/** Intake file list cap (item 8): was 600, silently hiding files as the
+ * repo grows. Ranking in policy.ts keeps the prompt short regardless. */
+export const MAX_REPO_FILES = 2000;
 export async function listRepoFiles(env: Env): Promise<string[]> {
   const r = await githubFetch<{ tree: Array<{ path: string; type: string }>; truncated?: boolean }>(
     env, `${repoPath(env)}/git/trees/main?recursive=1`);
@@ -282,7 +285,7 @@ export async function listRepoFiles(env: Env): Promise<string[]> {
     }
     paths = [...merged];
   }
-  return paths.slice(0, 600);
+  return paths.sort().slice(0, MAX_REPO_FILES);
 }
 export async function createIssue(env: Env, title: string, body: string, labels: string[]): Promise<GitHubIssue> {
   return githubFetch(env, `${repoPath(env)}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels }) });
