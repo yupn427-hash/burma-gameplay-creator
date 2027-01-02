@@ -25,7 +25,7 @@ import {
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction, decideQaAction,
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, formatQaFeedback,
-  buildIntakeConfirmation, buildLearnConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  buildIntakeConfirmation, buildLearnConfirmation, selectRelevantLessons, formatExactLesson, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
 } from "./policy";
 import {
@@ -41,7 +41,7 @@ import {
   getConfigValue,
   insertEvent,
   insertRun,
-  recentLessons,
+  allLessons,
   taskStateCounts,
   upsertTask,
 } from "./supabase";
@@ -50,6 +50,15 @@ interface RunSummary {
   status: string;
   detail?: string;
   issue?: number;
+}
+
+
+/** Task-relevant lessons only; logs the selection (scores) as an event. */
+async function relevantLessons(env: Env, taskId: string | null, issue: GitHubIssue, targetFiles: string[]): Promise<string[]> {
+  const selected = selectRelevantLessons(await allLessons(env), `${issue.title} ${issue.body ?? ""}`, targetFiles);
+  console.log("lessons selected", JSON.stringify(selected.map((l) => ({ score: l.score, pinned: l.pinned, lesson: l.lesson.slice(0, 80) }))));
+  if (taskId) { try { await insertEvent(env, taskId, "lessons_selected", { count: selected.length, lessons: selected.map((l) => ({ score: l.score, pinned: l.pinned, lesson: l.lesson.slice(0, 160) })) }); } catch { /* logging only */ } }
+  return selected.map((l) => l.lesson);
 }
 
 async function runOnce(env: Env): Promise<RunSummary> {
@@ -170,7 +179,7 @@ async function processIssue(
     // Count the request before calling Gemini: a failed call can still
     // consume Google-side quota, and the daily cap must reflect attempts.
     await addGeminiRequests(env, 1);
-    const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
+    const plan = await planIssue(env, issue, validation.files, await relevantLessons(env, taskId, issue, validation.files));
 
     if (containsSecret(plan.markdown)) {
       throw new Error("generated plan failed the secret scan; not posting it");
@@ -299,7 +308,9 @@ async function qaPoll(
   }
   const heal = !passed && shouldSelfHeal(existing.attempts);
   await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : qaFeedback });
-  await insertEvent(env, existing.id, "lesson", { lesson: passed ? `Issue #${issue.number} passed QA first try with files ${targetFiles.join(", ")}` : `Issue #${issue.number} failed QA (${checks.failed} checks); verify tests/build locally in plan for ${targetFiles.join(", ")}` });
+  await insertEvent(env, existing.id, "lesson", { lesson: passed
+    ? formatExactLesson(targetFiles.join(", "), `none — issue #${issue.number} passed QA`, "repeat this approach for similar files")
+    : formatExactLesson(targetFiles.join(", "), `QA failed (${checks.failedChecks.map((c) => c.name).join(", ") || checks.failed + " checks"}) on issue #${issue.number}: ${qaFeedback.slice(0, 220)}`, "fix the exact failing check/file:line above before opening the PR; verify tests/build for these files") });
   await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
   await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { total: checks.total, completed: checks.completed, failed: checks.failed, failed_checks: checks.failedChecks.map((c) => c.name), pr: existing.pr_number });
   return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
@@ -347,14 +358,14 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     let planMarkdown = existing?.plan?.markdown ?? "";
     if (!planMarkdown) {
       await addGeminiRequests(env, 1);
-      const plan = await planIssue(env, issue, validation.files, await recentLessons(env));
+      const plan = await planIssue(env, issue, validation.files, await relevantLessons(env, taskId, issue, validation.files));
       planMarkdown = plan.markdown;
       await insertRun(env, { task_id: taskId, role: "planner", status: "succeeded", model: plan.model, gemini_requests: 1, input_tokens: plan.inputTokens, output_tokens: plan.outputTokens });
     }
     const current: Array<{ path: string; content: string | null }> = [];
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current, await recentLessons(env), retryFeedback(existing));
+    const impl = await implementIssue(env, issue, planMarkdown, current, await relevantLessons(env, taskId, issue, validation.files), retryFeedback(existing));
     // Deterministic checks BEFORE the reviewer: size guard, truncation,
     // search-replace applicability, secret scan.
     const problems = validateFileEdits(impl.files, validation.files, current);
@@ -367,7 +378,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, finalFiles, await recentLessons(env));
+    const review = await reviewImplementation(env, issue, finalFiles, await relevantLessons(env, taskId, issue, validation.files));
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
     if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);
