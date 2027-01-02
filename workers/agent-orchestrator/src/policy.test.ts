@@ -420,3 +420,56 @@ describe("policy upgrades 2027-01-02", () => {
     assert.deepEqual(contentEvidence(["hashtag"], "copy hashtag text"), ["hashtag"]);
   });
 });
+
+import { detectTruncation, applyFileEdit, validateFileEdits, extractDefinedNames,
+  buildImplementerRules, retryFeedback, retryCapReached, stateAfterFailure } from "./policy.ts";
+describe("code upgrade 2027-01-02: error-minimising rules", () => {
+  const big = "export function existingHelper() { return 1; }\n" + "// filler line\n".repeat(600); // >8KB
+  it("truncation: unbalanced braces and unterminated string detected", () => {
+    assert.ok(detectTruncation("src/a.ts", "export function f() { return 1;").length > 0);
+    assert.ok(detectTruncation("src/a.ts", 'const s = "cut off').length > 0);
+    assert.deepEqual(detectTruncation("src/a.ts", "export function f() { return '}'; }"), []);
+    assert.deepEqual(detectTruncation("docs/a.md", "# { unbalanced ok in md"), []);
+  });
+  it("truncation: whole rewrite shrinking a large file is flagged", () => {
+    assert.ok(detectTruncation("src/a.ts", "export const x = 1;\n", big).length > 0);
+  });
+  it("size guard: large file whole-rewrite rejected, append/replace allowed", () => {
+    const current = [{ path: "src/lib/big.ts", content: big }];
+    assert.ok(validateFileEdits([{ path: "src/lib/big.ts", mode: "whole", content: big }], ["src/lib/big.ts"], current)
+      .some((p) => p.includes("whole-file rewrite is forbidden")));
+    assert.deepEqual(validateFileEdits(
+      [{ path: "src/lib/big.ts", mode: "append", content: "export function cleanCaption(t: string) { return t.trim(); }\n" }],
+      ["src/lib/big.ts"], current), []);
+    assert.deepEqual(validateFileEdits(
+      [{ path: "src/lib/big.ts", mode: "replace", search: "return 1;", replace: "return 2;" }],
+      ["src/lib/big.ts"], current), []);
+  });
+  it("applyFileEdit: replace must match exactly once, append preserves existing", () => {
+    assert.deepEqual(applyFileEdit("a b a", { path: "src/a.ts", mode: "replace", search: "b", replace: "c" }), { content: "a c a" });
+    assert.ok("error" in applyFileEdit("a a", { path: "src/a.ts", mode: "replace", search: "a", replace: "c" }));
+    assert.ok("error" in applyFileEdit("x", { path: "src/a.ts", mode: "replace", search: "zzz", replace: "c" }));
+    assert.deepEqual(applyFileEdit("line\n", { path: "src/a.ts", mode: "append", content: "new\n" }), { content: "line\nnew\n" });
+  });
+  it("prompt rules carry exact names, example, forbidden list, size limit", () => {
+    const rules = buildImplementerRules([{ path: "src/lib/big.ts", content: big }]);
+    assert.ok(rules.includes("existingHelper"));
+    assert.ok(rules.includes("Example edit"));
+    assert.ok(rules.includes("Forbidden"));
+    assert.ok(rules.includes("8000"));
+    assert.deepEqual(extractDefinedNames("export function foo() {}\nconst bar = 1;"), ["foo", "bar"]);
+  });
+  it("reviewer feedback survives into retry for fix_needed and failed", () => {
+    assert.equal(retryFeedback({ state: "fix_needed", last_error: "Reviewer blocked: truncated" }), "Reviewer blocked: truncated");
+    assert.equal(retryFeedback({ state: "failed", last_error: "QA failed" }), "QA failed");
+    assert.equal(retryFeedback({ state: "done", last_error: "x" }), "");
+    assert.equal(retryFeedback(null), "");
+  });
+  it("retry cap stops and failure state preserves feedback until cap", () => {
+    assert.equal(retryCapReached({ state: "failed", attempts: 3 }), true);
+    assert.equal(retryCapReached({ state: "fix_needed", attempts: 5 }), true);
+    assert.equal(retryCapReached({ state: "fix_needed", attempts: 2 }), false);
+    assert.equal(stateAfterFailure(1), "fix_needed");
+    assert.equal(stateAfterFailure(5), "failed");
+  });
+});

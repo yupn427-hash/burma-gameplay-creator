@@ -250,6 +250,7 @@ export function validateImplementation(files: ProposedFile[], targetFiles: strin
 }
 
 export const REVIEW_COMMENT_MARKER = "<!-- agent-orchestrator:review -->";
+export const RETRY_CAP_MARKER = "<!-- agent-orchestrator:retry-cap -->";
 export function sortByPriority<T extends {labels:Array<{name:string}|string>}>(issues:T[]):T[]{
  return [...issues].sort((a,b)=>Number(hasLabel(b,"agent:priority"))-Number(hasLabel(a,"agent:priority")));
 }
@@ -333,7 +334,7 @@ export function sanitizeConvertedTask(raw: unknown): ConvertedTask | null {
 export const APPROVAL_COMMAND = "/agent approve";
 export const ORCHESTRATOR_COMMENT_MARKERS = [
   PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
-  REVIEW_COMMENT_MARKER, INTAKE_MARKER,
+  REVIEW_COMMENT_MARKER, INTAKE_MARKER, RETRY_CAP_MARKER,
 ];
 
 export function isApprovalComment(
@@ -485,4 +486,184 @@ export function withPreferredTestFile(task: ConvertedTask, repoFiles: string[]):
     }
   }
   return task;
+}
+
+// ---- Code upgrade 2027-01-02: error-minimising rules ----
+// Live test #678: implementer rewrote a 16.3KB file whole, output was
+// truncated twice, reviewer BLOCKed twice, and the reviewer feedback was
+// lost because the task landed in "failed" while fixContext was only
+// passed for "fix_needed". Rules below: large files are edited by
+// search-replace/append (never whole-file rewrite), truncation is
+// detected deterministically before the reviewer, feedback is carried
+// into every retry, and retries stop at a clear cap with a report.
+export const MAX_WHOLE_FILE_REWRITE_BYTES = 8000;
+export const MAX_EDIT_BYTES = 8000;
+export const MAX_FAILED_ATTEMPTS = 3;
+export const MAX_FIX_NEEDED_ATTEMPTS = 5;
+
+export type EditMode = "whole" | "replace" | "append";
+export interface FileEdit {
+  path: string;
+  mode?: EditMode;
+  content?: string;
+  search?: string;
+  replace?: string;
+}
+
+const byteLen = (s: string) => new TextEncoder().encode(s ?? "").length;
+
+/** Deterministic truncation check: unbalanced delimiters (ignoring
+ * strings/comments), unterminated string/template, or a whole-file
+ * rewrite that shrinks an existing file to under half its size. */
+export function detectTruncation(path: string, content: string, currentContent?: string | null): string[] {
+  const problems: string[] = [];
+  if (!/\.[tj]sx?$/.test(path)) return problems;
+  const src = content ?? "";
+  let depth = { "{": 0, "(": 0, "[": 0 };
+  let state: "code" | "single" | "double" | "template" | "line" | "block" = "code";
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i], n = src[i + 1] ?? "";
+    if (state === "line") { if (c === "\n") state = "code"; continue; }
+    if (state === "block") { if (c === "*" && n === "/") { state = "code"; i++; } continue; }
+    if (state === "single" || state === "double" || state === "template") {
+      if (c === "\\") { i++; continue; }
+      if ((state === "single" && c === "'") || (state === "double" && c === '"') || (state === "template" && c === "`")) state = "code";
+      continue;
+    }
+    if (c === "/" && n === "/") { state = "line"; i++; continue; }
+    if (c === "/" && n === "*") { state = "block"; i++; continue; }
+    if (c === "'") state = "single";
+    else if (c === '"') state = "double";
+    else if (c === "`") state = "template";
+    else if (c === "{" || c === "(" || c === "[") depth[c]++;
+    else if (c === "}") depth["{"]--;
+    else if (c === ")") depth["("]--;
+    else if (c === "]") depth["["]--;
+  }
+  if (state === "single" || state === "double" || state === "template" || state === "block")
+    problems.push(`truncated output in ${path}: unterminated ${state === "block" ? "comment" : "string"}`);
+  for (const [open, d] of Object.entries(depth))
+    if (d !== 0) problems.push(`truncated output in ${path}: unbalanced '${open}' (depth ${d})`);
+  if (currentContent && byteLen(currentContent) > MAX_WHOLE_FILE_REWRITE_BYTES &&
+      byteLen(src) < byteLen(currentContent) / 2)
+    problems.push(`suspicious shrink in ${path}: rewrite is under half the current file size (likely truncated)`);
+  return problems;
+}
+
+/** Apply one edit deterministically. Replace requires the search text to
+ * occur exactly once; append never touches existing content. */
+export function applyFileEdit(current: string | null, edit: FileEdit): { content: string } | { error: string } {
+  const mode = edit.mode ?? "whole";
+  if (mode === "whole") {
+    if (!edit.content?.trim()) return { error: `empty content: ${edit.path}` };
+    return { content: edit.content };
+  }
+  if (current === null) return { error: `${mode} edit on non-existent file: ${edit.path}` };
+  if (mode === "append") {
+    if (!edit.content?.trim()) return { error: `empty append: ${edit.path}` };
+    return { content: current.replace(/\n*$/, "\n") + edit.content.replace(/^\n+/, "") };
+  }
+  // replace
+  if (!edit.search) return { error: `replace edit missing search text: ${edit.path}` };
+  const first = current.indexOf(edit.search);
+  if (first === -1) return { error: `search text not found in ${edit.path}` };
+  if (current.indexOf(edit.search, first + 1) !== -1)
+    return { error: `search text occurs more than once in ${edit.path}; include more context` };
+  return { content: current.slice(0, first) + (edit.replace ?? "") + current.slice(first + edit.search.length) };
+}
+
+/** Validate edits against size guard + truncation before any reviewer
+ * call. Large existing files may not be whole-file rewritten. */
+export function validateFileEdits(
+  edits: FileEdit[],
+  targetFiles: string[],
+  currentFiles: Array<{ path: string; content: string | null }>,
+): string[] {
+  const problems: string[] = [];
+  if (!edits.length) problems.push("implementer returned no files");
+  if (edits.length > MAX_TARGET_FILES) problems.push("too many files");
+  const seen = new Set<string>();
+  for (const e of edits) {
+    if (seen.has(e.path)) problems.push(`duplicate file ${e.path}`);
+    seen.add(e.path);
+    if (!targetFiles.includes(e.path)) problems.push(`file outside approved target list: ${e.path}`);
+    if (!isPathAllowed(e.path)) problems.push(`file outside allowlist: ${e.path}`);
+    const current = currentFiles.find((c) => c.path === e.path)?.content ?? null;
+    const mode = e.mode ?? "whole";
+    const payload = mode === "replace" ? (e.replace ?? "") : (e.content ?? "");
+    if (byteLen(payload) > MAX_EDIT_BYTES && mode !== "whole")
+      problems.push(`edit too large for ${e.path}: split into smaller edits`);
+    if (mode === "whole") {
+      if (current !== null && byteLen(current) > MAX_WHOLE_FILE_REWRITE_BYTES)
+        problems.push(`${e.path} is ${byteLen(current)} bytes; whole-file rewrite is forbidden over ${MAX_WHOLE_FILE_REWRITE_BYTES} bytes — use mode "replace" or "append"`);
+      if (byteLen(payload) > MAX_FILE_BYTES) problems.push(`file too large: ${e.path}`);
+    }
+    if (containsSecret(payload) || containsSecret(e.search ?? ""))
+      problems.push(`secret scan failed: ${e.path}`);
+    const applied = applyFileEdit(current, e);
+    if ("error" in applied) problems.push(applied.error);
+    else problems.push(...detectTruncation(e.path, applied.content, mode === "whole" ? current : null));
+  }
+  return problems;
+}
+
+/** Names already defined in a file, for the implementer prompt rule
+ * "use exactly these names, invent no new spellings". */
+export function extractDefinedNames(content: string): string[] {
+  const names = new Set<string>();
+  for (const m of (content ?? "").matchAll(/(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|(?:export\s+)?(?:const|let|class|interface|type)\s+([A-Za-z_$][\w$]*)/g))
+    names.add(m[1] ?? m[2]);
+  return [...names].slice(0, 60);
+}
+
+/** Prompt rules for the implementer: exact names, format, example,
+ * forbidden actions, size limits. Rules reduce errors; deterministic
+ * validation + reviewer still catch what slips through. */
+export function buildImplementerRules(
+  currentFiles: Array<{ path: string; content: string | null }>,
+): string {
+  const lines = [
+    "RULES (follow exactly; violations are rejected automatically before review):",
+    `1. Files over ${MAX_WHOLE_FILE_REWRITE_BYTES} bytes must NOT be rewritten whole. Use mode "replace" (search = exact existing text occurring once, replace = new text) or mode "append" (content added at end). Small/new files may use mode "whole".`,
+    `2. Each edit payload must be under ${MAX_EDIT_BYTES} bytes. Keep changes minimal.`,
+    "3. Use ONLY the exact names listed per file below. Do not invent new spellings of existing names, do not rename anything, do not duplicate an existing function.",
+    "4. Return ONLY JSON, no markdown fences, no explanations outside JSON.",
+    "5. Forbidden: secrets, placeholder TODOs, deleting unrelated code, changing files not listed, new imports of packages not already used in the file.",
+    'Example edit: {"path":"src/lib/example.ts","mode":"append","content":"\\nexport function cleanCaption(text: string): string {\\n  return text.replace(/\\\\s+/g, \' \').trim();\\n}\\n"}',
+    "",
+    "Existing names per file (exact spellings):",
+  ];
+  for (const f of currentFiles) {
+    const names = f.content ? extractDefinedNames(f.content) : [];
+    lines.push(`- ${f.path} (${f.content ? byteLen(f.content) : 0} bytes${f.content ? "" : ", new file"}): ${names.length ? names.join(", ") : "(none)"}`);
+  }
+  return lines.join("\n");
+}
+
+/** Feedback carried into a retry: reviewer BLOCK, QA failure, or policy
+ * rejection from the previous attempt. Empty when there is none. */
+export function retryFeedback(
+  existing: { state: string; last_error: string | null } | null,
+): string {
+  if (!existing?.last_error) return "";
+  if (existing.state !== "fix_needed" && existing.state !== "failed") return "";
+  return existing.last_error.slice(0, 1500);
+}
+
+/** True when retries are exhausted and the task must stop and report
+ * instead of looping. */
+export function retryCapReached(
+  existing: { state: string; attempts: number } | null,
+): boolean {
+  if (!existing) return false;
+  if (existing.state === "failed") return existing.attempts >= MAX_FAILED_ATTEMPTS;
+  if (existing.state === "fix_needed") return existing.attempts >= MAX_FIX_NEEDED_ATTEMPTS;
+  return false;
+}
+
+/** State after a failed attempt: fixable failures (reviewer BLOCK,
+ * truncation, policy) go to fix_needed with feedback preserved, until
+ * the cap; then failed. */
+export function stateAfterFailure(attempts: number): "fix_needed" | "failed" {
+  return attempts < MAX_FIX_NEEDED_ATTEMPTS ? "fix_needed" : "failed";
 }
