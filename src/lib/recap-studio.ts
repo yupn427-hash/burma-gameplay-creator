@@ -250,11 +250,6 @@ export function serializeRecapBeats(beats: RecapBeats): string {
     .join("\n\n");
 }
 
-export function cleanRecapCaption(text: string): string {
-  if (!text) return "";
-  return text.replace(/([!?.。！？])\1+$/, "$1");
-}
-
 export function estimateRecapTeleprompterSeconds(
   baseSeconds: number,
   speedMultiplier: number,
@@ -265,4 +260,7 @@ export function estimateRecapTeleprompterSeconds(
     : 1;
   return Math.max(1, Math.round(baseSeconds / clampedSpeed));
 }
-
+export function cleanRecapCaption(text: string): string {
+  if (!text) return "";
+  return text.replace(/([!?.])\1+$/, "$1");
+}
