@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildVoiceoverBackup, parseVoiceoverBackup } from "./voiceover-backup";
 
 const project = {
-  id: "p1", title: "Arli", prompt: "", script: "Script", language: "my" as const,
+  id: "p1", title: "Arli", prompt: "", script: "Script", language: "en" as const,
   voice: "Kore", style: "energetic gaming narrator", scriptLength: "standard" as const, updatedAt: 1,
 };
 

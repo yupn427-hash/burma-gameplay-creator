@@ -1,4 +1,4 @@
-export type VoiceoverLanguage = "my" | "en" | "mixed";
+export type VoiceoverLanguage = "en";
 export type VoiceoverScriptLength = "short" | "standard" | "long" | "five-minute";
 
 export const VOICEOVER_VOICES = ["Kore", "Puck", "Zephyr", "Aoede", "Fenrir", "Charon"] as const;
@@ -10,7 +10,6 @@ export const VOICEOVER_STYLES = [
   "dramatic suspense gaming narrator",
   "confident tactical esports coach",
   "cinematic storytelling narrator",
-  "warm and expressive Burmese storyteller",
 ] as const;
 
 export type VoiceoverProject = {
@@ -42,7 +41,7 @@ export function parseVoiceoverHistory(raw: string | null): VoiceoverProject[] {
       && typeof item.title === "string" && item.title.length > 0 && item.title.length <= 100
       && typeof item.prompt === "string" && item.prompt.length <= 1200
       && typeof item.script === "string" && item.script.length <= 20000
-      && (item.language === "my" || item.language === "en" || item.language === "mixed")
+      && item.language === "en"
       && typeof item.voice === "string" && (VOICEOVER_VOICES as readonly string[]).includes(item.voice)
       && typeof item.style === "string" && (VOICEOVER_STYLES as readonly string[]).includes(item.style)
       && (item.customStyle === undefined || (typeof item.customStyle === "string" && item.customStyle.length <= 180))

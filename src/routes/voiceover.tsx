@@ -4,11 +4,8 @@ import { AudioLines, Check, ChevronDown, Download, FileAudio, History, Save, Spa
 import { parseVoiceoverHistory, removeVoiceoverProject, upsertVoiceoverProject, VOICEOVER_HISTORY_KEY, type VoiceoverProject } from "@/lib/voiceover-history";
 import { PageHeader, seo, useUiLanguage, NeonLoading } from "@/components/app/ui";
 import { toast } from "sonner";
-import { buildVoiceoverHeroPrompt, getVoiceoverHeroOptions, getVoiceoverHeroTemplates, type VoiceoverHeroTemplate } from "@/lib/voiceover-hero-templates";
-import { buildReadyScripts, type ReadyScript } from "@/lib/voiceover-ready-scripts";
-import { ReadyScriptsPanel } from "@/components/voiceover/ready-scripts-panel";
+import { compileHeroScriptCached, getHeroFactPack, HERO_FACT_PACKS } from "@/lib/hok-hero-fact-pack";
 import { buildVoiceoverBackup, parseVoiceoverBackup } from "@/lib/voiceover-backup";
-import { searchHeroEncyclopedia } from "@/lib/services";
 import { extractGeminiAudioBytes } from "@/lib/voiceover-audio";
 import { addVoiceoverPauseMarkers, getVoiceoverPauseAfterMs, locateVoiceoverChunkParagraph, mergeVoiceoverWavSegments, splitVoiceoverText } from "@/lib/voiceover-chunking";
 import { getVoiceoverWaveform, normalizeVoiceoverWav, processVoiceoverWav, splitVoiceoverWav } from "@/lib/voiceover-audio-editor";
@@ -24,31 +21,18 @@ export const Route = createFileRoute("/voiceover")({
   component: Page,
 });
 
-type Language = "my" | "en" | "mixed";
+type Language = "en";
 type ApiResult = { script?: string; audioBase64?: string; mimeType?: string; fileName?: string; error?: string; requestId?: string; findings?: ScriptQaFinding[]; overall?: "ready" | "needs_review" | "not_ready"; summary?: string };
 type ScriptQaFinding = { category: string; severity: "error" | "warning" | "suggestion"; evidence: string; explanation: string; recommendation: string };
 type ScriptQaReport = { findings: ScriptQaFinding[]; overall: "ready" | "needs_review" | "not_ready"; summary: string };
 
-const GAMING_TEMPLATES = [
-  { id: "clutch", title: "1v4 Clutch Moment", description: "Win alone when it matters most", script: "My whole team is down and I am the last one standing. Four enemies are closing in, but there is no rush. Hold the angle, keep the aim steady, and take them down one by one. In moments like this, staying calm is everything." },
-  { id: "match-intro", title: "Gameplay Intro", description: "Open your gameplay video", script: "Welcome back, gamers. Today we are watching an exciting match from start to finish. I will walk you through every key moment and every big play, step by step. Stay until the end, because the best part is coming." },
-  { id: "victory", title: "Victory Celebration", description: "Celebrate after the win", script: "We finally won. It was tough at the start, but teamwork and the right calls at the right time closed this game out. This victory was truly earned. GG, gamers." },
-  { id: "hero-showcase", title: "Hero / Character Showcase", description: "Introduce a hero and their skills", script: "This hero can flip a whole teamfight when every skill lands at the right moment. In this gameplay we will look at skill timing, positioning, and the decisions that matter most in a fight." },
 
-] as const;
-
-export function estimateVoiceoverSeconds(script: string, language: Language): number {
+export function estimateVoiceoverSeconds(script: string, _language: Language = "en"): number {
   const trimmed = script.trim();
   if (!trimmed) return 0;
-  const burmeseCharacters = (trimmed.match(/[\u1000-\u109F\uAA60-\uAA7F]/g) ?? []).length;
   const englishWords = trimmed.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g)?.length ?? 0;
   const otherWords = trimmed.split(/\s+/).filter(Boolean).length;
-  const seconds = language === "my"
-    ? burmeseCharacters / 7.5
-    : language === "en"
-      ? englishWords / 2.6
-      : burmeseCharacters / 7.5 + englishWords / 2.6;
-  return Math.max(1, Math.ceil(seconds || otherWords / 2.6));
+  return Math.max(1, Math.ceil((englishWords || otherWords) / 2.6));
 }
 
 function formatAudioTime(seconds: number): string {
@@ -63,12 +47,9 @@ export function Page() {
   const [prompt, setPrompt] = useState("");
   const [scriptLength, setScriptLength] = useState<"short" | "standard" | "long" | "five-minute">("standard");
   const [script, setScript] = useState("");
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const [factPackVariant, setFactPackVariant] = useState(0);
   const [selectedHeroName, setSelectedHeroName] = useState("");
-  const [readyScripts, setReadyScripts] = useState<ReadyScript[]>([]);
-  const [readyScriptsLoading, setReadyScriptsLoading] = useState(false);
-  const heroOptions = getVoiceoverHeroOptions();
-  const heroTemplates = getVoiceoverHeroTemplates(selectedHeroName);
+  const heroFactPack = getHeroFactPack(selectedHeroName);
   const [voice, setVoice] = useState("Puck");
   const [style, setStyle] = useState("energetic gaming narrator");
   const [customStyle, setCustomStyle] = useState("");
@@ -256,35 +237,20 @@ export function Page() {
     setScript(value);
     clearSentencePreview();
     setSelectedSentenceIndex(0);
-    setSelectedTemplateId(null);
     setParagraphDirections({});
     clearAudio();
   };
 
-  const selectTemplate = (template: (typeof GAMING_TEMPLATES)[number]) => {
+  const applyFactPackScript = (variant: number) => {
+    if (!heroFactPack) return;
+    const compiled = compileHeroScriptCached(heroFactPack, { variant });
     setActiveProjectId(null);
     audioRestoreRef.current = null;
-    setSelectedTemplateId(template.id);
+    setFactPackVariant(variant);
     setParagraphDirections({});
-    setScript(template.script);
+    setScript(compiled.text);
     clearAudio();
-  };
-
-  const selectHeroTemplate = (template: VoiceoverHeroTemplate) => {
-    if (selectedHeroName.trim().length < 2) return;
-    setActiveProjectId(null);
-    audioRestoreRef.current = null;
-    setSelectedTemplateId(`hero:${template.id}`);
-    setParagraphDirections({});
-    setPrompt(buildVoiceoverHeroPrompt(selectedHeroName, template.id, template.focus, template.title));
-    setScriptLength("five-minute");
-    clearAudio();
-    setReadyScripts([]);
-    setReadyScriptsLoading(true);
-    void searchHeroEncyclopedia("Honor of Kings", selectedHeroName.trim(), "en")
-      .then((entry) => setReadyScripts(buildReadyScripts(template.id, entry)))
-      .catch(() => setReadyScripts([]))
-      .finally(() => setReadyScriptsLoading(false));
+    toast.success(en ? `${heroFactPack.name} fact-pack script added (${compiled.wordCount} words). Edit it before generating audio.` : `${heroFactPack.name} fact-pack script ထည့်ပြီးပါပြီ (${compiled.wordCount} words)။ အသံမထုတ်ခင် ပြင်လို့ရပါတယ်။`);
   };
 
   const exportVoiceoverBackup = () => {
@@ -307,12 +273,6 @@ export function Page() {
       toast.success(en ? `Imported ${backup.projects.length} projects.` : `Project ${backup.projects.length} ခု ထည့်သွင်းပြီးပါပြီ။`);
     } catch { toast.error(en ? "Could not read that backup file." : "Backup ဖိုင် ဖတ်၍ မရပါ။"); }
   };
-  const applyReadyScript = (ready: ReadyScript) => {
-    setScript(ready.script);
-    clearAudio();
-    toast.success(en ? "Ready script added below. You can edit it before generating audio." : "အသင့်သုံး Script ကို အောက်မှာ ထည့်ပေးပြီးပါပြီ။ အသံမထုတ်ခင် ပြင်လို့ရပါတယ်။");
-  };
-
   const saveProject = () => {
     const cleanScript = script.trim();
     if (cleanScript.length < 2 && !audioBlob) {
@@ -833,11 +793,7 @@ export function Page() {
       if (dictionary.errors.length > 0) throw new Error(dictionary.errors[0]);
       const sample = dictionary.entries.length > 0
         ? dictionary.entries.slice(0, 5).map((entry) => entry.source).join(". ")
-        : language === "en"
-          ? "Welcome back, gamers. Stay focused, watch the map, and make every move count."
-          : language === "mixed"
-            ? "မင်္ဂလာပါ gamers။ Stay focused, map ကိုကြည့်ပြီး အချိန်ကိုက်ဆုံးဖြတ်ချက်ချပါ။"
-            : "မင်္ဂလာပါ Gaming ချစ်သူတို့ရေ။ အရေးကြီးတဲ့အချိန်မှာ စိတ်တည်ငြိမ်ပြီး ဆုံးဖြတ်ချက်မှန်မှန် ချကြရအောင်။";
+        : "Welcome back, gamers. Stay focused, watch the map, and make every move count.";
       const spokenSample = applyVoiceoverPronunciationDictionary(sample, dictionary.entries).text;
       const delivery = [style, customStyle.trim().slice(0, 70)].filter(Boolean).join("; ").slice(0, 240);
       const blob = await callAudioWithRetry({ action: "speak", text: spokenSample, language, voice, style: delivery }, controller.signal);
@@ -1037,8 +993,8 @@ export function Page() {
       </nav>
 
       <section id="script-writer" className="panel space-y-4 p-4 sm:p-6">
-        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · AI script writer & templates" : "၀၁ · AI Script ရေးသူနှင့် Template များ"}</h2><p className="text-xs text-muted-foreground">{en ? "Generate a script from a prompt or start with Gaming & Hero templates." : "Prompt မှ AI ဖြင့် Script ရေးခိုင်းပါ သို့မဟုတ် Gaming / Hero Template များကို သုံးပါ။"}</p></div></div>
-        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => { setPrompt(event.target.value); setSelectedTemplateId(null); }} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/><span className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{prompt.trim().length < 5 ? (en ? "Write at least 5 characters to generate a script." : "Script ရေးခိုင်းရန် စာလုံး အနည်းဆုံး ၅ လုံး ရေးပါ။") : ""}</span><span className="tabular-nums">{prompt.length.toLocaleString()}/1,200</span></span></label>
+        <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><WandSparkles className="h-5 w-5"/></span><div><h2 className="font-bold">{en ? "01 · AI script writer & hero fact packs" : "၀၁ · AI Script ရေးသူနှင့် Hero Fact Pack များ"}</h2><p className="text-xs text-muted-foreground">{en ? "Generate a script from a prompt, or compile one instantly from verified hero facts. No AI quota for fact-pack scripts." : "Prompt မှ AI ဖြင့် Script ရေးခိုင်းပါ၊ သို့မဟုတ် verified hero facts ကနေ quota မကုန်ဘဲ script ထုတ်ပါ။"}</p></div></div>
+        <label className="block space-y-2 text-sm font-medium">{en ? "Video prompt" : "Video Prompt"}<textarea disabled={busy === "script"} className="field min-h-24 w-full" maxLength={1200} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={en ? "Example: Create an exciting Honor of Kings Global hero introduction..." : "ဥပမာ - Honor of Kings Global Hero တစ်ယောက်အကြောင်း စိတ်လှုပ်ရှားစရာ Video Script ရေးပေးပါ..."}/><span className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>{prompt.trim().length < 5 ? (en ? "Write at least 5 characters to generate a script." : "Script ရေးခိုင်းရန် စာလုံး အနည်းဆုံး ၅ လုံး ရေးပါ။") : ""}</span><span className="tabular-nums">{prompt.length.toLocaleString()}/1,200</span></span></label>
         <label className="block space-y-2 text-sm font-medium">{en ? "Script length" : "Script အရှည်"}
           <select disabled={busy !== null} className="field w-full sm:max-w-xs" value={scriptLength} onChange={(event) => setScriptLength(event.target.value as "short" | "standard" | "long" | "five-minute")}>
             <option value="short">{en ? "Short · 30–45 seconds" : "အတို · ၃၀–၄၅ စက္ကန့်"}</option>
@@ -1052,49 +1008,19 @@ export function Page() {
         {busy === "script" && <button type="button" onClick={cancelGeneration} className="btn btn-secondary inline-flex items-center gap-2"><XCircle className="h-4 w-4"/>{en ? "Cancel generation" : "ဖန်တီးမှု ရပ်ရန်"}</button>}
 
         <div className="space-y-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Gaming script templates" : "Gaming Script Template များ"}</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {GAMING_TEMPLATES.map((template) => {
-              const selected = selectedTemplateId === template.id;
-              return (
-                <button key={template.id} type="button" onClick={() => selectTemplate(template)} disabled={busy !== null}
-                  aria-pressed={selected}
-                  className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${
-                    selected
-                      ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm"
-                      : "border-border hover:border-primary/70 hover:bg-primary/5"
-                  }`}>
-                  <span className="block text-sm font-semibold">{template.title}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{template.description}</span>
-                  {selected && (
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-bold text-primary-foreground">
-                      <Check className="h-3 w-3" aria-hidden="true" />
-                      {en ? "Selected" : "ရွေးထားသည်"}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-3 border-t border-border pt-4">
-          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Honor of Kings Hero templates" : "Honor of Kings Hero Template များ"}</div>
-          <label className="block space-y-2 text-sm font-medium">{en ? "Search or enter a Hero" : "Hero အမည် ရှာဖွေ/ထည့်သွင်းရန်"}
-            <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { if (selectedTemplateId?.startsWith("hero:")) setPrompt(""); setSelectedHeroName(event.target.value); setActiveProjectId(null); audioRestoreRef.current = null; setSelectedTemplateId(null); clearAudio(); }} className="field w-full" placeholder={en ? "Search a HoK Global Hero, e.g. Shangguan" : "HoK Global Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
-            <datalist id="hok-voiceover-heroes">{heroOptions.map((hero) => <option key={hero} value={hero} />)}</datalist>
+          <div className="flex items-center gap-2 font-bold text-sm"><Sparkles className="h-4 w-4 text-primary"/>{en ? "Honor of Kings hero fact packs" : "Honor of Kings Hero Fact Pack များ"}</div>
+          <label className="block space-y-2 text-sm font-medium">{en ? "Search a hero" : "Hero အမည် ရှာရန်"}
+            <input list="hok-voiceover-heroes" value={selectedHeroName} maxLength={60} disabled={busy !== null} onChange={(event) => { setSelectedHeroName(event.target.value); setFactPackVariant(0); setActiveProjectId(null); audioRestoreRef.current = null; clearAudio(); }} className="field w-full" placeholder={en ? "Search a hero, e.g. Shangguan" : "Hero အမည် ရှာပါ၊ ဥပမာ Shangguan"} />
+            <datalist id="hok-voiceover-heroes">{HERO_FACT_PACKS.map((pack) => <option key={pack.heroId} value={pack.name} />)}</datalist>
           </label>
-          {heroTemplates.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">
-            {heroTemplates.map((template) => {
-              const selected = selectedTemplateId === `hero:${template.id}`;
-              return <button key={template.id} type="button" onClick={() => selectHeroTemplate(template)} disabled={busy !== null} aria-pressed={selected} className={`relative rounded-xl border p-3 pr-20 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-50 ${selected ? "border-primary bg-primary/10 ring-2 ring-primary/40 shadow-sm" : "border-border hover:border-primary/70 hover:bg-primary/5"}`}>
-                <span className="block text-sm font-semibold">{en ? template.title : template.titleMy}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{en ? template.description : template.descriptionMy}</span>
-                {selected && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-1 text-xs font-bold text-primary-foreground"><Check className="h-3 w-3" aria-hidden="true" />{en ? "Selected" : "ရွေးထားသည်"}</span>}
-              </button>;
-            })}
-          </div> : <p className="text-xs text-muted-foreground">{en ? "Choose a valid Honor of Kings Global Hero to view the five ready-made templates." : "Honor of Kings Global Hero အမည် မှန်ကန်စွာ ရွေးချယ်ပါက အသင့်သုံး Template ၅ မျိုး ပေါ်လာပါမည်။"}</p>}
-          <ReadyScriptsPanel en={en} loading={readyScriptsLoading} scripts={readyScripts} disabled={busy !== null} onApply={applyReadyScript} />
+          {heroFactPack ? <div className="space-y-3 rounded-xl border border-border p-3">
+            <p className="text-sm"><span className="font-semibold">{heroFactPack.name}</span> <span className="text-muted-foreground">· {heroFactPack.role} · {heroFactPack.lane} lane · strongest {heroFactPack.strongPhase}</span></p>
+            <p className="text-xs text-muted-foreground">{en ? "Compiled locally from verified facts only. No invented items or arcana." : "Verified facts ကနေပဲ local compile လုပ်ပါတယ်။ Item/arcana အတု မပါပါ။"}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={busy !== null} onClick={() => applyFactPackScript(factPackVariant)} className="btn btn-secondary inline-flex min-h-11 items-center gap-2"><Sparkles className="h-4 w-4"/>{en ? "Use fact-pack script" : "Fact-pack script သုံးရန်"}</button>
+              <button type="button" disabled={busy !== null} onClick={() => applyFactPackScript(factPackVariant + 1)} className="btn btn-secondary inline-flex min-h-11 items-center gap-2">{en ? "Another wording" : "စာသားပုံစံ နောက်တစ်မျိုး"}</button>
+            </div>
+          </div> : <p className="text-xs text-muted-foreground">{en ? `Choose one of the ${HERO_FACT_PACKS.length} heroes with a verified fact pack.` : `Verified fact pack ရှိတဲ့ hero ${HERO_FACT_PACKS.length} ကောင်ထဲက ရွေးပါ။`}</p>}
         </div>
       </section>
 
@@ -1298,7 +1224,7 @@ export function Page() {
               </div>
               {scriptPreflight && scriptPreflight.signature === JSON.stringify([script.trim(), language]) && <div aria-live="polite" className="space-y-1 text-xs">
                 <p className="font-semibold">{scriptPreflight.report.status === "ready" ? (en ? "No blocking text checks" : "တားဆီးရမည့် Text ပြဿနာ မတွေ့ပါ") : (en ? "Review suggested" : "ပြန်လည်စစ်ဆေးရန် အကြံပြုသည်")}</p>
-                <p className="text-muted-foreground">{scriptPreflight.report.burmeseCharacters} Burmese characters · {scriptPreflight.report.englishWords} English words · {scriptPreflight.report.estimatedCharacters.toLocaleString()} characters</p>
+                <p className="text-muted-foreground">{scriptPreflight.report.englishWords} English words · {scriptPreflight.report.estimatedCharacters.toLocaleString()} characters</p>
                 {scriptPreflight.report.checks.map((check) => <p key={check.id} className="text-amber-600">{check.severity.toUpperCase()} · {check.message}{check.evidence ? ` Evidence: “${check.evidence}”` : ""}</p>)}
               </div>}
             </div>
