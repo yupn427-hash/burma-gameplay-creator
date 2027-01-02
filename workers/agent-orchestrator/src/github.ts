@@ -43,7 +43,7 @@ async function githubFetch<T>(env: Env, path: string, init?: RequestInit): Promi
     });
   } catch (e) {
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new Error(`GitHub API timeout after ${GITHUB_FETCH_TIMEOUT_MS}ms for ${path}`);
+      throw new Error(`GitHub API timeout after ${GITHUB_FETCH_TIMEOUT_MS}ms for ${path}`, { cause: e });
     }
     throw e;
   }
