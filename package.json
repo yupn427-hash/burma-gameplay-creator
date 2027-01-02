@@ -52,7 +52,6 @@
     "@radix-ui/react-toggle": "^1.2.7",
     "@radix-ui/react-toggle-group": "^1.2.8",
     "@radix-ui/react-tooltip": "^1.5.3",
-    "@supabase/supabase-js": "^2.121.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "1.172.1",

@@ -17,7 +17,6 @@ export default defineConfig({
         "lucide-react",
         "sonner",
         "mediabunny",
-        "@supabase/supabase-js",
         "@tanstack/react-query",
       ],
     },
