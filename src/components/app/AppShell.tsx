@@ -8,7 +8,6 @@ import {
   Bookmark,
   CircleHelp,
   Info,
-  ChevronRight,
   Gamepad2,
   Sparkles,
   AudioLines,
@@ -18,7 +17,6 @@ import {
   Settings,
 } from "lucide-react";
 import { nav } from "./nav";
-import { applySavedGlobalBackground } from "./GlobalBackgroundSettings";
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
@@ -108,7 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const syncLanguage = () => setLanguage(getCreatorPreferences().language);
     syncLanguage();
-    void applySavedGlobalBackground();
     window.addEventListener("bgc-language-change", syncLanguage);
     window.addEventListener("bgc:preferences-updated", syncLanguage);
     return () => {
@@ -170,9 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
         }
       >
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10">
-          <ChevronRight className="h-4 w-4 text-primary" />
-        </span>
+        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#34d399,#38bdf8)" }}><Home className="h-4 w-4" /></span>
         <span>{language === "en" ? "Home" : "ပင်မစာမျက်နှာ"}</span>
       </Link>
       <Link
@@ -186,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
         }
       >
-        <Bookmark className="h-4 w-4 text-muted-foreground" />
+        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#fb7185,#f59e0b)" }}><Bookmark className="h-4 w-4" /></span>
         <span>{language === "en" ? "Saved Results" : "သိမ်းဆည်းထားသည်များ"}</span>
       </Link>
       <div className="my-3 h-px bg-sidebar-border" />
@@ -196,14 +191,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       {(
         [
           {
-            to: "/voiceover",
+            to: "/voiceover", tone: "linear-gradient(135deg,#ec4899,#a855f7)",
             icon: AudioLines,
             en: "AI Voice-over Studio",
             my: "AI Voice-over Studio",
           },
-          { to: "/encyclopedia", icon: BookOpen, en: "Hero Encyclopedia", my: "Hero Encyclopedia" },
+          { to: "/encyclopedia", tone: "linear-gradient(135deg,#38bdf8,#6366f1)", icon: BookOpen, en: "Hero Encyclopedia", my: "Hero Encyclopedia" },
           {
-            to: "/video-enhancer",
+            to: "/video-enhancer", tone: "linear-gradient(135deg,#14b8a6,#22c55e)",
             icon: WandSparkles,
             en: "Video Quality Enhancer",
             my: "Video Quality Enhancer",
@@ -222,7 +217,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
           }
         >
-          <item.icon className="h-4 w-4 text-muted-foreground" />
+          <span className="nav-icon-chip" style={{ background: item.tone }}><item.icon className="h-4 w-4" /></span>
           <span>{language === "en" ? item.en : item.my}</span>
         </Link>
       ))}
@@ -240,7 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
         }
       >
-        <UserRound className="h-4 w-4 text-muted-foreground" />
+        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#94a3b8,#64748b)" }}><UserRound className="h-4 w-4" /></span>
         <span>{language === "en" ? "Profile & Settings" : "Profile နှင့် ဆက်တင်"}</span>
       </Link>
       <Link
@@ -253,7 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
         }
       >
-        <CircleHelp className="h-4 w-4 text-muted-foreground" />
+        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#f59e0b,#f97316)" }}><CircleHelp className="h-4 w-4" /></span>
         <span>{language === "en" ? "Help & Contact" : "အကူအညီနှင့် ဆက်သွယ်ရန်"}</span>
       </Link>
       <Link
@@ -266,7 +261,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
         }
       >
-        <Info className="h-4 w-4 text-muted-foreground" />
+        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#818cf8,#38bdf8)" }}><Info className="h-4 w-4" /></span>
         <span>{language === "en" ? "About" : "အကြောင်းအရာ"}</span>
       </Link>
     </nav>

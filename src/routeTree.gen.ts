@@ -15,10 +15,8 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AiLearningMemoryRouteImport } from './routes/ai-learning-memory'
 import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
-import { Route as GrowthRouteImport } from './routes/growth'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -65,11 +63,6 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CaptionsRoute = CaptionsRouteImport.update({
-  id: '/captions',
-  path: '/captions',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -78,11 +71,6 @@ const ContactRoute = ContactRouteImport.update({
 const EncyclopediaRoute = EncyclopediaRouteImport.update({
   id: '/encyclopedia',
   path: '/encyclopedia',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GrowthRoute = GrowthRouteImport.update({
-  id: '/growth',
-  path: '/growth',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -172,10 +160,8 @@ export interface FileRoutesByFullPath {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
-  '/growth': typeof GrowthRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -199,10 +185,8 @@ export interface FileRoutesByTo {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
-  '/growth': typeof GrowthRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -228,10 +212,8 @@ export interface FileRoutesById {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/captions': typeof CaptionsRoute
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
-  '/growth': typeof GrowthRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -257,10 +239,8 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/captions'
     | '/contact'
     | '/encyclopedia'
-    | '/growth'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -284,10 +264,8 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/captions'
     | '/contact'
     | '/encyclopedia'
-    | '/growth'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -312,10 +290,8 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/captions'
     | '/contact'
     | '/encyclopedia'
-    | '/growth'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -341,10 +317,8 @@ export interface RootRouteChildren {
   AiLearningMemoryRoute: typeof AiLearningMemoryRoute
   AiUsageRoute: typeof AiUsageRoute
   AuthRoute: typeof AuthRoute
-  CaptionsRoute: typeof CaptionsRoute
   ContactRoute: typeof ContactRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
-  GrowthRoute: typeof GrowthRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -405,13 +379,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/captions': {
-      id: '/captions'
-      path: '/captions'
-      fullPath: '/captions'
-      preLoaderRoute: typeof CaptionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/contact': {
       id: '/contact'
       path: '/contact'
@@ -424,13 +391,6 @@ declare module '@tanstack/react-router' {
       path: '/encyclopedia'
       fullPath: '/encyclopedia'
       preLoaderRoute: typeof EncyclopediaRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/growth': {
-      id: '/growth'
-      path: '/growth'
-      fullPath: '/growth'
-      preLoaderRoute: typeof GrowthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -568,10 +528,8 @@ const rootRouteChildren: RootRouteChildren = {
   AiLearningMemoryRoute: AiLearningMemoryRoute,
   AiUsageRoute: AiUsageRoute,
   AuthRoute: AuthRoute,
-  CaptionsRoute: CaptionsRoute,
   ContactRoute: ContactRoute,
   EncyclopediaRoute: EncyclopediaRoute,
-  GrowthRoute: GrowthRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
