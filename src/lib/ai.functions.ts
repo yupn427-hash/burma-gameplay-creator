@@ -54,7 +54,7 @@ export const aiHeroEncyclopedia = createServerFn({ method: "POST" })
 Character / Hero / Agent: ${data.hero}
 Selected response language: ${data.language === "my" ? "Burmese only" : "English only"}.
 
-Create a detailed MOBA hero encyclopedia entry for this exact hero in the selected game and Global edition only. This feature supports exactly Dota 2, Mobile Legends: Bang Bang Global, and Honor of Kings Global. Interpret "hero" only as a playable hero in the selected game.
+Create a detailed MOBA hero encyclopedia entry for this exact hero in the selected game and Global edition only. This feature supports Honor of Kings Global only. Interpret "hero" only as a playable hero in the selected game.
 
 GAME-SPECIFIC RULESET (must govern every gameplay fact and recommendation):
 ${getHeroGameContext(selectedGame)}

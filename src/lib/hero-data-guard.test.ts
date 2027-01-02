@@ -23,8 +23,8 @@ describe("hero-data guard", () => {
   });
 
   it("negative-caches 404 errors briefly", () => {
-    setNegativeCachedHeroError("dota 2|nope|my", "မတွေ့ပါ", 1_000);
-    expect(getNegativeCachedHeroError("dota 2|nope|my", 2_000)).toBe("မတွေ့ပါ");
-    expect(getNegativeCachedHeroError("dota 2|nope|my", 200_000)).toBeNull();
+    setNegativeCachedHeroError("honor of kings|nope|my", "မတွေ့ပါ", 1_000);
+    expect(getNegativeCachedHeroError("honor of kings|nope|my", 2_000)).toBe("မတွေ့ပါ");
+    expect(getNegativeCachedHeroError("honor of kings|nope|my", 200_000)).toBeNull();
   });
 });

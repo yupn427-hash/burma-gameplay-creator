@@ -560,18 +560,11 @@ export async function handleVoiceoverPost(request: Request): Promise<Response> {
 // Ground hero scripts in verified encyclopedia data so the model cannot invent
 // skill effects (e.g. claiming a stun the hero does not have).
 async function verifiedHeroFacts(prompt: string, signal: AbortSignal): Promise<string> {
-  const lower = prompt.toLowerCase();
-  const games = lower.includes("honor of king") || lower.includes("hok")
-    ? ["Honor of Kings"]
-    : lower.includes("mobile legends") || lower.includes("mlbb")
-      ? ["Mobile Legends: Bang Bang"]
-      : lower.includes("dota")
-        ? ["Dota 2"]
-        : ["Honor of Kings", "Mobile Legends: Bang Bang", "Dota 2"];
+  const games = ["Honor of Kings"];
   const candidates = [...new Set(
     (prompt.match(/[A-Z][a-z]+(?:[ -][A-Z][a-z]+){0,2}/g) ?? [])
       .map((name) => name.trim())
-      .filter((name) => !/^(Honor|Mobile|Legends|Bang|Dota|Global|Skill|Farm|Lane|Marksman|Mage|Fighter|Tank|Assassin|Support|Early|Mid|Late|Game|Team|Fight|Basic|Attack|Passive|Ultimate|Cooldown|Damage|Combo|Build|Hero|Player|Practice|Mode|Map|Backline|Enemy|Carry|Positioning|Decision|Rotation|Gank|Trade|Safe|Mobile|English|Burmese)$/.test(name)),
+      .filter((name) => !/^(Honor|Kings|Global|Skill|Farm|Lane|Marksman|Mage|Fighter|Tank|Assassin|Support|Early|Mid|Late|Game|Team|Fight|Basic|Attack|Passive|Ultimate|Cooldown|Damage|Combo|Build|Hero|Player|Practice|Mode|Map|Backline|Enemy|Carry|Positioning|Decision|Rotation|Gank|Trade|Safe|Mobile|English|Burmese)$/.test(name)),
   )].slice(0, 6);
   for (const game of games) {
     for (const candidate of candidates) {

@@ -4,8 +4,6 @@ export type HeroEvidenceSource = { title: string; url: string };
 export type HeroEvidenceLevel = "official" | "secondary" | "invalid";
 
 const OFFICIAL_HOSTS: Record<SupportedHeroGame["id"], readonly string[]> = {
-  dota2: ["dota2.com", "www.dota2.com"],
-  mlbb: ["mobilelegends.com", "www.mobilelegends.com", "play.mobilelegends.com"],
   hok: ["honorofkings.com", "www.honorofkings.com", "world.honorofkings.com"],
 };
 const ALL_OFFICIAL_HOSTS = new Set(Object.values(OFFICIAL_HOSTS).flat());

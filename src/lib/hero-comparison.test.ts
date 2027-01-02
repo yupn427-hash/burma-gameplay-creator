@@ -41,15 +41,14 @@ describe("Hero comparison", () => {
   });
 
   it("rejects cross-game comparisons", () => {
-    expect(() => buildHeroComparison(profile(), profile({ game: "Dota 2", hero: "Pudge" }))).toThrow();
+    expect(() => buildHeroComparison(profile(), profile({ game: "League of Legends", hero: "Aatrox" }))).toThrow();
   });
 
   it("rejects comparing a hero with itself", () => {
     expect(() => buildHeroComparison(profile(), profile())).toThrow();
   });
 
-  it("supports all three allowed Global games", () => {
-    expect(buildHeroComparison(profile({ game: "Dota 2", hero: "Pudge" }), profile({ game: "Dota 2", hero: "Axe" })).game).toBe("Dota 2");
-    expect(buildHeroComparison(profile({ game: "Mobile Legends: Bang Bang", hero: "Layla" }), profile({ game: "MLBB", hero: "Miya" })).game).toBe("Mobile Legends: Bang Bang");
+  it("supports Honor of Kings aliases", () => {
+    expect(buildHeroComparison(profile({ game: "Honor of Kings", hero: "Arthur" }), profile({ game: "HoK", hero: "Angela" })).game).toBe("Honor of Kings");
   });
 });
