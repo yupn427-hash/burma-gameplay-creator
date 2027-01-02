@@ -260,4 +260,11 @@ export function estimateRecapTeleprompterSeconds(
     : 1;
   return Math.max(1, Math.round(baseSeconds / clampedSpeed));
 }
-
+export function cleanRecapCaption(text: string): string {
+  if (!text) return "";
+  // Replaces multiple consecutive trailing punctuation marks (!, ?, . etc.) with a single one
+  return text.replace(/([!?.,]+)\s*$/, (match, p1) => {
+    // Keep only the last character or first character of the trailing punctuation group
+    return p1.charAt(p1.length - 1);
+  });
+}
