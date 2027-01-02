@@ -279,10 +279,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </span>
       <div className="min-w-0">
         <p className="truncate text-xs font-extrabold tracking-wide text-foreground">
-          MY GAMING AI AGENT
+          Burma
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {language === "en" ? "Creator workspace" : "Creator Workspace"}
+          {language === "en" ? "Gameplay Creator 🇲🇲" : "Gameplay Creator 🇲🇲"}
         </p>
       </div>
     </div>
@@ -355,16 +355,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
             <div className="hidden lg:block">
               <p className="font-display text-xs font-bold uppercase tracking-[.2em] text-muted-foreground">
-                {language === "en" ? "Esports Creator Platform" : "ဂိမ်းဖန်တီးသူ ပလက်ဖောင်း"}
+                {language === "en" ? "Welcome! 👋" : "ကြိုဆိုပါတယ်! 👋"}
               </p>
               <p className="text-sm font-semibold text-foreground">
                 {labels[path] ??
                   nav.find((item) => isActive(item.to))?.label ??
-                  "Creator Workspace"}
+                  "Gameplay Creator 🇲🇲"}
               </p>
             </div>
             <span className="font-display text-sm font-extrabold tracking-wide lg:hidden">
-              MY GAMING <span className="text-primary">AI AGENT</span>
+              Burma <span className="text-primary">Gameplay Creator</span>
             </span>
           </div>
           <div className="creator-mode-pill flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5">

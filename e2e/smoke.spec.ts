@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("home dashboard renders without signing in", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /CREATE WITH AI/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /viral gameplay video/i })).toBeVisible();
   await expect(page.getByText("AI Voice-over Studio").first()).toBeVisible();
 });
 
