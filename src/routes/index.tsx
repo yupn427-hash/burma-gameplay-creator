@@ -169,22 +169,22 @@ function Home() {
           <div className="max-w-2xl">
             <div className="mb-5 inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold tracking-[.12em] text-primary backdrop-blur sm:rounded-full sm:tracking-[.2em]">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
-              MY GAMING AI AGENT <span className="text-white/40">/</span> CREATOR COMMAND CENTER
+              💗 For TikTok Gameplay Creators
             </div>
-            <h1 className="max-w-2xl font-display text-[2rem] font-black leading-[1.1] tracking-[-.04em] text-white sm:text-5xl lg:text-6xl sm:leading-[.98]">
-              PLAY WITH<br /><span className="text-primary [text-shadow:0_0_34px_rgba(163,230,53,.2)]">PURPOSE.</span><br />CREATE WITH AI.
+            <h1 className="max-w-2xl font-display text-[2rem] font-black leading-[1.1] tracking-[-.04em] text-slate-900 sm:text-5xl lg:text-6xl sm:leading-[.98]">
+              Create your next<br /><span className="anime-viral">viral</span> gameplay video
             </h1>
             <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200/85 sm:text-base">
-              {en ? "Your all-in-one gaming creator workspace. Plan smarter, create faster, and turn gameplay into content worth sharing." : "Gaming Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ AI Tools တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။ Idea ရှာဖွေခြင်းကနေ Content ဖန်တီးခြင်း၊ တိုးတက်မှုစီမံခြင်းအထိ ပိုမိုစနစ်ကျစွာ လုပ်ဆောင်လိုက်ပါ။"}
+              {en ? "Plan, voice-over, caption and enhance your videos — all in one beautiful studio made for creators in Myanmar." : "Plan, voice-over, caption နဲ့ enhance ကို မြန်မာ creator တွေအတွက် တစ်နေရာတည်းမှာ လုပ်ပါ။"}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/voiceover" className="esports-action group inline-flex w-full items-center justify-center gap-2 px-5 py-4 text-sm font-extrabold shadow-lg shadow-primary/15 sm:w-auto">
-                <Sparkles className="h-4 w-4" /> {en ? "Create with AI" : "AI နဲ့ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                <Sparkles className="h-4 w-4" /> {en ? "▶ Start Creating" : "▶ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
             </div>
           </div>
           <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-white/15 pt-5 text-xs font-bold tracking-[.15em] text-slate-300 sm:mt-5">
-            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> IDEAS & SCRIPTS</span>
+            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 text-primary" /> VOICE-OVER</span>
             <span className="inline-flex items-center gap-2"><Gamepad2 className="h-4 w-4 text-cyan-300" /> HERO KNOWLEDGE</span>
           </div>
         </div>
@@ -193,10 +193,16 @@ function Home() {
         </div>
       </section>
 
+
+      <section className="anime-stats" aria-label="Creator stats">
+        <div className="anime-stat"><span>🎬</span><div><p>Videos Created</p><strong>128</strong><small>this month</small></div><em>↑ +12</em></div>
+        <div className="anime-stat"><span>👁️</span><div><p>Total Views</p><strong>2.4M</strong><small>vs last month</small></div><em>+38.6%</em></div>
+        <div className="anime-stat"><span>👥</span><div><p>Followers</p><strong>86.7K</strong><small>new followers</small></div><em>+5.2K</em></div>
+      </section>
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div className="esports-kicker">AI GAME SPOTLIGHT</div>
+            <div className="esports-kicker">YOUR RECENT PROJECTS</div>
             <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Games & heroes to explore" : "စူးစမ်းလေ့လာရန် Game နှင့် Hero များ"}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{en ? "Random heroes from Dota 2, MLBB and Honor of Kings — refreshed automatically." : "Dota 2၊ MLBB နဲ့ Honor of Kings က Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
@@ -219,11 +225,11 @@ function Home() {
                         <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="relative h-full w-full object-contain object-center drop-shadow-[0_10px_24px_rgba(0,0,0,.55)] transition-transform duration-700 group-hover:scale-[1.04]" onError={() => setFailedSpotlightImages((current) => new Set(current).add(imageKey))} />
                       </>
                     ) : (
-                      <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-white/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
+                      <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-slate-900/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
                     )}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/85 to-transparent" />
-                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
-                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-white/90">{item.game}</span>
+                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-slate-900 backdrop-blur">{item.genre}</span>
+                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-slate-900/90">{item.game}</span>
                   </div>
                   <div className="flex flex-1 flex-col p-4">
                     <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>
