@@ -4,6 +4,7 @@ import {
   COMPILED_SEGMENT_KINDS,
   HERO_FACT_PACKS,
   SHANGGUAN_FACT_PACK,
+  TOURNAMENT_PICK_PRIORITY,
   XIAO_QIAO_FACT_PACK,
   applyAiDelta,
   buildHeroScriptCacheKey,
@@ -21,13 +22,39 @@ import {
 } from "./hok-hero-fact-pack";
 
 describe("seed fact packs", () => {
-  it("ships Shangguan, Xiao Qiao and Angela packs", () => {
+  it("ships tournament-priority packs first, Shangguan last", () => {
     expect(HERO_FACT_PACKS.map((pack) => pack.heroId)).toEqual([
-      "shangguan",
-      "xiao-qiao",
+      "dunshan",
+      "haya",
+      "guan-yu",
+      "zilong",
+      "aoyin",
+      "meowsen",
+      "kui",
+      "zhang-fei",
+      "nezha",
+      "cao-cao",
+      "pei",
+      "charlotte",
+      "jing",
+      "yang-jian",
+      "dyadia",
+      "shouyue",
       "angela",
+      "xiao-qiao",
+      "shangguan",
     ]);
-    expect(HERO_FACT_PACKS.map((pack) => pack.name)).toEqual(["Shangguan", "Xiao Qiao", "Angela"]);
+  });
+
+  it("ranks tournament priority by presence, highest first", () => {
+    const presence = TOURNAMENT_PICK_PRIORITY.map((entry) => entry.presencePercent);
+    expect(presence).toEqual([...presence].sort((a, b) => b - a));
+    expect(TOURNAMENT_PICK_PRIORITY[0]).toMatchObject({ heroId: "dunshan", picks: 50, bans: 161 });
+    // Every S/A-tier priority hero down to Shouyue already has a fact pack.
+    const packIds = new Set(HERO_FACT_PACKS.map((pack) => pack.heroId));
+    for (const entry of TOURNAMENT_PICK_PRIORITY.slice(0, 16)) {
+      expect(packIds.has(entry.heroId)).toBe(true);
+    }
   });
 
   it("uses Abigail's exact Shangguan combo", () => {
@@ -38,8 +65,8 @@ describe("seed fact packs", () => {
     for (const pack of HERO_FACT_PACKS) {
       expect(pack.heroId).not.toBe("");
       expect(pack.name).not.toBe("");
-      expect(pack.role).toBe("mage");
-      expect(pack.lane).toBe("mid");
+      expect(pack.role).not.toBe("");
+      expect(pack.lane).not.toBe("");
       expect(pack.archetype).not.toBe("");
       expect(pack.combo).not.toBe("");
       expect(pack.playstyle).not.toBe("");
@@ -56,11 +83,11 @@ describe("seed fact packs", () => {
   it("keeps combo, playstyle, rotation and archetype distinct per hero", () => {
     const distinct = (pick: (pack: HeroFactPack) => string) =>
       new Set(HERO_FACT_PACKS.map(pick)).size;
-    expect(distinct((pack) => pack.combo)).toBe(3);
-    expect(distinct((pack) => pack.playstyle)).toBe(3);
-    expect(distinct((pack) => pack.rotation)).toBe(3);
-    expect(distinct((pack) => pack.teamfight)).toBe(3);
-    expect(distinct((pack) => pack.archetype)).toBe(3);
+    expect(distinct((pack) => pack.combo)).toBe(HERO_FACT_PACKS.length);
+    expect(distinct((pack) => pack.playstyle)).toBe(HERO_FACT_PACKS.length);
+    expect(distinct((pack) => pack.rotation)).toBe(HERO_FACT_PACKS.length);
+    expect(distinct((pack) => pack.teamfight)).toBe(HERO_FACT_PACKS.length);
+    expect(distinct((pack) => pack.archetype)).toBeGreaterThanOrEqual(3);
   });
 
   it("never mentions arcana 150 in any seed fact", () => {
@@ -132,12 +159,12 @@ describe("compileHeroScript", () => {
 
   it("seeds selection by hero id, so heroes do not share phrasing", () => {
     const scripts = HERO_FACT_PACKS.map((pack) => compileHeroScript(pack));
-    expect(new Set(scripts.map((s) => s.seed)).size).toBe(3);
-    expect(new Set(scripts.map((s) => s.text)).size).toBe(3);
+    expect(new Set(scripts.map((s) => s.seed)).size).toBe(HERO_FACT_PACKS.length);
+    expect(new Set(scripts.map((s) => s.text)).size).toBe(HERO_FACT_PACKS.length);
     // Same caller seed still seeds differently per hero.
     const seeded = HERO_FACT_PACKS.map((pack) => compileHeroScript(pack, { seed: "same" }));
-    expect(new Set(seeded.map((s) => s.seed)).size).toBe(3);
-    expect(new Set(seeded.map((s) => s.text)).size).toBe(3);
+    expect(new Set(seeded.map((s) => s.seed)).size).toBe(HERO_FACT_PACKS.length);
+    expect(new Set(seeded.map((s) => s.text)).size).toBe(HERO_FACT_PACKS.length);
   });
 
   it("varies phrasing across variants while keeping facts intact", () => {
@@ -223,6 +250,7 @@ describe("validateScriptAgainstFactPack", () => {
     const bare = validateScriptAgainstFactPack(
       `${script.text} That is 150 gold of value.`,
       SHANGGUAN_FACT_PACK,
+      TOURNAMENT_PICK_PRIORITY,
     );
     expect(bare.errors.map((e) => e.code)).not.toContain("arcana-150");
     expect(mentionsArcana150("arcana level 150")).toBe(true);

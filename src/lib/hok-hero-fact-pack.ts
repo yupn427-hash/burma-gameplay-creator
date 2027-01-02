@@ -204,11 +204,563 @@ export const ANGELA_FACT_PACK: HeroFactPack = freezePack({
   strongPhase: "early-to-mid",
 });
 
-/** All seed fact packs shipped with this module. */
+// ---------------------------------------------------------------------------
+// Tournament pick priority (latest completed major event with full stats)
+// ---------------------------------------------------------------------------
+
+/**
+ * Source: King Pro League Grand Finals 2026 (2 Oct – 14 Nov 2026, 244
+ * games), hero pick/ban statistics published on Liquipedia and snapshotted
+ * 13 Dec 2026 via PaceStat role pages (see
+ * docs/hok-tournament-pick-priority.md). KIC 2026 (26 Dec 2026 – 10 Jan
+ * 2027) was still in playoffs when this was collected, so it has no final
+ * pick/ban table yet. Presence = (picks + bans) / games, the standard
+ * draft-priority measure; pick counts are included where the source
+ * published them. China-only heroes who are not on the Global roster are
+ * not listed, because fact packs cover Global heroes.
+ */
+export const TOURNAMENT_PICK_PRIORITY_SOURCE = {
+  event: "King Pro League Grand Finals 2026",
+  eventDates: "2026-10-02 to 2026-11-14",
+  games: 244,
+  snapshotDate: "2026-12-13",
+  sourceName: "Liquipedia Honor of Kings Wiki via PaceStat role pages",
+} as const;
+
+export type TournamentPickPriority = {
+  heroId: string;
+  name: string;
+  /** (picks + bans) / games, as a percentage of the event's games. */
+  presencePercent: number;
+  picks?: number;
+  bans?: number;
+};
+
+/** Heroes ranked by tournament draft priority, highest presence first. */
+export const TOURNAMENT_PICK_PRIORITY: readonly TournamentPickPriority[] = Object.freeze([
+  { heroId: "dunshan", name: "Dunshan", presencePercent: 86.5, picks: 50, bans: 161 },
+  { heroId: "haya", name: "Haya", presencePercent: 80.7, picks: 58, bans: 139 },
+  { heroId: "guan-yu", name: "Guan Yu", presencePercent: 73.0, picks: 64, bans: 114 },
+  { heroId: "zilong", name: "Zilong", presencePercent: 70.5 },
+  { heroId: "aoyin", name: "Ao'yin", presencePercent: 61.5, picks: 86, bans: 64 },
+  { heroId: "meowsen", name: "Meowsen", presencePercent: 53.3 },
+  { heroId: "kui", name: "Kui", presencePercent: 52.9, picks: 52, bans: 77 },
+  { heroId: "zhang-fei", name: "Zhang Fei", presencePercent: 49.6 },
+  { heroId: "nezha", name: "Nezha", presencePercent: 45.1 },
+  { heroId: "cao-cao", name: "Cao Cao", presencePercent: 44.7 },
+  { heroId: "pei", name: "Pei", presencePercent: 43.9, picks: 38, bans: 69 },
+  { heroId: "charlotte", name: "Charlotte", presencePercent: 43.0 },
+  { heroId: "jing", name: "Jing", presencePercent: 43.0 },
+  { heroId: "yang-jian", name: "Yang Jian", presencePercent: 42.6 },
+  { heroId: "dyadia", name: "Dyadia", presencePercent: 42.2 },
+  { heroId: "shouyue", name: "Shouyue", presencePercent: 40.6 },
+  { heroId: "angela", name: "Angela", presencePercent: 37.7 },
+  { heroId: "biron", name: "Biron", presencePercent: 37.3 },
+  { heroId: "mai-shiranui", name: "Mai Shiranui", presencePercent: 35.7 },
+  { heroId: "augran", name: "Augran", presencePercent: 35.3 },
+  { heroId: "xiao-qiao", name: "Xiao Qiao", presencePercent: 34.8 },
+  { heroId: "dun", name: "Dun", presencePercent: 29.9 },
+  { heroId: "nuwa", name: "Nuwa", presencePercent: 28.3 },
+  { heroId: "kaizer", name: "Kaizer", presencePercent: 27.9 },
+]);
+
+// ---------------------------------------------------------------------------
+// Tournament-priority fact packs (S and A presence tiers, in priority order)
+// ---------------------------------------------------------------------------
+
+export const DUNSHAN_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "dunshan",
+  name: "Dunshan",
+  role: "tank",
+  lane: "roam",
+  archetype: "frontline",
+  combo: "Skill 2 grab and throw + Skill 1 shield + Ultimate wall",
+  playstyle:
+    "a frontline tank who blocks projectiles with his shield, throws one enemy into his team, and walls off the fight",
+  rotation:
+    "leave farm lane early, scout river bushes for your jungler, and threaten a throw whenever your carry can follow up",
+  teamfight:
+    "stand between the enemy and your carries with the shield up, throw the first diver who steps in, and wall off their escape",
+  buildDirection: "pure tank and cooldown reduction, so the shield and throw are always ready",
+  counters: [
+    "true damage that ignores the shield",
+    "mobile heroes who dodge the grab",
+    "sustained poke from outside throw range",
+  ],
+  strengths: [
+    "projectile-blocking shield",
+    "a throw that isolates one target",
+    "fight-splitting ultimate wall",
+  ],
+  weaknesses: [
+    "walking forward with the shield down",
+    "throwing a tank into your own back line",
+    "chasing kills instead of protecting carries",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const HAYA_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "haya",
+  name: "Haya",
+  role: "mage",
+  lane: "mid",
+  archetype: "poke-control",
+  combo: "Skill 1 + Skill 2 + Ultimate + Skill 1 + Skill 2",
+  playstyle:
+    "a moon-crystal poke mage who marks enemies with her skills and isolates one target inside her ultimate mirage",
+  rotation:
+    "clear mid with Skill 1, then move with your jungler while all three moon crystals are charged",
+  teamfight:
+    "poke marked targets from behind your front line, then ult the enemy carry your team can collapse on",
+  buildDirection:
+    "magic attack, cooldown reduction and penetration, so crystal skills cycle constantly",
+  counters: [
+    "assassins who dive before crystals recharge",
+    "hard engage that forces her ultimate defensively",
+    "spell shields that eat the mark",
+  ],
+  strengths: ["long-range marked poke", "an ultimate that isolates one enemy", "fast wave clear"],
+  weaknesses: [
+    "spending all moon crystals on the wave before a fight",
+    "ulting a full-health tank alone",
+    "standing in dive range with no crystals left",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const GUAN_YU_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "guan-yu",
+  name: "Guan Yu",
+  role: "fighter",
+  lane: "clash",
+  archetype: "frontline",
+  combo: "charged basic attack + Skill 1 + Ultimate + charged Skill 2 push",
+  playstyle:
+    "a charging cavalry fighter who builds speed, pushes enemies out of position, and splits fights apart",
+  rotation:
+    "push clash lane, then charge through river to arrive at mid or objective fights at full speed",
+  teamfight:
+    "circle to the flank, charge through the enemy formation, and push their carries toward your team",
+  buildDirection: "attack, movement speed and tankiness, so every charge hits hard and survives",
+  counters: [
+    "slows and crowd control that stop the charge",
+    "walls and tight corridors with no charge path",
+    "percent-health damage",
+  ],
+  strengths: ["fight-splitting charge pushes", "strong side-lane pressure", "cleanse on Skill 2"],
+  weaknesses: [
+    "charging in a straight line into crowd control",
+    "fighting while standing still with no charge built",
+    "pushing enemies away from your team's damage",
+  ],
+  strongPhase: "mid",
+});
+
+export const ZILONG_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "zilong",
+  name: "Zilong",
+  role: "fighter",
+  lane: "jungle",
+  archetype: "mobile-burst",
+  combo: "Ultimate leap + Skill 2 + Skill 1 chase",
+  playstyle:
+    "a diving spear fighter who leaps onto a carry, bursts with his spear flurry, and chases down runners",
+  rotation: "farm fast to level 4, then gank the side lane your ultimate can dive under tower",
+  teamfight:
+    "flank until the fight starts, leap onto the enemy marksman, and keep chasing with Skill 1 resets",
+  buildDirection:
+    "attack, penetration and some defense, so the dive deletes a carry and survives the exit",
+  counters: [
+    "hard crowd control on the leap landing",
+    "tanky teams with no squishy target",
+    "kiting marksmen with self-peel",
+  ],
+  strengths: ["long-range leap engage", "spear flurry burst and healing", "relentless chase"],
+  weaknesses: [
+    "leaping into the whole enemy team alone",
+    "diving before your team can follow",
+    "staying in after the burst instead of chasing or leaving",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const AOYIN_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "aoyin",
+  name: "Ao'yin",
+  role: "marksman",
+  lane: "farm",
+  archetype: "sustain",
+  combo: "Skill 3 + Skill 1 + enhanced basic attack + Skill 2 + enhanced basic attack",
+  playstyle:
+    "a dragon-soul marksman who loads fire for damage, water for healing and wind for knockback into his basic attacks",
+  rotation:
+    "farm safely to your item spike, rotate only with your roamer, and take dragon-side fights where you can kite",
+  teamfight:
+    "stay behind your front line, weave a skill before every enhanced basic attack, and save wind knockback for divers",
+  buildDirection: "attack speed and critical damage, so enhanced basic attacks melt front lines",
+  counters: [
+    "assassins who burst before water healing stacks",
+    "hard lockdown with no knockback ready",
+    "long-range poke that denies farming",
+  ],
+  strengths: [
+    "fire-enhanced burst basic attacks",
+    "water healing sustain",
+    "wind knockback self-peel",
+  ],
+  weaknesses: [
+    "pressing every skill at once instead of weaving basic attacks",
+    "using wind knockback for damage and having no peel left",
+    "walking past your front line to chase",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const MEOWSEN_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "meowsen",
+  name: "Meowsen",
+  role: "mage",
+  lane: "mid",
+  archetype: "poke-control",
+  combo: "Skill 2 + Skill 1 + Skill 2 + Skill 1 + Ultimate",
+  playstyle:
+    "a mobile bomb mage who ignites enemies with kitty bombs and dashes in or out on his misfire bomb",
+  rotation: "clear mid fast with bombs, then use Skill 2 speed to reach side-lane skirmishes first",
+  teamfight:
+    "throw bombs from the edge of the fight onto ignited targets, and save the misfire dash to escape divers",
+  buildDirection: "magic attack, penetration and cooldown reduction, so bombs never stop flying",
+  counters: [
+    "assassins who dive when bombs are empty",
+    "hard crowd control during the dash",
+    "spell shields that block ignite",
+  ],
+  strengths: [
+    "constant bomb poke",
+    "ignite bonus damage and vision",
+    "dash engage and escape in one skill",
+  ],
+  weaknesses: [
+    "dashing in with no bombs left to throw",
+    "standing still while charging bombs in dive range",
+    "wasting the ultimate on a single full-health tank",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const KUI_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "kui",
+  name: "Kui",
+  role: "support",
+  lane: "roam",
+  archetype: "utility",
+  combo: "Skill 2 hook + Skill 1 + Ultimate",
+  playstyle:
+    "a hook support who drags one enemy into his team and vacuums grouped enemies with his ultimate",
+  rotation:
+    "invade or scout with your jungler early, and threaten hooks from river bushes on rotation paths",
+  teamfight:
+    "hook the enemy carry or the diver on your marksman, then ult when enemies are grouped in front of you",
+  buildDirection:
+    "tankiness and cooldown reduction, so hooks and the ultimate are ready every fight",
+  counters: [
+    "mobile heroes who dodge the hook",
+    "spell shields and cleanse",
+    "poke teams that never step into hook range",
+  ],
+  strengths: ["a hook that starts every pick", "area vacuum ultimate", "early invasion pressure"],
+  weaknesses: [
+    "hooking a tank into your own carries",
+    "missing hooks from the open instead of bushes",
+    "ulting with nobody grouped in front of you",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const ZHANG_FEI_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "zhang-fei",
+  name: "Zhang Fei",
+  role: "support",
+  lane: "roam",
+  archetype: "frontline",
+  combo: "Skill 2 shield leap + Skill 1 + Ultimate roar",
+  playstyle:
+    "a shielding frontline support who leaps to protect allies and transforms with a roar that stuns the enemy team",
+  rotation:
+    "stick to your marksman or jungler, shield them through rotations, and save the roar for objective fights",
+  teamfight:
+    "shield your carry first, then roar through grouped enemies and soak damage in transformed form",
+  buildDirection: "pure tank and cooldown reduction, so shields and the roar cycle every fight",
+  counters: [
+    "true and percent-health damage",
+    "kiting teams that never group for the roar",
+    "healing reduction on shielded allies",
+  ],
+  strengths: ["ally shields on a leap", "fight-turning roar stun", "transformed tankiness"],
+  weaknesses: [
+    "roaring at one enemy while your team is far away",
+    "leaping in alone with no ally to shield",
+    "holding the ultimate until your carries are already dead",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const NEZHA_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "nezha",
+  name: "Nezha",
+  role: "fighter",
+  lane: "clash",
+  archetype: "frontline",
+  combo: "Ultimate dive + Skill 2 + Skill 1",
+  playstyle:
+    "a global dive fighter who flies across the map onto one target and cuts their healing with burning attacks",
+  rotation:
+    "push clash lane, watch the map, and ult into side-lane fights your team is already winning",
+  teamfight:
+    "dive the enemy marksman with your ultimate only when your team can follow, then stick with Skill 2 dashes",
+  buildDirection: "attack and tankiness, so the dive survives long enough to finish the carry",
+  counters: [
+    "hard crowd control waiting at the landing spot",
+    "supports who shield the dive target",
+    "teams that group and peel together",
+  ],
+  strengths: ["map-wide ultimate dive", "healing reduction burn", "double dash sticking power"],
+  weaknesses: [
+    "ulting alone into five enemies",
+    "diving a target your team cannot reach",
+    "wasting dashes before the fight starts",
+  ],
+  strongPhase: "mid",
+});
+
+export const CAO_CAO_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "cao-cao",
+  name: "Cao Cao",
+  role: "fighter",
+  lane: "clash",
+  archetype: "sustain",
+  combo: "Skill 1 dash in + Ultimate + Skill 2 + basic attacks",
+  playstyle:
+    "a lifesteal duelist who dashes through fights and heals more the longer he keeps attacking",
+  rotation:
+    "win clash lane trades, take the enemy jungle camps, and rotate when your ultimate is ready",
+  teamfight:
+    "dash onto the enemy front line with ultimate running, and keep basic attacking to out-heal their damage",
+  buildDirection: "attack, lifesteal and defense, so extended fights always favor you",
+  counters: [
+    "healing reduction",
+    "kiting heroes he cannot stick to",
+    "burst that kills before lifesteal starts",
+  ],
+  strengths: ["ultimate lifesteal sustain", "triple dash mobility", "strong lane dueling"],
+  weaknesses: [
+    "fighting without ultimate against ranged heroes",
+    "dashing in with no target in basic attack range",
+    "chasing runners instead of hitting the front line",
+  ],
+  strongPhase: "mid",
+});
+
+export const PEI_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "pei",
+  name: "Pei",
+  role: "assassin",
+  lane: "jungle",
+  archetype: "mobile-burst",
+  combo: "Skill 1 + Skill 2 shield + Ultimate tiger form + dash bite",
+  playstyle:
+    "a form-changing jungler who pokes and shields in human form, then becomes a tiger to dive and execute",
+  rotation:
+    "invade early with human-form poke, take objectives fast, and gank lanes where tiger form can finish the kill",
+  teamfight:
+    "poke from human form first, then transform and dash onto the lowest-health enemy carry",
+  buildDirection: "attack and penetration with some defense, so tiger form burst deletes carries",
+  counters: [
+    "hard crowd control on the tiger dash",
+    "tanky teams with no execute target",
+    "early invades that deny his farm",
+  ],
+  strengths: ["early jungle invasion", "shield and poke in human form", "tiger form execute burst"],
+  weaknesses: [
+    "transforming with full-health enemies and no exit",
+    "invading without lane priority",
+    "diving before your poke has softened the target",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const CHARLOTTE_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "charlotte",
+  name: "Charlotte",
+  role: "fighter",
+  lane: "clash",
+  archetype: "sustain",
+  combo: "Skill 1 + Skill 2 dash + Ultimate + enhanced basic attack",
+  playstyle:
+    "a fencing duelist who stacks her passive with skills, then unleashes enhanced attacks and a knock-up ultimate",
+  rotation:
+    "stack passive on the wave, win clash trades, and rotate to river fights while your stacks are up",
+  teamfight:
+    "dash through the front line stacking passive, ult grouped enemies, and keep enhanced attacks flowing",
+  buildDirection:
+    "attack, cooldown reduction and defense, so skills and enhanced attacks never stop",
+  counters: [
+    "kiting heroes who deny passive stacks",
+    "hard crowd control during the dash",
+    "burst before her healing starts",
+  ],
+  strengths: ["passive enhanced attacks", "dash healing", "area knock-up ultimate with shield"],
+  weaknesses: [
+    "entering fights with zero passive stacks",
+    "dashing into crowd control",
+    "holding ultimate while your team dies",
+  ],
+  strongPhase: "mid",
+});
+
+export const JING_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "jing",
+  name: "Jing",
+  role: "assassin",
+  lane: "jungle",
+  archetype: "mobile-burst",
+  combo: "Skill 1 dash + Skill 2 + Ultimate + mirror dashes",
+  playstyle:
+    "a mirror assassin who dashes between her mirror image and herself, refreshing skills with every swap",
+  rotation:
+    "farm to level 4 fast, then gank lanes where your ultimate mirror can cover the whole fight area",
+  teamfight:
+    "place the mirror across the enemy back line, swap through it repeatedly, and exit before crowd control lands",
+  buildDirection: "attack, critical damage and penetration, so every mirror swap bursts a carry",
+  counters: [
+    "hard crowd control that stops the swaps",
+    "tanky teams that survive the burst",
+    "fighting outside the mirror area",
+  ],
+  strengths: ["mirror dash mobility", "skill refresh on swaps", "high burst on squishy targets"],
+  weaknesses: [
+    "ulting where the mirror covers no enemies",
+    "swapping in a predictable rhythm into crowd control",
+    "staying after the burst instead of swapping out",
+  ],
+  strongPhase: "mid",
+});
+
+export const YANG_JIAN_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "yang-jian",
+  name: "Yang Jian",
+  role: "fighter",
+  lane: "clash",
+  archetype: "sustain",
+  combo: "Skill 1 mark + Skill 1 dash + Skill 2 stun + Ultimate",
+  playstyle:
+    "a hunting fighter who marks prey with his dog, dashes to them, stuns, and heals through his ultimate beam",
+  rotation:
+    "trade in clash lane with mark dashes, then rotate to river where your stun sets up picks",
+  teamfight:
+    "mark and dash onto the enemy carry, stun them for your team, and beam grouped enemies to heal",
+  buildDirection:
+    "attack and tankiness, so the dive survives and the beam heals through focus fire",
+  counters: [
+    "mobile heroes who dodge the mark",
+    "healing reduction",
+    "kiting teams that never let him dash in",
+  ],
+  strengths: ["mark dash engage", "reliable stun", "ultimate beam healing"],
+  weaknesses: [
+    "dashing in on a mark with no team behind you",
+    "missing the mark and having no engage",
+    "beaming one tank instead of grouped enemies",
+  ],
+  strongPhase: "mid",
+});
+
+export const DYADIA_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "dyadia",
+  name: "Dyadia",
+  role: "support",
+  lane: "roam",
+  archetype: "utility",
+  combo: "Skill 1 bless ally + Skill 2 mark enemy + Skill 1 return",
+  playstyle:
+    "a linking support who blesses allies to heal them, marks enemies to snare them, and dashes between both",
+  rotation:
+    "bless your jungler or marksman, roam between lanes on the link, and mark enemies your team can collapse on",
+  teamfight:
+    "keep blessings on your carries, mark divers who reach them, and ult so wisps heal allies and snare enemies together",
+  buildDirection:
+    "cooldown reduction and magic support items, so links and marks are always active",
+  counters: [
+    "burst that kills allies before healing links work",
+    "hard crowd control on her dash",
+    "poke teams that outrange her marks",
+  ],
+  strengths: [
+    "ally blessing heals and speed",
+    "enemy mark snares",
+    "dash mobility between allies and enemies",
+  ],
+  weaknesses: [
+    "dashing to a marked enemy with no way back",
+    "blessing only one ally all fight",
+    "ulting when allies and enemies are spread apart",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const SHOUYUE_FACT_PACK: HeroFactPack = freezePack({
+  heroId: "shouyue",
+  name: "Shouyue",
+  role: "marksman",
+  lane: "farm",
+  archetype: "poke-control",
+  combo: "Skill 2 snipe + basic attacks + Ultimate knockback",
+  playstyle:
+    "a sniper marksman who pokes from extreme range, wards his own lane, and knocks divers away",
+  rotation:
+    "ward river early, farm from safe range, and rotate only where your snipe can hit before the fight starts",
+  teamfight:
+    "snipe the enemy carry before the fight, basic attack from max range, and save ultimate knockback for divers",
+  buildDirection: "attack and penetration, so every snipe chunks a carry before the fight",
+  counters: [
+    "assassins who flank past his wards",
+    "hard engage that closes the range instantly",
+    "spell shields that eat the snipe",
+  ],
+  strengths: ["extreme-range snipe poke", "built-in lane wards", "ultimate knockback peel"],
+  weaknesses: [
+    "sniping the tank instead of the carry",
+    "standing where divers can reach you unseen",
+    "using ultimate knockback for damage with a diver nearby",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+/**
+ * All fact packs shipped with this module, ordered by tournament draft
+ * priority (see TOURNAMENT_PICK_PRIORITY). Shangguan has no recorded
+ * KPL Grand Finals 2026 picks or bans, so her pack is kept last.
+ */
 export const HERO_FACT_PACKS: readonly HeroFactPack[] = Object.freeze([
-  SHANGGUAN_FACT_PACK,
-  XIAO_QIAO_FACT_PACK,
+  DUNSHAN_FACT_PACK,
+  HAYA_FACT_PACK,
+  GUAN_YU_FACT_PACK,
+  ZILONG_FACT_PACK,
+  AOYIN_FACT_PACK,
+  MEOWSEN_FACT_PACK,
+  KUI_FACT_PACK,
+  ZHANG_FEI_FACT_PACK,
+  NEZHA_FACT_PACK,
+  CAO_CAO_FACT_PACK,
+  PEI_FACT_PACK,
+  CHARLOTTE_FACT_PACK,
+  JING_FACT_PACK,
+  YANG_JIAN_FACT_PACK,
+  DYADIA_FACT_PACK,
+  SHOUYUE_FACT_PACK,
   ANGELA_FACT_PACK,
+  XIAO_QIAO_FACT_PACK,
+  SHANGGUAN_FACT_PACK,
 ]);
 
 function normalizeLookupKey(value: string): string {
