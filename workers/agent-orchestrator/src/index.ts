@@ -25,12 +25,12 @@ import {
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction, decideQaAction,
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, formatQaFeedback,
-  buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  buildIntakeConfirmation, buildLearnConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
 } from "./policy";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
-  issueHasCommentContaining, issueHasTrustedApproval, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
+  issueHasCommentContaining, issueHasTrustedApproval, issueLearnCommands, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
   type GitHubIssue,
 } from "./github";
 import { convertNaturalTask, implementIssue, planIssue, reviewImplementation } from "./gemini";
@@ -104,6 +104,13 @@ async function processIssue(
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
   }
+  // /agent learn: save human-taught lessons before other processing.
+  try {
+    for (const { commentId, lesson } of await issueLearnCommands(env, issue.number, env.TRUSTED_AUTHORS)) {
+      await insertEvent(env, null, "lesson", { lesson, source: "human_learn", source_issue: issue.number, comment_id: commentId });
+      await createIssueComment(env, issue.number, buildLearnConfirmation(lesson, commentId));
+    }
+  } catch (e) { console.log("learn command processing failed", String(e).slice(0,200)); }
   try { issue = await ensureStructuredIssue(env, issue); }
   catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
 
@@ -360,7 +367,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, finalFiles);
+    const review = await reviewImplementation(env, issue, finalFiles, await recentLessons(env));
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
     if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);

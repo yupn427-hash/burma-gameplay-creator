@@ -303,6 +303,7 @@ export function contentEvidence(taskKeywords: string[], fileContent: string): st
 
 // ---- Natural-language intake (Burmese / free text) ----
 export const INTAKE_MARKER = "<!-- agent-orchestrator:natural-language-intake -->";
+export const LEARN_MARKER = "<!-- agent-orchestrator:learn -->";
 export interface ConvertedTask { title: string; summary: string; target_files: string[]; acceptance: string[] }
 export function needsIntake(body: string): boolean {
   return parseTargetFiles(body ?? "").length === 0 && !(body ?? "").includes(INTAKE_MARKER);
@@ -334,7 +335,7 @@ export function sanitizeConvertedTask(raw: unknown): ConvertedTask | null {
 export const APPROVAL_COMMAND = "/agent approve";
 export const ORCHESTRATOR_COMMENT_MARKERS = [
   PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
-  REVIEW_COMMENT_MARKER, INTAKE_MARKER, RETRY_CAP_MARKER,
+  REVIEW_COMMENT_MARKER, INTAKE_MARKER, RETRY_CAP_MARKER, LEARN_MARKER,
 ];
 
 export function isApprovalComment(
@@ -345,6 +346,30 @@ export function isApprovalComment(
   if (!body || !login || !isTrustedAuthor(login, trustedAuthorsCsv)) return false;
   if (ORCHESTRATOR_COMMENT_MARKERS.some((marker) => body.includes(marker))) return false;
   return body.split("\n").some((line) => line.trim() === APPROVAL_COMMAND);
+}
+
+
+// ---- /agent learn (human-taught lessons) ----
+// Trusted human only. A lesson is advisory guidance for future prompts;
+// it can never override policy, the approval gate, or safety switches.
+export const LEARN_COMMAND = "/agent learn";
+export const LEARN_MAX_CHARS = 500;
+const LEARN_FORBIDDEN = /(\/agent\s+approve|auto[- ]?merge|merge\s+to\s+main|kill\s*switch|agents_enabled|ignore\s+(the\s+)?(policy|rules|approval)|bypass|disable\s+(the\s+)?(gate|review|qa))/i;
+export function parseLearnCommand(body: string|null|undefined, login: string|null|undefined, trustedCsv: string): string|null {
+  if (!body || !login || !isTrustedAuthor(login, trustedCsv)) return null;
+  if (ORCHESTRATOR_COMMENT_MARKERS.some((m)=>body.includes(m))) return null;
+  for (const line of body.split("\n")) {
+    const t=line.trim();
+    if (!t.startsWith(LEARN_COMMAND+" ")) continue;
+    const lesson=t.slice(LEARN_COMMAND.length+1).trim();
+    if (!lesson || lesson.length>LEARN_MAX_CHARS) return null;
+    if (containsSecret(lesson) || LEARN_FORBIDDEN.test(lesson)) return null;
+    return lesson;
+  }
+  return null;
+}
+export function buildLearnConfirmation(lesson: string, commentId: number): string {
+  return [LEARN_MARKER, `<!-- learn-comment:${commentId} -->`, "## သင်ယူပြီးပါပြီ 📚", "", `Lesson သိမ်းထားပါတယ်: ${lesson}`, "", "နောက်အလုပ်တွေမှာ implementer နဲ့ reviewer က ဒီ lesson ကို လိုက်နာပါမယ်။"].join("\n");
 }
 
 /** Burmese intake confirmation. Deliberately never contains the literal

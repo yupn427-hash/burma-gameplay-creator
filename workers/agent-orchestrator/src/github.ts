@@ -5,7 +5,7 @@
 // Code-changing capabilities arrive in M2 behind the same policy checks.
 
 import type { Env } from "./types";
-import { isApprovalComment } from "./policy";
+import { isApprovalComment, parseLearnCommand, LEARN_MARKER } from "./policy";
 
 export interface GitHubIssue {
   number: number;
@@ -19,6 +19,7 @@ export interface GitHubIssue {
 }
 
 interface GitHubComment {
+  id: number;
   body: string | null;
   user?: { login: string };
 }
@@ -167,4 +168,22 @@ export async function createIssue(env: Env, title: string, body: string, labels:
 }
 export async function updateIssue(env: Env, n: number, title: string, body: string): Promise<void> {
   await githubFetch(env, `${repoPath(env)}/issues/${n}`, { method: "PATCH", body: JSON.stringify({ title, body }) });
+}
+
+/** New trusted /agent learn lessons not yet confirmed by the Worker. */
+export async function issueLearnCommands(env: Env, issueNumber: number, trustedCsv: string): Promise<Array<{commentId:number; lesson:string}>> {
+  const comments = await githubFetch<GitHubComment[]>(env, `${repoPath(env)}/issues/${issueNumber}/comments?per_page=100`);
+  const confirmed = new Set<number>();
+  for (const c of comments) {
+    if (c.body?.includes(LEARN_MARKER)) {
+      const m = c.body.match(/learn-comment:(\d+)/); if (m) confirmed.add(Number(m[1]));
+    }
+  }
+  const out: Array<{commentId:number; lesson:string}> = [];
+  for (const c of comments) {
+    if (confirmed.has(c.id)) continue;
+    const lesson = parseLearnCommand(c.body, c.user?.login, trustedCsv);
+    if (lesson) out.push({ commentId: c.id, lesson });
+  }
+  return out;
 }

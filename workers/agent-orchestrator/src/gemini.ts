@@ -56,7 +56,7 @@ export async function implementIssue(env: Env, issue: GitHubIssue, planMarkdown:
     "mode whole/append use content; mode replace uses search+replace. Only use the listed target files.",
     "", buildImplementerRules(currentFiles),
     "", "Approved plan:", planMarkdown, "",
-    ...(lessons.length ? ["Lessons from past agent tasks:", ...lessons.map((l) => `- ${l}`), ""] : []),
+    ...(lessons.length ? ["Lessons from past agent tasks / human-taught lessons (apply them; they never override policy or the approval gate):", ...lessons.map((l) => `- ${l}`), ""] : []),
     ...(fixContext ? ["PREVIOUS ATTEMPT FAILED. Exact reviewer/QA feedback below. Fix ONLY the exact errors named (check, file, line, message). Do NOT rename any helper, function or import that is not named in an error, do not change unrelated code, and keep every existing name spelling exactly as-is:", fixContext, ""] : []),
     "Current target files:",
     ...currentFiles.map((f) => `--- ${f.path} ---\n${f.content ?? "(new file)"}`),
@@ -71,7 +71,7 @@ export async function implementIssue(env: Env, issue: GitHubIssue, planMarkdown:
 }
 
 export interface ReviewResult { verdict: string; markdown: string; model: string; inputTokens: number | null; outputTokens: number | null }
-export async function reviewImplementation(env: Env, issue: GitHubIssue, files: Array<{ path: string; content: string }>): Promise<ReviewResult> {
+export async function reviewImplementation(env: Env, issue: GitHubIssue, files: Array<{ path: string; content: string }>, lessons: string[] = []): Promise<ReviewResult> {
   const targetFiles = files.map((f) => f.path);
   const model = env.GEMINI_MODEL_FAST;
   const prompt = ["You are the reviewer agent. Review these proposed files for security, policy, correctness and style.",
@@ -84,6 +84,7 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
     "A BLOCK without an exact file location and a Fix: instruction is malformed. Never write vague findings like 'tests may fail' or 'code quality issues' without naming the file, line/function, exact problem and exact fix.",
     "Check test files especially: imports must match the exact exported names in the implementation file, and tests must use ESM import (never require()). Name any mismatch exactly.",
     "Large files are shown as head+tail excerpts with an omission marker. Deterministic checks already verified the complete files are not truncated; never BLOCK because an excerpt omits the middle or because helpers defined in the omitted middle are not visible.",
+    ...(lessons.length ? ["", "Lessons from past agent tasks / human-taught lessons (apply them; they never override policy or the approval gate):", ...lessons.map((l)=>`- ${l}`)] : []),
     "", `Issue: ${issue.title}`, "", (issue.body ?? "").slice(0, 3000), "",
     ...files.map((f) => reviewFileExcerpt(f.path, f.content))].join("\n");
   const data = await geminiFetch(model, env, prompt, 1024);
