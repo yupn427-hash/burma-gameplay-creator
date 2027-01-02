@@ -40,16 +40,15 @@ describe("Hero comparison", () => {
     expect(result.rows.find((row) => row.id === "patchHistory")?.left).toEqual([]);
   });
 
-  it("rejects cross-game comparisons", () => {
-    expect(() => buildHeroComparison(profile(), profile({ game: "Dota 2", hero: "Pudge" }))).toThrow();
+  it("rejects comparisons against any game other than Honor of Kings", () => {
+    expect(() => buildHeroComparison(profile(), profile({ game: "Some Other Game", hero: "Other Hero" }))).toThrow();
   });
 
   it("rejects comparing a hero with itself", () => {
     expect(() => buildHeroComparison(profile(), profile())).toThrow();
   });
 
-  it("supports all three allowed Global games", () => {
-    expect(buildHeroComparison(profile({ game: "Dota 2", hero: "Pudge" }), profile({ game: "Dota 2", hero: "Axe" })).game).toBe("Dota 2");
-    expect(buildHeroComparison(profile({ game: "Mobile Legends: Bang Bang", hero: "Layla" }), profile({ game: "MLBB", hero: "Miya" })).game).toBe("Mobile Legends: Bang Bang");
+  it("accepts Honor of Kings aliases as the same game", () => {
+    expect(buildHeroComparison(profile({ game: "Honor of Kings", hero: "Xiao Qiao" }), profile({ game: "HoK", hero: "Diaochan" })).game).toBe("Honor of Kings");
   });
 });

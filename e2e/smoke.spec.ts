@@ -14,16 +14,14 @@ test("settings and about render without signing in", async ({ page }) => {
 });
 
 
-test("Hero Encyclopedia exposes only the three supported Global games on mobile", async ({ page }) => {
+test("Hero Encyclopedia exposes only Honor of Kings Global on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/encyclopedia", { waitUntil: "networkidle" });
 
   await expect(page.getByRole("heading", { name: "Hero စွယ်စုံကျမ်း" })).toBeVisible();
   const gameSelect = page.getByRole("combobox").first();
-  await expect(gameSelect.locator("option")).toHaveCount(3);
-  await expect(gameSelect.locator("option").nth(0)).toHaveText("Dota 2 — Global");
-  await expect(gameSelect.locator("option").nth(1)).toHaveText("Mobile Legends: Bang Bang — Global");
-  await expect(gameSelect.locator("option").nth(2)).toHaveText("Honor of Kings — Global");
+  await expect(gameSelect.locator("option")).toHaveCount(1);
+  await expect(gameSelect.locator("option").nth(0)).toHaveText("Honor of Kings — Global");
 
   await expect(page.getByRole("textbox").first()).toHaveAttribute("placeholder", /Xiao Qiao/);
   await expect(page.getByRole("button", { name: "Arthur" })).toBeVisible();
@@ -36,15 +34,15 @@ test("Hero Encyclopedia exposes only the three supported Global games on mobile"
 
 test("Hero Encyclopedia result has keyboard-accessible mobile section navigation", async ({ page }) => {
   const entry = {
-    game: "Dota 2",
-    hero: "Pudge",
+    game: "Honor of Kings",
+    hero: "Xiao Qiao",
     heroImageUrl: "",
-    overview: "A strength-based initiator and durable frontliner.",
-    role: "Initiator / Roamer",
+    overview: "A mid lane mage with fan-based area damage.",
+    role: "Mage · Mid Lane",
     difficulty: "Medium",
-    lore: "A mysterious butcher from the Fields of Endless Carnage.",
+    lore: "A young mage of the Qiao family.",
     loreDetails: {
-      origin: "The Fields of Endless Carnage.",
+      origin: "The Qiao family.",
       earlyLife: "Not established in official lore.",
       keyEvents: [],
       relationships: [],
@@ -54,10 +52,10 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
       currentStatus: "Current status not confirmed.",
       spoilerNote: "Contains light lore spoilers.",
     },
-    skills: [{ name: "Meat Hook", type: "Active", effect: "Pulls a target.", usage: "Aim carefully.", imageUrl: "" }],
+    skills: [{ name: "Blossom", type: "Skill 1", effect: "Throws a fan that deals damage.", usage: "Aim carefully.", imageUrl: "" }],
     combos: ["Hook then follow up."],
     build: [],
-    buildItems: [{ name: "Blink Dagger", imageUrl: "", reason: "Initiation", phase: "core", priority: 1, alternatives: [] }],
+    buildItems: [{ name: "Insatiable Tome", imageUrl: "", reason: "Core magic power", phase: "core", priority: 1, alternatives: [] }],
     counters: [],
     threats: [],
     matchupDetails: [],
@@ -65,17 +63,17 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
     weaknesses: ["Hook accuracy is important"],
     patchNote: "Current patch not verified.",
     patchHistory: [],
-    sources: [{ title: "Official Dota 2 hero directory", url: "https://www.dota2.com/heroes" }],
+    sources: [{ title: "Official Honor of Kings hero directory", url: "https://world.honorofkings.com/ipworld/en/m/champion.html" }],
   };
 
   await page.addInitScript((savedEntry) => {
-    sessionStorage.setItem("task:hero-encyclopedia-v18", JSON.stringify({ status: "success", data: savedEntry }));
-    sessionStorage.setItem("task:hero-encyclopedia-compare-v18", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-v19", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-compare-v19", JSON.stringify({ status: "success", data: savedEntry }));
   }, entry);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/encyclopedia?game=Dota%202&hero=Pudge", { waitUntil: "networkidle" });
+  await page.goto("/encyclopedia?game=Honor%20of%20Kings&hero=Xiao%20Qiao", { waitUntil: "networkidle" });
 
-  await expect(page.getByRole("heading", { name: "Pudge" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Xiao Qiao" }).first()).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(/မတူညီသော Hero/);
   const navigation = page.getByRole("navigation", { name: "Hero အပိုင်းများ" });
   await expect(navigation).toBeVisible();

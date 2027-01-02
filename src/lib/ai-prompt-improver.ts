@@ -123,7 +123,7 @@ function isKnownOfficialGameDomain(url: string): boolean {
   try {
     const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
     const officialDomains = [
-      "moonton.com", "mobilelegends.com", "honorofkings.com", "levelinfinite.com",
+      "honorofkings.com", "levelinfinite.com",
       "pubgmobile.com", "pubg.com", "riotgames.com", "playvalorant.com",
       "ea.com", "ubisoft.com", "steampowered.com", "epicgames.com",
       "playstation.com", "xbox.com", "nintendo.com", "supercell.com",

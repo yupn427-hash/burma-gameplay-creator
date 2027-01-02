@@ -3,24 +3,24 @@ import { requireSupportedHeroGame } from "./hero-game-support";
 import { sanitizeHeroPatchHistory, type DatedHeroPatchSource } from "./hero-patch-history";
 
 const official: DatedHeroPatchSource = {
-  title: "Dota 2 Gameplay Update 7.40",
-  url: "https://www.dota2.com/newsentry/patch-740",
+  title: "Honor of Kings Global Update 1.2",
+  url: "https://www.honorofkings.com/global-en/news/update-1-2",
   publishedAt: "2026-12-05",
-  snippet: "Gameplay update 7.40 adjusts several hero abilities and item interactions.",
+  snippet: "Global update 1.2 adjusts several hero abilities and item interactions.",
 };
 
 function candidate(overrides: { patchVersion?: string; sourceUrl?: string } = {}) {
   return {
-    patchVersion: overrides.patchVersion ?? "7.40",
+    patchVersion: overrides.patchVersion ?? "1.2",
     sourceUrl: overrides.sourceUrl ?? official.url,
   };
 }
 
 describe("verified Hero patch history", () => {
   it("accepts a dated official source only when the version appears in its retrieved excerpt", () => {
-    const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [candidate()], [official]);
+    const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [candidate()], [official]);
     expect(result).toEqual([{
-      patchVersion: "7.40",
+      patchVersion: "1.2",
       publishedAt: "2026-12-05",
       summary: official.snippet,
       sourceTitle: official.title,
@@ -29,28 +29,23 @@ describe("verified Hero patch history", () => {
   });
 
   it("rejects secondary, undated, invalid-date, and version-mismatched sources", () => {
-    const secondary = { ...official, url: "https://liquipedia.net/dota2/Main_Page" };
+    const secondary = { ...official, url: "https://example.com/honor-of-kings/update-1-2" };
     const undated = { ...official, publishedAt: undefined };
     const invalidDate = { ...official, publishedAt: "2026-02-30" };
-    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [candidate()], [secondary])).toHaveLength(0);
-    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [candidate()], [undated])).toHaveLength(0);
-    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [candidate()], [invalidDate])).toHaveLength(0);
-    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [candidate({ patchVersion: "7.41" })], [official])).toHaveLength(0);
-  });
-
-  it("rejects publisher pages belonging to another supported game", () => {
-    const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("MLBB"), [candidate()], [official]);
-    expect(result).toHaveLength(0);
+    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [candidate()], [secondary])).toHaveLength(0);
+    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [candidate()], [undated])).toHaveLength(0);
+    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [candidate()], [invalidDate])).toHaveLength(0);
+    expect(sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [candidate({ patchVersion: "1.3" })], [official])).toHaveLength(0);
   });
 
   it("deduplicates identical version/date entries and sorts newest first", () => {
-    const older = { ...official, title: "Patch 7.39", url: "https://www.dota2.com/newsentry/patch-739", publishedAt: "2026-11-01", snippet: "Patch 7.39 changes." };
-    const newer = { ...official, title: "Patch 7.40", publishedAt: "2026-12-05", snippet: "Patch 7.40 changes." };
-    const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("Dota 2"), [
-      candidate({ patchVersion: "7.39", sourceUrl: older.url }),
+    const older = { ...official, title: "Update 1.1", url: "https://www.honorofkings.com/global-en/news/update-1-1", publishedAt: "2026-11-01", snippet: "Update 1.1 changes." };
+    const newer = { ...official, title: "Update 1.2", publishedAt: "2026-12-05", snippet: "Update 1.2 changes." };
+    const result = sanitizeHeroPatchHistory(requireSupportedHeroGame("Honor of Kings"), [
+      candidate({ patchVersion: "1.1", sourceUrl: older.url }),
       candidate(),
       candidate(),
     ], [older, newer]);
-    expect(result.map((entry) => entry.patchVersion)).toEqual(["7.40", "7.39"]);
+    expect(result.map((entry) => entry.patchVersion)).toEqual(["1.2", "1.1"]);
   });
 });

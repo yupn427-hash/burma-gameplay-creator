@@ -238,22 +238,13 @@ export function evaluateAiOutput(
 
 export const AI_GOLDEN_CASES = [
   {
-    id: "mlbb-hero-identity",
-    task: "hero-encyclopedia",
-    expectation: {
-      requiredKeys: ["game", "hero", "overview"],
-      requiredStringPaths: ["game", "hero", "overview"],
-      mustInclude: ["Mobile Legends: Bang Bang", "Nana"],
-    },
-  },
-  {
     id: "honor-of-kings-hero-identity",
     task: "hero-encyclopedia",
     expectation: {
       requiredKeys: ["game", "hero", "overview"],
       requiredStringPaths: ["game", "hero", "overview"],
       mustInclude: ["Honor of Kings", "Daji"],
-      forbiddenText: ["Mobile Legends: Bang Bang"],
+      forbiddenText: ["Honor of Kings China"],
     },
   },
   {

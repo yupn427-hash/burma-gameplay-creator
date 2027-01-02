@@ -13,9 +13,9 @@ export const Route = createFileRoute("/")({
 });
 
 const HERO_ARTWORK_SLIDES = [
-  "https://raw.githubusercontent.com/Sparkies01/Splash/main/Nana/Mistbender%20Nana.png",
-  "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/crystal_maiden.png",
-  "https://game.gtimg.cn/images/yxzj/img201606/heroimg/142/142-bigskin-1.jpg",
+  "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/3USAOjE5.jpg",
+  "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/6CCHNHXG.jpg",
+  "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/0d0Nx5pH.jpg",
 ];
 
 function CrossfadeHeroArtwork() {
@@ -58,20 +58,12 @@ function CrossfadeHeroArtwork() {
 
 const TOOL_CARDS = [
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "linear-gradient(135deg,#ec4899,#a855f7)" },
-  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
+  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Honor of Kings Global Hero အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore Honor of Kings Global heroes and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
   { to: "/video-enhancer" as const, icon: WandSparkles, number: "04", titleMy: "Video Quality Enhancer", titleEn: "Video Quality Enhancer", descMy: "Video quality ကို မြှင့်တင်ပြီး export ထုတ်ပါ။", descEn: "Enhance video quality and export in high resolution.", iconTone: "linear-gradient(135deg,#14b8a6,#22c55e)" },
 ];
 
 
 const SPOTLIGHT_SEED: HomeGameSpotlightItem[] = [
-  { game: "Dota 2", genre: "Disabler · Initiator", hero: "Pudge", description: "Hook နဲ့ ပွဲကို ပြောင်းလဲနိုင်တဲ့ နာမည်ကျော် Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/pudge.png" },
-  { game: "Dota 2", genre: "Carry · Escape", hero: "Anti-Mage", description: "Late game မှာ အလွန်အားကောင်းတဲ့ Carry Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/antimage.png" },
-  { game: "Dota 2", genre: "Carry · Nuker", hero: "Invoker", description: "Spell ၁၀ မျိုးနဲ့ Skill အမြင့်ဆုံး Hero တစ်ယောက်။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/invoker.png" },
-  { game: "Dota 2", genre: "Carry · Pusher", hero: "Juggernaut", description: "Omnislash နဲ့ ရန်သူအဖွဲ့ကို ချေမှုန်းနိုင်တဲ့ Hero။", imageUrl: "https://cdn.cloudflare.steamstatic.com/apps/dota2/images/dota_react/heroes/juggernaut.png" },
-  { game: "Mobile Legends: Bang Bang", genre: "Marksman · Gold", hero: "Layla", description: "အဝေးပစ် Damage အမြင့်ဆုံး Marksman Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/layla/portrait.webp" },
-  { game: "Mobile Legends: Bang Bang", genre: "Assassin · Jungle", hero: "Gusion", description: "Dagger combo နဲ့ မြန်ဆန်တဲ့ Assassin Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/gusion/portrait.webp" },
-  { game: "Mobile Legends: Bang Bang", genre: "Assassin · Jungle", hero: "Fanny", description: "Cable နဲ့ ပျံသန်းတိုက်ခိုက်တဲ့ Skill Hero။", imageUrl: "https://mlbbdex.com/visuels/heros/fanny/portrait.webp" },
-  { game: "Mobile Legends: Bang Bang", genre: "Marksman · Gold", hero: "Miya", description: "Invisible ဖြစ်ပြီး Damage ပေးနိုင်တဲ့ Marksman။", imageUrl: "https://mlbbdex.com/visuels/heros/miya/portrait.webp" },
   { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Xiao Qiao", description: "Fan နဲ့ AoE Damage ပေးတဲ့ Mage Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/3USAOjE5.jpg" },
   { game: "Honor of Kings", genre: "Fighter · Clash Lane", hero: "Arthur", description: "အစပြုသူတွေအတွက် သင့်တော်တဲ့ Fighter Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/6CCHNHXG.jpg" },
   { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Diaochan", description: "Dance combo နဲ့ လှပစွာ တိုက်ခိုက်တဲ့ Mage။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/0d0Nx5pH.jpg" },
@@ -102,7 +94,7 @@ function Home() {
     let active = true;
     const load = async () => {
       try {
-        const discovered = (await getHomeGameSpotlight(en ? "en" : "my")).filter((item) => item.imageUrl);
+        const discovered = (await getHomeGameSpotlight(en ? "en" : "my")).filter((item) => item.imageUrl && item.game === "Honor of Kings");
         if (!active) return;
         const seen = new Set(discovered.map((item) => (item.game + "|" + item.hero).toLowerCase()));
         const items = [...discovered, ...SPOTLIGHT_SEED.filter((item) => !seen.has((item.game + "|" + item.hero).toLowerCase()))];
@@ -170,8 +162,8 @@ function Home() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <div className="esports-kicker">YOUR RECENT PROJECTS</div>
-            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Games & heroes to explore" : "စူးစမ်းလေ့လာရန် Game နှင့် Hero များ"}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en ? "Random heroes from Dota 2, MLBB and Honor of Kings — refreshed automatically." : "Dota 2၊ MLBB နဲ့ Honor of Kings က Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
+            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Honor of Kings heroes to explore" : "စူးစမ်းလေ့လာရန် Honor of Kings Hero များ"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{en ? "Random Honor of Kings Global heroes — refreshed automatically." : "Honor of Kings Global Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
           </div>
           <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-11 items-center gap-2 px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
             <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Refresh selection" : "အတွဲအသစ်ကြည့်မယ်"}
