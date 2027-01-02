@@ -60,7 +60,6 @@ function CrossfadeHeroArtwork() {
 }
 
 const TOOL_CARDS = [
-  { to: "/ideas" as const, icon: WandSparkles, number: "01", titleMy: "Gaming Creator Studio", titleEn: "Gaming Creator Studio", descMy: "Idea၊ Script၊ Caption နဲ့ Hashtag ကို Project တစ်ခုတည်းမှာ ဖန်တီးပါ။", descEn: "Turn one gaming topic into ideas, scripts, captions, and hashtags.", iconTone: "text-lime-300" },
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
   { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
   { to: "/saved" as const, icon: Bookmark, number: "04", titleMy: "သိမ်းဆည်းထားသည်များ", titleEn: "Saved Results", descMy: "သိမ်းထားတဲ့ AI ရလဒ်တွေကို ပြန်ကြည့်ပါ။", descEn: "Return to the AI results you have saved.", iconTone: "text-rose-300" },
@@ -179,7 +178,7 @@ function Home() {
               {en ? "Your all-in-one gaming creator workspace. Plan smarter, create faster, and turn gameplay into content worth sharing." : "Gaming Creator တစ်ယောက်အတွက် လိုအပ်တဲ့ AI Tools တွေကို တစ်နေရာတည်းမှာ အသုံးပြုပါ။ Idea ရှာဖွေခြင်းကနေ Content ဖန်တီးခြင်း၊ တိုးတက်မှုစီမံခြင်းအထိ ပိုမိုစနစ်ကျစွာ လုပ်ဆောင်လိုက်ပါ။"}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link to="/ideas" search={{ game: "" }} className="esports-action group inline-flex w-full items-center justify-center gap-2 px-5 py-4 text-sm font-extrabold shadow-lg shadow-primary/15 sm:w-auto">
+              <Link to="/voiceover" className="esports-action group inline-flex w-full items-center justify-center gap-2 px-5 py-4 text-sm font-extrabold shadow-lg shadow-primary/15 sm:w-auto">
                 <Sparkles className="h-4 w-4" /> {en ? "Create with AI" : "AI နဲ့ စတင်ဖန်တီးမယ်"} <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
             </div>
@@ -232,7 +231,6 @@ function Home() {
                     <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                       <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link>
-                      <Link to="/ideas" search={{ game: item.game }} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-bold text-foreground">{en ? "Create content" : "Content ဖန်တီးရန်"} <Zap className="h-3.5 w-3.5 text-primary" /></Link>
                     </div>
                   </div>
                 </article>
@@ -263,7 +261,7 @@ function Home() {
         </div>
         <div className="home-tool-grid grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {TOOL_CARDS.map((tool) => (
-            <Link key={tool.to} to={tool.to} {...(tool.to === "/ideas" ? { search: { game: "" } } : tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-3 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[150px] sm:py-4">
+            <Link key={tool.to} to={tool.to} {...(tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-3 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[150px] sm:py-4">
               <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
                 <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
               </span>
@@ -294,7 +292,7 @@ function Home() {
               <Link key={item.to} to={item.to} className="esports-outline flex min-h-11 min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
                 <item.icon className="h-4 w-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate">{en ? ({
-                  "/ideas": "Creator Studio", "/encyclopedia": "Hero Encyclopedia",
+                  "/encyclopedia": "Hero Encyclopedia",
                   "/saved": "Saved Results", "/settings": "Settings",
                 } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
                 <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary">{item.visits}</span>
