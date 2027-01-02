@@ -606,8 +606,101 @@ export function applyFileEdit(current: string | null, edit: FileEdit): { content
   return { content: current.slice(0, first) + (edit.replace ?? "") + current.slice(first + edit.search.length) };
 }
 
-/** Validate edits against size guard + truncation before any reviewer
- * call. Large existing files may not be whole-file rewritten. */
+/** Apply all edits sequentially, in the order returned. Multiple edit
+ * entries for the SAME path are allowed (multi-edit, 2027-01-02 #692:
+ * fixing an import block + appending a test in one file is normal, and
+ * rejecting it as "duplicate file" wasted a whole attempt). Each edit
+ * sees the file as left by the previous edits for that path. A "whole"
+ * edit must be the first entry for its path, otherwise it would silently
+ * discard earlier edits. */
+export const MAX_EDITS_PER_TASK = 18;
+export function applyFileEdits(
+  currentFiles: Array<{ path: string; content: string | null }>,
+  edits: FileEdit[],
+): { files: Array<{ path: string; content: string }> } | { error: string } {
+  const state = new Map<string, string | null>(
+    currentFiles.map((c) => [c.path, c.content]),
+  );
+  const touched: string[] = [];
+  for (const e of edits) {
+    const mode = e.mode ?? "whole";
+    if (mode === "whole" && touched.includes(e.path))
+      return { error: `whole edit for ${e.path} must be the first entry for that file; later entries must be replace/append` };
+    const applied = applyFileEdit(state.get(e.path) ?? null, e);
+    if ("error" in applied) return applied;
+    state.set(e.path, applied.content);
+    if (!touched.includes(e.path)) touched.push(e.path);
+  }
+  return { files: touched.map((path) => ({ path, content: state.get(path) as string })) };
+}
+
+const stripStringsAndComments = (src: string) =>
+  src.replace(/\/\*[\s\S]*?\*\//g, " ")
+     .replace(/\/\/[^\n]*/g, " ")
+     .replace(/'(?:\\.|[^'\\])*'/g, "''")
+     .replace(/"(?:\\.|[^"\\])*"/g, '""')
+     .replace(/`(?:\\.|[^`\\])*`/g, "``");
+
+export function extractExportedNames(content: string): string[] {
+  const names = new Set<string>();
+  const src = content ?? "";
+  for (const m of src.matchAll(/export\s+(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g))
+    names.add(m[1]);
+  for (const m of src.matchAll(/export\s*\{([^}]+)\}/g))
+    for (const part of m[1].split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name && /^[A-Za-z_$][\w$]*$/.test(name)) names.add(name);
+    }
+  return [...names];
+}
+
+function extractImportedNames(content: string): Set<string> {
+  const names = new Set<string>();
+  const src = content ?? "";
+  for (const m of src.matchAll(/import\s+([A-Za-z_$][\w$]*)\s*(?:,|from)/g)) names.add(m[1]);
+  for (const m of src.matchAll(/import\s*\*\s+as\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+  for (const m of src.matchAll(/import\s+(?:type\s+)?\{([^}]+)\}\s+from/g))
+    for (const part of m[1].split(",")) {
+      const name = part.trim().replace(/^type\s+/, "").split(/\s+as\s+/).pop()?.trim();
+      if (name && /^[A-Za-z_$][\w$]*$/.test(name)) names.add(name);
+    }
+  return names;
+}
+
+/** Deterministic import check (2027-01-02 #692): the Gemini reviewer
+ * PASSed twice while the test used cleanRecapCaption without importing
+ * it. Code does not get tired: any name exported by another proposed
+ * file, used in this file, but neither imported nor defined locally is
+ * an exact, fixable problem BEFORE the reviewer is even called. */
+export function checkMissingImports(
+  files: Array<{ path: string; content: string }>,
+): string[] {
+  const problems: string[] = [];
+  for (const f of files) {
+    if (!/\.[tj]sx?$/.test(f.path)) continue;
+    if (/\brequire\s*\(/.test(stripStringsAndComments(f.content)))
+      problems.push(`${f.path} uses require(); use ESM import instead`);
+    const imported = extractImportedNames(f.content);
+    const local = new Set(extractDefinedNames(f.content));
+    const code = stripStringsAndComments(f.content)
+      .replace(/import[\s\S]*?from\s*"";?/g, " ")
+      .replace(/import\s*"";?/g, " ");
+    for (const other of files) {
+      if (other.path === f.path) continue;
+      for (const name of extractExportedNames(other.content)) {
+        if (imported.has(name) || local.has(name)) continue;
+        const used = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(code);
+        if (used)
+          problems.push(`missing import: ${name} is used in ${f.path} but not imported there (exported from ${other.path}); add ${name} to the import list in ${f.path}`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** Validate edits against size guard + truncation + imports before any
+ * reviewer call. Large existing files may not be whole-file rewritten.
+ * Multiple edits per file are applied sequentially (multi-edit). */
 export function validateFileEdits(
   edits: FileEdit[],
   targetFiles: string[],
@@ -615,11 +708,10 @@ export function validateFileEdits(
 ): string[] {
   const problems: string[] = [];
   if (!edits.length) problems.push("implementer returned no files");
-  if (edits.length > MAX_TARGET_FILES) problems.push("too many files");
-  const seen = new Set<string>();
+  if (edits.length > MAX_EDITS_PER_TASK) problems.push(`too many edits (max ${MAX_EDITS_PER_TASK})`);
+  const distinct = new Set(edits.map((e) => e.path));
+  if (distinct.size > MAX_TARGET_FILES) problems.push("too many files");
   for (const e of edits) {
-    if (seen.has(e.path)) problems.push(`duplicate file ${e.path}`);
-    seen.add(e.path);
     if (!targetFiles.includes(e.path)) problems.push(`file outside approved target list: ${e.path}`);
     if (!isPathAllowed(e.path)) problems.push(`file outside allowlist: ${e.path}`);
     const current = currentFiles.find((c) => c.path === e.path)?.content ?? null;
@@ -634,10 +726,23 @@ export function validateFileEdits(
     }
     if (containsSecret(payload) || containsSecret(e.search ?? ""))
       problems.push(`secret scan failed: ${e.path}`);
-    const applied = applyFileEdit(current, e);
-    if ("error" in applied) problems.push(applied.error);
-    else problems.push(...detectTruncation(e.path, applied.content, mode === "whole" ? current : null));
   }
+  if (problems.length) return problems;
+  const applied = applyFileEdits(currentFiles, edits);
+  if ("error" in applied) return [applied.error];
+  for (const f of applied.files) {
+    const current = currentFiles.find((c) => c.path === f.path)?.content ?? null;
+    const wholeFirst = (edits.find((e) => e.path === f.path)?.mode ?? "whole") === "whole";
+    problems.push(...detectTruncation(f.path, f.content, wholeFirst ? current : null));
+  }
+  // Import check needs sibling files too: unchanged target files count
+  // as export sources, proposed files override their current content.
+  const merged = new Map<string, string>();
+  for (const c of currentFiles) if (c.content !== null) merged.set(c.path, c.content);
+  for (const f of applied.files) merged.set(f.path, f.content);
+  problems.push(...checkMissingImports(
+    [...merged.entries()].map(([path, content]) => ({ path, content })),
+  ));
   return problems;
 }
 
@@ -663,6 +768,8 @@ export function buildImplementerRules(
     "3. Use ONLY the exact names listed per file below. Do not invent new spellings of existing names, do not rename anything, do not duplicate an existing function.",
     "4. Return ONLY JSON, no markdown fences, no explanations outside JSON.",
     "5. Forbidden: secrets, placeholder TODOs, deleting unrelated code, changing files not listed, new imports of packages not already used in the file.",
+    "6. MULTI-EDIT: you MAY return several edit entries for the same path; they are applied in order, each seeing the result of the previous ones. Prefer small replace/append entries over rewriting a whole file (less output, less truncation risk). A whole entry must be the FIRST entry for its path. Each replace search text must occur exactly once in the file as left by your earlier entries.",
+    "7. IMPORTS: if a test or other file uses a helper you add or that already exists in a sibling file, add that exact name to the import list of the using file in the same response (a separate small replace entry for the import block is fine). Never use require(); ESM import only. A deterministic check rejects missing imports before review.",
     'Example edit: {"path":"src/lib/example.ts","mode":"append","content":"\\nexport function cleanCaption(text: string): string {\\n  return text.replace(/\\\\s+/g, \' \').trim();\\n}\\n"}',
     "",
     "Existing names per file (exact spellings):",
@@ -825,6 +932,18 @@ export function normalizeLesson(lesson: string): string {
 /** Exact-format lesson: area/file, the mistake, how to avoid/fix it. */
 export function formatExactLesson(area: string, mistake: string, fix: string): string {
   return `[${area}] Mistake: ${mistake} Fix: ${fix}`.slice(0, 500);
+}
+/** QA lesson with the EXACT error first (#692): slicing the feedback head
+ * kept only the header and cut off the file:line error, so the stored
+ * lesson taught nothing. Exact annotation/error lines go first. */
+export function formatQaLesson(area: string, issueNumber: number, qaFeedback: string): string {
+  const exact = (qaFeedback ?? "").split("\n").map((l) => l.trim()).filter((l) =>
+    /^-\s+\S+:\d+/.test(l) || /cannot find|is not defined|unexpected|error/i.test(l),
+  ).slice(0, 3);
+  const detail = exact.length ? exact.join(" | ") : (qaFeedback ?? "").slice(0, 200);
+  return formatExactLesson(area,
+    `QA failed on issue #${issueNumber}: ${detail}`,
+    "fix the exact failing check/file:line above before opening the PR; verify imports and tests for these files");
 }
 /** Drop exact and near-duplicate lessons (token overlap >= 85%). */
 export function dedupeLessons(records: LessonRecord[]): LessonRecord[] {

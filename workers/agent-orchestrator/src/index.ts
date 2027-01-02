@@ -17,7 +17,7 @@
 import type { Env, ExecutionContext, ScheduledController } from "./types";
 import {
   PLAN_COMMENT_MARKER, PR_COMMENT_MARKER, QA_COMMENT_MARKER,
-  branchNameForIssue, hasLabel, validateFileEdits, applyFileEdit, retryFeedback, retryCapReached, stateAfterFailure, RETRY_CAP_MARKER,
+  branchNameForIssue, hasLabel, validateFileEdits, applyFileEdits, retryFeedback, retryCapReached, stateAfterFailure, RETRY_CAP_MARKER,
   configNumber,
   containsSecret,
   isConfigEnabled,
@@ -25,7 +25,7 @@ import {
   parseTargetFiles,
   shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction, decideQaAction,
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, formatQaFeedback,
-  buildIntakeConfirmation, buildLearnConfirmation, selectRelevantLessons, formatExactLesson, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
+  buildIntakeConfirmation, buildLearnConfirmation, selectRelevantLessons, formatExactLesson, formatQaLesson, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
 } from "./policy";
 import {
@@ -315,7 +315,7 @@ async function qaPoll(
   await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : qaFeedback });
   await insertEvent(env, existing.id, "lesson", { lesson: passed
     ? formatExactLesson(targetFiles.join(", "), `none — issue #${issue.number} passed QA`, "repeat this approach for similar files")
-    : formatExactLesson(targetFiles.join(", "), `QA failed (${checks.failedChecks.map((c) => c.name).join(", ") || checks.failed + " checks"}) on issue #${issue.number}: ${qaFeedback.slice(0, 220)}`, "fix the exact failing check/file:line above before opening the PR; verify tests/build for these files") });
+    : formatQaLesson(targetFiles.join(", "), issue.number, qaFeedback) });
   await insertRun(env, { task_id: existing.id, role: "qa", status: passed ? "succeeded" : "failed", error: passed ? undefined : "checks failed" });
   await insertEvent(env, existing.id, passed ? "qa_passed" : "qa_failed", { total: checks.total, completed: checks.completed, failed: checks.failed, failed_checks: checks.failedChecks.map((c) => c.name), pr: existing.pr_number });
   return { status: passed ? "qa_passed" : heal ? "qa_failed_self_heal_queued" : "qa_failed", issue: issue.number };
@@ -426,11 +426,10 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     // search-replace applicability, secret scan.
     const problems = validateFileEdits(impl.files, validation.files, current);
     if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
-    const finalFiles = impl.files.map((e) => {
-      const applied = applyFileEdit(current.find((c) => c.path === e.path)?.content ?? null, e);
-      if ("error" in applied) throw new Error(applied.error);
-      return { path: e.path, content: applied.content };
-    });
+    // Multi-edit: several entries per file, applied sequentially (#692).
+    const appliedAll = applyFileEdits(current, impl.files);
+    if ("error" in appliedAll) throw new Error(appliedAll.error);
+    const finalFiles = appliedAll.files;
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new Error("implementer produced no changes");
     await addGeminiRequests(env, 1);
