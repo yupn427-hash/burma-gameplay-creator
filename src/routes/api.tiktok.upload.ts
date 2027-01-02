@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readSession, saveSession, tiktokEnv, validAccessToken } from "@/lib/tiktok.server";
+import { readSession, saveSession, tiktokEnv, validAccessToken, sanitizeHashtags } from "@/lib/tiktok.server";
 import { logError } from "@/lib/structured-log";
 
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
@@ -23,6 +23,10 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           if (file.size < 1 || file.size > MAX_VIDEO_BYTES) {
             return Response.json({ error: "Video ဖိုင်သည် 50 MB အောက် ဖြစ်ရပါမည်။" }, { status: 400 });
           }
+
+          const rawHashtags = form.get("hashtags");
+          const sanitizedTags = rawHashtags && typeof rawHashtags === "string" ? sanitizeHashtags(rawHashtags) : [];
+
           const token = await validAccessToken(session.id, session.token, env, signal);
           if (!token.scope.split(",").includes("video.upload")) {
             return Response.json({ error: "TikTok မှ video.upload ခွင့်ပြုချက် မရသေးပါ။ အကောင့်ကို ပြန်ချိတ်ဆက်ပါ။" }, { status: 403 });
@@ -36,7 +40,10 @@ export const Route = createFileRoute("/api/tiktok/upload")({
           const initResponse = await fetch("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", {
             method: "POST",
             headers: { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json; charset=UTF-8" },
-            body: JSON.stringify({ source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: chunkSize, total_chunk_count: totalChunks } }),
+            body: JSON.stringify({
+              source_info: { source: "FILE_UPLOAD", video_size: file.size, chunk_size: chunkSize, total_chunk_count: totalChunks },
+              ...(sanitizedTags.length > 0 ? { title: sanitizedTags.join(" ") } : {}),
+            }),
             signal,
           });
           const init = await initResponse.json() as { data?: { publish_id?: string; upload_url?: string }; error?: { code?: string; message?: string } };
@@ -71,6 +78,7 @@ export const Route = createFileRoute("/api/tiktok/upload")({
             success: true,
             publishId: init.data.publish_id,
             message: "Video ကို TikTok Inbox သို့ Draft အဖြစ် ပို့ပြီးပါပြီ။ TikTok App ရှိ Inbox အသိပေးချက်မှ ဝင်ပြီး Edit လုပ်ကာ ကိုယ်တိုင် Post တင်ပါ။",
+            hashtags: sanitizedTags,
           });
         } catch (error) {
           if (signal.aborted || (error instanceof Error && error.name === "AbortError")) return new Response(null, { status: 499 });
