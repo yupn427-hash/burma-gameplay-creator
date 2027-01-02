@@ -736,10 +736,642 @@ export const SHOUYUE_FACT_PACK: HeroFactPack = freezePack({
   strongPhase: "mid-to-late",
 });
 
+// ---------------------------------------------------------------------------
+// Ranked / global popularity priority (latest HoK Camp snapshot)
+// ---------------------------------------------------------------------------
+
 /**
- * All fact packs shipped with this module, ordered by tournament draft
- * priority (see TOURNAMENT_PICK_PRIORITY). Shangguan has no recorded
- * KPL Grand Finals 2026 picks or bans, so her pack is kept last.
+ * Source: official HoK Camp international ranked data, snapshot
+ * 2027-01-01, via HoKStats.gg hero pages (checked 2027-01-02). Pick rate
+ * is a hero's share of all hero selections, so shares across the 121-hero
+ * roster sum to 100% and even the most played hero is under 3%. Heroes
+ * already covered by tournament packs (Angela, Xiao Qiao, Meowsen) are
+ * not repeated; this list is the next fact-pack priority in ranked
+ * popularity order. See docs/hok-ranked-popularity-priority.md.
+ */
+export const RANKED_POPULARITY_SOURCE = {
+  sourceName: "Official HoK Camp international ranked data via HoKStats.gg",
+  snapshotDate: "2027-01-01",
+  checkedDate: "2027-01-02",
+  rosterSize: 121,
+} as const;
+
+export type RankedPopularityPriority = {
+  heroId: string;
+  name: string;
+  pickRatePercent: number;
+  banRatePercent: number;
+  winRatePercent: number;
+};
+
+/** Most picked ranked heroes still needing packs, highest pick rate first. */
+export const RANKED_POPULARITY_PRIORITY: readonly RankedPopularityPriority[] = Object.freeze([
+  {
+    heroId: "hou-yi",
+    name: "Hou Yi",
+    pickRatePercent: 2.59,
+    banRatePercent: 0.17,
+    winRatePercent: 49.63,
+  },
+  {
+    heroId: "marco-polo",
+    name: "Marco Polo",
+    pickRatePercent: 2.39,
+    banRatePercent: 0.3,
+    winRatePercent: 49.6,
+  },
+  {
+    heroId: "daji",
+    name: "Daji",
+    pickRatePercent: 2.32,
+    banRatePercent: 1.98,
+    winRatePercent: 50.33,
+  },
+  {
+    heroId: "li-xin",
+    name: "Li Xin",
+    pickRatePercent: 2.25,
+    banRatePercent: 1.76,
+    winRatePercent: 50.88,
+  },
+  {
+    heroId: "lady-sun",
+    name: "Lady Sun",
+    pickRatePercent: 2.13,
+    banRatePercent: 0.12,
+    winRatePercent: 50.1,
+  },
+  {
+    heroId: "dun",
+    name: "Dun",
+    pickRatePercent: 2.02,
+    banRatePercent: 1.46,
+    winRatePercent: 54.26,
+  },
+  {
+    heroId: "kongming",
+    name: "Kongming",
+    pickRatePercent: 1.92,
+    banRatePercent: 0.51,
+    winRatePercent: 51.13,
+  },
+  {
+    heroId: "erin",
+    name: "Erin",
+    pickRatePercent: 1.9,
+    banRatePercent: 0.23,
+    winRatePercent: 52.21,
+  },
+  {
+    heroId: "lam",
+    name: "Lam",
+    pickRatePercent: 1.83,
+    banRatePercent: 1.35,
+    winRatePercent: 48.54,
+  },
+  {
+    heroId: "consort-yu",
+    name: "Consort Yu",
+    pickRatePercent: 1.57,
+    banRatePercent: 0.23,
+    winRatePercent: 50.55,
+  },
+  {
+    heroId: "luban-no-7",
+    name: "Luban No.7",
+    pickRatePercent: 1.5,
+    banRatePercent: 0.1,
+    winRatePercent: 48.1,
+  },
+  {
+    heroId: "sun-ce",
+    name: "Sun Ce",
+    pickRatePercent: 1.49,
+    banRatePercent: 0.13,
+    winRatePercent: 50.16,
+  },
+  {
+    heroId: "wang-zhaojun",
+    name: "Wang Zhaojun",
+    pickRatePercent: 1.42,
+    banRatePercent: 0.51,
+    winRatePercent: 51.74,
+  },
+  {
+    heroId: "augran",
+    name: "Augran",
+    pickRatePercent: 1.37,
+    banRatePercent: 2.75,
+    winRatePercent: 48.48,
+  },
+  {
+    heroId: "butterfly",
+    name: "Butterfly",
+    pickRatePercent: 1.33,
+    banRatePercent: 1.44,
+    winRatePercent: 50.94,
+  },
+]);
+
+function rankedPack(pack: HeroFactPack): HeroFactPack {
+  return freezePack(pack);
+}
+
+export const HOU_YI_FACT_PACK = rankedPack({
+  heroId: "hou-yi",
+  name: "Hou Yi",
+  role: "marksman",
+  lane: "farm",
+  archetype: "sustain",
+  combo: "Ultimate long-range arrow stun + Skill 1 split arrows + Skill 2 slow",
+  playstyle:
+    "a stationary late-game marksman who melts front lines with split arrows and starts fights from across the map",
+  rotation:
+    "farm safely until your first power spike, then follow your roamer and fire the ultimate arrow into the side lane fight before you arrive",
+  teamfight:
+    "stand behind your front line, let split arrows shred the nearest target, and save the arrow stun for a diver or a fleeing carry",
+  buildDirection:
+    "attack speed and critical damage, so split arrows delete tanks and carries alike",
+  counters: [
+    "divers who reach him with no dash to escape",
+    "long-range poke that forces him off the wave",
+    "hard engage before his items come online",
+  ],
+  strengths: [
+    "highest ranked pick rate on the global server",
+    "global ultimate arrow for picks",
+    "huge sustained split-arrow damage",
+  ],
+  weaknesses: [
+    "walking forward without peel or vision",
+    "firing the ultimate arrow with no teammate ready to follow",
+    "fighting early before attack-speed items",
+  ],
+  strongPhase: "late",
+});
+
+export const MARCO_POLO_FACT_PACK = rankedPack({
+  heroId: "marco-polo",
+  name: "Marco Polo",
+  role: "marksman",
+  lane: "farm",
+  archetype: "mobile-burst",
+  combo: "Skill 1 bullet volley + Skill 2 dash in + Ultimate spinning barrage",
+  playstyle:
+    "a mobile marksman who stacks true damage with bullet volleys, then dashes into the fight to spin through grouped enemies",
+  rotation:
+    "poke the lane with Skill 1 from safety, rotate early to river fights, and only dash in once enemy crowd control is spent",
+  teamfight:
+    "stack marks with Skill 1 first, dash to the edge of the grouped enemy team, and channel the ultimate where it hits three or more targets",
+  buildDirection:
+    "attack speed and true-damage procs, so every bullet and ultimate tick shreds armor",
+  counters: [
+    "hard crowd control that stops the ultimate channel",
+    "burst assassins who kill him before he stacks",
+    "spread-out enemies who deny a multi-target ultimate",
+  ],
+  strengths: [
+    "true damage that ignores tank armor",
+    "dash mobility for a marksman",
+    "devastating grouped ultimate",
+  ],
+  weaknesses: [
+    "dashing in before stacking marks or crowd control is used",
+    "channeling the ultimate in the open against lockdown",
+    "missing Skill 1 and entering with no true damage ready",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const DAJI_FACT_PACK = rankedPack({
+  heroId: "daji",
+  name: "Daji",
+  role: "mage",
+  lane: "mid",
+  archetype: "combo-burst",
+  combo: "Skill 2 heart stun + Ultimate foxfire + Skill 1 finishing wave",
+  playstyle:
+    "a point-and-click burst mage who locks one target with a guaranteed stun and deletes them with foxfire before they can react",
+  rotation:
+    "clear mid, disappear into the river bush, and ambush the enemy mid or jungler rotating alone between lanes",
+  teamfight:
+    "stay hidden on the flank, stun the enemy carry the moment they step forward, and unload foxfire before their team can peel",
+  buildDirection:
+    "raw magic burst and penetration, so one stun combo removes a squishy target outright",
+  counters: [
+    "spell shields that block the heart stun",
+    "tanky front lines who absorb foxfire",
+    "divers who find her in the bush first",
+  ],
+  strengths: [
+    "guaranteed point-and-click stun",
+    "one-combo carry deletion",
+    "deadly rotation-path ambushes",
+  ],
+  weaknesses: [
+    "stunning the tank instead of the carry",
+    "showing on the map and losing ambush pressure",
+    "using foxfire while the target is shielded",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const LI_XIN_FACT_PACK = rankedPack({
+  heroId: "li-xin",
+  name: "Li Xin",
+  role: "fighter",
+  lane: "clash",
+  archetype: "sustain",
+  combo: "Dark form Skill 1 charge + Skill 2 slashes + Ultimate wave",
+  playstyle:
+    "a form-switching split pusher who duels in dark form, clears waves from range in light form, and forces enemies to answer his side lane",
+  rotation:
+    "win or survive clash lane, then split push the opposite side of the objective and rotate only when your team can fight with numbers",
+  teamfight:
+    "arrive from the flank in dark form, charge through the back line, and use the ultimate wave to finish grouped low-health enemies",
+  buildDirection:
+    "attack damage and lifesteal for dark-form dueling, with enough defense to survive the first crowd control",
+  counters: [
+    "hard crowd control that stops the charge",
+    "ranged poke that keeps him from engaging",
+    "teams that collapse on his split push with numbers",
+  ],
+  strengths: [
+    "elite split-push pressure",
+    "two forms for dueling and wave clear",
+    "strong late-game side-lane threat",
+  ],
+  weaknesses: [
+    "split pushing while his team loses the objective fight",
+    "charging into ready crowd control",
+    "staying in light form when a duel starts",
+  ],
+  strongPhase: "late",
+});
+
+export const LADY_SUN_FACT_PACK = rankedPack({
+  heroId: "lady-sun",
+  name: "Lady Sun",
+  role: "marksman",
+  lane: "farm",
+  archetype: "mobile-burst",
+  combo: "Skill 1 roll + enhanced shot + Skill 2 grenade slow + Ultimate shell",
+  playstyle:
+    "a rolling burst marksman who pokes with one enhanced shot, kites backward, and finishes runners with a long-range shell",
+  rotation:
+    "poke the farm lane with roll shots, rotate to river with your roamer, and use the roll to cross walls instead of walking the long way",
+  teamfight:
+    "roll sideways to dodge skill shots, fire the enhanced shot at the nearest carry, and save the ultimate shell for a fleeing low-health target",
+  buildDirection: "attack damage and penetration, so each enhanced roll shot chunks a carry",
+  counters: [
+    "point-and-click lockdown that stops the roll",
+    "assassins who burst her between rolls",
+    "tanks who body-block the enhanced shot",
+  ],
+  strengths: [
+    "roll mobility and wall crossing",
+    "long-range enhanced-shot poke",
+    "ultimate shell executes runners",
+  ],
+  weaknesses: [
+    "rolling forward into crowd control",
+    "wasting the enhanced shot on the tank",
+    "fighting at close range with the roll on cooldown",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const DUN_FACT_PACK = rankedPack({
+  heroId: "dun",
+  name: "Dun",
+  role: "tank",
+  lane: "clash",
+  archetype: "frontline",
+  combo: "Ultimate chain dash + Skill 1 slow + Skill 2 shield and true damage",
+  playstyle:
+    "an unkillable frontline bruiser who chains himself onto the enemy carry, shields through the burst, and grinds them down with true damage",
+  rotation:
+    "bully clash lane with shield trades, then rotate first to objectives and chain the enemy jungler before the fight starts",
+  teamfight:
+    "chain-dash straight onto the enemy carry, slow them for your team, and keep the shield up while true damage melts their front line",
+  buildDirection:
+    "health, cooldown reduction and one damage item, so the shield returns before enemies can finish him",
+  counters: [
+    "kiting marksmen who never let the chain land",
+    "anti-heal and true damage that cut his sustain",
+    "crowd control chains that lock him away from carries",
+  ],
+  strengths: [
+    "highest win rate among popular clash laners in the snapshot",
+    "chain ultimate locks down one carry",
+    "shield sustain through focused burst",
+  ],
+  weaknesses: [
+    "chaining in alone with no teammate in range",
+    "using the shield before the enemy burst lands",
+    "chasing a kiting carry while his team dies behind him",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const KONGMING_FACT_PACK = rankedPack({
+  heroId: "kongming",
+  name: "Kongming",
+  role: "mage",
+  lane: "mid",
+  archetype: "mobile-burst",
+  combo: "Skill 1 orbs + Skill 2 dash in + Ultimate execute beam",
+  playstyle:
+    "a dashing execute mage who stacks marks with orbs, blinks onto low-health targets, and resets his ultimate with every kill",
+  rotation:
+    "clear mid fast, rotate with your jungler, and hunt the side lane where a low-health enemy gives your ultimate its first reset",
+  teamfight:
+    "poke with orbs from the edge, dash in only on a target your ultimate can execute, then chain the reset onto the next low-health enemy",
+  buildDirection:
+    "magic burst and cooldown reduction, so the execute beam always reaches the kill threshold",
+  counters: [
+    "shields that block the execute threshold",
+    "hard crowd control after the dash in",
+    "healthy front lines with no low target to reset on",
+  ],
+  strengths: [
+    "ultimate resets snowball teamfights",
+    "dash mobility in and out",
+    "strong early skirmish damage",
+  ],
+  weaknesses: [
+    "dashing in on a full-health target",
+    "ulting a shielded enemy and losing the reset",
+    "staying in after the execute instead of dashing out",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const ERIN_FACT_PACK = rankedPack({
+  heroId: "erin",
+  name: "Erin",
+  role: "marksman",
+  lane: "farm",
+  archetype: "sustain",
+  combo: "Skill 2 dash reposition + Skill 1 leaf blades + Ultimate arrow barrage",
+  playstyle:
+    "a magic-damage marksman who kites with dashes, shreds with leaf blades, and rains a barrage over grouped enemies",
+  rotation:
+    "farm safely with leaf-blade poke, rotate behind your front line, and save the dash for crossing river walls to objectives",
+  teamfight:
+    "kite backward while leaf blades stack, dash sideways to dodge engage, and barrage the grouped enemy team from max range",
+  buildDirection: "magic power and attack speed, so leaf blades and the barrage scale together",
+  counters: [
+    "magic resist stacked early against her",
+    "assassins who burst her between dashes",
+    "hard engage that forces her to barrage defensively",
+  ],
+  strengths: [
+    "magic damage from the farm lane",
+    "dash kiting against divers",
+    "area barrage over grouped teams",
+  ],
+  weaknesses: [
+    "dashing forward for damage with no escape left",
+    "barraging spread-out enemies",
+    "standing still while leaf blades are down",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const LAM_FACT_PACK = rankedPack({
+  heroId: "lam",
+  name: "Lam",
+  role: "assassin",
+  lane: "jungle",
+  archetype: "mobile-burst",
+  combo: "Skill 1 stealth entry + Skill 2 shark strikes + Ultimate execute dash",
+  playstyle:
+    "a stealth assassin jungler who swims unseen into the back line, marks the carry, and executes them before the team reacts",
+  rotation:
+    "farm to level four, gank the lane without vision first, and invade the enemy buff when their jungler shows on the opposite side",
+  teamfight:
+    "enter from stealth on the flank, strike the enemy carry twice to mark them, and ultimate through them before crowd control lands",
+  buildDirection:
+    "attack damage and penetration, so the stealth entry deletes a carry in one rotation",
+  counters: [
+    "vision and wards that reveal the stealth entry",
+    "point-and-click crowd control on entry",
+    "grouped teams who peel the carry instantly",
+  ],
+  strengths: [
+    "stealth back-line access",
+    "execute ultimate finishes carries",
+    "fast jungle clear and invasions",
+  ],
+  weaknesses: [
+    "entering through warded paths",
+    "diving a grouped team with peel ready",
+    "using the ultimate before the mark is stacked",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const CONSORT_YU_FACT_PACK = rankedPack({
+  heroId: "consort-yu",
+  name: "Consort Yu",
+  role: "marksman",
+  lane: "farm",
+  archetype: "poke-control",
+  combo: "Skill 1 long-range shot + Ultimate dash slow + Skill 2 physical-immunity escape",
+  playstyle:
+    "a self-peeling marksman who pokes from extreme range, slows divers with her ultimate dash, and walks through physical burst untouched",
+  rotation:
+    "poke the farm lane from max range, rotate early to objectives, and keep Skill 2 ready for the enemy assassin's first jump",
+  teamfight:
+    "shoot from behind your front line, ultimate-dash away from the first diver, and activate physical immunity through the enemy marksman's burst",
+  buildDirection:
+    "attack damage and critical chance, so long-range shots and basic attacks both threaten carries",
+  counters: [
+    "magic burst that ignores physical immunity",
+    "hard crowd control before Skill 2 activates",
+    "long-range poke that out-ranges her shot",
+  ],
+  strengths: [
+    "physical immunity against assassins and marksmen",
+    "extreme-range poke shot",
+    "ultimate dash peel and slow",
+  ],
+  weaknesses: [
+    "using physical immunity against magic damage",
+    "dashing toward the enemy with the ultimate",
+    "poking so far forward that crowd control reaches her",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const LUBAN_NO_7_FACT_PACK = rankedPack({
+  heroId: "luban-no-7",
+  name: "Luban No.7",
+  role: "marksman",
+  lane: "farm",
+  archetype: "sustain",
+  combo: "Skill 1 grenade + passive sweep + Skill 2 rocket + Ultimate air-support zone",
+  playstyle:
+    "an immobile machine-gun marksman who sweeps whole teams with passive bursts and zones objectives with air support",
+  rotation:
+    "farm under tower early, rotate only with your roamer beside you, and drop the ultimate zone on dragon or tyrant before the fight",
+  teamfight:
+    "stand at max range behind peel, trigger passive sweeps on the nearest target, and rocket the fleeing carry across the map",
+  buildDirection: "attack speed and critical damage, so every passive sweep shreds the front line",
+  counters: [
+    "assassins who reach him with no dash to escape",
+    "hard engage that collapses his peel",
+    "long-range poke before teamfights start",
+  ],
+  strengths: [
+    "passive sweep melts grouped teams",
+    "global rocket finishes runners",
+    "ultimate zone controls objectives",
+  ],
+  weaknesses: [
+    "walking alone without a roamer",
+    "sweeping the tank while a diver flanks unseen",
+    "using the rocket early instead of as an execute",
+  ],
+  strongPhase: "late",
+});
+
+export const SUN_CE_FACT_PACK = rankedPack({
+  heroId: "sun-ce",
+  name: "Sun Ce",
+  role: "fighter",
+  lane: "clash",
+  archetype: "frontline",
+  combo: "Ultimate boat charge + Skill 1 knock-up dash + Skill 2 triple strike",
+  playstyle:
+    "a boat-riding engage fighter who sails across the map, crashes into grouped enemies, and knocks them up for his team",
+  rotation:
+    "push clash lane, then sail the ultimate boat to the opposite lane or objective before the enemy can react",
+  teamfight:
+    "boat into the grouped enemy back line, knock up the carries with Skill 1, and triple-strike while your team follows the crash",
+  buildDirection:
+    "attack damage with tank items, so the boat crash survives long enough for follow-up",
+  counters: [
+    "crowd control that stops the boat mid-charge",
+    "spread-out teams who deny a multi-target crash",
+    "kiting carries who dodge the knock-up dash",
+  ],
+  strengths: [
+    "global boat engage across the map",
+    "area knock-up on arrival",
+    "strong side-lane dueling and sustain",
+  ],
+  weaknesses: [
+    "sailing in alone with his team too far behind",
+    "crashing into ready crowd control",
+    "using the boat to escape and losing engage pressure",
+  ],
+  strongPhase: "mid",
+});
+
+export const WANG_ZHAOJUN_FACT_PACK = rankedPack({
+  heroId: "wang-zhaojun",
+  name: "Wang Zhaojun",
+  role: "mage",
+  lane: "mid",
+  archetype: "poke-control",
+  combo: "Skill 2 freeze circle + Skill 1 slow + Ultimate blizzard",
+  playstyle:
+    "a control mage who freezes enemies in place, then rains a blizzard over the whole teamfight from safety",
+  rotation:
+    "clear mid, hide in the river bush, and freeze the enemy mid or jungler walking the rotation path",
+  teamfight:
+    "place the freeze circle on the choke or the diver, slow the front line, and channel the blizzard over grouped enemies",
+  buildDirection:
+    "magic power and cooldown reduction, so freeze and blizzard return for every fight",
+  counters: [
+    "mobile heroes who dash out of the freeze circle",
+    "divers who interrupt the blizzard channel",
+    "spell shields that block the freeze",
+  ],
+  strengths: [
+    "area freeze sets up whole teams",
+    "blizzard zones objectives and chokes",
+    "safe long-range wave clear",
+  ],
+  weaknesses: [
+    "placing the freeze where enemies can simply walk out",
+    "channeling the blizzard within diver range",
+    "freezing the tank while carries stay free",
+  ],
+  strongPhase: "mid-to-late",
+});
+
+export const AUGRAN_FACT_PACK = rankedPack({
+  heroId: "augran",
+  name: "Augran",
+  role: "fighter",
+  lane: "jungle",
+  archetype: "sustain",
+  combo: "Skill 1 soul strike + Skill 2 dash through + Ultimate soul realm",
+  playstyle:
+    "a soul-collecting jungle fighter who sticks to one target, sustains through the duel, and drags fights into his realm",
+  rotation:
+    "farm and gank the lane with crowd control first, invade when the enemy jungler shows, and force early dragon fights where his sustain wins",
+  teamfight:
+    "dash through the front line onto the carry, open the soul realm to isolate them, and sustain while your team collapses",
+  buildDirection: "attack damage, lifesteal and defense, so he outlasts every duel he starts",
+  counters: [
+    "kiting carries who never let him stick",
+    "anti-heal that cuts his sustain",
+    "crowd control chains inside his own realm",
+  ],
+  strengths: [
+    "one of the most banned junglers in ranked",
+    "sustain dueling against any front line",
+    "ultimate isolates a priority target",
+  ],
+  weaknesses: [
+    "dashing in without souls stacked",
+    "opening the realm on a target his team cannot reach",
+    "chasing a kiting carry through the whole team",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+export const BUTTERFLY_FACT_PACK = rankedPack({
+  heroId: "butterfly",
+  name: "Butterfly",
+  role: "assassin",
+  lane: "jungle",
+  archetype: "mobile-burst",
+  combo: "Ultimate mark dash + Skill 2 strike + Skill 1 blades, reset on kill",
+  playstyle:
+    "a reset assassin jungler who marks one target, deletes them, and chains cooldown resets through the whole teamfight",
+  rotation:
+    "farm to level four, gank the lane with the lowest-health enemy first, and snowball the reset into dragon or tower",
+  teamfight:
+    "wait for one enemy to drop low, ultimate-mark them for the kill, then chain resets onto the next target before crowd control lands",
+  buildDirection: "attack damage and penetration, so the first mark always secures the reset",
+  counters: [
+    "shields and heals that deny the first kill",
+    "point-and-click crowd control on entry",
+    "grouped teams with instant peel",
+  ],
+  strengths: [
+    "kill resets chain whole teamfights",
+    "fast jungle clear and ganks",
+    "strong snowball from one early kill",
+  ],
+  weaknesses: [
+    "entering first on a full-health team",
+    "marking a shielded target and losing the reset",
+    "staying in after resets run out",
+  ],
+  strongPhase: "early-to-mid",
+});
+
+/**
+ * All fact packs shipped with this module: tournament draft priority
+ * first (see TOURNAMENT_PICK_PRIORITY), then ranked/global popularity
+ * (see RANKED_POPULARITY_PRIORITY). Shangguan has no recorded KPL Grand
+ * Finals 2026 picks or bans and low ranked pick rate, so she is last.
  */
 export const HERO_FACT_PACKS: readonly HeroFactPack[] = Object.freeze([
   DUNSHAN_FACT_PACK,
@@ -760,6 +1392,21 @@ export const HERO_FACT_PACKS: readonly HeroFactPack[] = Object.freeze([
   SHOUYUE_FACT_PACK,
   ANGELA_FACT_PACK,
   XIAO_QIAO_FACT_PACK,
+  HOU_YI_FACT_PACK,
+  MARCO_POLO_FACT_PACK,
+  DAJI_FACT_PACK,
+  LI_XIN_FACT_PACK,
+  LADY_SUN_FACT_PACK,
+  DUN_FACT_PACK,
+  KONGMING_FACT_PACK,
+  ERIN_FACT_PACK,
+  LAM_FACT_PACK,
+  CONSORT_YU_FACT_PACK,
+  LUBAN_NO_7_FACT_PACK,
+  SUN_CE_FACT_PACK,
+  WANG_ZHAOJUN_FACT_PACK,
+  AUGRAN_FACT_PACK,
+  BUTTERFLY_FACT_PACK,
   SHANGGUAN_FACT_PACK,
 ]);
 

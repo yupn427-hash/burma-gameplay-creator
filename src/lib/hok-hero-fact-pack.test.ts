@@ -3,6 +3,7 @@ import {
   ANGELA_FACT_PACK,
   COMPILED_SEGMENT_KINDS,
   HERO_FACT_PACKS,
+  RANKED_POPULARITY_PRIORITY,
   SHANGGUAN_FACT_PACK,
   TOURNAMENT_PICK_PRIORITY,
   XIAO_QIAO_FACT_PACK,
@@ -42,6 +43,21 @@ describe("seed fact packs", () => {
       "shouyue",
       "angela",
       "xiao-qiao",
+      "hou-yi",
+      "marco-polo",
+      "daji",
+      "li-xin",
+      "lady-sun",
+      "dun",
+      "kongming",
+      "erin",
+      "lam",
+      "consort-yu",
+      "luban-no-7",
+      "sun-ce",
+      "wang-zhaojun",
+      "augran",
+      "butterfly",
       "shangguan",
     ]);
   });
@@ -55,6 +71,18 @@ describe("seed fact packs", () => {
     for (const entry of TOURNAMENT_PICK_PRIORITY.slice(0, 16)) {
       expect(packIds.has(entry.heroId)).toBe(true);
     }
+  });
+
+  it("ranks ranked popularity by pick rate and covers every listed hero", () => {
+    const picks = RANKED_POPULARITY_PRIORITY.map((e) => e.pickRatePercent);
+    expect(picks).toEqual([...picks].sort((a, b) => b - a));
+    expect(RANKED_POPULARITY_PRIORITY[0]).toMatchObject({
+      heroId: "hou-yi",
+      pickRatePercent: 2.59,
+    });
+    const ids = new Set(HERO_FACT_PACKS.map((p) => p.heroId));
+    for (const e of RANKED_POPULARITY_PRIORITY) expect(ids.has(e.heroId)).toBe(true);
+    expect(HERO_FACT_PACKS).toHaveLength(34);
   });
 
   it("uses Abigail's exact Shangguan combo", () => {
