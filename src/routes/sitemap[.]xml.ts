@@ -9,7 +9,6 @@ const PATHS = [
   "/captions",
   "/video-enhancer",
   "/growth",
-  "/ideas",
   "/about",
   "/contact",
   "/privacy",

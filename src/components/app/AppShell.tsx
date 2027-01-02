@@ -121,7 +121,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     language === "en"
       ? {
           "/": "Dashboard",
-          "/ideas": "Gaming Creator Studio",
           "/voiceover": "AI Voice-over Studio",
           "/video-enhancer": "Video Quality Enhancer",
           "/ai-learning-memory": "AI Learning Memory",
@@ -196,12 +195,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </p>
       {(
         [
-          {
-            to: "/ideas",
-            icon: Sparkles,
-            en: "Gaming Creator Studio",
-            my: "Gaming Creator Studio",
-          },
           {
             to: "/voiceover",
             icon: AudioLines,
@@ -399,7 +392,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {(
           [
             { to: "/", icon: Home, en: "Home", my: "ပင်မ" },
-            { to: "/ideas", icon: Sparkles, en: "Studio", my: "စတူဒီယို" },
+            { to: "/encyclopedia", icon: BookOpen, en: "Heroes", my: "Hero" },
             { to: "/voiceover", icon: AudioLines, en: "Voice", my: "အသံ" },
             { to: "/video-enhancer", icon: WandSparkles, en: "Enhance", my: "မြှင့်တင်" },
             { to: "/settings", icon: Settings, en: "Settings", my: "ဆက်တင်" },

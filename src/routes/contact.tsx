@@ -20,7 +20,7 @@ type HelpItem = {
   answerEn: string;
   steps: string[];
   stepsEn: string[];
-  route?: "/ideas" | "/encyclopedia" | "/settings";
+  route?: "/encyclopedia" | "/settings";
   routeLabel?: string;
   routeLabelEn?: string;
 };
@@ -33,24 +33,6 @@ const faq: HelpItem[] = [
     answerEn: "Open the Creator Toolkit from the Dashboard and choose the tool you need.",
     steps: ["Dashboard ကိုဖွင့်ပါ။", "Creator Toolkit ထဲက သက်ဆိုင်ရာ Tool ကိုရွေးပါ။", "လိုအပ်တဲ့ အချက်အလက်ဖြည့်ပြီး Generate သို့မဟုတ် သက်ဆိုင်ရာ လုပ်ဆောင်ချက်ကို နှိပ်ပါ။"],
     stepsEn: ["Open the Dashboard.", "Choose a tool from Creator Toolkit.", "Enter the requested details and select Generate or the relevant action."],
-  },
-  {
-    id: "content-package", category: "Creator Tools", categoryEn: "Creator Tools",
-    question: "Content Package ကို ဘယ်လိုဖန်တီးမလဲ။", questionEn: "How do I create a Content Package?",
-    answer: "Smart Content Studio မှာ ဂိမ်းနဲ့ ဗီဒီယိုအကြောင်းအရာကို ဖြည့်ပြီး Content Package ဖန်တီးနိုင်ပါတယ်။",
-    answerEn: "Use Smart Content Studio to describe your game and video topic, then generate a content package.",
-    steps: ["Smart Content Studio ကိုဖွင့်ပါ။", "Game name နဲ့ Topic ကို မဖြစ်မနေဖြည့်ပါ။", "Platform၊ Video duration နဲ့ Content tone ကိုရွေးပါ။", "Generate Content ကိုနှိပ်ပါ။ ရလာတဲ့ Package တွေကို စစ်ဆေးပြီး လိုအပ်သလို ပြင်ဆင်ပါ။"],
-    stepsEn: ["Open Smart Content Studio.", "Enter the game name and topic; both are required.", "Choose the platform, video duration, and content tone.", "Select Generate Content, then review and edit the packages."],
-    route: "/ideas", routeLabel: "Content Studio ဖွင့်ရန်", routeLabelEn: "Open Content Studio",
-  },
-  {
-    id: "ideas", category: "Creator Tools", categoryEn: "Creator Tools",
-    question: "Gameplay Video အိုင်ဒီယာတွေ ဘယ်မှာရနိုင်လဲ။", questionEn: "Where can I generate gameplay video ideas?",
-    answer: "Content Studio က သင့်ဂိမ်းနဲ့ Topic အပေါ်မူတည်ပြီး Idea၊ Hook၊ Script နဲ့ Caption ပါတဲ့ Package များ ဖန်တီးပေးနိုင်ပါတယ်။",
-    answerEn: "Content Studio can create packages with ideas, hooks, scripts, and captions based on your game and topic.",
-    steps: ["Content Studio ကိုဖွင့်ပါ။", "ဂိမ်းအမည်နဲ့ ဖန်တီးလိုတဲ့အကြောင်းအရာကို ဖြည့်ပါ။", "Generate Content ကိုနှိပ်ပြီး ရလဒ်များကို ကြည့်ပါ။"],
-    stepsEn: ["Open Content Studio.", "Enter your game and the topic you want to create.", "Select Generate Content and review the results."],
-    route: "/ideas", routeLabel: "Content Studio သို့သွားရန်", routeLabelEn: "Go to Content Studio",
   },
   {
     id: "save", category: "သိမ်းဆည်းထားသော ရလဒ်များ", categoryEn: "Saving & Results",

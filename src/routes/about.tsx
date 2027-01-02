@@ -19,7 +19,6 @@ const contentByLanguage = {
     privacy: "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
     terms: "အသုံးပြုမှု စည်းမျဉ်းများ",
     features: [
-      ["Gaming Creator Studio", "Idea၊ Script၊ Caption နှင့် Hashtag ပါဝင်သော Content package ၅ ခု ဖန်တီးပေးသည်။"],
       ["AI Voice-over Studio", "မြန်မာနှင့် English script များကို AI အသံအဖြစ် ပြောင်းပေးသည်။"],
       ["Hero Encyclopedia", "Dota 2၊ Mobile Legends နှင့် Honor of Kings hero အချက်အလက်များ ရှာဖွေနိုင်သည်။"],
       ["သိမ်းထားသော မှတ်တမ်းများ", "သိမ်းဆည်းထားသော AI ရလဒ်များကို ပြန်လည်ကြည့်ရှုနိုင်သည်။"],
@@ -37,7 +36,6 @@ const contentByLanguage = {
     privacy: "Privacy Policy",
     terms: "Terms of Use",
     features: [
-      ["Gaming Creator Studio", "Create five content packages with ideas, scripts, captions, and hashtags."],
       ["AI Voice-over Studio", "Turn Burmese and English scripts into AI narration."],
       ["Hero Encyclopedia", "Explore hero information for Dota 2, Mobile Legends, and Honor of Kings."],
       ["Saved Results", "Return to AI results that you have saved."],
@@ -46,7 +44,7 @@ const contentByLanguage = {
   },
 };
 
-const featureIcons = [Sparkles, AudioLines, BookOpen, Bookmark, CircleHelp];
+const featureIcons = [AudioLines, BookOpen, Bookmark, CircleHelp];
 
 function AboutPage() {
   const language = useUiLanguage();

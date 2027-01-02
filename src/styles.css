@@ -804,3 +804,13 @@ input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; backg
 @media (prefers-reduced-motion: reduce) {
   .app-main .panel, .app-main .studio-module, .skeleton { animation: none; }
 }
+
+/* Anime UI/UX layer (Sia approved preview style) */
+:root{--radius:1.25rem;--primary:oklch(.82 .16 160);--accent:oklch(.8 .13 210)}
+body{background-image:radial-gradient(circle at 85% -10%,rgba(125,211,252,.18),transparent 38%),radial-gradient(circle at 0% 20%,rgba(110,231,183,.14),transparent 34%),linear-gradient(180deg,#0b1220,#0d1626 55%,#0a111f)}
+.panel,.hero-panel,.esports-panel{border-radius:1.5rem;box-shadow:0 18px 45px rgba(0,0,0,.22)}
+.btn,.esports-action,.esports-outline{min-height:2.875rem;border-radius:999px}
+.app-nav-link{border-radius:1rem}
+:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (pointer:coarse){a,button{min-height:2.75rem}}

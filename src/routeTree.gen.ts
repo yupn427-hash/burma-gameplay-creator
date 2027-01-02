@@ -19,7 +19,6 @@ import { Route as CaptionsRouteImport } from './routes/captions'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
 import { Route as GrowthRouteImport } from './routes/growth'
-import { Route as IdeasRouteImport } from './routes/ideas'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -84,11 +83,6 @@ const EncyclopediaRoute = EncyclopediaRouteImport.update({
 const GrowthRoute = GrowthRouteImport.update({
   id: '/growth',
   path: '/growth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IdeasRoute = IdeasRouteImport.update({
-  id: '/ideas',
-  path: '/ideas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrivacyRoute = PrivacyRouteImport.update({
@@ -182,7 +176,6 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -210,7 +203,6 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -240,7 +232,6 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/growth': typeof GrowthRoute
-  '/ideas': typeof IdeasRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -270,7 +261,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/encyclopedia'
     | '/growth'
-    | '/ideas'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -298,7 +288,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/encyclopedia'
     | '/growth'
-    | '/ideas'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -327,7 +316,6 @@ export interface FileRouteTypes {
     | '/contact'
     | '/encyclopedia'
     | '/growth'
-    | '/ideas'
     | '/privacy'
     | '/settings'
     | '/sitemap.xml'
@@ -357,7 +345,6 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
   GrowthRoute: typeof GrowthRoute
-  IdeasRoute: typeof IdeasRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -444,13 +431,6 @@ declare module '@tanstack/react-router' {
       path: '/growth'
       fullPath: '/growth'
       preLoaderRoute: typeof GrowthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ideas': {
-      id: '/ideas'
-      path: '/ideas'
-      fullPath: '/ideas'
-      preLoaderRoute: typeof IdeasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/privacy': {
@@ -592,7 +572,6 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   EncyclopediaRoute: EncyclopediaRoute,
   GrowthRoute: GrowthRoute,
-  IdeasRoute: IdeasRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

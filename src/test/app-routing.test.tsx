@@ -24,7 +24,6 @@ describe("App routing", () => {
     "/contact",
     "/encyclopedia",
     "/growth",
-    "/ideas",
     "/privacy",
     "/settings",
     "/terms",
