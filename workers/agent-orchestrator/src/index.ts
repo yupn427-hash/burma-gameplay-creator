@@ -1,18 +1,19 @@
-// Agent orchestrator Worker — M1 dry-run mode.
+// Agent orchestrator Worker — autonomous agent team for this repo.
 //
-// On each cron tick it looks for one open issue labelled `agent:ready` from a
-// trusted author, validates the issue's target files against the phase 1
-// allowlist, asks Gemini for an implementation plan, stores the plan in
-// Supabase, and posts it as an issue comment. It makes no code changes: this
-// Worker has no branch/commit/PR capability in M1.
+// Natural-language intake (Burmese/free text) -> structured issue ->
+// plan -> trusted approval bound to exact issue content -> implement
+// (max 6 files, deterministic policy/secret/size checks) -> Reviewer
+// -> draft PR -> QA (CI checks + commit statuses) with self-heal.
+// No auto-merge: Abigail reviews and merges.
 //
 // Safety switches, checked before any work happens:
-// - AGENTS_ENABLED var must be "true" (defaults to "false" in wrangler.jsonc)
+// - AGENTS_ENABLED var must be "true" (dashboard var, keep_vars)
 // - agent_config.agents_enabled in Supabase must be true (kill switch)
-// - effective mode: Worker AGENT_MODE and Supabase agent_mode must agree
-//   to implement; a mismatch downgrades to dry_run (never the reverse)
-// - daily Gemini cap (GEMINI_DAILY_CAP var / agent_config.gemini_daily_cap)
-// - concurrency 1: at most one issue is processed per cron run
+// - effective mode: Worker AGENT_MODE and Supabase agent_mode must
+//   agree to implement; a mismatch downgrades to dry_run
+// - daily Gemini cap, reserved atomically before every HTTP attempt
+// - one expensive outcome per tick; cheap outcomes never block the
+//   queue; atomic CAS task lock so overlapping ticks cannot double-run
 
 import type { Env, ExecutionContext, ScheduledController } from "./types.ts";
 import {
@@ -27,17 +28,19 @@ import {
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask, formatQaFeedback,
   buildIntakeConfirmation, buildLearnConfirmation, selectRelevantLessons, formatExactLesson, formatQaLesson, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   approvalIsCurrent, approvalIsStale, approvalStaleMarker, issueContentHash, isExpensiveSummary, MAX_ISSUES_SCANNED_PER_TICK, baseStaleFiles,
+  redactSecrets, qaResultMarker, prMarker, retryCapMarker, intakeBackoffMs, intakeRetryDue,
   type ConvertedTask,
 } from "./policy.ts";
 import {
   createDraftPr, createIssueComment, ensureBranch, findOpenPr, getFileContent,
   issueHasCommentContaining, issueApprovalInfo, issueLastEditedAt, issueLearnCommands, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
-  getMainHeadSha, getBranchHeadSha, branchBehindBy, deleteBranch,
+  getMainHeadSha, getBranchHeadSha, branchBehindBy, deleteBranch, FileTooLargeError,
   type GitHubIssue,
 } from "./github.ts";
-import { convertNaturalTask, implementIssue, planIssue, RawOutputError, rawOutputOf, reviewImplementation } from "./gemini.ts";
+import { convertNaturalTask, implementIssue, planIssue, RawOutputError, rawOutputOf, reviewImplementation, type QuotaGuard } from "./gemini.ts";
 import {
-  addGeminiRequests,
+  reserveGeminiRequest,
+  QuotaExhaustedError,
   findTask,
   geminiRequestsToday,
   getConfigValue,
@@ -48,6 +51,7 @@ import {
   upsertTask,
   claimTask,
   releaseLock,
+  deleteOldHeartbeats,
 } from "./supabase.ts";
 
 interface RunSummary {
@@ -75,6 +79,35 @@ async function relevantLessons(env: Env, taskId: string | null, issue: GitHubIss
   return selected.map((l) => l.lesson);
 }
 
+/** Quota guard for one tick/request: reserves (atomic CAS + cap
+ * re-check) before every Gemini HTTP attempt (audit P1-7). */
+interface TickGuard extends QuotaGuard { exhausted: boolean }
+function makeQuotaGuard(env: Env, dailyCap: number): TickGuard {
+  const guard: TickGuard = {
+    exhausted: false,
+    async reserve() {
+      try { await reserveGeminiRequest(env, dailyCap); }
+      catch (e) { if (e instanceof QuotaExhaustedError) guard.exhausted = true; throw e; }
+    },
+  };
+  return guard;
+}
+async function dailyCapFor(env: Env): Promise<number> {
+  const configCap = configNumber(await getConfigValue(env, "gemini_daily_cap"));
+  return configCap ?? Number.parseInt(env.GEMINI_DAILY_CAP, 10);
+}
+/** Post a comment with secrets redacted (audit P1-11). */
+async function postComment(env: Env, issueNumber: number, body: string): Promise<void> {
+  await createIssueComment(env, issueNumber, redactSecrets(body));
+}
+const safeError = (message: string, cap = 3500) => redactSecrets(message).slice(0, cap);
+/** Raw model output for events: never persisted verbatim if it trips
+ * the secret scan (audit P1-11). */
+function rawForEvent(raw: string): { raw_output: string; raw_length: number; raw_redacted?: boolean } {
+  const redacted = redactSecrets(raw);
+  return { raw_output: redacted.slice(0, 4000), raw_length: raw.length, ...(redacted !== raw ? { raw_redacted: true } : {}) };
+}
+
 async function runOnce(env: Env): Promise<RunSummary> {
   if (env.AGENTS_ENABLED !== "true") {
     return { status: "disabled", detail: "AGENTS_ENABLED is not true" };
@@ -94,10 +127,10 @@ async function runOnce(env: Env): Promise<RunSummary> {
     return { status: "disabled", detail: "agent_config.agents_enabled is not true" };
   }
 
-  const configCap = configNumber(await getConfigValue(env, "gemini_daily_cap"));
-  const dailyCap = configCap ?? Number.parseInt(env.GEMINI_DAILY_CAP, 10);
+  const dailyCap = await dailyCapFor(env);
+  const guard = makeQuotaGuard(env, dailyCap);
   if (Number.isFinite(dailyCap) && (await geminiRequestsToday(env)) >= dailyCap) {
-    return { status: "quota_exhausted", detail: `daily Gemini cap ${dailyCap} reached` };
+    guard.exhausted = true; // QA polls may still proceed below
   }
 
   const repo = `${env.GITHUB_OWNER}/${env.GITHUB_REPO}`;
@@ -116,7 +149,7 @@ async function runOnce(env: Env): Promise<RunSummary> {
     scanned++;
     let summary: RunSummary | null;
     try {
-      summary = await processIssue(env, repo, issue, mode);
+      summary = await processIssue(env, repo, issue, mode, guard);
     } catch (error) {
       summary = { status: "error", issue: issue.number, detail: (error instanceof Error ? error.message : String(error)).slice(0, 300) };
     }
@@ -124,6 +157,7 @@ async function runOnce(env: Env): Promise<RunSummary> {
     if (summary && isExpensiveSummary(summary)) break;
   }
   if (summaries.length) return { status: summaries.map(x=>x.status).join(","), detail: JSON.stringify(summaries) };
+  if (guard.exhausted) return { status: "quota_exhausted", detail: `daily Gemini cap ${dailyCap} reached` };
   return { status: "idle", detail: "no eligible agent:ready issue" };
 }
 
@@ -137,6 +171,7 @@ async function processIssue(
   repo: string,
   issue: GitHubIssue,
   mode: "dry_run" | "implement",
+  guard: TickGuard,
 ): Promise<RunSummary | null> {
   if (!isTrustedAuthor(issue.user.login, env.TRUSTED_AUTHORS)) {
     return null;
@@ -145,15 +180,46 @@ async function processIssue(
   try {
     for (const { commentId, lesson } of await issueLearnCommands(env, issue.number, env.TRUSTED_AUTHORS)) {
       await insertEvent(env, null, "lesson", { lesson, source: "human_learn", source_issue: issue.number, comment_id: commentId });
-      await createIssueComment(env, issue.number, buildLearnConfirmation(lesson, commentId));
+      await postComment(env, issue.number, buildLearnConfirmation(lesson, commentId));
     }
   } catch (e) { console.log("learn command processing failed", String(e).slice(0,200)); }
-  try { issue = await ensureStructuredIssue(env, issue); }
-  catch (e) { return { status: "intake_failed", issue: issue.number, detail: String(e).slice(0, 300) }; }
-
-  const existing = await findTask(env, repo, issue.number);
+  let existing = await findTask(env, repo, issue.number);
+  if (needsIntake(issue.body ?? "") && existing?.state !== "pr_open") { // PR already open: QA polling must not be blocked by a body edit
+    // Intake backoff (audit P1-6): failed conversions record a task row
+    // with exponential backoff instead of burning quota every tick.
+    if (!intakeRetryDue(existing?.plan?.intake, issue.updated_at, Date.now())) return null;
+    if (guard.exhausted) return { status: "quota_exhausted", issue: issue.number };
+    const claim = await claimTask(env, {
+      repo, issue_number: issue.number, issue_title: issue.title,
+      state: "queued", target_files: [], attempts: existing?.attempts ?? 0,
+      allowedStates: ["queued", "skipped", "failed", "planning", "planned_dry_run", "done", "fix_needed", "implementing"],
+    });
+    if (!claim) return null; // another tick is converting this issue
+    try {
+      issue = await ensureStructuredIssue(env, issue, guard);
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "queued",
+        target_files: parseTargetFiles(issue.body ?? ""), plan: { issue_hash: issueContentHash(issue.title, issue.body) },
+        attempts: 0, lock_expires_at: null, last_error: null });
+      existing = await findTask(env, repo, issue.number);
+    } catch (e) {
+      if (e instanceof QuotaExhaustedError) {
+        await releaseLock(env, claim.id, claim.lockToken);
+        return { status: "quota_exhausted", issue: issue.number };
+      }
+      const failures = (existing?.plan?.intake?.failures ?? 0) + 1;
+      const backoff = intakeBackoffMs(failures);
+      const message = e instanceof Error ? e.message : String(e);
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "skipped",
+        target_files: [], attempts: existing?.attempts ?? 0, lock_expires_at: null,
+        plan: { intake: { failures, next_retry_at: backoff ? new Date(Date.now() + backoff).toISOString() : null, issue_updated_at: issue.updated_at } },
+        last_error: safeError(`intake_failed: ${message}`, 500) });
+      const raw = rawOutputOf(e);
+      await insertEvent(env, claim.id, "intake_failed", { failures, error: safeError(message, 500), ...(raw ? rawForEvent(raw) : {}) });
+      return { status: "intake_failed", issue: issue.number, detail: safeError(message, 300) };
+    }
+  }
   if (mode === "implement") {
-    return processImplement(env, repo, issue, existing);
+    return processImplement(env, repo, issue, existing, guard);
   }
   if (
     existing &&
@@ -201,11 +267,9 @@ async function processIssue(
   const taskId = claim.id;
   await insertEvent(env, taskId, "planning_started", { mode: "dry_run" });
 
+  if (guard.exhausted) { await releaseLock(env, claim.id, claim.lockToken); return { status: "quota_exhausted", issue: issue.number }; }
   try {
-    // Count the request before calling Gemini: a failed call can still
-    // consume Google-side quota, and the daily cap must reflect attempts.
-    await addGeminiRequests(env, 1);
-    const plan = await planIssue(env, issue, validation.files, await relevantLessons(env, taskId, issue, validation.files));
+    const plan = await planIssue(env, issue, validation.files, await relevantLessons(env, taskId, issue, validation.files), guard);
 
     if (containsSecret(plan.markdown)) {
       throw new Error("generated plan failed the secret scan; not posting it");
@@ -223,7 +287,7 @@ async function processIssue(
       `Target files: ${validation.files.map((file) => `\`${file}\``).join(", ")}`,
     ].join("\n");
 
-    await createIssueComment(env, issue.number, comment);
+    await postComment(env, issue.number, comment);
     await upsertTask(env, {
       repo,
       issue_number: issue.number,
@@ -248,6 +312,11 @@ async function processIssue(
     return { status: "planned_dry_run", issue: issue.number };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (error instanceof QuotaExhaustedError) {
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "queued",
+        target_files: validation.files, attempts: Math.max(0, attempts - 1), lock_expires_at: null, last_error: message });
+      return { status: "quota_exhausted", issue: issue.number };
+    }
     await upsertTask(env, {
       repo,
       issue_number: issue.number,
@@ -256,15 +325,16 @@ async function processIssue(
       target_files: validation.files,
       attempts,
       lock_expires_at: null,
-      last_error: message.slice(0, 500),
+      last_error: safeError(message, 500),
     });
     await insertRun(env, {
       task_id: taskId,
       role: "planner",
       status: "failed",
-      error: message.slice(0, 500),
+      error: safeError(message, 500),
     });
-    await insertEvent(env, taskId, "planning_failed", { error: message.slice(0, 500) });
+    const raw = rawOutputOf(error);
+    await insertEvent(env, taskId, "planning_failed", { error: safeError(message, 500), ...(raw ? rawForEvent(raw) : {}) });
     return { status: "failed", issue: issue.number, detail: message, expensive: true };
   }
 }
@@ -278,37 +348,43 @@ async function processIssue(
  * contents. One retry with validation feedback; if the second attempt is
  * still name-guessing, fail safe (intake_failed) instead of implementing
  * in the wrong place. */
-async function convertAndValidate(env: Env, text: string): Promise<ConvertedTask> {
+async function convertAndValidate(env: Env, text: string, guard: QuotaGuard): Promise<ConvertedTask> {
   const repoFiles = await listRepoFiles(env);
   let feedback = "";
+  let lastRaw = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    await addGeminiRequests(env, 1);
-    const converted = await convertNaturalTask(env, text, repoFiles, feedback);
-    if (converted.requests > 1) await addGeminiRequests(env, converted.requests - 1); // immediate JSON retry counts too
+    const converted = await convertNaturalTask(env, text, repoFiles, feedback, guard);
+    lastRaw = converted.rawText;
     const task = sanitizeConvertedTask(converted.task);
     if (!task) { feedback = "no valid target files were produced."; continue; }
     const contents = new Map<string, string | null>();
+    const tooLarge: string[] = [];
     for (const f of task.target_files) {
-      const c = await getFileContent(env, f);
-      contents.set(f, c?.content ?? null);
+      try {
+        const c = await getFileContent(env, f);
+        contents.set(f, c?.content ?? null);
+      } catch (e) {
+        if (e instanceof FileTooLargeError) { tooLarge.push(e.message); contents.set(f, null); }
+        else throw e;
+      }
     }
-    const problems = validateConvertedFiles(task, repoFiles, contents);
+    const problems = [...tooLarge, ...validateConvertedFiles(task, repoFiles, contents)];
     if (!problems.length) return withPreferredTestFile(task, repoFiles);
     feedback = problems.join("; ");
   }
-  throw new Error(`natural-language conversion failed file validation: ${feedback}`);
+  throw new RawOutputError(`natural-language conversion failed file validation: ${feedback}`, lastRaw);
 }
 
-async function ensureStructuredIssue(env: Env, issue: GitHubIssue): Promise<GitHubIssue> {
+async function ensureStructuredIssue(env: Env, issue: GitHubIssue, guard: QuotaGuard): Promise<GitHubIssue> {
   const original = `${issue.title}\n\n${issue.body ?? ""}`.trim();
   if (!needsIntake(issue.body ?? "")) return issue;
-  const task = await convertAndValidate(env, original);
+  const task = await convertAndValidate(env, original, guard);
   const body = buildStructuredIssueBody(original, task);
   if (containsSecret(body)) throw new Error("converted task failed secret scan");
   await updateIssue(env, issue.number, task.title, body);
   // buildIntakeConfirmation never contains the literal approval command,
   // so this comment cannot approve itself (issue #670).
-  await createIssueComment(env, issue.number, buildIntakeConfirmation(task));
+  await postComment(env, issue.number, buildIntakeConfirmation(task));
   return { ...issue, title: task.title, body };
 }
 
@@ -340,9 +416,10 @@ async function qaPoll(
   // Exact QA feedback (failing check, file:line annotations, error
   // excerpt) is stored as last_error so self-heal fixes the real error
   // instead of guessing from a count (live test #678).
-  const qaFeedback = passed ? "" : formatQaFeedback(existing.pr_number, checks, checks.failedChecks);
-  if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
-    await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : qaFeedback].join("\n"));
+  const qaFeedback = passed ? "" : redactSecrets(formatQaFeedback(existing.pr_number, checks, checks.failedChecks));
+  const marker = qaResultMarker(existing.pr_number, existing.attempts, passed);
+  if (!(await issueHasCommentContaining(env, issue.number, marker))) {
+    await postComment(env, issue.number, [marker, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : qaFeedback].join("\n"));
   }
   const heal = !passed && shouldSelfHeal(existing.attempts);
   await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: passed ? "done" : heal ? "fix_needed" : "failed", target_files: targetFiles, attempts: existing.attempts, branch: existing.branch, pr_number: existing.pr_number, lock_expires_at: null, last_error: passed ? null : qaFeedback });
@@ -395,23 +472,23 @@ async function openDraftPrStep(
   await ensureBranch(env, branch);
   for (const f of changed) await putFileOnBranch(env, branch, f.path, f.content, `agent: implement #${issue.number} (${f.path})`);
   if (!pr) pr = await createDraftPr(env, branch, `[agent] ${issue.title}`.slice(0, 120),
-    ["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n"));
+    redactSecrets(["Draft PR opened by the agent team. **Do not auto-merge — Abigail reviews and merges.**", "", `Closes #${issue.number}`, "", "## Summary", summary, "", "## Approved plan", planMarkdown, "", "## QA", "- Policy/secret/size checks passed in Worker", "- CI checks on this PR are the QA gate; result will be commented on the issue"].join("\n")));
   await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "pr_open", target_files: targetFiles, plan: { markdown: planMarkdown, issue_hash: opts.issueHash, approval_epoch: opts.approvalEpoch ?? null }, attempts, branch, pr_number: pr.number, lock_expires_at: null, last_error: null });
-  if (!(await issueHasCommentContaining(env, issue.number, PR_COMMENT_MARKER))) {
-    await createIssueComment(env, issue.number, [PR_COMMENT_MARKER, "## Agent implementation ready (draft PR)", "", summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
+  if (!(await issueHasCommentContaining(env, issue.number, prMarker(pr.number)))) {
+    await postComment(env, issue.number, [prMarker(pr.number), "## Agent implementation ready (draft PR)", "", summary, "", `Draft PR: ${pr.html_url}`, "", "QA: CI checks running. Abigail reviews and merges — the agent will not merge to main."].join("\n"));
   }
   await insertEvent(env, taskId, "draft_pr_opened", { pr: pr.number, branch, files: changed.map((f) => f.path) });
   return { status: "pr_open", issue: issue.number, detail: pr.html_url };
 }
 
-async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>): Promise<RunSummary | null> {
+async function processImplement(env: Env, repo: string, issue: GitHubIssue, existing: Awaited<ReturnType<typeof findTask>>, guard: TickGuard): Promise<RunSummary | null> {
   const validation = validateTargetFiles(parseTargetFiles(issue.body ?? ""));
   const attempts = (existing?.attempts ?? 0) + 1;
   const action = decideImplementAction(existing, Date.now());
   if (action === "skip" && existing && retryCapReached(existing)) {
     // Clear stop + report instead of looping forever (2027-01-02 upgrade).
-    if (!(await issueHasCommentContaining(env, issue.number, RETRY_CAP_MARKER))) {
-      await createIssueComment(env, issue.number, [RETRY_CAP_MARKER, "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. Last error: ${existing.last_error ?? "(none)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
+    if (!(await issueHasCommentContaining(env, issue.number, retryCapMarker(existing.attempts)))) {
+      await postComment(env, issue.number, [retryCapMarker(existing.attempts), "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. Last error: ${existing.last_error ?? "(none)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
       await insertEvent(env, existing.id, "retry_cap_reached", { attempts: existing.attempts, state: existing.state });
     }
     return { status: "retry_cap_reached", issue: issue.number };
@@ -446,7 +523,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
         last_error: "approval stale: issue was edited after approval; old plan/reviewed files discarded, fresh approval required",
       });
       if (!(await issueHasCommentContaining(env, issue.number, approvalStaleMarker(issueHash)))) {
-        await createIssueComment(env, issue.number, [
+        await postComment(env, issue.number, [
           approvalStaleMarker(issueHash),
           "## Agent team: approval no longer matches this issue",
           "",
@@ -499,21 +576,21 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (error instanceof BaseStaleError) {
-          await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "fix_needed", target_files: validation.files, plan: { markdown: planMarkdown0, issue_hash: issueHash, approval_epoch: approvalEpoch }, attempts: existing.attempts + 1, branch, lock_expires_at: null, last_error: message.slice(0, 3500) });
+          await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "fix_needed", target_files: validation.files, plan: { markdown: planMarkdown0, issue_hash: issueHash, approval_epoch: approvalEpoch }, attempts: existing.attempts + 1, branch, lock_expires_at: null, last_error: safeError(message) });
           await insertEvent(env, existing.id, "base_stale", { files: error.staleFiles });
           return { status: "base_stale", issue: issue.number, detail: message };
         }
         // Bound resume retries: each failed resume counts an attempt;
         // at 6 the cap report below fires instead of looping forever.
-        await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts: existing.attempts + 1, branch, lock_expires_at: new Date(Date.now() - 1000).toISOString(), last_error: message.slice(0, 3500) });
-        await insertEvent(env, existing.id, "pr_step_resume_failed", { error: message.slice(0, 500) });
+        await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "implementing", target_files: validation.files, attempts: existing.attempts + 1, branch, lock_expires_at: new Date(Date.now() - 1000).toISOString(), last_error: safeError(message) });
+        await insertEvent(env, existing.id, "pr_step_resume_failed", { error: safeError(message, 500) });
         return { status: "failed", issue: issue.number, detail: message };
       }
     }
     // Attempt cap: report instead of silently returning null (#686).
     if (existing.attempts >= 3) {
-      if (!(await issueHasCommentContaining(env, issue.number, RETRY_CAP_MARKER))) {
-        await createIssueComment(env, issue.number, [RETRY_CAP_MARKER, "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. The previous run died mid-implementation with no PR opened. Last error: ${existing.last_error ?? "(none — worker died silently)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
+      if (!(await issueHasCommentContaining(env, issue.number, retryCapMarker(existing.attempts)))) {
+        await postComment(env, issue.number, [retryCapMarker(existing.attempts), "## Agent team stopped: retry cap reached", "", `Attempts: ${existing.attempts}. The previous run died mid-implementation with no PR opened. Last error: ${existing.last_error ?? "(none — worker died silently)"}`, "", "The team will not retry this automatically. Abigail: edit the issue or remove/re-add the agent:ready label to restart."].join("\n"));
         await insertEvent(env, existing.id, "retry_cap_reached", { attempts: existing.attempts, state: existing.state });
       }
       await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "failed", target_files: validation.files, attempts: existing.attempts, branch, lock_expires_at: null, last_error: existing.last_error ?? "retry cap reached after worker died mid-implementation" });
@@ -521,6 +598,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     }
   }
   if (!validation.ok) return { status: "skipped", issue: issue.number, detail: validation.problems.join("; ") };
+  if (guard.exhausted) return { status: "quota_exhausted", issue: issue.number };
   const branch = branchNameForIssue(issue.number);
   // Atomic lock claim (audit P0-2): exactly one tick implements.
   const claim = await claimTask(env, {
@@ -536,8 +614,8 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const lessons = await relevantLessons(env, taskId, issue, validation.files); // fetched once, reused by planner/implementer/reviewer
     let planMarkdown = planMarkdown0;
     if (!planMarkdown) {
-      await addGeminiRequests(env, 1);
-      const plan = await planIssue(env, issue, validation.files, lessons);
+      const plan = await planIssue(env, issue, validation.files, lessons, guard);
+      if (containsSecret(plan.markdown)) throw new RawOutputError("generated plan failed the secret scan; not using it", plan.markdown);
       planMarkdown = plan.markdown;
       // Persist the plan immediately: if this tick dies mid-implementation,
       // the next cycle resumes instead of re-planning from scratch (#686).
@@ -552,9 +630,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
       baseFileShas[f] = c?.sha ?? null;
     }
     const baseMainSha = await getMainHeadSha(env);
-    await addGeminiRequests(env, 1);
-    const impl = await implementIssue(env, issue, planMarkdown, current, lessons, retryFeedback(existing));
-    if (impl.requests > 1) await addGeminiRequests(env, impl.requests - 1); // immediate JSON retry counts too
+    const impl = await implementIssue(env, issue, planMarkdown, current, lessons, retryFeedback(existing), guard);
     // Deterministic checks BEFORE the reviewer: size guard, truncation,
     // search-replace applicability, secret scan.
     const problems = validateFileEdits(impl.files, validation.files, current);
@@ -565,8 +641,7 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const finalFiles = appliedAll.files;
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
     if (!changed.length) throw new RawOutputError("implementer produced no changes", impl.rawText);
-    await addGeminiRequests(env, 1);
-    const review = await reviewImplementation(env, issue, finalFiles, lessons);
+    const review = await reviewImplementation(env, issue, finalFiles, lessons, guard, current);
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: review.requests, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
     if (review.verdict === "BLOCK") throw new RawOutputError(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`, impl.rawText);
@@ -585,16 +660,25 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof BaseStaleError) {
       // Discard reviewed files; next tick re-implements on the new base.
-      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "fix_needed", target_files: validation.files, plan: { markdown: planMarkdown0, issue_hash: issueHash, approval_epoch: approvalEpoch }, attempts, branch, lock_expires_at: null, last_error: message.slice(0, 3500) });
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "fix_needed", target_files: validation.files, plan: { markdown: planMarkdown0, issue_hash: issueHash, approval_epoch: approvalEpoch }, attempts, branch, lock_expires_at: null, last_error: safeError(message) });
       await insertEvent(env, taskId, "base_stale", { files: error.staleFiles });
       return { status: "base_stale", issue: issue.number, detail: message, expensive: true };
     }
+    if (error instanceof FileTooLargeError && !reviewedPersisted) {
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: "skipped", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: safeError(message, 500) });
+      return { status: "skipped", issue: issue.number, detail: message };
+    }
+    if (error instanceof QuotaExhaustedError && !reviewedPersisted) {
+      // Quota is not the task's fault: do not burn an attempt.
+      await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: attempts > 1 ? "fix_needed" : "queued", target_files: validation.files, attempts: Math.max(0, attempts - 1), branch, lock_expires_at: null, last_error: message });
+      return { status: "quota_exhausted", issue: issue.number };
+    }
     // PR-step failure after PASS: stay "implementing" with expired lock so
     // next cycle resumes from plan.reviewed instead of re-calling Gemini.
-    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: reviewedPersisted ? "implementing" : stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: reviewedPersisted ? new Date(Date.now() - 1000).toISOString() : null, last_error: message.slice(0, 3500) });
-    await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
+    await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: reviewedPersisted ? "implementing" : stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: reviewedPersisted ? new Date(Date.now() - 1000).toISOString() : null, last_error: safeError(message) });
+    await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: safeError(message, 500) });
     const raw = rawOutputOf(error);
-    await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500), ...(raw ? { raw_output: raw.slice(0, 4000), raw_length: raw.length } : {}) });
+    await insertEvent(env, taskId, "implementing_failed", { error: safeError(message, 500), ...(raw ? rawForEvent(raw) : {}) });
     return { status: "failed", issue: issue.number, detail: message, expensive: true };
   }
 }
@@ -631,6 +715,12 @@ export default {
         } catch (error) {
           console.error("agent-orchestrator heartbeat failed", String(error));
         }
+        // Daily heartbeat retention cleanup (best-effort, ~00:00 UTC).
+        const now = new Date();
+        if (now.getUTCHours() === 0 && now.getUTCMinutes() < 5) {
+          try { await deleteOldHeartbeats(env, 30); }
+          catch (error) { console.error("agent-orchestrator heartbeat cleanup failed", String(error)); }
+        }
       })(),
     );
   },
@@ -656,9 +746,15 @@ export default {
       try {
         const configMode = await getConfigValue(env, "agent_mode");
         const { mode, mismatch } = resolveEffectiveMode(env.AGENT_MODE, configMode);
-        return Response.json({ ok: true, mode, worker_mode: env.AGENT_MODE,
+        const base = { ok: true, mode, worker_mode: env.AGENT_MODE,
           config_mode: typeof configMode === "string" ? configMode : null, mode_mismatch: mismatch,
-          enabled: env.AGENTS_ENABLED === "true",
+          enabled: env.AGENTS_ENABLED === "true" };
+        // Usage/task detail only with the admin token (audit P2);
+        // unauthenticated callers get the minimal health shape.
+        const authed = !!env.ADMIN_TRIGGER_TOKEN &&
+          request.headers.get("x-admin-token") === env.ADMIN_TRIGGER_TOKEN;
+        if (!authed) return Response.json(base);
+        return Response.json({ ...base,
           gemini_today: await geminiRequestsToday(env), tasks: await taskStateCounts(env) });
       } catch (e) { return Response.json({ ok: false, detail: String(e) }, { status: 500 }); }
     }
@@ -674,7 +770,7 @@ export default {
         const text = (payload.text ?? "").trim();
         if (!text) return Response.json({ status: "error", detail: "text required" }, { status: 400 });
         if (containsSecret(text)) return Response.json({ status: "error", detail: "secret scan failed" }, { status: 400 });
-        const task = await convertAndValidate(env, text);
+        const task = await convertAndValidate(env, text, makeQuotaGuard(env, await dailyCapFor(env)));
         const issue = await createIssue(env, task.title, buildStructuredIssueBody(text, task), [env.AGENT_LABEL]);
         // Admin-token-authorized relay approval: exact command, own line,
         // no orchestrator marker — the one intentional self-posted approval.

@@ -8,11 +8,11 @@
 export interface Env {
   // Vars (wrangler.jsonc)
   AGENTS_ENABLED?: string; // dashboard var, "true" enables; absent = disabled
-  AGENT_MODE: string; // "dry_run" in M1; code-changing modes come later
+  AGENT_MODE: string; // "implement" or "dry_run"; must agree with Supabase agent_mode to implement
   GITHUB_OWNER: string;
   GITHUB_REPO: string;
   AGENT_LABEL: string;
-  AGENT_APPROVED_LABEL?: string; // label that marks an issue as ready, e.g. "agent:ready"
+  AGENT_APPROVED_LABEL?: string; // approval label, e.g. "agent:approved"
   TRUSTED_AUTHORS: string; // comma-separated GitHub logins
   GEMINI_MODEL_FAST: string;
   GEMINI_DAILY_CAP: string; // max Gemini requests per UTC day

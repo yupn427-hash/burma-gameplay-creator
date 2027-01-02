@@ -177,28 +177,63 @@ export async function geminiRequestsToday(env: Env): Promise<number> {
   return rows[0]?.gemini_requests ?? 0;
 }
 
+export class QuotaExhaustedError extends Error {
+  constructor(cap: number) { super(`daily Gemini cap ${cap} reached`); }
+}
+
 /**
- * Add to today's Gemini counter. Concurrency is 1 (one issue per cron run),
- * so a read-then-upsert is sufficient for phase 1.
+ * Atomically reserve ONE Gemini request against the daily cap
+ * (audit P1-7). Called before every HTTP attempt, including fallback
+ * models, 500/503 retries and JSON retries, and re-checks the cap
+ * every time. Increment is a CAS loop on the counter value, so
+ * overlapping ticks cannot both slip under the cap.
  */
-export async function addGeminiRequests(env: Env, count: number): Promise<void> {
-  const current = await geminiRequestsToday(env);
-  await supabaseFetch(env, `/agent_quota_daily?on_conflict=day`, {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=representation" },
-    body: JSON.stringify({
-      day: todayUtc(),
-      gemini_requests: current + count,
-      updated_at: new Date().toISOString(),
-    }),
-  });
+export async function reserveGeminiRequest(env: Env, dailyCap: number): Promise<void> {
+  for (let i = 0; i < 8; i++) {
+    const current = await geminiRequestsToday(env);
+    if (Number.isFinite(dailyCap) && current >= dailyCap) throw new QuotaExhaustedError(dailyCap);
+    if (current === 0) {
+      // Create today's row if absent; ignore-duplicates no-ops if a
+      // concurrent tick created it first, then the CAS below decides.
+      await supabaseFetch(env, `/agent_quota_daily?on_conflict=day`, {
+        method: "POST",
+        headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+        body: JSON.stringify({ day: todayUtc(), gemini_requests: 0, updated_at: new Date().toISOString() }),
+      });
+    }
+    const rows = await supabaseFetch<Array<{ gemini_requests: number }>>(
+      env,
+      `/agent_quota_daily?day=eq.${todayUtc()}&gemini_requests=eq.${current}`,
+      { method: "PATCH", body: JSON.stringify({ gemini_requests: current + 1, updated_at: new Date().toISOString() }) },
+    );
+    if (rows.length) return; // CAS won: this attempt is counted
+    // CAS lost: another tick incremented first; re-read and re-check cap.
+  }
+  throw new Error("Gemini quota reservation kept losing CAS races; try next tick");
 }
 
 /** All stored lessons (unlimited storage; relevance selection in
  * policy.ts decides which few enter a prompt). Newest first. */
 export async function allLessons(env:Env,limit=500):Promise<Array<{lesson:string;source?:string}>>{
- try{const rows=await supabaseFetch<Array<{detail:{lesson?:string;source?:string}}>>(env,`/agent_events?event_type=eq.lesson&select=detail&order=created_at.desc&limit=${limit}`);
- return rows.map(r=>({lesson:r.detail?.lesson??"",source:r.detail?.source})).filter(r=>r.lesson);}catch{return[];}
+ // Pinned human-taught lessons are fetched separately so they never
+ // fall out of the recent-lessons window as events accumulate (P2).
+ const fetchLessons=async(filter:string,lim:number)=>{
+  try{const rows=await supabaseFetch<Array<{detail:{lesson?:string;source?:string}}>>(env,`/agent_events?event_type=eq.lesson${filter}&select=detail&order=created_at.desc&limit=${lim}`);
+  return rows.map(r=>({lesson:r.detail?.lesson??"",source:r.detail?.source})).filter(r=>r.lesson);}catch{return[];}
+ };
+ const [pinned,recent]=await Promise.all([
+  fetchLessons("&detail->>source=eq.human_learn",100),
+  fetchLessons("",limit),
+ ]);
+ const seen=new Set<string>();const out:Array<{lesson:string;source?:string}>=[];
+ for(const r of [...pinned,...recent]){if(seen.has(r.lesson))continue;seen.add(r.lesson);out.push(r);}
+ return out;
+}
+/** Heartbeat retention (audit P2): delete heartbeat events older than
+ * the retention window so agent_events does not grow unbounded. */
+export async function deleteOldHeartbeats(env:Env,retentionDays=30):Promise<void>{
+ const cutoff=new Date(Date.now()-retentionDays*24*60*60*1000).toISOString();
+ await supabaseFetch(env,`/agent_events?event_type=eq.heartbeat&created_at=lt.${encodeURIComponent(cutoff)}`,{method:"DELETE"});
 }
 export async function taskStateCounts(env:Env):Promise<Record<string,number>>{
  const rows=await supabaseFetch<Array<{state:string}>>(env,`/agent_tasks?select=state&limit=500`);

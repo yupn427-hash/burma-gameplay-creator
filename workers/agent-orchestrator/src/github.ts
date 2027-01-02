@@ -1,11 +1,10 @@
-// Minimal GitHub API client for the orchestrator.
-//
-// M1 is dry-run only, so this client deliberately has no branch, commit, or
-// pull-request methods. It can read labelled issues and post a plan comment.
-// Code-changing capabilities arrive in M2 behind the same policy checks.
+// GitHub API client for the orchestrator: labelled issues, comments,
+// branches, file writes, draft PRs and QA check summaries. Every call
+// has a 20s timeout; list endpoints paginate. Policy checks in
+// policy.ts decide what may be written; this client only transports.
 
 import type { Env } from "./types.ts";
-import { isApprovalComment, parseLearnCommand, LEARN_MARKER } from "./policy.ts";
+import { isApprovalComment, parseLearnCommand, LEARN_MARKER, latestCheckRuns, summarizeChecks } from "./policy.ts";
 
 export interface GitHubIssue {
   number: number;
@@ -64,11 +63,16 @@ function repoPath(env: Env): string {
 /** Open issues carrying the agent-ready label, oldest first. Pull requests are filtered out. */
 export async function listReadyIssues(env: Env): Promise<GitHubIssue[]> {
   const label = encodeURIComponent(env.AGENT_LABEL);
-  const issues = await githubFetch<GitHubIssue[]>(
-    env,
-    `${repoPath(env)}/issues?state=open&labels=${label}&sort=created&direction=asc&per_page=20`,
-  );
-  return issues.filter((issue) => !issue.pull_request);
+  const out: GitHubIssue[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const batch = await githubFetch<GitHubIssue[]>(
+      env,
+      `${repoPath(env)}/issues?state=open&labels=${label}&sort=created&direction=asc&per_page=100&page=${page}`,
+    );
+    out.push(...batch.filter((issue) => !issue.pull_request));
+    if (batch.length < 100) break;
+  }
+  return out;
 }
 
 export async function listIssueComments(env: Env, issueNumber: number): Promise<GitHubComment[]> {
@@ -108,9 +112,17 @@ function b64(s: string): string {
   bytes.forEach((b) => { bin += String.fromCharCode(b); });
   return btoa(bin);
 }
+export const MAX_READ_FILE_BYTES = 1_000_000;
+export class FileTooLargeError extends Error {
+  constructor(path: string, size: number) {
+    super(`file too large to read safely: ${path} is ${size} bytes (max ${MAX_READ_FILE_BYTES})`);
+  }
+}
 export async function getFileContent(env: Env, path: string, ref = "main"): Promise<{ content: string; sha: string } | null> {
   try {
-    const r = await githubFetch<{ content: string; sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
+    const r = await githubFetch<{ content: string; sha: string; size?: number }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
+    // >1MB guard (audit P2): never pull huge blobs into prompts/memory.
+    if ((r.size ?? 0) > MAX_READ_FILE_BYTES) throw new FileTooLargeError(path, r.size ?? 0);
     const bin = atob(r.content.replace(/\n/g, ""));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     return { content: new TextDecoder().decode(bytes), sha: r.sha };
@@ -143,6 +155,8 @@ export async function deleteBranch(env: Env, branch: string): Promise<void> {
   await githubFetch(env, `${repoPath(env)}/git/refs/heads/${branch}`, { method: "DELETE" });
 }
 export async function putFileOnBranch(env: Env, branch: string, path: string, content: string, message: string): Promise<void> {
+  if (new TextEncoder().encode(content).length > MAX_READ_FILE_BYTES)
+    throw new FileTooLargeError(path, new TextEncoder().encode(content).length);
   let sha: string | undefined;
   try {
     const r = await githubFetch<{ sha: string }>(env, `${repoPath(env)}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${branch}`);
@@ -171,16 +185,30 @@ export async function prCheckSummary(env: Env, prNumber: number): Promise<PrChec
   const pr = await githubFetch<{ head: { sha: string } }>(env, `${repoPath(env)}/pulls/${prNumber}`);
   interface CheckRun { id: number; name: string; status: string; conclusion: string | null; details_url?: string | null;
     output?: { title?: string | null; summary?: string | null; text?: string | null; annotations_count?: number } }
-  const r = await githubFetch<{ check_runs: CheckRun[] }>(env, `${repoPath(env)}/commits/${pr.head.sha}/check-runs?per_page=100`);
-  const runs = r.check_runs;
-  const failedRuns = runs.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? ""));
+  const allRuns: CheckRun[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const r = await githubFetch<{ total_count: number; check_runs: CheckRun[] }>(
+      env, `${repoPath(env)}/commits/${pr.head.sha}/check-runs?per_page=100&page=${page}`);
+    allRuns.push(...r.check_runs);
+    if (allRuns.length >= r.total_count || r.check_runs.length < 100) break;
+  }
+  // Commit statuses (legacy contexts) are not in check-runs (P1-9).
+  let statuses: Array<{ context: string; state: string; description?: string | null; target_url?: string | null }> = [];
+  try {
+    const combined = await githubFetch<{ statuses?: typeof statuses }>(
+      env, `${repoPath(env)}/commits/${pr.head.sha}/status`);
+    statuses = combined.statuses ?? [];
+  } catch { /* statuses are additive; check-runs still decide */ }
+  const summary = summarizeChecks(allRuns, statuses);
+  const latest = latestCheckRuns(allRuns);
+  const failedRuns = latest.filter((x) => x.status === "completed" && !["success", "neutral", "skipped"].includes(x.conclusion ?? ""));
   // Exact error detail for self-heal: annotations carry file:line + message.
   const failedChecks: PrCheckSummary["failedChecks"] = [];
   for (const run of failedRuns.slice(0, 4)) {
     let annotations: PrCheckSummary["failedChecks"][number]["annotations"] = [];
     try {
       const ann = await githubFetch<Array<{ path?: string; start_line?: number; title?: string; message?: string }>>(
-        env, `${repoPath(env)}/check-runs/${run.id}/annotations?per_page=20`);
+        env, `${repoPath(env)}/check-runs/${run.id}/annotations?per_page=100`);
       annotations = ann.slice(0, 10).map((a) => ({ path: a.path, startLine: a.start_line, title: a.title, message: a.message }));
     } catch { /* annotations are best-effort; output excerpt still helps */ }
     failedChecks.push({
@@ -191,10 +219,16 @@ export async function prCheckSummary(env: Env, prNumber: number): Promise<PrChec
       annotations,
     });
   }
-  return { total: runs.length, completed: runs.filter((x) => x.status === "completed").length,
-    failed: failedRuns.length,
-    pending: runs.filter((x) => x.status !== "completed").length,
-    failedChecks };
+  const checkNames = new Set(latest.map((r) => r.name));
+  for (const st of statuses) {
+    if (checkNames.has(st.context)) continue;
+    if (st.state === "failure" || st.state === "error") {
+      failedChecks.push({ name: st.context, conclusion: st.state, detailsUrl: st.target_url ?? null,
+        outputTitle: null, outputSummary: st.description?.slice(0, 1500) ?? null, outputText: null, annotations: [] });
+    }
+  }
+  return { total: summary.total, completed: summary.completed,
+    failed: summary.failed, pending: summary.pending, failedChecks };
 }
 
 export async function issueHasTrustedApproval(env: Env, issueNumber: number, trustedCsv: string): Promise<boolean> {
@@ -232,8 +266,23 @@ export async function issueLastEditedAt(env: Env, issueNumber: number): Promise<
 }
 
 export async function listRepoFiles(env: Env): Promise<string[]> {
-  const r = await githubFetch<{ tree: Array<{ path: string; type: string }> }>(env, `${repoPath(env)}/git/trees/main?recursive=1`);
-  return r.tree.filter((x) => x.type === "blob" && /^(src|docs|e2e)\//.test(x.path)).map((x) => x.path).slice(0, 600);
+  const r = await githubFetch<{ tree: Array<{ path: string; type: string }>; truncated?: boolean }>(
+    env, `${repoPath(env)}/git/trees/main?recursive=1`);
+  let paths = r.tree.filter((x) => x.type === "blob" && /^(src|docs|e2e)\//.test(x.path)).map((x) => x.path);
+  if (r.truncated) {
+    // Truncated tree (audit P1-10): fetch each allowed subtree directly
+    // so intake never chooses from a silently incomplete file list.
+    const merged = new Set(paths);
+    for (const dir of ["src", "docs", "e2e"]) {
+      try {
+        const sub = await githubFetch<{ tree: Array<{ path: string; type: string }> }>(
+          env, `${repoPath(env)}/git/trees/main:${dir}?recursive=1`);
+        for (const x of sub.tree) if (x.type === "blob") merged.add(`${dir}/${x.path}`);
+      } catch { /* keep what the root tree gave us */ }
+    }
+    paths = [...merged];
+  }
+  return paths.slice(0, 600);
 }
 export async function createIssue(env: Env, title: string, body: string, labels: string[]): Promise<GitHubIssue> {
   return githubFetch(env, `${repoPath(env)}/issues`, { method: "POST", body: JSON.stringify({ title, body, labels }) });

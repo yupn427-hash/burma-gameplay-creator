@@ -30,6 +30,10 @@ const DENIED_FILES = new Set([
   "components.json",
 ]);
 
+const ALLOWED_EXTENSIONS = new Set([
+  "ts", "tsx", "js", "jsx", "mjs", "cjs", "css", "scss",
+  "md", "mdx", "json", "html", "txt",
+]);
 export function isPathAllowed(path: string): boolean {
   const normalized = path.trim().replace(/^\.\//, "");
   if (!normalized || normalized.startsWith("/") || normalized.includes("..")) {
@@ -37,6 +41,13 @@ export function isPathAllowed(path: string): boolean {
   }
   if (DENIED_FILES.has(normalized)) return false;
   if (DENIED_PREFIXES.some((prefix) => normalized.startsWith(prefix))) return false;
+  // No env files anywhere in the tree (src/.env, src/x/.env.local),
+  // no VCS internals, and only text source/doc extensions (audit P2):
+  // binaries, images, svg (scriptable) and archives are never agent edits.
+  const segments = normalized.split("/");
+  if (segments.some((seg) => seg === ".env" || seg.startsWith(".env.") || seg === ".git")) return false;
+  const ext = normalized.split(".").pop()?.toLowerCase() ?? "";
+  if (!ALLOWED_EXTENSIONS.has(ext)) return false;
   return ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
@@ -93,11 +104,32 @@ const SECRET_PATTERNS: RegExp[] = [
   /sb_secret_[A-Za-z0-9_-]{10,}/, // Supabase secret key
   /\bsk-[A-Za-z0-9_-]{20,}\b/, // OpenAI-style secret key
   /xox[baprs]-[A-Za-z0-9-]{10,}/, // Slack token
+  /sbp_[A-Za-z0-9]{20,}/, // Supabase personal access token (audit P1-11)
+  /\bAKIA[0-9A-Z]{16}\b/, // AWS access key id
+  /glpat-[A-Za-z0-9_-]{15,}/, // GitLab personal access token
+  /npm_[A-Za-z0-9]{30,}/, // npm token
+  // key=value / key: value assignments with a long opaque value.
+  // `api_key = process.env.X` does not match (value stops at the dot).
+  /\b(?:api[_-]?key|apikey|secret|access[_-]?token|auth[_-]?token|password)\s*[:=]\s*['"]?[A-Za-z0-9_-]{16,}/i,
+  /\bBearer\s+[A-Za-z0-9._-]{20,}/, // Authorization bearer value (not `Bearer ${key}`)
+  /x-goog-api-key['"]?\s*[:=]\s*['"]?[A-Za-z0-9_-]{16,}/i,
 ];
 
 /** True when text looks like it contains a credential. Used as a last-line check before posting or committing anything. */
 export function containsSecret(text: string): boolean {
   return SECRET_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+/** Replace every credential-shaped substring with [REDACTED]. Used
+ * before persisting or posting any model output, summary, feedback or
+ * error text: raw output that failed the secret scan is never stored
+ * or posted verbatim (audit P1-11). */
+export function redactSecrets(text: string): string {
+  let out = text ?? "";
+  for (const pattern of SECRET_PATTERNS) {
+    out = out.replace(new RegExp(pattern.source, "g"), "[REDACTED]");
+  }
+  return out;
 }
 
 export function isTrustedAuthor(login: string, trustedAuthorsCsv: string): boolean {
@@ -284,13 +316,23 @@ export function decideImplementAction(
 }
 
 
-// Strict reviewer verdict: malformed output must BLOCK, never default PASS.
+// Reviewer verdict parsing (audit P1-12): tolerant of markdown bold,
+// leading blank lines and trailing punctuation in the first lines, but
+// fail-closed: no verdict, or PASS and BLOCK both claimed, is BLOCK.
 export function parseReviewVerdict(markdown: string): "PASS" | "BLOCK" {
-  const first = (markdown ?? "").trim().split("\n")[0]?.trim();
-  return first === "VERDICT: PASS" ? "PASS" : "BLOCK";
+  const lines = (markdown ?? "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 3);
+  let pass = false; let block = false;
+  for (const line of lines) {
+    const m = line.match(/^(?:\*\*|__)?VERDICT\s*:\s*(PASS|BLOCK)\b/i);
+    if (m) { if (m[1].toUpperCase() === "PASS") pass = true; else block = true; }
+  }
+  return pass && !block ? "PASS" : "BLOCK";
 }
 // QA with zero checks must not pend forever: 30-min timeout.
 export function decideQaAction(checks: { total: number; pending: number; failed: number }, taskUpdatedAtMs: number, nowMs: number, noChecksTimeoutMs = 30 * 60 * 1000): "wait" | "passed" | "failed" | "no_checks_timeout" {
+  // Fail fast (audit P1-9): a completed failure will not un-fail while
+  // other checks run; self-heal starts now instead of idling.
+  if (checks.failed > 0) return "failed";
   if (checks.pending > 0) return "wait";
   if (checks.total === 0) return nowMs - taskUpdatedAtMs >= noChecksTimeoutMs ? "no_checks_timeout" : "wait";
   return checks.failed === 0 ? "passed" : "failed";
@@ -707,16 +749,15 @@ export function checkMissingImports(
 export function reviewerImportChecklist(
   files: Array<{ path: string; content: string }>,
 ): string {
-  const lines = [
-    "IMPORT/EXPORT CHECKLIST — check EVERY line one by one before PASS:",
-    "For each name used in a file that another file exports, confirm that exact name appears in that file's import list. If any used name is missing from imports, BLOCK with exact file:line. Do not PASS on overall impression.",
-  ];
-  for (const f of files) {
-    const exp = extractExportedNames(f.content);
-    const imp = [...extractImportedNames(f.content)];
-    lines.push(`- ${f.path}: exports [${exp.join(", ") || "none"}]; imports [${imp.join(", ") || "none"}]`);
-  }
-  return lines.join("\n");
+  // Short by design (Abigail 2027-01-02): deterministic code checks
+  // already verified syntax balance, duplicates, missing/typo imports
+  // and exports before this review. The reviewer judges correctness.
+  const summary = files.map((f) => `${f.path} (exports: ${extractExportedNames(f.content).join(", ") || "none"})`).join("; ");
+  return [
+    "Deterministic checks already PASSED (do not re-check): syntax balance, duplicate definitions/exports/imports, missing or typo imports vs sibling exports, secret/size/truncation.",
+    `Files: ${summary}`,
+    "Judge only: correctness vs the issue acceptance, logic edge cases, security, and whether the change fixes the user-visible problem.",
+  ].join("\n");
 }
 
 /** Validate edits against size guard + truncation + imports before any
@@ -752,6 +793,10 @@ export function validateFileEdits(
   const applied = applyFileEdits(currentFiles, edits);
   if ("error" in applied) return [applied.error];
   for (const f of applied.files) {
+    // Final size check (audit P2): append/replace must not grow a file
+    // past the cap that whole-file writes already obey.
+    if (byteLen(f.content) > MAX_FILE_BYTES)
+      problems.push(`final file too large: ${f.path} would be ${byteLen(f.content)} bytes (max ${MAX_FILE_BYTES})`);
     const current = currentFiles.find((c) => c.path === f.path)?.content ?? null;
     const wholeFirst = (edits.find((e) => e.path === f.path)?.mode ?? "whole") === "whole";
     problems.push(...detectTruncation(f.path, f.content, wholeFirst ? current : null));
@@ -764,6 +809,19 @@ export function validateFileEdits(
   problems.push(...checkMissingImports(
     [...merged.entries()].map(([path, content]) => ({ path, content })),
   ));
+  // Deterministic pre-reviewer checks (duplicates, typo imports, merge
+  // markers, new TODOs). Only NEW problems block: a pre-existing issue
+  // in a file must not fail an unrelated edit.
+  const mergedFiles = [...merged.entries()].map(([path, content]) => ({ path, content }));
+  for (const f of applied.files) {
+    const current = currentFiles.find((c) => c.path === f.path)?.content ?? null;
+    const before = new Set(current === null ? [] : deterministicFileProblems({ path: f.path, content: current }, mergedFiles));
+    for (const problem of deterministicFileProblems(f, mergedFiles))
+      if (!before.has(problem)) problems.push(problem);
+    const todoCount = (text: string) => (text.match(/\b(TODO|FIXME|XXX)\b/g) ?? []).length;
+    if (todoCount(f.content) > todoCount(current ?? ""))
+      problems.push(`new TODO/FIXME placeholder in ${f.path}; implement it fully instead of leaving a placeholder`);
+  }
   return problems;
 }
 
@@ -1094,4 +1152,284 @@ export function baseStaleFiles(
 ): string[] {
   if (!baseShas) return [];
   return Object.keys(baseShas).filter((f) => (baseShas[f] ?? null) !== (currentShas[f] ?? null));
+}
+
+// ---- Audit fixes 2027-01-02 (P1) ----
+/** Per-attempt comment markers (audit P1-8): a second QA result, PR or
+ * retry-cap report for a later attempt must not be suppressed by the
+ * marker from an earlier attempt. Base marker kept first so existing
+ * orchestrator-comment detection still matches. */
+export function qaResultMarker(prNumber: number, attempts: number, passed: boolean): string {
+  return `${QA_COMMENT_MARKER}<!-- qa-result:pr-${prNumber}:attempt-${attempts}:${passed ? "passed" : "failed"} -->`;
+}
+export function prMarker(prNumber: number): string {
+  return `${PR_COMMENT_MARKER}<!-- draft-pr:${prNumber} -->`;
+}
+export function retryCapMarker(attempts: number): string {
+  return `${RETRY_CAP_MARKER}<!-- retry-cap:attempt-${attempts} -->`;
+}
+
+export interface CheckRunLike { id: number; name: string; status: string; conclusion: string | null }
+export interface CommitStatusLike { context: string; state: string }
+/** Latest run per check name (audit P1-9): a re-run supersedes the old
+ * result for the same check instead of counting both. */
+export function latestCheckRuns<T extends CheckRunLike>(runs: T[]): T[] {
+  const byName = new Map<string, T>();
+  for (const r of runs) {
+    const prev = byName.get(r.name);
+    if (!prev || r.id > prev.id) byName.set(r.name, r);
+  }
+  return [...byName.values()];
+}
+/** QA summary over latest check-runs PLUS commit statuses (legacy
+ * status contexts are invisible in check-runs alone). A status whose
+ * context duplicates a check name is skipped to avoid double-count. */
+export function summarizeChecks(
+  runs: CheckRunLike[],
+  statuses: CommitStatusLike[] = [],
+): { total: number; completed: number; failed: number; pending: number; failedNames: string[] } {
+  const latest = latestCheckRuns(runs);
+  const names = new Set(latest.map((r) => r.name));
+  let total = latest.length;
+  let completed = latest.filter((r) => r.status === "completed").length;
+  let failed = latest.filter((r) => r.status === "completed" &&
+    !["success", "neutral", "skipped"].includes(r.conclusion ?? "")).length;
+  let pending = latest.filter((r) => r.status !== "completed").length;
+  const failedNames = latest.filter((r) => r.status === "completed" &&
+    !["success", "neutral", "skipped"].includes(r.conclusion ?? "")).map((r) => r.name);
+  for (const st of statuses) {
+    if (names.has(st.context)) continue;
+    total++;
+    if (st.state === "success") completed++;
+    else if (st.state === "failure" || st.state === "error") { completed++; failed++; failedNames.push(st.context); }
+    else pending++;
+  }
+  return { total, completed, failed, pending, failedNames };
+}
+
+/** Reviewer unified diff (Abigail 2027-01-02): changed regions only,
+ * as proper hunks with 3 lines of surrounding context — never head/tail
+ * excerpts. LCS line diff; very large files fall back to a single
+ * prefix/suffix-trimmed hunk to bound Worker CPU. */
+export function buildReviewDiff(path: string, before: string | null, after: string): string {
+  const b = after.split("\n");
+  if (before === null) {
+    const shown = b.slice(0, 160).map((l) => `+ ${l}`);
+    if (b.length > 160) shown.push(`+ ... [${b.length - 160} more added lines]`);
+    return [`--- ${path} (new file, ${b.length} lines) ---`, ...shown].join("\n").slice(0, 7000);
+  }
+  if (before === after) return `--- ${path} (unchanged) ---`;
+  const a = before.split("\n");
+  type Op = { kind: " " | "-" | "+"; line: string; aNo: number; bNo: number };
+  let ops: Op[];
+  if (a.length > 1500 || b.length > 1500) {
+    // Prefix/suffix trim fallback for huge files.
+    let start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) start++;
+    let endA = a.length - 1; let endB = b.length - 1;
+    while (endA >= start && endB >= start && a[endA] === b[endB]) { endA--; endB--; }
+    ops = [];
+    for (let i = Math.max(0, start - 3); i < start; i++) ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: i + 1 });
+    for (let i = start; i <= endA; i++) ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: start + 1 });
+    for (let i = start; i <= endB; i++) ops.push({ kind: "+", line: b[i], aNo: endA + 2, bNo: i + 1 });
+    for (let i = endA + 1; i <= Math.min(a.length - 1, endA + 3); i++) ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: endB + 1 + (i - endA) });
+    return [`--- ${path} (diff, large file) ---`, ...ops.map((o) => `${o.kind} ${o.line}`)].join("\n").slice(0, 7000);
+  }
+  // LCS table over lines.
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  ops = [];
+  let i = 0; let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { ops.push({ kind: " ", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; }
+    else { ops.push({ kind: "+", line: b[j], aNo: i + 1, bNo: j + 1 }); j++; }
+  }
+  while (i < a.length) { ops.push({ kind: "-", line: a[i], aNo: i + 1, bNo: j + 1 }); i++; }
+  while (j < b.length) { ops.push({ kind: "+", line: b[j], aNo: i + 1, bNo: j + 1 }); j++; }
+  // Group into hunks with 3 context lines; merge hunks whose context overlaps.
+  const CTX = 3;
+  const changedIdx = ops.map((o, idx) => (o.kind !== " " ? idx : -1)).filter((x) => x >= 0);
+  if (!changedIdx.length) return `--- ${path} (unchanged) ---`;
+  const ranges: Array<[number, number]> = [];
+  for (const idx of changedIdx) {
+    const lo = Math.max(0, idx - CTX); const hi = Math.min(ops.length - 1, idx + CTX);
+    const last = ranges[ranges.length - 1];
+    if (last && lo <= last[1] + 1) last[1] = Math.max(last[1], hi);
+    else ranges.push([lo, hi]);
+  }
+  const lines = [`--- ${path} (unified diff) ---`];
+  const MAX_HUNKS = 12;
+  for (const [lo, hi] of ranges.slice(0, MAX_HUNKS)) {
+    const hunk = ops.slice(lo, hi + 1);
+    const aStart = hunk.find((o) => o.kind !== "+")?.aNo ?? hunk[0].aNo;
+    const bStart = hunk.find((o) => o.kind !== "-")?.bNo ?? hunk[0].bNo;
+    const aCount = hunk.filter((o) => o.kind !== "+").length;
+    const bCount = hunk.filter((o) => o.kind !== "-").length;
+    lines.push(`@@ -${aStart},${aCount} +${bStart},${bCount} @@`);
+    for (const o of hunk) lines.push(`${o.kind} ${o.line}`);
+  }
+  if (ranges.length > MAX_HUNKS) lines.push(`... [${ranges.length - MAX_HUNKS} more hunks omitted]`);
+  return lines.join("\n").slice(0, 7000);
+}
+
+/** Deep implementer JSON schema validation (audit P1-13): shape errors
+ * trigger the immediate JSON retry with the exact problem named,
+ * instead of crashing later in apply/validate. */
+export function validateImplementerJson(parsed: unknown): string | null {
+  const t = parsed as { summary?: unknown; files?: unknown } | null;
+  if (!t || typeof t !== "object") return "implementer output is not a JSON object";
+  if (typeof t.summary !== "string" || !t.summary.trim()) return "implementer JSON missing summary string";
+  if (t.summary.length > 2000) return "implementer summary too long";
+  if (!Array.isArray(t.files) || t.files.length === 0) return "implementer JSON missing files array";
+  if (t.files.length > MAX_EDITS_PER_TASK) return `implementer returned too many edits (max ${MAX_EDITS_PER_TASK})`;
+  for (const [i, f] of t.files.entries()) {
+    const e = f as Record<string, unknown> | null;
+    if (!e || typeof e !== "object") return `files[${i}] is not an object`;
+    if (typeof e.path !== "string" || !e.path.trim()) return `files[${i}] missing path string`;
+    const mode = e.mode ?? "whole";
+    if (mode !== "whole" && mode !== "replace" && mode !== "append")
+      return `files[${i}] (${e.path}) has invalid mode ${JSON.stringify(e.mode)}`;
+    if (mode === "replace") {
+      if (typeof e.search !== "string" || !e.search) return `files[${i}] (${e.path}) replace edit missing search string`;
+      if (typeof e.replace !== "string") return `files[${i}] (${e.path}) replace edit missing replace string`;
+    } else if (typeof e.content !== "string" || !e.content.trim()) {
+      return `files[${i}] (${e.path}) ${mode} edit missing content string`;
+    }
+    for (const k of ["content", "search", "replace"] as const) {
+      if (typeof e[k] === "string" && (e[k] as string).length > 70_000)
+        return `files[${i}] (${e.path}) ${k} is implausibly large`;
+    }
+  }
+  return null;
+}
+
+/** Deep converted-task JSON schema validation (audit P1-13). */
+export function validateConvertedJson(parsed: unknown): string | null {
+  const t = parsed as Record<string, unknown> | null;
+  if (!t || typeof t !== "object") return "converted task is not a JSON object";
+  if (typeof t.title !== "string" || !t.title.trim()) return "converted task missing title string";
+  if (typeof t.summary !== "string" || !t.summary.trim()) return "converted task missing summary string";
+  if (!Array.isArray(t.target_files) || t.target_files.length === 0)
+    return "converted task missing target_files array";
+  if (t.target_files.some((f) => typeof f !== "string" || !f.trim()))
+    return "converted task target_files must all be non-empty strings";
+  if (t.acceptance !== undefined &&
+      (!Array.isArray(t.acceptance) || t.acceptance.some((a) => typeof a !== "string")))
+    return "converted task acceptance must be an array of strings";
+  return null;
+}
+
+/** Intake backoff (audit P1-6): a failing conversion must not burn
+ * Gemini quota every tick. 15m -> 1h -> 6h -> wait for issue edit. */
+export function intakeBackoffMs(failures: number): number | null {
+  if (failures <= 1) return 15 * 60 * 1000;
+  if (failures === 2) return 60 * 60 * 1000;
+  if (failures === 3) return 6 * 60 * 60 * 1000;
+  return null;
+}
+export interface IntakeState { failures: number; next_retry_at: string | null; issue_updated_at: string }
+export function intakeRetryDue(intake: IntakeState | undefined, issueUpdatedAt: string, nowMs: number): boolean {
+  if (!intake) return true;
+  if (issueUpdatedAt > intake.issue_updated_at) return true; // Abigail edited it: retry now
+  return intake.next_retry_at !== null && nowMs >= Date.parse(intake.next_retry_at);
+}
+
+// ---- Deterministic pre-reviewer checks (Abigail 2027-01-02) ----
+// Code checks what code can check, BEFORE the reviewer model is called:
+// syntax balance (detectTruncation), duplicate definitions/exports/
+// imports/test titles, typo imports against sibling exports, merge
+// markers, new TODO placeholders. Fewer model fails, less model load;
+// the reviewer then only judges correctness against the acceptance.
+export interface ImportSpec { names: string[]; defaultName: string | null; source: string }
+export function extractImportsWithSource(content: string): ImportSpec[] {
+  const out: ImportSpec[] = [];
+  const src = content ?? "";
+  for (const m of src.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+["']([^"']+)["']/g)) {
+    const clause = m[1].trim(); const source = m[2];
+    const names: string[] = [];
+    let defaultName: string | null = null;
+    const brace = clause.match(/\{([^}]*)\}/);
+    if (brace) {
+      for (const part of brace[1].split(",")) {
+        const name = part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim();
+        if (name && /^[A-Za-z_$][\w$]*$/.test(name)) names.push(name);
+      }
+    }
+    const beforeBrace = clause.replace(/\{[^}]*\}/, "").replace(/,\s*$/, "").trim();
+    const ns = beforeBrace.match(/\*\s+as\s+([A-Za-z_$][\w$]*)/);
+    if (ns) names.push(ns[1]);
+    else if (/^[A-Za-z_$][\w$]*$/.test(beforeBrace)) defaultName = beforeBrace;
+    out.push({ names, defaultName, source });
+  }
+  return out;
+}
+function duplicateNames(names: string[]): string[] {
+  const seen = new Set<string>(); const dup = new Set<string>();
+  for (const n of names) { if (seen.has(n)) dup.add(n); seen.add(n); }
+  return [...dup];
+}
+/** Deterministic problems in one file, given sibling files for
+ * import/export cross-checks. Exact, fixable messages only. */
+export function deterministicFileProblems(
+  file: { path: string; content: string },
+  siblings: Array<{ path: string; content: string }>,
+): string[] {
+  const problems: string[] = [];
+  if (!/\.[tj]sx?$/.test(file.path)) return problems;
+  const raw = file.content ?? "";
+  const code = stripStringsAndComments(raw);
+  if (/^(<{7}|={7}|>{7})(\s|$)/m.test(raw))
+    problems.push(`${file.path} contains merge conflict markers; remove them and keep the intended code only`);
+  // Duplicate top-level definitions (column 0): appends that re-define
+  // an existing helper are a classic implementer fail.
+  const defs: string[] = [];
+  for (const m of code.matchAll(/^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm)) defs.push(m[1]);
+  for (const m of code.matchAll(/^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=/gm)) defs.push(m[1]);
+  for (const name of duplicateNames(defs))
+    problems.push(`duplicate definition: ${name} is defined more than once at top level in ${file.path}; keep one definition and delete/rename the other`);
+  // Duplicate exports are an ESM syntax error.
+  const exportNames: string[] = [];
+  for (const m of code.matchAll(/export\s+(?:async\s+)?(?:function|const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/g)) exportNames.push(m[1]);
+  for (const m of code.matchAll(/export\s*\{([^}]+)\}/g))
+    for (const part of m[1].split(",")) {
+      const name = part.trim().split(/\s+as\s+/).pop()?.trim();
+      if (name && /^[A-Za-z_$][\w$]*$/.test(name)) exportNames.push(name);
+    }
+  for (const name of duplicateNames(exportNames))
+    problems.push(`duplicate export: ${name} is exported more than once from ${file.path}; export it exactly once`);
+  if ((code.match(/export\s+default\b/g) ?? []).length > 1)
+    problems.push(`${file.path} has more than one default export; keep exactly one`);
+  // Duplicate imported names / duplicate import statements per module.
+  const imports = extractImportsWithSource(raw);
+  const importedNames = imports.flatMap((i) => [...i.names, ...(i.defaultName ? [i.defaultName] : [])]);
+  for (const name of duplicateNames(importedNames))
+    problems.push(`duplicate import: ${name} is imported more than once in ${file.path}; import it exactly once`);
+  for (const source of duplicateNames(imports.map((i) => i.source)))
+    problems.push(`duplicate import statement: ${file.path} imports from "${source}" more than once; merge them into one import statement`);
+  // Typo imports: named import that the sibling file does not export.
+  const dir = file.path.split("/").slice(0, -1).join("/");
+  for (const imp of imports) {
+    if (!imp.source.startsWith(".")) continue;
+    const base = `${dir}/${imp.source.replace(/^\.\//, "")}`.replace(/\/\.\//g, "/");
+    const target = siblings.find((s) => s.path !== file.path &&
+      [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`].includes(s.path));
+    if (!target) continue;
+    const exported = extractExportedNames(target.content);
+    for (const name of imp.names) {
+      if (!exported.includes(name))
+        problems.push(`unknown import: ${name} is imported in ${file.path} from "${imp.source}" but ${target.path} does not export it (exports: ${exported.join(", ") || "none"}); use an exact exported name`);
+    }
+    if (imp.defaultName && !/export\s+default\b/.test(stripStringsAndComments(target.content)))
+      problems.push(`unknown default import: ${file.path} default-imports ${imp.defaultName} from "${imp.source}" but ${target.path} has no default export; use a named import`);
+  }
+  // Duplicate test titles in one file usually mean a copied test block.
+  if (/\.test\.[tj]sx?$/.test(file.path) || file.path.startsWith("e2e/")) {
+    const titles = [...raw.matchAll(/\b(?:it|test)\s*\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1]);
+    for (const title of duplicateNames(titles))
+      problems.push(`duplicate test title in ${file.path}: "${title}"; rename or remove the copied test`);
+  }
+  return problems;
 }

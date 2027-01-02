@@ -26,3 +26,41 @@ describe("github fetch timeout (#686)", () => {
   });
 });
 
+
+import { listIssueComments, listReadyIssues as listReady2 } from "./github.ts";
+describe("pagination (audit P1-10)", () => {
+  it("comments paginate past 100", async () => {
+    const pages: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      pages.push(url);
+      const page = Number(new URL(url).searchParams.get("page"));
+      const batch = page === 1
+        ? Array.from({ length: 100 }, (_, i) => ({ id: i, body: "x" }))
+        : [{ id: 100, body: "approval" }];
+      return new Response(JSON.stringify(batch), { status: 200 });
+    }) as typeof fetch;
+    const comments = await listIssueComments(env, 7);
+    assert.equal(comments.length, 101);
+    assert.equal(pages.length, 2);
+  });
+  it("ready issues paginate and filter PRs", async () => {
+    globalThis.fetch = (async (url: string) => {
+      const page = Number(new URL(url).searchParams.get("page"));
+      const batch = page === 1
+        ? Array.from({ length: 100 }, (_, i) => ({ number: i + 1, title: "t", body: "", html_url: "", updated_at: "", user: { login: "x" }, labels: [] }))
+        : [{ number: 101, title: "t", body: "", html_url: "", updated_at: "", user: { login: "x" }, labels: [], pull_request: {} }];
+      return new Response(JSON.stringify(batch), { status: 200 });
+    }) as typeof fetch;
+    assert.equal((await listReady2(env)).length, 100);
+  });
+});
+
+import { getFileContent, FileTooLargeError } from "./github.ts";
+describe(">1MB file guard (audit P2)", () => {
+  it("refuses to read a file over 1MB", async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      content: "", sha: "abc", size: 2_000_000,
+    }), { status: 200 })) as typeof fetch;
+    await assert.rejects(getFileContent(env, "src/huge.ts"), FileTooLargeError);
+  });
+});

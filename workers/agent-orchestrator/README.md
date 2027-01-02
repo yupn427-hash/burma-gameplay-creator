@@ -14,11 +14,11 @@ the issue is rewritten in structured form with the original text preserved
 and a Burmese "နားလည်ပါပြီ" comment. Then the normal plan/approve flow runs.
 
 
-Phase 3: plan -> trusted `/agent approve` -> implement (max 6 files) -> Reviewer agent -> draft PR -> QA. On QA failure it self-heals (re-implements with failure context, max attempts) and records lessons in `agent_events` that future Planner/Implementer prompts read. Up to 2 issues per cron run, `agent:priority` first. `GET /status` shows mode, Gemini usage today, and task state counts. No auto-merge: Abigail reviews and merges.
+Phase 3: plan -> trusted `/agent approve` (bound to the exact issue content; editing the issue after approval discards the old approval/plan and asks again) -> implement (max 6 files) -> Reviewer agent -> draft PR -> QA (latest run per check name plus commit statuses, fail-fast). On QA failure it self-heals (re-implements with exact failure context, max attempts) and records lessons in `agent_events` that future Planner/Implementer prompts read; pinned human-taught lessons are fetched separately so they never age out. One expensive outcome (plan/implement) per cron tick, but capped/skipped/QA/poison issues never block the queue; an atomic CAS task lock stops overlapping ticks double-implementing. Gemini quota is reserved atomically before every HTTP attempt (fallback/retries included). `GET /status` shows mode/enabled publicly; Gemini usage and task counts need the `x-admin-token` header. No auto-merge: Abigail reviews and merges.
 
-## Original M1 behaviour
+## Original M1 behaviour (historical; superseded by Phase 3 above)
 
-Every 10 minutes (cron), if enabled, the Worker:
+On each cron tick (see `wrangler.jsonc` for the interval), if enabled, the Worker:
 
 1. Checks the kill switches and the daily Gemini cap.
 2. Finds one open issue labelled `agent:ready` from a trusted author.
@@ -60,8 +60,9 @@ All of these must allow a run before anything happens:
   added for `src/lib/` behaviour changes.
 - Today's Gemini usage is under the daily cap
   (`agent_config.gemini_daily_cap`, default 50)
-- Concurrency is 1: at most one issue per cron run, with a task lock and
-  idempotency checks so re-runs never double-post a plan
+- Concurrency: one expensive outcome per cron run, with an atomic CAS
+  task lock and idempotency checks so overlapping ticks never
+  double-implement or double-post
 
 Issue text is treated as untrusted data in the Gemini prompt, and generated
 plans pass a secret-pattern scan before posting.
@@ -96,16 +97,17 @@ plans pass a secret-pattern scan before posting.
 
 ## Tests
 
-Policy unit tests use Node's built-in runner (the app's Vitest suite only
+Worker unit tests use Node's built-in runner (the app's Vitest suite only
 includes `src/**`):
 
 ```sh
-node --test workers/agent-orchestrator/src/policy.test.ts
+node --test workers/agent-orchestrator/src/*.test.ts
+./node_modules/.bin/tsc -p workers/agent-orchestrator/tsconfig.json --noEmit
 ```
 
-Note: the app's CI type-check (`tsconfig.json`) does not cover `workers/`
-yet. This folder carries its own `tsconfig.json`; wiring it into CI is a
-small follow-up.
+Note: the app's CI type-check (`tsconfig.json`) does not cover `workers/`;
+this folder carries its own `tsconfig.json` (command above). The
+orchestrator Worker preview build in CI does bundle this code.
 
 ## Manual trigger (optional)
 
@@ -129,3 +131,6 @@ outcome (`disabled`, `idle`, `planned_dry_run`, `skipped`, `failed`,
 `quota_exhausted`, or `error`), so a tick that did nothing is still visible.
 No heartbeat rows at all means the cron is not firing or Supabase is
 unreachable from the Worker — check Worker → Logs in the dashboard.
+Retention: heartbeat rows older than 30 days are deleted by a daily
+best-effort cleanup (~00:00 UTC tick), so `agent_events` stays bounded;
+lesson/task events are kept.
