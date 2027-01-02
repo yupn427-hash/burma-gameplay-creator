@@ -90,6 +90,9 @@ const SECRET_PATTERNS: RegExp[] = [
   /AIza[A-Za-z0-9_-]{20,}/, // Google / Gemini API key
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/, // JWT (e.g. Supabase service-role key)
+  /sb_secret_[A-Za-z0-9_-]{10,}/, // Supabase secret key
+  /\bsk-[A-Za-z0-9_-]{20,}\b/, // OpenAI-style secret key
+  /xox[baprs]-[A-Za-z0-9-]{10,}/, // Slack token
 ];
 
 /** True when text looks like it contains a credential. Used as a last-line check before posting or committing anything. */
@@ -273,9 +276,28 @@ export function decideImplementAction(
       new Date(existing.lock_expires_at).getTime() > nowMs;
     return lockActive ? "wait" : "recover_pr";
   }
-  if (existing.state === "fix_needed" || existing.state === "planned_dry_run") return "implement";
+  if (existing.state === "fix_needed") return existing.attempts < 5 ? "implement" : "skip";
+  if (existing.state === "planned_dry_run") return "implement";
   if (existing.state === "failed") return existing.attempts < 3 ? "implement" : "skip";
   return "skip";
+}
+
+
+// Strict reviewer verdict: malformed output must BLOCK, never default PASS.
+export function parseReviewVerdict(markdown: string): "PASS" | "BLOCK" {
+  const first = (markdown ?? "").trim().split("\n")[0]?.trim();
+  return first === "VERDICT: PASS" ? "PASS" : "BLOCK";
+}
+// QA with zero checks must not pend forever: 30-min timeout.
+export function decideQaAction(checks: { total: number; pending: number; failed: number }, taskUpdatedAtMs: number, nowMs: number, noChecksTimeoutMs = 30 * 60 * 1000): "wait" | "passed" | "failed" | "no_checks_timeout" {
+  if (checks.pending > 0) return "wait";
+  if (checks.total === 0) return nowMs - taskUpdatedAtMs >= noChecksTimeoutMs ? "no_checks_timeout" : "wait";
+  return checks.failed === 0 ? "passed" : "failed";
+}
+// Content evidence only: filename tokens do not prove relevance.
+export function contentEvidence(taskKeywords: string[], fileContent: string): string[] {
+  const content = (fileContent ?? "").toLowerCase();
+  return taskKeywords.filter((k) => k.length >= 6 && content.includes(k.toLowerCase()));
 }
 
 // ---- Natural-language intake (Burmese / free text) ----
@@ -421,10 +443,10 @@ export function validateConvertedFiles(
       continue;
     }
     if (isTestFile(file) || file.startsWith("docs/") || keywords.size === 0) continue;
-    const haystack = tokens(`${file} ${content ?? ""}`);
+    const haystack = tokens(content ?? ""); // content evidence only, filename tokens do not count
     const overlaps = [...keywords].filter((k) => haystack.has(k));
     if (!overlaps.length) {
-      problems.push(`${file} shows no evidence of relating to the task (no keyword overlap in path/content)`);
+      problems.push(`${file} shows no evidence / only weak evidence of relating to the task (no domain keyword overlap in file content; filename tokens do not count)`);
       continue;
     }
     // Issue #674: src/lib/tiktok.server.ts (auth) and the upload route

@@ -23,7 +23,7 @@ import {
   isConfigEnabled,
   isTrustedAuthor,
   parseTargetFiles,
-  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction,
+  shouldRetryTask, shouldSelfHeal, sortByPriority, REVIEW_COMMENT_MARKER, decideImplementAction, decideQaAction,
   validateTargetFiles, needsIntake, buildStructuredIssueBody, sanitizeConvertedTask,
   buildIntakeConfirmation, resolveEffectiveMode, validateConvertedFiles, withPreferredTestFile,
   type ConvertedTask,
@@ -280,8 +280,9 @@ async function qaPoll(
 ): Promise<RunSummary | null> {
   if (!existing.pr_number) return null;
   const checks = await prCheckSummary(env, existing.pr_number);
-  if (checks.pending > 0 || checks.total === 0) return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
-  const passed = checks.failed === 0;
+  const qaAction = decideQaAction(checks, Date.parse(existing.updated_at ?? "") || Date.now(), Date.now());
+  if (qaAction === "wait") return { status: "qa_pending", issue: issue.number, detail: JSON.stringify(checks) };
+  const passed = qaAction === "passed";
   if (!(await issueHasCommentContaining(env, issue.number, QA_COMMENT_MARKER))) {
     await createIssueComment(env, issue.number, [QA_COMMENT_MARKER, `## Agent QA ${passed ? "passed ✅" : "failed ❌"}`, "", `Draft PR #${existing.pr_number}: ${checks.completed}/${checks.total} checks completed, ${checks.failed} failed.`, passed ? "Ready for Abigail to review and merge. The agent will not merge." : "Needs a fix before merge."].join("\n"));
   }
