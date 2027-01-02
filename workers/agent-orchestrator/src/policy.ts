@@ -667,3 +667,17 @@ export function retryCapReached(
 export function stateAfterFailure(attempts: number): "fix_needed" | "failed" {
   return attempts < MAX_FIX_NEEDED_ATTEMPTS ? "fix_needed" : "failed";
 }
+
+/** Excerpt of a proposed file for the reviewer prompt. Large files are
+ * shown head + tail with an explicit omission marker: slicing only the
+ * first 8000 chars made a complete 16KB file look truncated mid-word to
+ * the reviewer, which BLOCKed valid append edits (live test #678).
+ * Deterministic truncation checks already verified completeness. */
+export function reviewFileExcerpt(path: string, content: string): string {
+  const src = content ?? "";
+  if (src.length <= 12000) return `--- ${path} (${src.length} chars, complete) ---\n${src}`;
+  return `--- ${path} (${src.length} chars, excerpt: middle omitted for review, file is complete) ---\n` +
+    src.slice(0, 4000) +
+    `\n... [${src.length - 12000} chars omitted in this excerpt only] ...\n` +
+    src.slice(-8000);
+}

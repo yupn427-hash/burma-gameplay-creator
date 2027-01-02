@@ -2,7 +2,7 @@
 // Issue text is untrusted data, delimited in prompts.
 import type { Env } from "./types";
 import type { GitHubIssue } from "./github";
-import { parseReviewVerdict, buildImplementerRules, type FileEdit } from "./policy";
+import { parseReviewVerdict, buildImplementerRules, reviewFileExcerpt, type FileEdit } from "./policy";
 
 export interface PlanResult { markdown: string; model: string; inputTokens: number | null; outputTokens: number | null }
 interface GeminiResponse {
@@ -78,8 +78,10 @@ export async function reviewImplementation(env: Env, issue: GitHubIssue, files: 
     "code placed where it cannot fix the user-visible problem described in the issue (e.g. auth/upload plumbing for a display/copy formatting task),",
     "logic that contradicts the acceptance criteria or its own tests (check string-splitting/normalisation edge cases in the tests against the code),",
     "or new API fields/endpoints whose acceptance by the external service is not established in the issue.",
-    "Then short bullet findings.", "", `Issue: ${issue.title}`, "", (issue.body ?? "").slice(0, 3000), "",
-    ...files.map((f) => `--- ${f.path} ---\n${f.content.slice(0, 8000)}`)].join("\n");
+    "Then short bullet findings.",
+    "Large files are shown as head+tail excerpts with an omission marker. Deterministic checks already verified the complete files are not truncated; never BLOCK because an excerpt omits the middle or because helpers defined in the omitted middle are not visible.",
+    "", `Issue: ${issue.title}`, "", (issue.body ?? "").slice(0, 3000), "",
+    ...files.map((f) => reviewFileExcerpt(f.path, f.content))].join("\n");
   const data = await geminiFetch(model, env, prompt, 1024);
   const markdown = data.candidates?.[0]?.content?.parts?.map((x) => x.text ?? "").join("").trim() ?? "";
   return { verdict: parseReviewVerdict(markdown), markdown, model, inputTokens: data.usageMetadata?.promptTokenCount ?? null, outputTokens: data.usageMetadata?.candidatesTokenCount ?? null };

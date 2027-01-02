@@ -422,7 +422,7 @@ describe("policy upgrades 2027-01-02", () => {
 });
 
 import { detectTruncation, applyFileEdit, validateFileEdits, extractDefinedNames,
-  buildImplementerRules, retryFeedback, retryCapReached, stateAfterFailure } from "./policy.ts";
+  buildImplementerRules, retryFeedback, retryCapReached, stateAfterFailure, reviewFileExcerpt } from "./policy.ts";
 describe("code upgrade 2027-01-02: error-minimising rules", () => {
   const big = "export function existingHelper() { return 1; }\n" + "// filler line\n".repeat(600); // >8KB
   it("truncation: unbalanced braces and unterminated string detected", () => {
@@ -471,5 +471,15 @@ describe("code upgrade 2027-01-02: error-minimising rules", () => {
     assert.equal(retryCapReached({ state: "fix_needed", attempts: 2 }), false);
     assert.equal(stateAfterFailure(1), "fix_needed");
     assert.equal(stateAfterFailure(5), "failed");
+  });
+});
+
+describe("reviewer excerpt fix 2027-01-02", () => {
+  it("large file excerpt shows head, omission marker and tail (append visible)", () => {
+    const big = "HEAD\n" + "x".repeat(20000) + "\nTAIL_APPEND";
+    const ex = reviewFileExcerpt("src/lib/big.ts", big);
+    assert.ok(ex.includes("HEAD")); assert.ok(ex.includes("omitted in this excerpt only"));
+    assert.ok(ex.includes("TAIL_APPEND")); assert.ok(ex.length < 13000);
+    assert.ok(reviewFileExcerpt("src/a.ts", "small").includes("complete"));
   });
 });
