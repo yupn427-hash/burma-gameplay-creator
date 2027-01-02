@@ -698,6 +698,25 @@ export function checkMissingImports(
   return problems;
 }
 
+/** Reviewer checklist (2027-01-02): the small reviewer model PASSed a
+ * missing import twice because nothing forced a one-by-one check. This
+ * deterministic list (exports per file, imports per file) goes into the
+ * reviewer prompt; reviewer must tick each name before PASS. */
+export function reviewerImportChecklist(
+  files: Array<{ path: string; content: string }>,
+): string {
+  const lines = [
+    "IMPORT/EXPORT CHECKLIST — check EVERY line one by one before PASS:",
+    "For each name used in a file that another file exports, confirm that exact name appears in that file's import list. If any used name is missing from imports, BLOCK with exact file:line. Do not PASS on overall impression.",
+  ];
+  for (const f of files) {
+    const exp = extractExportedNames(f.content);
+    const imp = [...extractImportedNames(f.content)];
+    lines.push(`- ${f.path}: exports [${exp.join(", ") || "none"}]; imports [${imp.join(", ") || "none"}]`);
+  }
+  return lines.join("\n");
+}
+
 /** Validate edits against size guard + truncation + imports before any
  * reviewer call. Large existing files may not be whole-file rewritten.
  * Multiple edits per file are applied sequentially (multi-edit). */

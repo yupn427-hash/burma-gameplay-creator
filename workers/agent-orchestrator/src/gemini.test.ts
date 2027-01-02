@@ -35,3 +35,29 @@ describe("gemini fallback chain", () => {
     await assert.rejects(geminiFetch(env, "p", 10), /429/);
   });
 });
+
+import { geminiJson, RawOutputError, rawOutputOf } from "./gemini.ts";
+describe("JSON immediate retry + raw output (2027-01-02)", () => {
+  const textRes = (t: string) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] }), { status: 200 });
+  it("retries immediately on invalid JSON, no cron wait", async () => {
+    let n = 0;
+    globalThis.fetch = (async () => textRes(++n === 1 ? "{broken" : '{"files":[]}')) as typeof fetch;
+    const r = await geminiJson<{ files: unknown[] }>(env, "p", 100, (x) => Array.isArray(x.files) ? null : "missing files");
+    assert.equal(r.requests, 2);
+    assert.deepEqual(r.parsed.files, []);
+  });
+  it("retries on shape failure too", async () => {
+    let n = 0;
+    globalThis.fetch = (async () => textRes(++n === 1 ? '{"summary":"x"}' : '{"files":[1]}')) as typeof fetch;
+    const r = await geminiJson<{ files?: unknown[] }>(env, "p", 100, (x) => Array.isArray(x.files) ? null : "missing files");
+    assert.equal(r.requests, 2);
+  });
+  it("after retry still invalid: RawOutputError carries raw output", async () => {
+    globalThis.fetch = (async () => textRes("{nope")) as typeof fetch;
+    await assert.rejects(geminiJson(env, "p", 100, () => null), (e: unknown) => {
+      assert.ok(e instanceof RawOutputError);
+      assert.equal(rawOutputOf(e), "{nope");
+      return true;
+    });
+  });
+});

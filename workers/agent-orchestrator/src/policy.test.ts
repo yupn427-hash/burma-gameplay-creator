@@ -613,7 +613,7 @@ describe("lesson relevance selection", () => {
   });
 });
 
-import { applyFileEdits, checkMissingImports, formatQaLesson } from "./policy.ts";
+import { applyFileEdits, checkMissingImports, formatQaLesson, reviewerImportChecklist } from "./policy.ts";
 describe("multi-edit + import check 2027-01-02 (#692)", () => {
   const impl = { path: "src/lib/recap-studio.ts", content: "export function cleanRecapCaption(t: string) { return t; }\n" };
   const testNoImport = { path: "src/lib/recap-studio.test.ts", content: 'import { describe, expect, it } from "vitest";\nimport { parseRecapBeats } from "./recap-studio";\nit("x", () => { expect(cleanRecapCaption("a!!")).toBe("a!"); });\n' };
@@ -660,5 +660,17 @@ describe("multi-edit + import check 2027-01-02 (#692)", () => {
     const lesson = formatQaLesson("src/lib/recap-studio.ts, src/lib/recap-studio.test.ts", 692, feedback);
     assert.ok(lesson.includes("src/lib/recap-studio.test.ts:36"));
     assert.ok(lesson.includes("Cannot find name"));
+  });
+});
+
+describe("reviewer import checklist (2027-01-02)", () => {
+  it("lists exports and imports per file for one-by-one check", () => {
+    const out = reviewerImportChecklist([
+      { path: "src/lib/a.ts", content: "export function cleanX(s: string) { return s; }" },
+      { path: "src/lib/a.test.ts", content: 'import { other } from "./a"; cleanX("x");' },
+    ]);
+    assert.ok(out.includes("check EVERY line one by one"));
+    assert.ok(out.includes("src/lib/a.ts: exports [cleanX]"));
+    assert.ok(out.includes("src/lib/a.test.ts: exports [none]; imports [other]"));
   });
 });

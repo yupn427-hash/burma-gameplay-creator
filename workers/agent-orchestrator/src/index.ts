@@ -33,7 +33,7 @@ import {
   issueHasCommentContaining, issueHasTrustedApproval, issueLearnCommands, listReadyIssues, prCheckSummary, putFileOnBranch, listRepoFiles, createIssue, updateIssue,
   type GitHubIssue,
 } from "./github";
-import { convertNaturalTask, implementIssue, planIssue, reviewImplementation } from "./gemini";
+import { convertNaturalTask, implementIssue, planIssue, RawOutputError, rawOutputOf, reviewImplementation } from "./gemini";
 import {
   addGeminiRequests,
   findTask,
@@ -263,6 +263,7 @@ async function convertAndValidate(env: Env, text: string): Promise<ConvertedTask
   for (let attempt = 0; attempt < 2; attempt++) {
     await addGeminiRequests(env, 1);
     const converted = await convertNaturalTask(env, text, repoFiles, feedback);
+    if (converted.requests > 1) await addGeminiRequests(env, converted.requests - 1); // immediate JSON retry counts too
     const task = sanitizeConvertedTask(converted.task);
     if (!task) { feedback = "no valid target files were produced."; continue; }
     const contents = new Map<string, string | null>();
@@ -422,21 +423,22 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     for (const f of validation.files) { const c = await getFileContent(env, f); current.push({ path: f, content: c?.content ?? null }); }
     await addGeminiRequests(env, 1);
     const impl = await implementIssue(env, issue, planMarkdown, current, lessons, retryFeedback(existing));
+    if (impl.requests > 1) await addGeminiRequests(env, impl.requests - 1); // immediate JSON retry counts too
     // Deterministic checks BEFORE the reviewer: size guard, truncation,
     // search-replace applicability, secret scan.
     const problems = validateFileEdits(impl.files, validation.files, current);
-    if (problems.length) throw new Error(`QA policy check failed: ${problems.join("; ")}`);
+    if (problems.length) throw new RawOutputError(`QA policy check failed: ${problems.join("; ")}`, impl.rawText);
     // Multi-edit: several entries per file, applied sequentially (#692).
     const appliedAll = applyFileEdits(current, impl.files);
-    if ("error" in appliedAll) throw new Error(appliedAll.error);
+    if ("error" in appliedAll) throw new RawOutputError(appliedAll.error, impl.rawText);
     const finalFiles = appliedAll.files;
     const changed = finalFiles.filter((f) => current.find((c) => c.path === f.path)?.content !== f.content);
-    if (!changed.length) throw new Error("implementer produced no changes");
+    if (!changed.length) throw new RawOutputError("implementer produced no changes", impl.rawText);
     await addGeminiRequests(env, 1);
     const review = await reviewImplementation(env, issue, finalFiles, lessons);
     await insertRun(env, { task_id: taskId, role: "reviewer", status: review.verdict === "PASS" ? "succeeded" : "failed", model: review.model, gemini_requests: 1, input_tokens: review.inputTokens, output_tokens: review.outputTokens });
     await insertEvent(env, taskId, "review_completed", { verdict: review.verdict });
-    if (review.verdict === "BLOCK") throw new Error(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`);
+    if (review.verdict === "BLOCK") throw new RawOutputError(`Reviewer blocked: ${review.markdown.slice(0, 3400)}`, impl.rawText);
     // Persist reviewed files BEFORE the PR step (#686): if this invocation
     // dies during branch/commit/PR calls, the next cycle resumes the PR
     // step from plan.reviewed instead of re-implementing via Gemini.
@@ -452,7 +454,8 @@ async function processImplement(env: Env, repo: string, issue: GitHubIssue, exis
     // next cycle resumes from plan.reviewed instead of re-calling Gemini.
     await upsertTask(env, { repo, issue_number: issue.number, issue_title: issue.title, state: reviewedPersisted ? "implementing" : stateAfterFailure(attempts), target_files: validation.files, attempts, branch, lock_expires_at: reviewedPersisted ? new Date(Date.now() - 1000).toISOString() : null, last_error: message.slice(0, 3500) });
     await insertRun(env, { task_id: taskId, role: "implementer", status: "failed", error: message.slice(0, 500) });
-    await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500) });
+    const raw = rawOutputOf(error);
+    await insertEvent(env, taskId, "implementing_failed", { error: message.slice(0, 500), ...(raw ? { raw_output: raw.slice(0, 4000), raw_length: raw.length } : {}) });
     return { status: "failed", issue: issue.number, detail: message };
   }
 }
