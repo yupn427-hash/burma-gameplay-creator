@@ -260,4 +260,7 @@ export function estimateRecapTeleprompterSeconds(
     : 1;
   return Math.max(1, Math.round(baseSeconds / clampedSpeed));
 }
-
+export function cleanRecapCaption(text: string): string {
+  if (!text) return "";
+  return text.replace(/([!?.])\1+$/, "$1");
+}

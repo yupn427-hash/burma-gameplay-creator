@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cleanRecapCaption,
   estimateRecapTeleprompterSeconds,
   parseRecapBeats,
   RECAP_GENRE_TEMPLATES,
@@ -30,5 +31,13 @@ describe("recap-studio helpers", () => {
 
   it("exposes valid voice presets", () => {
     expect(RECAP_VOICE_PRESETS.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("cleans duplicate trailing punctuation marks", () => {
+    expect(cleanRecapCaption("ကောင်းတယ်!!")).toBe("ကောင်းတယ်!");
+    expect(cleanRecapCaption("What??")).toBe("What?");
+    expect(cleanRecapCaption("Really...")).toBe("Really.");
+    expect(cleanRecapCaption("Normal text")).toBe("Normal text");
+    expect(cleanRecapCaption("Single exclamation!")).toBe("Single exclamation!");
   });
 });
