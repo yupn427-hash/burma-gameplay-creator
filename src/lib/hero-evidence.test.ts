@@ -3,15 +3,18 @@ import { classifyHeroEvidenceSource, isPatchEvidenceVerified, summarizeHeroEvide
 import { requireSupportedHeroGame } from "./hero-game-support";
 
 describe("Hero Encyclopedia source evidence", () => {
-  it("recognizes only publisher-owned hosts as official per game", () => {
-    expect(classifyHeroEvidenceSource(requireSupportedHeroGame("HOK"), { title: "HoK", url: "https://world.honorofkings.com/ipworld/en/m/champion.html" })).toBe("official");
-    expect(classifyHeroEvidenceSource(requireSupportedHeroGame("HOK"), { title: "Fake", url: "https://honorofkings.com.attacker.example/" })).toBe("secondary");
+  it("recognizes only Honor of Kings publisher hosts as official", () => {
+    const game = requireSupportedHeroGame("HOK");
+    expect(classifyHeroEvidenceSource(game, { title: "HoK", url: "https://world.honorofkings.com/ipworld/en/m/champion.html" })).toBe("official");
+    expect(classifyHeroEvidenceSource(game, { title: "HoK", url: "https://www.honorofkings.com/global-en/" })).toBe("official");
+    expect(classifyHeroEvidenceSource(game, { title: "Fake", url: "https://honorofkings.com.attacker.example/" })).toBe("secondary");
+    expect(classifyHeroEvidenceSource(game, { title: "Wiki", url: "https://example.com/hero" })).toBe("secondary");
   });
 
   it("rejects unsafe URLs and malformed links", () => {
     const game = requireSupportedHeroGame("HOK");
-    expect(classifyHeroEvidenceSource(game, { title: "HTTP", url: "http://www.honorofkings.com/news" })).toBe("invalid");
-    expect(classifyHeroEvidenceSource(game, { title: "Credential URL", url: "https://user:pass@www.honorofkings.com/news" })).toBe("invalid");
+    expect(classifyHeroEvidenceSource(game, { title: "HTTP", url: "http://www.honorofkings.com/global-en/" })).toBe("invalid");
+    expect(classifyHeroEvidenceSource(game, { title: "Credential URL", url: "https://user:pass@www.honorofkings.com/global-en/" })).toBe("invalid");
     expect(classifyHeroEvidenceSource(game, { title: "Bad", url: "not a url" })).toBe("invalid");
   });
 
@@ -19,7 +22,7 @@ describe("Hero Encyclopedia source evidence", () => {
     const summary = summarizeHeroEvidence(requireSupportedHeroGame("HOK"), [
       { title: "Official", url: "https://world.honorofkings.com/ipworld/en/m/champion.html" },
       { title: "Duplicate", url: "https://world.honorofkings.com/ipworld/en/m/champion.html" },
-      { title: "Wiki", url: "https://liquipedia.net/honorofkings/Main_Page" },
+      { title: "Wiki", url: "https://example.com/hero" },
       { title: "Unsafe", url: "javascript:alert(1)" },
     ]);
     expect(summary.official).toHaveLength(1);

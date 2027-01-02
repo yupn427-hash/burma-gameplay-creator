@@ -115,7 +115,7 @@ describe("deterministic AI output evaluation", () => {
       exactKeys: ["game", "hero", "overview"],
       requiredStringPaths: ["game", "hero", "overview"],
       mustInclude: ["Honor of Kings", "Daji"],
-      forbiddenText: ["League of Legends"],
+      forbiddenText: ["Honor of Kings China"],
     });
     expect(result.passed).toBe(true);
     expect(result.score).toBe(100);

@@ -35,27 +35,27 @@ test("Hero Encyclopedia exposes only Honor of Kings Global on mobile", async ({ 
 test("Hero Encyclopedia result has keyboard-accessible mobile section navigation", async ({ page }) => {
   const entry = {
     game: "Honor of Kings",
-    hero: "Arthur",
+    hero: "Xiao Qiao",
     heroImageUrl: "",
-    overview: "A durable frontline fighter.",
-    role: "Fighter / Clash Lane",
+    overview: "A mid lane mage with fan-based area damage.",
+    role: "Mage · Mid Lane",
     difficulty: "Medium",
-    lore: "A knight of the Round Table.",
+    lore: "A young mage of the Qiao family.",
     loreDetails: {
-      origin: "The Round Table.",
+      origin: "The Qiao family.",
       earlyLife: "Not established in official lore.",
       keyEvents: [],
       relationships: [],
-      motivations: "Driven by justice.",
+      motivations: "Driven by hunger.",
       personality: "Relentless.",
       storyArc: "Not established in official lore.",
       currentStatus: "Current status not confirmed.",
       spoilerNote: "Contains light lore spoilers.",
     },
-    skills: [{ name: "Holy Sword", type: "Active", effect: "Dashes forward.", usage: "Engage carefully.", imageUrl: "" }],
-    combos: ["Dash then follow up."],
+    skills: [{ name: "Blossom", type: "Skill 1", effect: "Throws a fan that deals damage.", usage: "Aim carefully.", imageUrl: "" }],
+    combos: ["Hook then follow up."],
     build: [],
-    buildItems: [{ name: "Boots of Resistance", imageUrl: "", reason: "Mobility", phase: "core", priority: 1, alternatives: [] }],
+    buildItems: [{ name: "Insatiable Tome", imageUrl: "", reason: "Core magic power", phase: "core", priority: 1, alternatives: [] }],
     counters: [],
     threats: [],
     matchupDetails: [],
@@ -67,13 +67,13 @@ test("Hero Encyclopedia result has keyboard-accessible mobile section navigation
   };
 
   await page.addInitScript((savedEntry) => {
-    sessionStorage.setItem("task:hero-encyclopedia-v18", JSON.stringify({ status: "success", data: savedEntry }));
-    sessionStorage.setItem("task:hero-encyclopedia-compare-v18", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-v19", JSON.stringify({ status: "success", data: savedEntry }));
+    sessionStorage.setItem("task:hero-encyclopedia-compare-v19", JSON.stringify({ status: "success", data: savedEntry }));
   }, entry);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/encyclopedia?game=Honor%20of%20Kings&hero=Arthur", { waitUntil: "networkidle" });
+  await page.goto("/encyclopedia?game=Honor%20of%20Kings&hero=Xiao%20Qiao", { waitUntil: "networkidle" });
 
-  await expect(page.getByRole("heading", { name: "Arthur" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Xiao Qiao" }).first()).toBeVisible();
   await expect(page.getByRole("alert")).toContainText(/မတူညီသော Hero/);
   const navigation = page.getByRole("navigation", { name: "Hero အပိုင်းများ" });
   await expect(navigation).toBeVisible();

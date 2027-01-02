@@ -16,15 +16,16 @@ Burmese-first web app for gaming content creators. Live at
   verified hero data without an AI call, and AI-written scripts are grounded
   in the same verified facts.
 - **Hero Encyclopedia** (`/encyclopedia`) — hero data for
-  **Honor of Kings (Global)** only: role/lane, skills, builds, counters, and
-  stats, with a Burmese / English language switch. Data comes from code-based
-  game-data sources (HOKMeta/Camp HOK), cached at the edge — searching heroes
-  uses no AI quota. See
+  **Honor of Kings (Global)** only:
+  role/lane, skills, builds, counters, and stats, with a Burmese / English
+  language switch. Data comes from code-based game-data sources
+  (HOKMeta/Camp HOK plus the verified official Global registry), cached at
+  the edge — searching heroes uses no AI quota. See
   [docs/hero-encyclopedia-guide.md](docs/hero-encyclopedia-guide.md).
 - **Saved** (`/saved`) — content packages saved to your account.
 - **Settings** (`/settings`) — creator profile, language, appearance, and
   TikTok account connection (send videos to TikTok drafts).
-- Home page with a rotating AI Game Spotlight of Honor of Kings heroes.
+- Home page with a rotating spotlight of Honor of Kings Global heroes.
 
 Auth and data are backed by Supabase; AI features go through a server-side
 router with per-user usage limits.

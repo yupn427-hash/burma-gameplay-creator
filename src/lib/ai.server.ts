@@ -7,6 +7,7 @@ import { enforceAnonymousAiRateLimit } from "./ai-rate-limit";
 import { searchWeb, filterFreshTavilyResults, isTavilyTimeSensitiveQuery } from "./tavily-research";
 import { attachMatchingHeroImageCandidate } from "./hero-artwork-policy";
 import { resolveOfficialHeroPortrait } from "./official-hero-portrait";
+import { resolveSupportedHeroGame } from "./hero-game-support";
 
 type AiRuntimeEnv = {
   AI_MODEL?: string | undefined;
@@ -197,7 +198,7 @@ QUALITY RULES:
 - Never invent game mechanics, character abilities, patch details, app features, menu names, platform rules, analytics, or current trends. State uncertainty and suggest verification.
 - FACT-CHECKING IS MANDATORY: Before answering, identify every factual claim that matters to the user's request and check it for consistency. Never guess, fill gaps from pattern-matching, or present a plausible-sounding claim as a fact. If uncertain, explicitly say what is uncertain, omit unsupported specifics, and ask for the missing game/version/context or give a clearly labeled cautious answer.
 - GAME IDENTITY MUST NEVER BE MIXED: Treat each game as a separate universe with its own heroes/characters, skills, items, maps, modes, ranks, terminology, and patches. Never transfer a hero, skill, item, or mechanic from one game to another because names or designs seem similar. The game explicitly named by the user is authoritative. If no game is named and the character/item could belong to multiple games, ask which game before giving game-specific details.
-- HERO / CHARACTER VERIFICATION: Verify the character's game affiliation before describing its role, abilities, builds, counters, or gameplay. Example: Shangguan (上官婉儿) is a Honor of Kings hero, not a hero from another game. Do not generalize this example into unsupported claims about other characters; verify each one independently.
+- HERO / CHARACTER VERIFICATION: Verify the character's game affiliation before describing its role, abilities, builds, counters, or gameplay. Example: Shangguan (上官婉儿) is a Honor of Kings hero; never attribute her to another game. Do not generalize this example into unsupported claims about other characters; verify each one independently.
 - PATCH AND LIVE-INFO CHECK: Patch versions, balance changes, current events, rankings, meta builds, prices, app interfaces, and platform policies can change. Only call them current when supported by reliable, current evidence available in the request or an actual retrieval/search tool. If no such evidence is available, clearly label the information as unverified or potentially outdated and do not pretend to have searched or rechecked external sources.
 - SOURCE HONESTY: Prefer official game/publisher patch notes, official game databases, and official platform documentation; use reputable specialist sources only as secondary support. Never fabricate a source, citation, quote, search result, or verification step. Distinguish confirmed facts from inference, opinion, and recommendation.
 - FINAL RECHECK: Before returning the answer, re-read game names and every named hero/item/skill. Confirm they belong to the requested game and that no cross-game details slipped in. If any point cannot be confirmed, correct it, qualify it, or remove it.
@@ -1320,16 +1321,16 @@ issues: concise specific findings, empty if none. promptSuggestions: reusable pr
 
 export type DiscoveredHeroSpotlight = { game: string; genre: string; hero: string; description: string; imageUrl: string; updatedAt: number };
 
-// v2 intentionally starts a clean cache so legacy cross-game entries cannot leak into Spotlight.
+// v3 intentionally starts a clean cache so entries from removed games cannot leak into Spotlight.
 export async function rememberHeroForSpotlight(entry: { game: string; hero: string; role?: string; overview?: string; heroImageUrl?: string }): Promise<void> {
   const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
-  if (!kv || !entry.game.trim() || !entry.hero.trim()) return;
+  if (!kv || !entry.hero.trim() || !resolveSupportedHeroGame(entry.game)) return;
   try {
-    const saved = await kv.get("home-spotlight:discovered-heroes:v2");
+    const saved = await kv.get("home-spotlight:discovered-heroes:v3");
     const items = saved ? JSON.parse(saved) as DiscoveredHeroSpotlight[] : [];
     const key = (value: { game: string; hero: string }) => `${value.game.trim().toLocaleLowerCase()}|${value.hero.trim().toLocaleLowerCase()}`;
     const previous = items.find((item) => key(item) === key(entry));
-    const next: DiscoveredHeroSpotlight[] = items.filter((item) => key(item) !== key(entry));
+    const next: DiscoveredHeroSpotlight[] = items.filter((item) => key(item) !== key(entry) && resolveSupportedHeroGame(item.game));
     const incomingImage = typeof entry.heroImageUrl === "string" && /^\/api\/hero-image\/[a-f0-9]{64}$/i.test(entry.heroImageUrl)
       ? entry.heroImageUrl
       : "";
@@ -1346,7 +1347,7 @@ export async function rememberHeroForSpotlight(entry: { game: string; hero: stri
       imageUrl: incomingImage || previousImage,
       updatedAt: Date.now(),
     });
-    await kv.put("home-spotlight:discovered-heroes:v2", JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
+    await kv.put("home-spotlight:discovered-heroes:v3", JSON.stringify(next.slice(0, 100)), { expirationTtl: 31536000 });
   } catch (error) {
     console.warn("Could not update discovered hero spotlight memory", { errorName: error instanceof Error ? error.name : "UnknownError" });
   }
@@ -1356,10 +1357,10 @@ export async function readHeroSpotlightMemory(): Promise<DiscoveredHeroSpotlight
   const kv = getAiRuntimeEnv().TIKTOK_SESSIONS;
   if (!kv) return [];
   try {
-    const saved = await kv.get("home-spotlight:discovered-heroes:v2");
+    const saved = await kv.get("home-spotlight:discovered-heroes:v3");
     if (!saved) return [];
     const items = JSON.parse(saved) as DiscoveredHeroSpotlight[];
-    return Array.isArray(items) ? items.filter((item) => item && typeof item.game === "string" && typeof item.hero === "string").slice(0, 100) : [];
+    return Array.isArray(items) ? items.filter((item) => item && typeof item.game === "string" && typeof item.hero === "string" && resolveSupportedHeroGame(item.game)).slice(0, 100) : [];
   } catch (error) {
     console.warn("Could not read discovered hero spotlight memory", { errorName: error instanceof Error ? error.name : "UnknownError" });
     return [];

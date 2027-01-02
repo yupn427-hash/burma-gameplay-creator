@@ -12,78 +12,25 @@ import { LanguageSwitch, PageHeader, RunButton, seo, NeonLoading, type ResultLan
 
 export const Route = createFileRoute("/encyclopedia")({
   validateSearch: (search: Record<string, unknown>) => ({ game: typeof search['game'] === "string" ? search['game'] : "", hero: typeof search['hero'] === "string" ? search['hero'] : "" }),
-  head: () => seo("Hero Encyclopedia", "Dota 2, MLBB နှင့် Honor of Kings Global Hero များ၏ Lore၊ Skill နှင့် Gameplay အချက်အလက်များကို လေ့လာပါ"),
+  head: () => seo("Hero Encyclopedia", "Honor of Kings Global Hero များ၏ Lore၊ Skill နှင့် Gameplay အချက်အလက်များကို လေ့လာပါ"),
   component: Page,
 });
 
-const OFFICIAL_LORE_PORTALS: { match: string[]; links: { title: string; url: string; note: string }[] }[] = [
-  {
-    match: ["dota 2", "dota2"],
-    links: [
-      { title: "Valve — Dota 2 Hero Directory", url: "https://www.dota2.com/heroes", note: "Official hero directory. Use this verified directory to open the selected hero profile; a direct lore URL is not generated unless its exact page is confirmed." },
-    ],
-  },
-  {
-    match: ["mobile legends", "mobile legends bang bang", "mlbb"],
-    links: [
-      { title: "Moonton — Official MLBB Lore", url: "https://play.mobilelegends.com/lore/home", note: "Official hero stories and lore collections." },
-    ],
-  },
-];
-
 function getOfficialLoreLinks(gameName: string, heroName: string) {
-  const normalized = gameName.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const hero = heroName.trim();
-  const heroKey = hero.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-  if (normalized.includes("honor of king") || normalized === "hok") {
-    const matchedHero = findHokGlobalLoreEntry(hero);
-    return [{
-      title: matchedHero
-        ? `Honor of Kings Global — ${matchedHero.name} Official Lore`
-        : "Honor of Kings Global — Official Hero Directory",
-      url: matchedHero?.url ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
-      note: matchedHero
-        ? `Official Global hero page (ID ${matchedHero.id}); page title verified on ${matchedHero.verifiedOn ?? "an earlier check"}.`
-        : "This hero is not in the verified Global ID registry yet. Open the official Global hero directory; no ID is guessed.",
-    }];
-  }
-  const game = OFFICIAL_LORE_PORTALS.find(({ match }) =>
-    match.some((name) => normalized.includes(name) || name.includes(normalized))
-  );
-  if (!game) return [];
-
-  if (normalized.includes("mobile legends") || normalized === "mlbb") {
-    const verifiedHeroSlugs: Record<string, string> = {
-      alpha: "Alpha",
-      aurora: "Aurora",
-      claude: "Claude",
-      floryn: "Floryn",
-      joy: "Joy",
-      layla: "Layla",
-      leomord: "Leomord",
-      miya: "Miya",
-      nana: "Nana",
-    };
-    const slug = verifiedHeroSlugs[heroKey];
-    return slug
-      ? [
-          { title: `Moonton — ${hero} Official Hero Story`, url: `https://play.mobilelegends.com/lore/hero/${slug}`, note: "Official Moonton hero story page. If it does not load in your browser, use the official lore directory." },
-          ...game.links,
-        ]
-      : game.links;
-  }
-
-  if (normalized.includes("dota")) {
-    return [game.links[0]];
-  }
-
-  return game.links;
+  if (!resolveSupportedHeroGame(gameName)) return [];
+  const matchedHero = findHokGlobalLoreEntry(heroName.trim());
+  return [{
+    title: matchedHero
+      ? `Honor of Kings Global — ${matchedHero.name} Official Lore`
+      : "Honor of Kings Global — Official Hero Directory",
+    url: matchedHero?.url ?? "https://world.honorofkings.com/ipworld/en/m/champion.html",
+    note: matchedHero
+      ? `Official Global hero page (ID ${matchedHero.id}); page title verified on ${matchedHero.verifiedOn ?? "an earlier check"}.`
+      : "This hero is not in the verified Global ID registry yet. Open the official Global hero directory; no ID is guessed.",
+  }];
 }
 
 const FEATURED_HEROES: Record<string, string[]> = {
-  "Dota 2": ["Pudge", "Anti-Mage", "Invoker", "Axe", "Crystal Maiden", "Juggernaut"],
-  "Mobile Legends: Bang Bang": ["Layla", "Miya", "Alucard", "Gusion", "Fanny", "Tigreal"],
   "Honor of Kings": ["Xiao Qiao", "Arthur", "Diaochan", "Li Bai", "Hou Yi", "Angela"],
 };
 
@@ -93,8 +40,8 @@ function Page() {
   const [hero, setHero] = useState(presetHero);
   useEffect(() => { const p = getCreatorPreferences(); setLanguage(p.language); setGame(resolveSupportedHeroGame(presetGame)?.canonicalName ?? resolveSupportedHeroGame(p.game)?.canonicalName ?? "Honor of Kings"); setHero(presetHero); }, [presetGame, presetHero]);
   const [language, setLanguage] = useState<ResultLanguage>("my");
-  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v18");
-  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v18");
+  const task = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-v19");
+  const compareTask = useTask(searchHeroEncyclopedia, "task:hero-encyclopedia-compare-v19");
   const [compareHero, setCompareHero] = useState("");
 
   const run = () => {
@@ -140,7 +87,7 @@ function Page() {
           </label>
           <label className="space-y-1 text-sm font-medium">
             <span>{language === "en" ? "Hero / Character name" : "Hero / Character အမည်"}</span>
-            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={(language === "en" ? "e.g. " : "ဥပမာ - ") + (FEATURED_HEROES[game]?.[0] ?? "Pudge")} />
+            <input className="field w-full" value={hero} onChange={(e) => setHero(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") run(); }} placeholder={(language === "en" ? "e.g. " : "ဥပမာ - ") + (FEATURED_HEROES[game]?.[0] ?? "Xiao Qiao")} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -157,7 +104,7 @@ function Page() {
             </div>
           </div>
         )}
-        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Dota 2, MLBB and Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Dota 2၊ MLBB နဲ့ Honor of Kings Global သုံးမျိုးကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
+        <p className="text-xs leading-6 text-muted-foreground">{language === "en" ? "Supports Honor of Kings Global only. Patch-dependent details are shown as unverified unless a dated official source confirms them. Uncertain images are omitted." : "Honor of Kings Global ကိုသာ ထောက်ပံ့ပါတယ်။ Patch ဆိုင်ရာအချက်အလက်ကို ရက်စွဲပါ Official Source မရှိပါက အတည်မပြုရသေးကြောင်း ဖော်ပြပါမယ်။ မသေချာတဲ့ပုံတွေကို မပြပါဘူး။"}</p>
       </div>
 
       {entry && task.status === "success" && (
@@ -318,7 +265,7 @@ function Page() {
             {entry.buildItems?.length ? <section id="hero-build" className="panel scroll-mt-36">
               <div className="mb-3">
                 <h3 className="font-display text-base font-bold">{language === "en" ? "Item Build / Equipment" : "Item Build / ပစ္စည်းတည်ဆောက်ပုံ"}</h3>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{entry.game === "Dota 2" ? (language === "en" ? "Observed purchase counts grouped by game phase, not a fixed recommended build." : "ဝယ်ယူမှုမှတ်တမ်းကို Game Phase အလိုက် ပြထားခြင်းဖြစ်ပြီး အတည်ပြုထားသော Build အစီအစဉ် မဟုတ်ပါ။") : (language === "en" ? "Measured build data from the public source. Adapt it to lane, rank and current match conditions." : "Public Data Source မှ ရရှိသော Build အချက်အလက်ဖြစ်သည်။ Lane၊ Rank နဲ့ ပွဲအခြေအနေအလိုက် ချိန်ညှိပါ။")}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{language === "en" ? "Measured build data from the public source. Adapt it to lane, rank and current match conditions." : "Public Data Source မှ ရရှိသော Build အချက်အလက်ဖြစ်သည်။ Lane၊ Rank နဲ့ ပွဲအခြေအနေအလိုက် ချိန်ညှိပါ။"}</p>
               </div>
               <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {entry.buildItems.map((item)=><li key={item.name} className="flex min-w-0 items-start gap-3 rounded-lg border border-border p-3">

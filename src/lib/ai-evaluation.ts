@@ -244,6 +244,7 @@ export const AI_GOLDEN_CASES = [
       requiredKeys: ["game", "hero", "overview"],
       requiredStringPaths: ["game", "hero", "overview"],
       mustInclude: ["Honor of Kings", "Daji"],
+      forbiddenText: ["Honor of Kings China"],
     },
   },
   {

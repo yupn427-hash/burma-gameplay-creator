@@ -20,7 +20,7 @@ const contentByLanguage = {
     terms: "အသုံးပြုမှု စည်းမျဉ်းများ",
     features: [
       ["AI Voice-over Studio", "မြန်မာနှင့် English script များကို AI အသံအဖြစ် ပြောင်းပေးသည်။"],
-      ["Hero Encyclopedia", "Dota 2၊ Mobile Legends နှင့် Honor of Kings hero အချက်အလက်များ ရှာဖွေနိုင်သည်။"],
+      ["Hero Encyclopedia", "Honor of Kings Global hero အချက်အလက်များ ရှာဖွေနိုင်သည်။"],
       ["သိမ်းထားသော မှတ်တမ်းများ", "သိမ်းဆည်းထားသော AI ရလဒ်များကို ပြန်လည်ကြည့်ရှုနိုင်သည်။"],
       ["အကူအညီနှင့် ဆက်သွယ်ရန်", "အမေးများသော မေးခွန်းများနှင့် AI အကူအညီကို ရယူနိုင်သည်။"],
     ],
@@ -37,7 +37,7 @@ const contentByLanguage = {
     terms: "Terms of Use",
     features: [
       ["AI Voice-over Studio", "Turn Burmese and English scripts into AI narration."],
-      ["Hero Encyclopedia", "Explore hero information for Dota 2, Mobile Legends, and Honor of Kings."],
+      ["Hero Encyclopedia", "Explore hero information for Honor of Kings Global."],
       ["Saved Results", "Return to AI results that you have saved."],
       ["Help & Contact", "Browse common questions and ask the AI assistant for help."],
     ],
