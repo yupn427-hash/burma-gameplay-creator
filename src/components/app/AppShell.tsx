@@ -5,8 +5,6 @@ import {
   Menu,
   X,
   UserRound,
-  Bookmark,
-  CircleHelp,
   Info,
   Gamepad2,
   Sparkles,
@@ -125,8 +123,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           "/settings": "Settings",
           "/ai-usage": "AI Usage & Limits",
           "/about": "About",
-          "/contact": "Contact Us · AI Help",
-          "/saved": "Saved Results",
           "/account": "Account",
         }
       : {};
@@ -169,20 +165,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#34d399,#38bdf8)" }}><Home className="h-4 w-4" /></span>
         <span>{language === "en" ? "Home" : "ပင်မစာမျက်နှာ"}</span>
-      </Link>
-      <Link
-        to="/saved"
-        aria-current={isActive("/saved") ? "page" : undefined}
-        onClick={() => setOpen(false)}
-        className={
-          "app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " +
-          (isActive("/saved")
-            ? "app-nav-link-active font-bold text-primary"
-            : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
-        }
-      >
-        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#fb7185,#f59e0b)" }}><Bookmark className="h-4 w-4" /></span>
-        <span>{language === "en" ? "Saved Results" : "သိမ်းဆည်းထားသည်များ"}</span>
       </Link>
       <div className="my-3 h-px bg-sidebar-border" />
       <p className="px-3 pb-1 text-xs font-bold uppercase tracking-[.18em] text-muted-foreground">
@@ -237,19 +219,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#94a3b8,#64748b)" }}><UserRound className="h-4 w-4" /></span>
         <span>{language === "en" ? "Profile & Settings" : "Profile နှင့် ဆက်တင်"}</span>
-      </Link>
-      <Link
-        to="/contact"
-        onClick={() => setOpen(false)}
-        className={
-          "app-nav-link flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition " +
-          (isActive("/contact")
-            ? "app-nav-link-active font-bold text-primary"
-            : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-foreground")
-        }
-      >
-        <span className="nav-icon-chip" style={{ background: "linear-gradient(135deg,#f59e0b,#f97316)" }}><CircleHelp className="h-4 w-4" /></span>
-        <span>{language === "en" ? "Help & Contact" : "အကူအညီနှင့် ဆက်သွယ်ရန်"}</span>
       </Link>
       <Link
         to="/about"

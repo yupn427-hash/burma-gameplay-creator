@@ -60,7 +60,6 @@ const TOOL_CARDS = [
   { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "linear-gradient(135deg,#ec4899,#a855f7)" },
   { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
   { to: "/video-enhancer" as const, icon: WandSparkles, number: "04", titleMy: "Video Quality Enhancer", titleEn: "Video Quality Enhancer", descMy: "Video quality ကို မြှင့်တင်ပြီး export ထုတ်ပါ။", descEn: "Enhance video quality and export in high resolution.", iconTone: "linear-gradient(135deg,#14b8a6,#22c55e)" },
-  { to: "/saved" as const, icon: Bookmark, number: "05", titleMy: "သိမ်းဆည်းထားသည်များ", titleEn: "Saved Results", descMy: "သိမ်းထားတဲ့ AI ရလဒ်တွေကို ပြန်ကြည့်ပါ။", descEn: "Return to the AI results you have saved.", iconTone: "linear-gradient(135deg,#fb7185,#f59e0b)" },
 ];
 
 
