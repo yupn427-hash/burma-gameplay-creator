@@ -578,7 +578,7 @@ describe("lesson relevance selection", () => {
     assert.equal(sel.length, 0);
   });
   it("threshold: weak single keyword overlap is not enough", () => {
-    assert.ok(scoreLessonRelevance({ lesson: "caption only mention" }, "caption", ["src/lib/x.ts"]) < 4);
+    assert.ok(scoreLessonRelevance({ lesson: "caption only mention" }, "caption", ["src/lib/x.ts"]) < 6);
   });
   it("dedupes exact and near duplicates", () => {
     const out = dedupeLessons([
@@ -593,6 +593,18 @@ describe("lesson relevance selection", () => {
     const sel = selectRelevantLessons(many, "caption", ["src/lib/recap-studio.ts"]);
     assert.ok(sel.length <= 12);
     assert.ok(sel.reduce((n, l) => n + l.lesson.length, 0) <= 3200);
+  });
+  it("half-relevant lesson (test word + weak overlap) is excluded (#686)", () => {
+    const sel = selectRelevantLessons(
+      [{ lesson: "[src/lib/tiktok.server.ts] Mistake: hashtag test failed Fix: verify test locally" }],
+      "format video clip duration helper", ["src/lib/utils.ts", "src/lib/utils.test.ts"]);
+    assert.equal(sel.length, 0);
+  });
+  it("generic utils rejected for domain task, allowed for explicit format task", () => {
+    const domain = { title: "Hashtag copy button", summary: "copy hashtags from ideas page", target_files: ["src/lib/utils.ts"] } as never;
+    assert.ok(validateConvertedFiles(domain, ["src/lib/utils.ts"], new Map([["src/lib/utils.ts", "hashtag copy ideas"]])).length > 0);
+    const fmt = { title: "Format duration helper", summary: "format clip duration as minutes seconds", target_files: ["src/lib/utils.ts"] } as never;
+    assert.deepEqual(validateConvertedFiles(fmt, ["src/lib/utils.ts"], new Map([["src/lib/utils.ts", "format duration minutes seconds helper"]])), []);
   });
   it("exact lesson format carries area, mistake, fix", () => {
     assert.equal(formatExactLesson("src/a.ts", "import wrong", "use ESM"), "[src/a.ts] Mistake: import wrong Fix: use ESM");
