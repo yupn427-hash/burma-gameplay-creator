@@ -612,3 +612,53 @@ describe("lesson relevance selection", () => {
     assert.equal(formatExactLesson("src/a.ts", "import wrong", "use ESM"), "[src/a.ts] Mistake: import wrong Fix: use ESM");
   });
 });
+
+import { applyFileEdits, checkMissingImports, formatQaLesson } from "./policy.ts";
+describe("multi-edit + import check 2027-01-02 (#692)", () => {
+  const impl = { path: "src/lib/recap-studio.ts", content: "export function cleanRecapCaption(t: string) { return t; }\n" };
+  const testNoImport = { path: "src/lib/recap-studio.test.ts", content: 'import { describe, expect, it } from "vitest";\nimport { parseRecapBeats } from "./recap-studio";\nit("x", () => { expect(cleanRecapCaption("a!!")).toBe("a!"); });\n' };
+  it("import check catches helper used without import, exact fix named", () => {
+    const problems = checkMissingImports([impl, testNoImport]);
+    assert.ok(problems.some((p) => p.includes("missing import: cleanRecapCaption") && p.includes("src/lib/recap-studio.test.ts")));
+  });
+  it("import check passes when imported, defined locally, or only in a string", () => {
+    const ok = { ...testNoImport, content: testNoImport.content.replace("parseRecapBeats", "cleanRecapCaption, parseRecapBeats") };
+    assert.deepEqual(checkMissingImports([impl, ok]), []);
+    assert.deepEqual(checkMissingImports([impl, { path: "src/a.ts", content: 'const s = "cleanRecapCaption";\n' }]), []);
+    assert.ok(checkMissingImports([{ path: "src/a.test.ts", content: 'const x = require("./a");\n' }])
+      .some((p) => p.includes("require()")));
+  });
+  it("multi-edit: import fix + append test in same file applies sequentially", () => {
+    const current = [impl, { path: testNoImport.path, content: testNoImport.content }];
+    const edits = [
+      { path: testNoImport.path, mode: "replace" as const, search: "parseRecapBeats", replace: "cleanRecapCaption, parseRecapBeats" },
+      { path: testNoImport.path, mode: "append" as const, content: 'it("y", () => { expect(cleanRecapCaption("b??")).toBe("b?"); });\n' },
+    ];
+    assert.deepEqual(validateFileEdits(edits, [impl.path, testNoImport.path], current), []);
+    const applied = applyFileEdits(current, edits);
+    assert.ok(!("error" in applied) && applied.files.length === 1 &&
+      applied.files[0].content.includes("cleanRecapCaption, parseRecapBeats") &&
+      applied.files[0].content.includes('cleanRecapCaption("b??")'));
+  });
+  it("multi-edit: whole after other edits rejected; missing import rejected pre-review", () => {
+    const current = [impl, { path: testNoImport.path, content: testNoImport.content }];
+    assert.ok(validateFileEdits([
+      { path: testNoImport.path, mode: "append" as const, content: "// x\n" },
+      { path: testNoImport.path, mode: "whole" as const, content: "// all\n" },
+    ], [impl.path, testNoImport.path], current).some((p) => p.includes("first entry")));
+    assert.ok(validateFileEdits([
+      { path: testNoImport.path, mode: "append" as const, content: "// still no import\n" },
+    ], [impl.path, testNoImport.path], current).some((p) => p.includes("missing import: cleanRecapCaption")));
+  });
+  it("prompt rules state multi-edit and import rules", () => {
+    const rules = buildImplementerRules([impl]);
+    assert.ok(rules.includes("MULTI-EDIT"));
+    assert.ok(rules.includes("IMPORTS"));
+  });
+  it("QA lesson keeps exact file:line error first", () => {
+    const feedback = ["QA checks failed on PR #693: 1/4 failed.", "Fix ONLY the exact errors below.", "", "Failed check: Build (conclusion: failure)", "- src/lib/recap-studio.test.ts:36 Cannot find name 'cleanRecapCaption'"].join("\n");
+    const lesson = formatQaLesson("src/lib/recap-studio.ts, src/lib/recap-studio.test.ts", 692, feedback);
+    assert.ok(lesson.includes("src/lib/recap-studio.test.ts:36"));
+    assert.ok(lesson.includes("Cannot find name"));
+  });
+});
