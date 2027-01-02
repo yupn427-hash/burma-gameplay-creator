@@ -1,11 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  ArrowUpRight, AudioLines, BookOpen, Bookmark,
-  Gamepad2, RefreshCw, Sparkles, WandSparkles, Zap,
+  ArrowUpRight, AudioLines, BookOpen,
+  Gamepad2, Sparkles, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
-import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
 
 export const Route = createFileRoute("/")({
   head: () => seo("ပင်မ Dashboard", "Gaming Content ဖန်တီးရေး Dashboard"),
@@ -57,74 +56,14 @@ function CrossfadeHeroArtwork() {
 }
 
 const TOOL_CARDS = [
-  { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "linear-gradient(135deg,#ec4899,#a855f7)" },
-  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Honor of Kings Global Hero အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore Honor of Kings Global heroes and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
-  { to: "/video-enhancer" as const, icon: WandSparkles, number: "04", titleMy: "Video Quality Enhancer", titleEn: "Video Quality Enhancer", descMy: "Video quality ကို မြှင့်တင်ပြီး export ထုတ်ပါ။", descEn: "Enhance video quality and export in high resolution.", iconTone: "linear-gradient(135deg,#14b8a6,#22c55e)" },
+  { to: "/voiceover" as const, icon: AudioLines, number: "01", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write English gaming scripts and turn them into AI narration.", iconTone: "linear-gradient(135deg,#ec4899,#a855f7)" },
+  { to: "/encyclopedia" as const, icon: BookOpen, number: "02", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Honor of Kings Global Hero အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore Honor of Kings Global heroes and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
+  { to: "/video-enhancer" as const, icon: WandSparkles, number: "03", titleMy: "Video Quality Enhancer", titleEn: "Video Quality Enhancer", descMy: "Video quality ကို မြှင့်တင်ပြီး export ထုတ်ပါ။", descEn: "Enhance video quality and export in high resolution.", iconTone: "linear-gradient(135deg,#14b8a6,#22c55e)" },
 ];
 
-
-const SPOTLIGHT_SEED: HomeGameSpotlightItem[] = [
-  { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Xiao Qiao", description: "Fan နဲ့ AoE Damage ပေးတဲ့ Mage Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/3USAOjE5.jpg" },
-  { game: "Honor of Kings", genre: "Fighter · Clash Lane", hero: "Arthur", description: "အစပြုသူတွေအတွက် သင့်တော်တဲ့ Fighter Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/6CCHNHXG.jpg" },
-  { game: "Honor of Kings", genre: "Mage · Mid Lane", hero: "Diaochan", description: "Dance combo နဲ့ လှပစွာ တိုက်ခိုက်တဲ့ Mage။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/0d0Nx5pH.jpg" },
-  { game: "Honor of Kings", genre: "Assassin · Jungling", hero: "Li Bai", description: "Sword combo မြန်ဆန်တဲ့ Assassin Hero။", imageUrl: "https://camp.honorofkings.com/social/game/src/image_hero_cover_1275*718/9fQGYlvc.jpg" },
-];
 
 function Home() {
   const en = useUiLanguage() === "en";
-  const [spotlightItems, setSpotlightItems] = useState<HomeGameSpotlightItem[]>(SPOTLIGHT_SEED);
-  const [spotlightShown, setSpotlightShown] = useState<HomeGameSpotlightItem[]>([]);
-  const [spotlightLoading, setSpotlightLoading] = useState(true);
-  const [spotlightFallback, setSpotlightFallback] = useState(false);
-  const [failedSpotlightImages, setFailedSpotlightImages] = useState<Set<string>>(() => new Set());
-
-  const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
-    const shuffled = [...items];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = shuffled[i];
-      if (tmp && shuffled[j]) { shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
-    }
-    setSpotlightShown(shuffled.slice(0, 4));
-  };
-
-  useEffect(() => { pickSpotlight(SPOTLIGHT_SEED); }, []);
-
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const discovered = (await getHomeGameSpotlight(en ? "en" : "my")).filter((item) => item.imageUrl && item.game === "Honor of Kings");
-        if (!active) return;
-        const seen = new Set(discovered.map((item) => (item.game + "|" + item.hero).toLowerCase()));
-        const items = [...discovered, ...SPOTLIGHT_SEED.filter((item) => !seen.has((item.game + "|" + item.hero).toLowerCase()))];
-        setSpotlightItems(items);
-        pickSpotlight(items);
-      } catch {
-        if (!active) return;
-        setSpotlightItems(SPOTLIGHT_SEED);
-        pickSpotlight(SPOTLIGHT_SEED);
-        setSpotlightFallback(true);
-      } finally {
-        if (active) setSpotlightLoading(false);
-      }
-    };
-    void load();
-    return () => { active = false; };
-  }, [en]);
-
-  useEffect(() => {
-    if (spotlightLoading || spotlightItems.length < 2) return;
-    const rotate = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      if (document.activeElement instanceof HTMLElement && document.activeElement.closest(".home-dashboard")) return;
-      pickSpotlight(spotlightItems);
-    }, 15000);
-    return () => window.clearInterval(rotate);
-  }, [spotlightLoading, spotlightItems]);
-
-
   return (
     <div className="home-dashboard space-y-5 pb-6 sm:space-y-6">
       <section className="esports-hero home-hero relative isolate min-h-[330px] overflow-hidden rounded-3xl border border-white/10 p-5 shadow-2xl shadow-black/20 sm:min-h-[360px] sm:p-7 lg:p-8">
@@ -156,63 +95,6 @@ function Home() {
           <div className="flex h-20 w-20 items-center justify-center rounded-full border border-primary/25 bg-primary/10"><Gamepad2 className="h-9 w-9 text-primary" /></div>
         </div>
       </section>
-
-
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <div className="esports-kicker">YOUR RECENT PROJECTS</div>
-            <h2 className="mt-2 font-display text-xl font-extrabold tracking-wide text-foreground sm:text-2xl">{en ? "Honor of Kings heroes to explore" : "စူးစမ်းလေ့လာရန် Honor of Kings Hero များ"}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{en ? "Random Honor of Kings Global heroes — refreshed automatically." : "Honor of Kings Global Hero များကို Random အလှည့်ကျ ပြသပေးပါတယ်။"}</p>
-          </div>
-          <button type="button" onClick={() => pickSpotlight(spotlightItems)} disabled={spotlightLoading || spotlightItems.length < 2} aria-label={en ? "Show another hero selection" : "Hero အတွဲအသစ် ပြရန်"} className="esports-outline inline-flex min-h-11 items-center gap-2 px-3.5 py-2 text-xs font-semibold text-foreground transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50">
-            <RefreshCw className="h-3.5 w-3.5 text-primary" /> {en ? "Refresh selection" : "အတွဲအသစ်ကြည့်မယ်"}
-          </button>
-        </div>
-        {spotlightLoading && spotlightShown.length === 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={en ? "Loading heroes" : "Hero များ ဖတ်နေသည်"}>{[0, 1, 2, 3].map((item) => <div key={item} className="esports-panel overflow-hidden p-0"><div className="h-40 animate-pulse bg-white/[.06]" /><div className="space-y-3 p-4"><div className="h-3 w-1/3 animate-pulse rounded bg-white/[.08]" /><div className="h-5 w-2/3 animate-pulse rounded bg-white/[.08]" /><div className="h-12 animate-pulse rounded-lg bg-white/[.05]" /></div></div>)}</div>
-        ) : spotlightShown.length ? (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {spotlightShown.map((item) => {
-              const imageKey = item.game + "::" + item.hero;
-              return (
-                <article key={item.game + item.hero} className="esports-panel group flex min-h-[205px] flex-col overflow-hidden p-0 transition hover:border-primary/30">
-                  <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-emerald-950">
-                    {item.imageUrl && !failedSpotlightImages.has(imageKey) ? (
-                      <>
-                        <img src={item.imageUrl} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-xl" />
-                        <img src={item.imageUrl} alt={item.hero + " from " + item.game} loading="lazy" className="relative h-full w-full object-contain object-center drop-shadow-[0_10px_24px_rgba(0,0,0,.55)] transition-transform duration-700 group-hover:scale-[1.04]" onError={() => setFailedSpotlightImages((current) => new Set(current).add(imageKey))} />
-                      </>
-                    ) : (
-                      <div className="flex h-full items-center justify-center bg-[radial-gradient(ellipse_at_50%_35%,rgba(74,222,128,.2),transparent_65%)]"><span className="font-display text-5xl font-black tracking-widest text-slate-900/15">{item.hero.slice(0, 1).toUpperCase()}</span></div>
-                    )}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/85 to-transparent" />
-                    <span className="absolute bottom-3 left-3 rounded-md border border-white/20 bg-slate-950/70 px-2 py-1 text-xs font-bold tracking-wide text-white backdrop-blur">{item.genre}</span>
-                    <span className="absolute right-3 top-3 rounded-md border border-white/15 bg-slate-950/60 px-2 py-1 text-xs font-semibold text-white/90">{item.game}</span>
-                  </div>
-                  <div className="flex flex-1 flex-col p-4">
-                    <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{en ? "FEATURED HERO" : "ဖော်ပြထားသော HERO"}</p>
-                    <h3 className="mt-1 font-display text-base font-bold text-primary">{item.hero}</h3>
-                    <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">{item.description}</p>
-                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                      <Link to="/encyclopedia" search={{ game: item.game, hero: item.hero }} className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-xs font-bold text-primary">{en ? "Hero details" : "Hero အသေးစိတ်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="esports-panel p-6 text-center text-sm text-muted-foreground">
-            {en ? "No discovered heroes yet. Search for a hero in Hero Encyclopedia to add it here." : "Hero များ မတွေ့ရှိရသေးပါ။ Hero Encyclopedia မှာ Hero တစ်ခုကို ရှာဖွေပြီး ဒီနေရာမှာ ထည့်သွင်းနိုင်ပါတယ်။"}
-            <div className="mt-3"><Link to="/encyclopedia" search={{ game: "", hero: "" }} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs font-bold text-primary">{en ? "Discover a hero" : "Hero ရှာဖွေရန်"} <ArrowUpRight className="h-3.5 w-3.5" /></Link></div>
-          </div>
-        )}
-        {spotlightFallback && !spotlightLoading && (
-          <p role="status" className="text-xs text-muted-foreground">{en ? "Live hero discovery is unavailable right now, so featured heroes are shown instead." : "Hero အသစ်များ ယခုအချိန်တွင် မရနိုင်သေးသဖြင့် အထူးဖော်ပြထားသော Hero များကို ပြသထားပါသည်။"}</p>
-        )}
-      </section>
-
 
 
       <section className="space-y-4">
