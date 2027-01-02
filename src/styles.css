@@ -805,31 +805,3 @@ input[type="range"]::-moz-range-track { height: 6px; border-radius: 999px; backg
   .app-main .panel, .app-main .studio-module, .skeleton { animation: none; }
 }
 
-/* Anime UI/UX layer (Sia approved preview style) */
-:root{--radius:1.25rem;--primary:oklch(.82 .16 160);--accent:oklch(.8 .13 210)}
-body{background-image:radial-gradient(circle at 85% -10%,rgba(125,211,252,.18),transparent 38%),radial-gradient(circle at 0% 20%,rgba(110,231,183,.14),transparent 34%),linear-gradient(180deg,#0b1220,#0d1626 55%,#0a111f)}
-.panel,.hero-panel,.esports-panel{border-radius:1.5rem;box-shadow:0 18px 45px rgba(0,0,0,.22)}
-.btn,.esports-action,.esports-outline{min-height:2.875rem;border-radius:999px}
-.app-nav-link{border-radius:1rem}
-:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-@media (pointer:coarse){a,button{min-height:2.75rem}}
-
-/* Full anime UI like preview (pastel light) */
-:root{--background:#eaf6ff;--foreground:#102a43;--card:#ffffff;--card-foreground:#102a43;--popover:#fff;--popover-foreground:#102a43;--primary:#10b981;--primary-foreground:#fff;--secondary:#e0f2fe;--secondary-foreground:#075985;--muted:#e8f4fb;--muted-foreground:#5b7a90;--accent:#d1fae5;--accent-foreground:#065f46;--border:#cfe8f5;--input:#cfe8f5;--ring:#34d399;--sidebar:#f4fbff;--sidebar-foreground:#102a43;--sidebar-primary:#10b981;--sidebar-accent:#d9fbe8;--sidebar-border:#d7edf7}
-body{background:linear-gradient(135deg,#dff3ff,#eafff3 55%,#fff7ed);color:#102a43}
-.app-shell{background:radial-gradient(circle at 90% 0,rgba(125,211,252,.45),transparent 35%),linear-gradient(135deg,#e6f6ff,#ecfdf5)}
-.app-sidebar{background:rgba(255,255,255,.82)!important;backdrop-filter:blur(18px);border-radius:0 2rem 2rem 0;box-shadow:12px 0 40px rgba(56,189,248,.15)}
-.app-topbar{background:rgba(234,246,255,.75)!important;backdrop-filter:blur(16px)}
-.app-brand-mark{background:linear-gradient(135deg,#34d399,#38bdf8);color:#fff;border-radius:1rem}
-.app-nav-link{border-radius:1.1rem!important;color:#33566e}
-.app-nav-link-active{background:linear-gradient(90deg,#6ee7b7,#7dd3fc)!important;color:#063b2e!important;box-shadow:0 10px 24px rgba(52,211,153,.35)}
-.home-hero{background:linear-gradient(100deg,rgba(255,255,255,.92) 0%,rgba(224,242,254,.75) 45%,rgba(186,230,253,.65));border:2px solid #fff;border-radius:2rem!important;box-shadow:0 24px 60px rgba(56,189,248,.28)}
-.home-hero .hero-artwork-layer{opacity:.55}
-.anime-viral{color:#10b981;text-decoration:underline wavy #34d399 4px;text-underline-offset:8px}
-.esports-action{background:linear-gradient(90deg,#34d399,#2dd4bf)!important;color:#fff!important;border-radius:999px;box-shadow:0 14px 30px rgba(16,185,129,.4)}
-.esports-panel,.home-tool-card,.panel{background:rgba(255,255,255,.92)!important;border:1px solid #d7edf7!important;border-radius:1.6rem!important;box-shadow:0 16px 40px rgba(56,189,248,.16);color:#102a43}
-.anime-stats{display:grid;gap:1rem}@media(min-width:768px){.anime-stats{grid-template-columns:repeat(3,1fr)}}
-.anime-stat{display:flex;align-items:center;gap:1rem;background:rgba(255,255,255,.94);border-radius:1.6rem;padding:1.2rem;box-shadow:0 16px 40px rgba(56,189,248,.16)}
-.anime-stat span{font-size:2rem;background:#e0f2fe;border-radius:1.2rem;padding:.7rem}.anime-stat p{color:#5b7a90;font-size:.85rem}.anime-stat strong{font-size:2rem;display:block;line-height:1}.anime-stat small{color:#7a9bb0}.anime-stat em{margin-left:auto;background:#d1fae5;color:#047857;border-radius:999px;padding:.35rem .6rem;font-style:normal;font-weight:800;font-size:.8rem}
-.app-bottom-nav{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(16px);border-top:1px solid #d7edf7}

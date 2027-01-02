@@ -1,10 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { nav } from "@/components/app/nav";
+import { useEffect, useState } from "react";
 import {
-  ArrowUpRight, AudioLines, BookOpen, Bookmark, CheckCircle2,
-  ChevronDown, Facebook, Gamepad2, RefreshCw, Sparkles,
-  Target, WandSparkles, Zap,
+  ArrowUpRight, AudioLines, BookOpen, Bookmark,
+  Gamepad2, RefreshCw, Sparkles, WandSparkles, Zap,
 } from "lucide-react";
 import { seo, useUiLanguage } from "@/components/app/ui";
 import { getHomeGameSpotlight, type HomeGameSpotlightItem } from "@/lib/services";
@@ -51,17 +49,18 @@ function CrossfadeHeroArtwork() {
       {layers.map((src, index) => (
         <img key={index} src={src} alt="" decoding="async" fetchPriority={index === 0 ? "high" : "auto"} loading={index === 0 ? "eager" : "lazy"} className={"hero-artwork-layer absolute inset-0 h-full w-full object-cover object-[center_28%] " + (activeLayer === index ? "is-active" : "")} />
       ))}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(2,6,23,.98)_0%,rgba(2,6,23,.88)_35%,rgba(2,6,23,.38)_72%,rgba(2,6,23,.2)_100%)]" />
-      <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(2,6,23,.86),transparent_52%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,.94)_0%,rgba(240,249,255,.78)_42%,rgba(224,242,254,.12)_78%,transparent_100%)]" />
+      <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(255,255,255,.75),transparent_55%)]" />
       <div className="absolute -right-24 -top-28 h-80 w-80 rounded-full bg-primary/15 blur-3xl" />
     </div>
   );
 }
 
 const TOOL_CARDS = [
-  { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "text-emerald-300" },
-  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "text-cyan-300" },
-  { to: "/saved" as const, icon: Bookmark, number: "04", titleMy: "သိမ်းဆည်းထားသည်များ", titleEn: "Saved Results", descMy: "သိမ်းထားတဲ့ AI ရလဒ်တွေကို ပြန်ကြည့်ပါ။", descEn: "Return to the AI results you have saved.", iconTone: "text-rose-300" },
+  { to: "/voiceover" as const, icon: AudioLines, number: "02", titleMy: "AI Voice-over Studio", titleEn: "AI Voice-over Studio", descMy: "မြန်မာနဲ့ English Script များကို AI အသံအဖြစ် ပြောင်းပါ။", descEn: "Write bilingual gaming scripts and turn them into AI narration.", iconTone: "linear-gradient(135deg,#ec4899,#a855f7)" },
+  { to: "/encyclopedia" as const, icon: BookOpen, number: "03", titleMy: "Hero Encyclopedia", titleEn: "Hero Encyclopedia", descMy: "Game မျိုးစုံက Hero နဲ့ Character အချက်အလက်တွေကို ရှာဖွေပါ။", descEn: "Explore heroes, characters, and game knowledge.", iconTone: "linear-gradient(135deg,#38bdf8,#6366f1)" },
+  { to: "/video-enhancer" as const, icon: WandSparkles, number: "04", titleMy: "Video Quality Enhancer", titleEn: "Video Quality Enhancer", descMy: "Video quality ကို မြှင့်တင်ပြီး export ထုတ်ပါ။", descEn: "Enhance video quality and export in high resolution.", iconTone: "linear-gradient(135deg,#14b8a6,#22c55e)" },
+  { to: "/saved" as const, icon: Bookmark, number: "05", titleMy: "သိမ်းဆည်းထားသည်များ", titleEn: "Saved Results", descMy: "သိမ်းထားတဲ့ AI ရလဒ်တွေကို ပြန်ကြည့်ပါ။", descEn: "Return to the AI results you have saved.", iconTone: "linear-gradient(135deg,#fb7185,#f59e0b)" },
 ];
 
 
@@ -87,7 +86,6 @@ function Home() {
   const [spotlightLoading, setSpotlightLoading] = useState(true);
   const [spotlightFallback, setSpotlightFallback] = useState(false);
   const [failedSpotlightImages, setFailedSpotlightImages] = useState<Set<string>>(() => new Set());
-  const [routeUsage, setRouteUsage] = useState<Record<string, number>>({});
 
   const pickSpotlight = (items: HomeGameSpotlightItem[]) => {
     const shuffled = [...items];
@@ -135,30 +133,6 @@ function Home() {
     return () => window.clearInterval(rotate);
   }, [spotlightLoading, spotlightItems]);
 
-  useEffect(() => {
-    const loadUsage = () => {
-      try {
-        const parsed: unknown = JSON.parse(localStorage.getItem("bgc:route-usage:v1") ?? "{}");
-        setRouteUsage(parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Record<string, number> : {});
-      } catch {
-        setRouteUsage({});
-      }
-    };
-    loadUsage();
-    window.addEventListener("bgc:route-usage-updated", loadUsage);
-    window.addEventListener("storage", loadUsage);
-    return () => {
-      window.removeEventListener("bgc:route-usage-updated", loadUsage);
-      window.removeEventListener("storage", loadUsage);
-    };
-  }, []);
-
-  const quickAccessItems = useMemo(() => nav
-    .filter((item) => item.to !== "/" && item.to !== "/about")
-    .map((item) => ({ ...item, visits: Math.max(0, Number(routeUsage[item.to]) || 0) }))
-    .filter((item) => item.visits > 0)
-    .sort((a, b) => b.visits - a.visits || nav.findIndex((n) => n.to === a.to) - nav.findIndex((n) => n.to === b.to))
-    .slice(0, 4), [routeUsage]);
 
   return (
     <div className="home-dashboard space-y-5 pb-6 sm:space-y-6">
@@ -193,11 +167,6 @@ function Home() {
       </section>
 
 
-      <section className="anime-stats" aria-label="Creator tools">
-        <div className="anime-stat"><span>🎬</span><div><p>Videos Created</p><strong>—</strong><small>Start your first video</small></div></div>
-        <div className="anime-stat"><span>👁️</span><div><p>Total Views</p><strong>—</strong><small>Connect analytics to see views</small></div></div>
-        <div className="anime-stat"><span>👥</span><div><p>Followers</p><strong>—</strong><small>Connect analytics to see followers</small></div></div>
-      </section>
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -264,11 +233,11 @@ function Home() {
           </div>
           <span className="rounded-full border border-border bg-secondary/60 px-3 py-1.5 text-xs font-bold tracking-wider text-muted-foreground">{TOOL_CARDS.length} WORKSPACES</span>
         </div>
-        <div className="home-tool-grid grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <div className="home-tool-grid grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {TOOL_CARDS.map((tool) => (
             <Link key={tool.to} to={tool.to} {...(tool.to === "/encyclopedia" ? { search: { game: "", hero: "" } } : {})} className="home-tool-card group flex min-h-[112px] flex-col items-center justify-center rounded-2xl border border-border/80 bg-card/70 px-3 py-3 text-center transition duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:min-h-[150px] sm:py-4">
-              <span className={"grid h-12 w-12 place-items-center transition duration-200 group-hover:scale-110 sm:h-14 sm:w-14 " + tool.iconTone}>
-                <tool.icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.8} />
+              <span className="tool-icon-chip" style={{ background: tool.iconTone }}>
+                <tool.icon className="h-7 w-7" strokeWidth={1.9} />
               </span>
               <h3 className="mt-3 max-w-full text-xs font-bold leading-5 text-foreground sm:mt-4 sm:text-sm">{en ? tool.titleEn : tool.titleMy}</h3>
               <p className="mt-1 line-clamp-2 max-w-full text-xs leading-5 text-muted-foreground">{en ? tool.descEn : tool.descMy}</p>
@@ -277,48 +246,6 @@ function Home() {
         </div>
       </section>
 
-      <details className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "Creator playbook & quick access" : "Creator လုပ်ငန်းစဉ်နှင့် Quick Access"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="grid gap-4 lg:grid-cols-[1.1fr_.9fr]">
-        <div className="esports-panel p-5 sm:p-6">
-          <div className="esports-kicker">CREATOR PLAYBOOK</div>
-          <h2 className="mt-2 text-lg font-bold">{en ? "A simple workflow. Better content." : "အဆင့်လိုက်လုပ်ဆောင်ပြီး Content ပိုကောင်းအောင် ဖန်တီးပါ"}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{en ? "Move from an idea to a publish-ready plan." : "Idea တစ်ခုကနေ ထုတ်ဝေရန်အသင့် Content အထိ စနစ်တကျ လုပ်ဆောင်ပါ။"}</p>
-          <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 01</span><Target className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Pick your angle" : "အကြောင်းအရာရွေးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Choose a game, hero, and audience." : "Game၊ Hero နဲ့ ပရိသတ်ကို သတ်မှတ်ပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 02</span><Sparkles className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Build with AI" : "AI နဲ့ဖန်တီးပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Generate a hook, script, and caption." : "Hook၊ Script နဲ့ Caption ဖန်တီးပါ။"}</p></li>
-            <li className="esports-step"><span className="font-display text-xs font-bold tracking-widest text-primary">STEP 03</span><CheckCircle2 className="my-3 h-5 w-5 text-primary" /><p className="text-sm font-bold">{en ? "Review & publish" : "စစ်ဆေးပြီး တင်ဆက်ပါ"}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{en ? "Polish your edit and plan the post." : "ပြန်လည်စစ်ဆေးပြီး တင်မည့်အချိန် စီစဉ်ပါ။"}</p></li>
-          </ol>
-        </div>
-        <div className="esports-panel flex flex-col p-5 sm:p-6">
-          <div className="esports-kicker">QUICK ACCESS</div>
-          <h2 className="mt-2 text-lg font-bold">{en ? "Recently used workspaces" : "မကြာခဏ အသုံးပြုသောနေရာများ"}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{en ? "Your top tools on this browser." : "ဒီ Browser မှာ အသုံးများတဲ့ Tools များ။"}</p>
-          <div className="mt-5 grid flex-1 grid-cols-2 gap-2">
-            {quickAccessItems.length > 0 ? quickAccessItems.map((item) => (
-              <Link key={item.to} to={item.to} className="esports-outline flex min-h-11 min-w-0 items-center gap-2 p-3 text-xs font-semibold text-foreground">
-                <item.icon className="h-4 w-4 shrink-0 text-primary" />
-                <span className="min-w-0 flex-1 truncate">{en ? ({
-                  "/encyclopedia": "Hero Encyclopedia",
-                  "/saved": "Saved Results", "/settings": "Settings",
-                } as Record<string, string>)[item.to] ?? item.label : item.label}</span>
-                <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary">{item.visits}</span>
-              </Link>
-            )) : (
-              <p className="col-span-2 rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs leading-5 text-muted-foreground">{en ? "Your frequently used tools will appear here after you visit them." : "Tool တွေကို ဝင်ရောက်အသုံးပြုပြီးနောက် ဒီနေရာမှာ အလိုအလျောက် ပေါ်လာပါမယ်။"}</p>
-            )}
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">{en ? "Based on visits saved in this browser." : "ဒီ Browser ထဲမှာ သိမ်းထားတဲ့ အသုံးပြုမှုအကြိမ်ရေအပေါ် အခြေခံထားသည်။"}</p>
-        </div>
-      </section></div></details>
-      <details className="home-expandable esports-panel group overflow-hidden"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden"><span>{en ? "Community & updates" : "Community နှင့် Update များ"}</span><ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-primary transition-transform group-open:rotate-180" /></summary><div className="border-t border-border/70 p-3 sm:p-4"><section className="esports-panel flex flex-col gap-4 overflow-hidden p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary"><Gamepad2 className="h-5 w-5" /></div>
-          <div><div className="esports-kicker">STAY CONNECTED</div><h2 className="mt-1 font-bold">{en ? "Keep building with the community" : "Creator Community နဲ့ ဆက်သွယ်ထားပါ"}</h2><p className="mt-1 text-xs text-muted-foreground">{en ? "Share feedback and follow creator updates." : "အကြံပြုချက်ပေးပို့ခြင်းနဲ့ Creator update များကို လိုက်လံကြည့်ရှုနိုင်ပါတယ်။"}</p></div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a href="https://www.facebook.com/share/1eNypTwiuN/" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-xs font-bold"><Facebook className="h-4 w-4 text-primary" />Facebook</a>
-          <a href="https://www.tiktok.com/@minayahok" target="_blank" rel="noopener noreferrer" className="esports-outline inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-xs font-bold"><span className="font-bold" aria-hidden="true">♪</span>TikTok</a>
-        </div>
-      </section></div></details>
     </div>
   );
 }

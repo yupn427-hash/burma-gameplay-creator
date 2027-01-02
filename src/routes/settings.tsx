@@ -4,12 +4,11 @@ import { toast } from "sonner";
 import { Link2, Upload, Unplug, UserRound, Brain, Palette, ShieldCheck, LogOut, Save, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, seo, NeonLoading } from "@/components/app/ui";
-import { GlobalBackgroundSettings, applySavedGlobalBackground } from "@/components/app/GlobalBackgroundSettings";
 
 type TikTokStatus = { connected: boolean; displayName?: string | null; avatarUrl?: string | null; scopes?: string[]; mode?: "production" | "sandbox"; configuration?: { productionConfigured: boolean; sandboxConfigured: boolean } };
-type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; theme: "dark" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };
+type Preferences = { language: "my" | "en"; game: string; tone: "funny" | "competitive" | "professional" | "friendly"; theme: "light" | "light"; accent: "lime" | "cyan" | "violet"; density: "comfortable" | "compact"; motion: boolean; reminders: boolean; usageAlerts: boolean };
 const KEY = "bgc.creator.preferences.v1";
-const defaults: Preferences = { language: "my", game: "", tone: "competitive", theme: "dark", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
+const defaults: Preferences = { language: "my", game: "", tone: "competitive", theme: "light", accent: "lime", density: "comfortable", motion: true, reminders: false, usageAlerts: true };
 const readPreferences = (): Preferences => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Preferences>;
@@ -18,7 +17,7 @@ const readPreferences = (): Preferences => {
       language: pick(raw.language, ["my","en"] as const, defaults.language),
       game: typeof raw.game === "string" ? raw.game : defaults.game,
       tone: pick(raw.tone, ["funny","competitive","professional","friendly"] as const, defaults.tone),
-      theme: pick(raw.theme, ["dark","light"] as const, defaults.theme),
+      theme: "light",
       accent: pick(raw.accent, ["lime","cyan","violet"] as const, defaults.accent),
       density: pick(raw.density, ["comfortable","compact"] as const, defaults.density),
       motion: typeof raw.motion === "boolean" ? raw.motion : defaults.motion,
@@ -36,12 +35,12 @@ const writePreferences = (next: Preferences): boolean => {
 };
 const applyAppearance = (p: Preferences) => {
   const root = document.documentElement;
-  root.dataset['theme'] = p.theme;
-  root.classList.toggle("dark", p.theme === "dark");
-  root.dataset['accent'] = p.accent;
+  root.dataset['theme'] = 'light';
+  root.classList.remove("dark");
+  root.dataset['accent'] = 'lime';
   root.dataset['density'] = p.density;
   root.dataset['motion'] = p.motion ? "on" : "off";
-  root.style.colorScheme = p.theme;
+  root.style.colorScheme = "light";
 };
 
 export const Route = createFileRoute("/settings")({
@@ -86,7 +85,6 @@ function Page() {
     const initialPreferences = readPreferences();
     setPrefs(initialPreferences);
     applyAppearance(initialPreferences);
-    void applySavedGlobalBackground();
     const load = async () => {
       try {
         const { data, error } = await supabase.auth.getUser();
@@ -111,7 +109,6 @@ function Page() {
     setPrefs(next);
     const ok = writePreferences(next);
     applyAppearance(next);
-    void applySavedGlobalBackground();
     window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
     window.dispatchEvent(new Event("bgc-language-change"));
     if (ok) toast.success(next.language === "en" ? "Settings saved." : "ဆက်တင်များ သိမ်းပြီးပါပြီ");
@@ -124,7 +121,6 @@ function Page() {
     setPrefs(next);
     writePreferences(next);
     applyAppearance(next);
-    void applySavedGlobalBackground();
     window.dispatchEvent(new CustomEvent("bgc:preferences-updated", { detail: next }));
   };
 
@@ -210,30 +206,9 @@ function Page() {
 
       <section className="panel space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><div className="flex items-center gap-3"><span className="section-icon-chip"><Palette className="h-5 w-5"/></span><h2 className="font-semibold">{en ? "Appearance & Theme" : "အသွင်အပြင်နှင့် Theme"}</h2></div>
-            <p className="mt-1 text-xs text-muted-foreground">{en ? "Choose a clean look. Changes apply and save instantly." : "ကိုယ်နှစ်သက်တဲ့ ပုံစံကို ရွေးချယ်ပါ။ ပြောင်းလဲမှုကို ချက်ချင်းမြင်ရပြီး အလိုအလျောက် သိမ်းဆည်းပါတယ်။"}</p></div>
-          <button type="button" className="btn btn-ghost settings-action-btn text-xs" onClick={() => savePreferences({ ...prefs, theme: "dark", accent: "lime", density: "comfortable", motion: true })}><RotateCcw className="h-4 w-4"/>{en ? "Restore defaults" : "မူလပုံစံ ပြန်ထားရန်"}</button>
-        </div>
-        <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">{en ? "Color mode" : "အလင်း / အမှောင် ပုံစံ"}</h3><p className="text-xs text-muted-foreground">{en ? "Choose your workspace surface." : "Website နောက်ခံပုံစံကို ရွေးချယ်ပါ။"}</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {([{id:"dark",title:en?"Dark esports":"အမှောင် Esports",desc:en?"Deep contrast, low glare":"အမှောင်နောက်ခံ၊ မျက်စိသက်သာ",bg:"#0b1220",panel:"#1e293b"},{id:"light",title:en?"Light":"အလင်း",desc:en?"Bright, clean surfaces":"တောက်ပပြီး ရှင်းလင်းသောပုံစံ",bg:"#f1f5f9",panel:"#ffffff"}] as const).map((item)=>(
-              <button key={item.id} type="button" aria-pressed={prefs.theme===item.id} onClick={()=>updateAppearanceDraft({theme:item.id})} className={`min-h-11 rounded-2xl border-2 p-3 text-left transition active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${prefs.theme===item.id?"border-primary bg-primary/5 ring-2 ring-primary/10":"border-border hover:border-primary/40"}`}>
-                <span className="mb-3 block rounded-lg border p-3" style={{background:item.bg,borderColor:item.panel}}><span className="flex gap-1.5"><span className="h-2 w-2 rounded-full bg-lime-400"/><span className="h-2 w-2 rounded-full bg-slate-400"/><span className="h-2 w-2 rounded-full bg-slate-500"/></span><span className="mt-3 block h-7 rounded-md" style={{background:item.panel}}/><span className="mt-2 block h-2 w-2/3 rounded bg-slate-400/50"/></span>
-                <span className="flex items-center justify-between text-sm font-semibold">{item.title}{prefs.theme===item.id&&<ShieldCheck className="h-4 w-4 text-primary"/>}</span><span className="mt-1 block text-xs text-muted-foreground">{item.desc}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-3">
-          <div><h3 className="text-sm font-semibold">{en?"Accent color":"အဓိကအရောင်"}</h3><p className="text-xs text-muted-foreground">{en?"Buttons, highlights, and active states":"Button၊ Highlight နဲ့ ရွေးချယ်ထားတဲ့ Menu များအတွက်"}</p></div>
-          <div className="grid grid-cols-3 gap-2">
-            {([{id:"lime",name:en?"Neon lime":"Lime အစိမ်း",color:"#a3e635"},{id:"cyan",name:en?"Cyber cyan":"Cyan အပြာ",color:"#22d3ee"},{id:"violet",name:en?"Cyber violet":"Violet ခရမ်း",color:"#a78bfa"}] as const).map(item=>(
-              <button key={item.id} type="button" aria-pressed={prefs.accent===item.id} onClick={()=>updateAppearanceDraft({accent:item.id})} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-2xl border-2 p-3 transition active:scale-[.98] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${prefs.accent===item.id?"border-primary bg-primary/5":"border-border hover:border-primary/40"}`}>
-                <span className="h-5 w-5 shrink-0 rounded-full ring-2 ring-offset-2 ring-offset-background" style={{backgroundColor:item.color}}/><span className="min-w-0 truncate text-xs font-semibold">{item.name}</span>{prefs.accent===item.id&&<ShieldCheck className="ml-auto h-4 w-4 shrink-0 text-primary"/>}
-              </button>
-            ))}
-          </div>
+          <div><div className="flex items-center gap-3"><span className="section-icon-chip"><Palette className="h-5 w-5"/></span><h2 className="font-semibold">{en ? "Appearance" : "အသွင်အပြင်"}</h2></div>
+            <p className="mt-1 text-xs text-muted-foreground">{en ? "Clean anime look across every page. Adjust spacing and motion." : "စာမျက်နှာတိုင်းမှာ သန့်ရှင်းတဲ့ anime ပုံစံပါ။ အကွာအဝေးနဲ့ လှုပ်ရှားမှုကို ညှိနိုင်ပါတယ်။"}</p></div>
+          <button type="button" className="btn btn-ghost settings-action-btn text-xs" onClick={() => savePreferences({ ...prefs, theme: "light", accent: "lime", density: "comfortable", motion: true })}><RotateCcw className="h-4 w-4"/>{en ? "Restore defaults" : "မူလပုံစံ ပြန်ထားရန်"}</button>
         </div>
         <div className="space-y-3">
           <div><h3 className="text-sm font-semibold">{en?"Layout spacing":"အကွက်အကွာအဝေး"}</h3><p className="text-xs text-muted-foreground">{en?"Choose the amount of space between elements":"အကြောင်းအရာတွေအကြား အကွာအဝေးကို ရွေးချယ်ပါ။"}</p></div>
@@ -247,7 +222,6 @@ function Page() {
           </div>
         </div>
         <label className="flex cursor-pointer items-center justify-between gap-4 min-h-11 rounded-2xl border border-border bg-secondary/30 p-4"><span><span className="block text-sm font-semibold">{en?"Interface animations":"Interface လှုပ်ရှားမှုများ"}</span><span className="mt-1 block text-xs text-muted-foreground">{en?"Turn off motion for a calmer experience":"လှုပ်ရှားမှုများကို ပိတ်ပြီး ပိုငြိမ်သက်စွာ အသုံးပြုနိုင်ပါတယ်။"}</span></span><input type="checkbox" className="h-6 w-6 shrink-0 accent-[var(--primary)]" checked={prefs.motion} onChange={e=>updateAppearanceDraft({motion:e.target.checked})}/></label>
-        <GlobalBackgroundSettings language={prefs.language}/>
         
       </section>
 
