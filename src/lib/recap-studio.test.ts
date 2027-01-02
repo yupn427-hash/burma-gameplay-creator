@@ -31,4 +31,10 @@ describe("recap-studio helpers", () => {
   it("exposes valid voice presets", () => {
     expect(RECAP_VOICE_PRESETS.length).toBeGreaterThanOrEqual(4);
   });
+
+  it("cleans extra spaces in captions", () => {
+    expect(cleanCaption("  hello   world  ")).toBe("hello world");
+    expect(cleanCaption("single   space\tbetween\nwords")).toBe("single space between words");
+    expect(cleanCaption("")).toBe("");
+  });
 });
