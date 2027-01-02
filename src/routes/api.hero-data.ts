@@ -34,7 +34,7 @@ export const Route = createFileRoute("/api/hero-data")({
         }
         if (!resolveSupportedHeroGame(game)) {
           return Response.json(
-            { error: language === "my" ? "Dota 2၊ MLBB Global နဲ့ Honor of Kings Global ကိုသာ ထောက်ပံ့ပါတယ်။" : "Only Dota 2, MLBB Global and Honor of Kings Global are supported." },
+            { error: language === "my" ? "Honor of Kings Global ကိုသာ ထောက်ပံ့ပါတယ်။" : "Only Honor of Kings Global is supported." },
             { status: 400, headers: { "Cache-Control": "no-store" } },
           );
         }

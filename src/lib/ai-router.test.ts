@@ -115,7 +115,7 @@ describe("deterministic AI output evaluation", () => {
       exactKeys: ["game", "hero", "overview"],
       requiredStringPaths: ["game", "hero", "overview"],
       mustInclude: ["Honor of Kings", "Daji"],
-      forbiddenText: ["Mobile Legends: Bang Bang"],
+      forbiddenText: ["League of Legends"],
     });
     expect(result.passed).toBe(true);
     expect(result.score).toBe(100);
@@ -147,13 +147,13 @@ describe("retrieved-source citation grounding", () => {
 
   it("preserves only valid publication dates and bounded retrieved excerpts", () => {
     expect(selectTrustedWebSources([
-      { title: "Patch 7.40", url: "https://www.dota2.com/patch", publishedAt: "2026-12-05T10:00:00Z", snippet: "Patch 7.40 notes." },
-      { title: "Invalid date", url: "https://www.dota2.com/invalid", publishedAt: "2026-02-30", snippet: "No valid date." },
-      { title: "Undated source", url: "https://www.dota2.com/undated", snippet: "Stable hero reference." },
+      { title: "Patch 7.40", url: "https://www.honorofkings.com/global-en/patch", publishedAt: "2026-12-05T10:00:00Z", snippet: "Patch 7.40 notes." },
+      { title: "Invalid date", url: "https://www.honorofkings.com/global-en/invalid", publishedAt: "2026-02-30", snippet: "No valid date." },
+      { title: "Undated source", url: "https://www.honorofkings.com/global-en/undated", snippet: "Stable hero reference." },
     ])).toEqual([
-      { title: "Patch 7.40", url: "https://www.dota2.com/patch", publishedAt: "2026-12-05", snippet: "Patch 7.40 notes." },
-      { title: "Invalid date", url: "https://www.dota2.com/invalid", snippet: "No valid date." },
-      { title: "Undated source", url: "https://www.dota2.com/undated", snippet: "Stable hero reference." },
+      { title: "Patch 7.40", url: "https://www.honorofkings.com/global-en/patch", publishedAt: "2026-12-05", snippet: "Patch 7.40 notes." },
+      { title: "Invalid date", url: "https://www.honorofkings.com/global-en/invalid", snippet: "No valid date." },
+      { title: "Undated source", url: "https://www.honorofkings.com/global-en/undated", snippet: "Stable hero reference." },
     ]);
   });
 

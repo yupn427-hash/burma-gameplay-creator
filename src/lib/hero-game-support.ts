@@ -1,4 +1,4 @@
-export type SupportedHeroGameId = "dota2" | "mlbb" | "hok";
+export type SupportedHeroGameId = "hok";
 
 export type SupportedHeroGame = {
   id: SupportedHeroGameId;
@@ -12,32 +12,6 @@ export type SupportedHeroGame = {
 };
 
 export const SUPPORTED_HERO_GAMES: readonly SupportedHeroGame[] = [
-  {
-    id: "dota2",
-    canonicalName: "Dota 2",
-    aliases: ["dota 2", "dota2", "dota"],
-    edition: "Global",
-    officialName: "Valve",
-    officialSources: [
-      { label: "Official Hero Directory", url: "https://www.dota2.com/heroes" },
-      { label: "Official Game Updates", url: "https://www.dota2.com/news" },
-    ],
-    patchPolicy: "Use the latest dated Valve gameplay update only when its date and patch identity are explicit.",
-    gameplaySystems: ["attribute and ability progression", "roles and lanes", "neutral and shop items", "talents", "team objectives"],
-  },
-  {
-    id: "mlbb",
-    canonicalName: "Mobile Legends: Bang Bang",
-    aliases: ["mobile legends", "mobile legends bang bang", "mobile legends: bang bang", "mlbb"],
-    edition: "Global",
-    officialName: "MOONTON Games",
-    officialSources: [
-      { label: "Official Lore Portal", url: "https://play.mobilelegends.com/lore/home" },
-      { label: "Official Game Website", url: "https://www.mobilelegends.com/" },
-    ],
-    patchPolicy: "Use current Global server patch notes only when the patch number and publication date are explicit.",
-    gameplaySystems: ["lanes and roles", "battle spells", "emblems", "equipment and item builds", "turtle and lord objectives"],
-  },
   {
     id: "hok",
     canonicalName: "Honor of Kings",
@@ -68,7 +42,7 @@ export function resolveSupportedHeroGame(value: string): SupportedHeroGame | und
 export function requireSupportedHeroGame(value: string): SupportedHeroGame {
   const game = resolveSupportedHeroGame(value);
   if (!game) {
-    throw new Error("လက်ရှိ Hero Encyclopedia သည် Dota 2, Mobile Legends: Bang Bang နှင့် Honor of Kings Global ကိုသာ ထောက်ပံ့ပါသည်။");
+    throw new Error("လက်ရှိ Hero Encyclopedia သည် Honor of Kings Global ကိုသာ ထောက်ပံ့ပါသည်။");
   }
   return game;
 }
@@ -79,7 +53,7 @@ export function getHeroGameContext(game: SupportedHeroGame): string {
     `OFFICIAL PUBLISHER: ${game.officialName}`,
     `PATCH POLICY: ${game.patchPolicy}`,
     `GAME SYSTEMS TO USE ONLY WHEN RELEVANT: ${game.gameplaySystems.join("; ")}.`,
-    "This encyclopedia is intentionally restricted to Dota 2, Mobile Legends: Bang Bang Global, and Honor of Kings Global.",
+    "This encyclopedia is intentionally restricted to Honor of Kings Global only.",
     "Never import heroes, skills, items, role labels, objectives, balance values, or lore from another game or regional edition.",
     "For any current patch claim, require an explicit patch identifier and publication date in retrieved evidence. Otherwise state that current patch data is not verified.",
     "Separate official facts, secondary-source facts, and practical coaching recommendations. A recommendation is not an official fact.",

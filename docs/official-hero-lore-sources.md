@@ -2,22 +2,6 @@
 
 This registry records first-party lore entry points for the Hero Encyclopedia. Store original source URLs, retrieval timestamps, language/region, and concise original summaries. Do not mirror full copyrighted biographies or story chapters; link to the official source and summarize in our own words.
 
-## Dota 2 — Valve
-
-- Official hero directory: https://www.dota2.com/workshop/requirements
-- Official per-hero lore pages follow the directory links, e.g. Abaddon: https://www.dota2.com/workshop/requirements/abaddon
-- The directory says hero pages contain lore for each hero, but currently only covers heroes enabled for the Source 2 Workshop. Check coverage before marking a hero complete.
-- Source language: English (the site also offers other languages).
-- Capture: hero bio, named places/factions/people, and source URL. Do not treat gameplay/voice-line fan interpretations as canon.
-
-## Mobile Legends: Bang Bang — Moonton
-
-- Official lore home: https://play.mobilelegends.com/lore/home
-- Official hero pages follow /lore/hero/{HeroSlug}, e.g. Claude: https://play.mobilelegends.com/lore/hero/Claude
-- Official event/story pages are linked from Moonton's official lore site and official announcements.
-- Capture: current hero biography, region, factions, relationships, and linked official comics/story pages. Keep revamp/retcon versions distinct and record retrieval date.
-- Do not use third-party lore hubs as canonical source records.
-
 ## Honor of Kings — TiMi / Level Infinite
 
 - Official global site: https://www.honorofkings.com/global-en/

@@ -2,10 +2,8 @@
 
 ## Supported games
 
-Hero Encyclopedia supports only these Global game rulesets:
+Hero Encyclopedia supports only this Global game ruleset:
 
-- Dota 2
-- Mobile Legends: Bang Bang — Global
 - Honor of Kings — Global
 
 Do not select a regional edition or another game. Hero names, abilities, item systems, objectives, lore and balance information must remain inside the selected game's ruleset.
@@ -23,31 +21,6 @@ Hero Encyclopedia search is code-based. It does not call the AI provider to find
 The server retrieves structured public data and maps it into the existing profile UI. Results may be cached for ten minutes. External data sources can be unavailable or rate-limited; a failed source returns an error rather than fabricated data.
 
 ## Data sources and coverage
-
-### Dota 2
-
-The integration uses OpenDota public endpoints for:
-
-- Hero roster, roles, attack type and primary attribute.
-- Hero ability mapping and ability descriptions.
-- Item catalogue and observed item purchases by game phase.
-- Hero matchup samples.
-
-Item popularity is an observed purchase sample, not a guaranteed recommended build. Matchup records are observational and do not establish a guaranteed counter. OpenDota does not provide the structured lore or current patch evidence required by this profile, so those sections remain explicitly unavailable or unverified.
-
-### Mobile Legends: Bang Bang — Global
-
-The integration uses the MLBBDex public JSON API for:
-
-- Hero roster and detailed profile.
-- Skills and descriptions.
-- Builds by lane and rank, where measurements exist.
-- Counter data by rank, where measurements exist.
-- Underlying data source and license attribution.
-
-MLBBDex documents a 90-request-per-minute limit and weekly data sync. The API's underlying factual catalogue is sourced from the Mobile Legends community wiki under CC BY-SA; the API response and documentation provide source and license metadata. Keep the source attribution visible and comply with the declared license when redistributing derived data.
-
-A measured build is evidence of observed use, not a universal best build. A counter record is rank-specific statistical evidence, not a guaranteed result.
 
 ### Honor of Kings — Global
 
@@ -92,11 +65,10 @@ The current code-based providers do not currently return independently verified 
 - Source links must be the exact URLs used by the provider.
 - Public/community data is not publisher endorsement.
 - External APIs can change, become unavailable or impose rate limits.
-- Dota 2 and MLBB data coverage is stronger than HOK Global structured coverage at present.
 - Lore, combos, difficulty, patch notes and some images may remain unavailable where the source does not provide verified values.
 - No matchup recommendation guarantees a win, and no build is optimal in every draft or patch.
 - The application does not read live match telemetry or the player's game account.
 
 ## Regression coverage
 
-The automated suite covers provider mapping for Dota 2, MLBB and HOK Global, source attribution, unknown HOK heroes, supported-game restrictions, comparison validation, build normalization and the mobile browser smoke path. CI does not replace testing on a physical Android device and does not certify in-game balance accuracy.
+The automated suite covers provider mapping for HOK Global, source attribution, unknown HOK heroes, supported-game restrictions, comparison validation, build normalization and the mobile browser smoke path. CI does not replace testing on a physical Android device and does not certify in-game balance accuracy.
