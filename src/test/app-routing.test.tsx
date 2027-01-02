@@ -20,13 +20,11 @@ describe("App routing", () => {
     "/ai-learning-memory",
     "/ai-usage",
     "/auth",
-    "/contact",
     "/encyclopedia",
     "/privacy",
     "/settings",
     "/terms",
     "/account",
-    "/saved",
     "/voiceover",
   ])("matches the existing page route %s", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });

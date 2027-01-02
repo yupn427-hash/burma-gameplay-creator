@@ -8,7 +8,6 @@ const PATHS = [
   "/voiceover",
   "/video-enhancer",
   "/about",
-  "/contact",
   "/privacy",
   "/terms",
 ];

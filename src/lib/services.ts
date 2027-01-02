@@ -5,7 +5,7 @@
 import type { HeroMatchup } from "./hero-matchup";
 import type { HeroBuildItem } from "./hero-build";
 import type { HeroPatchHistoryEntry } from "./hero-patch-history";
-import { aiContentPackage, aiEditing, aiHomeGameSpotlight } from "./ai.functions";
+import { aiContentPackage, aiHomeGameSpotlight } from "./ai.functions";
 const need = (ok: unknown, msg: string) => { if (!ok) throw new Error(msg); };
 
 export type HeroEncyclopediaEntry = {
@@ -83,11 +83,6 @@ export async function generateContentPackage(input: ContentPackageInput, signal?
   }, ...(signal ? { signal } : {}) })).items;
 }
 
-export type EditingExchange = { question: string; answer: string };
-export async function askEditing(q: string, history: EditingExchange[] = [], language: "my" | "en" = "my", signal?: AbortSignal) {
-  need(q.trim(), "မေးခွန်း ရေးပါ");
-  return aiEditing({ data: { q, history: history.slice(-10), language }, ...(signal ? { signal } : {}) });
-}
 
 async function currentUserId() {
   const { supabase } = await import("@/integrations/supabase/client");

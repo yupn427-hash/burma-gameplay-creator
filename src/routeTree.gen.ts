@@ -15,7 +15,6 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AiLearningMemoryRouteImport } from './routes/ai-learning-memory'
 import { Route as AiUsageRouteImport } from './routes/ai-usage'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ContactRouteImport } from './routes/contact'
 import { Route as EncyclopediaRouteImport } from './routes/encyclopedia'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -24,7 +23,6 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VideoEnhancerRouteImport } from './routes/video-enhancer'
 import { Route as VoiceoverRouteImport } from './routes/voiceover'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
-import { Route as AuthenticatedSavedRouteImport } from './routes/_authenticated/saved'
 import { Route as ApiCspReportRouteImport } from './routes/api.csp-report'
 import { Route as ApiHeroDataRouteImport } from './routes/api.hero-data'
 import { Route as ApiVoiceoverRouteImport } from './routes/api.voiceover'
@@ -61,11 +59,6 @@ const AiUsageRoute = AiUsageRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EncyclopediaRoute = EncyclopediaRouteImport.update({
@@ -106,11 +99,6 @@ const VoiceoverRoute = VoiceoverRouteImport.update({
 const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
   id: '/account',
   path: '/account',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedSavedRoute = AuthenticatedSavedRouteImport.update({
-  id: '/saved',
-  path: '/saved',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const ApiCspReportRoute = ApiCspReportRouteImport.update({
@@ -160,7 +148,6 @@ export interface FileRoutesByFullPath {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -169,7 +156,6 @@ export interface FileRoutesByFullPath {
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/saved': typeof AuthenticatedSavedRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
@@ -185,7 +171,6 @@ export interface FileRoutesByTo {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -194,7 +179,6 @@ export interface FileRoutesByTo {
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/account': typeof AuthenticatedAccountRoute
-  '/saved': typeof AuthenticatedSavedRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
@@ -212,7 +196,6 @@ export interface FileRoutesById {
   '/ai-learning-memory': typeof AiLearningMemoryRoute
   '/ai-usage': typeof AiUsageRoute
   '/auth': typeof AuthRoute
-  '/contact': typeof ContactRoute
   '/encyclopedia': typeof EncyclopediaRoute
   '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
@@ -221,7 +204,6 @@ export interface FileRoutesById {
   '/video-enhancer': typeof VideoEnhancerRoute
   '/voiceover': typeof VoiceoverRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
-  '/_authenticated/saved': typeof AuthenticatedSavedRoute
   '/api/csp-report': typeof ApiCspReportRoute
   '/api/hero-data': typeof ApiHeroDataRoute
   '/api/voiceover': typeof ApiVoiceoverRoute
@@ -239,7 +221,6 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/contact'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -248,7 +229,6 @@ export interface FileRouteTypes {
     | '/video-enhancer'
     | '/voiceover'
     | '/account'
-    | '/saved'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
@@ -264,7 +244,6 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/contact'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -273,7 +252,6 @@ export interface FileRouteTypes {
     | '/video-enhancer'
     | '/voiceover'
     | '/account'
-    | '/saved'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
@@ -290,7 +268,6 @@ export interface FileRouteTypes {
     | '/ai-learning-memory'
     | '/ai-usage'
     | '/auth'
-    | '/contact'
     | '/encyclopedia'
     | '/privacy'
     | '/settings'
@@ -299,7 +276,6 @@ export interface FileRouteTypes {
     | '/video-enhancer'
     | '/voiceover'
     | '/_authenticated/account'
-    | '/_authenticated/saved'
     | '/api/csp-report'
     | '/api/hero-data'
     | '/api/voiceover'
@@ -317,7 +293,6 @@ export interface RootRouteChildren {
   AiLearningMemoryRoute: typeof AiLearningMemoryRoute
   AiUsageRoute: typeof AiUsageRoute
   AuthRoute: typeof AuthRoute
-  ContactRoute: typeof ContactRoute
   EncyclopediaRoute: typeof EncyclopediaRoute
   PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
@@ -379,13 +354,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/encyclopedia': {
       id: '/encyclopedia'
       path: '/encyclopedia'
@@ -440,13 +408,6 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AuthenticatedAccountRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/saved': {
-      id: '/_authenticated/saved'
-      path: '/saved'
-      fullPath: '/saved'
-      preLoaderRoute: typeof AuthenticatedSavedRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/csp-report': {
@@ -510,12 +471,10 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
-  AuthenticatedSavedRoute: typeof AuthenticatedSavedRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
-  AuthenticatedSavedRoute: AuthenticatedSavedRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -528,7 +487,6 @@ const rootRouteChildren: RootRouteChildren = {
   AiLearningMemoryRoute: AiLearningMemoryRoute,
   AiUsageRoute: AiUsageRoute,
   AuthRoute: AuthRoute,
-  ContactRoute: ContactRoute,
   EncyclopediaRoute: EncyclopediaRoute,
   PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
